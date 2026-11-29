@@ -158,7 +158,7 @@ under sponsorship from the FreeBSD Foundation.
 					fade
 					scrollbarYClasses="hidden"
 					viewportProps={{
-						class: 'max-h-40 overscroll-contain',
+						class: 'max-h-40',
 						role: 'region',
 						'aria-label': 'File systems to delete',
 						tabindex: 0

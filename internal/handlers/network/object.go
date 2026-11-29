@@ -27,6 +27,11 @@ type CreateOrEditNetworkObjectRequest struct {
 	Values []string `json:"values" binding:"required,min=1,max=1024,dive,required,max=2048"`
 }
 
+type NetworkObjectResolved struct {
+	Values []string `json:"values"`
+	Total  int      `json:"total"`
+}
+
 type BulkDeleteNetworkObjectsRequest struct {
 	IDs []uint `json:"ids" binding:"required,min=1,max=1024,unique,dive,gt=0"`
 }
@@ -99,7 +104,7 @@ func writeNetworkObjectError(c *gin.Context, message string, err error) {
 }
 
 // @Summary List Network Objects
-// @Description List all configured network objects and their current usage state
+// @Description List all configured network objects and their current usage state. FQDN and List objects include resolvedCount, the number of addresses they currently resolve to.
 // @Tags Network
 // @Produce json
 // @Security BearerAuth
@@ -126,6 +131,38 @@ func ListNetworkObjects(svc *network.Service) gin.HandlerFunc {
 			Message: "objects_retrieved",
 			Error:   "",
 			Data:    objects,
+		})
+	}
+}
+
+// @Summary Get Resolved Network Object Values
+// @Description Return what an object currently resolves to: the addresses an FQDN object resolved to, the addresses from a List object's sources, or the values of any other object. At most 1000 values are returned; total counts all of them.
+// @Tags Network
+// @Produce json
+// @Security BearerAuth
+// @Param id path int true "Object ID" minimum(1)
+// @Success 200 {object} internal.APIResponse[NetworkObjectResolved] "Success"
+// @Failure 400 {object} internal.APIResponse[any] "Bad Request"
+// @Failure 401 {object} internal.APIResponse[any] "Unauthorized"
+// @Failure 403 {object} internal.APIResponse[any] "Forbidden"
+// @Failure 404 {object} internal.APIResponse[any] "Not Found"
+// @Failure 500 {object} internal.APIResponse[any] "Internal Server Error"
+// @Router /network/object/{id}/resolved [get]
+func GetNetworkObjectResolved(svc *network.Service) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		id, ok := networkObjectPathID(c)
+		if !ok {
+			return
+		}
+		values, total, err := svc.ResolvedObjectValues(id)
+		if err != nil {
+			writeNetworkObjectError(c, "failed_to_get_object_resolution", err)
+			return
+		}
+		c.JSON(http.StatusOK, internal.APIResponse[NetworkObjectResolved]{
+			Status:  "success",
+			Message: "object_resolution_retrieved",
+			Data:    NetworkObjectResolved{Values: values, Total: total},
 		})
 	}
 }

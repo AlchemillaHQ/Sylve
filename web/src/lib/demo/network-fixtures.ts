@@ -23,7 +23,12 @@ import {
 } from '$lib/types/network/global-config';
 import type { HostInterfaceL3Entry, HostInterfaceL3PendingEntry } from '$lib/types/network/ifaceL3';
 import type { MdnsRecordWithManaged, MdnsSettings } from '$lib/types/network/mdns';
-import type { NetworkObject, NetworkObjectUsage } from '$lib/types/network/object';
+import {
+	NetworkObjectType,
+	type NetworkObject,
+	type NetworkObjectUsage
+} from '$lib/types/network/object';
+import { networkObjectNameCode, networkObjectValuesCode } from '$lib/utils/network/object';
 import type { StaticRoute } from '$lib/types/network/route';
 import type { DynamicDNSEntry, DynamicDNSEntryInput } from '$lib/types/services/dynamic-dns';
 import type {
@@ -584,7 +589,7 @@ function createState(hostname: string): DemoNetworkState {
 					id: 1201,
 					objectId: 12,
 					resolvedIp: '203.0.113.42',
-					resolvedValue: 'docs.sylve.io',
+					resolvedValue: '203.0.113.42',
 					createdAt,
 					updatedAt
 				}
@@ -595,6 +600,11 @@ function createState(hostname: string): DemoNetworkState {
 		}),
 		createObject(14, 'monitoring-ip', 'Host', ['10.30.0.121'], {
 			description: 'Available for a demo static lease'
+		}),
+		createObject(15, 'cloudflare-ipv4', 'List', ['https://www.cloudflare.com/ips-v4'], {
+			description: 'Cloudflare edge addresses',
+			lastRefreshAt: updatedAt,
+			resolutions: demoResolutions(15, 'List', ['https://www.cloudflare.com/ips-v4'], updatedAt)
 		})
 	];
 
@@ -1346,6 +1356,95 @@ function refreshObjectUsage(state: DemoNetworkState) {
 	}
 }
 
+function isDynamicObject(type: NetworkObject['type']): boolean {
+	return type === 'FQDN' || type === 'List';
+}
+
+function demoResolutions(
+	id: number,
+	type: NetworkObject['type'],
+	values: string[],
+	at: string
+): NetworkObject['resolutions'] {
+	const resolved =
+		type === 'FQDN'
+			? values.map((_, index) => `203.0.113.${(index % 200) + 20}`)
+			: type === 'List'
+				? values.flatMap((_, source) =>
+						Array.from({ length: 24 }, (_, index) => `198.18.${source}.${index * 8}/29`)
+					)
+				: [];
+	return resolved.map((value, index) => ({
+		id: id * 1000 + index + 1,
+		objectId: id,
+		resolvedIp: value.includes('/') ? '' : value,
+		resolvedValue: value,
+		createdAt: at,
+		updatedAt: at
+	}));
+}
+
+function refreshDemoObject(object: NetworkObject) {
+	if (!isDynamicObject(object.type)) {
+		object.resolutions = [];
+		return;
+	}
+	const values = (object.entries ?? []).map((entry) => entry.value);
+	object.lastRefreshAt = new Date().toISOString();
+	object.lastRefreshError = '';
+	object.resolutions = demoResolutions(object.id, object.type, values, object.lastRefreshAt);
+}
+
+function listedObject(object: NetworkObject): NetworkObject {
+	return {
+		...object,
+		resolutions: null,
+		...(isDynamicObject(object.type) ? { resolvedCount: object.resolutions?.length ?? 0 } : {})
+	};
+}
+
+function objectInput(body: Record<string, unknown>) {
+	return {
+		name: stringValue(body, 'name').trim(),
+		type: stringValue(body, 'type').trim() as NetworkObject['type'],
+		values: [...new Set(stringArray(body, 'values').map((value) => value.trim()))]
+	};
+}
+
+function objectInputCode(
+	state: DemoNetworkState,
+	input: ReturnType<typeof objectInput>,
+	existing?: NetworkObject
+): string {
+	const code =
+		networkObjectNameCode(input.name) ||
+		(NetworkObjectType.options.includes(input.type) ? '' : 'invalid_network_object_type') ||
+		networkObjectValuesCode(input.type, input.values);
+	if (code) return code;
+	if (state.objects.some((object) => object.id !== existing?.id && object.name === input.name)) {
+		return 'network_object_name_conflict';
+	}
+	if (existing && existing.type !== input.type) {
+		refreshObjectUsage(state);
+		if (existing.isUsed) return 'network_object_type_in_use';
+	}
+	return '';
+}
+
+function objectFailure(message: string, code: string): DemoNetworkResponse {
+	const status =
+		code === 'network_object_not_found'
+			? 404
+			: [
+						'network_object_name_conflict',
+						'network_object_type_in_use',
+						'network_object_in_use'
+				  ].includes(code)
+				? 409
+				: 400;
+	return failure(message, code, status);
+}
+
 function updateObjectEntries(object: NetworkObject, values: string[]) {
 	object.entries = values.map((value, index) => ({
 		id: object.id * 100 + index + 1,
@@ -1982,69 +2081,101 @@ export function handleDemoNetworkRequest<T = unknown>(
 
 	if (path === '/network/object' && method === 'GET') {
 		refreshObjectUsage(state);
-		return success(state.objects) as DemoNetworkResponse<T>;
+		return success(state.objects.map(listedObject), 'objects_retrieved') as DemoNetworkResponse<T>;
 	}
 	if (path === '/network/object' && method === 'POST') {
+		const input = objectInput(body);
+		const code = objectInputCode(state, input);
+		if (code) return objectFailure('failed_to_create_object', code) as DemoNetworkResponse<T>;
 		const id = nextID(state.objects);
-		const type = stringValue(body, 'type', 'Host') as NetworkObject['type'];
-		state.objects.push(
-			createObject(
-				id,
-				stringValue(body, 'name', `object-${id}`),
-				type,
-				stringArray(body, 'values'),
-				{
-					createdAt: new Date().toISOString(),
-					updatedAt: new Date().toISOString()
-				}
-			)
-		);
-		return success(id, 'network_object_created', 201) as DemoNetworkResponse<T>;
+		const now = new Date().toISOString();
+		const object = createObject(id, input.name, input.type, input.values, {
+			createdAt: now,
+			updatedAt: now
+		});
+		refreshDemoObject(object);
+		state.objects.push(object);
+		return success(id, 'object_created', 201) as DemoNetworkResponse<T>;
 	}
 	if (path === '/network/object' && method === 'DELETE') {
 		const ids = numberArray(body, 'ids');
+		if (ids.length === 0) {
+			return objectFailure(
+				'invalid_request',
+				'invalid_network_object_request'
+			) as DemoNetworkResponse<T>;
+		}
 		refreshObjectUsage(state);
-		if (state.objects.some((object) => ids.includes(object.id) && object.isUsed)) {
-			return failure(
-				'network_object_in_use',
-				'network_object_in_use',
-				409
+		const chosen = state.objects.filter((object) => ids.includes(object.id));
+		if (chosen.length !== new Set(ids).size) {
+			return objectFailure(
+				'failed_to_bulk_delete_objects',
+				'network_object_not_found'
+			) as DemoNetworkResponse<T>;
+		}
+		if (chosen.some((object) => object.isUsed)) {
+			return objectFailure(
+				'failed_to_bulk_delete_objects',
+				'network_object_in_use'
 			) as DemoNetworkResponse<T>;
 		}
 		for (const id of ids) deleteByID(state.objects, id);
-		return mutationSuccess('network_objects_deleted') as DemoNetworkResponse<T>;
+		return mutationSuccess('objects_deleted') as DemoNetworkResponse<T>;
+	}
+	const resolvedMatch = path.match(/^\/network\/object\/(\d+)\/resolved$/);
+	if (resolvedMatch && method === 'GET') {
+		const object = state.objects.find((item) => item.id === Number(resolvedMatch[1]));
+		if (!object) {
+			return objectFailure(
+				'failed_to_get_object_resolution',
+				'network_object_not_found'
+			) as DemoNetworkResponse<T>;
+		}
+		const values = isDynamicObject(object.type)
+			? (object.resolutions ?? []).map((row) => row.resolvedValue || row.resolvedIp)
+			: (object.entries ?? []).map((entry) => entry.value);
+		return success(
+			{ values: values.slice(0, 1000), total: values.length },
+			'object_resolution_retrieved'
+		) as DemoNetworkResponse<T>;
 	}
 	let match = path.match(/^\/network\/object\/(\d+)$/);
 	if (match && method === 'PUT') {
 		const id = Number(match[1]);
 		const object = state.objects.find((item) => item.id === id);
-		if (!object)
-			return failure(
-				'network_object_not_found',
+		if (!object) {
+			return objectFailure(
+				'failed_to_edit_object',
 				'network_object_not_found'
 			) as DemoNetworkResponse<T>;
-		object.name = stringValue(body, 'name', object.name);
-		object.type = stringValue(body, 'type', object.type) as NetworkObject['type'];
-		updateObjectEntries(object, stringArray(body, 'values'));
-		return mutationSuccess('network_object_updated') as DemoNetworkResponse<T>;
+		}
+		const input = objectInput(body);
+		const code = objectInputCode(state, input, object);
+		if (code) return objectFailure('failed_to_edit_object', code) as DemoNetworkResponse<T>;
+		object.name = input.name;
+		object.type = input.type;
+		updateObjectEntries(object, input.values);
+		refreshDemoObject(object);
+		return mutationSuccess('object_updated') as DemoNetworkResponse<T>;
 	}
 	if (match && method === 'DELETE') {
 		const id = Number(match[1]);
 		refreshObjectUsage(state);
-		if (state.objects.find((object) => object.id === id)?.isUsed) {
-			return failure(
-				'network_object_in_use',
-				'network_object_in_use',
-				409
-			) as DemoNetworkResponse<T>;
-		}
-		if (!deleteByID(state.objects, id)) {
-			return failure(
-				'network_object_not_found',
+		const object = state.objects.find((item) => item.id === id);
+		if (!object) {
+			return objectFailure(
+				'failed_to_delete_object',
 				'network_object_not_found'
 			) as DemoNetworkResponse<T>;
 		}
-		return mutationSuccess('network_object_deleted') as DemoNetworkResponse<T>;
+		if (object.isUsed) {
+			return objectFailure(
+				'failed_to_delete_object',
+				'network_object_in_use'
+			) as DemoNetworkResponse<T>;
+		}
+		deleteByID(state.objects, id);
+		return mutationSuccess('object_deleted') as DemoNetworkResponse<T>;
 	}
 
 	if (path === '/network/switch' && method === 'GET') {

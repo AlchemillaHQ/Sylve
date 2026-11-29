@@ -508,7 +508,7 @@ under sponsorship from the FreeBSD Foundation.
 			name: initiator.nickname,
 			detail: initiator.targetName
 		}))}
-		remove={(id, options) => deleteISCSIInitiator(id, options)}
+		remove={deleteISCSIInitiator}
 		onClose={() => (deleteItems = null)}
 		onDone={(deleted) => {
 			selection = Object.fromEntries(

@@ -187,7 +187,12 @@ export function getNodeNavigation(
 			icon: 'icon-[mdi--network]',
 			need: host,
 			children: [
-				preview('network-objects', 'Objects', 'icon-[clarity--objects-solid]'),
+				{
+					id: 'network-objects',
+					label: 'Objects',
+					icon: 'icon-[clarity--objects-solid]',
+					href: `/${node}/network/objects`
+				},
 				preview('network-interfaces', 'Interfaces', 'icon-[carbon--network-interface]'),
 				{
 					id: 'network-switches',

@@ -532,6 +532,7 @@ func RegisterRoutes(r *gin.Engine,
 			objects.DELETE("", networkHandlers.BulkDeleteNetworkObjects(networkService))
 			objects.DELETE("/:id", networkHandlers.DeleteNetworkObject(networkService))
 			objects.PUT("/:id", networkHandlers.EditNetworkObject(networkService))
+			objects.GET("/:id/resolved", networkHandlers.GetNetworkObjectResolved(networkService))
 		}
 
 		traffic := network.Group("/firewall/traffic")

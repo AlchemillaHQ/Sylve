@@ -84,8 +84,99 @@ func (s *Service) GetObjects() ([]networkModels.Object, error) {
 	if err := s.populateObjectUsage(objects); err != nil {
 		return nil, err
 	}
+	if err := s.populateResolvedCounts(objects); err != nil {
+		return nil, err
+	}
 
 	return objects, nil
+}
+
+func (s *Service) populateResolvedCounts(objects []networkModels.Object) error {
+	byID := make(map[uint]*networkModels.Object)
+	for i := range objects {
+		if isDynamicObjectType(objects[i].Type) {
+			count := uint(0)
+			objects[i].ResolvedCount = &count
+			byID[objects[i].ID] = &objects[i]
+		}
+	}
+	if len(byID) == 0 {
+		return nil
+	}
+
+	if s.DB.Migrator().HasTable(&networkModels.ObjectResolution{}) {
+		var counts []struct {
+			ObjectID uint
+			Count    uint
+		}
+		if err := s.DB.Model(&networkModels.ObjectResolution{}).
+			Select("object_id, COUNT(*) AS count").
+			Group("object_id").
+			Scan(&counts).Error; err != nil {
+			return fmt.Errorf("failed to count network object resolutions: %w", err)
+		}
+		for _, row := range counts {
+			if object := byID[row.ObjectID]; object != nil && object.Type == "FQDN" {
+				*object.ResolvedCount = row.Count
+			}
+		}
+	}
+
+	if s.DB.Migrator().HasTable(&networkModels.ObjectListSnapshot{}) {
+		var snapshots []networkModels.ObjectListSnapshot
+		if err := s.DB.Select("object_id", "value_count").Find(&snapshots).Error; err != nil {
+			return fmt.Errorf("failed to count network object list values: %w", err)
+		}
+		for _, snapshot := range snapshots {
+			if object := byID[snapshot.ObjectID]; object != nil && object.Type == "List" {
+				*object.ResolvedCount = snapshot.ValueCount
+			}
+		}
+	}
+
+	return nil
+}
+
+const maxResolvedObjectValues = 1000
+
+func (s *Service) ResolvedObjectValues(id uint) ([]string, int, error) {
+	var object networkModels.Object
+	if err := s.DB.Preload("Entries").Preload("Resolutions").First(&object, id).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, 0, networkObjectNotFound(err)
+		}
+		return nil, 0, err
+	}
+
+	values := []string{}
+	switch object.Type {
+	case "List":
+		listed, err := s.loadListSnapshotValues(id)
+		if err != nil {
+			return nil, 0, fmt.Errorf("failed to load list snapshot for object %d: %w", id, err)
+		}
+		values = append(values, listed...)
+	case "FQDN":
+		for _, resolution := range object.Resolutions {
+			value := strings.TrimSpace(resolution.ResolvedValue)
+			if value == "" {
+				value = strings.TrimSpace(resolution.ResolvedIP)
+			}
+			if value != "" {
+				values = append(values, value)
+			}
+		}
+	default:
+		for _, entry := range object.Entries {
+			values = append(values, entry.Value)
+		}
+	}
+
+	total := len(values)
+	if total > maxResolvedObjectValues {
+		values = values[:maxResolvedObjectValues]
+	}
+	return values, total, nil
 }
 
 func validateType(oType string) error {
@@ -382,7 +473,7 @@ func (s *Service) CreateObject(name string, oType string, values []string) (uint
 		return 0, err
 	}
 
-	if oType == "FQDN" || oType == "List" {
+	if isDynamicObjectType(oType) {
 		if err := s.RefreshObjectByID(object.ID); err != nil {
 			_ = s.DB.Where("object_id = ?", object.ID).Delete(&networkModels.ObjectListSnapshot{}).Error
 			_ = s.DB.Where("object_id = ?", object.ID).Delete(&networkModels.ObjectResolution{}).Error
@@ -390,12 +481,6 @@ func (s *Service) CreateObject(name string, oType string, values []string) (uint
 			_ = s.DB.Delete(&networkModels.Object{}, object.ID).Error
 			return 0, err
 		}
-	} else if err := s.ApplyFirewallIfEnabled(); err != nil {
-		_ = s.DB.Where("object_id = ?", object.ID).Delete(&networkModels.ObjectListSnapshot{}).Error
-		_ = s.DB.Where("object_id = ?", object.ID).Delete(&networkModels.ObjectResolution{}).Error
-		_ = s.DB.Where("object_id = ?", object.ID).Delete(&networkModels.ObjectEntry{}).Error
-		_ = s.DB.Delete(&networkModels.Object{}, object.ID).Error
-		return 0, err
 	}
 
 	return object.ID, nil
@@ -416,11 +501,7 @@ func (s *Service) deleteObjects(ids []uint) error {
 	}
 
 	var objects []networkModels.Object
-	if err := s.DB.
-		Preload("Entries").
-		Preload("Resolutions").
-		Where("id IN ?", ids).
-		Find(&objects).Error; err != nil {
+	if err := s.DB.Where("id IN ?", ids).Find(&objects).Error; err != nil {
 		return err
 	}
 
@@ -438,19 +519,13 @@ func (s *Service) deleteObjects(ids []uint) error {
 		return err
 	}
 
-	previousStates := make([]networkModels.Object, 0, len(ids))
 	for _, id := range ids {
-		object := byID[id]
-		if object.IsUsed {
+		if byID[id].IsUsed {
 			return networkObjectConflict("network_object_in_use", nil)
 		}
-		if err := s.hydrateListSnapshotResolutions(object); err != nil {
-			return err
-		}
-		previousStates = append(previousStates, cloneObjectState(*object))
 	}
 
-	if err := s.DB.Transaction(func(tx *gorm.DB) error {
+	return s.DB.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Where("object_id IN ?", ids).Delete(&networkModels.ObjectListSnapshot{}).Error; err != nil {
 			return fmt.Errorf("failed to delete network object list snapshots: %w", err)
 		}
@@ -468,18 +543,7 @@ func (s *Service) deleteObjects(ids []uint) error {
 			return fmt.Errorf("network object delete count mismatch: got %d want %d", result.RowsAffected, len(ids))
 		}
 		return nil
-	}); err != nil {
-		return err
-	}
-
-	if err := s.ApplyFirewallIfEnabled(); err != nil {
-		if rollbackErr := s.restoreObjectStates(previousStates); rollbackErr != nil {
-			return fmt.Errorf("failed to apply firewall after network object deletion: %w (rollback_failed: %v)", err, rollbackErr)
-		}
-		return err
-	}
-
-	return nil
+	})
 }
 
 func (s *Service) IsObjectUsedByJail(id uint) (bool, []uint, error) {
@@ -513,17 +577,6 @@ func (s *Service) IsObjectUsedByJail(id uint) (bool, []uint, error) {
 	return false, []uint{}, nil
 }
 
-func cloneObjectState(object networkModels.Object) networkModels.Object {
-	out := object
-	if object.LastRefreshAt != nil {
-		t := *object.LastRefreshAt
-		out.LastRefreshAt = &t
-	}
-	out.Entries = append([]networkModels.ObjectEntry(nil), object.Entries...)
-	out.Resolutions = append([]networkModels.ObjectResolution(nil), object.Resolutions...)
-	return out
-}
-
 func (s *Service) hydrateListSnapshotResolutions(object *networkModels.Object) error {
 	if object == nil || object.Type != "List" {
 		return nil
@@ -547,21 +600,6 @@ func (s *Service) hydrateListSnapshotResolutions(object *networkModels.Object) e
 	}
 
 	return nil
-}
-
-func (s *Service) restoreObjectState(previous networkModels.Object) error {
-	return s.restoreObjectStates([]networkModels.Object{previous})
-}
-
-func (s *Service) restoreObjectStates(previous []networkModels.Object) error {
-	return s.DB.Transaction(func(tx *gorm.DB) error {
-		for _, object := range previous {
-			if err := restoreObjectState(tx, object); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
 }
 
 func restoreObjectState(tx *gorm.DB, previous networkModels.Object) error {
@@ -637,7 +675,11 @@ func restoreObjectState(tx *gorm.DB, previous networkModels.Object) error {
 	return nil
 }
 
-func (s *Service) replaceObjectWithValues(id uint, name string, oType string, values []string, autoUpdate bool, refreshInterval uint, preserveResolutions bool) error {
+func isDynamicObjectType(oType string) bool {
+	return oType == "FQDN" || oType == "List"
+}
+
+func replaceObjectWithValues(tx *gorm.DB, id uint, name string, oType string, values []string, autoUpdate bool, refreshInterval uint, preserveResolutions bool) error {
 	updates := map[string]interface{}{
 		"name":                     name,
 		"type":                     oType,
@@ -652,35 +694,128 @@ func (s *Service) replaceObjectWithValues(id uint, name string, oType string, va
 		updates["resolution_checksum"] = ""
 	}
 
-	if err := s.DB.Model(&networkModels.Object{}).Where("id = ?", id).Updates(updates).Error; err != nil {
+	if err := tx.Model(&networkModels.Object{}).Where("id = ?", id).Updates(updates).Error; err != nil {
 		return fmt.Errorf("failed to update object %d: %w", id, err)
 	}
 
-	if err := s.DB.Where("object_id = ?", id).Delete(&networkModels.ObjectEntry{}).Error; err != nil {
+	if err := tx.Where("object_id = ?", id).Delete(&networkModels.ObjectEntry{}).Error; err != nil {
 		return fmt.Errorf("failed to delete existing entries for object %d: %w", id, err)
 	}
 
 	if !preserveResolutions {
-		if err := s.DB.Where("object_id = ?", id).Delete(&networkModels.ObjectResolution{}).Error; err != nil {
+		if err := tx.Where("object_id = ?", id).Delete(&networkModels.ObjectResolution{}).Error; err != nil {
 			return fmt.Errorf("failed to delete resolutions for object %d: %w", id, err)
 		}
-		if err := s.DB.Where("object_id = ?", id).Delete(&networkModels.ObjectListSnapshot{}).Error; err != nil {
+		if err := tx.Where("object_id = ?", id).Delete(&networkModels.ObjectListSnapshot{}).Error; err != nil {
 			return fmt.Errorf("failed to delete list snapshots for object %d: %w", id, err)
 		}
 	}
 
 	for _, value := range values {
-		entry := networkModels.ObjectEntry{
-			ObjectID: id,
-			Value:    value,
-		}
-
-		if err := s.DB.Create(&entry).Error; err != nil {
+		if err := tx.Create(&networkModels.ObjectEntry{ObjectID: id, Value: value}).Error; err != nil {
 			return fmt.Errorf("failed to create entry for object %d: %w", id, err)
 		}
 	}
 
 	return nil
+}
+
+type objectEditPlan struct {
+	vmMAC    *objectEditMAC
+	switches []networkModels.StandardSwitch
+	jailIDs  []uint
+}
+
+type objectEditMAC struct {
+	rid      uint
+	from, to string
+}
+
+func (s *Service) planUsedObjectEdit(id uint, object networkModels.Object, values []string) (objectEditPlan, error) {
+	var plan objectEditPlan
+
+	switch object.Type {
+	case "Mac":
+		var vmNetworks []vmModels.Network
+		if err := s.DB.Where("mac_id = ?", id).Find(&vmNetworks).Error; err != nil {
+			return plan, fmt.Errorf("failed to find VM networks using object %d: %w", id, err)
+		}
+		if len(vmNetworks) > 0 {
+			if len(values) != 1 {
+				return plan, networkObjectConflict("network_object_vm_requires_one_mac", nil)
+			}
+			var vm vmModels.VM
+			if err := s.DB.First(&vm, vmNetworks[0].VMID).Error; err != nil {
+				return plan, fmt.Errorf("failed to find VM for network %d: %w", vmNetworks[0].ID, err)
+			}
+			if s.LibVirt != nil && s.LibVirt.IsVirtualizationEnabled() {
+				inactive, err := s.LibVirt.IsDomainInactive(vm.RID)
+				if err != nil {
+					return plan, fmt.Errorf("failed to check if VM %d is inactive: %w", vm.RID, err)
+				}
+				if !inactive {
+					return plan, networkObjectConflict("network_object_active_vm_conflict", nil)
+				}
+				if len(object.Entries) > 0 && object.Entries[0].Value != values[0] {
+					plan.vmMAC = &objectEditMAC{rid: vm.RID, from: object.Entries[0].Value, to: values[0]}
+				}
+			}
+		}
+	case "Host":
+		if err := preloadStandardSwitch(s.DB).
+			Where("gateway_address_object_id = ? OR gateway6_address_object_id = ?", id, id).
+			Find(&plan.switches).Error; err != nil {
+			return plan, fmt.Errorf("failed to find standard switches using object %d: %w", id, err)
+		}
+		if len(plan.switches) > 0 && len(values) != 1 {
+			return plan, networkObjectConflict("network_object_switch_requires_one_host", nil)
+		}
+	case "Network":
+		if err := preloadStandardSwitch(s.DB).
+			Where("network_object_id = ? OR network6_object_id = ? OR id IN (?)", id, id,
+				s.DB.Model(&networkModels.StandardSwitchAddress{}).Select("switch_id").Where("object_id = ?", id)).
+			Find(&plan.switches).Error; err != nil {
+			return plan, fmt.Errorf("failed to find standard switches using object %d: %w", id, err)
+		}
+		candidate := networkModels.Object{ID: id, Type: "Network"}
+		for _, value := range values {
+			candidate.Entries = append(candidate.Entries, networkModels.ObjectEntry{Value: value})
+		}
+		for _, sw := range plan.switches {
+			if sw.NetworkID != nil && *sw.NetworkID == id {
+				sw.NetworkObj = &candidate
+			}
+			if sw.Network6ID != nil && *sw.Network6ID == id {
+				sw.Network6Obj = &candidate
+			}
+			sw.Addresses = slices.Clone(sw.Addresses)
+			for i := range sw.Addresses {
+				if sw.Addresses[i].ObjectID != nil && *sw.Addresses[i].ObjectID == id {
+					sw.Addresses[i].Object = &candidate
+				}
+			}
+			for _, family := range []int{4, 6} {
+				if _, err := normalizeStandardSwitchCIDRs(sw.Networks(family), family); err != nil {
+					return plan, networkObjectConflict("network_object_switch_invalid_addresses", err)
+				}
+			}
+		}
+	default:
+		return plan, nil
+	}
+
+	usedByJail, jailIDs, err := s.IsObjectUsedByJail(id)
+	if err != nil {
+		return plan, err
+	}
+	if usedByJail {
+		if len(values) != 1 {
+			return plan, networkObjectConflict("network_object_jail_requires_one_value", nil)
+		}
+		plan.jailIDs = jailIDs
+	}
+
+	return plan, nil
 }
 
 func (s *Service) EditObject(id uint, name string, oType string, values []string) error {
@@ -785,498 +920,108 @@ func (s *Service) EditObject(id uint, name string, oType string, values []string
 		}
 	}
 
-	previousState := cloneObjectState(object)
-	dhcpApplied := false
-	var previousSwitchRuntime []networkModels.StandardSwitch
-	var currentSwitchRuntime []networkModels.StandardSwitch
-	rollbackObjectEdit := func() error {
-		if err := s.restoreObjectState(previousState); err != nil {
+	plan := objectEditPlan{}
+	if used {
+		if plan, err = s.planUsedObjectEdit(id, object, values); err != nil {
 			return err
 		}
-		var restoreErr error
-		if dhcpApplied {
-			if err := s.WriteDHCPConfig(); err != nil {
-				restoreErr = errors.Join(restoreErr, fmt.Errorf("failed to restore DHCP configuration: %w", err))
-			}
-		}
-		if len(currentSwitchRuntime) != 0 {
-			if err := s.syncStandardSwitchTransitions(previousSwitchRuntime, currentSwitchRuntime, true); err != nil {
-				restoreErr = errors.Join(restoreErr, fmt.Errorf("failed to restore standard switch runtime: %w", err))
-			}
-		}
-		return restoreErr
 	}
-	syncSwitchesAfterObjectEdit := func(previous []networkModels.StandardSwitch) error {
+
+	autoUpdate, refreshInterval := objectRefreshSettings(oType)
+	preserveResolutions := isDynamicObjectType(object.Type) && isDynamicObjectType(oType)
+	if err := s.DB.Transaction(func(tx *gorm.DB) error {
+		return replaceObjectWithValues(tx, id, name, oType, values, autoUpdate, refreshInterval, preserveResolutions)
+	}); err != nil {
+		return err
+	}
+
+	var undo []func() error
+	restore := func() error {
+		err := s.DB.Transaction(func(tx *gorm.DB) error { return restoreObjectState(tx, object) })
+		for i := len(undo) - 1; i >= 0; i-- {
+			err = errors.Join(err, undo[i]())
+		}
+		return err
+	}
+	fail := func(cause error) error {
+		if err := restore(); err != nil {
+			return fmt.Errorf("%w (rollback_failed: %v)", cause, err)
+		}
+		return cause
+	}
+
+	if change := plan.vmMAC; change != nil {
+		if err := s.LibVirt.FindAndChangeMAC(change.rid, change.from, change.to); err != nil {
+			return fail(fmt.Errorf("failed to change MAC address in VM %d: %w", change.rid, err))
+		}
+		undo = append(undo, func() error {
+			if err := s.LibVirt.FindAndChangeMAC(change.rid, change.to, change.from); err != nil {
+				return fmt.Errorf("failed to restore MAC address in VM %d: %w", change.rid, err)
+			}
+			return nil
+		})
+	}
+
+	if previous := plan.switches; len(previous) > 0 {
 		current := make([]networkModels.StandardSwitch, 0, len(previous))
 		for _, before := range previous {
 			after, err := loadStandardSwitch(s.DB, before.ID)
 			if err != nil {
-				loadErr := fmt.Errorf("reload standard switch %d after editing object %d: %w", before.ID, id, err)
-				if rollbackErr := rollbackObjectEdit(); rollbackErr != nil {
-					return errors.Join(loadErr, fmt.Errorf("restore previous object: %w", rollbackErr))
-				}
-				return loadErr
+				return fail(fmt.Errorf("reload standard switch %d after editing object %d: %w", before.ID, id, err))
 			}
 			current = append(current, after)
 		}
-		previousSwitchRuntime = previous
-		currentSwitchRuntime = current
-		syncErr := s.syncStandardSwitchTransitions(previous, current, false)
-		if syncErr == nil {
+		undo = append(undo, func() error {
+			if err := s.syncStandardSwitchTransitions(previous, current, true); err != nil {
+				return fmt.Errorf("failed to restore standard switch runtime: %w", err)
+			}
 			return nil
-		}
-		rollbackErr := rollbackObjectEdit()
-		if rollbackErr != nil {
-			return fmt.Errorf(
-				"failed to sync standard switches after editing object %d: %w",
-				id,
-				errors.Join(syncErr, fmt.Errorf("restore previous object: %w", rollbackErr)),
-			)
-		}
-		return fmt.Errorf("failed to sync standard switches after editing object %d: %w", id, syncErr)
-	}
-
-	autoUpdate, refreshInterval := objectRefreshSettings(oType)
-
-	/* This object isn't used anywhere, yay! It's going to be an easy edit */
-	if !used {
-		preserveResolutions := (object.Type == "FQDN" || object.Type == "List") && (oType == "FQDN" || oType == "List")
-		if err := s.replaceObjectWithValues(id, name, oType, values, autoUpdate, refreshInterval, preserveResolutions); err != nil {
-			return err
-		}
-	} else {
-		updated := false
-
-		if object.Type == "Mac" {
-			var vmNetworks []vmModels.Network
-			var jailNetworks []jailModels.Network
-			var dhcpLeases []networkModels.DHCPStaticLease
-
-			if err := s.DB.Preload("AddressObj.Entries").Where("mac_id = ?", id).Find(&vmNetworks).Error; err != nil {
-				return fmt.Errorf("failed to find VM networks using object %d: %w", id, err)
-			}
-
-			if err := s.DB.Preload("MacAddressObj.Entries").Where("mac_id = ?", id).Find(&jailNetworks).Error; err != nil {
-				return fmt.Errorf("failed to find jail networks using object %d: %w", id, err)
-			}
-
-			if err := s.DB.Preload("MACObject.Entries").Where("mac_object_id = ?", id).Find(&dhcpLeases).Error; err != nil {
-				return fmt.Errorf("failed to find DHCP leases: %d %w", id, err)
-			}
-
-			var vm vmModels.VM
-			if len(vmNetworks) > 0 {
-				if err := s.DB.First(&vm, vmNetworks[0].VMID).Error; err != nil {
-					return fmt.Errorf("failed to find VM for network %d: %w", vmNetworks[0].ID, err)
-				}
-			}
-
-			/* Object was used in a VM, but now we're changing it to something else, we can't do that */
-			if len(vmNetworks) > 0 && oType != "Mac" {
-				return networkObjectConflict("network_object_type_in_use", nil)
-			}
-
-			/* MAC Used in a VM */
-			if len(vmNetworks) > 0 && oType == "Mac" {
-				if len(values) != 1 {
-					return networkObjectConflict("network_object_vm_requires_one_mac", nil)
-				}
-
-				object.Name = name
-				object.Type = oType
-
-				if s.LibVirt.IsVirtualizationEnabled() {
-					active, err := s.LibVirt.IsDomainInactive(vm.RID)
-
-					if err != nil {
-						return fmt.Errorf("failed to check if VM %d is inactive: %w", vm.RID, err)
-					}
-
-					if !active {
-						return networkObjectConflict("network_object_active_vm_conflict", nil)
-					}
-				}
-
-				if err := s.DB.Save(&object).Error; err != nil {
-					return fmt.Errorf("failed to update object %d: %w", id, err)
-				}
-
-				if err := s.DB.Where("object_id = ?", id).Delete(&networkModels.ObjectEntry{}).Error; err != nil {
-					return fmt.Errorf("failed to delete existing entries for object %d: %w", id, err)
-				}
-
-				for _, value := range values {
-					entry := networkModels.ObjectEntry{
-						ObjectID: id,
-						Value:    value,
-					}
-
-					if err := s.DB.Create(&entry).Error; err != nil {
-						return fmt.Errorf("failed to create entry for object %d: %w", id, err)
-					}
-				}
-
-				if s.LibVirt.IsVirtualizationEnabled() {
-					err = s.LibVirt.FindAndChangeMAC(vm.RID, object.Entries[0].Value, values[0])
-					if err != nil {
-						return fmt.Errorf("failed to change MAC address in VM %d: %w", vm.RID, err)
-					}
-				}
-
-				updated = true
-			}
-
-			/* Object was used in a Jail, but now we're changing it to something else, we can't do that */
-			if len(jailNetworks) > 0 && oType != "Mac" {
-				return networkObjectConflict("network_object_type_in_use", nil)
-			}
-
-			/* MAC Used in a Jail */
-			if len(jailNetworks) > 0 && oType == "Mac" {
-				err := s.AddNetworkObjectEditJailTrigger(id, name, oType, values)
-				if err != nil {
-					return fmt.Errorf("failed to add network object edit jail trigger for object %d: %w", id, err)
-				}
-
-				updated = true
-			}
-
-			/* Object was used in DHCP leases, but now we're changing it to something else, we can't do that */
-			if len(dhcpLeases) > 0 && oType != "Mac" {
-				return networkObjectConflict("network_object_type_in_use", nil)
-			}
-
-			/* MAC Used in DHCP leases */
-			if len(dhcpLeases) > 0 && oType == "Mac" {
-				if len(values) != 1 {
-					return networkObjectConflict("network_object_dhcp_requires_one_mac", nil)
-				}
-
-				object.Name = name
-				object.Type = oType
-
-				if err := s.DB.Save(&object).Error; err != nil {
-					return fmt.Errorf("failed to update object %d: %w", id, err)
-				}
-
-				if err := s.DB.Where("object_id = ?", id).Delete(&networkModels.ObjectEntry{}).Error; err != nil {
-					return fmt.Errorf("failed to delete existing entries for object %d: %w", id, err)
-				}
-
-				for _, value := range values {
-					entry := networkModels.ObjectEntry{
-						ObjectID: id,
-						Value:    value,
-					}
-					if err := s.DB.Create(&entry).Error; err != nil {
-						return fmt.Errorf("failed to create entry for object %d: %w", id, err)
-					}
-				}
-
-				updated = true
-			}
-		}
-
-		if object.Type == "Host" {
-			/* IP used by switches */
-			var switches []networkModels.StandardSwitch
-			if err := s.DB.
-				Preload("NetworkObj.Entries").
-				Preload("Network6Obj.Entries").
-				Preload("Addresses", func(db *gorm.DB) *gorm.DB { return db.Order("family, ordering, id") }).
-				Preload("Addresses.Object.Entries").
-				Preload("GatewayAddressObj.Entries").
-				Preload("Gateway6AddressObj.Entries").
-				Where("gateway_address_object_id = ? OR gateway6_address_object_id = ?", id, id).
-				Find(&switches).Error; err != nil {
-				return fmt.Errorf("failed to find standard switches using object %d: %w", id, err)
-			}
-
-			if len(switches) > 0 && oType != "Host" {
-				return networkObjectConflict("network_object_type_in_use", nil)
-			}
-
-			if len(switches) > 0 && oType == "Host" {
-				if len(values) != 1 {
-					return networkObjectConflict("network_object_switch_requires_one_host", nil)
-				}
-
-				object.Name = name
-				object.Type = oType
-
-				if err := s.DB.Save(&object).Error; err != nil {
-					return fmt.Errorf("failed to update object %d: %w", id, err)
-				}
-
-				if err := s.DB.Where("object_id = ?", id).Delete(&networkModels.ObjectEntry{}).Error; err != nil {
-					return fmt.Errorf("failed to delete existing entries for object %d: %w", id, err)
-				}
-
-				for _, value := range values {
-					entry := networkModels.ObjectEntry{
-						ObjectID: id,
-						Value:    value,
-					}
-
-					if err := s.DB.Create(&entry).Error; err != nil {
-						return fmt.Errorf("failed to create entry for object %d: %w", id, err)
-					}
-				}
-
-				if err := syncSwitchesAfterObjectEdit(switches); err != nil {
-					return err
-				}
-
-				updated = true
-			}
-
-			/* IP used by jails */
-			var jailNetworks []jailModels.Network
-			if err := s.DB.Where("ipv4_id = ? OR ipv4_gw_id = ? OR ipv6_id = ? OR ipv6_gw_id = ?", id, id, id, id).Find(&jailNetworks).Error; err != nil {
-				return fmt.Errorf("failed to find jail networks using object %d: %w", id, err)
-			}
-
-			if len(jailNetworks) > 0 && oType != "Host" {
-				return networkObjectConflict("network_object_type_in_use", nil)
-			}
-
-			if len(jailNetworks) > 0 && oType == "Host" {
-				err := s.AddNetworkObjectEditJailTrigger(id, name, oType, values)
-				if err != nil {
-					return fmt.Errorf("failed to add network object edit jail trigger for object %d: %w", id, err)
-				}
-
-				updated = true
-			}
-
-			var dhcpLeases []networkModels.DHCPStaticLease
-			if err := s.DB.Preload("IPObject.Entries").Where("ip_object_id = ?", id).Find(&dhcpLeases).Error; err != nil {
-				return fmt.Errorf("failed to find DHCP leases: %d %w", id, err)
-			}
-
-			/* Object was used in DHCP leases, but now we're changing it to something else, we can't do that */
-			if len(dhcpLeases) > 0 && oType != "Host" {
-				return networkObjectConflict("network_object_type_in_use", nil)
-			}
-
-			/* IP Used in DHCP leases */
-			if len(dhcpLeases) > 0 && oType == "Host" {
-				if len(values) != 1 {
-					return networkObjectConflict("network_object_dhcp_requires_one_host", nil)
-				}
-
-				object.Name = name
-				object.Type = oType
-
-				if err := s.DB.Save(&object).Error; err != nil {
-					return fmt.Errorf("failed to update object %d: %w", id, err)
-				}
-
-				if err := s.DB.Where("object_id = ?", id).Delete(&networkModels.ObjectEntry{}).Error; err != nil {
-					return fmt.Errorf("failed to delete existing entries for object %d: %w", id, err)
-				}
-
-				for _, value := range values {
-					entry := networkModels.ObjectEntry{
-						ObjectID: id,
-						Value:    value,
-					}
-					if err := s.DB.Create(&entry).Error; err != nil {
-						return fmt.Errorf("failed to create entry for object %d: %w", id, err)
-					}
-				}
-
-				updated = true
-			}
-		}
-
-		if object.Type == "Network" {
-			/* Network used by switches */
-			var switches []networkModels.StandardSwitch
-			if err := s.DB.
-				Preload("NetworkObj.Entries").
-				Preload("Network6Obj.Entries").
-				Preload("Addresses", func(db *gorm.DB) *gorm.DB { return db.Order("family, ordering, id") }).
-				Preload("Addresses.Object.Entries").
-				Preload("GatewayAddressObj.Entries").
-				Preload("Gateway6AddressObj.Entries").
-				Where("network_object_id = ? OR network6_object_id = ? OR id IN (?)", id, id,
-					s.DB.Model(&networkModels.StandardSwitchAddress{}).Select("switch_id").Where("object_id = ?", id)).
-				Find(&switches).Error; err != nil {
-				return fmt.Errorf("failed to find standard switches using object %d: %w", id, err)
-			}
-
-			if len(switches) > 0 && oType != "Network" {
-				return networkObjectConflict("network_object_type_in_use", nil)
-			}
-
-			if len(switches) > 0 && oType == "Network" {
-				candidate := networkModels.Object{ID: id, Type: "Network"}
-				for _, value := range values {
-					candidate.Entries = append(candidate.Entries, networkModels.ObjectEntry{Value: value})
-				}
-				for _, sw := range switches {
-					if sw.NetworkID != nil && *sw.NetworkID == id {
-						sw.NetworkObj = &candidate
-					}
-					if sw.Network6ID != nil && *sw.Network6ID == id {
-						sw.Network6Obj = &candidate
-					}
-					sw.Addresses = slices.Clone(sw.Addresses)
-					for i := range sw.Addresses {
-						if sw.Addresses[i].ObjectID != nil && *sw.Addresses[i].ObjectID == id {
-							sw.Addresses[i].Object = &candidate
-						}
-					}
-					for _, family := range []int{4, 6} {
-						if _, err := normalizeStandardSwitchCIDRs(sw.Networks(family), family); err != nil {
-							return networkObjectConflict("network_object_switch_invalid_addresses", err)
-						}
-					}
-				}
-
-				object.Name = name
-				object.Type = oType
-
-				if err := s.DB.Save(&object).Error; err != nil {
-					return fmt.Errorf("failed to update object %d: %w", id, err)
-				}
-
-				if err := s.DB.Where("object_id = ?", id).Delete(&networkModels.ObjectEntry{}).Error; err != nil {
-					return fmt.Errorf("failed to delete existing entries for object %d: %w", id, err)
-				}
-
-				for _, value := range values {
-					entry := networkModels.ObjectEntry{
-						ObjectID: id,
-						Value:    value,
-					}
-
-					if err := s.DB.Create(&entry).Error; err != nil {
-						return fmt.Errorf("failed to create entry for object %d: %w", id, err)
-					}
-				}
-
-				if err := syncSwitchesAfterObjectEdit(switches); err != nil {
-					return err
-				}
-
-				updated = true
-			}
-
-			/* Network used by jails */
-			var jailNetworks []jailModels.Network
-			if err := s.DB.Where("ipv4_id = ? OR ipv4_gw_id = ? OR ipv6_id = ? OR ipv6_gw_id = ?", id, id, id, id).Find(&jailNetworks).Error; err != nil {
-				return fmt.Errorf("failed to find jail networks using object %d: %w", id, err)
-			}
-
-			if len(jailNetworks) > 0 && oType != "Network" {
-				return networkObjectConflict("network_object_type_in_use", nil)
-			}
-
-			if len(jailNetworks) > 0 && oType == "Network" {
-				err := s.AddNetworkObjectEditJailTrigger(id, name, oType, values)
-				if err != nil {
-					return fmt.Errorf("failed to add network object edit jail trigger for object %d: %w", id, err)
-				}
-
-				updated = true
-			}
-		}
-
-		if !updated {
-			preserveResolutions := (object.Type == "FQDN" || object.Type == "List") && (oType == "FQDN" || oType == "List")
-			if err := s.replaceObjectWithValues(id, name, oType, values, autoUpdate, refreshInterval, preserveResolutions); err != nil {
-				return err
-			}
+		})
+		if err := s.syncStandardSwitchTransitions(previous, current, false); err != nil {
+			return fail(fmt.Errorf("failed to sync standard switches after editing object %d: %w", id, err))
 		}
 	}
 
 	if dhcpReferenced {
 		if err := s.WriteDHCPConfig(); err != nil {
-			if rollbackErr := rollbackObjectEdit(); rollbackErr != nil {
-				return fmt.Errorf("failed to apply DHCP configuration after object %d edit: %w (rollback_failed: %v)", id, err, rollbackErr)
-			}
-			return fmt.Errorf("failed to apply DHCP configuration after object %d edit: %w", id, err)
+			return fail(fmt.Errorf("failed to apply DHCP configuration after object %d edit: %w", id, err))
 		}
-		dhcpApplied = true
+		undo = append(undo, func() error {
+			if err := s.WriteDHCPConfig(); err != nil {
+				return fmt.Errorf("failed to restore DHCP configuration: %w", err)
+			}
+			return nil
+		})
 	}
 
-	if oType == "FQDN" || oType == "List" {
+	if isDynamicObjectType(oType) {
 		if err := s.RefreshObjectByID(id); err != nil {
-			if rollbackErr := rollbackObjectEdit(); rollbackErr != nil {
-				return fmt.Errorf("failed to refresh dynamic object %d after edit: %w (rollback_failed: %v)", id, err, rollbackErr)
-			}
-			return err
+			return fail(err)
 		}
-	} else if err := s.ApplyFirewallIfEnabled(); err != nil {
-		if rollbackErr := rollbackObjectEdit(); rollbackErr != nil {
-			return fmt.Errorf("failed to apply firewall after object %d edit: %w (rollback_failed: %v)", id, err, rollbackErr)
+	} else if used {
+		if err := s.ApplyFirewallIfEnabled(); err != nil {
+			return fail(err)
 		}
-		return err
 	}
 
 	if s.DB.Migrator().HasTable(&networkModels.StaticRoute{}) {
 		if err := s.ReconcileObjectStaticRoutes(id); err != nil {
-			if rollbackErr := rollbackObjectEdit(); rollbackErr != nil {
-				return fmt.Errorf("failed to reconcile static routes after object %d edit: %w (rollback_failed: %v)", id, err, rollbackErr)
+			cause := fmt.Errorf("failed to reconcile static routes after object %d edit: %w", id, err)
+			if err := restore(); err != nil {
+				return fmt.Errorf("%w (rollback_failed: %v)", cause, err)
 			}
-			if firewallErr := s.ApplyFirewallIfEnabled(); firewallErr != nil {
-				return fmt.Errorf("failed to reconcile static routes after object %d edit: %w (firewall_restore_failed: %v)", id, err, firewallErr)
+			if err := s.ApplyFirewallIfEnabled(); err != nil {
+				return fmt.Errorf("%w (firewall_restore_failed: %v)", cause, err)
 			}
-			if routeRestoreErr := s.ReconcileObjectStaticRoutes(id); routeRestoreErr != nil {
-				return fmt.Errorf("failed to reconcile static routes after object %d edit: %w (route_restore_failed: %v)", id, err, routeRestoreErr)
+			if err := s.ReconcileObjectStaticRoutes(id); err != nil {
+				return fmt.Errorf("%w (route_restore_failed: %v)", cause, err)
 			}
-			return fmt.Errorf("failed to reconcile static routes after object %d edit: %w", id, err)
+			return cause
 		}
 	}
 
-	return nil
-}
-
-func (s *Service) AddNetworkObjectEditJailTrigger(id uint, name string, oType string, values []string) error {
-	if len(values) != 1 {
-		return networkObjectConflict("network_object_jail_requires_one_value", nil)
-	}
-
-	if err := s.DB.Model(&networkModels.Object{}).Where("id = ?", id).Updates(
-		map[string]interface{}{
-			"name": name,
-			"type": oType,
-		},
-	).Error; err != nil {
-		return fmt.Errorf("failed to update object %d metadata: %w", id, err)
-	}
-
-	if err := s.DB.Where("object_id = ?", id).Delete(&networkModels.ObjectEntry{}).Error; err != nil {
-		return fmt.Errorf("failed to delete existing entries for object %d: %w", id, err)
-	}
-
-	for _, value := range values {
-		entry := networkModels.ObjectEntry{
-			ObjectID: id,
-			Value:    value,
-		}
-
-		if err := s.DB.Create(&entry).Error; err != nil {
-			return fmt.Errorf("failed to create entry for object %d: %w", id, err)
-		}
-	}
-
-	used, jailIds, err := s.IsObjectUsedByJail(id)
-	if err != nil {
-		return fmt.Errorf("failed to check if object %d is used by a jail: %w", id, err)
-	}
-
-	if used {
-		var idsToUpdate []int64
-		for _, jid := range jailIds {
-			idsToUpdate = append(idsToUpdate, int64(jid))
-		}
-
-		if s.OnJailObjectUpdate != nil {
-			s.OnJailObjectUpdate(jailIds)
-		}
+	if len(plan.jailIDs) > 0 && s.OnJailObjectUpdate != nil {
+		s.OnJailObjectUpdate(plan.jailIDs)
 	}
 
 	return nil

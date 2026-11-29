@@ -121,7 +121,7 @@ under sponsorship from the FreeBSD Foundation.
 					fade
 					scrollbarYClasses="hidden"
 					viewportProps={{
-						class: 'max-h-96 overscroll-contain',
+						class: 'max-h-96',
 						role: 'region',
 						'aria-label': 'Exports',
 						tabindex: 0

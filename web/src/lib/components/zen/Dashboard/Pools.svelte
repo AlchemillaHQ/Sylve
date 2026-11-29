@@ -100,7 +100,7 @@ under sponsorship from the FreeBSD Foundation.
 				fadeClasses="from-card"
 				scrollbarYClasses="hidden"
 				viewportProps={{
-					class: 'max-h-64 overscroll-contain @4xl/overview:max-h-none',
+					class: 'max-h-64 @4xl/overview:max-h-none',
 					role: 'region',
 					'aria-label': 'Storage Pools',
 					tabindex: 0

@@ -518,7 +518,7 @@ under sponsorship from the FreeBSD Foundation.
 			name: target.targetName,
 			detail: target.alias
 		}))}
-		remove={(id, options) => deleteISCSITarget(id, options)}
+		remove={deleteISCSITarget}
 		onClose={() => (deleteTargets = null)}
 		onDone={(deleted) => {
 			selection = Object.fromEntries(

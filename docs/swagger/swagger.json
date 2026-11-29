@@ -18639,7 +18639,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "List all configured network objects and their current usage state",
+                "description": "List all configured network objects and their current usage state. FQDN and List objects include resolvedCount, the number of addresses they currently resolve to.",
                 "produces": [
                     "application/json"
                 ],
@@ -18978,6 +18978,71 @@
                     },
                     "409": {
                         "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    }
+                }
+            }
+        },
+        "/network/object/{id}/resolved": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Return what an object currently resolves to: the addresses an FQDN object resolved to, the addresses from a List object's sources, or the values of any other object. At most 1000 values are returned; total counts all of them.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Network"
+                ],
+                "summary": "Get Resolved Network Object Values",
+                "parameters": [
+                    {
+                        "minimum": 1,
+                        "type": "integer",
+                        "description": "Object ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Success",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-internal_handlers_network_NetworkObjectResolved"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
                         "schema": {
                             "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
                         }
@@ -36961,6 +37026,23 @@
                 }
             }
         },
+        "github_com_alchemillahq_sylve_internal.APIResponse-internal_handlers_network_NetworkObjectResolved": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/internal_handlers_network.NetworkObjectResolved"
+                },
+                "error": {
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_alchemillahq_sylve_internal.APIResponse-internal_handlers_nfs_MutationResult": {
             "type": "object",
             "properties": {
@@ -40008,6 +40090,9 @@
                     "items": {
                         "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_db_models_network.ObjectResolution"
                     }
+                },
+                "resolvedCount": {
+                    "type": "integer"
                 },
                 "sourceChecksum": {
                     "type": "string"
@@ -52017,6 +52102,20 @@
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_db_models_network.StandardSwitch"
+                    }
+                }
+            }
+        },
+        "internal_handlers_network.NetworkObjectResolved": {
+            "type": "object",
+            "properties": {
+                "total": {
+                    "type": "integer"
+                },
+                "values": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
                     }
                 }
             }

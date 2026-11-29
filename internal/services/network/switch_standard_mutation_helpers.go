@@ -23,9 +23,8 @@ import (
 	"gorm.io/gorm/clause"
 )
 
-func loadStandardSwitch(db *gorm.DB, id uint) (networkModels.StandardSwitch, error) {
-	var sw networkModels.StandardSwitch
-	if err := db.
+func preloadStandardSwitch(db *gorm.DB) *gorm.DB {
+	return db.
 		Preload("Ports").
 		Preload("NetworkObj.Entries").
 		Preload("Network6Obj.Entries").
@@ -33,8 +32,12 @@ func loadStandardSwitch(db *gorm.DB, id uint) (networkModels.StandardSwitch, err
 		Preload("Addresses.Object.Entries").
 		Preload("GatewayAddressObj.Entries").
 		Preload("Gateway6AddressObj.Entries").
-		Preload("BridgeMACObject.Entries").
-		First(&sw, id).Error; err != nil {
+		Preload("BridgeMACObject.Entries")
+}
+
+func loadStandardSwitch(db *gorm.DB, id uint) (networkModels.StandardSwitch, error) {
+	var sw networkModels.StandardSwitch
+	if err := preloadStandardSwitch(db).First(&sw, id).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return networkModels.StandardSwitch{}, standardSwitchNotFound(err)
 		}

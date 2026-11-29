@@ -241,12 +241,12 @@ func (s *Service) SaveTarget(id uint, input TargetInput) error {
 			return fmt.Errorf("failed_to_update_target: %w", err)
 		}
 		if input.Portals != nil {
-			if err := syncRows(tx, target.ID, previousPortals, target.Portals, portalKey, func(portal *iscsiModels.ISCSITargetPortal) { portal.ID, portal.TargetID = 0, target.ID }); err != nil {
+			if err := syncRows(tx, previousPortals, target.Portals, portalKey, func(portal *iscsiModels.ISCSITargetPortal) { portal.TargetID = target.ID }); err != nil {
 				return fmt.Errorf("failed_to_save_portals: %w", err)
 			}
 		}
 		if input.LUNs != nil {
-			if err := syncRows(tx, target.ID, previousLUNs, target.LUNs, lunKey, func(lun *iscsiModels.ISCSITargetLUN) { lun.ID, lun.TargetID = 0, target.ID }); err != nil {
+			if err := syncRows(tx, previousLUNs, target.LUNs, lunKey, func(lun *iscsiModels.ISCSITargetLUN) { lun.TargetID = target.ID }); err != nil {
 				return fmt.Errorf("failed_to_save_luns: %w", err)
 			}
 		}
@@ -276,7 +276,7 @@ func lunKey(lun iscsiModels.ISCSITargetLUN) string {
 	return fmt.Sprintf("%d|%s", lun.LUNNumber, lun.ZVol)
 }
 
-func syncRows[T any](tx *gorm.DB, targetID uint, previous, next []T, key func(T) string, prepare func(*T)) error {
+func syncRows[T any](tx *gorm.DB, previous, next []T, key func(T) string, prepare func(*T)) error {
 	kept := make(map[string]bool, len(next))
 	for _, row := range next {
 		kept[key(row)] = true
@@ -425,7 +425,7 @@ func (s *Service) AddPortal(targetID uint, address string, port int) error {
 		Address:  address,
 		Port:     port,
 	}
-	if err := s.preflightStoredExtra(nil, &portal); err != nil {
+	if err := s.preflightStoredExtra(portal); err != nil {
 		return err
 	}
 	if err := s.preflightListenerTransition(endpoints); err != nil {
