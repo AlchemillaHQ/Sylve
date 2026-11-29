@@ -30,6 +30,8 @@ import (
 )
 
 const defaultObjectRefreshInterval = 5 * time.Minute
+
+const objectRefreshSlack = defaultObjectRefreshInterval / 10
 const objectResolutionInsertBatchSize = 100
 const networkObjectRefreshTimeout = 60 * time.Second
 const maxNetworkObjectRedirects = 3
@@ -400,6 +402,17 @@ func (s *Service) refreshObjectResolutions(object *networkModels.Object) (bool, 
 	return true, nil
 }
 
+func objectRefreshDue(lastRefreshAt *time.Time, intervalSeconds uint, now time.Time) bool {
+	if lastRefreshAt == nil {
+		return true
+	}
+	if intervalSeconds == 0 {
+		intervalSeconds = uint(defaultObjectRefreshInterval / time.Second)
+	}
+	next := lastRefreshAt.Add(time.Duration(intervalSeconds) * time.Second)
+	return !now.Add(objectRefreshSlack).Before(next)
+}
+
 func (s *Service) RefreshDynamicObjects() (bool, error) {
 	var objects []networkModels.Object
 	if err := s.DB.
@@ -412,16 +425,8 @@ func (s *Service) RefreshDynamicObjects() (bool, error) {
 	changedIDs := []uint{}
 	now := time.Now().UTC()
 	for i := range objects {
-		intervalSeconds := objects[i].RefreshIntervalSeconds
-		if intervalSeconds == 0 {
-			intervalSeconds = uint(defaultObjectRefreshInterval / time.Second)
-		}
-
-		if objects[i].LastRefreshAt != nil {
-			nextRefresh := objects[i].LastRefreshAt.Add(time.Duration(intervalSeconds) * time.Second)
-			if now.Before(nextRefresh) {
-				continue
-			}
+		if !objectRefreshDue(objects[i].LastRefreshAt, objects[i].RefreshIntervalSeconds, now) {
+			continue
 		}
 
 		updated, err := s.refreshObjectResolutions(&objects[i])
@@ -445,6 +450,16 @@ func (s *Service) RefreshDynamicObjects() (bool, error) {
 	return true, nil
 }
 
+func (s *Service) isObjectUsedByFirewall(object networkModels.Object) (bool, error) {
+	objects := []networkModels.Object{object}
+	if err := s.populateObjectUsage(objects); err != nil {
+		return false, err
+	}
+	return slices.ContainsFunc(objects[0].UsedBy, func(usage networkModels.ObjectUsage) bool {
+		return usage.Type == "firewall-traffic" || usage.Type == "firewall-nat"
+	}), nil
+}
+
 func (s *Service) RefreshObjectByID(id uint) error {
 	var object networkModels.Object
 	if err := s.DB.Preload("Entries").First(&object, id).Error; err != nil {
@@ -458,6 +473,13 @@ func (s *Service) RefreshObjectByID(id uint) error {
 	}
 
 	if changed || strings.HasPrefix(object.LastRefreshError, "firewall_apply_failed:") {
+		usedByFirewall, err := s.isObjectUsedByFirewall(object)
+		if err != nil {
+			return err
+		}
+		if !usedByFirewall {
+			return nil
+		}
 		if err := s.ApplyFirewallIfEnabled(); err != nil {
 			_ = s.DB.Model(&networkModels.Object{}).Where("id = ?", id).
 				Update("last_refresh_error", "firewall_apply_failed: "+err.Error()).Error

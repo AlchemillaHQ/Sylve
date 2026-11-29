@@ -13,19 +13,17 @@
 </script>
 
 {#if ui.zen === data.zen}
-	{#if data.zen}
-		{#if data.denied || !allowed('Sys.Audit', nodePath(data.hostname))}
-			<div
-				class="text-muted-foreground flex h-full flex-col items-center justify-center gap-2 p-6 text-center"
-			>
-				<span class="icon-[mdi--account-lock-open-outline] size-8" aria-hidden="true"></span>
-				<p class="text-foreground font-medium">iSCSI Requires Host Access</p>
-				<p class="text-sm">You do not have permission to read iSCSI on this node.</p>
-			</div>
-		{:else}
-			{#key data.hostname}
-				<Settings {data} />
-			{/key}
-		{/if}
+	{#if data.denied || !allowed('Sys.Audit', nodePath(data.hostname))}
+		<div
+			class="text-muted-foreground flex h-full flex-col items-center justify-center gap-2 p-6 text-center"
+		>
+			<span class="icon-[mdi--account-lock-open-outline] size-8" aria-hidden="true"></span>
+			<p class="text-foreground font-medium">iSCSI Requires Host Access</p>
+			<p class="text-sm">You do not have permission to read iSCSI on this node.</p>
+		</div>
+	{:else}
+		{#key data.hostname}
+			<Settings {data} />
+		{/key}
 	{/if}
 {/if}

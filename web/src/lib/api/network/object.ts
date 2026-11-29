@@ -1,6 +1,12 @@
 import { APIResponseSchema, type APIResponse } from '$lib/types/common';
-import { NetworkObjectSchema, type NetworkObject } from '$lib/types/network/object';
-import { apiRequest } from '$lib/utils/http';
+import {
+	NetworkObjectResolvedSchema,
+	NetworkObjectSchema,
+	type NetworkObject,
+	type NetworkObjectInput,
+	type NetworkObjectResolved
+} from '$lib/types/network/object';
+import { apiRequest, apiRequestResult, type NodeAPIDataRequestOptions } from '$lib/utils/http';
 import z from 'zod/v4';
 
 export async function getNetworkObjects(hostname?: string): Promise<NetworkObject[] | APIResponse> {
@@ -41,3 +47,45 @@ export async function deleteNetworkObject(id: number): Promise<APIResponse> {
 export async function bulkDeleteNetworkObjects(ids: number[]): Promise<APIResponse> {
 	return await apiRequest('/network/object', APIResponseSchema, 'DELETE', { ids });
 }
+
+export const getNetworkObjectsResult = (
+	options: NodeAPIDataRequestOptions
+): Promise<NetworkObject[] | APIResponse> =>
+	apiRequestResult('/network/object', NetworkObjectSchema.array(), 'GET', undefined, options);
+
+export const getNetworkObjectResolved = (
+	id: number,
+	options: NodeAPIDataRequestOptions
+): Promise<NetworkObjectResolved | APIResponse> =>
+	apiRequestResult(
+		`/network/object/${id}/resolved`,
+		NetworkObjectResolvedSchema,
+		'GET',
+		undefined,
+		options
+	);
+
+export const saveNetworkObject = (
+	id: number | null,
+	input: NetworkObjectInput,
+	options: NodeAPIDataRequestOptions
+): Promise<APIResponse> =>
+	apiRequestResult(
+		id === null ? '/network/object' : `/network/object/${id}`,
+		APIResponseSchema,
+		id === null ? 'POST' : 'PUT',
+		input,
+		options
+	);
+
+export const deleteNetworkObjectResult = (
+	id: number,
+	options: NodeAPIDataRequestOptions
+): Promise<APIResponse> =>
+	apiRequestResult(`/network/object/${id}`, APIResponseSchema, 'DELETE', undefined, options);
+
+export const bulkDeleteNetworkObjectsResult = (
+	ids: number[],
+	options: NodeAPIDataRequestOptions
+): Promise<APIResponse> =>
+	apiRequestResult('/network/object', APIResponseSchema, 'DELETE', { ids }, options);

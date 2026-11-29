@@ -12,6 +12,8 @@ export const NetworkObjectType = z.enum([
 	'FQDN'
 ]);
 
+export type NetworkObjectKind = z.infer<typeof NetworkObjectType>;
+
 export const ListsType = z.enum(['firehol', 'cloudflare', 'abusedb']);
 export type ListsType = z.infer<typeof ListsType>;
 
@@ -42,6 +44,7 @@ export const NetworkObjectSchema = z.object({
 		.array(NetworkObjectUsageSchema)
 		.nullish()
 		.transform((value) => value ?? []),
+	resolvedCount: z.number().int().nonnegative().optional(),
 	entries: z
 		.array(
 			z.object({
@@ -83,3 +86,12 @@ export type NetworkObjectRow = Pick<
 	};
 
 export type NetworkObject = z.infer<typeof NetworkObjectSchema>;
+
+export const NetworkObjectResolvedSchema = z.object({
+	values: z.array(z.string()),
+	total: z.number().int().nonnegative()
+});
+
+export type NetworkObjectResolved = z.infer<typeof NetworkObjectResolvedSchema>;
+
+export type NetworkObjectInput = { name: string; type: NetworkObjectKind; values: string[] };

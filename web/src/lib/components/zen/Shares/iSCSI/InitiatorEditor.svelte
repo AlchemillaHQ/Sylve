@@ -126,7 +126,7 @@ under sponsorship from the FreeBSD Foundation.
 	let tab = $state<Tab>('general');
 	let confirming = $state(false);
 	let locked = $derived(saving || readOnly);
-	let title = $derived(saved?.nickname ?? '');
+	const title = saved?.nickname ?? '';
 
 	let changed = $derived(
 		!saved || JSON.stringify(normalized(draft)) !== JSON.stringify(normalized(initial))
@@ -192,18 +192,8 @@ under sponsorship from the FreeBSD Foundation.
 	}
 
 	function input(): ISCSIInitiatorInput {
-		const value = normalized(draft);
-		return {
-			nickname: value.nickname,
-			targetAddress: value.targetAddress,
-			targetName: value.targetName,
-			initiatorName: value.initiatorName,
-			authMethod: value.authMethod,
-			chapName: value.chapName,
-			chapSecret: value.chapSecret,
-			tgtChapName: value.mutualChapName,
-			tgtChapSecret: value.mutualChapSecret
-		};
+		const { mutualChapName, mutualChapSecret, ...rest } = normalized(draft);
+		return { ...rest, tgtChapName: mutualChapName, tgtChapSecret: mutualChapSecret };
 	}
 
 	function submit(event: SubmitEvent) {
@@ -248,13 +238,13 @@ under sponsorship from the FreeBSD Foundation.
 				return;
 			}
 			const detail = fieldError(response);
-			if (detail && TABS.some((entry) => TAB_FIELDS[entry.value].includes(detail.field))) {
+			const owner = detail && TABS.find((entry) => TAB_FIELDS[entry.value].includes(detail.field));
+			if (detail && owner) {
 				serverErrors[detail.field] = {
 					message: detail.message,
 					value: String(draft[detail.field as keyof Draft])
 				};
-				const owner = TABS.find((entry) => TAB_FIELDS[entry.value].includes(detail.field));
-				if (owner) tab = owner.value;
+				tab = owner.value;
 			} else {
 				saveError = requestError(response, 'The initiator couldn’t be saved.');
 			}
@@ -304,7 +294,7 @@ under sponsorship from the FreeBSD Foundation.
 {/snippet}
 
 {#snippet textField(
-	key: keyof Draft,
+	key: Exclude<keyof Draft, 'authMethod'>,
 	text: string,
 	placeholder: string,
 	description: string,
@@ -322,9 +312,7 @@ under sponsorship from the FreeBSD Foundation.
 			autocapitalize="off"
 			spellcheck={false}
 			class={mono ? 'font-mono' : ''}
-			oninput={(event) => {
-				if (key !== 'authMethod') draft[key] = event.currentTarget.value;
-			}}
+			oninput={(event) => (draft[key] = event.currentTarget.value)}
 			onblur={() => (touched[key] = true)}
 			aria-invalid={error ? true : undefined}
 			aria-describedby={error ? `${id}-${key}-error` : undefined}

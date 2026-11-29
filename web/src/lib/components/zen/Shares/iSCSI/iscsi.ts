@@ -78,7 +78,7 @@ export function sessionCount(target: ISCSITarget, sessions: TargetSessions | und
 	return sessions?.[target.targetName.toLowerCase()] ?? 0;
 }
 
-export function missingVolumes(target: ISCSITarget): string[] {
+function missingVolumes(target: ISCSITarget): string[] {
 	return target.luns.filter((lun) => lun.available === false).map((lun) => lun.zvol);
 }
 
@@ -134,7 +134,7 @@ export function initiatorState(initiator: ISCSIInitiator, status: ISCSIStatus | 
 	};
 }
 
-export function slug(value: string): string {
+function slug(value: string): string {
 	return value
 		.trim()
 		.toLowerCase()
@@ -311,7 +311,7 @@ export function pendingApply(response: APIResponse): boolean {
 	return response.message === 'iscsi_configuration_saved_apply_pending';
 }
 
-export function errorCode(response: Pick<APIResponse, 'message' | 'error'>): string {
+export function errorCode(response: Pick<APIResponse, 'message'>): string {
 	const message = typeof response.message === 'string' ? response.message : '';
 	return message.split(':')[0].trim();
 }

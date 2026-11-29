@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -56,6 +57,7 @@ func setupNetworkObjectHandlerRouter(t *testing.T, bodyLimit int64) (*gin.Engine
 	objects.DELETE("", BulkDeleteNetworkObjects(svc))
 	objects.DELETE("/:id", DeleteNetworkObject(svc))
 	objects.PUT("/:id", EditNetworkObject(svc))
+	objects.GET("/:id/resolved", GetNetworkObjectResolved(svc))
 	return router, db
 }
 
@@ -228,5 +230,27 @@ func TestBulkDeleteNetworkObjectsUsesCollectionDelete(t *testing.T) {
 	}
 	if count != 0 {
 		t.Fatalf("expected collection DELETE to remove both objects, count=%d", count)
+	}
+}
+
+func TestGetNetworkObjectResolvedReturnsValuesAndTotal(t *testing.T) {
+	router, db := setupNetworkObjectHandlerRouter(t, networkService.MaxRequestBodyBytes)
+	object := networkModels.Object{Name: "web-hosts", Type: "Host", Entries: []networkModels.ObjectEntry{{Value: "192.0.2.10"}, {Value: "192.0.2.11"}}}
+	if err := db.Create(&object).Error; err != nil {
+		t.Fatal(err)
+	}
+
+	rr := performNetworkJSONRequest(t, router, http.MethodGet, "/network/object/"+strconv.FormatUint(uint64(object.ID), 10)+"/resolved", nil)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d body=%s", rr.Code, rr.Body.String())
+	}
+	response := testutil.DecodeJSONResponse[networkObjectHandlerResponse](t, rr)
+	var resolved NetworkObjectResolved
+	if err := json.Unmarshal(response.Data, &resolved); err != nil || resolved.Total != 2 || len(resolved.Values) != 2 || resolved.Values[0] != "192.0.2.10" {
+		t.Fatalf("resolved = %+v, %v", resolved, err)
+	}
+
+	if rr := performNetworkJSONRequest(t, router, http.MethodGet, "/network/object/9999/resolved", nil); rr.Code != http.StatusNotFound {
+		t.Fatalf("missing object returned %d, want 404", rr.Code)
 	}
 }

@@ -510,7 +510,7 @@ under sponsorship from the FreeBSD Foundation.
 			fadeClasses="from-card"
 			scrollbarYClasses="hidden"
 			viewportProps={{
-				class: 'max-h-96 overscroll-contain @4xl:max-h-none',
+				class: 'max-h-96 @4xl:max-h-none',
 				role: 'region',
 				'aria-label': 'Available devices',
 				tabindex: 0

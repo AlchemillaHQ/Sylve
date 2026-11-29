@@ -72,7 +72,7 @@ under sponsorship from the FreeBSD Foundation.
 		fadeClasses="from-card"
 		scrollbarYClasses="hidden"
 		viewportProps={{
-			class: 'max-h-60 overscroll-contain @xl:max-h-28',
+			class: 'max-h-60 @xl:max-h-28',
 			role: 'region',
 			'aria-label': 'Network Interfaces',
 			tabindex: 0

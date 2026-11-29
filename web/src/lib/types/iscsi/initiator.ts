@@ -1,4 +1,5 @@
 import { z } from 'zod/v4';
+import type { ISCSIAuthMethod } from './target';
 
 export const ISCSIInitiatorSchema = z.object({
 	id: z.number(),
@@ -22,7 +23,7 @@ export type ISCSIInitiatorInput = {
 	targetAddress: string;
 	targetName: string;
 	initiatorName: string;
-	authMethod: 'None' | 'CHAP' | 'MutualCHAP';
+	authMethod: ISCSIAuthMethod;
 	chapName: string;
 	chapSecret: string;
 	tgtChapName: string;

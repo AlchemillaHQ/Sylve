@@ -136,7 +136,7 @@ under sponsorship from the FreeBSD Foundation.
 		fade
 		scrollbarYClasses="hidden"
 		viewportProps={{
-			class: 'max-h-40 overscroll-contain',
+			class: 'max-h-40',
 			role: 'region',
 			'aria-label': label,
 			tabindex: 0
@@ -213,7 +213,7 @@ under sponsorship from the FreeBSD Foundation.
 					fade
 					scrollbarYClasses="hidden"
 					viewportProps={{
-						class: 'max-h-40 overscroll-contain',
+						class: 'max-h-40',
 						role: 'region',
 						'aria-label': 'Schedules to delete',
 						tabindex: 0

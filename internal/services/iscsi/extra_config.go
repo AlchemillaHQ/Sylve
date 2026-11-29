@@ -52,26 +52,11 @@ func (s *Service) generateTargetConfigContext(ctx context.Context) (string, erro
 	return s.mergeTargetConfig(ctx, managed, settings.ExtraTargetConfig)
 }
 
-func (s *Service) preflightStoredExtra(candidate *iscsiModels.ISCSITarget, portal *iscsiModels.ISCSITargetPortal) error {
+func (s *Service) preflightStoredExtra(portal iscsiModels.ISCSITargetPortal) error {
 	return s.preflightStoredTargets(func(targets []iscsiModels.ISCSITarget) []iscsiModels.ISCSITarget {
-		if candidate != nil {
-			found := false
-			for i := range targets {
-				if candidate.ID != 0 && targets[i].ID == candidate.ID {
-					replacement := *candidate
-					replacement.Portals, replacement.LUNs = targets[i].Portals, targets[i].LUNs
-					targets[i], found = replacement, true
-				}
-			}
-			if !found {
-				targets = append(targets, *candidate)
-			}
-		}
-		if portal != nil {
-			for i := range targets {
-				if targets[i].ID == portal.TargetID {
-					targets[i].Portals = append(targets[i].Portals, *portal)
-				}
+		for i := range targets {
+			if targets[i].ID == portal.TargetID {
+				targets[i].Portals = append(targets[i].Portals, portal)
 			}
 		}
 		return targets

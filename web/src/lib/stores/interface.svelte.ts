@@ -37,6 +37,7 @@ export const zenRoutes = [
 	'/[node]/storage/iscsi/targets',
 	'/[node]/storage/iscsi/initiators',
 	'/[node]/storage/iscsi/settings',
+	'/[node]/network/objects',
 	'/datacenter/summary'
 ];
 

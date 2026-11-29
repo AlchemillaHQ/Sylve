@@ -26,6 +26,7 @@ type Object struct {
 	IsUsed                 bool          `json:"isUsed" gorm:"-"`
 	IsUsedBy               string        `json:"isUsedBy" gorm:"-"`
 	UsedBy                 []ObjectUsage `json:"usedBy" gorm:"-"`
+	ResolvedCount          *uint         `json:"resolvedCount,omitempty" gorm:"-"`
 
 	Entries     []ObjectEntry      `json:"entries" gorm:"foreignKey:ObjectID"`
 	Resolutions []ObjectResolution `json:"resolutions" gorm:"foreignKey:ObjectID"`

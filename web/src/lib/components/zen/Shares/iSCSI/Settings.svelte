@@ -28,6 +28,7 @@ under sponsorship from the FreeBSD Foundation.
 	import {
 		configProblem,
 		configReason,
+		errorCode,
 		rememberConfig,
 		rememberedConfig,
 		targetServiceState,
@@ -70,10 +71,10 @@ under sponsorship from the FreeBSD Foundation.
 					: ''
 	);
 
-	function applyText(text: string) {
+	function applyText(text: string, config?: ISCSIConfig) {
 		if (saved === null || !dirty) draft = text;
 		saved = text;
-		rememberConfig(hostname, { text });
+		rememberConfig(hostname, { text, config });
 	}
 
 	async function loadText() {
@@ -105,8 +106,7 @@ under sponsorship from the FreeBSD Foundation.
 				return;
 			}
 			config = result;
-			applyText(result.extraTargetConfig);
-			rememberConfig(hostname, { text: result.extraTargetConfig, config: result });
+			applyText(result.extraTargetConfig, result);
 		} catch (error) {
 			if (lifetime.signal.aborted || isRequestCancellation(error)) return;
 			checkFailed = true;
@@ -163,10 +163,7 @@ under sponsorship from the FreeBSD Foundation.
 					value
 				};
 			} else {
-				const reason =
-					typeof response.message === 'string'
-						? configReason(response.message.split(':')[0], '')
-						: '';
+				const reason = configReason(errorCode(response), '');
 				saveError = reason ? `${reason}.` : 'The settings couldn’t be saved.';
 			}
 		} catch (error) {

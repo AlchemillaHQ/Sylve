@@ -2530,6 +2530,17 @@ definitions:
       status:
         type: string
     type: object
+  github_com_alchemillahq_sylve_internal.APIResponse-internal_handlers_network_NetworkObjectResolved:
+    properties:
+      data:
+        $ref: '#/definitions/internal_handlers_network.NetworkObjectResolved'
+      error:
+        type: string
+      message:
+        type: string
+      status:
+        type: string
+    type: object
   github_com_alchemillahq_sylve_internal.APIResponse-internal_handlers_nfs_MutationResult:
     properties:
       data:
@@ -4566,6 +4577,8 @@ definitions:
         items:
           $ref: '#/definitions/github_com_alchemillahq_sylve_internal_db_models_network.ObjectResolution'
         type: array
+      resolvedCount:
+        type: integer
       sourceChecksum:
         type: string
       type:
@@ -12610,6 +12623,15 @@ definitions:
       standard:
         items:
           $ref: '#/definitions/github_com_alchemillahq_sylve_internal_db_models_network.StandardSwitch'
+        type: array
+    type: object
+  internal_handlers_network.NetworkObjectResolved:
+    properties:
+      total:
+        type: integer
+      values:
+        items:
+          type: string
         type: array
     type: object
   internal_handlers_network.UpdateStandardSwitchRequest:
@@ -25690,7 +25712,9 @@ paths:
       tags:
       - Network
     get:
-      description: List all configured network objects and their current usage state
+      description: List all configured network objects and their current usage state.
+        FQDN and List objects include resolvedCount, the number of addresses they
+        currently resolve to.
       produces:
       - application/json
       responses:
@@ -25868,6 +25892,51 @@ paths:
       security:
       - BearerAuth: []
       summary: Update Network Object
+      tags:
+      - Network
+  /network/object/{id}/resolved:
+    get:
+      description: 'Return what an object currently resolves to: the addresses an
+        FQDN object resolved to, the addresses from a List object''s sources, or the
+        values of any other object. At most 1000 values are returned; total counts
+        all of them.'
+      parameters:
+      - description: Object ID
+        in: path
+        minimum: 1
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-internal_handlers_network_NetworkObjectResolved'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Get Resolved Network Object Values
       tags:
       - Network
   /network/route:

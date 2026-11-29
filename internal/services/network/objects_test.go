@@ -9,6 +9,7 @@
 package network
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -327,6 +328,21 @@ func TestEditObject_FirewallApplyFailureRollsBackObject(t *testing.T) {
 	}
 	if err := db.Create(&object).Error; err != nil {
 		t.Fatalf("failed to seed object: %v", err)
+	}
+	dstPortObjID := object.ID
+	if err := db.Create(&networkModels.FirewallTrafficRule{
+		Name:         "uses-web-port",
+		Enabled:      true,
+		Priority:     1000,
+		Action:       "pass",
+		Direction:    "in",
+		Protocol:     "tcp",
+		Family:       "inet",
+		SourceRaw:    "any",
+		DestRaw:      "any",
+		DstPortObjID: &dstPortObjID,
+	}).Error; err != nil {
+		t.Fatalf("failed to seed firewall rule: %v", err)
 	}
 
 	previousRCPath := firewallRCConfPath
@@ -1182,57 +1198,33 @@ func TestBulkDeleteObjectsDeletesBatchAndDependents(t *testing.T) {
 	}
 }
 
-func TestBulkDeleteObjectsFirewallFailureRestoresEntireBatch(t *testing.T) {
-	svc, db := newNetworkServiceForTest(t,
-		&models.BasicSettings{},
-		&networkModels.Object{},
-		&networkModels.ObjectEntry{},
-		&networkModels.ObjectResolution{},
-		&networkModels.FirewallAdvancedSettings{},
-		&networkModels.FirewallTrafficRule{},
-		&networkModels.FirewallNATRule{},
-	)
+func TestUnusedObjectChangesDoNotDependOnTheFirewall(t *testing.T) {
+	svc, db := newDHCPObjectEditServiceForTest(t)
+	firewall := breakFirewallForTest(t, db)
+	previousResolver := refreshNetworkObjectFQDN
+	t.Cleanup(func() { refreshNetworkObjectFQDN = previousResolver })
+	refreshNetworkObjectFQDN = func(context.Context, string) ([]string, error) { return []string{"192.0.2.30"}, nil }
 
-	if err := db.Create(&models.BasicSettings{Services: []models.AvailableService{models.Firewall}}).Error; err != nil {
-		t.Fatalf("enable firewall: %v", err)
+	portID, err := svc.CreateObject("web", "Port", []string{"80"})
+	if err != nil {
+		t.Fatalf("creating an unused object with pf broken: %v", err)
 	}
-	if err := db.Create(&networkModels.FirewallAdvancedSettings{}).Error; err != nil {
-		t.Fatalf("seed firewall settings: %v", err)
+	siteID, err := svc.CreateObject("site", "FQDN", []string{"example.com"})
+	if err != nil {
+		t.Fatalf("creating an unused FQDN object with pf broken: %v", err)
 	}
-	objects := []networkModels.Object{
-		{Name: "restore-one", Type: "Port", Entries: []networkModels.ObjectEntry{{Value: "80"}}},
-		{Name: "restore-two", Type: "Port", Entries: []networkModels.ObjectEntry{{Value: "443"}}},
+	if err := svc.EditObject(portID, "web", "Port", []string{"443"}); err != nil {
+		t.Fatalf("editing an unused object with pf broken: %v", err)
 	}
-	if err := db.Create(&objects).Error; err != nil {
-		t.Fatalf("seed objects: %v", err)
+	if err := svc.BulkDeleteObjects([]uint{portID, siteID}); err != nil {
+		t.Fatalf("deleting unused objects with pf broken: %v", err)
 	}
-
-	previousRCPath := firewallRCConfPath
-	firewallRCConfPath = filepath.Join(t.TempDir(), "rc.conf")
-	t.Cleanup(func() { firewallRCConfPath = previousRCPath })
-
-	previousRunCommand := firewallRunCommand
-	firewallRunCommand = func(command string, args ...string) (string, error) {
-		if command == "/sbin/pfctl" && len(args) > 0 && args[0] == "-nf" {
-			return "", fmt.Errorf("forced pf validation failure")
-		}
-		if command == "/sbin/pfctl" && len(args) > 0 && args[0] == "-si" {
-			return "", fmt.Errorf("pf disabled")
-		}
-		return "", nil
+	if firewall.validations != 0 {
+		t.Fatalf("unused objects reapplied pf %d times", firewall.validations)
 	}
-	t.Cleanup(func() { firewallRunCommand = previousRunCommand })
-
-	if err := svc.BulkDeleteObjects([]uint{objects[0].ID, objects[1].ID}); err == nil {
-		t.Fatal("expected firewall failure")
-	}
-
-	var restored []networkModels.Object
-	if err := db.Preload("Entries").Order("id asc").Find(&restored).Error; err != nil {
-		t.Fatalf("load restored objects: %v", err)
-	}
-	if len(restored) != 2 || len(restored[0].Entries) != 1 || len(restored[1].Entries) != 1 {
-		t.Fatalf("expected the entire batch and its entries to be restored, got %+v", restored)
+	var remaining int64
+	if err := db.Model(&networkModels.Object{}).Count(&remaining).Error; err != nil || remaining != 0 {
+		t.Fatalf("remaining objects = %d, %v", remaining, err)
 	}
 }
 

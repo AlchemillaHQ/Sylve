@@ -170,7 +170,7 @@ under sponsorship from the FreeBSD Foundation.
 	let addresses = $state<AddressOption[] | null>(null);
 
 	let iqn = $derived(effectiveName(draft));
-	let title = $derived(saved?.targetName ?? '');
+	const title = saved?.targetName ?? '';
 	let changed = $derived(
 		!saved || JSON.stringify(normalized(draft)) !== JSON.stringify(normalized(initial))
 	);
@@ -210,7 +210,7 @@ under sponsorship from the FreeBSD Foundation.
 	}
 
 	function duplicateProblem(): string {
-		const name = effectiveName(draft).toLowerCase();
+		const name = iqn.toLowerCase();
 		if (name.length > IQN_MAX_LENGTH)
 			return `The IQN would be longer than ${IQN_MAX_LENGTH} characters`;
 		return others.some((other) => other.targetName.toLowerCase() === name)
@@ -288,20 +288,7 @@ under sponsorship from the FreeBSD Foundation.
 	}
 
 	function fieldValue(key: string): string {
-		switch (key) {
-			case 'name':
-				return draft.name;
-			case 'targetName':
-				return draft.targetName;
-			case 'alias':
-				return draft.alias;
-			case 'portals':
-				return JSON.stringify(normalized(draft).portals);
-			case 'luns':
-				return JSON.stringify(normalized(draft).luns);
-			case 'authMethod':
-				return draft.authMethod;
-		}
+		if (key === 'portals' || key === 'luns') return JSON.stringify(normalized(draft)[key]);
 		return key in draft ? String(draft[key as keyof Draft]) : '';
 	}
 
@@ -311,8 +298,7 @@ under sponsorship from the FreeBSD Foundation.
 		const value = problems[key] ?? '';
 		if (!value || attempted) return value;
 		if (key === 'portals' || key === 'luns') return touched[key] ? value : '';
-		const current = fieldValue(key);
-		return touched[key] && current.trim() ? value : '';
+		return touched[key] && fieldValue(key).trim() ? value : '';
 	}
 
 	function tabHasError(value: Tab): boolean {
@@ -368,7 +354,7 @@ under sponsorship from the FreeBSD Foundation.
 	function input(): ISCSITargetInput {
 		const value = normalized(draft);
 		return {
-			targetName: effectiveName(draft),
+			targetName: iqn,
 			alias: value.alias,
 			authMethod: value.authMethod,
 			chapName: value.chapName,
@@ -427,8 +413,8 @@ under sponsorship from the FreeBSD Foundation.
 				return;
 			}
 			const detail = fieldError(response);
-			const key = detail?.field === 'targetName' && !draft.custom ? 'name' : (detail?.field ?? '');
-			if (detail && key) {
+			if (detail) {
+				const key = detail.field === 'targetName' && !draft.custom ? 'name' : detail.field;
 				serverErrors[key] = { message: detail.message, value: fieldValue(key) };
 				const owner = TABS.find((entry) => TAB_FIELDS[entry.value].includes(key));
 				if (owner) tab = owner.value;
@@ -606,22 +592,6 @@ under sponsorship from the FreeBSD Foundation.
 	</div>
 {/snippet}
 
-{#snippet addPortalButton()}
-	{#if !readOnly}
-		<div class="flex justify-end">
-			<Button
-				type="button"
-				variant="outline"
-				class="h-9 gap-2"
-				disabled={locked}
-				onclick={addPortal}
-			>
-				<span class="icon-[lucide--plus] size-4" aria-hidden="true"></span>Add Portal
-			</Button>
-		</div>
-	{/if}
-{/snippet}
-
 {#snippet portals()}
 	<section class="space-y-3" aria-labelledby="{id}-portals-heading">
 		{@render heading(
@@ -685,23 +655,20 @@ under sponsorship from the FreeBSD Foundation.
 				{/each}
 			</ul>
 		{/if}
-		{@render addPortalButton()}
+		{#if !readOnly}
+			<div class="flex justify-end">
+				<Button
+					type="button"
+					variant="outline"
+					class="h-9 gap-2"
+					disabled={locked}
+					onclick={addPortal}
+				>
+					<span class="icon-[lucide--plus] size-4" aria-hidden="true"></span>Add Portal
+				</Button>
+			</div>
+		{/if}
 	</section>
-{/snippet}
-
-{#snippet addVolumeButton()}
-	{#if !readOnly}
-		<div class="flex justify-end">
-			<VolumePicker
-				choices={volumeChoices}
-				loading={volumes === null && !volumesFailed}
-				failed={volumesFailed}
-				disabled={locked}
-				onRetry={() => void loadVolumes()}
-				onAdd={addVolume}
-			/>
-		</div>
-	{/if}
 {/snippet}
 
 {#snippet volumeList()}
@@ -775,7 +742,18 @@ under sponsorship from the FreeBSD Foundation.
 				{/each}
 			</ul>
 		{/if}
-		{@render addVolumeButton()}
+		{#if !readOnly}
+			<div class="flex justify-end">
+				<VolumePicker
+					choices={volumeChoices}
+					loading={volumes === null && !volumesFailed}
+					failed={volumesFailed}
+					disabled={locked}
+					onRetry={() => void loadVolumes()}
+					onAdd={addVolume}
+				/>
+			</div>
+		{/if}
 	</section>
 {/snippet}
 
