@@ -158,6 +158,7 @@ type DemoStorageState = {
 	targetSessions: Record<string, number>;
 	iscsiInitiators: ISCSIInitiator[];
 	iscsiStatus: Record<string, string>;
+	iscsiExtraConfig: string;
 };
 
 const GIB = 1024 ** 3;
@@ -1016,7 +1017,7 @@ function seedStorageState(hostname: string): DemoStorageState {
 	const apps = datasets.find((item) => item.name === 'atlas/apps')!;
 	const mediaDataset = datasets.find((item) => item.name === 'atlas/media')!;
 	const backups = datasets.find((item) => item.name === 'vault/backups')!;
-	const iscsiTargetName = `iqn.2026-04.io.sylve:${hostname}.postgres`;
+	const iscsiTargetName = `iqn.2026-04.io.sylve:${hostname.toLowerCase()}.postgres`;
 	const smartTests = Object.fromEntries(
 		disks
 			.filter((disk) => disk.smartData)
@@ -1508,7 +1509,7 @@ function seedStorageState(hostname: string): DemoStorageState {
 				initiatorName: `iqn.2026-04.io.sylve:${hostname}`,
 				authMethod: 'CHAP',
 				chapName: 'sylve-backup',
-				chapSecret: 'demo-backup-secret',
+				chapSecret: 'demo-backup-key1',
 				tgtChapName: '',
 				tgtChapSecret: '',
 				createdAt,
@@ -1516,8 +1517,9 @@ function seedStorageState(hostname: string): DemoStorageState {
 			}
 		],
 		iscsiStatus: {
-			'iqn.2026-02.io.sylve:backup.vault': 'Connected — session 4, 10.40.0.12:3260'
-		}
+			'iqn.2026-02.io.sylve:backup.vault': 'Connected'
+		},
+		iscsiExtraConfig: ''
 	};
 }
 
@@ -2501,45 +2503,314 @@ function demoPermissionJob(body: Record<string, unknown>, share: SambaShare): vo
 	};
 }
 
-function buildISCSITarget(
-	id: number,
-	body: Record<string, unknown>,
-	existing?: ISCSITarget
-): ISCSITarget {
+function iscsiFailure(code: string, status: number): DemoStorageResponse {
+	return failure(code, code, status);
+}
+
+function iscsiVolumeAvailable(state: DemoStorageState, zvol: string): boolean {
+	const volume = state.datasets.find((item) => item.name === zvol && item.type === 'VOLUME');
+	return Boolean(volume) && volume?.properties.volmode !== 'none';
+}
+
+function iscsiTargetView(state: DemoStorageState, target: ISCSITarget): ISCSITarget {
 	return {
-		id,
-		targetName: stringValue(body, 'targetName', existing?.targetName ?? ''),
-		alias: stringValue(body, 'alias', existing?.alias ?? ''),
-		authMethod: stringValue(body, 'authMethod', existing?.authMethod ?? 'None'),
-		chapName: stringValue(body, 'chapName', existing?.chapName ?? ''),
-		chapSecret: stringValue(body, 'chapSecret', existing?.chapSecret ?? ''),
-		mutualChapName: stringValue(body, 'mutualChapName', existing?.mutualChapName ?? ''),
-		mutualChapSecret: stringValue(body, 'mutualChapSecret', existing?.mutualChapSecret ?? ''),
-		portals: existing?.portals ?? [],
-		luns: existing?.luns ?? [],
-		createdAt: existing?.createdAt ?? new Date().toISOString(),
-		updatedAt: new Date().toISOString()
+		...target,
+		chapSecret: '',
+		mutualChapSecret: '',
+		luns: target.luns.map((lun) => ({ ...lun, available: iscsiVolumeAvailable(state, lun.zvol) }))
 	};
 }
 
-function buildISCSIInitiator(
-	id: number,
-	body: Record<string, unknown>,
-	existing?: ISCSIInitiator
-): ISCSIInitiator {
+function iscsiApplied(state: DemoStorageState): boolean {
+	return state.iscsiTargets.every((target) =>
+		target.luns.every((lun) => iscsiVolumeAvailable(state, lun.zvol))
+	);
+}
+
+function iscsiSaved(state: DemoStorageState, message: string, status = 200): DemoStorageResponse {
+	return iscsiApplied(state)
+		? mutationSuccess(message, status)
+		: mutationSuccess('iscsi_configuration_saved_apply_pending', 202);
+}
+
+function iscsiVolumeConflict(
+	state: DemoStorageState,
+	shared: (zvol: string) => boolean
+): DemoStorageResponse | null {
+	for (const target of state.iscsiTargets) {
+		const lun = target.luns.find((item) => shared(item.zvol));
+		if (lun)
+			return iscsiFailure(`volume_${lun.zvol}_shared_over_iscsi_by_${target.targetName}`, 409);
+	}
+	return null;
+}
+
+function datasetVolumeConflict(state: DemoStorageState, guid: string): DemoStorageResponse | null {
+	const dataset = state.datasets.find((item) => item.guid === guid);
+	return dataset
+		? iscsiVolumeConflict(
+				state,
+				(zvol) => zvol === dataset.name || zvol.startsWith(`${dataset.name}/`)
+			)
+		: null;
+}
+
+function chapProblem(
+	method: string,
+	name: string,
+	secret: string,
+	mutualName: string,
+	mutualSecret: string,
+	mutualPrefix: 'mutual' | 'tgt'
+): string {
+	if (method === 'None') return '';
+	if (!name || !secret) {
+		return `chap_name_and_secret_required_for_${method === 'CHAP' ? 'chap' : 'mutual_chap'}`;
+	}
+	if (method === 'MutualCHAP' && (!mutualName || !mutualSecret)) {
+		return `${mutualPrefix}_chap_name_and_secret_required_for_mutual_chap`;
+	}
+	if (secret.length < 12 || secret.length > 16) return 'chap_secret_must_be_12_to_16_characters';
+	if (method === 'MutualCHAP' && (mutualSecret.length < 12 || mutualSecret.length > 16)) {
+		return `${mutualPrefix}_chap_secret_must_be_12_to_16_characters`;
+	}
+	return '';
+}
+
+function saveISCSITargetDemo(
+	state: DemoStorageState,
+	id: number | null,
+	body: Record<string, unknown>
+): DemoStorageResponse {
+	const targetName = stringValue(body, 'targetName').trim().toLowerCase();
+	if (!targetName) return iscsiFailure('target_name_required', 400);
+	const existing = id === null ? undefined : state.iscsiTargets.find((item) => item.id === id);
+	if (id !== null && !existing) return iscsiFailure('target_not_found', 404);
+	const authMethod = stringValue(body, 'authMethod', 'None').trim() || 'None';
+	if (!['None', 'CHAP', 'MutualCHAP'].includes(authMethod)) {
+		return iscsiFailure(`invalid_auth_method: ${authMethod}`, 400);
+	}
+	if (
+		state.iscsiTargets.some(
+			(item) => item.id !== id && item.targetName.toLowerCase() === targetName
+		)
+	) {
+		return iscsiFailure('target_with_name_exists', 409);
+	}
+	let chapSecret = stringValue(body, 'chapSecret');
+	let mutualChapSecret = stringValue(body, 'mutualChapSecret');
+	if (!chapSecret && ['CHAP', 'MutualCHAP'].includes(existing?.authMethod ?? '')) {
+		chapSecret = existing?.chapSecret ?? '';
+	}
+	if (!mutualChapSecret && existing?.authMethod === 'MutualCHAP') {
+		mutualChapSecret = existing.mutualChapSecret;
+	}
+	const chapName = authMethod === 'None' ? '' : stringValue(body, 'chapName').trim();
+	const mutualChapName =
+		authMethod === 'MutualCHAP' ? stringValue(body, 'mutualChapName').trim() : '';
+	if (authMethod === 'None') chapSecret = '';
+	if (authMethod !== 'MutualCHAP') mutualChapSecret = '';
+	const authIssue = chapProblem(
+		authMethod,
+		chapName,
+		chapSecret,
+		mutualChapName,
+		mutualChapSecret,
+		'mutual'
+	);
+	if (authIssue) return iscsiFailure(authIssue, 400);
+
+	const now = new Date().toISOString();
+	const targetId = id ?? nextID(state.iscsiTargets);
+	let portals = existing?.portals ?? [];
+	if (Array.isArray(body.portals)) {
+		const seen = new Set<string>();
+		const next: ISCSITarget['portals'] = [];
+		for (const entry of body.portals as Record<string, unknown>[]) {
+			const address = stringValue(entry, 'address').trim();
+			const port = Math.trunc(numberValue(entry, 'port', 3260)) || 3260;
+			if (!address) return iscsiFailure('portal_address_required', 400);
+			if (port < 1 || port > 65535) {
+				return iscsiFailure('portal_port_must_be_between_1_and_65535', 400);
+			}
+			const key = `${address}|${port}`;
+			if (seen.has(key)) return iscsiFailure('portal_already_exists', 409);
+			seen.add(key);
+			const kept = portals.find((portal) => portal.address === address && portal.port === port);
+			next.push(
+				kept ?? {
+					id: nextID([...portals, ...next]),
+					targetId,
+					address,
+					port,
+					createdAt: now,
+					updatedAt: now
+				}
+			);
+		}
+		portals = next;
+	}
+	let luns = existing?.luns ?? [];
+	if (Array.isArray(body.luns)) {
+		const numbers = new Set<number>();
+		const zvols = new Set<string>();
+		const next: ISCSITarget['luns'] = [];
+		for (const entry of body.luns as Record<string, unknown>[]) {
+			const lunNumber = Math.trunc(numberValue(entry, 'lunNumber', -1));
+			const zvol = stringValue(entry, 'zvol').trim();
+			if (!zvol) return iscsiFailure('zvol_required', 400);
+			if (lunNumber < 0 || lunNumber > 1023) {
+				return iscsiFailure('lun_number_must_be_between_0_and_1023', 400);
+			}
+			if (numbers.has(lunNumber)) return iscsiFailure('lun_number_already_in_use', 409);
+			if (
+				zvols.has(zvol) ||
+				state.iscsiTargets.some(
+					(target) => target.id !== targetId && target.luns.some((lun) => lun.zvol === zvol)
+				)
+			) {
+				return iscsiFailure('zvol_already_in_use', 409);
+			}
+			numbers.add(lunNumber);
+			zvols.add(zvol);
+			const kept = luns.find((lun) => lun.zvol === zvol && lun.lunNumber === lunNumber);
+			if (!kept && !luns.some((lun) => lun.zvol === zvol) && !iscsiVolumeAvailable(state, zvol)) {
+				return iscsiFailure('zvol_backing_not_available', 400);
+			}
+			next.push(
+				kept ?? {
+					id: nextID([...luns, ...next]),
+					targetId,
+					lunNumber,
+					zvol,
+					createdAt: now,
+					updatedAt: now
+				}
+			);
+		}
+		luns = next;
+	}
+
+	const target: ISCSITarget = {
+		id: targetId,
+		targetName,
+		alias: stringValue(body, 'alias').trim(),
+		authMethod,
+		chapName,
+		chapSecret,
+		mutualChapName,
+		mutualChapSecret,
+		portals,
+		luns,
+		createdAt: existing?.createdAt ?? now,
+		updatedAt: now
+	};
+	if (existing) {
+		if (existing.targetName.toLowerCase() !== targetName) {
+			state.targetSessions[targetName] =
+				state.targetSessions[existing.targetName.toLowerCase()] ?? 0;
+			delete state.targetSessions[existing.targetName.toLowerCase()];
+		}
+		state.iscsiTargets[state.iscsiTargets.indexOf(existing)] = target;
+		return iscsiSaved(state, 'target_updated');
+	}
+	state.iscsiTargets.push(target);
+	return iscsiSaved(state, 'target_created', 201);
+}
+
+function iscsiInitiatorView(initiator: ISCSIInitiator): ISCSIInitiator {
+	return { ...initiator, chapSecret: '', tgtChapSecret: '' };
+}
+
+function saveISCSIInitiatorDemo(
+	state: DemoStorageState,
+	id: number | null,
+	body: Record<string, unknown>
+): DemoStorageResponse {
+	const nickname = stringValue(body, 'nickname').trim();
+	const targetAddress = stringValue(body, 'targetAddress').trim();
+	const targetName = stringValue(body, 'targetName').trim();
+	if (!nickname) return iscsiFailure('nickname_required', 400);
+	if (!targetAddress) return iscsiFailure('target_address_required', 400);
+	if (!targetName) return iscsiFailure('target_name_required', 400);
+	const existing = id === null ? undefined : state.iscsiInitiators.find((item) => item.id === id);
+	if (id !== null && !existing) return iscsiFailure('initiator_not_found', 404);
+	if (state.iscsiInitiators.some((item) => item.id !== id && item.nickname === nickname)) {
+		return iscsiFailure('initiator_with_nickname_exists', 409);
+	}
+	const authMethod = stringValue(body, 'authMethod', 'None').trim() || 'None';
+	if (!['None', 'CHAP', 'MutualCHAP'].includes(authMethod)) {
+		return iscsiFailure(`invalid_auth_method: ${authMethod}`, 400);
+	}
+	let chapSecret = stringValue(body, 'chapSecret');
+	let tgtChapSecret = stringValue(body, 'tgtChapSecret');
+	if (!chapSecret && ['CHAP', 'MutualCHAP'].includes(existing?.authMethod ?? '')) {
+		chapSecret = existing?.chapSecret ?? '';
+	}
+	if (!tgtChapSecret && existing?.authMethod === 'MutualCHAP')
+		tgtChapSecret = existing.tgtChapSecret;
+	const chapName = authMethod === 'None' ? '' : stringValue(body, 'chapName').trim();
+	const tgtChapName = authMethod === 'MutualCHAP' ? stringValue(body, 'tgtChapName').trim() : '';
+	if (authMethod === 'None') chapSecret = '';
+	if (authMethod !== 'MutualCHAP') tgtChapSecret = '';
+	const authIssue = chapProblem(
+		authMethod,
+		chapName,
+		chapSecret,
+		tgtChapName,
+		tgtChapSecret,
+		'tgt'
+	);
+	if (authIssue) return iscsiFailure(authIssue, 400);
+	const now = new Date().toISOString();
+	const initiator: ISCSIInitiator = {
+		id: id ?? nextID(state.iscsiInitiators),
+		nickname,
+		targetAddress,
+		targetName,
+		initiatorName: stringValue(body, 'initiatorName').trim(),
+		authMethod,
+		chapName,
+		chapSecret,
+		tgtChapName,
+		tgtChapSecret,
+		createdAt: existing?.createdAt ?? now,
+		updatedAt: now
+	};
+	if (existing) {
+		delete state.iscsiStatus[existing.targetName];
+		state.iscsiInitiators[state.iscsiInitiators.indexOf(existing)] = initiator;
+	} else {
+		state.iscsiInitiators.push(initiator);
+	}
+	state.iscsiStatus[targetName] = 'Connected';
+	return mutationSuccess(
+		existing ? 'initiator_updated' : 'initiator_created',
+		existing ? 200 : 201
+	);
+}
+
+function iscsiConfigFailure(
+	code: string,
+	status: number,
+	lineNumber: number | null
+): DemoStorageResponse {
 	return {
-		id,
-		nickname: stringValue(body, 'nickname', existing?.nickname ?? ''),
-		targetAddress: stringValue(body, 'targetAddress', existing?.targetAddress ?? ''),
-		targetName: stringValue(body, 'targetName', existing?.targetName ?? ''),
-		initiatorName: stringValue(body, 'initiatorName', existing?.initiatorName ?? ''),
-		authMethod: stringValue(body, 'authMethod', existing?.authMethod ?? 'None'),
-		chapName: stringValue(body, 'chapName', existing?.chapName ?? ''),
-		chapSecret: stringValue(body, 'chapSecret', existing?.chapSecret ?? ''),
-		tgtChapName: stringValue(body, 'tgtChapName', existing?.tgtChapName ?? ''),
-		tgtChapSecret: stringValue(body, 'tgtChapSecret', existing?.tgtChapSecret ?? ''),
-		createdAt: existing?.createdAt ?? new Date().toISOString(),
-		updatedAt: new Date().toISOString()
+		status,
+		data: { status: 'error', message: code, error: code, data: { reasonCode: code, lineNumber } },
+		headers: { 'content-type': 'application/json' },
+		ok: false
+	};
+}
+
+function iscsiConfig(state: DemoStorageState) {
+	const enabled = state.services.includes('iscsi');
+	const applied = iscsiApplied(state);
+	return {
+		extraTargetConfig: state.iscsiExtraConfig,
+		applyStatus: !applied ? 'invalid' : enabled ? 'checked' : 'disabled',
+		reasonCode: applied ? null : 'invalid_target_configuration',
+		lineNumber: null
 	};
 }
 
@@ -2585,9 +2856,6 @@ function removeDataset(state: DemoStorageState, guid: string): boolean {
 	state.sambaShares = state.sambaShares.filter((share) => share.dataset !== guid);
 	for (const share of state.nfsShares) {
 		if (!state.datasets.some((item) => item.guid === share.dataset)) share.enabled = false;
-	}
-	for (const iscsiTarget of state.iscsiTargets) {
-		iscsiTarget.luns = iscsiTarget.luns.filter((lun) => lun.zvol !== target.name);
 	}
 	return true;
 }
@@ -3339,6 +3607,9 @@ export function handleDemoStorageRequest<T = unknown>(
 		if (state.scrubRuns.some((run) => run.poolGuid === guid && isPoolScrubActive(run.status))) {
 			return failure('pool_delete_failed', 'pool_scrub_active', 409) as DemoStorageResponse<T>;
 		}
+		const poolName = state.pools[index].name;
+		const shared = iscsiVolumeConflict(state, (zvol) => zvol.startsWith(`${poolName}/`));
+		if (shared) return shared as DemoStorageResponse<T>;
 		for (const schedule of state.scrubSchedules.filter((schedule) => schedule.poolGuid === guid)) {
 			schedule.enabled = false;
 			schedule.queuedAt = null;
@@ -3384,6 +3655,10 @@ export function handleDemoStorageRequest<T = unknown>(
 	}
 	if (path === '/zfs/datasets' && method === 'DELETE') {
 		const guids = parsed.searchParams.getAll('guid');
+		for (const guid of guids) {
+			const shared = datasetVolumeConflict(state, guid);
+			if (shared) return shared as DemoStorageResponse<T>;
+		}
 		let deleted = 0;
 		for (const guid of guids) if (removeDataset(state, guid)) deleted += 1;
 		return success({ deleted }, 'datasets_deleted') as DemoStorageResponse<T>;
@@ -3445,6 +3720,8 @@ export function handleDemoStorageRequest<T = unknown>(
 	}
 	if (match && method === 'DELETE') {
 		const guid = decodeURIComponent(match[1]);
+		const shared = datasetVolumeConflict(state, guid);
+		if (shared) return shared as DemoStorageResponse<T>;
 		return (
 			removeDataset(state, guid)
 				? mutationSuccess('filesystem_deleted')
@@ -3521,6 +3798,8 @@ export function handleDemoStorageRequest<T = unknown>(
 	}
 	if (match && method === 'DELETE') {
 		const guid = decodeURIComponent(match[1]);
+		const shared = datasetVolumeConflict(state, guid);
+		if (shared) return shared as DemoStorageResponse<T>;
 		return (
 			removeDataset(state, guid)
 				? mutationSuccess('volume_deleted')
@@ -4155,26 +4434,48 @@ export function handleDemoStorageRequest<T = unknown>(
 	}
 
 	if (path === '/iscsi/targets' && method === 'GET') {
-		return success(state.iscsiTargets) as DemoStorageResponse<T>;
+		return success(
+			state.iscsiTargets.map((target) => iscsiTargetView(state, target))
+		) as DemoStorageResponse<T>;
+	}
+	if (path === '/iscsi/config' && method === 'GET') {
+		return success(iscsiConfig(state)) as DemoStorageResponse<T>;
+	}
+	if (path === '/iscsi/config/saved' && method === 'GET') {
+		return success({ extraTargetConfig: state.iscsiExtraConfig }) as DemoStorageResponse<T>;
+	}
+	if (path === '/iscsi/config' && method === 'PUT') {
+		const value = body.extraTargetConfig;
+		if (typeof value === 'string') {
+			if (new TextEncoder().encode(value).length > 256 * 1024) {
+				return iscsiConfigFailure('extra_config_too_large', 413, null) as DemoStorageResponse<T>;
+			}
+			const lines = value.split('\n');
+			const reserved = lines.findIndex((line) =>
+				/\b(portal-group|auth-group)\s+("?)(pg-|ag-|default\b)/.test(line)
+			);
+			if (reserved >= 0) {
+				return iscsiConfigFailure(
+					'extra_config_reserved_group',
+					400,
+					reserved + 1
+				) as DemoStorageResponse<T>;
+			}
+			state.iscsiExtraConfig = value;
+		}
+		return success(iscsiConfig(state), 'iscsi_config_saved') as DemoStorageResponse<T>;
 	}
 	if (path === '/iscsi/target-sessions' && method === 'GET') {
 		return success(state.targetSessions) as DemoStorageResponse<T>;
 	}
 	if (path === '/iscsi/targets' && method === 'POST') {
-		const target = buildISCSITarget(nextID(state.iscsiTargets), body);
-		state.iscsiTargets.push(target);
-		state.targetSessions[target.targetName] = 0;
-		return mutationSuccess('iscsi_target_created', 201) as DemoStorageResponse<T>;
+		return saveISCSITargetDemo(state, null, body) as DemoStorageResponse<T>;
 	}
 	match = path.match(/^\/iscsi\/targets\/(\d+)\/portals$/);
 	if (match && method === 'POST') {
 		const targetId = Number(match[1]);
 		const target = state.iscsiTargets.find((item) => item.id === targetId);
-		if (!target)
-			return failure(
-				'iscsi_target_not_found',
-				`Target ${targetId} was not found`
-			) as DemoStorageResponse<T>;
+		if (!target) return iscsiFailure('target_not_found', 404) as DemoStorageResponse<T>;
 		target.portals.push({
 			id: nextID(target.portals),
 			targetId,
@@ -4192,7 +4493,7 @@ export function handleDemoStorageRequest<T = unknown>(
 		const target = state.iscsiTargets.find((item) => item.id === targetId);
 		const portalIndex = target?.portals.findIndex((item) => item.id === portalId) ?? -1;
 		if (!target || portalIndex < 0)
-			return failure('iscsi_portal_not_found', 'Portal was not found') as DemoStorageResponse<T>;
+			return iscsiFailure('portal_not_found', 404) as DemoStorageResponse<T>;
 		target.portals.splice(portalIndex, 1);
 		return mutationSuccess('iscsi_portal_removed') as DemoStorageResponse<T>;
 	}
@@ -4200,11 +4501,7 @@ export function handleDemoStorageRequest<T = unknown>(
 	if (match && method === 'POST') {
 		const targetId = Number(match[1]);
 		const target = state.iscsiTargets.find((item) => item.id === targetId);
-		if (!target)
-			return failure(
-				'iscsi_target_not_found',
-				`Target ${targetId} was not found`
-			) as DemoStorageResponse<T>;
+		if (!target) return iscsiFailure('target_not_found', 404) as DemoStorageResponse<T>;
 		target.luns.push({
 			id: nextID(target.luns),
 			targetId,
@@ -4222,95 +4519,55 @@ export function handleDemoStorageRequest<T = unknown>(
 		const target = state.iscsiTargets.find((item) => item.id === targetId);
 		const lunIndex = target?.luns.findIndex((item) => item.id === lunId) ?? -1;
 		if (!target || lunIndex < 0)
-			return failure('iscsi_lun_not_found', 'LUN was not found') as DemoStorageResponse<T>;
+			return iscsiFailure('lun_not_found', 404) as DemoStorageResponse<T>;
 		target.luns.splice(lunIndex, 1);
 		return mutationSuccess('iscsi_lun_removed') as DemoStorageResponse<T>;
 	}
 	match = path.match(/^\/iscsi\/targets\/(\d+)$/);
 	if (match && method === 'PUT') {
-		const id = Number(match[1]);
-		const index = state.iscsiTargets.findIndex((item) => item.id === id);
-		if (index < 0)
-			return failure(
-				'iscsi_target_not_found',
-				`Target ${id} was not found`
-			) as DemoStorageResponse<T>;
-		const previousName = state.iscsiTargets[index].targetName;
-		state.iscsiTargets[index] = buildISCSITarget(id, body, state.iscsiTargets[index]);
-		if (previousName !== state.iscsiTargets[index].targetName) {
-			state.targetSessions[state.iscsiTargets[index].targetName] =
-				state.targetSessions[previousName] ?? 0;
-			delete state.targetSessions[previousName];
-		}
-		return mutationSuccess('iscsi_target_updated') as DemoStorageResponse<T>;
+		return saveISCSITargetDemo(state, Number(match[1]), body) as DemoStorageResponse<T>;
 	}
 	if (match && method === 'DELETE') {
 		const id = Number(match[1]);
 		const index = state.iscsiTargets.findIndex((item) => item.id === id);
-		if (index < 0)
-			return failure(
-				'iscsi_target_not_found',
-				`Target ${id} was not found`
-			) as DemoStorageResponse<T>;
-		const [target] = state.iscsiTargets.splice(index, 1);
-		delete state.targetSessions[target.targetName];
-		return mutationSuccess('iscsi_target_deleted') as DemoStorageResponse<T>;
+		if (index < 0) return iscsiFailure('target_not_found', 404) as DemoStorageResponse<T>;
+		const name = state.iscsiTargets[index].targetName.toLowerCase();
+		if ((state.targetSessions[name] ?? 0) > 0) {
+			return iscsiFailure('target_has_active_connections', 409) as DemoStorageResponse<T>;
+		}
+		state.iscsiTargets.splice(index, 1);
+		delete state.targetSessions[name];
+		return iscsiSaved(state, 'target_deleted') as DemoStorageResponse<T>;
 	}
 
 	if (path === '/iscsi/initiators' && method === 'GET') {
-		return success(state.iscsiInitiators) as DemoStorageResponse<T>;
+		return success(state.iscsiInitiators.map(iscsiInitiatorView)) as DemoStorageResponse<T>;
 	}
 	if (path === '/iscsi/status' && method === 'GET') {
 		return success(state.iscsiStatus) as DemoStorageResponse<T>;
 	}
 	if (path === '/iscsi/initiators' && method === 'POST') {
-		const initiator = buildISCSIInitiator(nextID(state.iscsiInitiators), body);
-		state.iscsiInitiators.push(initiator);
-		state.iscsiStatus[initiator.targetName] = 'Disconnected';
-		return mutationSuccess('iscsi_initiator_created', 201) as DemoStorageResponse<T>;
+		return saveISCSIInitiatorDemo(state, null, body) as DemoStorageResponse<T>;
 	}
 	match = path.match(/^\/iscsi\/initiators\/(\d+)\/connect$/);
 	if (match && method === 'POST') {
 		const id = Number(match[1]);
 		const initiator = state.iscsiInitiators.find((item) => item.id === id);
-		if (!initiator)
-			return failure(
-				'iscsi_initiator_not_found',
-				`Initiator ${id} was not found`
-			) as DemoStorageResponse<T>;
-		state.iscsiStatus[initiator.targetName] =
-			`Connected — session ${id + 3}, ${initiator.targetAddress}`;
-		return mutationSuccess('iscsi_initiator_connected') as DemoStorageResponse<T>;
+		if (!initiator) return iscsiFailure('initiator_not_found', 404) as DemoStorageResponse<T>;
+		state.iscsiStatus[initiator.targetName] = 'Connected';
+		return mutationSuccess('initiator_connected') as DemoStorageResponse<T>;
 	}
 	match = path.match(/^\/iscsi\/initiators\/(\d+)$/);
 	if (match && method === 'PUT') {
-		const id = Number(match[1]);
-		const index = state.iscsiInitiators.findIndex((item) => item.id === id);
-		if (index < 0)
-			return failure(
-				'iscsi_initiator_not_found',
-				`Initiator ${id} was not found`
-			) as DemoStorageResponse<T>;
-		const previousTargetName = state.iscsiInitiators[index].targetName;
-		state.iscsiInitiators[index] = buildISCSIInitiator(id, body, state.iscsiInitiators[index]);
-		if (previousTargetName !== state.iscsiInitiators[index].targetName) {
-			state.iscsiStatus[state.iscsiInitiators[index].targetName] =
-				state.iscsiStatus[previousTargetName] ?? 'Disconnected';
-			delete state.iscsiStatus[previousTargetName];
-		}
-		return mutationSuccess('iscsi_initiator_updated') as DemoStorageResponse<T>;
+		return saveISCSIInitiatorDemo(state, Number(match[1]), body) as DemoStorageResponse<T>;
 	}
 	if (match && method === 'DELETE') {
 		const id = Number(match[1]);
 		const index = state.iscsiInitiators.findIndex((item) => item.id === id);
-		if (index < 0)
-			return failure(
-				'iscsi_initiator_not_found',
-				`Initiator ${id} was not found`
-			) as DemoStorageResponse<T>;
+		if (index < 0) return iscsiFailure('initiator_not_found', 404) as DemoStorageResponse<T>;
 		const [initiator] = state.iscsiInitiators.splice(index, 1);
 		delete state.iscsiStatus[initiator.targetName];
-		return mutationSuccess('iscsi_initiator_deleted') as DemoStorageResponse<T>;
+		return mutationSuccess('initiator_deleted') as DemoStorageResponse<T>;
 	}
 
 	return null;

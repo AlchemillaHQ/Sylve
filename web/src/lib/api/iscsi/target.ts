@@ -1,6 +1,10 @@
 import { APIResponseSchema, type APIResponse } from '$lib/types/common';
-import { ISCSITargetSchema, type ISCSITarget } from '$lib/types/iscsi/target';
-import { apiRequestData, apiRequestResult } from '$lib/utils/http';
+import {
+	ISCSITargetSchema,
+	type ISCSITarget,
+	type ISCSITargetInput
+} from '$lib/types/iscsi/target';
+import { apiRequestData, apiRequestResult, type NodeAPIDataRequestOptions } from '$lib/utils/http';
 import { z } from 'zod/v4';
 
 export const TargetSessionsSchema = z.record(z.string(), z.number());
@@ -106,3 +110,27 @@ export async function removeLUN(targetId: number, lunId: number): Promise<APIRes
 		'DELETE'
 	);
 }
+
+export const getTargetSessionsResult = (
+	options: NodeAPIDataRequestOptions
+): Promise<TargetSessions | APIResponse> =>
+	apiRequestResult('/iscsi/target-sessions', TargetSessionsSchema, 'GET', undefined, options);
+
+export const saveISCSITarget = (
+	id: number | null,
+	input: ISCSITargetInput,
+	options?: NodeAPIDataRequestOptions
+): Promise<APIResponse> =>
+	apiRequestResult(
+		id === null ? '/iscsi/targets' : `/iscsi/targets/${id}`,
+		APIResponseSchema,
+		id === null ? 'POST' : 'PUT',
+		input,
+		{ ...options, sensitive: true }
+	);
+
+export const deleteISCSITarget = (
+	id: number,
+	options?: NodeAPIDataRequestOptions
+): Promise<APIResponse> =>
+	apiRequestResult(`/iscsi/targets/${id}`, APIResponseSchema, 'DELETE', undefined, options);

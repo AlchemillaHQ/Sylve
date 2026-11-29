@@ -459,6 +459,7 @@ func RegisterRoutes(r *gin.Engine,
 	iscsiGroup.Use(middleware.RequestLoggerMiddleware(telemetryDB, authService))
 	{
 		iscsiGroup.GET("/config", iscsiHandlers.GetConfig(iscsiService))
+		iscsiGroup.GET("/config/saved", iscsiHandlers.GetSavedConfig(iscsiService))
 		iscsiGroup.PUT("/config", iscsiHandlers.SetConfig(iscsiService))
 
 		iscsiGroup.GET("/initiators", iscsiHandlers.GetInitiators(iscsiService))

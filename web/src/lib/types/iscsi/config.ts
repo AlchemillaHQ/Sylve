@@ -12,5 +12,8 @@ export const ISCSIConfigSchema = ISCSIConfigValidationSchema.extend({
 	applyStatus: z.enum(['checked', 'pending', 'invalid', 'disabled'])
 });
 
+export const ISCSISavedConfigSchema = z.object({ extraTargetConfig: z.string() });
+
 export type ISCSIConfig = z.infer<typeof ISCSIConfigSchema>;
+export type ISCSISavedConfig = z.infer<typeof ISCSISavedConfigSchema>;
 export type ISCSIConfigValidation = z.infer<typeof ISCSIConfigValidationSchema>;

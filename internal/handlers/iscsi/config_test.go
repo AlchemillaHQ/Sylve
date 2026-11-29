@@ -255,3 +255,20 @@ func TestISCSIConfigHandlerDatabaseFailureIsSafe(t *testing.T) {
 		t.Fatal("DB failure wrote the file")
 	}
 }
+
+func TestISCSISavedConfigHandlerReturnsTheTextUncached(t *testing.T) {
+	service, _, router, _ := setupConfigHandler(t)
+	router.GET("/api/iscsi/config/saved", GetSavedConfig(service))
+	extra := "auth-group user { chap user secretsecret12 }"
+	if err := service.DB.Create(&iscsiModels.ISCSISettings{ID: 1, ExtraTargetConfig: extra}).Error; err != nil {
+		t.Fatal(err)
+	}
+	rr := testutil.PerformRequest(t, router, http.MethodGet, "/api/iscsi/config/saved", nil, nil)
+	if rr.Code != http.StatusOK || rr.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("got %d with Cache-Control %q: %s", rr.Code, rr.Header().Get("Cache-Control"), rr.Body.String())
+	}
+	var response internal.APIResponse[ISCSISavedConfig]
+	if err := json.Unmarshal(rr.Body.Bytes(), &response); err != nil || response.Data.ExtraTargetConfig != extra {
+		t.Fatalf("response = %s, %v; want the saved text", rr.Body.String(), err)
+	}
+}

@@ -14,6 +14,7 @@ export const ISCSITargetLUNSchema = z.object({
 	targetId: z.number(),
 	lunNumber: z.number(),
 	zvol: z.string(),
+	available: z.boolean().optional(),
 	createdAt: z.string(),
 	updatedAt: z.string()
 });
@@ -34,3 +35,17 @@ export const ISCSITargetSchema = z.object({
 });
 
 export type ISCSITarget = z.infer<typeof ISCSITargetSchema>;
+
+export type ISCSIAuthMethod = 'None' | 'CHAP' | 'MutualCHAP';
+
+export type ISCSITargetInput = {
+	targetName: string;
+	alias: string;
+	authMethod: ISCSIAuthMethod;
+	chapName: string;
+	chapSecret: string;
+	mutualChapName: string;
+	mutualChapSecret: string;
+	portals: { address: string; port: number }[];
+	luns: { lunNumber: number; zvol: string }[];
+};

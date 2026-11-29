@@ -18,6 +18,10 @@ type ISCSIConfigRequest struct {
 	ExtraTargetConfig *string `json:"extraTargetConfig" extensions:"x-nullable"`
 }
 
+type ISCSISavedConfig struct {
+	ExtraTargetConfig string `json:"extraTargetConfig"`
+}
+
 type ISCSIConfigValidation struct {
 	ReasonCode string `json:"reasonCode"`
 	LineNumber *int   `json:"lineNumber" extensions:"x-nullable"`
@@ -41,6 +45,29 @@ func GetConfig(service *iscsi.Service) gin.HandlerFunc {
 		}
 		c.JSON(http.StatusOK, internal.APIResponse[*iscsiModels.ISCSIConfig]{
 			Status: "success", Message: "iscsi_configuration_retrieved", Data: config,
+		})
+	}
+}
+
+// @Summary Get the saved extra target configuration
+// @Description Return the saved extra target configuration without checking it against ctld or waiting for a running change. GET /iscsi/config returns its status.
+// @Tags iSCSI
+// @Produce json
+// @Security BearerAuth
+// @Success 200 {object} internal.APIResponse[ISCSISavedConfig]
+// @Failure 403 {object} internal.APIResponse[any]
+// @Failure 500 {object} internal.APIResponse[any]
+// @Router /iscsi/config/saved [get]
+func GetSavedConfig(service *iscsi.Service) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		c.Header("Cache-Control", "no-store")
+		text, err := service.SavedExtraTargetConfig()
+		if err != nil {
+			writeISCSIConfigError(c, err)
+			return
+		}
+		c.JSON(http.StatusOK, internal.APIResponse[ISCSISavedConfig]{
+			Status: "success", Message: "iscsi_saved_configuration_retrieved", Data: ISCSISavedConfig{ExtraTargetConfig: text},
 		})
 	}
 }

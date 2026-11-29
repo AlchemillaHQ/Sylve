@@ -11045,6 +11045,43 @@
                 }
             }
         },
+        "/iscsi/config/saved": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Return the saved extra target configuration without checking it against ctld or waiting for a running change. GET /iscsi/config returns its status.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "iSCSI"
+                ],
+                "summary": "Get the saved extra target configuration",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-internal_handlers_iscsi_ISCSISavedConfig"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    }
+                }
+            }
+        },
         "/iscsi/initiators": {
             "get": {
                 "security": [
@@ -11402,7 +11439,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Retrieve all configured iSCSI targets with their portals and LUNs",
+                "description": "Retrieve all configured iSCSI targets with their portals and LUNs. Each LUN reports whether its volume's device is available.",
                 "consumes": [
                     "application/json"
                 ],
@@ -11417,7 +11454,7 @@
                     "200": {
                         "description": "Success",
                         "schema": {
-                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-array_github_com_alchemillahq_sylve_internal_db_models_iscsi_ISCSITarget"
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-array_github_com_alchemillahq_sylve_internal_services_iscsi_TargetView"
                         }
                     },
                     "500": {
@@ -11434,7 +11471,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Create an iSCSI target and regenerate the target configuration",
+                "description": "Create an iSCSI target and regenerate the target configuration. Target names are saved in lowercase. Portals and LUNs, when given, are saved with the target in one change.",
                 "consumes": [
                     "application/json"
                 ],
@@ -11459,6 +11496,12 @@
                 "responses": {
                     "201": {
                         "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "202": {
+                        "description": "Saved, but the target service has not applied it",
                         "schema": {
                             "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
                         }
@@ -11497,7 +11540,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Update an existing iSCSI target and regenerate the target configuration",
+                "description": "Update an existing iSCSI target and regenerate the target configuration. Target names are saved in lowercase. An empty CHAP secret keeps the saved one. Portals and LUNs, when given, replace the target's current ones in the same change; omit them to keep them.",
                 "consumes": [
                     "application/json"
                 ],
@@ -11530,6 +11573,12 @@
                 "responses": {
                     "200": {
                         "description": "Success",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "202": {
+                        "description": "Saved, but the target service has not applied it",
                         "schema": {
                             "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
                         }
@@ -11608,6 +11657,12 @@
                     },
                     "404": {
                         "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "409": {
+                        "description": "The target has active sessions",
                         "schema": {
                             "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
                         }
@@ -33499,26 +33554,6 @@
                 }
             }
         },
-        "github_com_alchemillahq_sylve_internal.APIResponse-array_github_com_alchemillahq_sylve_internal_db_models_iscsi_ISCSITarget": {
-            "type": "object",
-            "properties": {
-                "data": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_db_models_iscsi.ISCSITarget"
-                    }
-                },
-                "error": {
-                    "type": "string"
-                },
-                "message": {
-                    "type": "string"
-                },
-                "status": {
-                    "type": "string"
-                }
-            }
-        },
         "github_com_alchemillahq_sylve_internal.APIResponse-array_github_com_alchemillahq_sylve_internal_db_models_jail_Jail": {
             "type": "object",
             "properties": {
@@ -34386,6 +34421,26 @@
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_services_dynamicdns.EntryView"
+                    }
+                },
+                "error": {
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_alchemillahq_sylve_internal.APIResponse-array_github_com_alchemillahq_sylve_internal_services_iscsi_TargetView": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_services_iscsi.TargetView"
                     }
                 },
                 "error": {
@@ -36753,6 +36808,23 @@
                 }
             }
         },
+        "github_com_alchemillahq_sylve_internal.APIResponse-internal_handlers_iscsi_ISCSISavedConfig": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/internal_handlers_iscsi.ISCSISavedConfig"
+                },
+                "error": {
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_alchemillahq_sylve_internal.APIResponse-internal_handlers_jail_JailActionResponse": {
             "type": "object",
             "properties": {
@@ -38828,47 +38900,6 @@
                     "type": "string"
                 },
                 "tgtChapName": {
-                    "type": "string"
-                },
-                "updatedAt": {
-                    "type": "string"
-                }
-            }
-        },
-        "github_com_alchemillahq_sylve_internal_db_models_iscsi.ISCSITarget": {
-            "type": "object",
-            "properties": {
-                "alias": {
-                    "type": "string"
-                },
-                "authMethod": {
-                    "type": "string"
-                },
-                "chapName": {
-                    "type": "string"
-                },
-                "createdAt": {
-                    "type": "string"
-                },
-                "id": {
-                    "type": "integer"
-                },
-                "luns": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_db_models_iscsi.ISCSITargetLUN"
-                    }
-                },
-                "mutualChapName": {
-                    "type": "string"
-                },
-                "portals": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_db_models_iscsi.ISCSITargetPortal"
-                    }
-                },
-                "targetName": {
                     "type": "string"
                 },
                 "updatedAt": {
@@ -47970,6 +48001,73 @@
                 }
             }
         },
+        "github_com_alchemillahq_sylve_internal_services_iscsi.TargetLUNView": {
+            "type": "object",
+            "properties": {
+                "available": {
+                    "type": "boolean"
+                },
+                "createdAt": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "lunNumber": {
+                    "type": "integer"
+                },
+                "targetId": {
+                    "type": "integer"
+                },
+                "updatedAt": {
+                    "type": "string"
+                },
+                "zvol": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_alchemillahq_sylve_internal_services_iscsi.TargetView": {
+            "type": "object",
+            "properties": {
+                "alias": {
+                    "type": "string"
+                },
+                "authMethod": {
+                    "type": "string"
+                },
+                "chapName": {
+                    "type": "string"
+                },
+                "createdAt": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "luns": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_services_iscsi.TargetLUNView"
+                    }
+                },
+                "mutualChapName": {
+                    "type": "string"
+                },
+                "portals": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_db_models_iscsi.ISCSITargetPortal"
+                    }
+                },
+                "targetName": {
+                    "type": "string"
+                },
+                "updatedAt": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_alchemillahq_sylve_internal_services_jail.ConvertToTemplateRequest": {
             "type": "object",
             "properties": {
@@ -51245,6 +51343,14 @@
                 }
             }
         },
+        "internal_handlers_iscsi.ISCSISavedConfig": {
+            "type": "object",
+            "properties": {
+                "extraTargetConfig": {
+                    "type": "string"
+                }
+            }
+        },
         "internal_handlers_iscsi.ISCSITargetLUNRequest": {
             "type": "object",
             "properties": {
@@ -51282,11 +51388,23 @@
                 "chapSecret": {
                     "type": "string"
                 },
+                "luns": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_handlers_iscsi.ISCSITargetLUNRequest"
+                    }
+                },
                 "mutualChapName": {
                     "type": "string"
                 },
                 "mutualChapSecret": {
                     "type": "string"
+                },
+                "portals": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_handlers_iscsi.ISCSITargetPortalRequest"
+                    }
                 },
                 "targetName": {
                     "type": "string"

@@ -10,6 +10,7 @@ package iscsi
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -133,12 +134,54 @@ func (s *Service) writeConfig(reload bool) error {
 		return nil
 	}
 
-	if _, err := s.runInitiatorCommand("-Aa"); err != nil {
+	if err := s.addMissingSessions(); err != nil {
 		logger.L.Error().Err(err).Msg("failed to add configured iSCSI initiator sessions")
 		return applyFailed("failed_to_add_iscsi_sessions", err)
 	}
 
 	return nil
+}
+
+type initiatorSessionList struct {
+	ISCSICtl struct {
+		Sessions []struct {
+			Name   string `json:"name"`
+			Portal string `json:"portal"`
+		} `json:"session"`
+	} `json:"iscsictl"`
+}
+
+func (s *Service) addMissingSessions() error {
+	var initiators []iscsiModels.ISCSIInitiator
+	if err := s.DB.Order("id").Find(&initiators).Error; err != nil {
+		return fmt.Errorf("failed_to_get_initiators: %w", err)
+	}
+	if len(initiators) == 0 {
+		return nil
+	}
+	out, err := s.runInitiatorCommand("--libxo", "json", "-L")
+	if err != nil {
+		return err
+	}
+	var listed initiatorSessionList
+	if err := json.Unmarshal([]byte(out), &listed); err != nil {
+		return errors.New("invalid_initiator_session_list")
+	}
+	existing := make(map[string]bool, len(listed.ISCSICtl.Sessions))
+	for _, session := range listed.ISCSICtl.Sessions {
+		existing[session.Name+"\x00"+session.Portal] = true
+	}
+	var failed error
+	for _, initiator := range initiators {
+		address, err := normalizeInitiatorTargetAddress(initiator.TargetAddress)
+		if err == nil && existing[initiator.TargetName+"\x00"+address] {
+			continue
+		}
+		if _, err := s.runInitiatorCommand("-An", initiator.Nickname); err != nil {
+			failed = errors.Join(failed, err)
+		}
+	}
+	return failed
 }
 
 func (s *Service) GenerateTargetConfig() (string, error) {
@@ -212,7 +255,7 @@ func (s *Service) renderManagedTargetConfigContext(ctx context.Context, targets 
 			b.WriteString("}\n\n")
 		}
 
-		b.WriteString(fmt.Sprintf("target %s {\n", nativeQuote(tgt.TargetName)))
+		b.WriteString(fmt.Sprintf("target %s {\n", nativeQuote(strings.ToLower(tgt.TargetName))))
 		if tgt.Alias != "" {
 			b.WriteString(fmt.Sprintf("\talias %s\n", nativeQuote(tgt.Alias)))
 		}

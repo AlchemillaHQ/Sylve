@@ -34,6 +34,9 @@ export const zenRoutes = [
 	'/[node]/storage/samba/audit-logs',
 	'/[node]/storage/nfs/shares',
 	'/[node]/storage/nfs/settings',
+	'/[node]/storage/iscsi/targets',
+	'/[node]/storage/iscsi/initiators',
+	'/[node]/storage/iscsi/settings',
 	'/datacenter/summary'
 ];
 

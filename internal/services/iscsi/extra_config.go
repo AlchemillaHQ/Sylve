@@ -53,6 +53,32 @@ func (s *Service) generateTargetConfigContext(ctx context.Context) (string, erro
 }
 
 func (s *Service) preflightStoredExtra(candidate *iscsiModels.ISCSITarget, portal *iscsiModels.ISCSITargetPortal) error {
+	return s.preflightStoredTargets(func(targets []iscsiModels.ISCSITarget) []iscsiModels.ISCSITarget {
+		if candidate != nil {
+			found := false
+			for i := range targets {
+				if candidate.ID != 0 && targets[i].ID == candidate.ID {
+					replacement := *candidate
+					replacement.Portals, replacement.LUNs = targets[i].Portals, targets[i].LUNs
+					targets[i], found = replacement, true
+				}
+			}
+			if !found {
+				targets = append(targets, *candidate)
+			}
+		}
+		if portal != nil {
+			for i := range targets {
+				if targets[i].ID == portal.TargetID {
+					targets[i].Portals = append(targets[i].Portals, *portal)
+				}
+			}
+		}
+		return targets
+	})
+}
+
+func (s *Service) preflightStoredTargets(candidate func([]iscsiModels.ISCSITarget) []iscsiModels.ISCSITarget) error {
 	settings, err := s.targetSettings()
 	if err != nil {
 		return err
@@ -64,28 +90,9 @@ func (s *Service) preflightStoredExtra(candidate *iscsiModels.ISCSITarget, porta
 	if err := s.DB.Preload("Portals").Preload("LUNs").Order("id").Find(&targets).Error; err != nil {
 		return errors.New("failed_to_read_targets")
 	}
+	targets = candidate(targets)
 	ctx, cancel := s.targetContext()
 	defer cancel()
-	if candidate != nil {
-		found := false
-		for i := range targets {
-			if candidate.ID != 0 && targets[i].ID == candidate.ID {
-				replacement := *candidate
-				replacement.Portals, replacement.LUNs = targets[i].Portals, targets[i].LUNs
-				targets[i], found = replacement, true
-			}
-		}
-		if !found {
-			targets = append(targets, *candidate)
-		}
-	}
-	if portal != nil {
-		for i := range targets {
-			if targets[i].ID == portal.TargetID {
-				targets[i].Portals = append(targets[i].Portals, *portal)
-			}
-		}
-	}
 	managed, err := s.renderManagedTargetConfigContext(ctx, targets)
 	if err != nil {
 		return resourceConflict("invalid_stored_target_configuration", nil)
@@ -192,24 +199,24 @@ func readOwnedTargetFile(path string) ([]byte, error) {
 func (s *Service) checkTargetStopped(ctx context.Context) error {
 	_, statusErr := s.targetPID(ctx)
 	if !errors.Is(statusErr, errTargetStopped) {
-		return errors.New("target_stop_pending")
+		return errTargetStopPending
 	}
 	out, err := s.runTargetCommand(ctx, "", "/bin/pgrep", "-x", "ctld")
 	var exitErr *exec.ExitError
 	if strings.TrimSpace(out) != "" || err != nil && (!errors.As(err, &exitErr) || exitErr.ExitCode() != 1) {
-		return errors.New("target_stop_pending")
+		return errTargetStopPending
 	}
 	listeners, err := s.targetListeners(ctx, 0)
 	if err != nil || len(listeners) != 0 {
-		return errors.New("target_stop_pending")
+		return errTargetStopPending
 	}
 	ports, err := s.readCTLPorts(ctx)
 	if err != nil {
-		return errors.New("target_stop_pending")
+		return errTargetStopPending
 	}
 	for _, port := range ports.Ports {
 		if (port.Group != "" || port.TransportGroup != "") && port.Online != "NO" {
-			return errors.New("target_stop_pending")
+			return errTargetStopPending
 		}
 	}
 	return nil
@@ -224,6 +231,8 @@ func configResult(extra, status string, err error) *iscsiModels.ISCSIConfig {
 			reason, result.LineNumber = detail.ReasonCode, detail.LineNumber
 		} else if status == "invalid" {
 			reason = "invalid_target_configuration"
+		} else if errors.Is(err, errTargetStopped) || errors.Is(err, errTargetStopPending) {
+			reason = err.Error()
 		}
 		result.ReasonCode = &reason
 	}
@@ -234,6 +243,17 @@ func (s *Service) GetConfig() (*iscsiModels.ISCSIConfig, error) {
 	s.mutationMu.Lock()
 	defer s.mutationMu.Unlock()
 	return s.getConfig()
+}
+
+func (s *Service) SavedExtraTargetConfig() (string, error) {
+	var settings iscsiModels.ISCSISettings
+	if err := s.DB.Where("id = ?", 1).First(&settings).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return "", nil
+		}
+		return "", errors.New("failed_to_read_extra_config")
+	}
+	return settings.ExtraTargetConfig, nil
 }
 
 func (s *Service) getConfig() (*iscsiModels.ISCSIConfig, error) {
