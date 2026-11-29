@@ -94,7 +94,7 @@ func (s *Service) ensureTargetHasNoSessions(targetName string) error {
 	if err != nil {
 		return runtimeFailed("failed_to_check_target_sessions", err)
 	}
-	if sessions[targetName] > 0 {
+	if sessions[strings.ToLower(targetName)] > 0 {
 		return resourceConflict("target_has_active_connections", nil)
 	}
 	return nil
@@ -795,10 +795,42 @@ func (s *Service) checkTargetRecoveryInventory(ctx context.Context, record *targ
 	return remaining, nil
 }
 
+func (s *Service) staleTargetRecovery(ctx context.Context, record *targetPortRecovery) (bool, error) {
+	boot, err := s.targetBoot(ctx)
+	if err != nil || boot == record.Boot {
+		return false, nil
+	}
+	if err := s.checkTargetRecoveryQuiet(ctx); err != nil {
+		return false, err
+	}
+	ports, err := s.readCTLPorts(ctx)
+	if err != nil {
+		return false, err
+	}
+	if slices.ContainsFunc(ports.Ports, recoveryPort) {
+		return false, nil
+	}
+	luns, err := s.readCTLLUNs(ctx)
+	if err != nil {
+		return false, err
+	}
+	return !slices.ContainsFunc(luns.LUNs, func(lun ctlLUN) bool { return lun.Name != "" }), nil
+}
+
 func (s *Service) recoverTargetPorts(ctx context.Context) error {
 	record, err := s.readTargetRecovery()
 	if err != nil || record == nil {
 		return err
+	}
+	stale, err := s.staleTargetRecovery(ctx, record)
+	if err != nil {
+		return err
+	}
+	if stale {
+		if err := os.Remove(s.targetRecoveryPath()); err != nil {
+			return errors.New("failed_to_clear_target_recovery")
+		}
+		return nil
 	}
 	remaining, err := s.checkTargetRecoveryInventory(ctx, record)
 	if err != nil {

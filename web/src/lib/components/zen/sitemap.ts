@@ -24,9 +24,11 @@ export function getNodeNavigation(
 	hostPath: string,
 	explorer: boolean,
 	samba: boolean,
-	nfs: boolean
+	nfs: boolean,
+	iscsi: boolean
 ): NavigationItem[] {
 	const host: Need = ['Sys.Audit', hostPath];
+	const modify: Need = ['Sys.Modify', hostPath];
 	const audit: Need = ['Sys.Audit', '/'];
 	return [
 		{
@@ -147,7 +149,36 @@ export function getNodeNavigation(
 							}
 						]
 					: []),
-				preview('shares-iscsi', 'iSCSI', 'icon-[carbon--block-storage-alt]')
+				...(iscsi
+					? [
+							{
+								id: 'shares-iscsi',
+								label: 'iSCSI',
+								icon: 'icon-[carbon--block-storage-alt]',
+								children: [
+									{
+										id: 'shares-iscsi-targets',
+										label: 'Targets',
+										icon: 'icon-[mdi--server]',
+										href: `/${node}/storage/iscsi/targets`
+									},
+									{
+										id: 'shares-iscsi-initiators',
+										label: 'Initiators',
+										icon: 'icon-[mdi--server-network]',
+										href: `/${node}/storage/iscsi/initiators`
+									},
+									{
+										id: 'shares-iscsi-settings',
+										label: 'Settings',
+										icon: 'icon-[mdi--cog-outline]',
+										href: `/${node}/storage/iscsi/settings`,
+										need: modify
+									}
+								]
+							}
+						]
+					: [])
 			]
 		},
 		{

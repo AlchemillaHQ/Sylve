@@ -322,3 +322,42 @@ func TestTargetChildRoutesEnforceParentOwnership(t *testing.T) {
 		t.Fatalf("correct LUN delete status=%d: %s", correctLUN.Code, correctLUN.Body.String())
 	}
 }
+
+func TestTargetHandlersSavePortalsAndLUNsWithTheTarget(t *testing.T) {
+	defer enableMockExec()()
+	setupTargetTestConfig(t)
+	svc := newTargetHandlerTestService(t)
+	router := gin.New()
+	router.POST("/targets", CreateTarget(svc))
+	router.PUT("/targets/:targetId", UpdateTarget(svc))
+	router.GET("/targets", GetTargets(svc))
+
+	body := []byte(`{"targetName":"IQN.2026-01.Example:Disk","authMethod":"None","portals":[{"address":"192.0.2.10"}],"luns":[{"lunNumber":0,"zvol":"tank/vol0"}]}`)
+	if rr := testutil.PerformJSONRequest(t, router, http.MethodPost, "/targets", body); rr.Code != http.StatusCreated {
+		t.Fatalf("expected 201, got %d: %s", rr.Code, rr.Body.String())
+	}
+	var target iscsiModels.ISCSITarget
+	if err := svc.DB.First(&target).Error; err != nil {
+		t.Fatal(err)
+	}
+	body = []byte(`{"targetName":"iqn.2026-01.example:disk","alias":"Disks","authMethod":"None"}`)
+	if rr := testutil.PerformJSONRequest(t, router, http.MethodPut, fmt.Sprintf("/targets/%d", target.ID), body); rr.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
+	}
+
+	rr := testutil.PerformRequest(t, router, http.MethodGet, "/targets", nil, nil)
+	var response internal.APIResponse[[]iscsi.TargetView]
+	if err := json.Unmarshal(rr.Body.Bytes(), &response); err != nil {
+		t.Fatal(err)
+	}
+	if len(response.Data) != 1 {
+		t.Fatalf("targets = %s", rr.Body.String())
+	}
+	saved := response.Data[0]
+	if saved.TargetName != "iqn.2026-01.example:disk" || saved.Alias != "Disks" || len(saved.Portals) != 1 || saved.Portals[0].Port != 3260 {
+		t.Fatalf("target = %s; want the lowercase name, the new alias and its portal on 3260", rr.Body.String())
+	}
+	if len(saved.LUNs) != 1 || saved.LUNs[0].ZVol != "tank/vol0" || !saved.LUNs[0].Available {
+		t.Fatalf("LUNs = %s; want the kept LUN reported as available", rr.Body.String())
+	}
+}

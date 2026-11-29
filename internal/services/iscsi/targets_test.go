@@ -469,6 +469,9 @@ func (f *fakeTargetRuntime) run(ctx context.Context, input, command string, args
 	case "/usr/sbin/ctld":
 		return "", nil
 	case "/usr/bin/iscsictl":
+		if slices.Contains(args, "-L") {
+			return `{"__version": "1", "iscsictl": {}}`, nil
+		}
 		return "", nil
 	case "/sbin/sysctl":
 		if len(args) == 2 && args[0] == "-n" && args[1] == "kern.boottime" {

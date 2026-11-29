@@ -144,22 +144,48 @@ func TestWriteTargetConfigReturnsStableReloadError(t *testing.T) {
 	}
 }
 
-func TestWriteConfigLoadsConfiguredSessionsWithoutRemovingExistingSessions(t *testing.T) {
+func TestWriteConfigAddsOnlyMissingSessionsWithoutRemovingAny(t *testing.T) {
 	svc := newInitiatorTestService(t)
 	setInitiatorConfigPathForTest(t, filepath.Join(t.TempDir(), "iscsi.conf"))
 
 	var calls [][]string
+	failAdd := false
 	restoreCommand := utils.SetCommandWithContextForTest(func(command string, args ...string) *exec.Cmd {
 		calls = append(calls, append([]string{command}, args...))
+		if slices.Contains(args, "-L") {
+			return exec.Command("/usr/bin/printf", "%s", `{"__version": "1", "iscsictl": {"session": [{"name":"iqn.2026-11.example:connected","portal":"storage.example.com","state":"Connected"}]}}`)
+		}
+		if failAdd {
+			return exec.Command("/usr/bin/false")
+		}
 		return exec.Command("/usr/bin/true")
 	})
 	t.Cleanup(restoreCommand)
 
+	if err := svc.WriteConfig(true); err != nil || len(calls) != 0 {
+		t.Fatalf("WriteConfig without initiators returned %v after commands %#v", err, calls)
+	}
+	for _, initiator := range []iscsiModels.ISCSIInitiator{
+		{Nickname: "connected", TargetAddress: "Storage.Example.COM", TargetName: "iqn.2026-11.example:connected", AuthMethod: "None"},
+		{Nickname: "missing", TargetAddress: "192.0.2.11:3261", TargetName: "iqn.2026-11.example:missing", AuthMethod: "None"},
+	} {
+		if err := svc.DB.Create(&initiator).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
 	if err := svc.WriteConfig(true); err != nil {
 		t.Fatalf("WriteConfig: %v", err)
 	}
-	if len(calls) != 1 || !slices.Equal(calls[0], []string{"/usr/bin/iscsictl", "-c", configPath, "-Aa"}) {
-		t.Fatalf("commands = %#v", calls)
+	want := [][]string{
+		{"/usr/bin/iscsictl", "-c", configPath, "--libxo", "json", "-L"},
+		{"/usr/bin/iscsictl", "-c", configPath, "-An", "missing"},
+	}
+	if !slices.EqualFunc(calls, want, slices.Equal[[]string]) {
+		t.Fatalf("commands = %#v, want only the missing session added", calls)
+	}
+	failAdd = true
+	if err := svc.WriteConfig(true); !errors.Is(err, ErrApplyFailed) {
+		t.Fatalf("a session that couldn't be added returned %v; want it reported", err)
 	}
 }
 
@@ -188,6 +214,9 @@ func TestWriteTargetConfigStartsStoppedService(t *testing.T) {
 
 func TestSetEnabledWritesConfigsStartsServicesAndLoadsInitiators(t *testing.T) {
 	svc := newTargetTestService(t)
+	if err := svc.DB.Create(&iscsiModels.ISCSIInitiator{Nickname: "backup", TargetAddress: "192.0.2.10", TargetName: "iqn.2026-11.example:backup", AuthMethod: "None"}).Error; err != nil {
+		t.Fatal(err)
+	}
 
 	var commands []string
 	run := svc.runtime.run
@@ -204,7 +233,8 @@ func TestSetEnabledWritesConfigsStartsServicesAndLoadsInitiators(t *testing.T) {
 		"/usr/sbin/service iscsid onestatus",
 		"/usr/sbin/service ctld onestatus",
 		"/usr/sbin/service ctld onestart",
-		"/usr/bin/iscsictl -c " + configPath + " -Aa",
+		"/usr/bin/iscsictl -c " + configPath + " --libxo json -L",
+		"/usr/bin/iscsictl -c " + configPath + " -An backup",
 	}
 	for _, command := range want {
 		if !slices.Contains(commands, command) {

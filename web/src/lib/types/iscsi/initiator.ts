@@ -17,5 +17,17 @@ export const ISCSIInitiatorSchema = z.object({
 
 export type ISCSIInitiator = z.infer<typeof ISCSIInitiatorSchema>;
 
+export type ISCSIInitiatorInput = {
+	nickname: string;
+	targetAddress: string;
+	targetName: string;
+	initiatorName: string;
+	authMethod: 'None' | 'CHAP' | 'MutualCHAP';
+	chapName: string;
+	chapSecret: string;
+	tgtChapName: string;
+	tgtChapSecret: string;
+};
+
 export const ISCSIStatusSchema = z.record(z.string(), z.string());
 export type ISCSIStatus = z.infer<typeof ISCSIStatusSchema>;

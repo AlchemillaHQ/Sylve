@@ -322,19 +322,6 @@ definitions:
       status:
         type: string
     type: object
-  github_com_alchemillahq_sylve_internal.APIResponse-array_github_com_alchemillahq_sylve_internal_db_models_iscsi_ISCSITarget:
-    properties:
-      data:
-        items:
-          $ref: '#/definitions/github_com_alchemillahq_sylve_internal_db_models_iscsi.ISCSITarget'
-        type: array
-      error:
-        type: string
-      message:
-        type: string
-      status:
-        type: string
-    type: object
   github_com_alchemillahq_sylve_internal.APIResponse-array_github_com_alchemillahq_sylve_internal_db_models_jail_Jail:
     properties:
       data:
@@ -899,6 +886,19 @@ definitions:
       data:
         items:
           $ref: '#/definitions/github_com_alchemillahq_sylve_internal_services_dynamicdns.EntryView'
+        type: array
+      error:
+        type: string
+      message:
+        type: string
+      status:
+        type: string
+    type: object
+  github_com_alchemillahq_sylve_internal.APIResponse-array_github_com_alchemillahq_sylve_internal_services_iscsi_TargetView:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/github_com_alchemillahq_sylve_internal_services_iscsi.TargetView'
         type: array
       error:
         type: string
@@ -2431,6 +2431,17 @@ definitions:
       status:
         type: string
     type: object
+  github_com_alchemillahq_sylve_internal.APIResponse-internal_handlers_iscsi_ISCSISavedConfig:
+    properties:
+      data:
+        $ref: '#/definitions/internal_handlers_iscsi.ISCSISavedConfig'
+      error:
+        type: string
+      message:
+        type: string
+      status:
+        type: string
+    type: object
   github_com_alchemillahq_sylve_internal.APIResponse-internal_handlers_jail_JailActionResponse:
     properties:
       data:
@@ -3814,33 +3825,6 @@ definitions:
       targetName:
         type: string
       tgtChapName:
-        type: string
-      updatedAt:
-        type: string
-    type: object
-  github_com_alchemillahq_sylve_internal_db_models_iscsi.ISCSITarget:
-    properties:
-      alias:
-        type: string
-      authMethod:
-        type: string
-      chapName:
-        type: string
-      createdAt:
-        type: string
-      id:
-        type: integer
-      luns:
-        items:
-          $ref: '#/definitions/github_com_alchemillahq_sylve_internal_db_models_iscsi.ISCSITargetLUN'
-        type: array
-      mutualChapName:
-        type: string
-      portals:
-        items:
-          $ref: '#/definitions/github_com_alchemillahq_sylve_internal_db_models_iscsi.ISCSITargetPortal'
-        type: array
-      targetName:
         type: string
       updatedAt:
         type: string
@@ -9951,6 +9935,50 @@ definitions:
       updatedAt:
         type: string
     type: object
+  github_com_alchemillahq_sylve_internal_services_iscsi.TargetLUNView:
+    properties:
+      available:
+        type: boolean
+      createdAt:
+        type: string
+      id:
+        type: integer
+      lunNumber:
+        type: integer
+      targetId:
+        type: integer
+      updatedAt:
+        type: string
+      zvol:
+        type: string
+    type: object
+  github_com_alchemillahq_sylve_internal_services_iscsi.TargetView:
+    properties:
+      alias:
+        type: string
+      authMethod:
+        type: string
+      chapName:
+        type: string
+      createdAt:
+        type: string
+      id:
+        type: integer
+      luns:
+        items:
+          $ref: '#/definitions/github_com_alchemillahq_sylve_internal_services_iscsi.TargetLUNView'
+        type: array
+      mutualChapName:
+        type: string
+      portals:
+        items:
+          $ref: '#/definitions/github_com_alchemillahq_sylve_internal_db_models_iscsi.ISCSITargetPortal'
+        type: array
+      targetName:
+        type: string
+      updatedAt:
+        type: string
+    type: object
   github_com_alchemillahq_sylve_internal_services_jail.ConvertToTemplateRequest:
     properties:
       name:
@@ -12135,6 +12163,11 @@ definitions:
       tgtChapSecret:
         type: string
     type: object
+  internal_handlers_iscsi.ISCSISavedConfig:
+    properties:
+      extraTargetConfig:
+        type: string
+    type: object
   internal_handlers_iscsi.ISCSITargetLUNRequest:
     properties:
       lunNumber:
@@ -12159,10 +12192,18 @@ definitions:
         type: string
       chapSecret:
         type: string
+      luns:
+        items:
+          $ref: '#/definitions/internal_handlers_iscsi.ISCSITargetLUNRequest'
+        type: array
       mutualChapName:
         type: string
       mutualChapSecret:
         type: string
+      portals:
+        items:
+          $ref: '#/definitions/internal_handlers_iscsi.ISCSITargetPortalRequest'
+        type: array
       targetName:
         type: string
     type: object
@@ -20616,6 +20657,31 @@ paths:
       summary: Save bounded native extra target configuration
       tags:
       - iSCSI
+  /iscsi/config/saved:
+    get:
+      description: Return the saved extra target configuration without checking it
+        against ctld or waiting for a running change. GET /iscsi/config returns its
+        status.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-internal_handlers_iscsi_ISCSISavedConfig'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Get the saved extra target configuration
+      tags:
+      - iSCSI
   /iscsi/initiators:
     get:
       consumes:
@@ -20846,14 +20912,15 @@ paths:
     get:
       consumes:
       - application/json
-      description: Retrieve all configured iSCSI targets with their portals and LUNs
+      description: Retrieve all configured iSCSI targets with their portals and LUNs.
+        Each LUN reports whether its volume's device is available.
       produces:
       - application/json
       responses:
         "200":
           description: Success
           schema:
-            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-array_github_com_alchemillahq_sylve_internal_db_models_iscsi_ISCSITarget'
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-array_github_com_alchemillahq_sylve_internal_services_iscsi_TargetView'
         "500":
           description: Internal Server Error
           schema:
@@ -20866,7 +20933,9 @@ paths:
     post:
       consumes:
       - application/json
-      description: Create an iSCSI target and regenerate the target configuration
+      description: Create an iSCSI target and regenerate the target configuration.
+        Target names are saved in lowercase. Portals and LUNs, when given, are saved
+        with the target in one change.
       parameters:
       - description: iSCSI target settings
         in: body
@@ -20879,6 +20948,10 @@ paths:
       responses:
         "201":
           description: Created
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "202":
+          description: Saved, but the target service has not applied it
           schema:
             $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
         "400":
@@ -20930,6 +21003,10 @@ paths:
           description: Not Found
           schema:
             $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "409":
+          description: The target has active sessions
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
         "500":
           description: Internal Server Error
           schema:
@@ -20942,7 +21019,10 @@ paths:
     put:
       consumes:
       - application/json
-      description: Update an existing iSCSI target and regenerate the target configuration
+      description: Update an existing iSCSI target and regenerate the target configuration.
+        Target names are saved in lowercase. An empty CHAP secret keeps the saved
+        one. Portals and LUNs, when given, replace the target's current ones in the
+        same change; omit them to keep them.
       parameters:
       - description: Target ID
         in: path
@@ -20961,6 +21041,10 @@ paths:
       responses:
         "200":
           description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "202":
+          description: Saved, but the target service has not applied it
           schema:
             $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
         "400":

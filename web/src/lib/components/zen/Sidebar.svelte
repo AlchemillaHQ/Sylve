@@ -37,7 +37,8 @@ under sponsorship from the FreeBSD Foundation.
 				nodePath(node),
 				isSuperuser(),
 				services.includes('samba-server'),
-				services.includes('nfs')
+				services.includes('nfs'),
+				services.includes('iscsi')
 			)
 		);
 	});

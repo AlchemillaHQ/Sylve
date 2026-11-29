@@ -55,6 +55,8 @@
 			case 'invalid_managed_target_configuration':
 				return 'Repair the managed target configuration, then retry.';
 			case 'target_runtime_checks_pending':
+			case 'target_service_stopped':
+			case 'target_stop_pending':
 				return 'Check the target service and backing storage, then save again to retry.';
 			default:
 				return 'Check the supported syntax and configuration, then retry.';

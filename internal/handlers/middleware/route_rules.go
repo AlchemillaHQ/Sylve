@@ -223,6 +223,7 @@ var routeRules = map[string]routeRule{
 	"PUT /api/container/registry-credentials":        need(pathNode, authSvc.SysModify),
 	"DELETE /api/container/registry-credentials/:id": need(pathNode, authSvc.SysModify),
 	"GET /api/iscsi/config":                          need(pathNode, authSvc.SysModify),
+	"GET /api/iscsi/config/saved":                    need(pathNode, authSvc.SysModify),
 	"GET /api/certificates/:id/archive":              need(pathNode, authSvc.SysModify),
 	"GET /api/network/wireguard/server":              inHandler,
 	"GET /api/network/wireguard/clients":             inHandler,

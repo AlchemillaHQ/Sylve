@@ -165,6 +165,7 @@ func TestRouteRules(t *testing.T) {
 		{"host reads need audit", http.MethodGet, "/api/network/route", need(pathNode, authSvc.SysAudit)},
 		{"host changes need modify", http.MethodPost, "/api/network/route", need(pathNode, authSvc.SysModify)},
 		{"iSCSI config holds CHAP secrets", http.MethodGet, "/api/iscsi/config", need(pathNode, authSvc.SysModify)},
+		{"the saved iSCSI config holds them too", http.MethodGet, "/api/iscsi/config/saved", need(pathNode, authSvc.SysModify)},
 		{"the archive holds private keys", http.MethodGet, "/api/certificates/:id/archive", need(pathNode, authSvc.SysModify)},
 		{"WireGuard keys are hidden from auditors", http.MethodGet, "/api/network/wireguard/server", inHandler},
 		{"registry passwords never leave", http.MethodGet, "/api/container/registry-credentials", need(pathNode, authSvc.SysAudit)},

@@ -61,6 +61,7 @@ func (s *Service) SetBackingStatForTest(stat func(string) (os.FileInfo, error)) 
 }
 
 var errTargetStopped = errors.New("target_service_stopped")
+var errTargetStopPending = errors.New("target_stop_pending")
 var targetPIDPattern = regexp.MustCompile(`\bpid ([0-9]+)\b`)
 
 type targetRuntime struct {
@@ -281,7 +282,7 @@ func (s *Service) SetEnabled(enabled bool) error {
 	cancel()
 	targetErr := s.writeTargetConfig(true)
 	if initiatorErr == nil {
-		if _, err := s.runInitiatorCommand("-Aa"); err != nil {
+		if err := s.addMissingSessions(); err != nil {
 			initiatorErr = applyFailed("failed_to_add_iscsi_sessions", nil)
 		}
 	}

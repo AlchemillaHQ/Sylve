@@ -18,13 +18,15 @@ import (
 )
 
 type ISCSITargetRequest struct {
-	TargetName       string `json:"targetName"`
-	Alias            string `json:"alias"`
-	AuthMethod       string `json:"authMethod"`
-	CHAPName         string `json:"chapName"`
-	CHAPSecret       string `json:"chapSecret"`
-	MutualCHAPName   string `json:"mutualChapName"`
-	MutualCHAPSecret string `json:"mutualChapSecret"`
+	TargetName       string                      `json:"targetName"`
+	Alias            string                      `json:"alias"`
+	AuthMethod       string                      `json:"authMethod"`
+	CHAPName         string                      `json:"chapName"`
+	CHAPSecret       string                      `json:"chapSecret"`
+	MutualCHAPName   string                      `json:"mutualChapName"`
+	MutualCHAPSecret string                      `json:"mutualChapSecret"`
+	Portals          *[]ISCSITargetPortalRequest `json:"portals,omitempty"`
+	LUNs             *[]ISCSITargetLUNRequest    `json:"luns,omitempty"`
 }
 
 type ISCSITargetPortalRequest struct {
@@ -37,34 +39,62 @@ type ISCSITargetLUNRequest struct {
 	ZVol      string `json:"zvol"`
 }
 
+func targetInput(req ISCSITargetRequest) iscsi.TargetInput {
+	input := iscsi.TargetInput{
+		TargetName:       req.TargetName,
+		Alias:            req.Alias,
+		AuthMethod:       req.AuthMethod,
+		CHAPName:         req.CHAPName,
+		CHAPSecret:       req.CHAPSecret,
+		MutualCHAPName:   req.MutualCHAPName,
+		MutualCHAPSecret: req.MutualCHAPSecret,
+	}
+	if req.Portals != nil {
+		portals := make([]iscsiModels.ISCSITargetPortal, len(*req.Portals))
+		for i, portal := range *req.Portals {
+			portals[i] = iscsiModels.ISCSITargetPortal{Address: portal.Address, Port: portal.Port}
+		}
+		input.Portals = &portals
+	}
+	if req.LUNs != nil {
+		luns := make([]iscsiModels.ISCSITargetLUN, len(*req.LUNs))
+		for i, lun := range *req.LUNs {
+			luns[i] = iscsiModels.ISCSITargetLUN{LUNNumber: lun.LUNNumber, ZVol: lun.ZVol}
+		}
+		input.LUNs = &luns
+	}
+	return input
+}
+
 // @Summary List iSCSI targets
-// @Description Retrieve all configured iSCSI targets with their portals and LUNs
+// @Description Retrieve all configured iSCSI targets with their portals and LUNs. Each LUN reports whether its volume's device is available.
 // @Tags iSCSI
 // @Accept json
 // @Produce json
 // @Security BearerAuth
-// @Success 200 {object} internal.APIResponse[[]iscsiModels.ISCSITarget] "Success"
+// @Success 200 {object} internal.APIResponse[[]iscsi.TargetView] "Success"
 // @Failure 500 {object} internal.APIResponse[any] "Internal Server Error"
 // @Router /iscsi/targets [get]
 func GetTargets(svc *iscsi.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		targets, err := svc.GetTargets()
+		targets, err := svc.TargetViews()
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, internal.APIResponse[any]{Status: "error", Message: "failed_to_get_targets", Error: err.Error()})
 			return
 		}
-		c.JSON(http.StatusOK, internal.APIResponse[[]iscsiModels.ISCSITarget]{Status: "success", Message: "targets_retrieved", Data: targets})
+		c.JSON(http.StatusOK, internal.APIResponse[[]iscsi.TargetView]{Status: "success", Message: "targets_retrieved", Data: targets})
 	}
 }
 
 // @Summary Create an iSCSI target
-// @Description Create an iSCSI target and regenerate the target configuration
+// @Description Create an iSCSI target and regenerate the target configuration. Target names are saved in lowercase. Portals and LUNs, when given, are saved with the target in one change.
 // @Tags iSCSI
 // @Accept json
 // @Produce json
 // @Security BearerAuth
 // @Param request body ISCSITargetRequest true "iSCSI target settings"
 // @Success 201 {object} internal.APIResponse[any] "Created"
+// @Success 202 {object} internal.APIResponse[any] "Saved, but the target service has not applied it"
 // @Failure 400 {object} internal.APIResponse[any] "Bad Request"
 // @Failure 409 {object} internal.APIResponse[any] "Conflict"
 // @Failure 413 {object} internal.APIResponse[any] "Payload Too Large"
@@ -76,7 +106,7 @@ func CreateTarget(svc *iscsi.Service) gin.HandlerFunc {
 		if !bindISCSIJSON(c, &req) {
 			return
 		}
-		if err := svc.CreateTarget(req.TargetName, req.Alias, req.AuthMethod, req.CHAPName, req.CHAPSecret, req.MutualCHAPName, req.MutualCHAPSecret); err != nil {
+		if err := svc.SaveTarget(0, targetInput(req)); err != nil {
 			writeISCSIMutationError(c, err)
 			return
 		}
@@ -85,7 +115,7 @@ func CreateTarget(svc *iscsi.Service) gin.HandlerFunc {
 }
 
 // @Summary Update an iSCSI target
-// @Description Update an existing iSCSI target and regenerate the target configuration
+// @Description Update an existing iSCSI target and regenerate the target configuration. Target names are saved in lowercase. An empty CHAP secret keeps the saved one. Portals and LUNs, when given, replace the target's current ones in the same change; omit them to keep them.
 // @Tags iSCSI
 // @Accept json
 // @Produce json
@@ -93,6 +123,7 @@ func CreateTarget(svc *iscsi.Service) gin.HandlerFunc {
 // @Param targetId path int true "Target ID" minimum(1)
 // @Param request body ISCSITargetRequest true "iSCSI target settings"
 // @Success 200 {object} internal.APIResponse[any] "Success"
+// @Success 202 {object} internal.APIResponse[any] "Saved, but the target service has not applied it"
 // @Failure 400 {object} internal.APIResponse[any] "Bad Request"
 // @Failure 404 {object} internal.APIResponse[any] "Not Found"
 // @Failure 409 {object} internal.APIResponse[any] "Conflict"
@@ -110,7 +141,7 @@ func UpdateTarget(svc *iscsi.Service) gin.HandlerFunc {
 		if !bindISCSIJSON(c, &req) {
 			return
 		}
-		if err := svc.UpdateTarget(id, req.TargetName, req.Alias, req.AuthMethod, req.CHAPName, req.CHAPSecret, req.MutualCHAPName, req.MutualCHAPSecret); err != nil {
+		if err := svc.SaveTarget(id, targetInput(req)); err != nil {
 			writeISCSIMutationError(c, err)
 			return
 		}
@@ -128,6 +159,7 @@ func UpdateTarget(svc *iscsi.Service) gin.HandlerFunc {
 // @Success 200 {object} internal.APIResponse[any] "Success"
 // @Failure 400 {object} internal.APIResponse[any] "Bad Request"
 // @Failure 404 {object} internal.APIResponse[any] "Not Found"
+// @Failure 409 {object} internal.APIResponse[any] "The target has active sessions"
 // @Failure 500 {object} internal.APIResponse[any] "Internal Server Error"
 // @Router /iscsi/targets/{targetId} [delete]
 func DeleteTarget(svc *iscsi.Service) gin.HandlerFunc {
