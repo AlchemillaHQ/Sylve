@@ -23,15 +23,13 @@ under sponsorship from the FreeBSD Foundation.
 	import { errorCode } from '../../../Shares/shared';
 	import {
 		fieldError,
-		inUseReason,
-		nameProblem,
 		requestError,
-		usageChips,
 		vlanState,
 		type Field,
 		type Item,
 		type Member
 	} from './manual';
+	import { inUseReason, nameProblem, usageChips } from '../switches';
 
 	let {
 		hostname,
@@ -60,7 +58,7 @@ under sponsorship from the FreeBSD Foundation.
 	const saved = untrack(() => item);
 	const choices = untrack(() => bridges);
 	const others = untrack(() => taken);
-	const usageReason = saved ? inUseReason(saved.sw) : '';
+	const usageReason = saved ? inUseReason(saved.sw.usedBy) : '';
 	const usages = saved?.sw.usedBy ?? [];
 	const vlan = saved ? vlanState(saved) : null;
 	const initial: Draft = {
@@ -446,19 +444,12 @@ under sponsorship from the FreeBSD Foundation.
 					{saveError}
 				</p>
 			{/if}
-			<div class="flex shrink-0 items-center justify-between gap-3 border-t p-4">
-				{#if fixed}
-					<p class="text-muted-foreground min-w-0 text-sm">
-						{readOnly
-							? 'You can view this switch but not change it.'
-							: `${usageReason}, so it can’t change.`}
-					</p>
-					<Dialog.Close>
-						{#snippet child({ props })}
-							<Button {...props} variant="outline" class="h-9 shrink-0">Close</Button>
-						{/snippet}
-					</Dialog.Close>
-				{:else}
+			{#if readOnly}
+				<p class="text-muted-foreground shrink-0 border-t p-4 text-sm">
+					You can view this switch but not change it.
+				</p>
+			{:else if !fixed}
+				<div class="flex shrink-0 items-center justify-between gap-3 border-t p-4">
 					<Button
 						type="button"
 						variant="outline"
@@ -481,8 +472,8 @@ under sponsorship from the FreeBSD Foundation.
 							{saved ? 'Save Changes' : 'Add Switch'}
 						{/if}
 					</Button>
-				{/if}
-			</div>
+				</div>
+			{/if}
 		</form>
 	</Dialog.Content>
 </Dialog.Root>

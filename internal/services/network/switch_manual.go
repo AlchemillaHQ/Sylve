@@ -15,10 +15,7 @@ import (
 	"regexp"
 	"strings"
 
-	containerModels "github.com/alchemillahq/sylve/internal/db/models/container"
-	jailModels "github.com/alchemillahq/sylve/internal/db/models/jail"
 	networkModels "github.com/alchemillahq/sylve/internal/db/models/network"
-	vmModels "github.com/alchemillahq/sylve/internal/db/models/vm"
 	"github.com/alchemillahq/sylve/internal/logger"
 	networkAttachment "github.com/alchemillahq/sylve/internal/network/attachment"
 	"github.com/alchemillahq/sylve/internal/network/reconcile"
@@ -42,7 +39,7 @@ func (s *Service) GetManualSwitches() ([]networkModels.ManualSwitch, error) {
 		observeManualSwitchVLANState(&switches[index])
 		ids = append(ids, switches[index].ID)
 	}
-	usage, err := s.manualSwitchUsage(ids...)
+	usage, err := s.switchUsage("manual", ids)
 	if err != nil {
 		return nil, err
 	}
@@ -323,7 +320,7 @@ func (s *Service) checkManualSwitchConflicts(id uint, name, bridge string) error
 }
 
 func (s *Service) checkManualSwitchUsage(id uint) error {
-	usage, err := s.manualSwitchUsage(id)
+	usage, err := s.switchUsage("manual", []uint{id})
 	if err != nil {
 		return err
 	}
@@ -331,55 +328,6 @@ func (s *Service) checkManualSwitchUsage(id uint) error {
 		return manualSwitchInUse("manual_switch_in_use_by_" + uses[0].Type)
 	}
 	return nil
-}
-
-func (s *Service) manualSwitchUsage(ids ...uint) (map[uint][]networkModels.SwitchUsage, error) {
-	usage := make(map[uint][]networkModels.SwitchUsage, len(ids))
-	if len(ids) == 0 {
-		return usage, nil
-	}
-
-	sources := []struct {
-		kind  string
-		query *gorm.DB
-	}{
-		{"vm", s.DB.Model(&vmModels.Network{}).
-			Select("DISTINCT vm_networks.switch_id, COALESCE(vms.rid, 0) AS id, COALESCE(vms.name, '') AS name").
-			Joins("LEFT JOIN vms ON vms.id = vm_networks.vm_id").
-			Where("vm_networks.switch_type = ? AND vm_networks.switch_id IN ?", "manual", ids)},
-		{"jail", s.DB.Model(&jailModels.Network{}).
-			Select("DISTINCT jail_networks.switch_id, COALESCE(jails.ct_id, 0) AS id, COALESCE(jails.name, '') AS name").
-			Joins("LEFT JOIN jails ON jails.id = jail_networks.jid").
-			Where("jail_networks.switch_type = ? AND jail_networks.switch_id IN ?", "manual", ids)},
-		{"container_network", s.DB.Model(&containerModels.Network{}).
-			Select("switch_id, id, name").
-			Where("switch_type = ? AND switch_id IN ?", "manual", ids)},
-		{"dhcp_config", s.DB.Table("dhcp_manual_switches").
-			Select("manual_switch_id AS switch_id, dhcp_config_id AS id, '' AS name").
-			Where("manual_switch_id IN ?", ids)},
-		{"dhcp_range", s.DB.Model(&networkModels.DHCPRange{}).
-			Select("manual_switch_id AS switch_id, id, start_ip || '-' || end_ip AS name").
-			Where("manual_switch_id IN ?", ids)},
-	}
-
-	for _, source := range sources {
-		var references []struct {
-			SwitchID uint
-			ID       uint
-			Name     string
-		}
-		if err := source.query.Scan(&references).Error; err != nil {
-			return nil, fmt.Errorf("check manual switch %s usage: %w", source.kind, err)
-		}
-		for _, reference := range references {
-			usage[reference.SwitchID] = append(usage[reference.SwitchID], networkModels.SwitchUsage{
-				Type: source.kind,
-				ID:   reference.ID,
-				Name: reference.Name,
-			})
-		}
-	}
-	return usage, nil
 }
 
 func isManualSwitchDuplicateError(err error) bool {

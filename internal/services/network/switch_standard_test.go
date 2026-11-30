@@ -2551,14 +2551,6 @@ func TestDeleteStandardSwitchJoinsRuntimeRestoreFailure(t *testing.T) {
 	if err := db.Create(&sw).Error; err != nil {
 		t.Fatalf("seed switch: %v", err)
 	}
-	for _, statement := range []string{
-		`CREATE TABLE dhcp_standard_switches (standard_switch_id integer)`,
-		`CREATE TABLE dhcp_ranges (standard_switch_id integer)`,
-	} {
-		if err := db.Exec(statement).Error; err != nil {
-			t.Fatalf("create switch usage table: %v", err)
-		}
-	}
 	operationErr := errors.New("runtime delete failed")
 	restoreErr := errors.New("runtime restore failed")
 	deleteCalls := 0

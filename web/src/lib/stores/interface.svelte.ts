@@ -40,6 +40,7 @@ export const zenRoutes = [
 	'/[node]/network/objects',
 	'/[node]/network/interfaces',
 	'/[node]/network/switches/manual',
+	'/[node]/network/switches/standard',
 	'/datacenter/summary'
 ];
 

@@ -62,6 +62,24 @@ export const StandardSwitchAddressSchema = z.object({
 	cidr: z.string()
 });
 
+export const SwitchUsageSchema = z.object({
+	type: z.enum([
+		'vm',
+		'jail',
+		'container_network',
+		'dhcp_config',
+		'dhcp_range',
+		'static_route',
+		'firewall',
+		'dynamic_dns',
+		'mdns',
+		'samba',
+		'wireguard'
+	]),
+	id: z.number().int().nonnegative(),
+	name: z.string()
+});
+
 export const StandardSwitchSchema = z.object({
 	id: z.number().int().positive(),
 	name: z.string(),
@@ -98,13 +116,8 @@ export const StandardSwitchSchema = z.object({
 	disableBridgeOffloads: z.boolean(),
 	vlanFiltering: z.boolean().default(false),
 	defaultAccessVlan: z.number().int().min(1).max(4094).nullable().default(null),
-	hostVlan: z.number().int().min(1).max(4094).nullable().default(null)
-});
-
-export const SwitchUsageSchema = z.object({
-	type: z.enum(['vm', 'jail', 'container_network', 'dhcp_config', 'dhcp_range']),
-	id: z.number().int().nonnegative(),
-	name: z.string()
+	hostVlan: z.number().int().min(1).max(4094).nullable().default(null),
+	usedBy: z.array(SwitchUsageSchema).default([])
 });
 
 export const ManualSwitchSchema = z.object({

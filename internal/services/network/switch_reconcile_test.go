@@ -253,7 +253,7 @@ func TestSwitchRetryUsesLatestConcurrentBootstrapConfiguration(t *testing.T) {
 	// Bootstrap uses this same entry point. It must be admitted during backoff,
 	// and its newer desired state must not be overwritten by the startup retry.
 	config.MTU = 9000
-	if _, err := svc.NewStandardSwitchWithContext(t.Context(), CreateStandardSwitchRequest{Name: sw.Name, StandardSwitchConfig: config}); err != nil {
+	if _, err := svc.EnsureStandardSwitchWithContext(t.Context(), CreateStandardSwitchRequest{Name: sw.Name, StandardSwitchConfig: config}); err != nil {
 		t.Fatalf("concurrent bootstrap upsert: %v", err)
 	}
 	status := waitForSwitchReconciliation(t, svc)
@@ -308,13 +308,13 @@ func TestSwitchRetryPreservesNewPendingHostIP(t *testing.T) {
 	}
 }
 
-func (p *bootstrapRollbackProbe) NewStandardSwitchWithContext(ctx context.Context, request CreateStandardSwitchRequest) (uint, error) {
+func (p *bootstrapRollbackProbe) EnsureStandardSwitchWithContext(ctx context.Context, request CreateStandardSwitchRequest) (uint, error) {
 	var count int64
 	if err := p.DB.Model(&networkModels.StandardSwitch{}).Count(&count).Error; err != nil {
 		return 0, err
 	}
 	p.rowsBeforeAttempt = append(p.rowsBeforeAttempt, count)
-	return p.Service.NewStandardSwitchWithContext(ctx, request)
+	return p.Service.EnsureStandardSwitchWithContext(ctx, request)
 }
 
 func TestBootstrapRetriesCreationAfterDatabaseRollback(t *testing.T) {

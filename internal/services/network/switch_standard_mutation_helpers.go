@@ -97,6 +97,10 @@ func preserveStandardSwitchMACSource(input standardSwitchInput, sw networkModels
 	return input
 }
 
+func standardSwitchGeneratedMACPrefix(bridgeName string) string {
+	return "standard-switch-" + bridgeName + "-bridge-mac-"
+}
+
 func ensureStandardSwitchMACSource(tx *gorm.DB, sw *networkModels.StandardSwitch) error {
 	if sw.BridgeMACMode != "" {
 		return nil
@@ -106,7 +110,7 @@ func ensureStandardSwitchMACSource(tx *gorm.DB, sw *networkModels.StandardSwitch
 		return fmt.Errorf("generate standard switch bridge MAC: %w", err)
 	}
 	object := networkModels.Object{
-		Name:    fmt.Sprintf("standard-switch-%s-bridge-mac-%s", sw.BridgeName, strings.ReplaceAll(mac, ":", "")),
+		Name:    standardSwitchGeneratedMACPrefix(sw.BridgeName) + strings.ReplaceAll(mac, ":", ""),
 		Type:    "Mac",
 		Entries: []networkModels.ObjectEntry{{Value: mac}},
 	}

@@ -26,7 +26,7 @@ type ListSwitchResponse struct {
 }
 
 // @Summary List network switches
-// @Description List all configured standard and manual network switches. Manual switches include live VLAN-state availability and an observation error without failing the whole list, and usedBy: the VMs (by RID), jails (by CTID), container networks and DHCP config/ranges using them. Entries the caller may not audit keep only their type.
+// @Description List all configured standard and manual network switches. Manual switches include live VLAN-state availability and an observation error without failing the whole list. Both kinds include usedBy: the VMs (by RID), jails (by CTID), container networks and DHCP config/ranges using them, and for standard switches the static routes, firewall rules, Dynamic DNS entries, mDNS, Samba and WireGuard settings that name their interface. Entries the caller may not audit keep only their type.
 // @Tags Network
 // @Produce json
 // @Security BearerAuth
@@ -70,6 +70,9 @@ func ListSwitches(networkService *network.Service, authService *auth.Service) gi
 		can, ok := middleware.Checker(c, authService)
 		if !ok {
 			return
+		}
+		for index := range standardSwitches {
+			hideSwitchUsage(standardSwitches[index].UsedBy, can)
 		}
 		for index := range manualSwitches {
 			hideSwitchUsage(manualSwitches[index].UsedBy, can)

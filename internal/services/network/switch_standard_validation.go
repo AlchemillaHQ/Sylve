@@ -20,12 +20,8 @@ import (
 	"slices"
 	"strings"
 
-	containerModels "github.com/alchemillahq/sylve/internal/db/models/container"
-	dynamicDNSModels "github.com/alchemillahq/sylve/internal/db/models/dynamicdns"
 	jailModels "github.com/alchemillahq/sylve/internal/db/models/jail"
-	mdnsModels "github.com/alchemillahq/sylve/internal/db/models/mdns"
 	networkModels "github.com/alchemillahq/sylve/internal/db/models/network"
-	sambaModels "github.com/alchemillahq/sylve/internal/db/models/samba"
 	vmModels "github.com/alchemillahq/sylve/internal/db/models/vm"
 	networkAttachment "github.com/alchemillahq/sylve/internal/network/attachment"
 	"github.com/alchemillahq/sylve/internal/network/interfaceref"
@@ -675,107 +671,6 @@ func (s *Service) checkStandardSwitchExternalUsage(bridgeName string) error {
 	return nil
 }
 
-func (s *Service) interfaceExternalUsage(name string) (string, error) {
-	if s.DB.Migrator().HasTable(&networkModels.StaticRoute{}) {
-		var routes []networkModels.StaticRoute
-		if err := s.DB.Select("interface", "gateway_zone").Find(&routes).Error; err != nil {
-			return "", fmt.Errorf("static route usage: %w", err)
-		}
-		for _, route := range routes {
-			if strings.TrimSpace(route.Interface) == name || strings.TrimSpace(route.GatewayZone) == name {
-				return "static_route", nil
-			}
-		}
-	}
-
-	if s.DB.Migrator().HasTable(&networkModels.FirewallTrafficRule{}) {
-		var rules []networkModels.FirewallTrafficRule
-		if err := s.DB.Select("ingress_interfaces", "egress_interfaces", "source_raw", "dest_raw").Find(&rules).Error; err != nil {
-			return "", fmt.Errorf("firewall traffic usage: %w", err)
-		}
-		for _, rule := range rules {
-			if interfaceListContains(rule.IngressInterfaces, name) || interfaceListContains(rule.EgressInterfaces, name) ||
-				firewallDynamicAddressesReference(name, rule.SourceRaw, rule.DestRaw) {
-				return "firewall", nil
-			}
-		}
-	}
-
-	if s.DB.Migrator().HasTable(&networkModels.FirewallNATRule{}) {
-		var rules []networkModels.FirewallNATRule
-		if err := s.DB.Select("ingress_interfaces", "egress_interfaces", "source_raw", "dest_raw", "translate_to_raw", "dnat_target_raw").Find(&rules).Error; err != nil {
-			return "", fmt.Errorf("firewall NAT usage: %w", err)
-		}
-		for _, rule := range rules {
-			if interfaceListContains(rule.IngressInterfaces, name) || interfaceListContains(rule.EgressInterfaces, name) ||
-				firewallDynamicAddressesReference(name, rule.SourceRaw, rule.DestRaw, rule.TranslateToRaw, rule.DNATTargetRaw) {
-				return "firewall", nil
-			}
-		}
-	}
-
-	if s.DB.Migrator().HasTable(&dynamicDNSModels.Entry{}) {
-		var entries []dynamicDNSModels.Entry
-		if err := s.DB.Select("source_type", "source_settings").Find(&entries).Error; err != nil {
-			return "", fmt.Errorf("dynamic DNS usage: %w", err)
-		}
-		for _, entry := range entries {
-			if entry.SourceType == dynamicDNSModels.SourceTypeInterface && strings.TrimSpace(entry.SourceSettings["interface"]) == name {
-				return "dynamic_dns", nil
-			}
-		}
-	}
-
-	if s.DB.Migrator().HasTable(&mdnsModels.MdnsSettings{}) {
-		var settings []mdnsModels.MdnsSettings
-		if err := s.DB.Select("interfaces").Find(&settings).Error; err != nil {
-			return "", fmt.Errorf("mDNS settings usage: %w", err)
-		}
-		for _, setting := range settings {
-			if commaSeparatedInterfacesContain(setting.Interfaces, name) {
-				return "mdns", nil
-			}
-		}
-	}
-	if s.DB.Migrator().HasTable(&mdnsModels.MdnsRecord{}) {
-		var records []mdnsModels.MdnsRecord
-		if err := s.DB.Select("interfaces").Find(&records).Error; err != nil {
-			return "", fmt.Errorf("mDNS record usage: %w", err)
-		}
-		for _, record := range records {
-			if commaSeparatedInterfacesContain(record.Interfaces, name) {
-				return "mdns", nil
-			}
-		}
-	}
-	if s.DB.Migrator().HasTable(&sambaModels.SambaSettings{}) {
-		var settings []sambaModels.SambaSettings
-		if err := s.DB.Select("interfaces").Find(&settings).Error; err != nil {
-			return "", fmt.Errorf("Samba usage: %w", err)
-		}
-		for _, setting := range settings {
-			if commaSeparatedInterfacesContain(setting.Interfaces, name) {
-				return "samba", nil
-			}
-		}
-	}
-
-	if s.DB.Migrator().HasTable(&networkModels.WireGuardServer{}) {
-		var servers []networkModels.WireGuardServer
-		if err := s.DB.Select("masquerade_ipv4_interface", "masquerade_ipv6_interface").Find(&servers).Error; err != nil {
-			return "", fmt.Errorf("WireGuard usage: %w", err)
-		}
-		for _, server := range servers {
-			if strings.TrimSpace(server.MasqueradeIPv4Interface) == name ||
-				strings.TrimSpace(server.MasqueradeIPv6Interface) == name {
-				return "wireguard", nil
-			}
-		}
-	}
-
-	return "", nil
-}
-
 func (s *Service) checkStandardSwitchHostInterfaceUsage(id uint, interfaceName string) error {
 	if strings.TrimSpace(interfaceName) == "" {
 		return nil
@@ -857,52 +752,6 @@ func requireNoStandardSwitchWorkloadAttachments(db *gorm.DB, switchID uint) erro
 		}
 	}
 	return nil
-}
-
-func (s *Service) checkStandardSwitchUsage(id uint, bridgeName string) error {
-	checks := []struct {
-		query *gorm.DB
-		code  string
-		label string
-	}{
-		{
-			query: s.DB.Model(&vmModels.Network{}).Where("switch_id = ? AND switch_type = ?", id, "standard"),
-			code:  "standard_switch_in_use_by_vm",
-			label: "VM",
-		},
-		{
-			query: s.DB.Model(&jailModels.Network{}).Where("switch_id = ? AND switch_type = ?", id, "standard"),
-			code:  "standard_switch_in_use_by_jail",
-			label: "jail",
-		},
-		{
-			query: s.DB.Model(&containerModels.Network{}).Where("switch_id = ? AND switch_type = ?", id, "standard"),
-			code:  "standard_switch_in_use_by_container_network",
-			label: "container network",
-		},
-		{
-			query: s.DB.Table("dhcp_standard_switches").Where("standard_switch_id = ?", id),
-			code:  "standard_switch_in_use_by_dhcp_config",
-			label: "DHCP config",
-		},
-		{
-			query: s.DB.Model(&networkModels.DHCPRange{}).Where("standard_switch_id = ?", id),
-			code:  "standard_switch_in_use_by_dhcp_range",
-			label: "DHCP range",
-		},
-	}
-
-	for _, check := range checks {
-		var count int64
-		if err := check.query.Count(&count).Error; err != nil {
-			return fmt.Errorf("check standard switch %s usage: %w", check.label, err)
-		}
-		if count > 0 {
-			return standardSwitchInUse(check.code)
-		}
-	}
-
-	return s.checkStandardSwitchExternalUsage(bridgeName)
 }
 
 type standardSwitchDHCPLease struct {

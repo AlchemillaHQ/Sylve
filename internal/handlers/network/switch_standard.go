@@ -279,7 +279,7 @@ func updateStandardSwitchServiceRequest(
 }
 
 // @Summary Create a standard switch
-// @Description Create and apply a managed standard network switch, optionally using FreeBSD 15 per-member VLAN filtering. A filtered base bridge remains layer 2; an optional managed Host VLAN interface provides host addressing.
+// @Description Create and apply a managed standard network switch, optionally using FreeBSD 15 per-member VLAN filtering. A filtered base bridge remains layer 2; an optional managed Host VLAN interface provides host addressing. A name that is already taken is a standard_switch_name_conflict. When ports have rc.conf layer-3 or bridge conflicts, a 409 standard_switch_rc_conflicts_require_confirmation carries them in data; resend with confirmRCConflicts to proceed.
 // @Tags Network
 // @Accept json
 // @Produce json
@@ -289,7 +289,7 @@ func updateStandardSwitchServiceRequest(
 // @Failure 400 {object} internal.APIResponse[any] "Bad Request"
 // @Failure 401 {object} internal.APIResponse[any] "Unauthorized"
 // @Failure 403 {object} internal.APIResponse[any] "Forbidden"
-// @Failure 409 {object} internal.APIResponse[any] "Conflict"
+// @Failure 409 {object} internal.APIResponse[[]network.StandardSwitchRCConflict] "Conflict; data lists rc.conf conflicts when error is standard_switch_rc_conflicts_require_confirmation"
 // @Failure 413 {object} internal.APIResponse[any] "Request Entity Too Large"
 // @Failure 500 {object} internal.APIResponse[any] "Internal Server Error"
 // @Router /network/switch/standard [post]
@@ -329,7 +329,7 @@ func CreateStandardSwitch(networkService *network.Service) gin.HandlerFunc {
 }
 
 // @Summary Delete a standard switch
-// @Description Delete a managed standard network switch by ID
+// @Description Delete a managed standard network switch by ID. Refused with a standard_switch_in_use_by_* conflict while anything in its usedBy list uses it. A bridge MAC object Sylve generated for it is deleted too unless something else uses it.
 // @Tags Network
 // @Produce json
 // @Security BearerAuth

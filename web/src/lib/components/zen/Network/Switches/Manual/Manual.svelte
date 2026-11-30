@@ -34,15 +34,13 @@ under sponsorship from the FreeBSD Foundation.
 	import {
 		bridgeMembers,
 		freeBridges,
-		inUseReason,
-		usageChips,
-		usageName,
 		vlanState,
 		type Item,
 		type ManualData,
 		type Member,
 		type VLANState
 	} from './manual';
+	import { inUseReason, usageChips, usageName } from '../switches';
 
 	let { data }: { data: ManualData } = $props();
 	// svelte-ignore state_referenced_locally
@@ -217,7 +215,7 @@ under sponsorship from the FreeBSD Foundation.
 {/snippet}
 
 {#snippet rowActions(item: Item)}
-	{@const used = inUseReason(item.sw)}
+	{@const used = inUseReason(item.sw.usedBy)}
 	{@const editable = canModify && !used}
 	<div class="flex justify-end">
 		<DropdownMenu.Root>
@@ -266,18 +264,17 @@ under sponsorship from the FreeBSD Foundation.
 		<button
 			type="button"
 			class="focus-visible:ring-ring text-zen-highlight-foreground max-w-full min-w-0 cursor-pointer truncate rounded-sm text-left font-medium underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none"
-			aria-label="{canModify && !inUseReason(item.sw) ? 'Edit' : 'View'} {item.sw.name}"
+			aria-label="{canModify && !inUseReason(item.sw.usedBy) ? 'Edit' : 'View'} {item.sw.name}"
 			aria-haspopup="dialog"
 			onclick={() => openEditor(item.sw.id)}
 		>
 			{item.sw.name}
 		</button>
 		<span class="text-muted-foreground max-w-full truncate font-mono text-xs">
-			{item.sw.bridge}{#if !item.bridge && interfacesReady && !loading}<span
-					class="font-sans text-amber-600 dark:text-amber-400"
-				>
-					· not found</span
-				>{/if}
+			{item.sw.bridge}
+			{#if !item.bridge && interfacesReady && !loading}
+				<span class="font-sans text-amber-600 dark:text-amber-400">· not found</span>
+			{/if}
 		</span>
 	</div>
 {/snippet}

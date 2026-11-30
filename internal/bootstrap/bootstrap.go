@@ -99,7 +99,7 @@ func failedItem(kind string, index int, name, message string) systemServiceInter
 }
 
 type NetworkApplier interface {
-	NewStandardSwitchWithContext(context.Context, networkServiceInterfaces.CreateStandardSwitchRequest) (uint, error)
+	EnsureStandardSwitchWithContext(context.Context, networkServiceInterfaces.CreateStandardSwitchRequest) (uint, error)
 	EnsureManualSwitchWithContext(ctx context.Context, name, bridge string) (*networkModels.ManualSwitch, error)
 	ApplyBootstrapDNS(context.Context, []string) error
 }
@@ -378,7 +378,7 @@ func (s *Service) applySwitches(ctx context.Context, doc *parsedDocument, path s
 			case spec.kind == "standard":
 				request := consoleprotocol.StandardSwitchServiceRequest(spec.standard)
 				request.PruneMissingPorts = true
-				_, err = s.network.NewStandardSwitchWithContext(ctx, request)
+				_, err = s.network.EnsureStandardSwitchWithContext(ctx, request)
 			case spec.kind == "manual":
 				_, err = s.network.EnsureManualSwitchWithContext(ctx, spec.manual.Name, spec.manual.Bridge)
 			}
