@@ -210,7 +210,12 @@ export function getNodeNavigation(
 							icon: 'icon-[streamline-sharp--router-wifi-network-solid]',
 							href: `/${node}/network/switches/manual`
 						},
-						preview('network-switches-standard', 'Standard', 'icon-[mdi--router-network]')
+						{
+							id: 'network-switches-standard',
+							label: 'Standard',
+							icon: 'icon-[mdi--router-network]',
+							href: `/${node}/network/switches/standard`
+						}
 					]
 				},
 				preview('network-routes', 'Routes', 'icon-[mdi--routes]'),

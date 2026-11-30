@@ -653,7 +653,8 @@ function createState(hostname: string): DemoNetworkState {
 			disableBridgeOffloads: true,
 			vlanFiltering: false,
 			defaultAccessVlan: null,
-			hostVlan: null
+			hostVlan: null,
+			usedBy: []
 		},
 		{
 			id: 2,
@@ -688,7 +689,8 @@ function createState(hostname: string): DemoNetworkState {
 			disableBridgeOffloads: true,
 			vlanFiltering: false,
 			defaultAccessVlan: null,
-			hostVlan: null
+			hostVlan: null,
+			usedBy: []
 		},
 		{
 			id: 3,
@@ -736,7 +738,8 @@ function createState(hostname: string): DemoNetworkState {
 			disableBridgeOffloads: true,
 			vlanFiltering: true,
 			defaultAccessVlan: 199,
-			hostVlan: 130
+			hostVlan: 130,
+			usedBy: []
 		}
 	];
 	const manual: ManualSwitch[] = [
@@ -1568,7 +1571,8 @@ function buildStandardSwitch(
 		),
 		vlanFiltering: booleanValue(body, 'vlanFiltering', existing?.vlanFiltering ?? false),
 		defaultAccessVlan,
-		hostVlan
+		hostVlan,
+		usedBy: []
 	};
 }
 
@@ -1903,6 +1907,46 @@ function buildWireGuardPeer(
 		createdAt: existing?.createdAt ?? now,
 		updatedAt: now
 	};
+}
+
+function demoStandardSwitchUsage(state: DemoNetworkState, id: number): SwitchUsage[] {
+	return [
+		...state.dhcpConfig.standardSwitches
+			.filter((item) => item.id === id)
+			.map((): SwitchUsage => ({ type: 'dhcp_config', id: 1, name: '' })),
+		...state.dhcpRanges
+			.filter((range) => range.standardSwitchId === id)
+			.map(
+				(range): SwitchUsage => ({
+					type: 'dhcp_range',
+					id: range.id,
+					name: `${range.startIp}-${range.endIp}`
+				})
+			)
+	];
+}
+
+function demoStandardSwitchMACSource(
+	state: DemoNetworkState,
+	body: Record<string, unknown>,
+	existing?: StandardSwitch
+): DemoStandardSwitchMACSource | null {
+	if (body.bridgeMac !== undefined) return standardSwitchMACSource(body);
+	if (existing?.bridgeMacMode === 'port' && existing.bridgeMacSourcePort) {
+		return { mode: 'port', port: existing.bridgeMacSourcePort };
+	}
+	if (existing?.bridgeMacObjectId)
+		return { mode: 'object', macObjectId: existing.bridgeMacObjectId };
+	const port = stringArray(body, 'ports')[0];
+	if (port) return { mode: 'port', port };
+	const objectID = nextID(state.objects);
+	const suffix = objectID.toString(16).padStart(2, '0').slice(-2);
+	state.objects.push(
+		createObject(objectID, `standard-switch-demo-${objectID}-bridge-mac`, 'Mac', [
+			`02:53:59:4c:57:${suffix}`
+		])
+	);
+	return { mode: 'object', macObjectId: objectID };
 }
 
 function demoManualSwitchUsage(state: DemoNetworkState, id: number): SwitchUsage[] {
@@ -2271,7 +2315,10 @@ export function handleDemoNetworkRequest<T = unknown>(
 
 	if (path === '/network/switch' && method === 'GET') {
 		return success({
-			...state.switches,
+			standard: state.switches.standard.map((item) => ({
+				...item,
+				usedBy: demoStandardSwitchUsage(state, item.id)
+			})),
 			manual: state.switches.manual.map((item) => ({
 				...item,
 				usedBy: demoManualSwitchUsage(state, item.id)
@@ -2339,7 +2386,18 @@ export function handleDemoNetworkRequest<T = unknown>(
 		return mutationSuccess('manual_switch_deleted') as DemoNetworkResponse<T>;
 	}
 	if (path === '/network/switch/standard' && method === 'POST') {
-		const macSource = standardSwitchMACSource(body);
+		const name = stringValue(body, 'name').trim();
+		if (
+			state.switches.standard.some((item) => item.name === name) ||
+			state.switches.manual.some((item) => item.name === name)
+		) {
+			return failure(
+				'failed_to_create_switch',
+				'standard_switch_name_conflict',
+				409
+			) as DemoNetworkResponse<T>;
+		}
+		const macSource = demoStandardSwitchMACSource(state, body);
 		if (!macSource) {
 			return failure(
 				'failed_to_create_switch',
@@ -2353,14 +2411,6 @@ export function handleDemoNetworkRequest<T = unknown>(
 	}
 	match = path.match(/^\/network\/switch\/standard\/(\d+)$/);
 	if (match && method === 'PUT') {
-		const macSource = standardSwitchMACSource(body);
-		if (!macSource) {
-			return failure(
-				'failed_to_update_switch',
-				'standard_switch_mac_source_required',
-				400
-			) as DemoNetworkResponse<T>;
-		}
 		const id = Number(match[1]);
 		const index = state.switches.standard.findIndex((item) => item.id === id);
 		if (index < 0)
@@ -2369,26 +2419,32 @@ export function handleDemoNetworkRequest<T = unknown>(
 				'standard_switch_not_found'
 			) as DemoNetworkResponse<T>;
 		const current = state.switches.standard[index];
+		const macSource = demoStandardSwitchMACSource(state, body, current);
+		if (!macSource) {
+			return failure(
+				'failed_to_update_switch',
+				'standard_switch_mac_source_required',
+				400
+			) as DemoNetworkResponse<T>;
+		}
 		const next = buildStandardSwitch(state, current.id, body, macSource, current);
 		Object.assign(current, next);
 		return mutationSuccess('standard_switch_updated') as DemoNetworkResponse<T>;
 	}
 	if (match && method === 'DELETE') {
 		const id = Number(match[1]);
-		if (!deleteByID(state.switches.standard, id)) {
+		if (!state.switches.standard.some((item) => item.id === id)) {
 			return failure(
 				'standard_switch_not_found',
 				'standard_switch_not_found'
 			) as DemoNetworkResponse<T>;
 		}
-		state.dhcpConfig.standardSwitches = state.dhcpConfig.standardSwitches.filter(
-			(item) => item.id !== id
-		);
-		for (const range of state.dhcpRanges) {
-			if (range.standardSwitchId !== id) continue;
-			range.standardSwitchId = null;
-			range.standardSwitch = null;
+		const usage = demoStandardSwitchUsage(state, id);
+		if (usage.length) {
+			const code = `standard_switch_in_use_by_${usage[0].type}`;
+			return failure('failed_to_delete_switch', code, 409) as DemoNetworkResponse<T>;
 		}
+		deleteByID(state.switches.standard, id);
 		return mutationSuccess('standard_switch_deleted') as DemoNetworkResponse<T>;
 	}
 

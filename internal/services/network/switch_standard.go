@@ -114,10 +114,15 @@ func (s *Service) GetStandardSwitches() ([]networkModels.StandardSwitch, error) 
 		Find(&switches).Error; err != nil {
 		return nil, err
 	}
+	usage, err := s.standardSwitchUsage(switches)
+	if err != nil {
+		return nil, err
+	}
 	for i := range switches {
 		if switches[i].Ports == nil {
 			switches[i].Ports = []networkModels.NetworkPort{}
 		}
+		switches[i].UsedBy = usage[switches[i].ID]
 	}
 	return switches, nil
 }
@@ -300,10 +305,14 @@ func standardSwitchInputFromConfig(config StandardSwitchConfig) standardSwitchIn
 }
 
 func (s *Service) NewStandardSwitch(request CreateStandardSwitchRequest) (uint, error) {
-	return s.NewStandardSwitchWithContext(context.Background(), request)
+	return s.createStandardSwitch(context.Background(), request, false)
 }
 
-func (s *Service) NewStandardSwitchWithContext(ctx context.Context, request CreateStandardSwitchRequest) (switchID uint, retErr error) {
+func (s *Service) EnsureStandardSwitchWithContext(ctx context.Context, request CreateStandardSwitchRequest) (uint, error) {
+	return s.createStandardSwitch(ctx, request, true)
+}
+
+func (s *Service) createStandardSwitch(ctx context.Context, request CreateStandardSwitchRequest, ensure bool) (switchID uint, retErr error) {
 	if err := ctx.Err(); err != nil {
 		return 0, err
 	}
@@ -340,6 +349,9 @@ func (s *Service) NewStandardSwitchWithContext(ctx context.Context, request Crea
 	var existing networkModels.StandardSwitch
 	err = s.DB.WithContext(ctx).Preload("Ports").Preload("Addresses", func(db *gorm.DB) *gorm.DB { return db.Order("family, ordering, id") }).Where("name = ?", normalizedName).First(&existing).Error
 	if err == nil {
+		if !ensure {
+			return 0, standardSwitchConflict("standard_switch_name_conflict", nil)
+		}
 		return s.upsertExistingStandardSwitch(existing, request)
 	}
 	if !errors.Is(err, gorm.ErrRecordNotFound) {
@@ -504,13 +516,12 @@ func (s *Service) DeleteStandardSwitch(id uint) (retErr error) {
 	unlockLifecycle := bridgevlan.LockStandardSwitchLifecycle(sw.BridgeName)
 	defer unlockLifecycle()
 
-	if err := s.checkStandardSwitchUsage(id, sw.BridgeName); err != nil {
+	usage, err := s.standardSwitchUsage([]networkModels.StandardSwitch{sw})
+	if err != nil {
 		return err
 	}
-	if hostInterface := standardSwitchHostInterfaceName(sw); hostInterface != "" && hostInterface != sw.BridgeName {
-		if err := s.checkStandardSwitchExternalUsage(hostInterface); err != nil {
-			return err
-		}
+	if uses := usage[sw.ID]; len(uses) > 0 {
+		return standardSwitchInUse("standard_switch_in_use_by_" + uses[0].Type)
 	}
 	if err := validateStandardSwitchDeleteMembers(sw); err != nil {
 		return err
@@ -563,8 +574,21 @@ func (s *Service) DeleteStandardSwitch(id uint) (retErr error) {
 		return restoreAfterFailure("delete_commit", fmt.Errorf("commit standard switch delete: %w", err))
 	}
 	transactionFinished = true
+	s.deleteGeneratedStandardSwitchMAC(sw)
 
 	return nil
+}
+
+func (s *Service) deleteGeneratedStandardSwitchMAC(sw networkModels.StandardSwitch) {
+	object := sw.BridgeMACObject
+	if sw.BridgeMACMode != networkModels.StandardSwitchMACModeObject || object == nil ||
+		!strings.HasPrefix(object.Name, standardSwitchGeneratedMACPrefix(sw.BridgeName)) {
+		return
+	}
+	if err := s.DeleteObject(object.ID); err != nil && !errors.Is(err, ErrNetworkObjectConflict) {
+		logger.L.Warn().Err(err).Uint("switchID", sw.ID).Uint("objectID", object.ID).
+			Msg("standard_switch_generated_mac_cleanup_failed")
+	}
 }
 
 func (s *Service) EditStandardSwitch(request UpdateStandardSwitchRequest) (retErr error) {

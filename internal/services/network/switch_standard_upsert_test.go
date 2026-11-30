@@ -73,7 +73,7 @@ func upsertTestBaseConfig(t *testing.T, svc *Service) StandardSwitchConfig {
 	}
 }
 
-func TestNewStandardSwitchUpsertEquivalentIsNoOp(t *testing.T) {
+func TestEnsureStandardSwitchEquivalentIsNoOp(t *testing.T) {
 	svc, db := newNetworkServiceForTest(t,
 		&networkModels.ManualSwitch{},
 		&networkModels.StandardSwitch{},
@@ -98,7 +98,7 @@ func TestNewStandardSwitchUpsertEquivalentIsNoOp(t *testing.T) {
 	config := upsertTestBaseConfig(t, svc)
 	existing := seedStandardSwitchForUpsert(t, svc, db, "idempotent-standard", config)
 
-	id, err := svc.NewStandardSwitch(CreateStandardSwitchRequest{Name: "idempotent-standard", StandardSwitchConfig: config})
+	id, err := svc.EnsureStandardSwitchWithContext(t.Context(), CreateStandardSwitchRequest{Name: "idempotent-standard", StandardSwitchConfig: config})
 	if err != nil {
 		t.Fatalf("equivalent upsert failed: %v", err)
 	}
@@ -118,7 +118,7 @@ func TestNewStandardSwitchUpsertEquivalentIsNoOp(t *testing.T) {
 	}
 }
 
-func TestNewStandardSwitchUpsertChangedUsesNormalEdit(t *testing.T) {
+func TestEnsureStandardSwitchChangedUsesNormalEdit(t *testing.T) {
 	svc, db := newNetworkServiceForTest(t,
 		&networkModels.ManualSwitch{},
 		&networkModels.StandardSwitch{},
@@ -151,7 +151,7 @@ func TestNewStandardSwitchUpsertChangedUsesNormalEdit(t *testing.T) {
 	bridgePresent = true
 
 	config.MTU = 9000
-	id, err := svc.NewStandardSwitch(CreateStandardSwitchRequest{Name: "changed-standard", StandardSwitchConfig: config})
+	id, err := svc.EnsureStandardSwitchWithContext(t.Context(), CreateStandardSwitchRequest{Name: "changed-standard", StandardSwitchConfig: config})
 	if err != nil {
 		t.Fatalf("changed upsert failed: %v", err)
 	}
@@ -204,7 +204,7 @@ func TestNewStandardSwitchRejectsCrossTypeNameConflict(t *testing.T) {
 	}
 }
 
-func TestNewStandardSwitchUpsertEquivalentIgnoresMissingRuntime(t *testing.T) {
+func TestEnsureStandardSwitchEquivalentIgnoresMissingRuntime(t *testing.T) {
 	svc, db := newNetworkServiceForTest(t,
 		&networkModels.ManualSwitch{},
 		&networkModels.StandardSwitch{},
@@ -235,7 +235,7 @@ func TestNewStandardSwitchUpsertEquivalentIgnoresMissingRuntime(t *testing.T) {
 	existing := seedStandardSwitchForUpsert(t, svc, db, "equivalent-offline", config)
 
 	runtimePresent = false
-	id, err := svc.NewStandardSwitch(CreateStandardSwitchRequest{Name: "equivalent-offline", StandardSwitchConfig: config})
+	id, err := svc.EnsureStandardSwitchWithContext(t.Context(), CreateStandardSwitchRequest{Name: "equivalent-offline", StandardSwitchConfig: config})
 	if err != nil {
 		t.Fatalf("equivalent offline upsert failed: %v", err)
 	}
@@ -247,7 +247,7 @@ func TestNewStandardSwitchUpsertEquivalentIgnoresMissingRuntime(t *testing.T) {
 	}
 }
 
-func TestNewStandardSwitchUpsertRejectsCrossTypeDoubleOwner(t *testing.T) {
+func TestEnsureStandardSwitchRejectsCrossTypeDoubleOwner(t *testing.T) {
 	svc, db := newNetworkServiceForTest(t,
 		&networkModels.ManualSwitch{},
 		&networkModels.StandardSwitch{},
@@ -261,7 +261,7 @@ func TestNewStandardSwitchUpsertRejectsCrossTypeDoubleOwner(t *testing.T) {
 		t.Fatalf("seed manual switch: %v", err)
 	}
 
-	_, err := svc.NewStandardSwitch(CreateStandardSwitchRequest{
+	_, err := svc.EnsureStandardSwitchWithContext(t.Context(), CreateStandardSwitchRequest{
 		Name:                 "double",
 		StandardSwitchConfig: StandardSwitchConfig{MTU: 1500, Ports: []string{}},
 	})
@@ -270,7 +270,7 @@ func TestNewStandardSwitchUpsertRejectsCrossTypeDoubleOwner(t *testing.T) {
 	}
 }
 
-func TestNewStandardSwitchUpsertRemovingHostVLANRequiresConfirmation(t *testing.T) {
+func TestEnsureStandardSwitchRemovingHostVLANRequiresConfirmation(t *testing.T) {
 	svc, db := newNetworkServiceForTest(t,
 		&networkModels.ManualSwitch{},
 		&networkModels.StandardSwitch{},
@@ -309,7 +309,7 @@ func TestNewStandardSwitchUpsertRemovingHostVLANRequiresConfirmation(t *testing.
 		},
 	})
 
-	_, err := svc.NewStandardSwitch(CreateStandardSwitchRequest{
+	_, err := svc.EnsureStandardSwitchWithContext(t.Context(), CreateStandardSwitchRequest{
 		Name: "host-l3",
 		StandardSwitchConfig: StandardSwitchConfig{
 			MTU:         1500,

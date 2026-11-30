@@ -114,6 +114,8 @@ type StandardSwitch struct {
 	DHCP  bool `json:"dhcp" gorm:"default:false"`
 	SLAAC bool `json:"slaac" gorm:"default:false"`
 
+	UsedBy []SwitchUsage `json:"usedBy,omitempty" gorm:"-"`
+
 	CreatedAt time.Time `json:"createdAt" gorm:"autoCreateTime"`
 	UpdatedAt time.Time `json:"updatedAt" gorm:"autoUpdateTime"`
 }
@@ -122,7 +124,7 @@ type NetworkPort struct {
 	ID         int                   `json:"id" gorm:"primaryKey;autoIncrement"`
 	Name       string                `json:"name" gorm:"not null"`
 	SwitchID   uint                  `json:"switchId" gorm:"not null"`
-	Switch     StandardSwitch        `gorm:"foreignKey:SwitchID"`
+	Switch     StandardSwitch        `json:"-" gorm:"foreignKey:SwitchID"`
 	VLANPolicy bridgevlan.PortPolicy `json:"vlanPolicy" gorm:"embedded;embeddedPrefix:vlan_"`
 }
 

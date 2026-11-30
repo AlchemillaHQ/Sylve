@@ -512,19 +512,11 @@ func TestIntegrationStandardSwitchAdoptsRawLegacyMemberAndConverges(t *testing.T
 		t.Fatalf("attach raw legacy member: %v", err)
 	}
 
-	svc, db := newNetworkServiceForTest(t,
+	svc, _ := newNetworkServiceForTest(t,
 		&networkModels.ManualSwitch{},
 		&networkModels.StandardSwitch{},
 		&networkModels.NetworkPort{},
 	)
-	for _, statement := range []string{
-		`CREATE TABLE dhcp_standard_switches (standard_switch_id integer)`,
-		`CREATE TABLE dhcp_ranges (standard_switch_id integer)`,
-	} {
-		if err := db.Exec(statement).Error; err != nil {
-			t.Fatalf("create switch usage table: %v", err)
-		}
-	}
 	macSource := createTestStandardSwitchMACSource(t, svc)
 
 	id, err := svc.NewStandardSwitch(CreateStandardSwitchRequest{

@@ -127,7 +127,7 @@ func TestNewStandardSwitchPrunesMissingPorts(t *testing.T) {
 					config.VLANConfig.PortPolicies[port] = bridgevlan.PortPolicy{Mode: bridgevlan.ModeAccess, UntaggedVLAN: &vlan}
 				}
 			}
-			id, err := svc.NewStandardSwitchWithContext(t.Context(), CreateStandardSwitchRequest{
+			id, err := svc.EnsureStandardSwitchWithContext(t.Context(), CreateStandardSwitchRequest{
 				Name: "bootstrap-switch", PruneMissingPorts: true, StandardSwitchConfig: config,
 			})
 			if err != nil {
@@ -179,12 +179,12 @@ func TestBootstrapPrunesPortsOnExistingSwitch(t *testing.T) {
 	request := CreateStandardSwitchRequest{Name: "existing-bootstrap", PruneMissingPorts: true,
 		StandardSwitchConfig: StandardSwitchConfig{Ports: []string{"em0"}, DisableIPv6: true,
 			MACSource: networkModels.StandardSwitchMACSource{Mode: "port", Port: "em0"}}}
-	id, err := svc.NewStandardSwitch(request)
+	id, err := svc.EnsureStandardSwitchWithContext(t.Context(), request)
 	if err != nil {
 		t.Fatal(err)
 	}
 	portPresent = false
-	if again, err := svc.NewStandardSwitch(request); err != nil || again != id {
+	if again, err := svc.EnsureStandardSwitchWithContext(t.Context(), request); err != nil || again != id {
 		t.Fatalf("bootstrap could not prune an existing switch: id=%d err=%v", again, err)
 	}
 	stored, err := svc.GetStandardSwitch(id)
@@ -237,7 +237,7 @@ func TestPortlessStandardSwitchKeepsMACAcrossRestartAndAttach(t *testing.T) {
 	})
 	config := StandardSwitchConfig{DisableIPv6: true, DHCP: true}
 	request := CreateStandardSwitchRequest{Name: "portless", StandardSwitchConfig: config}
-	id, err := svc.NewStandardSwitch(request)
+	id, err := svc.EnsureStandardSwitchWithContext(t.Context(), request)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -249,7 +249,7 @@ func TestPortlessStandardSwitchKeepsMACAcrossRestartAndAttach(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if again, err := svc.NewStandardSwitch(request); err != nil || again != id {
+	if again, err := svc.EnsureStandardSwitchWithContext(t.Context(), request); err != nil || again != id {
 		t.Fatalf("repeat create: id=%d err=%v", again, err)
 	}
 	svc = &Service{DB: db}

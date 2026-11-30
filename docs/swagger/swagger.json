@@ -19379,7 +19379,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "List all configured standard and manual network switches. Manual switches include live VLAN-state availability and an observation error without failing the whole list, and usedBy: the VMs (by RID), jails (by CTID), container networks and DHCP config/ranges using them. Entries the caller may not audit keep only their type.",
+                "description": "List all configured standard and manual network switches. Manual switches include live VLAN-state availability and an observation error without failing the whole list. Both kinds include usedBy: the VMs (by RID), jails (by CTID), container networks and DHCP config/ranges using them, and for standard switches the static routes, firewall rules, Dynamic DNS entries, mDNS, Samba and WireGuard settings that name their interface. Entries the caller may not audit keep only their type.",
                 "produces": [
                     "application/json"
                 ],
@@ -19649,7 +19649,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Create and apply a managed standard network switch, optionally using FreeBSD 15 per-member VLAN filtering. A filtered base bridge remains layer 2; an optional managed Host VLAN interface provides host addressing.",
+                "description": "Create and apply a managed standard network switch, optionally using FreeBSD 15 per-member VLAN filtering. A filtered base bridge remains layer 2; an optional managed Host VLAN interface provides host addressing. A name that is already taken is a standard_switch_name_conflict. When ports have rc.conf layer-3 or bridge conflicts, a 409 standard_switch_rc_conflicts_require_confirmation carries them in data; resend with confirmRCConflicts to proceed.",
                 "consumes": [
                     "application/json"
                 ],
@@ -19697,9 +19697,9 @@
                         }
                     },
                     "409": {
-                        "description": "Conflict",
+                        "description": "Conflict; data lists rc.conf conflicts when error is standard_switch_rc_conflicts_require_confirmation",
                         "schema": {
-                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-array_github_com_alchemillahq_sylve_internal_services_network_StandardSwitchRCConflict"
                         }
                     },
                     "413": {
@@ -19811,7 +19811,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Delete a managed standard network switch by ID",
+                "description": "Delete a managed standard network switch by ID. Refused with a standard_switch_in_use_by_* conflict while anything in its usedBy list uses it. A bridge MAC object Sylve generated for it is deleted too unless something else uses it.",
                 "produces": [
                     "application/json"
                 ],
@@ -34662,6 +34662,26 @@
                 }
             }
         },
+        "github_com_alchemillahq_sylve_internal.APIResponse-array_github_com_alchemillahq_sylve_internal_services_network_StandardSwitchRCConflict": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_services_network.StandardSwitchRCConflict"
+                    }
+                },
+                "error": {
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_alchemillahq_sylve_internal.APIResponse-array_github_com_alchemillahq_sylve_internal_services_nfs_DatasetOption": {
             "type": "object",
             "properties": {
@@ -40181,9 +40201,6 @@
                 "name": {
                     "type": "string"
                 },
-                "switch": {
-                    "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_db_models_network.StandardSwitch"
-                },
                 "switchId": {
                     "type": "integer"
                 },
@@ -40448,6 +40465,12 @@
                 },
                 "updatedAt": {
                     "type": "string"
+                },
+                "usedBy": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_db_models_network.SwitchUsage"
+                    }
                 },
                 "vlan": {
                     "type": "integer"
@@ -48452,6 +48475,47 @@
                 },
                 "privateKey": {
                     "type": "string"
+                }
+            }
+        },
+        "github_com_alchemillahq_sylve_internal_services_network.StandardSwitchRCConflict": {
+            "type": "object",
+            "properties": {
+                "aliasesIPv4": {
+                    "type": "boolean"
+                },
+                "aliasesIPv6": {
+                    "type": "boolean"
+                },
+                "code": {
+                    "type": "string"
+                },
+                "conflictingBridge": {
+                    "type": "string"
+                },
+                "dhcp": {
+                    "type": "boolean"
+                },
+                "member": {
+                    "type": "string"
+                },
+                "port": {
+                    "type": "string"
+                },
+                "rcConfigured": {
+                    "type": "boolean"
+                },
+                "runtimeAttached": {
+                    "type": "boolean"
+                },
+                "slaac": {
+                    "type": "boolean"
+                },
+                "staticIPv4": {
+                    "type": "boolean"
+                },
+                "staticIPv6": {
+                    "type": "boolean"
                 }
             }
         },

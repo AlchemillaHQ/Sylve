@@ -93,7 +93,7 @@ export type StandardSwitchConfig = {
 	gateway6Manual: string;
 	private: boolean;
 	ports: string[];
-	bridgeMac: StandardSwitchMACSource;
+	bridgeMac?: StandardSwitchMACSource;
 	disableIPv6: boolean;
 	slaac: boolean;
 	dhcp: boolean;
@@ -126,28 +126,41 @@ function standardSwitchRequestBody<T extends StandardSwitchConfig>(request: T) {
 }
 
 export async function createSwitch(
-	request: CreateStandardSwitchRequest
+	request: CreateStandardSwitchRequest,
+	options?: NodeAPIDataRequestOptions
 ): Promise<number | APIResponse> {
 	return await apiRequest(
 		'/network/switch/standard',
 		z.number().int().positive(),
 		'POST',
-		standardSwitchRequestBody(request)
+		standardSwitchRequestBody(request),
+		options
 	);
 }
 
-export async function deleteSwitch(id: number): Promise<APIResponse> {
-	return await apiRequest(`/network/switch/standard/${id}`, APIResponseSchema, 'DELETE');
+export async function deleteSwitch(
+	id: number,
+	options?: NodeAPIDataRequestOptions
+): Promise<APIResponse> {
+	return await apiRequest(
+		`/network/switch/standard/${id}`,
+		APIResponseSchema,
+		'DELETE',
+		undefined,
+		options
+	);
 }
 
 export async function updateSwitch(
 	id: number,
-	request: StandardSwitchConfig
+	request: StandardSwitchConfig,
+	options?: NodeAPIDataRequestOptions
 ): Promise<APIResponse> {
 	return await apiRequest(
 		`/network/switch/standard/${id}`,
 		APIResponseSchema,
 		'PUT',
-		standardSwitchRequestBody(request)
+		standardSwitchRequestBody(request),
+		options
 	);
 }

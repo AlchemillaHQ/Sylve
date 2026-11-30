@@ -76,7 +76,7 @@ func (f *fakeNetwork) ApplyBootstrapDNS(ctx context.Context, servers []string) e
 	return nil
 }
 
-func (f *fakeNetwork) NewStandardSwitchWithContext(_ context.Context, request networkServiceInterfaces.CreateStandardSwitchRequest) (uint, error) {
+func (f *fakeNetwork) EnsureStandardSwitchWithContext(_ context.Context, request networkServiceInterfaces.CreateStandardSwitchRequest) (uint, error) {
 	f.mu.Lock()
 	f.standardCalls = append(f.standardCalls, request)
 	standardFn := f.standardFn
