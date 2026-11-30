@@ -31,8 +31,22 @@ if [ "${1:-}" != "--headless" ] &&
 	profile="$XDG_RUNTIME_DIR/firefox"
 	mkdir -p "$profile"
 	rm -f "$profile/xulstore.json"
-	# No password manager in the kiosk: no save prompts, no generation suggestions.
+	# A fresh profile would otherwise open first-run welcome, privacy-notice,
+	# and "what's new" tabs next to the installer URL. Suppress all of them so
+	# the kiosk shows exactly one tab.
 	cat >"$profile/user.js" <<'EOF'
+user_pref("browser.aboutwelcome.enabled", false);
+user_pref("browser.messaging-system.whatsNewPanel.enabled", false);
+user_pref("browser.startup.homepage_override.mstone", "ignore");
+user_pref("startup.homepage_welcome_url", "");
+user_pref("startup.homepage_welcome_url.additional", "");
+user_pref("startup.homepage_override_url", "");
+user_pref("datareporting.policy.dataSubmissionPolicyBypassNotification", true);
+user_pref("toolkit.telemetry.reportingpolicy.firstRun", false);
+user_pref("browser.shell.checkDefaultBrowser", false);
+user_pref("browser.startup.page", 0);
+user_pref("browser.newtabpage.enabled", false);
+// No password manager in the kiosk: no save prompts, no generation suggestions.
 user_pref("signon.rememberSignons", false);
 user_pref("signon.generation.enabled", false);
 user_pref("signon.autofillForms", false);
