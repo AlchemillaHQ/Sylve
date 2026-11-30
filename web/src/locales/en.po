@@ -39,6 +39,7 @@ msgstr "Storage"
 #: src/lib/components/custom/Jail/Create/CreateJail.svelte
 #: src/lib/components/custom/VM/Create/CreateVM.svelte
 #: src/routes/[node]/+layout.svelte
+#: src/routes/[node]/jail/[ctid]/network/+page.svelte
 msgid "Hardware"
 msgstr "Hardware"
 
@@ -4653,6 +4654,7 @@ msgstr "Primary Network"
 
 #: src/lib/components/custom/Container/NetworkForm.svelte
 #: src/lib/components/custom/Jail/Network/Form.svelte
+#: src/lib/components/custom/Jail/Network/Form.svelte
 #: src/lib/components/custom/Network/DHCP/Range/CreateOrEdit.svelte
 #: src/lib/components/custom/VM/Hardware/Network.svelte
 #: src/lib/components/custom/VM/Hardware/Network.svelte
@@ -4839,6 +4841,7 @@ msgstr "Create Object"
 msgid "Windows"
 msgstr "Windows"
 
+#: src/lib/components/custom/Jail/Network/Form.svelte
 #: src/lib/components/custom/Network/Objects/CreateOrEdit.svelte
 #: src/lib/components/custom/VM/Options/Clock.svelte
 msgid "Select type"
@@ -9493,6 +9496,7 @@ msgstr "Suggestion"
 msgid "LAN return route"
 msgstr "LAN return route"
 
+#: src/lib/components/custom/Jail/Network/Form.svelte
 #: src/lib/components/custom/Network/Routes/Form.svelte
 #: src/lib/components/custom/Services/DynamicDNS/Form.svelte
 msgid "Select interface"
@@ -24577,3 +24581,85 @@ msgstr "Cluster Node IP"
 #: src/lib/components/custom/Cluster/Join.svelte
 msgid "Node IP and Cluster Node IP must both be IPv4 or both be IPv6"
 msgstr "Node IP and Cluster Node IP must both be IPv4 or both be IPv6"
+
+#: src/lib/components/custom/Jail/Network/Form.svelte
+msgid "Switch port"
+msgstr "Switch port"
+
+#: src/lib/components/custom/Jail/Network/Form.svelte
+msgid "Bridge member"
+msgstr "Bridge member"
+
+#: src/lib/components/custom/Jail/Network/Form.svelte
+msgid "Lagg member"
+msgstr "Lagg member"
+
+#: src/lib/components/custom/Jail/Network/Form.svelte
+msgid "Has VLAN interfaces"
+msgstr "Has VLAN interfaces"
+
+#: src/lib/components/custom/Jail/Network/Form.svelte
+msgid "Has Host IP configuration"
+msgstr "Has Host IP configuration"
+
+#: src/lib/components/custom/Jail/Network/Form.svelte
+msgid "Has IP addresses"
+msgstr "Has IP addresses"
+
+#: src/lib/components/custom/Jail/Network/Form.svelte
+msgid "Used for container NAT"
+msgstr "Used for container NAT"
+
+#: src/lib/components/custom/Jail/Network/Form.svelte
+msgid "Used by a static route"
+msgstr "Used by a static route"
+
+#: src/lib/components/custom/Jail/Network/Form.svelte
+msgid "Used by firewall rules"
+msgstr "Used by firewall rules"
+
+#: src/lib/components/custom/Jail/Network/Form.svelte
+msgid "Used by dynamic DNS"
+msgstr "Used by dynamic DNS"
+
+#: src/lib/components/custom/Jail/Network/Form.svelte
+msgid "Used by mDNS"
+msgstr "Used by mDNS"
+
+#: src/lib/components/custom/Jail/Network/Form.svelte
+msgid "Used by Samba"
+msgstr "Used by Samba"
+
+#: src/lib/components/custom/Jail/Network/Form.svelte
+msgid "Used by WireGuard"
+msgstr "Used by WireGuard"
+
+#. 0: target.jailName || `jail ${target.jailCtId}`
+#: src/lib/components/custom/Jail/Network/Form.svelte
+msgid "Used by {0}"
+msgstr "Used by {0}"
+
+#: src/lib/components/custom/Jail/Network/Form.svelte
+msgid "Host interface is required"
+msgstr "Host interface is required"
+
+#: src/lib/components/custom/Jail/Network/Form.svelte
+msgid "Network Type"
+msgstr "Network Type"
+
+#: src/lib/components/custom/Jail/Network/Form.svelte
+msgid "Host interface"
+msgstr "Host interface"
+
+#: src/lib/components/custom/Jail/Network/Form.svelte
+msgid "Host Interface"
+msgstr "Host Interface"
+
+#: src/lib/components/custom/Jail/Network/Form.svelte
+msgid "The interface is moved into the jail while it runs and returns to the host when the jail stops. It is not carried over when the jail is migrated or restored on another node."
+msgstr "The interface is moved into the jail while it runs and returns to the host when the jail stops. It is not carried over when the jail is migrated or restored on another node."
+
+#. 0: escapeHTML(String(activeRow.switch || '-'))
+#: src/routes/[node]/jail/[ctid]/network/+page.svelte
+msgid "This will release <b>{0}</b> from the jail."
+msgstr "This will release <b>{0}</b> from the jail."
