@@ -193,7 +193,12 @@ export function getNodeNavigation(
 					icon: 'icon-[clarity--objects-solid]',
 					href: `/${node}/network/objects`
 				},
-				preview('network-interfaces', 'Interfaces', 'icon-[carbon--network-interface]'),
+				{
+					id: 'network-interfaces',
+					label: 'Interfaces',
+					icon: 'icon-[carbon--network-interface]',
+					href: `/${node}/network/interfaces`
+				},
 				{
 					id: 'network-switches',
 					label: 'Switches',

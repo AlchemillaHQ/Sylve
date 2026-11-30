@@ -105,12 +105,23 @@ func TestParseMediaTypeBase(t *testing.T) {
 	}
 }
 
-func TestParseMediaSubtype(t *testing.T) {
-	if got := parseMediaSubtype(16); got != "1000baseT" {
-		t.Fatalf("expected 1000baseT, got %q", got)
-	}
-	if got := parseMediaSubtype(31); got != "" {
-		t.Fatalf("expected empty subtype for unknown value, got %q", got)
+func TestEthernetMediaSubtype(t *testing.T) {
+	for _, tc := range []struct {
+		active int
+		name   string
+		speed  uint64
+	}{
+		{0x20 | 16, "1000baseT", 1000},
+		{0x20 | 37&0x1f | (37&0x1e0)<<6, "2500Base-T", 2500},
+		{0x20 | 48&0x1f | (48&0x1e0)<<6, "100GBase-SR4", 100000},
+		{0x20 | 16 | 0x00100000, "1000baseT", 1000},
+		{0x80 | 16 | 0x0800, "1000baseT", 1000},
+		{0x20 | 2, "", 0},
+	} {
+		got := ethernetMediaSubtype(tc.active)
+		if got.name != tc.name || got.speedMbps != tc.speed {
+			t.Fatalf("active=0x%x: got %+v, want %q at %d Mbps", tc.active, got, tc.name, tc.speed)
+		}
 	}
 }
 

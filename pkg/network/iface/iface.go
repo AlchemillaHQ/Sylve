@@ -671,10 +671,12 @@ func getMediaInfo(fd C.int, name string) *Media {
 
 	active := int(ifmr.ifm_active)
 	current := int(ifmr.ifm_current)
+	subtype := ethernetMediaSubtype(active)
 
 	media := &Media{
 		Type:       parseMediaTypeBase(active),
-		Subtype:    parseMediaSubtype(active),
+		Subtype:    subtype.name,
+		SpeedMbps:  subtype.speedMbps,
 		Options:    parseMediaOptions(active),
 		Mode:       parseMediaMode(current),
 		Status:     parseMediaStatus(ifmr.ifm_status, active&0x000000e0),
@@ -686,37 +688,24 @@ func getMediaInfo(fd C.int, name string) *Media {
 }
 
 func List() ([]*Interface, error) {
-	var addrs *C.struct_ifaddrs
-	if C.getifaddrs(&addrs) != 0 {
-		return nil, fmt.Errorf("getifaddrs failed")
-	}
-	defer C.freeifaddrs(addrs)
-
-	seen := make(map[string]bool)
-	var result []*Interface
-
-	for a := addrs; a != nil; a = a.ifa_next {
-		if a.ifa_addr == nil {
-			continue
-		}
-
-		name := C.GoString(a.ifa_name)
-		if seen[name] {
-			continue
-		}
-		seen[name] = true
-
-		iface, err := Get(name)
-		if err != nil {
-			continue
-		}
-		result = append(result, iface)
-	}
-
-	return result, nil
+	return collectInterfaces("")
 }
 
 func Get(name string) (*Interface, error) {
+	if name == "" {
+		return nil, fmt.Errorf("interface %s not found", name)
+	}
+	interfaces, err := collectInterfaces(name)
+	if err != nil {
+		return nil, err
+	}
+	if len(interfaces) == 0 {
+		return nil, fmt.Errorf("interface %s not found", name)
+	}
+	return interfaces[0], nil
+}
+
+func collectInterfaces(only string) ([]*Interface, error) {
 	fd6 := C.socket(C.AF_INET6, C.SOCK_DGRAM, 0)
 	if fd6 < 0 {
 		return nil, fmt.Errorf("socket(AF_INET6) failed")
@@ -729,110 +718,118 @@ func Get(name string) (*Interface, error) {
 	}
 	defer C.freeifaddrs(addrs)
 
-	var iface *Interface
+	byName := make(map[string]*Interface)
+	skipped := make(map[string]bool)
+	var result []*Interface
 	for a := addrs; a != nil; a = a.ifa_next {
 		if a.ifa_addr == nil {
 			continue
 		}
 
-		ifaceName := C.GoString(a.ifa_name)
-		if ifaceName != name {
+		name := C.GoString(a.ifa_name)
+		if (only != "" && name != only) || skipped[name] {
 			continue
 		}
 
+		iface := byName[name]
 		if iface == nil {
 			var err error
 			iface, err = getInterfaceInfo(name)
 			if err != nil {
-				return nil, err
+				if only != "" {
+					return nil, err
+				}
+				skipped[name] = true
+				continue
 			}
 			iface.Driver = getSysctlProperty(name, "driver")
 			iface.Model = getSysctlProperty(name, "desc")
+			byName[name] = iface
+			result = append(result, iface)
 		}
 
-		cname := C.CString(name)
+		addInterfaceAddress(fd6, iface, a)
+	}
+
+	return result, nil
+}
+
+func addInterfaceAddress(fd6 C.int, iface *Interface, a *C.struct_ifaddrs) {
+	switch a.ifa_addr.sa_family {
+	case C.AF_INET:
+		sa := (*C.struct_sockaddr_in)(unsafe.Pointer(a.ifa_addr))
+		ip := net.IP(C.GoBytes(unsafe.Pointer(&sa.sin_addr), 4))
+
+		var netmask net.IPMask
+		if a.ifa_netmask != nil {
+			nm := (*C.struct_sockaddr_in)(unsafe.Pointer(a.ifa_netmask))
+			netmask = net.IPMask(C.GoBytes(unsafe.Pointer(&nm.sin_addr), 4))
+		}
+
+		var broadcast net.IP
+		baPtr := C.get_broadaddr(a)
+		if iface.Flags.Raw&C.IFF_BROADCAST != 0 && baPtr != nil {
+			ba := (*C.struct_sockaddr_in)(unsafe.Pointer(baPtr))
+			broadcast = make(net.IP, 4)
+			C.memcpy(unsafe.Pointer(&broadcast[0]), unsafe.Pointer(&ba.sin_addr), 4)
+		}
+
+		iface.IPv4 = append(iface.IPv4, IPv4{
+			IP:        ip,
+			Netmask:   net.IP(netmask).String(),
+			Broadcast: broadcast,
+		})
+
+	case C.AF_INET6:
+		cname := C.CString(iface.Name)
 		defer C.free(unsafe.Pointer(cname))
+		sa := (*C.struct_sockaddr_in6)(unsafe.Pointer(a.ifa_addr))
+		ip := net.IP(C.GoBytes(unsafe.Pointer(&sa.sin6_addr), 16))
 
-		switch a.ifa_addr.sa_family {
-		case C.AF_INET:
-			sa := (*C.struct_sockaddr_in)(unsafe.Pointer(a.ifa_addr))
-			ip := net.IP(C.GoBytes(unsafe.Pointer(&sa.sin_addr), 4))
+		prefixLen := 0
+		if a.ifa_netmask != nil {
+			nm := (*C.struct_sockaddr_in6)(unsafe.Pointer(a.ifa_netmask))
+			mask := net.IPMask(C.GoBytes(unsafe.Pointer(&nm.sin6_addr), 16))
+			prefixLen, _ = mask.Size()
+		}
 
-			var netmask net.IPMask
-			if a.ifa_netmask != nil {
-				nm := (*C.struct_sockaddr_in)(unsafe.Pointer(a.ifa_netmask))
-				netmask = net.IPMask(C.GoBytes(unsafe.Pointer(&nm.sin_addr), 4))
-			}
+		scopeID := uint32(sa.sin6_scope_id)
+		addr := *(*[16]byte)(unsafe.Pointer(&sa.sin6_addr))
+		var caddr C.struct_in6_addr
+		C.memcpy(unsafe.Pointer(&caddr), unsafe.Pointer(&addr), C.sizeof_struct_in6_addr)
 
-			var broadcast net.IP
-			baPtr := C.get_broadaddr(a)
-			if iface.Flags.Raw&C.IFF_BROADCAST != 0 && baPtr != nil {
-				ba := (*C.struct_sockaddr_in)(unsafe.Pointer(baPtr))
-				broadcast = make(net.IP, 4)
-				C.memcpy(unsafe.Pointer(&broadcast[0]), unsafe.Pointer(&ba.sin_addr), 4)
-			}
+		raw := C.get_in6_flags(fd6, cname, caddr, C.uint32_t(scopeID))
 
-			iface.IPv4 = append(iface.IPv4, IPv4{
-				IP:        ip,
-				Netmask:   net.IP(netmask).String(),
-				Broadcast: broadcast,
-			})
+		plTime := C.uint32_t(0)
+		vlTime := C.uint32_t(0)
+		C.get_lifetimes(fd6, cname, caddr, C.uint32_t(scopeID), &plTime, &vlTime)
 
-		case C.AF_INET6:
-			sa := (*C.struct_sockaddr_in6)(unsafe.Pointer(a.ifa_addr))
-			ip := net.IP(C.GoBytes(unsafe.Pointer(&sa.sin6_addr), 16))
+		ipv6 := IPv6{
+			IP:           ip,
+			PrefixLength: prefixLen,
+			ScopeID:      scopeID,
+		}
 
-			prefixLen := 0
-			if a.ifa_netmask != nil {
-				nm := (*C.struct_sockaddr_in6)(unsafe.Pointer(a.ifa_netmask))
-				mask := net.IPMask(C.GoBytes(unsafe.Pointer(&nm.sin6_addr), 16))
-				prefixLen, _ = mask.Size()
-			}
+		if raw >= 0 {
+			flags := uint32(raw)
+			ipv6.AutoConf = flags&C.IN6_IFF_AUTOCONF != 0
+			ipv6.Tentative = flags&C.IN6_IFF_TENTATIVE != 0
+			ipv6.Duplicated = flags&C.IN6_IFF_DUPLICATED != 0
+			ipv6.Detached = flags&C.IN6_IFF_DETACHED != 0
+			ipv6.Deprecated = flags&C.IN6_IFF_DEPRECATED != 0
+		}
 
-			scopeID := uint32(sa.sin6_scope_id)
-			addr := *(*[16]byte)(unsafe.Pointer(&sa.sin6_addr))
-			var caddr C.struct_in6_addr
-			C.memcpy(unsafe.Pointer(&caddr), unsafe.Pointer(&addr), C.sizeof_struct_in6_addr)
+		ipv6.LifeTimes.Preferred = uint32(plTime)
+		ipv6.LifeTimes.Valid = uint32(vlTime)
 
-			raw := C.get_in6_flags(fd6, cname, caddr, C.uint32_t(scopeID))
+		iface.IPv6 = append(iface.IPv6, ipv6)
 
-			plTime := C.uint32_t(0)
-			vlTime := C.uint32_t(0)
-			C.get_lifetimes(fd6, cname, caddr, C.uint32_t(scopeID), &plTime, &vlTime)
-
-			ipv6 := IPv6{
-				IP:           ip,
-				PrefixLength: prefixLen,
-				ScopeID:      scopeID,
-			}
-
-			if raw >= 0 {
-				flags := uint32(raw)
-				ipv6.AutoConf = flags&C.IN6_IFF_AUTOCONF != 0
-				ipv6.Tentative = flags&C.IN6_IFF_TENTATIVE != 0
-				ipv6.Duplicated = flags&C.IN6_IFF_DUPLICATED != 0
-				ipv6.Detached = flags&C.IN6_IFF_DETACHED != 0
-				ipv6.Deprecated = flags&C.IN6_IFF_DEPRECATED != 0
-			}
-
-			ipv6.LifeTimes.Preferred = uint32(plTime)
-			ipv6.LifeTimes.Valid = uint32(vlTime)
-
-			iface.IPv6 = append(iface.IPv6, ipv6)
-
-		case C.AF_LINK:
-			sdl := (*C.struct_sockaddr_dl)(unsafe.Pointer(a.ifa_addr))
-			iface.LaggPort = sdl.sdl_type == C.IFT_IEEE8023ADLAG
-			if (sdl.sdl_type == C.IFT_ETHER || sdl.sdl_type == C.IFT_L2VLAN) && sdl.sdl_alen == 6 {
-				mac := C.GoBytes(unsafe.Pointer(&sdl.sdl_data[sdl.sdl_nlen]), 6)
-				iface.Ether = net.HardwareAddr(mac).String()
-			}
+	case C.AF_LINK:
+		sdl := (*C.struct_sockaddr_dl)(unsafe.Pointer(a.ifa_addr))
+		iface.LaggPort = sdl.sdl_type == C.IFT_IEEE8023ADLAG
+		if (sdl.sdl_type == C.IFT_ETHER || sdl.sdl_type == C.IFT_L2VLAN) && sdl.sdl_alen == 6 {
+			mac := C.GoBytes(unsafe.Pointer(&sdl.sdl_data[sdl.sdl_nlen]), 6)
+			iface.Ether = net.HardwareAddr(mac).String()
 		}
 	}
-
-	if iface == nil {
-		return nil, fmt.Errorf("interface %s not found", name)
-	}
-
-	return iface, nil
 }

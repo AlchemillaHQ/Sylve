@@ -13,7 +13,7 @@ import {
 	type HostInterfaceL3List,
 	type HostInterfaceL3PendingEntry
 } from '$lib/types/network/ifaceL3';
-import { apiRequest } from '$lib/utils/http';
+import { apiRequest, type NodeAPIDataRequestOptions } from '$lib/utils/http';
 
 export type HostInterfaceL3SavePayload = {
 	ipv6Mode?: string;
@@ -23,70 +23,90 @@ export type HostInterfaceL3SavePayload = {
 	expectedRevision: number;
 };
 
-export async function getHostInterfaceL3(): Promise<HostInterfaceL3List | APIResponse> {
+export async function getHostInterfaceL3(
+	options?: NodeAPIDataRequestOptions
+): Promise<HostInterfaceL3List | APIResponse> {
 	return await apiRequest('/network/interface/l3', HostInterfaceL3ListSchema, 'GET', undefined, {
+		...options,
 		preserveErrors: true
 	});
 }
 
 export async function saveHostInterfaceL3(
 	name: string,
-	payload: HostInterfaceL3SavePayload
+	payload: HostInterfaceL3SavePayload,
+	options?: NodeAPIDataRequestOptions
 ): Promise<HostInterfaceL3PendingEntry | APIResponse> {
 	return await apiRequest(
 		`/network/interface/${encodeURIComponent(name)}/l3`,
 		HostInterfaceL3PendingEntrySchema,
 		'PUT',
 		payload,
-		{ preserveErrors: true }
+		{ ...options, preserveErrors: true }
 	);
 }
 
 export async function deleteHostInterfaceL3(
 	name: string,
-	expectedRevision: number
+	expectedRevision: number,
+	options?: NodeAPIDataRequestOptions
 ): Promise<HostInterfaceL3PendingEntry | APIResponse> {
 	return await apiRequest(
 		`/network/interface/${encodeURIComponent(name)}/l3?expectedRevision=${expectedRevision}`,
 		HostInterfaceL3PendingEntrySchema,
 		'DELETE',
 		undefined,
-		{ preserveErrors: true }
+		{ ...options, preserveErrors: true }
 	);
 }
 
-export async function reapplyHostInterfaceL3(name: string): Promise<APIResponse> {
+export async function reapplyHostInterfaceL3(
+	name: string,
+	options?: NodeAPIDataRequestOptions
+): Promise<APIResponse> {
 	return await apiRequest(
 		`/network/interface/${encodeURIComponent(name)}/l3/reapply`,
 		APIResponseSchema,
-		'POST'
+		'POST',
+		undefined,
+		options
 	);
 }
 
-export async function getHostInterfaceL3Pending(): Promise<
-	HostInterfaceL3PendingEntry[] | APIResponse
-> {
+export async function getHostInterfaceL3Pending(
+	options?: NodeAPIDataRequestOptions
+): Promise<HostInterfaceL3PendingEntry[] | APIResponse> {
 	return await apiRequest(
 		'/network/interface/l3/pending',
 		HostInterfaceL3PendingEntrySchema.array(),
 		'GET',
 		undefined,
-		{ preserveErrors: true }
+		{ ...options, preserveErrors: true }
 	);
 }
 
-export async function confirmHostInterfaceL3(id: string): Promise<APIResponse> {
+export async function confirmHostInterfaceL3(
+	id: string,
+	options?: NodeAPIDataRequestOptions
+): Promise<APIResponse> {
 	return await apiRequest(
 		`/network/host-ip/pending/${encodeURIComponent(id)}/confirm`,
 		APIResponseSchema,
-		'POST'
+		'POST',
+		undefined,
+		options
 	);
 }
 
-export async function revertHostInterfaceL3(id: string): Promise<APIResponse> {
+export async function revertHostInterfaceL3(
+	id: string,
+	options?: NodeAPIDataRequestOptions
+): Promise<APIResponse> {
 	return await apiRequest(
 		`/network/host-ip/pending/${encodeURIComponent(id)}/revert`,
 		APIResponseSchema,
-		'POST'
+		'POST',
+		undefined,
+		options
 	);
 }
