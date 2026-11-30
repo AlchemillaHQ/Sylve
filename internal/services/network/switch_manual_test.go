@@ -9,8 +9,10 @@
 package network
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -29,7 +31,7 @@ func setupManualSwitchService(t *testing.T) (*Service, *gorm.DB) {
 
 	statements := []string{
 		`CREATE TABLE dhcp_manual_switches (dhcp_config_id integer, manual_switch_id integer)`,
-		`CREATE TABLE dhcp_ranges (id integer primary key, manual_switch_id integer)`,
+		`CREATE TABLE dhcp_ranges (id integer primary key, start_ip text NOT NULL DEFAULT '', end_ip text NOT NULL DEFAULT '', manual_switch_id integer)`,
 	}
 	for _, statement := range statements {
 		if err := db.Exec(statement).Error; err != nil {
@@ -66,9 +68,9 @@ func seedManualSwitch(t *testing.T, db *gorm.DB, name, bridge string) networkMod
 	return switchModel
 }
 
-func TestCreateManualSwitchUpsertEquivalentIsNoOp(t *testing.T) {
+func TestEnsureManualSwitchEquivalentIsNoOp(t *testing.T) {
 	svc, db := setupManualSwitchService(t)
-	created, err := svc.CreateManualSwitch("idem-manual", "bridge-idem")
+	created, err := svc.EnsureManualSwitchWithContext(context.Background(), "idem-manual", "bridge-idem")
 	if err != nil {
 		t.Fatalf("create manual switch: %v", err)
 	}
@@ -77,7 +79,7 @@ func TestCreateManualSwitchUpsertEquivalentIsNoOp(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("register update failure callback: %v", err)
 	}
-	again, err := svc.CreateManualSwitch("  idem-manual  ", " bridge-idem ")
+	again, err := svc.EnsureManualSwitchWithContext(context.Background(), "  idem-manual  ", " bridge-idem ")
 	if err != nil {
 		t.Fatalf("equivalent manual switch upsert failed: %v", err)
 	}
@@ -93,13 +95,13 @@ func TestCreateManualSwitchUpsertEquivalentIsNoOp(t *testing.T) {
 	}
 }
 
-func TestCreateManualSwitchUpsertChangedBridgeUsesNormalUpdate(t *testing.T) {
+func TestEnsureManualSwitchChangedBridgeUsesNormalUpdate(t *testing.T) {
 	svc, db := setupManualSwitchService(t)
-	created, err := svc.CreateManualSwitch("editable-manual", "bridge-first")
+	created, err := svc.EnsureManualSwitchWithContext(context.Background(), "editable-manual", "bridge-first")
 	if err != nil {
 		t.Fatalf("create manual switch: %v", err)
 	}
-	updated, err := svc.CreateManualSwitch("editable-manual", "bridge-second")
+	updated, err := svc.EnsureManualSwitchWithContext(context.Background(), "editable-manual", "bridge-second")
 	if err != nil {
 		t.Fatalf("changed manual switch upsert: %v", err)
 	}
@@ -122,13 +124,13 @@ func TestCreateManualSwitchUpsertChangedBridgeUsesNormalUpdate(t *testing.T) {
 	}
 }
 
-func TestCreateManualSwitchUpsertChangedBridgeHonorsEditSafety(t *testing.T) {
+func TestEnsureManualSwitchChangedBridgeHonorsEditSafety(t *testing.T) {
 	svc, db := setupManualSwitchService(t)
 	existing := seedManualSwitch(t, db, "busy-manual", "bridge-busy")
 	if err := db.Exec(`INSERT INTO dhcp_manual_switches (dhcp_config_id, manual_switch_id) VALUES (1, ?)`, existing.ID).Error; err != nil {
 		t.Fatalf("seed DHCP reference: %v", err)
 	}
-	_, err := svc.CreateManualSwitch("busy-manual", "bridge-other")
+	_, err := svc.EnsureManualSwitchWithContext(context.Background(), "busy-manual", "bridge-other")
 	if !errors.Is(err, ErrManualSwitchInUse) || ManualSwitchErrorCode(err) != "manual_switch_in_use_by_dhcp_config" {
 		t.Fatalf("changed in-use upsert error = %v, want manual_switch_in_use_by_dhcp_config", err)
 	}
@@ -141,7 +143,7 @@ func TestCreateManualSwitchUpsertChangedBridgeHonorsEditSafety(t *testing.T) {
 	}
 }
 
-func TestCreateManualSwitchUpsertEquivalentValidatesHostBridge(t *testing.T) {
+func TestEnsureManualSwitchEquivalentValidatesHostBridge(t *testing.T) {
 	for _, test := range []struct {
 		name string
 		get  func(string) (*iface.Interface, error)
@@ -162,12 +164,12 @@ func TestCreateManualSwitchUpsertEquivalentValidatesHostBridge(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			svc, db := setupManualSwitchService(t)
-			existing, err := svc.CreateManualSwitch("gone-manual", "bridge-gone")
+			existing, err := svc.EnsureManualSwitchWithContext(context.Background(), "gone-manual", "bridge-gone")
 			if err != nil {
 				t.Fatalf("create manual switch: %v", err)
 			}
 			stubManualSwitchInterface(t, test.get)
-			if _, err := svc.CreateManualSwitch("gone-manual", "bridge-gone"); !errors.Is(err, ErrInvalidManualSwitch) || ManualSwitchErrorCode(err) != test.code {
+			if _, err := svc.EnsureManualSwitchWithContext(context.Background(), "gone-manual", "bridge-gone"); !errors.Is(err, ErrInvalidManualSwitch) || ManualSwitchErrorCode(err) != test.code {
 				t.Fatalf("equivalent missing-bridge error = %v, want %s", err, test.code)
 			}
 			var persisted networkModels.ManualSwitch
@@ -181,13 +183,13 @@ func TestCreateManualSwitchUpsertEquivalentValidatesHostBridge(t *testing.T) {
 	}
 }
 
-func TestCreateManualSwitchUpsertEquivalentRejectsCrossTypeDoubleOwner(t *testing.T) {
+func TestEnsureManualSwitchEquivalentRejectsCrossTypeDoubleOwner(t *testing.T) {
 	svc, db := setupManualSwitchService(t)
 	if err := db.Create(&networkModels.StandardSwitch{Name: "double-manual", BridgeName: "vm-double-manual"}).Error; err != nil {
 		t.Fatalf("seed standard switch: %v", err)
 	}
 	existing := seedManualSwitch(t, db, "double-manual", "bridge-double")
-	_, err := svc.CreateManualSwitch("double-manual", "bridge-double")
+	_, err := svc.EnsureManualSwitchWithContext(context.Background(), "double-manual", "bridge-double")
 	if !errors.Is(err, ErrManualSwitchConflict) || ManualSwitchErrorCode(err) != "manual_switch_name_conflict" {
 		t.Fatalf("double-owner manual upsert error = %v, want manual_switch_name_conflict", err)
 	}
@@ -197,6 +199,95 @@ func TestCreateManualSwitchUpsertEquivalentRejectsCrossTypeDoubleOwner(t *testin
 	}
 	if persisted.Bridge != "bridge-double" {
 		t.Fatalf("double-owner upsert changed bridge to %q", persisted.Bridge)
+	}
+}
+
+func TestCreateManualSwitchRejectsATakenName(t *testing.T) {
+	svc, db := setupManualSwitchService(t)
+	existing := seedManualSwitch(t, db, "taken", "bridge-taken")
+	for _, bridge := range []string{"bridge-taken", "bridge-other"} {
+		_, err := svc.CreateManualSwitch("taken", bridge)
+		if !errors.Is(err, ErrManualSwitchConflict) || ManualSwitchErrorCode(err) != "manual_switch_name_conflict" {
+			t.Fatalf("bridge=%s error = %v, want manual_switch_name_conflict", bridge, err)
+		}
+	}
+	var persisted networkModels.ManualSwitch
+	if err := db.First(&persisted, existing.ID).Error; err != nil {
+		t.Fatalf("reload manual switch: %v", err)
+	}
+	if persisted.Bridge != "bridge-taken" {
+		t.Fatalf("create with a taken name moved the switch to %q", persisted.Bridge)
+	}
+}
+
+func TestGetManualSwitchesReportsWhatUsesThem(t *testing.T) {
+	svc, db := setupManualSwitchService(t)
+	used := seedManualSwitch(t, db, "used", "bridge70")
+	idle := seedManualSwitch(t, db, "idle", "bridge71")
+	for _, seed := range []struct {
+		statement string
+		args      []any
+	}{
+		{`INSERT INTO vms (id, rid, name) VALUES (1, 100, 'web')`, nil},
+		{`INSERT INTO vm_networks (vm_id, switch_id, switch_type) VALUES (1, ?, 'manual'), (1, ?, 'manual'), (1, ?, 'standard')`, []any{used.ID, used.ID, idle.ID}},
+		{`INSERT INTO jails (id, ct_id, name) VALUES (2, 7, 'db')`, nil},
+		{`INSERT INTO jail_networks (jid, name, switch_id, switch_type) VALUES (2, 'vnet0', ?, 'manual')`, []any{used.ID}},
+		{`INSERT INTO container_networks (name, bridge, subnet, gateway, switch_id, switch_type) VALUES ('pods', 'pods0', '', '', ?, 'manual')`, []any{used.ID}},
+		{`INSERT INTO dhcp_manual_switches (dhcp_config_id, manual_switch_id) VALUES (1, ?)`, []any{used.ID}},
+		{`INSERT INTO dhcp_ranges (id, start_ip, end_ip, manual_switch_id) VALUES (5, '10.0.0.10', '10.0.0.99', ?)`, []any{used.ID}},
+	} {
+		if err := db.Exec(seed.statement, seed.args...).Error; err != nil {
+			t.Fatalf("seed usage: %v", err)
+		}
+	}
+
+	switches, err := svc.GetManualSwitches()
+	if err != nil {
+		t.Fatalf("list manual switches: %v", err)
+	}
+	usage := map[string][]networkModels.SwitchUsage{}
+	for _, sw := range switches {
+		usage[sw.Name] = sw.UsedBy
+	}
+	want := []networkModels.SwitchUsage{
+		{Type: "vm", ID: 100, Name: "web"},
+		{Type: "jail", ID: 7, Name: "db"},
+		{Type: "container_network", ID: 1, Name: "pods"},
+		{Type: "dhcp_config", ID: 1},
+		{Type: "dhcp_range", ID: 5, Name: "10.0.0.10-10.0.0.99"},
+	}
+	if !slices.Equal(usage["used"], want) {
+		t.Fatalf("used switch usage = %+v, want %+v", usage["used"], want)
+	}
+	if len(usage["idle"]) != 0 {
+		t.Fatalf("idle switch usage = %+v, want none", usage["idle"])
+	}
+}
+
+func TestUpdateManualSwitchBridgeKeepsTheName(t *testing.T) {
+	svc, db := setupManualSwitchService(t)
+	if _, err := svc.UpdateManualSwitchBridge(999999, "bridge80"); !errors.Is(err, ErrManualSwitchNotFound) {
+		t.Fatalf("missing switch error = %v, want not found", err)
+	}
+
+	existing := seedManualSwitch(t, db, "uplink", "bridge80")
+	updated, err := svc.UpdateManualSwitchBridge(existing.ID, " bridge81 ")
+	if err != nil {
+		t.Fatalf("move manual switch: %v", err)
+	}
+	var persisted networkModels.ManualSwitch
+	if err := db.First(&persisted, existing.ID).Error; err != nil {
+		t.Fatalf("reload manual switch: %v", err)
+	}
+	if updated.Name != "uplink" || persisted.Name != "uplink" || persisted.Bridge != "bridge81" {
+		t.Fatalf("updated = %+v persisted = %+v, want uplink on bridge81", updated, persisted)
+	}
+
+	if err := db.Exec(`INSERT INTO dhcp_manual_switches (dhcp_config_id, manual_switch_id) VALUES (1, ?)`, existing.ID).Error; err != nil {
+		t.Fatalf("seed DHCP reference: %v", err)
+	}
+	if _, err := svc.UpdateManualSwitchBridge(existing.ID, "bridge82"); !errors.Is(err, ErrManualSwitchInUse) {
+		t.Fatalf("in-use move error = %v, want in use", err)
 	}
 }
 
@@ -310,6 +401,7 @@ func TestDeleteManualSwitchRejectsEveryKnownReference(t *testing.T) {
 	}{
 		{name: "VM", insert: `INSERT INTO vm_networks (switch_id, switch_type) VALUES (?, 'manual')`, errorCode: "manual_switch_in_use_by_vm"},
 		{name: "jail", insert: `INSERT INTO jail_networks (name, switch_id, switch_type) VALUES ('vnet0', ?, 'manual')`, errorCode: "manual_switch_in_use_by_jail"},
+		{name: "container network", insert: `INSERT INTO container_networks (name, bridge, subnet, gateway, switch_id, switch_type) VALUES ('pods', 'pods0', '', '', ?, 'manual')`, errorCode: "manual_switch_in_use_by_container_network"},
 		{name: "DHCP config", insert: `INSERT INTO dhcp_manual_switches (dhcp_config_id, manual_switch_id) VALUES (1, ?)`, errorCode: "manual_switch_in_use_by_dhcp_config"},
 		{name: "DHCP range", insert: `INSERT INTO dhcp_ranges (manual_switch_id) VALUES (?)`, errorCode: "manual_switch_in_use_by_dhcp_range"},
 	}

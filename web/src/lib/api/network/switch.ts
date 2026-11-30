@@ -10,27 +10,63 @@
 
 import { APIResponseSchema, type APIResponse } from '$lib/types/common';
 import { SwitchListSchema, type SwitchList, type VLANPortPolicy } from '$lib/types/network/switch';
-import { apiRequest } from '$lib/utils/http';
+import { apiRequest, type NodeAPIDataRequestOptions } from '$lib/utils/http';
 import z from 'zod/v4';
 
-export async function getSwitches(hostname?: string): Promise<SwitchList | APIResponse> {
-	return await apiRequest('/network/switch', SwitchListSchema, 'GET', undefined, { hostname });
+export async function getSwitches(
+	hostname?: string,
+	signal?: AbortSignal
+): Promise<SwitchList | APIResponse> {
+	return await apiRequest('/network/switch', SwitchListSchema, 'GET', undefined, {
+		hostname,
+		signal
+	});
 }
 
 export async function createManualSwitch(
 	name: string,
-	bridge: string
+	bridge: string,
+	options?: NodeAPIDataRequestOptions
 ): Promise<number | APIResponse> {
 	const body = {
 		name,
 		bridge
 	};
 
-	return await apiRequest('/network/switch/manual', z.number().int().positive(), 'POST', body);
+	return await apiRequest(
+		'/network/switch/manual',
+		z.number().int().positive(),
+		'POST',
+		body,
+		options
+	);
 }
 
-export async function deleteManualSwitch(id: number): Promise<APIResponse> {
-	return await apiRequest(`/network/switch/manual/${id}`, APIResponseSchema, 'DELETE');
+export async function updateManualSwitch(
+	id: number,
+	bridge: string,
+	options?: NodeAPIDataRequestOptions
+): Promise<APIResponse> {
+	return await apiRequest(
+		`/network/switch/manual/${id}`,
+		APIResponseSchema,
+		'PUT',
+		{ bridge },
+		options
+	);
+}
+
+export async function deleteManualSwitch(
+	id: number,
+	options?: NodeAPIDataRequestOptions
+): Promise<APIResponse> {
+	return await apiRequest(
+		`/network/switch/manual/${id}`,
+		APIResponseSchema,
+		'DELETE',
+		undefined,
+		options
+	);
 }
 
 export type StandardSwitchAddressSource = { objectId: number } | { cidr: string };

@@ -25,9 +25,16 @@ type CreateManualSwitchRequest struct {
 	Bridge string `json:"bridge" binding:"required"`
 }
 
+type UpdateManualSwitchRequest struct {
+	Bridge string `json:"bridge" binding:"required"`
+}
+
 var (
 	createManualSwitchOperation = func(service *network.Service, name, bridge string) (*networkModels.ManualSwitch, error) {
 		return service.CreateManualSwitch(name, bridge)
+	}
+	updateManualSwitchOperation = func(service *network.Service, id uint, bridge string) (*networkModels.ManualSwitch, error) {
+		return service.UpdateManualSwitchBridge(id, bridge)
 	}
 	deleteManualSwitchOperation = func(service *network.Service, id uint) error {
 		return service.DeleteManualSwitch(id)
@@ -100,7 +107,7 @@ func writeManualSwitchError(c *gin.Context, message string, err error) {
 }
 
 // @Summary Create a manual switch
-// @Description Register an existing, externally managed host bridge as a manual network switch. Bridge VLAN state is detected at runtime and is not configured by Sylve.
+// @Description Register an existing, externally managed host bridge as a manual network switch. Bridge VLAN state is detected at runtime and is not configured by Sylve. A name that is already taken is a manual_switch_name_conflict.
 // @Tags Network
 // @Accept json
 // @Produce json
@@ -132,6 +139,48 @@ func CreateManualSwitch(networkService *network.Service) gin.HandlerFunc {
 			Message: "manual_switch_created",
 			Error:   "",
 			Data:    switchModel.ID,
+		})
+	}
+}
+
+// @Summary Move a manual switch to another bridge
+// @Description Point a manual switch at another existing host bridge; its name can't change because permissions are granted on it. Refused with a manual_switch_in_use_by_* conflict while any VM, jail, container network or DHCP config/range uses it.
+// @Tags Network
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Param id path int true "Manual Switch ID" minimum(1)
+// @Param request body UpdateManualSwitchRequest true "Update Manual Switch Request"
+// @Success 200 {object} internal.APIResponse[any] "Updated"
+// @Failure 400 {object} internal.APIResponse[any] "Bad Request"
+// @Failure 401 {object} internal.APIResponse[any] "Unauthorized"
+// @Failure 403 {object} internal.APIResponse[any] "Forbidden"
+// @Failure 404 {object} internal.APIResponse[any] "Not Found"
+// @Failure 409 {object} internal.APIResponse[any] "Conflict"
+// @Failure 413 {object} internal.APIResponse[any] "Request Entity Too Large"
+// @Failure 500 {object} internal.APIResponse[any] "Internal Server Error"
+// @Router /network/switch/manual/{id} [put]
+func UpdateManualSwitch(networkService *network.Service) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		id, ok := manualSwitchPathID(c)
+		if !ok {
+			return
+		}
+		var req UpdateManualSwitchRequest
+		if !bindManualSwitchJSON(c, &req) {
+			return
+		}
+
+		if _, err := updateManualSwitchOperation(networkService, id, req.Bridge); err != nil {
+			writeManualSwitchError(c, "failed_to_update_manual_switch", err)
+			return
+		}
+
+		c.JSON(http.StatusOK, internal.APIResponse[any]{
+			Status:  "success",
+			Message: "manual_switch_updated",
+			Error:   "",
+			Data:    nil,
 		})
 	}
 }

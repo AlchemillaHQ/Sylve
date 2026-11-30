@@ -87,7 +87,7 @@ func (f *fakeNetwork) NewStandardSwitchWithContext(_ context.Context, request ne
 	return 1, nil
 }
 
-func (f *fakeNetwork) CreateManualSwitchWithContext(_ context.Context, name, bridge string) (*networkModels.ManualSwitch, error) {
+func (f *fakeNetwork) EnsureManualSwitchWithContext(_ context.Context, name, bridge string) (*networkModels.ManualSwitch, error) {
 	f.mu.Lock()
 	f.manualCalls = append(f.manualCalls, manualCall{name: name, bridge: bridge})
 	manualFn := f.manualFn

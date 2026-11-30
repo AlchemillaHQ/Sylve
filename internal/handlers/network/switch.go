@@ -26,7 +26,7 @@ type ListSwitchResponse struct {
 }
 
 // @Summary List network switches
-// @Description List all configured standard and manual network switches. Manual switches include live VLAN-state availability and an observation error without failing the whole list.
+// @Description List all configured standard and manual network switches. Manual switches include live VLAN-state availability and an observation error without failing the whole list, and usedBy: the VMs (by RID), jails (by CTID), container networks and DHCP config/ranges using them. Entries the caller may not audit keep only their type.
 // @Tags Network
 // @Produce json
 // @Security BearerAuth
@@ -67,6 +67,13 @@ func ListSwitches(networkService *network.Service, authService *auth.Service) gi
 		if !ok {
 			return
 		}
+		can, ok := middleware.Checker(c, authService)
+		if !ok {
+			return
+		}
+		for index := range manualSwitches {
+			hideSwitchUsage(manualSwitches[index].UsedBy, can)
+		}
 
 		c.JSON(http.StatusOK, internal.APIResponse[ListSwitchResponse]{
 			Status:  "success",
@@ -77,5 +84,17 @@ func ListSwitches(networkService *network.Service, authService *auth.Service) gi
 				Manual:   manualSwitches,
 			},
 		})
+	}
+}
+
+func hideSwitchUsage(usage []networkModels.SwitchUsage, can func(string, ...string) bool) {
+	for index, use := range usage {
+		path, privilege := middleware.NodePath(), auth.SysAudit
+		if use.Type == "vm" || use.Type == "jail" {
+			path, privilege = auth.GuestPath(use.Type, use.ID), auth.GuestAudit
+		}
+		if !can(path, privilege) {
+			usage[index] = networkModels.SwitchUsage{Type: use.Type}
+		}
 	}
 }

@@ -204,11 +204,12 @@ export function getNodeNavigation(
 					label: 'Switches',
 					icon: 'icon-[clarity--network-switch-line]',
 					children: [
-						preview(
-							'network-switches-manual',
-							'Manual',
-							'icon-[streamline-sharp--router-wifi-network-solid]'
-						),
+						{
+							id: 'network-switches-manual',
+							label: 'Manual',
+							icon: 'icon-[streamline-sharp--router-wifi-network-solid]',
+							href: `/${node}/network/switches/manual`
+						},
 						preview('network-switches-standard', 'Standard', 'icon-[mdi--router-network]')
 					]
 				},

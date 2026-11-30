@@ -101,6 +101,12 @@ export const StandardSwitchSchema = z.object({
 	hostVlan: z.number().int().min(1).max(4094).nullable().default(null)
 });
 
+export const SwitchUsageSchema = z.object({
+	type: z.enum(['vm', 'jail', 'container_network', 'dhcp_config', 'dhcp_range']),
+	id: z.number().int().nonnegative(),
+	name: z.string()
+});
+
 export const ManualSwitchSchema = z.object({
 	id: z.number().int().positive(),
 	name: z.string(),
@@ -109,6 +115,7 @@ export const ManualSwitchSchema = z.object({
 	defaultAccessVlan: z.number().int().min(1).max(4094).nullable().default(null),
 	vlanStateAvailable: z.boolean(),
 	vlanStateError: z.string().default(''),
+	usedBy: z.array(SwitchUsageSchema).default([]),
 	createdAt: z.string(),
 	updatedAt: z.string()
 });
@@ -122,6 +129,7 @@ export type StandardSwitchRCConflict = z.infer<typeof StandardSwitchRCConflictSc
 export type VLANPortPolicy = z.infer<typeof VLANPortPolicySchema>;
 export type StandardSwitch = z.infer<typeof StandardSwitchSchema>;
 export type StandardSwitchAddress = z.infer<typeof StandardSwitchAddressSchema>;
+export type SwitchUsage = z.infer<typeof SwitchUsageSchema>;
 export type ManualSwitch = z.infer<typeof ManualSwitchSchema>;
 export type NetworkSwitch = StandardSwitch | ManualSwitch;
 export type SwitchList = z.infer<typeof SwitchListSchema>;

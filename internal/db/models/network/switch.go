@@ -45,8 +45,16 @@ type ManualSwitch struct {
 	VLANStateAvailable bool   `json:"vlanStateAvailable" gorm:"-"`
 	VLANStateError     string `json:"vlanStateError,omitempty" gorm:"-"`
 
+	UsedBy []SwitchUsage `json:"usedBy,omitempty" gorm:"-"`
+
 	CreatedAt time.Time `json:"createdAt" gorm:"autoCreateTime"`
 	UpdatedAt time.Time `json:"updatedAt" gorm:"autoUpdateTime"`
+}
+
+type SwitchUsage struct {
+	Type string `json:"type"`
+	ID   uint   `json:"id"`
+	Name string `json:"name"`
 }
 
 type StandardSwitch struct {

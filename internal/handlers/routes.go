@@ -611,6 +611,7 @@ func RegisterRoutes(r *gin.Engine,
 		manualSwitches := network.Group("/switch/manual")
 		{
 			manualSwitches.POST("", networkHandlers.CreateManualSwitch(networkService))
+			manualSwitches.PUT("/:id", networkHandlers.UpdateManualSwitch(networkService))
 			manualSwitches.DELETE("/:id", networkHandlers.DeleteManualSwitch(networkService))
 		}
 
