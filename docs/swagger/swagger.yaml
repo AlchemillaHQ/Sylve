@@ -4525,6 +4525,10 @@ definitions:
         type: string
       updatedAt:
         type: string
+      usedBy:
+        items:
+          $ref: '#/definitions/github_com_alchemillahq_sylve_internal_db_models_network.SwitchUsage'
+        type: array
       vlanFiltering:
         type: boolean
       vlanStateAvailable:
@@ -4801,6 +4805,15 @@ definitions:
         description: gateway|interface
         type: string
       updatedAt:
+        type: string
+    type: object
+  github_com_alchemillahq_sylve_internal_db_models_network.SwitchUsage:
+    properties:
+      id:
+        type: integer
+      name:
+        type: string
+      type:
         type: string
     type: object
   github_com_alchemillahq_sylve_internal_db_models_network.WireGuardClient:
@@ -12637,6 +12650,13 @@ definitions:
         items:
           type: string
         type: array
+    type: object
+  internal_handlers_network.UpdateManualSwitchRequest:
+    properties:
+      bridge:
+        type: string
+    required:
+    - bridge
     type: object
   internal_handlers_network.UpdateStandardSwitchRequest:
     properties:
@@ -26163,9 +26183,11 @@ paths:
       - Network
   /network/switch:
     get:
-      description: List all configured standard and manual network switches. Manual
+      description: 'List all configured standard and manual network switches. Manual
         switches include live VLAN-state availability and an observation error without
-        failing the whole list.
+        failing the whole list, and usedBy: the VMs (by RID), jails (by CTID), container
+        networks and DHCP config/ranges using them. Entries the caller may not audit
+        keep only their type.'
       produces:
       - application/json
       responses:
@@ -26192,7 +26214,7 @@ paths:
       - application/json
       description: Register an existing, externally managed host bridge as a manual
         network switch. Bridge VLAN state is detected at runtime and is not configured
-        by Sylve.
+        by Sylve. A name that is already taken is a manual_switch_name_conflict.
       parameters:
       - description: Create Manual Switch Request
         in: body
@@ -26280,6 +26302,65 @@ paths:
       security:
       - BearerAuth: []
       summary: Delete a manual switch
+      tags:
+      - Network
+    put:
+      consumes:
+      - application/json
+      description: Point a manual switch at another existing host bridge; its name
+        can't change because permissions are granted on it. Refused with a manual_switch_in_use_by_*
+        conflict while any VM, jail, container network or DHCP config/range uses it.
+      parameters:
+      - description: Manual Switch ID
+        in: path
+        minimum: 1
+        name: id
+        required: true
+        type: integer
+      - description: Update Manual Switch Request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers_network.UpdateManualSwitchRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Updated
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Move a manual switch to another bridge
       tags:
       - Network
   /network/switch/standard:

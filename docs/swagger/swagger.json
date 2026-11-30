@@ -19379,7 +19379,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "List all configured standard and manual network switches. Manual switches include live VLAN-state availability and an observation error without failing the whole list.",
+                "description": "List all configured standard and manual network switches. Manual switches include live VLAN-state availability and an observation error without failing the whole list, and usedBy: the VMs (by RID), jails (by CTID), container networks and DHCP config/ranges using them. Entries the caller may not audit keep only their type.",
                 "produces": [
                     "application/json"
                 ],
@@ -19416,7 +19416,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Register an existing, externally managed host bridge as a manual network switch. Bridge VLAN state is detected at runtime and is not configured by Sylve.",
+                "description": "Register an existing, externally managed host bridge as a manual network switch. Bridge VLAN state is detected at runtime and is not configured by Sylve. A name that is already taken is a manual_switch_name_conflict.",
                 "consumes": [
                     "application/json"
                 ],
@@ -19485,6 +19485,93 @@
             }
         },
         "/network/switch/manual/{id}": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Point a manual switch at another existing host bridge; its name can't change because permissions are granted on it. Refused with a manual_switch_in_use_by_* conflict while any VM, jail, container network or DHCP config/range uses it.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Network"
+                ],
+                "summary": "Move a manual switch to another bridge",
+                "parameters": [
+                    {
+                        "minimum": 1,
+                        "type": "integer",
+                        "description": "Manual Switch ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Update Manual Switch Request",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers_network.UpdateManualSwitchRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Updated",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "413": {
+                        "description": "Request Entity Too Large",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    }
+                }
+            },
             "delete": {
                 "security": [
                     {
@@ -40068,6 +40155,12 @@
                 "updatedAt": {
                     "type": "string"
                 },
+                "usedBy": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_db_models_network.SwitchUsage"
+                    }
+                },
                 "vlanFiltering": {
                     "type": "boolean"
                 },
@@ -40474,6 +40567,20 @@
                     "type": "string"
                 },
                 "updatedAt": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_alchemillahq_sylve_internal_db_models_network.SwitchUsage": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "type": {
                     "type": "string"
                 }
             }
@@ -52179,6 +52286,17 @@
                     "items": {
                         "type": "string"
                     }
+                }
+            }
+        },
+        "internal_handlers_network.UpdateManualSwitchRequest": {
+            "type": "object",
+            "required": [
+                "bridge"
+            ],
+            "properties": {
+                "bridge": {
+                    "type": "string"
                 }
             }
         },

@@ -11,12 +11,14 @@ package networkHandlers
 import (
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 
 	networkModels "github.com/alchemillahq/sylve/internal/db/models/network"
 	"github.com/alchemillahq/sylve/internal/handlers/middleware"
+	"github.com/alchemillahq/sylve/internal/services/auth"
 	networkService "github.com/alchemillahq/sylve/internal/services/network"
 	"github.com/alchemillahq/sylve/internal/testutil"
 	"github.com/gin-gonic/gin"
@@ -37,11 +39,13 @@ func setupManualSwitchHandlerRouter(t *testing.T, bodyLimit int64) (*gin.Engine,
 		&networkModels.StandardSwitch{},
 	)
 	for _, statement := range []string{
-		`CREATE TABLE vm_networks (id integer primary key, switch_id integer, switch_type text)`,
-		`CREATE TABLE jail_networks (id integer primary key, switch_id integer, switch_type text)`,
-		`CREATE TABLE container_networks (id integer primary key, switch_id integer, switch_type text)`,
+		`CREATE TABLE vms (id integer primary key, rid integer, name text)`,
+		`CREATE TABLE vm_networks (id integer primary key, vm_id integer, switch_id integer, switch_type text)`,
+		`CREATE TABLE jails (id integer primary key, ct_id integer, name text)`,
+		`CREATE TABLE jail_networks (id integer primary key, jid integer, switch_id integer, switch_type text)`,
+		`CREATE TABLE container_networks (id integer primary key, name text, switch_id integer, switch_type text)`,
 		`CREATE TABLE dhcp_manual_switches (dhcp_config_id integer, manual_switch_id integer)`,
-		`CREATE TABLE dhcp_ranges (id integer primary key, manual_switch_id integer)`,
+		`CREATE TABLE dhcp_ranges (id integer primary key, start_ip text NOT NULL DEFAULT '', end_ip text NOT NULL DEFAULT '', manual_switch_id integer)`,
 	} {
 		if err := db.Exec(statement).Error; err != nil {
 			t.Fatalf("create manual switch handler fixture table: %v", err)
@@ -56,6 +60,7 @@ func setupManualSwitchHandlerRouter(t *testing.T, bodyLimit int64) (*gin.Engine,
 		routes.Use(middleware.LimitRequestBody(bodyLimit))
 	}
 	routes.POST("", CreateManualSwitch(svc))
+	routes.PUT("/:id", UpdateManualSwitch(svc))
 	routes.DELETE("/:id", DeleteManualSwitch(svc))
 	return router, db
 }
@@ -91,6 +96,73 @@ func TestCreateManualSwitchReturnsCreatedID(t *testing.T) {
 	var id uint
 	if rr.Code != http.StatusCreated || response.Status != "success" || json.Unmarshal(response.Data, &id) != nil || id != 42 {
 		t.Fatalf("status=%d response=%+v id=%d", rr.Code, response, id)
+	}
+}
+
+func TestUpdateManualSwitchMovesOnlyTheBridge(t *testing.T) {
+	router, db := setupManualSwitchHandlerRouter(t, networkService.MaxRequestBodyBytes)
+	original := updateManualSwitchOperation
+	t.Cleanup(func() { updateManualSwitchOperation = original })
+	var gotID uint
+	var gotBridge string
+	updateManualSwitchOperation = func(service *networkService.Service, id uint, bridge string) (*networkModels.ManualSwitch, error) {
+		gotID, gotBridge = id, bridge
+		return original(service, id, bridge)
+	}
+
+	missing := performNetworkJSONRequest(t, router, http.MethodPut, "/network/switch/manual/999999", []byte(`{"bridge":"bridge1"}`))
+	response := testutil.DecodeJSONResponse[manualSwitchHandlerResponse](t, missing)
+	if missing.Code != http.StatusNotFound || response.Error != "manual_switch_not_found" {
+		t.Fatalf("missing: status=%d response=%+v", missing.Code, response)
+	}
+
+	invalid := performNetworkJSONRequest(t, router, http.MethodPut, "/network/switch/manual/1", []byte(`{"name":"renamed"}`))
+	response = testutil.DecodeJSONResponse[manualSwitchHandlerResponse](t, invalid)
+	if invalid.Code != http.StatusBadRequest || response.Error != "invalid_manual_switch_request" {
+		t.Fatalf("invalid: status=%d response=%+v", invalid.Code, response)
+	}
+
+	switchModel := networkModels.ManualSwitch{Name: "in-use", Bridge: "bridge0"}
+	if err := db.Create(&switchModel).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Exec(`INSERT INTO dhcp_manual_switches (dhcp_config_id, manual_switch_id) VALUES (1, ?)`, switchModel.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	path := "/network/switch/manual/" + strconv.FormatUint(uint64(switchModel.ID), 10)
+	inUse := performNetworkJSONRequest(t, router, http.MethodPut, path, []byte(`{"name":"renamed","bridge":"bridge1"}`))
+	response = testutil.DecodeJSONResponse[manualSwitchHandlerResponse](t, inUse)
+	if inUse.Code != http.StatusConflict || response.Error != "manual_switch_in_use_by_dhcp_config" {
+		t.Fatalf("in use: status=%d response=%+v", inUse.Code, response)
+	}
+	if gotID != switchModel.ID || gotBridge != "bridge1" {
+		t.Fatalf("operation got id=%d bridge=%q", gotID, gotBridge)
+	}
+}
+
+func TestHideSwitchUsageKeepsOnlyTheTypeOfWhatTheUserCantSee(t *testing.T) {
+	usage := []networkModels.SwitchUsage{
+		{Type: "vm", ID: 100, Name: "web"},
+		{Type: "vm", ID: 101, Name: "secret"},
+		{Type: "jail", ID: 7, Name: "db"},
+		{Type: "dhcp_range", ID: 5, Name: "10.0.0.10-10.0.0.99"},
+	}
+	allowed := map[string]bool{
+		"/vm/100 " + auth.GuestAudit:                true,
+		"/jail/7 " + auth.GuestAudit:                true,
+		middleware.NodePath() + " " + auth.SysAudit: true,
+	}
+	hideSwitchUsage(usage, func(path string, privileges ...string) bool {
+		return len(privileges) == 1 && allowed[path+" "+privileges[0]]
+	})
+	want := []networkModels.SwitchUsage{
+		{Type: "vm", ID: 100, Name: "web"},
+		{Type: "vm"},
+		{Type: "jail", ID: 7, Name: "db"},
+		{Type: "dhcp_range", ID: 5, Name: "10.0.0.10-10.0.0.99"},
+	}
+	if !slices.Equal(usage, want) {
+		t.Fatalf("usage = %+v, want %+v", usage, want)
 	}
 }
 

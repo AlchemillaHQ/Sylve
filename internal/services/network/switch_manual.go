@@ -37,17 +37,33 @@ func (s *Service) GetManualSwitches() ([]networkModels.ManualSwitch, error) {
 	if err := s.DB.Find(&switches).Error; err != nil {
 		return nil, err
 	}
+	ids := make([]uint, 0, len(switches))
 	for index := range switches {
 		observeManualSwitchVLANState(&switches[index])
+		ids = append(ids, switches[index].ID)
+	}
+	usage, err := s.manualSwitchUsage(ids...)
+	if err != nil {
+		return nil, err
+	}
+	for index := range switches {
+		switches[index].UsedBy = usage[switches[index].ID]
 	}
 	return switches, nil
 }
 
 func (s *Service) CreateManualSwitch(name, bridge string) (*networkModels.ManualSwitch, error) {
-	return s.CreateManualSwitchWithContext(context.Background(), name, bridge)
+	s.syncMutex.Lock()
+	defer s.syncMutex.Unlock()
+
+	name, bridge, err := normalizeManualSwitch(name, bridge)
+	if err != nil {
+		return nil, err
+	}
+	return s.createManualSwitchLocked(context.Background(), name, bridge)
 }
 
-func (s *Service) CreateManualSwitchWithContext(ctx context.Context, name, bridge string) (*networkModels.ManualSwitch, error) {
+func (s *Service) EnsureManualSwitchWithContext(ctx context.Context, name, bridge string) (*networkModels.ManualSwitch, error) {
 	if err := reconcile.Lock(ctx, &s.syncMutex); err != nil {
 		return nil, err
 	}
@@ -72,11 +88,15 @@ func (s *Service) CreateManualSwitchWithContext(ctx context.Context, name, bridg
 			observeManualSwitchVLANState(&existing)
 			return &existing, nil
 		}
-		return s.updateManualSwitchLocked(existing.ID, name, bridge)
+		return s.updateManualSwitchLocked(existing, name, bridge)
 	case !errors.Is(err, gorm.ErrRecordNotFound):
 		return nil, fmt.Errorf("load manual switch by name: %w", err)
 	}
 
+	return s.createManualSwitchLocked(ctx, name, bridge)
+}
+
+func (s *Service) createManualSwitchLocked(ctx context.Context, name, bridge string) (*networkModels.ManualSwitch, error) {
 	if err := s.checkManualSwitchConflicts(0, name, bridge); err != nil {
 		return nil, err
 	}
@@ -107,14 +127,10 @@ func (s *Service) DeleteManualSwitch(id uint) error {
 	s.syncMutex.Lock()
 	defer s.syncMutex.Unlock()
 
-	var sw networkModels.ManualSwitch
-	if err := s.DB.First(&sw, id).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return manualSwitchNotFound(err)
-		}
-		return fmt.Errorf("load manual switch: %w", err)
+	sw, err := s.loadManualSwitch(id)
+	if err != nil {
+		return err
 	}
-
 	if err := s.checkManualSwitchUsage(id); err != nil {
 		return err
 	}
@@ -130,18 +146,37 @@ func (s *Service) UpdateManualSwitch(id uint, name, bridge string) (*networkMode
 	s.syncMutex.Lock()
 	defer s.syncMutex.Unlock()
 
-	return s.updateManualSwitchLocked(id, name, bridge)
+	sw, err := s.loadManualSwitch(id)
+	if err != nil {
+		return nil, err
+	}
+	return s.updateManualSwitchLocked(sw, name, bridge)
 }
 
-func (s *Service) updateManualSwitchLocked(id uint, name, bridge string) (*networkModels.ManualSwitch, error) {
-	var oldSw networkModels.ManualSwitch
-	if err := s.DB.First(&oldSw, id).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, manualSwitchNotFound(err)
-		}
-		return nil, fmt.Errorf("load manual switch: %w", err)
-	}
+func (s *Service) UpdateManualSwitchBridge(id uint, bridge string) (*networkModels.ManualSwitch, error) {
+	s.syncMutex.Lock()
+	defer s.syncMutex.Unlock()
 
+	sw, err := s.loadManualSwitch(id)
+	if err != nil {
+		return nil, err
+	}
+	return s.updateManualSwitchLocked(sw, sw.Name, bridge)
+}
+
+func (s *Service) loadManualSwitch(id uint) (networkModels.ManualSwitch, error) {
+	var sw networkModels.ManualSwitch
+	if err := s.DB.First(&sw, id).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return sw, manualSwitchNotFound(err)
+		}
+		return sw, fmt.Errorf("load manual switch: %w", err)
+	}
+	return sw, nil
+}
+
+func (s *Service) updateManualSwitchLocked(oldSw networkModels.ManualSwitch, name, bridge string) (*networkModels.ManualSwitch, error) {
+	id := oldSw.ID
 	name, bridge, err := normalizeManualSwitch(name, bridge)
 	if err != nil {
 		return nil, err
@@ -288,49 +323,63 @@ func (s *Service) checkManualSwitchConflicts(id uint, name, bridge string) error
 }
 
 func (s *Service) checkManualSwitchUsage(id uint) error {
-	checks := []struct {
-		query *gorm.DB
-		code  string
-		label string
-	}{
-		{
-			query: s.DB.Model(&vmModels.Network{}).Where("switch_id = ? AND switch_type = ?", id, "manual"),
-			code:  "manual_switch_in_use_by_vm",
-			label: "VM",
-		},
-		{
-			query: s.DB.Model(&jailModels.Network{}).Where("switch_id = ? AND switch_type = ?", id, "manual"),
-			code:  "manual_switch_in_use_by_jail",
-			label: "jail",
-		},
-		{
-			query: s.DB.Model(&containerModels.Network{}).Where("switch_id = ? AND switch_type = ?", id, "manual"),
-			code:  "manual_switch_in_use_by_container_network",
-			label: "container network",
-		},
-		{
-			query: s.DB.Table("dhcp_manual_switches").Where("manual_switch_id = ?", id),
-			code:  "manual_switch_in_use_by_dhcp_config",
-			label: "DHCP config",
-		},
-		{
-			query: s.DB.Model(&networkModels.DHCPRange{}).Where("manual_switch_id = ?", id),
-			code:  "manual_switch_in_use_by_dhcp_range",
-			label: "DHCP range",
-		},
+	usage, err := s.manualSwitchUsage(id)
+	if err != nil {
+		return err
 	}
-
-	for _, check := range checks {
-		var count int64
-		if err := check.query.Count(&count).Error; err != nil {
-			return fmt.Errorf("check manual switch %s usage: %w", check.label, err)
-		}
-		if count > 0 {
-			return manualSwitchInUse(check.code)
-		}
+	if uses := usage[id]; len(uses) > 0 {
+		return manualSwitchInUse("manual_switch_in_use_by_" + uses[0].Type)
 	}
-
 	return nil
+}
+
+func (s *Service) manualSwitchUsage(ids ...uint) (map[uint][]networkModels.SwitchUsage, error) {
+	usage := make(map[uint][]networkModels.SwitchUsage, len(ids))
+	if len(ids) == 0 {
+		return usage, nil
+	}
+
+	sources := []struct {
+		kind  string
+		query *gorm.DB
+	}{
+		{"vm", s.DB.Model(&vmModels.Network{}).
+			Select("DISTINCT vm_networks.switch_id, COALESCE(vms.rid, 0) AS id, COALESCE(vms.name, '') AS name").
+			Joins("LEFT JOIN vms ON vms.id = vm_networks.vm_id").
+			Where("vm_networks.switch_type = ? AND vm_networks.switch_id IN ?", "manual", ids)},
+		{"jail", s.DB.Model(&jailModels.Network{}).
+			Select("DISTINCT jail_networks.switch_id, COALESCE(jails.ct_id, 0) AS id, COALESCE(jails.name, '') AS name").
+			Joins("LEFT JOIN jails ON jails.id = jail_networks.jid").
+			Where("jail_networks.switch_type = ? AND jail_networks.switch_id IN ?", "manual", ids)},
+		{"container_network", s.DB.Model(&containerModels.Network{}).
+			Select("switch_id, id, name").
+			Where("switch_type = ? AND switch_id IN ?", "manual", ids)},
+		{"dhcp_config", s.DB.Table("dhcp_manual_switches").
+			Select("manual_switch_id AS switch_id, dhcp_config_id AS id, '' AS name").
+			Where("manual_switch_id IN ?", ids)},
+		{"dhcp_range", s.DB.Model(&networkModels.DHCPRange{}).
+			Select("manual_switch_id AS switch_id, id, start_ip || '-' || end_ip AS name").
+			Where("manual_switch_id IN ?", ids)},
+	}
+
+	for _, source := range sources {
+		var references []struct {
+			SwitchID uint
+			ID       uint
+			Name     string
+		}
+		if err := source.query.Scan(&references).Error; err != nil {
+			return nil, fmt.Errorf("check manual switch %s usage: %w", source.kind, err)
+		}
+		for _, reference := range references {
+			usage[reference.SwitchID] = append(usage[reference.SwitchID], networkModels.SwitchUsage{
+				Type: source.kind,
+				ID:   reference.ID,
+				Name: reference.Name,
+			})
+		}
+	}
+	return usage, nil
 }
 
 func isManualSwitchDuplicateError(err error) bool {

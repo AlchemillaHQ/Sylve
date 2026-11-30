@@ -33,6 +33,7 @@ import type { StaticRoute } from '$lib/types/network/route';
 import type { DynamicDNSEntry, DynamicDNSEntryInput } from '$lib/types/services/dynamic-dns';
 import type {
 	ManualSwitch,
+	SwitchUsage,
 	StandardSwitch,
 	SwitchList,
 	VLANPortPolicy
@@ -747,6 +748,7 @@ function createState(hostname: string): DemoNetworkState {
 			defaultAccessVlan: null,
 			vlanStateAvailable: true,
 			vlanStateError: '',
+			usedBy: [],
 			createdAt,
 			updatedAt
 		}
@@ -1903,6 +1905,45 @@ function buildWireGuardPeer(
 	};
 }
 
+function demoManualSwitchUsage(state: DemoNetworkState, id: number): SwitchUsage[] {
+	return [
+		...state.dhcpConfig.manualSwitches
+			.filter((item) => item.id === id)
+			.map((): SwitchUsage => ({ type: 'dhcp_config', id: 1, name: '' })),
+		...state.dhcpRanges
+			.filter((range) => range.manualSwitchId === id)
+			.map(
+				(range): SwitchUsage => ({
+					type: 'dhcp_range',
+					id: range.id,
+					name: `${range.startIp}-${range.endIp}`
+				})
+			)
+	];
+}
+
+function demoManualSwitchConflict(
+	state: DemoNetworkState,
+	id: number,
+	name: string,
+	bridge: string
+): string {
+	const others = state.switches.manual.filter((item) => item.id !== id);
+	if (
+		others.some((item) => item.name === name) ||
+		state.switches.standard.some((item) => item.name === name)
+	) {
+		return 'manual_switch_name_conflict';
+	}
+	if (
+		others.some((item) => item.bridge === bridge) ||
+		state.switches.standard.some((item) => item.bridgeName === bridge)
+	) {
+		return 'manual_switch_bridge_conflict';
+	}
+	return '';
+}
+
 function deleteByID<T extends { id: number }>(items: T[], id: number): boolean {
 	const index = items.findIndex((item) => item.id === id);
 	if (index < 0) return false;
@@ -2229,40 +2270,72 @@ export function handleDemoNetworkRequest<T = unknown>(
 	}
 
 	if (path === '/network/switch' && method === 'GET') {
-		return success(state.switches) as DemoNetworkResponse<T>;
+		return success({
+			...state.switches,
+			manual: state.switches.manual.map((item) => ({
+				...item,
+				usedBy: demoManualSwitchUsage(state, item.id)
+			}))
+		}) as DemoNetworkResponse<T>;
 	}
 	if (path === '/network/switch/manual' && method === 'POST') {
+		const name = stringValue(body, 'name').trim();
+		const bridge = stringValue(body, 'bridge').trim();
+		if (!bridge) {
+			return failure(
+				'invalid_manual_switch_bridge',
+				'invalid_manual_switch_bridge',
+				400
+			) as DemoNetworkResponse<T>;
+		}
+		const conflict = demoManualSwitchConflict(state, 0, name, bridge);
+		if (conflict) return failure(conflict, conflict, 409) as DemoNetworkResponse<T>;
 		const id = nextID(state.switches.manual);
 		state.switches.manual.push({
 			id,
-			name: stringValue(body, 'name', `manual-${id}`),
-			bridge: stringValue(body, 'bridge', 'bridge-lab'),
+			name,
+			bridge,
 			vlanFiltering: false,
 			defaultAccessVlan: null,
 			vlanStateAvailable: true,
 			vlanStateError: '',
+			usedBy: [],
 			createdAt: new Date().toISOString(),
 			updatedAt: new Date().toISOString()
 		});
 		return success(id, 'manual_switch_created', 201) as DemoNetworkResponse<T>;
 	}
 	match = path.match(/^\/network\/switch\/manual\/(\d+)$/);
-	if (match && method === 'DELETE') {
+	if (match && (method === 'PUT' || method === 'DELETE')) {
 		const id = Number(match[1]);
-		if (!deleteByID(state.switches.manual, id)) {
+		const item = state.switches.manual.find((entry) => entry.id === id);
+		if (!item) {
 			return failure(
 				'manual_switch_not_found',
 				'manual_switch_not_found'
 			) as DemoNetworkResponse<T>;
 		}
-		state.dhcpConfig.manualSwitches = state.dhcpConfig.manualSwitches.filter(
-			(item) => item.id !== id
-		);
-		for (const range of state.dhcpRanges) {
-			if (range.manualSwitchId !== id) continue;
-			range.manualSwitchId = null;
-			range.manualSwitch = null;
+		const bridge = stringValue(body, 'bridge').trim();
+		if (method === 'PUT' && !bridge) {
+			return failure(
+				'invalid_manual_switch_bridge',
+				'invalid_manual_switch_bridge',
+				400
+			) as DemoNetworkResponse<T>;
 		}
+		const usage = demoManualSwitchUsage(state, id);
+		if (usage.length) {
+			const code = `manual_switch_in_use_by_${usage[0].type}`;
+			return failure(code, code, 409) as DemoNetworkResponse<T>;
+		}
+		if (method === 'PUT') {
+			const conflict = demoManualSwitchConflict(state, id, item.name, bridge);
+			if (conflict) return failure(conflict, conflict, 409) as DemoNetworkResponse<T>;
+			item.bridge = bridge;
+			item.updatedAt = new Date().toISOString();
+			return mutationSuccess('manual_switch_updated') as DemoNetworkResponse<T>;
+		}
+		deleteByID(state.switches.manual, id);
 		return mutationSuccess('manual_switch_deleted') as DemoNetworkResponse<T>;
 	}
 	if (path === '/network/switch/standard' && method === 'POST') {
