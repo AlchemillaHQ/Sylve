@@ -8172,6 +8172,8 @@ definitions:
     properties:
       deadline:
         type: string
+      expiresInMs:
+        type: integer
       id:
         type: string
       interface:
@@ -11040,6 +11042,8 @@ definitions:
       rawActive:
         type: integer
       rawCurrent:
+        type: integer
+      speedMbps:
         type: integer
       status:
         type: string
@@ -25443,6 +25447,9 @@ paths:
       - Network
   /network/host-ip/pending/{id}/confirm:
     post:
+      description: Keep an applied Host IP operation. Expired operations are rolled
+        back and removed about a second after their deadline, after which confirming
+        returns 404.
       parameters:
       - description: Pending operation id
         in: path
@@ -25457,11 +25464,17 @@ paths:
           schema:
             $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
         "404":
-          description: Unknown pending operation
+          description: Unknown pending operation, or one that already expired and
+            was rolled back
           schema:
             $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
         "409":
-          description: Expired or conflicting operation
+          description: Expired, still applying or conflicting operation, or host_interface_l3_local_node_only
+            when forwarded from another node
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "500":
+          description: Internal Server Error
           schema:
             $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
       security:
@@ -25472,7 +25485,8 @@ paths:
   /network/host-ip/pending/{id}/revert:
     post:
       description: Restore an applied operation; discard a prepared operation without
-        changing ambiguous runtime state
+        changing ambiguous runtime state. If the interface is gone or a different
+        interface now has its name, the operation is discarded without touching it.
       parameters:
       - description: Pending operation id
         in: path
@@ -25488,6 +25502,15 @@ paths:
             $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
         "404":
           description: Unknown pending operation
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "409":
+          description: host_interface_l3_local_node_only when forwarded from another
+            node
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "500":
+          description: Internal Server Error
           schema:
             $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
       security:
@@ -25540,12 +25563,21 @@ paths:
           description: Removed, awaiting confirmation
           schema:
             $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_interfaces_services_network_HostInterfaceL3PendingEntry'
+        "400":
+          description: Invalid interface name or expectedRevision
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
         "404":
           description: No configuration for this interface
           schema:
             $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
         "409":
-          description: Revision, pending or identity conflict
+          description: Revision, pending or identity conflict, or host_interface_l3_local_node_only
+            when forwarded from another node
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "500":
+          description: Internal Server Error
           schema:
             $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
       security:
@@ -25556,8 +25588,9 @@ paths:
     put:
       consumes:
       - application/json
-      description: Stage a Host IP change; the response carries the pending id and
-        the 60-second confirmation deadline
+      description: Stage a Host IP change; the response carries the pending id, the
+        60-second confirmation deadline and expiresInMs, the time left as measured
+        by the server. Only the node itself accepts changes.
       parameters:
       - description: Interface name
         in: path
@@ -25582,7 +25615,8 @@ paths:
           schema:
             $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
         "409":
-          description: Revision, pending or interface conflict
+          description: Revision, pending or interface conflict, or host_interface_l3_local_node_only
+            when forwarded from another node
           schema:
             $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
         "500":
@@ -25611,8 +25645,21 @@ paths:
           description: Reapplied
           schema:
             $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "400":
+          description: Invalid stored configuration
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "404":
+          description: No configuration for this interface
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
         "409":
-          description: Conflict or pending operation
+          description: Conflict or pending operation, or host_interface_l3_local_node_only
+            when forwarded from another node
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "500":
+          description: Internal Server Error
           schema:
             $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
       security:
@@ -25646,6 +25693,9 @@ paths:
       - Network
   /network/interface/l3/pending:
     get:
+      description: List Host IP operations awaiting confirmation. expiresInMs is the
+        time left as measured by the server; prepared operations that could not finish
+        applying have no deadline and must be reverted.
       produces:
       - application/json
       responses:
@@ -25653,6 +25703,10 @@ paths:
           description: Pending operations awaiting confirmation
           schema:
             $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-array_github_com_alchemillahq_sylve_internal_interfaces_services_network_HostInterfaceL3PendingEntry'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
       security:
       - BearerAuth: []
       summary: List Pending Host Interface L3 Operations

@@ -326,6 +326,7 @@ function makeInterface(name: string, overrides: Partial<Iface> = {}): Iface {
 		media: {
 			type: 'Ethernet',
 			subtype: '1000baseT',
+			speedMbps: 1000,
 			options: ['full-duplex'],
 			mode: 'autoselect',
 			rawCurrent: 0,
@@ -355,6 +356,8 @@ function createInterfaces(hostname: string): Iface[] {
 					prefixLength: 64,
 					scopeId: 0,
 					autoConf: false,
+					tentative: false,
+					duplicated: false,
 					detached: false,
 					deprecated: false,
 					lifeTimes: { preferred: 0, valid: 0 }
@@ -370,6 +373,7 @@ function createInterfaces(hostname: string): Iface[] {
 			media: {
 				type: 'Ethernet',
 				subtype: '10Gbase-SR',
+				speedMbps: 10000,
 				options: ['full-duplex'],
 				mode: 'autoselect',
 				rawCurrent: 0,
@@ -429,6 +433,8 @@ function createInterfaces(hostname: string): Iface[] {
 					prefixLength: 64,
 					scopeId: 0,
 					autoConf: false,
+					tentative: false,
+					duplicated: false,
 					detached: false,
 					deprecated: false,
 					lifeTimes: { preferred: 0, valid: 0 }
@@ -449,6 +455,8 @@ function createInterfaces(hostname: string): Iface[] {
 					prefixLength: 64,
 					scopeId: 0,
 					autoConf: false,
+					tentative: false,
+					duplicated: false,
 					detached: false,
 					deprecated: false,
 					lifeTimes: { preferred: 0, valid: 0 }
@@ -520,6 +528,8 @@ function createInterfaces(hostname: string): Iface[] {
 					prefixLength: 128,
 					scopeId: 0,
 					autoConf: false,
+					tentative: false,
+					duplicated: false,
 					detached: false,
 					deprecated: false,
 					lifeTimes: { preferred: 0, valid: 0 }
@@ -1920,9 +1930,13 @@ function expireDemoHostInterfaceL3Pending(state: DemoNetworkState): void {
 			delete state.hostInterfaceL3PendingChanges[pending.id];
 			continue;
 		}
-		active.push(pending);
+		active.push({ ...pending, expiresInMs: Number.isNaN(deadline) ? 0 : deadline - now });
 	}
 	state.hostInterfaceL3Pending = active;
+}
+
+function hostInterfaceL3Failure(code: string, status: number): DemoNetworkResponse {
+	return failure(code, code, status);
 }
 
 export function handleDemoNetworkRequest<T = unknown>(
@@ -1999,15 +2013,36 @@ export function handleDemoNetworkRequest<T = unknown>(
 	let l3Match = path.match(/^\/network\/interface\/([^/]+)\/l3$/);
 	if (l3Match && (method === 'PUT' || method === 'DELETE')) {
 		const interfaceName = decodeURIComponent(l3Match[1]);
+		expireDemoHostInterfaceL3Pending(state);
+		const existing = state.hostInterfaceL3.find((row) => row.interface === interfaceName) ?? null;
+		const expectedRevision =
+			method === 'DELETE'
+				? Number(parsed.searchParams.get('expectedRevision') ?? 0)
+				: numberValue(body, 'expectedRevision');
+		if (method === 'DELETE' && !existing) {
+			return hostInterfaceL3Failure('host_interface_l3_not_found', 404) as DemoNetworkResponse<T>;
+		}
+		if (state.hostInterfaceL3Pending.some((item) => item.interface === interfaceName)) {
+			return hostInterfaceL3Failure(
+				'host_interface_l3_pending_conflict',
+				409
+			) as DemoNetworkResponse<T>;
+		}
+		if (expectedRevision !== (existing?.revision ?? 0)) {
+			return hostInterfaceL3Failure(
+				'host_interface_l3_revision_mismatch',
+				409
+			) as DemoNetworkResponse<T>;
+		}
 		const pending: HostInterfaceL3PendingEntry = {
 			id: `demo-pending-${l3Match[1]}-${Date.now()}`,
 			interface: interfaceName,
 			kind: method === 'DELETE' ? 'delete' : 'interface',
 			phase: 'applied',
-			deadline: new Date(Date.now() + 60_000).toISOString()
+			deadline: new Date(Date.now() + 60_000).toISOString(),
+			expiresInMs: 60_000
 		};
 		state.hostInterfaceL3Pending = [...state.hostInterfaceL3Pending, pending];
-		const existing = state.hostInterfaceL3.find((row) => row.interface === interfaceName) ?? null;
 		let candidate: HostInterfaceL3Entry | null = null;
 
 		if (method === 'PUT') {
@@ -2051,20 +2086,35 @@ export function handleDemoNetworkRequest<T = unknown>(
 			after: cloneHostInterfaceL3Entry(candidate)
 		};
 
-		return success(pending) as DemoNetworkResponse<T>;
+		return success(pending, 'host_interface_l3_pending', 202) as DemoNetworkResponse<T>;
 	}
 
 	l3Match = path.match(/^\/network\/interface\/([^/]+)\/l3\/reapply$/);
 	if (l3Match && method === 'POST') {
-		return success({}) as DemoNetworkResponse<T>;
+		const interfaceName = decodeURIComponent(l3Match[1]);
+		expireDemoHostInterfaceL3Pending(state);
+		if (!state.hostInterfaceL3.some((row) => row.interface === interfaceName)) {
+			return hostInterfaceL3Failure('host_interface_l3_not_found', 404) as DemoNetworkResponse<T>;
+		}
+		if (state.hostInterfaceL3Pending.some((item) => item.interface === interfaceName)) {
+			return hostInterfaceL3Failure(
+				'host_interface_l3_pending_conflict',
+				409
+			) as DemoNetworkResponse<T>;
+		}
+		return success(null) as DemoNetworkResponse<T>;
 	}
 
 	l3Match = path.match(/^\/network\/host-ip\/pending\/([^/]+)\/(confirm|revert)$/);
 	if (l3Match && method === 'POST') {
 		const pendingID = decodeURIComponent(l3Match[1]);
+		expireDemoHostInterfaceL3Pending(state);
 		const pending = state.hostInterfaceL3Pending.find((item) => item.id === pendingID);
+		if (!pending) {
+			return hostInterfaceL3Failure('host_interface_l3_not_found', 404) as DemoNetworkResponse<T>;
+		}
 		const change = state.hostInterfaceL3PendingChanges[pendingID];
-		if (pending && change && l3Match[2] === 'confirm') {
+		if (change && l3Match[2] === 'confirm') {
 			state.hostInterfaceL3 = state.hostInterfaceL3.filter(
 				(row) => row.interface !== pending.interface
 			);

@@ -27,6 +27,8 @@ export const IPv6Schema = z.object({
 	prefixLength: z.number(),
 	scopeId: z.number(),
 	autoConf: z.boolean(),
+	tentative: z.boolean().default(false),
+	duplicated: z.boolean().default(false),
 	detached: z.boolean(),
 	deprecated: z.boolean(),
 	lifeTimes: z.object({
@@ -38,6 +40,7 @@ export const IPv6Schema = z.object({
 export const MediaSchema = z.object({
 	type: z.string(),
 	subtype: z.string(),
+	speedMbps: z.number().default(0),
 	options: z.array(z.string()).nullable().default([]),
 	mode: z.string(),
 	rawCurrent: z.number(),

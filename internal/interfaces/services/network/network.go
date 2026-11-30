@@ -90,11 +90,12 @@ type HostInterfaceL3UpdateRequest struct {
 }
 
 type HostInterfaceL3PendingEntry struct {
-	ID        string    `json:"id"`
-	Interface string    `json:"interface"`
-	Kind      string    `json:"kind"`
-	Phase     string    `json:"phase"`
-	Deadline  time.Time `json:"deadline"`
+	ID          string    `json:"id"`
+	Interface   string    `json:"interface"`
+	Kind        string    `json:"kind"`
+	Phase       string    `json:"phase"`
+	Deadline    time.Time `json:"deadline"`
+	ExpiresInMs int64     `json:"expiresInMs"`
 }
 
 type StandardSwitchConfig struct {

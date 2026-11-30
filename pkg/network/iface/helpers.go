@@ -171,14 +171,6 @@ func parseMediaTypeBase(active int) string {
 	}
 }
 
-func parseMediaSubtype(active int) string {
-	subtypeMap := map[int]string{
-		3: "10baseT/UTP", 6: "100baseTX", 16: "1000baseT", 26: "10Gbase-T",
-		27: "40Gbase-CR4", 28: "40Gbase-SR4", 29: "40Gbase-LR4",
-	}
-	return subtypeMap[active&0x1f]
-}
-
 func parseMediaMode(current int) string {
 	switch current & 0x1f {
 	case 0:

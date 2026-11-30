@@ -53,7 +53,8 @@ export const HostInterfaceL3PendingEntrySchema = z.object({
 	interface: z.string(),
 	kind: z.string(),
 	phase: z.string(),
-	deadline: z.string()
+	deadline: z.string(),
+	expiresInMs: z.number().default(0)
 });
 export type HostInterfaceL3Entry = z.infer<typeof HostInterfaceL3EntrySchema>;
 export type HostInterfaceL3Target = z.infer<typeof HostInterfaceL3TargetSchema>;

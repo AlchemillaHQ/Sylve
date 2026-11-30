@@ -845,3 +845,100 @@ func TestRevertConfigOnlyHostInterfaceL3DeleteDoesNotTouchReplacement(t *testing
 		t.Fatalf("expected reverted delete to keep the Host IP row, got %d", rowCount)
 	}
 }
+
+func TestHostInterfaceL3PendingEntriesReportTimeLeft(t *testing.T) {
+	svc, _ := hostInterfaceL3TestDB(t)
+	stubHostInterfaceL3Interfaces(t, []*iface.Interface{})
+	newFakeHostInterface(t, "em0", "aa:bb:cc:dd:ee:ff", 1500)
+	now := stubHostInterfaceL3Clock(t, time.Now())
+
+	entry, err := svc.SaveHostInterfaceL3("em0", standardHostInterfaceRequest("10.0.0.5/24"))
+	if err != nil {
+		t.Fatalf("save: %v", err)
+	}
+	if entry.ExpiresInMs != HostInterfaceL3ConfirmationWindow.Milliseconds() {
+		t.Fatalf("expiresInMs = %d, want the full window", entry.ExpiresInMs)
+	}
+
+	*now = now.Add(20 * time.Second)
+	pending, err := svc.GetHostInterfaceL3Pending()
+	if err != nil || len(pending) != 1 {
+		t.Fatalf("pending = %+v, %v", pending, err)
+	}
+	if want := (HostInterfaceL3ConfirmationWindow - 20*time.Second).Milliseconds(); pending[0].ExpiresInMs != want {
+		t.Fatalf("expiresInMs = %d, want %d", pending[0].ExpiresInMs, want)
+	}
+
+	*now = now.Add(HostInterfaceL3ConfirmationWindow)
+	if pending, err = svc.GetHostInterfaceL3Pending(); err != nil || pending[0].ExpiresInMs != 0 {
+		t.Fatalf("expiresInMs after the deadline = %+v, %v", pending, err)
+	}
+}
+
+func TestHostInterfaceL3PendingIsDroppedWhenTheInterfaceDisappears(t *testing.T) {
+	for _, clear := range []struct {
+		name string
+		run  func(*Service, string, time.Time) error
+	}{
+		{"expiry", func(svc *Service, _ string, now time.Time) error {
+			return svc.ExpireHostInterfaceL3Pending(now.Add(HostInterfaceL3ConfirmationWindow + time.Second))
+		}},
+		{"startup", func(svc *Service, _ string, _ time.Time) error { return svc.RecoverHostInterfaceL3() }},
+		{"revert", func(svc *Service, id string, _ time.Time) error { return svc.RevertHostInterfaceL3(id) }},
+	} {
+		t.Run(clear.name, func(t *testing.T) {
+			svc, db := hostInterfaceL3TestDB(t)
+			stubHostInterfaceL3Interfaces(t, []*iface.Interface{})
+			state := newFakeHostInterface(t, "em0", "aa:bb:cc:dd:ee:ff", 1500)
+			now := stubHostInterfaceL3Clock(t, time.Now())
+
+			entry, err := svc.SaveHostInterfaceL3("em0", standardHostInterfaceRequest("10.0.0.5/24"))
+			if err != nil {
+				t.Fatalf("save: %v", err)
+			}
+			present := syncIfaceGet
+			syncIfaceGet = func(name string) (*iface.Interface, error) {
+				return nil, &interfaceMissingError{name: name}
+			}
+
+			if err := clear.run(svc, entry.ID, *now); err != nil {
+				t.Fatalf("clearing the pending change of a missing interface: %v", err)
+			}
+			var count int64
+			if err := db.Model(&networkModels.PendingApply{}).Count(&count).Error; err != nil || count != 0 {
+				t.Fatalf("pending records = %d, %v", count, err)
+			}
+
+			syncIfaceGet = present
+			state.object.IPv4 = nil
+			if _, err := svc.SaveHostInterfaceL3("em0", standardHostInterfaceRequest("10.0.0.6/24")); err != nil {
+				t.Fatalf("the interface stayed locked after it came back: %v", err)
+			}
+		})
+	}
+}
+
+func TestHostInterfaceL3RevertLeavesAReplacementInterfaceAlone(t *testing.T) {
+	svc, db := hostInterfaceL3TestDB(t)
+	stubHostInterfaceL3Interfaces(t, []*iface.Interface{})
+	state := newFakeHostInterface(t, "em0", "aa:bb:cc:dd:ee:ff", 1500)
+	stubHostInterfaceL3Clock(t, time.Now())
+
+	entry, err := svc.SaveHostInterfaceL3("em0", standardHostInterfaceRequest("10.0.0.5/24"))
+	if err != nil {
+		t.Fatalf("save: %v", err)
+	}
+	state.object.Ether = "aa:bb:cc:dd:ee:00"
+	addressesBeforeRevert := len(state.object.IPv4)
+
+	if err := svc.RevertHostInterfaceL3(entry.ID); err != nil {
+		t.Fatalf("revert: %v", err)
+	}
+	if len(state.object.IPv4) != addressesBeforeRevert {
+		t.Fatalf("the replacement interface was changed: %+v", state.object.IPv4)
+	}
+	var count int64
+	if err := db.Model(&networkModels.PendingApply{}).Count(&count).Error; err != nil || count != 0 {
+		t.Fatalf("pending records = %d, %v", count, err)
+	}
+}

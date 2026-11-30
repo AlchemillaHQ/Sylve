@@ -305,11 +305,12 @@ func (s *Service) SaveHostInterfaceL3(
 	}
 
 	return networkServiceInterfaces.HostInterfaceL3PendingEntry{
-		ID:        id,
-		Interface: name,
-		Kind:      networkModels.PendingApplyKindInterface,
-		Phase:     networkModels.PendingApplyPhaseApplied,
-		Deadline:  deadline,
+		ID:          id,
+		Interface:   name,
+		Kind:        networkModels.PendingApplyKindInterface,
+		Phase:       networkModels.PendingApplyPhaseApplied,
+		Deadline:    deadline,
+		ExpiresInMs: hostInterfaceL3ExpiresInMs(deadline),
 	}, nil
 }
 
@@ -452,11 +453,12 @@ func (s *Service) DeleteHostInterfaceL3(
 	}
 
 	return networkServiceInterfaces.HostInterfaceL3PendingEntry{
-		ID:        id,
-		Interface: name,
-		Kind:      networkModels.PendingApplyKindDelete,
-		Phase:     networkModels.PendingApplyPhaseApplied,
-		Deadline:  deadline,
+		ID:          id,
+		Interface:   name,
+		Kind:        networkModels.PendingApplyKindDelete,
+		Phase:       networkModels.PendingApplyPhaseApplied,
+		Deadline:    deadline,
+		ExpiresInMs: hostInterfaceL3ExpiresInMs(deadline),
 	}, nil
 }
 
@@ -528,13 +530,33 @@ func (s *Service) revertHostInterfaceL3PendingLocked(
 	if row != nil {
 		targetState = row.AppliedState
 	}
-	return revertHostInterfaceL3Runtime(
+	err = revertHostInterfaceL3Runtime(
 		name,
 		pending.IdentityMAC,
 		pending.RuntimeSnapshot,
 		targetState,
 		pending.CandidateAppliedState,
 	)
+	if hostInterfaceL3InterfaceGone(err) {
+		logger.L.Warn().Err(err).Str("interface", name).Str("operation", pending.ID).
+			Msg("host_interface_l3_pending_discarded")
+		return nil
+	}
+	return err
+}
+
+func hostInterfaceL3InterfaceGone(err error) bool {
+	switch HostInterfaceL3ErrorCode(err) {
+	case "host_interface_l3_missing_interface",
+		"host_interface_l3_identity_mismatch",
+		"host_interface_l3_vlan_identity_mismatch":
+		return true
+	}
+	return false
+}
+
+func hostInterfaceL3ExpiresInMs(deadline time.Time) int64 {
+	return max(0, deadline.Sub(hostInterfaceL3Now()).Milliseconds())
 }
 
 func (s *Service) verifyHostInterfaceL3PendingRuntime(
@@ -750,11 +772,12 @@ func (s *Service) GetHostInterfaceL3Pending() ([]networkServiceInterfaces.HostIn
 
 	for _, operation := range pending {
 		entries = append(entries, networkServiceInterfaces.HostInterfaceL3PendingEntry{
-			ID:        operation.ID,
-			Interface: operation.Interface,
-			Kind:      operation.Kind,
-			Phase:     operation.Phase,
-			Deadline:  operation.Deadline,
+			ID:          operation.ID,
+			Interface:   operation.Interface,
+			Kind:        operation.Kind,
+			Phase:       operation.Phase,
+			Deadline:    operation.Deadline,
+			ExpiresInMs: hostInterfaceL3ExpiresInMs(operation.Deadline),
 		})
 	}
 

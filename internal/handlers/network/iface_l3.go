@@ -114,7 +114,7 @@ func ListHostInterfaceL3(networkService *network.Service) gin.HandlerFunc {
 }
 
 // @Summary Save Host Interface L3 Configuration
-// @Description Stage a Host IP change; the response carries the pending id and the 60-second confirmation deadline
+// @Description Stage a Host IP change; the response carries the pending id, the 60-second confirmation deadline and expiresInMs, the time left as measured by the server. Only the node itself accepts changes.
 // @Tags Network
 // @Accept json
 // @Produce json
@@ -123,7 +123,7 @@ func ListHostInterfaceL3(networkService *network.Service) gin.HandlerFunc {
 // @Param request body networkHandlers.HostInterfaceL3SaveRequest true "Desired Host IP state"
 // @Success 202 {object} internal.APIResponse[networkServiceInterfaces.HostInterfaceL3PendingEntry] "Applied, awaiting confirmation"
 // @Failure 400 {object} internal.APIResponse[any] "Invalid request"
-// @Failure 409 {object} internal.APIResponse[any] "Revision, pending or interface conflict"
+// @Failure 409 {object} internal.APIResponse[any] "Revision, pending or interface conflict, or host_interface_l3_local_node_only when forwarded from another node"
 // @Failure 500 {object} internal.APIResponse[any] "Internal Server Error"
 // @Router /network/interface/{name}/l3 [put]
 func SaveHostInterfaceL3(networkService *network.Service) gin.HandlerFunc {
@@ -177,8 +177,10 @@ func SaveHostInterfaceL3(networkService *network.Service) gin.HandlerFunc {
 // @Param name path string true "Interface name"
 // @Param expectedRevision query integer true "Revision returned by the list endpoint"
 // @Success 202 {object} internal.APIResponse[networkServiceInterfaces.HostInterfaceL3PendingEntry] "Removed, awaiting confirmation"
+// @Failure 400 {object} internal.APIResponse[any] "Invalid interface name or expectedRevision"
 // @Failure 404 {object} internal.APIResponse[any] "No configuration for this interface"
-// @Failure 409 {object} internal.APIResponse[any] "Revision, pending or identity conflict"
+// @Failure 409 {object} internal.APIResponse[any] "Revision, pending or identity conflict, or host_interface_l3_local_node_only when forwarded from another node"
+// @Failure 500 {object} internal.APIResponse[any] "Internal Server Error"
 // @Router /network/interface/{name}/l3 [delete]
 func DeleteHostInterfaceL3(networkService *network.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
@@ -219,7 +221,10 @@ func DeleteHostInterfaceL3(networkService *network.Service) gin.HandlerFunc {
 // @Security BearerAuth
 // @Param name path string true "Interface name"
 // @Success 200 {object} internal.APIResponse[any] "Reapplied"
-// @Failure 409 {object} internal.APIResponse[any] "Conflict or pending operation"
+// @Failure 400 {object} internal.APIResponse[any] "Invalid stored configuration"
+// @Failure 404 {object} internal.APIResponse[any] "No configuration for this interface"
+// @Failure 409 {object} internal.APIResponse[any] "Conflict or pending operation, or host_interface_l3_local_node_only when forwarded from another node"
+// @Failure 500 {object} internal.APIResponse[any] "Internal Server Error"
 // @Router /network/interface/{name}/l3/reapply [post]
 func ReapplyHostInterfaceL3(networkService *network.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
@@ -238,10 +243,12 @@ func ReapplyHostInterfaceL3(networkService *network.Service) gin.HandlerFunc {
 }
 
 // @Summary List Pending Host Interface L3 Operations
+// @Description List Host IP operations awaiting confirmation. expiresInMs is the time left as measured by the server; prepared operations that could not finish applying have no deadline and must be reverted.
 // @Tags Network
 // @Produce json
 // @Security BearerAuth
 // @Success 200 {object} internal.APIResponse[[]networkServiceInterfaces.HostInterfaceL3PendingEntry] "Pending operations awaiting confirmation"
+// @Failure 500 {object} internal.APIResponse[any] "Internal Server Error"
 // @Router /network/interface/l3/pending [get]
 func GetHostInterfaceL3Pending(networkService *network.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
@@ -265,13 +272,15 @@ func GetHostInterfaceL3Pending(networkService *network.Service) gin.HandlerFunc 
 }
 
 // @Summary Confirm A Pending Host Interface L3 Operation
+// @Description Keep an applied Host IP operation. Expired operations are rolled back and removed about a second after their deadline, after which confirming returns 404.
 // @Tags Network
 // @Produce json
 // @Security BearerAuth
 // @Param id path string true "Pending operation id"
 // @Success 200 {object} internal.APIResponse[any] "Confirmed"
-// @Failure 404 {object} internal.APIResponse[any] "Unknown pending operation"
-// @Failure 409 {object} internal.APIResponse[any] "Expired or conflicting operation"
+// @Failure 404 {object} internal.APIResponse[any] "Unknown pending operation, or one that already expired and was rolled back"
+// @Failure 409 {object} internal.APIResponse[any] "Expired, still applying or conflicting operation, or host_interface_l3_local_node_only when forwarded from another node"
+// @Failure 500 {object} internal.APIResponse[any] "Internal Server Error"
 // @Router /network/host-ip/pending/{id}/confirm [post]
 func ConfirmHostInterfaceL3(networkService *network.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
@@ -290,13 +299,15 @@ func ConfirmHostInterfaceL3(networkService *network.Service) gin.HandlerFunc {
 }
 
 // @Summary Revert A Pending Host Interface L3 Operation
-// @Description Restore an applied operation; discard a prepared operation without changing ambiguous runtime state
+// @Description Restore an applied operation; discard a prepared operation without changing ambiguous runtime state. If the interface is gone or a different interface now has its name, the operation is discarded without touching it.
 // @Tags Network
 // @Produce json
 // @Security BearerAuth
 // @Param id path string true "Pending operation id"
 // @Success 200 {object} internal.APIResponse[any] "Reverted"
 // @Failure 404 {object} internal.APIResponse[any] "Unknown pending operation"
+// @Failure 409 {object} internal.APIResponse[any] "host_interface_l3_local_node_only when forwarded from another node"
+// @Failure 500 {object} internal.APIResponse[any] "Internal Server Error"
 // @Router /network/host-ip/pending/{id}/revert [post]
 func RevertHostInterfaceL3(networkService *network.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {

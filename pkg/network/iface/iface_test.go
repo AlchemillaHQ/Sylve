@@ -165,6 +165,16 @@ func TestGetReturnsErrorForMissingInterfaceOnFreeBSD(t *testing.T) {
 	}
 }
 
+func TestGetRejectsEmptyName(t *testing.T) {
+	iface, err := Get("")
+	if err == nil || !strings.Contains(err.Error(), "not found") {
+		t.Fatalf("expected a not found error, got %v", err)
+	}
+	if iface != nil {
+		t.Fatalf("expected nil interface for an empty name, got %+v", iface)
+	}
+}
+
 func TestIntegrationGetVLANPreservesEther(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping native VLAN test in short mode")

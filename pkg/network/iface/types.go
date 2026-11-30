@@ -44,6 +44,7 @@ type Capabilities struct {
 type Media struct {
 	Type       string   `json:"type"`
 	Subtype    string   `json:"subtype"`
+	SpeedMbps  uint64   `json:"speedMbps"`
 	Options    []string `json:"options"`
 	Mode       string   `json:"mode"`
 	RawCurrent int      `json:"rawCurrent"`

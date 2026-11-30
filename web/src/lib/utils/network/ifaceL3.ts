@@ -22,6 +22,7 @@ const CONFLICT_LABELS: Record<string, string> = {
 	host_interface_l3_prefix_owner_changed: 'IPv4 prefix ownership changed; save before reapplying',
 	host_interface_l3_vlan_identity_mismatch: 'VLAN parent or tag differs from the adopted interface',
 	host_interface_l3_pending_conflict: 'A Host IP change is awaiting confirmation',
+	host_interface_l3_used_by_jail: 'Interface is used by a jail',
 	host_interface_l3_ineligible_no_mac: 'Interface has no MAC address',
 	host_interface_l3_ineligible_no_driver: 'Interface has no physical hardware metadata'
 };
