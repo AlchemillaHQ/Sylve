@@ -591,10 +591,12 @@ under sponsorship from the FreeBSD Foundation.
 					aria-invalid={problem('mac') ? true : undefined}
 				>
 					{#if draft.macPort}
-						<span class="font-mono">{draft.macPort}</span>
-						<span class="text-muted-foreground font-mono text-xs"
-							>{limits.portMAC(draft.macPort)}</span
-						>
+						<span class="flex min-w-0 items-baseline gap-2">
+							<span class="font-mono">{draft.macPort}</span>
+							<span class="text-muted-foreground truncate font-mono text-xs"
+								>{limits.portMAC(draft.macPort)}</span
+							>
+						</span>
 					{:else}
 						<span class="text-muted-foreground">
 							{draft.ports.length ? 'Choose a Port' : 'Add Ports First'}
@@ -631,10 +633,12 @@ under sponsorship from the FreeBSD Foundation.
 				>
 					{#if draft.macObject !== null}
 						{@const object = known.get(draft.macObject)}
-						<span>{object?.name ?? `Object ${draft.macObject}`}</span>
-						<span class="text-muted-foreground font-mono text-xs"
-							>{object?.entries?.[0]?.value}</span
-						>
+						<span class="flex min-w-0 items-baseline gap-2">
+							<span class="truncate">{object?.name ?? `Object ${draft.macObject}`}</span>
+							<span class="text-muted-foreground shrink-0 font-mono text-xs"
+								>{object?.entries?.[0]?.value}</span
+							>
+						</span>
 					{:else}
 						<span class="text-muted-foreground">
 							{macChoices.length ? 'Choose a MAC Object' : 'No MAC Objects Yet'}
@@ -917,9 +921,13 @@ under sponsorship from the FreeBSD Foundation.
 						class="icon-[clarity--objects-solid] text-muted-foreground size-4 shrink-0"
 						aria-hidden="true"
 					></span>
-					<span class="shrink-0 font-medium">{object?.name ?? `Object ${gateway.objectId}`}</span>
-					<span class="text-muted-foreground truncate font-mono text-xs">
-						{object?.entries?.[0]?.value}
+					<span class="flex min-w-0 items-baseline gap-2">
+						<span class="max-w-full shrink-0 truncate font-medium"
+							>{object?.name ?? `Object ${gateway.objectId}`}</span
+						>
+						<span class="text-muted-foreground truncate font-mono text-xs">
+							{object?.entries?.[0]?.value}
+						</span>
 					</span>
 				</div>
 				{#if !locked}

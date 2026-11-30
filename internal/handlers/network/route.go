@@ -86,13 +86,34 @@ func writeStaticRouteError(c *gin.Context, message string, err error) {
 	})
 }
 
-// @Summary List static routes
-// @Description List all configured static routes
+// @Summary Count route FIBs
+// @Description Number of routing tables (FIBs) on the node; a route's fib must be below it
 // @Tags Network
 // @Produce json
 // @Security BearerAuth
+// @Success 200 {object} internal.APIResponse[int] "Success"
 // @Failure 401 {object} internal.APIResponse[any] "Unauthorized"
+// @Failure 403 {object} internal.APIResponse[any] "Forbidden"
+// @Router /network/route/fibs [get]
+func StaticRouteFIBs(svc *network.Service) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		c.JSON(http.StatusOK, internal.APIResponse[int]{
+			Status:  "success",
+			Message: "static_route_fibs",
+			Error:   "",
+			Data:    svc.StaticRouteFIBCount(),
+		})
+	}
+}
+
+// @Summary List static routes
+// @Description List all configured static routes. Enabled routes carry status: active when the kernel routing table has the route, different when it routes the destination another way, missing when it has no route to it; status is omitted for disabled routes and when the table can't be read.
+// @Tags Network
+// @Produce json
+// @Security BearerAuth
 // @Success 200 {object} internal.APIResponse[[]networkModels.StaticRoute] "Success"
+// @Failure 401 {object} internal.APIResponse[any] "Unauthorized"
+// @Failure 403 {object} internal.APIResponse[any] "Forbidden"
 // @Failure 500 {object} internal.APIResponse[any] "Internal Server Error"
 // @Router /network/route [get]
 func ListStaticRoutes(svc *network.Service) gin.HandlerFunc {

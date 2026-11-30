@@ -120,6 +120,33 @@ func TestStaticRouteHandlersMapStableClientErrors(t *testing.T) {
 		}
 	})
 
+	t.Run("invalid route reports its reason", func(t *testing.T) {
+		for _, test := range []struct {
+			patch map[string]any
+			code  string
+		}{
+			{map[string]any{"family": "inet6"}, "destination_family_mismatch"},
+			{map[string]any{"nextHopMode": "gateway", "interface": "", "gateway": "192.0.2.1", "gatewayRaw": "192.0.2.1", "gatewayZone": "em0"}, "gateway_zone_requires_inet6"},
+			{map[string]any{"name": "   "}, "route_name_required"},
+			{map[string]any{"fib": 4096}, "invalid_route_fib"},
+		} {
+			router, _ := setupStaticRouteHandlerRouter(t, networkService.MaxRequestBodyBytes)
+			var body map[string]any
+			if err := json.Unmarshal(validDisabledStaticRouteBody("reason"), &body); err != nil {
+				t.Fatal(err)
+			}
+			for key, value := range test.patch {
+				body[key] = value
+			}
+			payload, _ := json.Marshal(body)
+			rr := performNetworkJSONRequest(t, router, http.MethodPost, "/network/route", payload)
+			response := testutil.DecodeJSONResponse[staticRouteHandlerResponse](t, rr)
+			if rr.Code != http.StatusBadRequest || response.Error != test.code {
+				t.Fatalf("patch=%v status=%d response=%+v, want 400 %s", test.patch, rr.Code, response, test.code)
+			}
+		}
+	})
+
 	t.Run("invalid NAT rule ID", func(t *testing.T) {
 		router, _ := setupStaticRouteHandlerRouter(t, networkService.MaxRequestBodyBytes)
 		rr := performNetworkJSONRequest(t, router, http.MethodGet, "/network/firewall/nat/0/route-suggestions", nil)

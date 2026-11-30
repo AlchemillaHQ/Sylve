@@ -218,7 +218,12 @@ export function getNodeNavigation(
 						}
 					]
 				},
-				preview('network-routes', 'Routes', 'icon-[mdi--routes]'),
+				{
+					id: 'network-routes',
+					label: 'Routes',
+					icon: 'icon-[mdi--routes]',
+					href: `/${node}/network/routes`
+				},
 				{
 					id: 'network-dhcp',
 					label: 'DHCP & DNS',

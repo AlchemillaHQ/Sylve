@@ -570,6 +570,7 @@ func RegisterRoutes(r *gin.Engine,
 		routes := network.Group("/route")
 		{
 			routes.GET("", networkHandlers.ListStaticRoutes(networkService))
+			routes.GET("/fibs", networkHandlers.StaticRouteFIBs(networkService))
 			routes.POST("", networkHandlers.CreateStaticRoute(networkService))
 			routes.PUT("/:id", networkHandlers.EditStaticRoute(networkService))
 			routes.DELETE("/:id", networkHandlers.DeleteStaticRoute(networkService))

@@ -66,10 +66,13 @@ under sponsorship from the FreeBSD Foundation.
 								class="icon-[clarity--objects-solid] text-muted-foreground size-4 shrink-0"
 								aria-hidden="true"
 							></span>
-							<span class="shrink-0 font-medium">{object?.name ?? `Object ${source.objectId}`}</span
-							>
-							<span class="text-muted-foreground min-w-0 truncate font-mono text-xs">
-								{(object?.entries ?? []).map((entry) => entry.value).join(', ')}
+							<span class="flex min-w-0 items-baseline gap-2">
+								<span class="max-w-full shrink-0 truncate font-medium"
+									>{object?.name ?? `Object ${source.objectId}`}</span
+								>
+								<span class="text-muted-foreground min-w-0 truncate font-mono text-xs">
+									{(object?.entries ?? []).map((entry) => entry.value).join(', ')}
+								</span>
 							</span>
 						</div>
 					{:else}

@@ -26,6 +26,7 @@ export const StaticRouteSchema = z.object({
 	gatewayObjId: z.number().int().positive().nullable().optional().default(null),
 	gatewayZone: nullableString,
 	interface: nullableString,
+	status: z.enum(['active', 'different', 'missing']).optional().catch(undefined),
 	createdAt: z.string(),
 	updatedAt: z.string()
 });
@@ -56,4 +57,7 @@ export type StaticRouteRow = StaticRoute &
 
 export type StaticRoute = z.infer<typeof StaticRouteSchema>;
 export type StaticRouteSuggestion = z.infer<typeof StaticRouteSuggestionSchema>;
-export type StaticRouteUpsertRequest = Omit<StaticRoute, 'id' | 'createdAt' | 'updatedAt'>;
+export type StaticRouteUpsertRequest = Omit<
+	StaticRoute,
+	'id' | 'status' | 'createdAt' | 'updatedAt'
+>;
