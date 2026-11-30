@@ -27,6 +27,7 @@ type StaticRoute struct {
 	GatewayObjID     *uint     `json:"gatewayObjId"`
 	GatewayZone      string    `json:"gatewayZone"` // IPv6 link-local scope interface (zone id)
 	Interface        string    `json:"interface"`
+	Status           string    `json:"status,omitempty" gorm:"-"`
 	CreatedAt        time.Time `json:"createdAt"`
 	UpdatedAt        time.Time `json:"updatedAt"`
 }

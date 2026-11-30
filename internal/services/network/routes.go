@@ -518,6 +518,7 @@ func (s *Service) GetStaticRoutes() ([]networkModels.StaticRoute, error) {
 	if err := s.DB.Order("id asc").Find(&routes).Error; err != nil {
 		return nil, err
 	}
+	populateStaticRouteStatus(routes)
 	return routes, nil
 }
 

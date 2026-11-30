@@ -1634,8 +1634,13 @@ function buildLease(
 function buildRoute(
 	id: number,
 	body: Record<string, unknown>,
+	objects: NetworkObject[],
 	existing?: StaticRoute
 ): StaticRoute {
+	const objectValue = (objectId: number) =>
+		objects.find((object) => object.id === objectId)?.entries?.[0]?.value ?? '';
+	const destinationObjId = nullableNumber(body, 'destinationObjId');
+	const gatewayObjId = nullableNumber(body, 'gatewayObjId');
 	return {
 		id,
 		name: stringValue(body, 'name', existing?.name ?? `route-${id}`),
@@ -1646,17 +1651,23 @@ function buildRoute(
 			stringValue(body, 'destinationType', existing?.destinationType ?? 'network') === 'host'
 				? 'host'
 				: 'network',
-		destination: stringValue(body, 'destination', existing?.destination ?? ''),
+		destination:
+			destinationObjId === null
+				? stringValue(body, 'destination', existing?.destination ?? '')
+				: objectValue(destinationObjId),
 		destinationRaw: stringValue(body, 'destinationRaw', existing?.destinationRaw ?? ''),
-		destinationObjId: nullableNumber(body, 'destinationObjId'),
+		destinationObjId,
 		family: stringValue(body, 'family', existing?.family ?? 'inet') === 'inet6' ? 'inet6' : 'inet',
 		nextHopMode:
 			stringValue(body, 'nextHopMode', existing?.nextHopMode ?? 'gateway') === 'interface'
 				? 'interface'
 				: 'gateway',
-		gateway: stringValue(body, 'gateway', existing?.gateway ?? ''),
+		gateway:
+			gatewayObjId === null
+				? stringValue(body, 'gateway', existing?.gateway ?? '')
+				: objectValue(gatewayObjId),
 		gatewayRaw: stringValue(body, 'gatewayRaw', existing?.gatewayRaw ?? ''),
-		gatewayObjId: nullableNumber(body, 'gatewayObjId'),
+		gatewayObjId,
 		gatewayZone: stringValue(body, 'gatewayZone', existing?.gatewayZone ?? ''),
 		interface: stringValue(body, 'interface', existing?.interface ?? ''),
 		createdAt: existing?.createdAt ?? new Date().toISOString(),
@@ -1907,6 +1918,20 @@ function buildWireGuardPeer(
 		createdAt: existing?.createdAt ?? now,
 		updatedAt: now
 	};
+}
+
+function demoRouteConflict(state: DemoNetworkState, route: StaticRoute): boolean {
+	return (
+		route.enabled &&
+		state.routes.some(
+			(other) =>
+				other.id !== route.id &&
+				other.enabled &&
+				other.family === route.family &&
+				other.fib === route.fib &&
+				other.destination === route.destination
+		)
+	);
 }
 
 function demoStandardSwitchUsage(state: DemoNetworkState, id: number): SwitchUsage[] {
@@ -2449,11 +2474,27 @@ export function handleDemoNetworkRequest<T = unknown>(
 	}
 
 	if (path === '/network/route' && method === 'GET') {
-		return success(state.routes) as DemoNetworkResponse<T>;
+		return success(
+			state.routes.map((route) => ({
+				...route,
+				status: route.enabled ? ('active' as const) : undefined
+			}))
+		) as DemoNetworkResponse<T>;
+	}
+	if (path === '/network/route/fibs' && method === 'GET') {
+		return success(8) as DemoNetworkResponse<T>;
 	}
 	if (path === '/network/route' && method === 'POST') {
 		const id = nextID(state.routes);
-		state.routes.push(buildRoute(id, body));
+		const route = buildRoute(id, body, state.objects);
+		if (demoRouteConflict(state, route)) {
+			return failure(
+				'failed_to_create_static_route',
+				'static_route_conflict',
+				409
+			) as DemoNetworkResponse<T>;
+		}
+		state.routes.push(route);
 		return success(id, 'static_route_created', 201) as DemoNetworkResponse<T>;
 	}
 	match = path.match(/^\/network\/route\/(\d+)$/);
@@ -2462,7 +2503,15 @@ export function handleDemoNetworkRequest<T = unknown>(
 		const index = state.routes.findIndex((item) => item.id === id);
 		if (index < 0)
 			return failure('static_route_not_found', 'static_route_not_found') as DemoNetworkResponse<T>;
-		state.routes[index] = buildRoute(state.routes[index].id, body, state.routes[index]);
+		const route = buildRoute(state.routes[index].id, body, state.objects, state.routes[index]);
+		if (demoRouteConflict(state, route)) {
+			return failure(
+				'failed_to_edit_static_route',
+				'static_route_conflict',
+				409
+			) as DemoNetworkResponse<T>;
+		}
+		state.routes[index] = route;
 		return mutationSuccess('static_route_updated') as DemoNetworkResponse<T>;
 	}
 	if (match && method === 'DELETE') {

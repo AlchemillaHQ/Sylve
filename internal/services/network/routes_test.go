@@ -824,3 +824,22 @@ func TestResolveStaticRouteRefsRejectsFilteredStandardSwitchInterfaces(t *testin
 		})
 	}
 }
+
+func TestStaticRouteErrorCodeComesFromTheCause(t *testing.T) {
+	for _, test := range []struct {
+		err  error
+		code string
+	}{
+		{invalidStaticRoutef("invalid_route_fib: fib=%d valid_range=0..%d", 9, 7), "invalid_route_fib"},
+		{invalidStaticRoute(invalidStaticRoutef("gateway_zone_requires_inet6")), "gateway_zone_requires_inet6"},
+		{invalidStaticRoute(errors.New("route add failed: bad gateway")), "invalid_static_route"},
+		{invalidStaticRoute(nil), "invalid_static_route"},
+	} {
+		if !errors.Is(test.err, ErrInvalidStaticRoute) {
+			t.Errorf("%v is not ErrInvalidStaticRoute", test.err)
+		}
+		if code := StaticRouteErrorCode(test.err); code != test.code {
+			t.Errorf("%v code = %q, want %q", test.err, code, test.code)
+		}
+	}
+}

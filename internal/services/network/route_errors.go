@@ -8,7 +8,11 @@
 
 package network
 
-import "errors"
+import (
+	"errors"
+	"regexp"
+	"strings"
+)
 
 const (
 	MaxStaticRouteNameBytes        = 128
@@ -24,11 +28,33 @@ var (
 	ErrStaticRouteSuggestionUnavailable = errors.New("static route suggestion unavailable")
 )
 
+var staticRouteCodePattern = regexp.MustCompile(`^[a-z0-9_]+$`)
+
+type invalidStaticRouteError struct {
+	code  string
+	cause error
+}
+
+func (e *invalidStaticRouteError) Error() string {
+	return ErrInvalidStaticRoute.Error() + ": " + e.cause.Error()
+}
+
+func (e *invalidStaticRouteError) Unwrap() []error {
+	return []error{ErrInvalidStaticRoute, e.cause}
+}
+
 func invalidStaticRoute(cause error) error {
-	if cause == nil || errors.Is(cause, ErrInvalidStaticRoute) {
+	if cause == nil {
 		return ErrInvalidStaticRoute
 	}
-	return errors.Join(ErrInvalidStaticRoute, cause)
+	if errors.Is(cause, ErrInvalidStaticRoute) {
+		return cause
+	}
+	code, _, _ := strings.Cut(cause.Error(), ":")
+	if !staticRouteCodePattern.MatchString(code) {
+		code = ""
+	}
+	return &invalidStaticRouteError{code: code, cause: cause}
 }
 
 func staticRouteNotFound(cause error) error {
@@ -56,6 +82,10 @@ func staticRouteSuggestionUnavailable(cause error) error {
 func StaticRouteErrorCode(err error) string {
 	switch {
 	case errors.Is(err, ErrInvalidStaticRoute):
+		var invalid *invalidStaticRouteError
+		if errors.As(err, &invalid) && invalid.code != "" {
+			return invalid.code
+		}
 		return "invalid_static_route"
 	case errors.Is(err, ErrStaticRouteNotFound):
 		return "static_route_not_found"

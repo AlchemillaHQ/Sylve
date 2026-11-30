@@ -34,6 +34,7 @@
 		formatFirewallDestination,
 		formatFirewallSource
 	} from '$lib/utils/network/firewall-format.svelte';
+	import { escapeHTML } from '$lib/utils/string';
 	import { renderWithIcon } from '$lib/utils/table';
 	import { onMount } from 'svelte';
 	import type { CellComponent, RowComponent } from 'tabulator-tables';
@@ -398,7 +399,7 @@
 			field: 'name',
 			title: 'Name',
 			formatter: (cell: CellComponent) => {
-				const name = String(cell.getValue() ?? '');
+				const name = escapeHTML(String(cell.getValue() ?? ''));
 				const d = cell.getRow().getData();
 				if (d.visible === false) {
 					return `<span class="inline-flex items-center gap-1.5">${name} <span class="inline-flex items-center text-xs font-mono px-1 rounded border text-zinc-400 border-zinc-400/50 leading-tight">MANAGED</span></span>`;
@@ -413,7 +414,11 @@
 				if (cell.getRow().getData().kind === 'advanced') return '—';
 				const v = cell.getValue();
 				if (!v || v === 'any') return renderWithIcon('mdi:earth', 'Any', 'text-sky-400');
-				return renderWithIcon('mdi:arrow-down-circle-outline', v, 'text-blue-400');
+				return renderWithIcon(
+					'mdi:arrow-down-circle-outline',
+					escapeHTML(String(v)),
+					'text-blue-400'
+				);
 			}
 		},
 		{
@@ -423,7 +428,11 @@
 				if (cell.getRow().getData().kind === 'advanced') return '—';
 				const v = cell.getValue();
 				if (!v || v === 'any') return renderWithIcon('mdi:earth', 'Any', 'text-sky-400');
-				return renderWithIcon('mdi:arrow-up-circle-outline', v, 'text-orange-400');
+				return renderWithIcon(
+					'mdi:arrow-up-circle-outline',
+					escapeHTML(String(v)),
+					'text-orange-400'
+				);
 			}
 		},
 		{
