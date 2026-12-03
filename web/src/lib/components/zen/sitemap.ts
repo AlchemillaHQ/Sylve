@@ -189,12 +189,6 @@ export function getNodeNavigation(
 			need: host,
 			children: [
 				{
-					id: 'network-objects',
-					label: 'Objects',
-					icon: 'icon-[clarity--objects-solid]',
-					href: `/${node}/network/objects`
-				},
-				{
 					id: 'network-interfaces',
 					label: 'Interfaces',
 					icon: 'icon-[carbon--network-interface]',
@@ -224,6 +218,21 @@ export function getNodeNavigation(
 					label: 'Routes',
 					icon: 'icon-[mdi--routes]',
 					href: `/${node}/network/routes`
+				},
+				{
+					id: 'network-firewall',
+					label: 'Firewall',
+					icon: 'icon-[mdi--firewall]',
+					children: [
+						preview(
+							'network-firewall-traffic',
+							'Traffic Rules',
+							'icon-[mdi--transit-connection-horizontal]'
+						),
+						preview('network-firewall-nat', 'NAT Rules', 'icon-[mdi--swap-horizontal-bold]'),
+						preview('network-firewall-advanced', 'Advanced', 'icon-[mdi--cog-outline]'),
+						preview('network-firewall-logs', 'Logs', 'icon-[mdi--text-box-search-outline]')
+					]
 				},
 				...(dhcp
 					? [
@@ -255,22 +264,6 @@ export function getNodeNavigation(
 						]
 					: []),
 				{
-					id: 'network-firewall',
-					label: 'Firewall',
-					icon: 'icon-[mdi--firewall]',
-					children: [
-						preview('network-firewall-logs', 'Logs', 'icon-[mdi--text-box-search-outline]'),
-						preview(
-							'network-firewall-traffic',
-							'Traffic Rules',
-							'icon-[mdi--transit-connection-horizontal]'
-						),
-						preview('network-firewall-nat', 'NAT Rules', 'icon-[mdi--swap-horizontal-bold]'),
-						preview('network-firewall-advanced', 'Advanced', 'icon-[mdi--cog-outline]')
-					]
-				},
-				preview('network-mdns', 'mDNS', 'icon-[mdi--broadcast]'),
-				{
 					id: 'network-vpn',
 					label: 'VPN',
 					icon: 'icon-[mdi--vpn]',
@@ -288,7 +281,13 @@ export function getNodeNavigation(
 						}
 					]
 				},
-				preview('network-dynamic-dns', 'Dynamic DNS', 'icon-[mdi--dns]'),
+				preview('network-mdns', 'mDNS', 'icon-[mdi--broadcast]'),
+				{
+					id: 'network-objects',
+					label: 'Objects',
+					icon: 'icon-[clarity--objects-solid]',
+					href: `/${node}/network/objects`
+				},
 				preview('network-settings', 'Global Configuration', 'icon-[mdi--cog-outline]')
 			]
 		},
@@ -303,6 +302,16 @@ export function getNodeNavigation(
 				preview('containers-images', 'Images', 'icon-[mdi--layers-triple-outline]', host),
 				preview('containers-networks', 'Networks', 'icon-[mdi--lan]', host),
 				preview('containers-registries', 'Registries', 'icon-[mdi--key-chain-variant]', host)
+			]
+		},
+		{
+			id: 'services',
+			label: 'Services',
+			icon: 'icon-[material-symbols--design-services-outline-rounded]',
+			need: host,
+			children: [
+				preview('services-certificates', 'Certificates', 'icon-[mdi--certificate-outline]'),
+				preview('services-dynamic-dns', 'Dynamic DNS', 'icon-[mdi--dns]')
 			]
 		},
 		{
@@ -338,8 +347,7 @@ export function getNodeNavigation(
 							]
 						}
 					]
-				},
-				preview('host-certificates', 'Certificates', 'icon-[mdi--certificate-outline]', host)
+				}
 			]
 		},
 		{
