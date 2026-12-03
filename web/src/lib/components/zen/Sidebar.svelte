@@ -15,6 +15,7 @@ under sponsorship from the FreeBSD Foundation.
 	import SylveIcon from '$lib/components/custom/SylveIcon.svelte';
 	import { ScrollArea } from '$lib/components/ui/scroll-area/index.js';
 	import * as Sidebar from '$lib/components/ui/sidebar/index.js';
+	import * as Tooltip from '$lib/components/ui/tooltip/index.js';
 	import { setInterface } from '$lib/stores/interface.svelte';
 	import { isSuperuser, nodePath, visibleItems } from '$lib/stores/permissions.svelte';
 	import { getEnabledServicesForHostname, resolveNodeHostname } from '$lib/utils/enabled-services';
@@ -22,7 +23,17 @@ under sponsorship from the FreeBSD Foundation.
 	import { getDatacenterNavigation, getNodeNavigation, isDatacenterScope } from './sitemap';
 
 	const sidebar = Sidebar.useSidebar();
-	const menuButton = 'h-9 gap-2.5 rounded-lg text-[13px]';
+	const footerButton =
+		'text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-sidebar-ring flex h-9 items-center justify-center rounded-lg focus-visible:ring-2 focus-visible:outline-none group-data-[collapsible=icon]:size-8';
+	const footer: { label: string; icon: string; href?: string; onclick?: () => void }[] = [
+		{ label: 'Documentation', icon: 'icon-[lucide--book-open]', href: 'https://sylve.io/docs' },
+		{ label: 'About', icon: 'icon-[lucide--heart]', onclick: () => (storage.openAbout = true) },
+		{
+			label: 'Classic interface',
+			icon: 'icon-[lucide--arrow-left-right]',
+			onclick: () => setInterface('classic')
+		}
+	];
 
 	let node = $derived(
 		resolveNodeHostname(page.url.pathname) || storage.hostname || storage.localHostname || ''
@@ -87,45 +98,48 @@ under sponsorship from the FreeBSD Foundation.
 		</ScrollArea>
 	</Sidebar.Content>
 
-	<Sidebar.Footer class="border-t px-3 py-3">
-		<Sidebar.Menu>
-			<Sidebar.MenuItem>
-				<Sidebar.MenuButton
-					tooltipContent="Documentation"
-					aria-label="Documentation"
-					class={menuButton}
-				>
-					{#snippet child({ props })}
-						<a href="https://sylve.io/docs" target="_blank" rel="noreferrer" {...props}>
-							<span class="icon-[lucide--book-open] size-4 shrink-0"></span>
-							<span class="group-data-[collapsible=icon]:hidden">Documentation</span>
-						</a>
-					{/snippet}
-				</Sidebar.MenuButton>
-			</Sidebar.MenuItem>
-			<Sidebar.MenuItem>
-				<Sidebar.MenuButton
-					tooltipContent="About"
-					aria-label="About"
-					class={menuButton}
-					onclick={() => (storage.openAbout = true)}
-				>
-					<span class="icon-[lucide--heart] size-4 shrink-0"></span>
-					<span class="group-data-[collapsible=icon]:hidden">About</span>
-				</Sidebar.MenuButton>
-			</Sidebar.MenuItem>
-			<Sidebar.MenuItem>
-				<Sidebar.MenuButton
-					tooltipContent="Classic interface"
-					aria-label="Classic interface"
-					class={menuButton}
-					onclick={() => setInterface('classic')}
-				>
-					<span class="icon-[lucide--arrow-left-right] size-4 shrink-0"></span>
-					<span class="group-data-[collapsible=icon]:hidden">Classic interface</span>
-				</Sidebar.MenuButton>
-			</Sidebar.MenuItem>
-		</Sidebar.Menu>
+	<Sidebar.Footer class="border-t p-3 group-data-[collapsible=icon]:px-2">
+		<nav
+			aria-label="Sylve"
+			class="grid grid-cols-3 gap-1 group-data-[collapsible=icon]:grid-cols-1"
+		>
+			{#each footer as item (item.label)}
+				<Tooltip.Root delayDuration={300}>
+					<Tooltip.Trigger>
+						{#snippet child({ props })}
+							{#if item.href}
+								<a
+									{...props}
+									href={item.href}
+									target="_blank"
+									rel="noreferrer"
+									aria-label={item.label}
+									class={footerButton}
+								>
+									<span class="{item.icon} size-4" aria-hidden="true"></span>
+								</a>
+							{:else}
+								<button
+									{...props}
+									type="button"
+									aria-label={item.label}
+									class={footerButton}
+									onclick={item.onclick}
+								>
+									<span class="{item.icon} size-4" aria-hidden="true"></span>
+								</button>
+							{/if}
+						{/snippet}
+					</Tooltip.Trigger>
+					<Tooltip.Content
+						side={sidebar.state === 'collapsed' && !sidebar.isMobile ? 'right' : 'top'}
+						sideOffset={6}
+					>
+						{item.label}
+					</Tooltip.Content>
+				</Tooltip.Root>
+			{/each}
+		</nav>
 	</Sidebar.Footer>
 
 	<Sidebar.Rail />
