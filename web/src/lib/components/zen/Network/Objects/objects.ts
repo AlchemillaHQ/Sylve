@@ -224,6 +224,11 @@ const FIELD_ERRORS: Record<string, [Field, string]> = {
 	network_object_dhcp_requires_one_host: ['values', ONE_VALUE('A DHCP lease')],
 	network_object_dhcp_requires_one_duid: ['values', ONE_VALUE('A DHCP lease')],
 	network_object_dhcp_requires_one_value: ['values', ONE_VALUE('A DHCP lease')],
+	network_object_dhcp_requires_six_byte_mac: [
+		'values',
+		'A DHCP reservation uses it, so use a 6-byte MAC address'
+	],
+	network_object_dhcp_invalid_duid: ['values', 'A DHCP reservation uses it, so use a valid DUID'],
 	network_object_switch_requires_one_mac: ['values', ONE_VALUE('A switch')],
 	network_object_switch_requires_one_host: ['values', ONE_VALUE('A switch')],
 	network_object_route_requires_one_value: ['values', ONE_VALUE('A static route')],

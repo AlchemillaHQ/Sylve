@@ -50,9 +50,5 @@ func conflictingDHCPRange(code string, cause error) error {
 
 // DHCPRangeErrorCode returns a stable code suitable for an API response.
 func DHCPRangeErrorCode(err error) string {
-	var rangeErr *dhcpRangeError
-	if errors.As(err, &rangeErr) && rangeErr.code != "" {
-		return rangeErr.code
-	}
-	return "dhcp_range_operation_failed"
+	return dhcpErrorCode(err, "dhcp_range_operation_failed")
 }

@@ -74,7 +74,7 @@ func TestDHCPContainerBridgeCannotBeSelectedThroughExistingRange(t *testing.T) {
 		t.Fatal(err)
 	}
 	svc.dhcpRuntime.restart = func() error { t.Fatal("container bridge range must not restart host dnsmasq"); return nil }
-	expiry := uint(60)
+	expiry := uint(3600)
 	_, err := svc.CreateRange(&networkInterfaces.CreateDHCPRangeRequest{Type: "ipv4", StartIP: "10.77.0.10", EndIP: "10.77.0.20", ManualSwitch: &sw.ID, Expiry: &expiry})
 	if !errors.Is(err, ErrDHCPConfigConflict) || DHCPConfigErrorCode(err) != "dhcp_container_bridge_reserved" {
 		t.Fatal(err)

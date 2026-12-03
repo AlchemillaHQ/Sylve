@@ -10,8 +10,10 @@ package network
 
 import (
 	"bufio"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"net"
 	"net/netip"
 	"os"
 	"strings"
@@ -150,7 +152,11 @@ type normalizedStaticMapRequest struct {
 	ipRaw        string
 	ipValue      string
 	macObjectID  uint
+	macRaw       string
 	duidObjectID uint
+	duidRaw      string
+	identity     string
+	identityKind string
 }
 
 func normalizeStaticMapRequest(
@@ -160,7 +166,9 @@ func normalizeStaticMapRequest(
 	ipObjectID *uint,
 	ipRaw string,
 	macObjectID *uint,
+	macRaw string,
 	duidObjectID *uint,
+	duidRaw string,
 	dhcpRangeID uint,
 ) (*normalizedStaticMapRequest, error) {
 	hostname = strings.TrimSpace(hostname)
@@ -189,6 +197,8 @@ func normalizeStaticMapRequest(
 	rawIP := strings.TrimSpace(ipRaw)
 	macID := optionalRequestID(macObjectID)
 	duidID := optionalRequestID(duidObjectID)
+	macRaw = strings.TrimSpace(macRaw)
+	duidRaw = strings.TrimSpace(duidRaw)
 	if ipID == 0 && rawIP == "" {
 		return nil, invalidDHCPLease("dhcp_ip_required", nil)
 	}
@@ -222,38 +232,7 @@ func normalizeStaticMapRequest(
 		rawIP = ipValue
 	}
 
-	switch dhcpRange.Type {
-	case "ipv4":
-		if macID == 0 {
-			return nil, invalidDHCPLease("dhcp_ipv4_mac_required", nil)
-		}
-		if duidID != 0 {
-			return nil, invalidDHCPLease("dhcp_ipv4_duid_not_allowed", nil)
-		}
-		macObject, err := loadDHCPLeaseObject(tx, macID, "Mac", "mac")
-		if err != nil {
-			return nil, err
-		}
-		if !utils.IsValidMAC(strings.TrimSpace(macObject.Entries[0].Value)) {
-			return nil, invalidDHCPLease("invalid_dhcp_mac_object_value", nil)
-		}
-	case "ipv6":
-		if duidID == 0 {
-			return nil, invalidDHCPLease("dhcp_ipv6_duid_required", nil)
-		}
-		if macID != 0 {
-			return nil, invalidDHCPLease("dhcp_ipv6_mac_not_allowed", nil)
-		}
-		duidObject, err := loadDHCPLeaseObject(tx, duidID, "DUID", "duid")
-		if err != nil {
-			return nil, err
-		}
-		if !utils.IsValidDUID(strings.TrimSpace(duidObject.Entries[0].Value)) {
-			return nil, invalidDHCPLease("invalid_dhcp_duid_object_value", nil)
-		}
-	}
-
-	return &normalizedStaticMapRequest{
+	normalized := &normalizedStaticMapRequest{
 		hostname:     hostname,
 		comments:     comments,
 		rangeID:      dhcpRangeID,
@@ -262,7 +241,82 @@ func normalizeStaticMapRequest(
 		ipValue:      ipValue,
 		macObjectID:  macID,
 		duidObjectID: duidID,
-	}, nil
+	}
+	var err error
+	switch dhcpRange.Type {
+	case "ipv4":
+		if macID == 0 && macRaw == "" {
+			return nil, invalidDHCPLease("dhcp_ipv4_mac_required", nil)
+		}
+		if duidID != 0 || duidRaw != "" {
+			return nil, invalidDHCPLease("dhcp_ipv4_duid_not_allowed", nil)
+		}
+		normalized.identityKind = "mac"
+		normalized.identity, normalized.macRaw, err = dhcpLeaseIdentity(tx, macID, macRaw, "Mac", "mac", normalizeDHCPMAC)
+	case "ipv6":
+		if duidID == 0 && duidRaw == "" {
+			return nil, invalidDHCPLease("dhcp_ipv6_duid_required", nil)
+		}
+		if macID != 0 || macRaw != "" {
+			return nil, invalidDHCPLease("dhcp_ipv6_mac_not_allowed", nil)
+		}
+		normalized.identityKind = "duid"
+		normalized.identity, normalized.duidRaw, err = dhcpLeaseIdentity(tx, duidID, duidRaw, "DUID", "duid", normalizeDHCPDUID)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return normalized, nil
+}
+
+func dhcpLeaseIdentity(
+	tx *gorm.DB,
+	objectID uint,
+	raw string,
+	objectType string,
+	role string,
+	normalize func(string) string,
+) (string, string, error) {
+	if objectID != 0 && raw != "" {
+		return "", "", invalidDHCPLease("dhcp_"+role+"_source_conflict", nil)
+	}
+	if raw != "" {
+		value := normalize(raw)
+		if value == "" {
+			return "", "", invalidDHCPLease("invalid_dhcp_lease_"+role, nil)
+		}
+		return value, value, nil
+	}
+	object, err := loadDHCPLeaseObject(tx, objectID, objectType, role)
+	if err != nil {
+		return "", "", err
+	}
+	value := normalize(object.Entries[0].Value)
+	if value == "" {
+		return "", "", invalidDHCPLease("invalid_dhcp_"+role+"_object_value", nil)
+	}
+	return value, "", nil
+}
+
+func normalizeDHCPMAC(value string) string {
+	mac, err := net.ParseMAC(strings.TrimSpace(value))
+	if err != nil || len(mac) != 6 {
+		return ""
+	}
+	return mac.String()
+}
+
+func normalizeDHCPDUID(value string) string {
+	digits := strings.ToLower(strings.ReplaceAll(strings.TrimSpace(value), ":", ""))
+	if !utils.IsValidDUID(digits) || len(digits) > 2*maxDHCPDUIDBytes {
+		return ""
+	}
+	decoded, _ := hex.DecodeString(digits)
+	pairs := make([]string, len(decoded))
+	for index, octet := range decoded {
+		pairs[index] = hex.EncodeToString([]byte{octet})
+	}
+	return strings.Join(pairs, ":")
 }
 
 func optionalRequestID(id *uint) uint {
@@ -311,9 +365,12 @@ func loadDHCPLeaseObject(tx *gorm.DB, id uint, expectedType string, role string)
 func checkStaticMapConflicts(
 	tx *gorm.DB,
 	candidate *normalizedStaticMapRequest,
-	excludeID uint,
-	allowUnchangedIP bool,
+	current *networkModels.DHCPStaticLease,
 ) error {
+	excludeID := uint(0)
+	if current != nil {
+		excludeID = current.ID
+	}
 	query := tx.Model(&networkModels.DHCPStaticLease{}).
 		Where("dhcp_range_id = ? AND lower(hostname) = lower(?)", candidate.rangeID, candidate.hostname)
 	if excludeID != 0 {
@@ -327,61 +384,76 @@ func checkStaticMapConflicts(
 		return conflictingDHCPLease("duplicate_hostname", nil)
 	}
 
-	checks := []struct {
-		column string
-		id     uint
-		code   string
-	}{
-		{column: "ip_object_id", id: candidate.ipObjectID, code: "duplicate_ip_in_range"},
-		{column: "mac_object_id", id: candidate.macObjectID, code: "duplicate_mac_in_range"},
-		{column: "d_uid_object_id", id: candidate.duidObjectID, code: "duplicate_duid_in_range"},
-	}
-	for _, check := range checks {
-		if check.id == 0 {
-			continue
+	checkIP, checkIdentity := true, true
+	if current != nil && current.DHCPRangeID == candidate.rangeID {
+		previous, err := loadStaticLeaseValues(tx, current.ID)
+		if err != nil {
+			return err
 		}
-		query := tx.Model(&networkModels.DHCPStaticLease{}).
-			Where("dhcp_range_id = ? AND "+check.column+" = ?", candidate.rangeID, check.id)
-		if excludeID != 0 {
-			query = query.Where("id <> ?", excludeID)
-		}
-		count = 0
-		if err := query.Count(&count).Error; err != nil {
-			return fmt.Errorf("check_%s_conflict: %w", check.column, err)
-		}
-		if count > 0 {
-			return conflictingDHCPLease(check.code, nil)
-		}
-	}
-	if allowUnchangedIP {
-		return nil
-	}
-	return checkStaticMapIPValueConflict(tx, candidate, excludeID)
-}
-
-// checkStaticMapIPValueConflict compares the effective address of every lease
-// in the range. Object references are unique by column, but distinct objects
-// (or a literal and an object) can still carry the same address.
-func checkStaticMapIPValueConflict(tx *gorm.DB, candidate *normalizedStaticMapRequest, excludeID uint) error {
-	if candidate.ipValue == "" {
-		return nil
+		checkIP = staticLeaseIPValue(previous) != candidate.ipValue
+		checkIdentity = staticLeaseIdentity(previous) != candidate.identity
 	}
 
-	query := tx.Model(&networkModels.DHCPStaticLease{}).Where("dhcp_range_id = ?", candidate.rangeID)
+	query = tx.Model(&networkModels.DHCPStaticLease{}).Where("dhcp_range_id = ?", candidate.rangeID)
 	if excludeID != 0 {
 		query = query.Where("id <> ?", excludeID)
 	}
-
 	var leases []networkModels.DHCPStaticLease
-	if err := query.Preload("IPObject.Entries").Find(&leases).Error; err != nil {
-		return fmt.Errorf("check_dhcp_lease_ip_value_conflict: %w", err)
+	if err := query.
+		Preload("IPObject.Entries").
+		Preload("MACObject.Entries").
+		Preload("DUIDObject.Entries").
+		Find(&leases).Error; err != nil {
+		return fmt.Errorf("check_dhcp_lease_value_conflict: %w", err)
 	}
 	for i := range leases {
-		if staticLeaseIPValue(&leases[i]) == candidate.ipValue {
+		if checkIP && candidate.ipValue != "" && staticLeaseIPValue(&leases[i]) == candidate.ipValue {
 			return conflictingDHCPLease("duplicate_ip_in_range", nil)
+		}
+		if checkIdentity && candidate.identity != "" && staticLeaseIdentity(&leases[i]) == candidate.identity {
+			return conflictingDHCPLease("duplicate_"+candidate.identityKind+"_in_range", nil)
 		}
 	}
 	return nil
+}
+
+func loadStaticLeaseValues(tx *gorm.DB, id uint) (*networkModels.DHCPStaticLease, error) {
+	var lease networkModels.DHCPStaticLease
+	if err := tx.
+		Preload("IPObject.Entries").
+		Preload("MACObject.Entries").
+		Preload("DUIDObject.Entries").
+		First(&lease, "id = ?", id).Error; err != nil {
+		return nil, fmt.Errorf("load_static_dhcp_lease_values: %w", err)
+	}
+	return &lease, nil
+}
+
+func staticLeaseMAC(lease *networkModels.DHCPStaticLease) string {
+	if lease.MACRaw != "" {
+		return normalizeDHCPMAC(lease.MACRaw)
+	}
+	if lease.MACObject != nil && len(lease.MACObject.Entries) > 0 {
+		return normalizeDHCPMAC(lease.MACObject.Entries[0].Value)
+	}
+	return ""
+}
+
+func staticLeaseDUID(lease *networkModels.DHCPStaticLease) string {
+	if lease.DUIDRaw != "" {
+		return normalizeDHCPDUID(lease.DUIDRaw)
+	}
+	if lease.DUIDObject != nil && len(lease.DUIDObject.Entries) > 0 {
+		return normalizeDHCPDUID(lease.DUIDObject.Entries[0].Value)
+	}
+	return ""
+}
+
+func staticLeaseIdentity(lease *networkModels.DHCPStaticLease) string {
+	if mac := staticLeaseMAC(lease); mac != "" {
+		return mac
+	}
+	return staticLeaseDUID(lease)
 }
 
 func staticLeaseIPValue(lease *networkModels.DHCPStaticLease) string {
@@ -395,28 +467,6 @@ func staticLeaseIPValue(lease *networkModels.DHCPStaticLease) string {
 		return canonicalIPValue(lease.IPObject.Entries[0].Value)
 	}
 	return ""
-}
-
-// currentStaticLeaseIPValue resolves a stored lease's address without
-// preloading associations onto the model used for the update.
-func currentStaticLeaseIPValue(tx *gorm.DB, lease *networkModels.DHCPStaticLease) string {
-	if lease == nil {
-		return ""
-	}
-	if raw := strings.TrimSpace(lease.IPRaw); raw != "" {
-		return canonicalIPValue(raw)
-	}
-	if lease.IPObjectID == nil {
-		return ""
-	}
-	var object networkModels.Object
-	if err := tx.Preload("Entries").First(&object, "id = ?", *lease.IPObjectID).Error; err != nil {
-		return ""
-	}
-	if len(object.Entries) == 0 {
-		return ""
-	}
-	return canonicalIPValue(object.Entries[0].Value)
 }
 
 func canonicalIPValue(value string) string {
@@ -465,13 +515,18 @@ func (s *Service) CreateStaticMap(req *networkServiceInterfaces.CreateStaticMapR
 			req.IPObjectID,
 			req.IPRaw,
 			req.MACObjectID,
+			req.MACRaw,
 			req.DUIDObjectID,
+			req.DUIDRaw,
 			req.DHCPRangeID,
 		)
 		if err != nil {
 			return false, err
 		}
-		if err := checkStaticMapConflicts(tx, candidate, 0, false); err != nil {
+		if err := checkStaticMapConflicts(tx, candidate, nil); err != nil {
+			return false, err
+		}
+		if err := s.checkDHCPLeaseAddress(tx, candidate.rangeID, candidate.ipValue); err != nil {
 			return false, err
 		}
 
@@ -481,7 +536,9 @@ func (s *Service) CreateStaticMap(req *networkServiceInterfaces.CreateStaticMapR
 			IPObjectID:   utils.PtrIfNonZero(candidate.ipObjectID),
 			IPRaw:        candidate.ipRaw,
 			MACObjectID:  utils.PtrIfNonZero(candidate.macObjectID),
+			MACRaw:       candidate.macRaw,
 			DUIDObjectID: utils.PtrIfNonZero(candidate.duidObjectID),
+			DUIDRaw:      candidate.duidRaw,
 			DHCPRangeID:  candidate.rangeID,
 		}
 		if err := tx.Create(&lease).Error; err != nil {
@@ -520,21 +577,22 @@ func (s *Service) ModifyStaticMap(id uint, req *networkServiceInterfaces.ModifyS
 			req.IPObjectID,
 			req.IPRaw,
 			req.MACObjectID,
+			req.MACRaw,
 			req.DUIDObjectID,
+			req.DUIDRaw,
 			req.DHCPRangeID,
 		)
 		if err != nil {
 			return false, err
 		}
-		// Pre-existing duplicate addresses must not block unrelated edits to a
-		// lease that keeps the same address in the same range.
-		allowUnchangedIP := candidate.rangeID == current.DHCPRangeID &&
-			candidate.ipValue == currentStaticLeaseIPValue(tx, &current)
-		if err := checkStaticMapConflicts(tx, candidate, id, allowUnchangedIP); err != nil {
-			return false, err
-		}
 		if staticMapMatches(&current, candidate) {
 			return false, nil
+		}
+		if err := checkStaticMapConflicts(tx, candidate, &current); err != nil {
+			return false, err
+		}
+		if err := s.checkDHCPLeaseAddress(tx, candidate.rangeID, candidate.ipValue); err != nil {
+			return false, err
 		}
 
 		updates := map[string]any{
@@ -543,7 +601,9 @@ func (s *Service) ModifyStaticMap(id uint, req *networkServiceInterfaces.ModifyS
 			"ip_object_id":    nullableStaticMapID(candidate.ipObjectID),
 			"ip_raw":          candidate.ipRaw,
 			"mac_object_id":   nullableStaticMapID(candidate.macObjectID),
+			"mac_raw":         candidate.macRaw,
 			"d_uid_object_id": nullableStaticMapID(candidate.duidObjectID),
+			"duid_raw":        candidate.duidRaw,
 			"dhcp_range_id":   candidate.rangeID,
 		}
 		if err := tx.Model(&current).Updates(updates).Error; err != nil {
@@ -560,7 +620,9 @@ func staticMapMatches(current *networkModels.DHCPStaticLease, candidate *normali
 		staticMapIDEquals(current.IPObjectID, candidate.ipObjectID) &&
 		current.IPRaw == candidate.ipRaw &&
 		staticMapIDEquals(current.MACObjectID, candidate.macObjectID) &&
-		staticMapIDEquals(current.DUIDObjectID, candidate.duidObjectID)
+		current.MACRaw == candidate.macRaw &&
+		staticMapIDEquals(current.DUIDObjectID, candidate.duidObjectID) &&
+		current.DUIDRaw == candidate.duidRaw
 }
 
 func staticMapIDEquals(current *uint, requested uint) bool {
@@ -656,7 +718,7 @@ func (s *Service) DeleteDynamicLease(req *networkServiceInterfaces.DeleteDynamic
 	if err := s.writeDHCPLeaseFile([]byte(strings.Join(remaining, "\n"))); err != nil {
 		return fmt.Errorf("write_dynamic_dhcp_leases: %w", err)
 	}
-	if err := s.restartDNSMasq(); err != nil {
+	if err := s.applyDNSMasq(s.DB); err != nil {
 		s.restoreDHCPLeaseRuntimeAfterFailure(original, "delete_dynamic_dhcp_lease")
 		return fmt.Errorf("restart_dnsmasq_after_dynamic_lease_delete: %w", err)
 	}
@@ -685,7 +747,7 @@ func (s *Service) restoreDHCPLeaseRuntimeAfterFailure(snapshot []byte, operation
 		logger.L.Error().Err(err).Str("operation", operation).Msg("dhcp_lease_file_restore_failed")
 		return
 	}
-	if err := s.restartDNSMasq(); err != nil {
+	if err := s.applyDNSMasq(s.DB); err != nil {
 		logger.L.Error().Err(err).Str("operation", operation).Msg("dhcp_runtime_restore_failed")
 	}
 }

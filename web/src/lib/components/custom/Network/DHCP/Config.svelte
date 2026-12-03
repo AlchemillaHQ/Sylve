@@ -142,13 +142,13 @@ under sponsorship from the FreeBSD Foundation.
 
 		saving = true;
 		try {
-			const res = await updateDHCPConfig(
-				[...switchIds.standard],
-				[...switchIds.manual],
+			const res = await updateDHCPConfig({
+				standardSwitches: [...switchIds.standard],
+				manualSwitches: [...switchIds.manual],
 				dnsServers,
 				domain,
-				properties.expandHosts
-			);
+				expandHosts: properties.expandHosts
+			});
 
 			if (res.status !== 'success') {
 				handleAPIError(res);

@@ -44,22 +44,43 @@ func bindDHCPConfigJSON(c *gin.Context, destination any) bool {
 	return true
 }
 
-func writeDHCPConfigError(c *gin.Context, err error) {
-	status := http.StatusInternalServerError
-	if errors.Is(err, network.ErrInvalidDHCPConfig) {
-		status = http.StatusBadRequest
-	} else if errors.Is(err, network.ErrDHCPConfigConflict) {
-		status = http.StatusConflict
-	} else {
-		logger.L.Error().Err(err).Msg("dhcp_config_update_failed")
+func dhcpErrorStatus(err error) int {
+	switch {
+	case errors.Is(err, network.ErrInvalidDHCPConfig),
+		errors.Is(err, network.ErrInvalidDHCPRange),
+		errors.Is(err, network.ErrInvalidDHCPLease):
+		return http.StatusBadRequest
+	case errors.Is(err, network.ErrDHCPRangeNotFound),
+		errors.Is(err, network.ErrDHCPLeaseNotFound):
+		return http.StatusNotFound
+	case errors.Is(err, network.ErrDHCPConfigConflict),
+		errors.Is(err, network.ErrDHCPRangeConflict),
+		errors.Is(err, network.ErrDHCPLeaseConflict):
+		return http.StatusConflict
+	default:
+		return http.StatusInternalServerError
 	}
+}
 
+func writeDHCPError(c *gin.Context, message string, code string, err error) {
+	status := dhcpErrorStatus(err)
+	if status == http.StatusInternalServerError {
+		logger.L.Error().Err(err).Str("operation", message).Msg("dhcp_request_failed")
+	}
+	var data any
+	if reason := network.DHCPServiceFailureReason(err); reason != "" {
+		data = gin.H{"reason": reason}
+	}
 	c.JSON(status, internal.APIResponse[any]{
 		Status:  "error",
-		Message: "failed_to_save_dhcp_config",
-		Error:   network.DHCPConfigErrorCode(err),
-		Data:    nil,
+		Message: message,
+		Error:   code,
+		Data:    data,
 	})
+}
+
+func writeDHCPConfigError(c *gin.Context, err error) {
+	writeDHCPError(c, "failed_to_save_dhcp_config", network.DHCPConfigErrorCode(err), err)
 }
 
 // @Summary Get DHCP configuration
@@ -69,6 +90,7 @@ func writeDHCPConfigError(c *gin.Context, err error) {
 // @Security BearerAuth
 // @Success 200 {object} internal.APIResponse[networkModels.DHCPConfig] "Success"
 // @Failure 401 {object} internal.APIResponse[any] "Unauthorized"
+// @Failure 403 {object} internal.APIResponse[any] "Forbidden"
 // @Failure 500 {object} internal.APIResponse[any] "Internal Server Error"
 // @Router /network/dhcp/config [get]
 func GetDHCPConfig(svc *network.Service) gin.HandlerFunc {

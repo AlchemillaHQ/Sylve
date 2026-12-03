@@ -68,10 +68,14 @@ func (s *Service) CreateRange(req *networkServiceInterfaces.CreateDHCPRangeReque
 
 	var id uint
 	err = s.applyDHCPMutation("create_dhcp_range", func(tx *gorm.DB) (bool, error) {
-		if err := validateDHCPRangeSwitch(tx, normalized); err != nil {
+		iface, err := validateDHCPRangeSwitch(tx, normalized)
+		if err != nil {
 			return false, err
 		}
 		if err := checkDHCPRangeConflict(tx, normalized, nil); err != nil {
+			return false, err
+		}
+		if err := s.checkDHCPRangeAddresses(iface, normalized); err != nil {
 			return false, err
 		}
 
@@ -130,14 +134,18 @@ func (s *Service) ModifyRange(id uint, req *networkServiceInterfaces.ModifyDHCPR
 		if current.Type != normalized.rangeType {
 			return false, conflictingDHCPRange("dhcp_range_type_immutable", nil)
 		}
-		if err := validateDHCPRangeSwitch(tx, normalized); err != nil {
+		if sameDHCPRange(&current, normalized) {
+			return false, nil
+		}
+		iface, err := validateDHCPRangeSwitch(tx, normalized)
+		if err != nil {
 			return false, err
 		}
 		if err := checkDHCPRangeConflict(tx, normalized, &id); err != nil {
 			return false, err
 		}
-		if sameDHCPRange(&current, normalized) {
-			return false, nil
+		if err := s.checkDHCPRangeAddresses(iface, normalized); err != nil {
+			return false, err
 		}
 
 		updates := map[string]any{
@@ -205,7 +213,8 @@ func normalizeDHCPRangeRequest(
 	if manualSwitch != nil && *manualSwitch == 0 {
 		return nil, invalidDHCPRange("invalid_dhcp_manual_switch_id", nil)
 	}
-	if expiry == nil || uint64(*expiry) > MaxDHCPRangeExpirySeconds {
+	if expiry == nil || uint64(*expiry) > MaxDHCPRangeExpirySeconds ||
+		(*expiry != 0 && *expiry < MinDHCPRangeExpirySeconds) {
 		return nil, invalidDHCPRange("invalid_dhcp_range_expiry", nil)
 	}
 
@@ -254,47 +263,56 @@ func normalizeDHCPRangeRequest(
 	return normalized, nil
 }
 
-func validateDHCPRangeSwitch(tx *gorm.DB, req *normalizedDHCPRangeRequest) error {
+func validateDHCPRangeSwitch(tx *gorm.DB, req *normalizedDHCPRangeRequest) (string, error) {
 	var config networkModels.DHCPConfig
 	if err := tx.First(&config).Error; err != nil {
-		return fmt.Errorf("load_dhcp_config: %w", err)
+		return "", fmt.Errorf("load_dhcp_config: %w", err)
 	}
 
 	var count int64
+	var iface string
 	if req.standardSwitch != nil {
 		var sw networkModels.StandardSwitch
 		if err := tx.First(&sw, "id = ?", *req.standardSwitch).Error; err != nil {
 			if errors.Is(err, gorm.ErrRecordNotFound) {
-				return dhcpRangeNotFound("dhcp_standard_switch_not_found", err)
+				return "", dhcpRangeNotFound("dhcp_standard_switch_not_found", err)
 			}
-			return fmt.Errorf("load_dhcp_standard_switch: %w", err)
+			return "", fmt.Errorf("load_dhcp_standard_switch: %w", err)
 		}
 		if sw.VLANFiltering && sw.HostVLAN == nil {
-			return conflictingDHCPRange("dhcp_filtered_standard_switch_l2_only", nil)
+			return "", conflictingDHCPRange("dhcp_filtered_standard_switch_l2_only", nil)
+		}
+		iface = standardSwitchHostInterfaceName(sw)
+		if dhcpContainerBridge(sw.BridgeName) || dhcpContainerBridge(iface) {
+			return "", conflictingDHCPConfig("dhcp_container_bridge_reserved", nil)
 		}
 		if err := tx.Table("dhcp_standard_switches").
 			Where("dhcp_config_id = ? AND standard_switch_id = ?", config.ID, *req.standardSwitch).
 			Count(&count).Error; err != nil {
-			return fmt.Errorf("check_dhcp_standard_switch_membership: %w", err)
+			return "", fmt.Errorf("check_dhcp_standard_switch_membership: %w", err)
 		}
 	} else {
 		var sw networkModels.ManualSwitch
 		if err := tx.First(&sw, "id = ?", *req.manualSwitch).Error; err != nil {
 			if errors.Is(err, gorm.ErrRecordNotFound) {
-				return dhcpRangeNotFound("dhcp_manual_switch_not_found", err)
+				return "", dhcpRangeNotFound("dhcp_manual_switch_not_found", err)
 			}
-			return fmt.Errorf("load_dhcp_manual_switch: %w", err)
+			return "", fmt.Errorf("load_dhcp_manual_switch: %w", err)
+		}
+		iface = sw.Bridge
+		if dhcpContainerBridge(iface) {
+			return "", conflictingDHCPConfig("dhcp_container_bridge_reserved", nil)
 		}
 		if err := tx.Table("dhcp_manual_switches").
 			Where("dhcp_config_id = ? AND manual_switch_id = ?", config.ID, *req.manualSwitch).
 			Count(&count).Error; err != nil {
-			return fmt.Errorf("check_dhcp_manual_switch_membership: %w", err)
+			return "", fmt.Errorf("check_dhcp_manual_switch_membership: %w", err)
 		}
 	}
 	if count == 0 {
-		return conflictingDHCPRange("dhcp_switch_not_enabled", nil)
+		return "", conflictingDHCPRange("dhcp_switch_not_enabled", nil)
 	}
-	return nil
+	return iface, nil
 }
 
 func checkDHCPRangeConflict(tx *gorm.DB, req *normalizedDHCPRangeRequest, excludeID *uint) error {
@@ -398,7 +416,7 @@ func (s *Service) applyDHCPMutation(operation string, mutate func(*gorm.DB) (boo
 		}
 		return fmt.Errorf("%s_write_config: %w", operation, err)
 	}
-	if err := s.restartDNSMasq(); err != nil {
+	if err := s.applyDNSMasq(tx); err != nil {
 		rollback()
 		s.restoreDHCPRuntimeAfterFailure(snapshot, operation+"_restart_failed")
 		return fmt.Errorf("%s_restart_dnsmasq: %w", operation, err)

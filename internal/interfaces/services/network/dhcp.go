@@ -61,7 +61,9 @@ type CreateStaticMapRequest struct {
 	IPObjectID   *uint  `json:"ipId"`
 	IPRaw        string `json:"ipRaw"`
 	MACObjectID  *uint  `json:"macId"`
+	MACRaw       string `json:"macRaw"`
 	DUIDObjectID *uint  `json:"duidId"`
+	DUIDRaw      string `json:"duidRaw"`
 	DHCPRangeID  uint   `json:"dhcpRangeId" binding:"required"`
 }
 
@@ -70,7 +72,9 @@ type ModifyStaticMapRequest struct {
 	IPObjectID   *uint  `json:"ipId"`
 	IPRaw        string `json:"ipRaw"`
 	MACObjectID  *uint  `json:"macId"`
+	MACRaw       string `json:"macRaw"`
 	DUIDObjectID *uint  `json:"duidId"`
+	DUIDRaw      string `json:"duidRaw"`
 	DHCPRangeID  uint   `json:"dhcpRangeId" binding:"required"`
 	Comments     string `json:"comments"`
 }

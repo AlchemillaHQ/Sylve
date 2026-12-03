@@ -11,6 +11,7 @@ package network
 import (
 	"errors"
 	"fmt"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"slices"
@@ -61,6 +62,10 @@ func configureDHCPRuntimeForTest(t *testing.T, svc *Service, initial string, res
 	}
 	svc.dhcpRuntime.configPath = path
 	svc.dhcpRuntime.restart = restart
+	svc.dhcpRuntime.serviceEnabled = func() (bool, error) { return true, nil }
+	svc.dhcpRuntime.interfaceAddrs = func(string) ([]netip.Prefix, error) {
+		return []netip.Prefix{netip.MustParsePrefix("192.0.2.1/24"), netip.MustParsePrefix("2001:db8::1/64")}, nil
+	}
 	return path
 }
 

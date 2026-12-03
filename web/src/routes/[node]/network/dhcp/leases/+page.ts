@@ -1,8 +1,13 @@
 import { getDHCPRanges, getLeases } from '$lib/api/network/dhcp';
-import { cachedFetch } from '$lib/utils/http';
 import { getNetworkObjects } from '$lib/api/network/object';
+import { loadDHCP } from '$lib/components/zen/Network/DHCP/load';
+import { ui } from '$lib/stores/interface.svelte';
+import { cachedFetch } from '$lib/utils/http';
+import type { PageLoad } from './$types';
 
-export async function load() {
+export const load = (async ({ params }) => {
+	if (ui.zen) return await loadDHCP(params.node, ['ranges', 'leases']);
+
 	const cacheDuration = 1000 * 60000;
 	const [dhcpRanges, dhcpLeases, networkObjects] = await Promise.all([
 		cachedFetch('dhcp-ranges', async () => await getDHCPRanges(), cacheDuration),
@@ -11,8 +16,9 @@ export async function load() {
 	]);
 
 	return {
+		zen: false as const,
 		dhcpRanges,
 		dhcpLeases,
 		networkObjects
 	};
-}
+}) satisfies PageLoad;

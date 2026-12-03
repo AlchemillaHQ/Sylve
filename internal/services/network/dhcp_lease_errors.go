@@ -14,6 +14,7 @@ const (
 	MaxDHCPLeaseHostnameBytes          = 63
 	MaxDHCPLeaseCommentsBytes          = 4096
 	MaxDynamicDHCPLeaseIdentifierBytes = 768
+	maxDHCPDUIDBytes                   = 130
 )
 
 var (
@@ -54,9 +55,5 @@ func conflictingDHCPLease(code string, cause error) error {
 
 // DHCPLeaseErrorCode returns a stable code suitable for an API response.
 func DHCPLeaseErrorCode(err error) string {
-	var leaseErr *dhcpLeaseError
-	if errors.As(err, &leaseErr) && leaseErr.code != "" {
-		return leaseErr.code
-	}
-	return "dhcp_lease_operation_failed"
+	return dhcpErrorCode(err, "dhcp_lease_operation_failed")
 }

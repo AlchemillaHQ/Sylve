@@ -4,149 +4,115 @@ import {
 	DHCPRangeSchema,
 	LeasesSchema,
 	type DHCPConfig,
+	type DHCPConfigRequest,
+	type DHCPLeaseRequest,
 	type DHCPRange,
+	type DHCPRangeRequest,
 	type Leases
 } from '$lib/types/network/dhcp';
-import { apiRequest } from '$lib/utils/http';
+import { apiRequest, type NodeAPIDataRequestOptions } from '$lib/utils/http';
 import { z } from 'zod/v4';
 
-export async function getDHCPConfig(): Promise<DHCPConfig | APIResponse> {
-	return await apiRequest('/network/dhcp/config', DHCPConfigSchema, 'GET');
+export async function getDHCPConfig(
+	options?: NodeAPIDataRequestOptions
+): Promise<DHCPConfig | APIResponse> {
+	return await apiRequest('/network/dhcp/config', DHCPConfigSchema, 'GET', undefined, {
+		...options,
+		preserveErrors: true
+	});
 }
 
 export async function updateDHCPConfig(
-	standardSwitches: number[],
-	manualSwitches: number[],
-	dnsServers: string[],
-	domain: string,
-	expandHosts?: boolean
+	payload: DHCPConfigRequest,
+	options?: NodeAPIDataRequestOptions
 ): Promise<APIResponse> {
-	const body: {
-		standardSwitches: number[];
-		manualSwitches: number[];
-		dnsServers: string[];
-		domain: string;
-		expandHosts?: boolean;
-	} = {
-		standardSwitches,
-		manualSwitches,
-		dnsServers,
-		domain,
-		expandHosts
-	};
-
-	return await apiRequest('/network/dhcp/config', APIResponseSchema, 'PUT', body);
+	return await apiRequest('/network/dhcp/config', APIResponseSchema, 'PUT', payload, options);
 }
 
-export async function getDHCPRanges(): Promise<DHCPRange[] | APIResponse> {
+export async function getDHCPRanges(
+	options?: NodeAPIDataRequestOptions
+): Promise<DHCPRange[] | APIResponse> {
 	return await apiRequest('/network/dhcp/range', z.array(DHCPRangeSchema), 'GET', undefined, {
+		...options,
 		preserveErrors: true
 	});
 }
 
 export async function createDHCPRange(
-	ipType: 'ipv4' | 'ipv6',
-	startIp: string,
-	endIp: string,
-	expiry: number,
-	raOnly: boolean,
-	slaac: boolean,
-	standardSwitchId?: number,
-	manualSwitchId?: number
+	payload: DHCPRangeRequest,
+	options?: NodeAPIDataRequestOptions
 ): Promise<APIResponse> {
-	return await apiRequest('/network/dhcp/range', APIResponseSchema, 'POST', {
-		type: ipType,
-		startIp,
-		endIp,
-		expiry,
-		standardSwitch: standardSwitchId,
-		manualSwitch: manualSwitchId,
-		raOnly,
-		slaac
-	});
+	return await apiRequest('/network/dhcp/range', APIResponseSchema, 'POST', payload, options);
 }
 
 export async function updateDHCPRange(
-	type: 'ipv4' | 'ipv6',
 	id: number,
-	startIp: string,
-	endIp: string,
-	expiry: number,
-	raOnly: boolean,
-	slaac: boolean,
-	standardSwitchId?: number,
-	manualSwitchId?: number
+	payload: DHCPRangeRequest,
+	options?: NodeAPIDataRequestOptions
 ): Promise<APIResponse> {
-	return await apiRequest(`/network/dhcp/range/${id}`, APIResponseSchema, 'PUT', {
-		type,
-		startIp,
-		endIp,
-		expiry,
-		raOnly,
-		slaac,
-		standardSwitch: standardSwitchId,
-		manualSwitch: manualSwitchId
-	});
+	return await apiRequest(`/network/dhcp/range/${id}`, APIResponseSchema, 'PUT', payload, options);
 }
 
-export async function deleteDHCPRange(id: number): Promise<APIResponse> {
-	return await apiRequest(`/network/dhcp/range/${id}`, APIResponseSchema, 'DELETE');
+export async function deleteDHCPRange(
+	id: number,
+	options?: NodeAPIDataRequestOptions
+): Promise<APIResponse> {
+	return await apiRequest(
+		`/network/dhcp/range/${id}`,
+		APIResponseSchema,
+		'DELETE',
+		undefined,
+		options
+	);
 }
 
-export async function getLeases(): Promise<Leases | APIResponse> {
+export async function getLeases(
+	options?: NodeAPIDataRequestOptions
+): Promise<Leases | APIResponse> {
 	return await apiRequest('/network/dhcp/lease', LeasesSchema, 'GET', undefined, {
+		...options,
 		preserveErrors: true
 	});
 }
 
 export async function createDHCPLease(
-	hostname: string,
-	comments: string,
-	ipObjectId: number | null,
-	ipRaw: string,
-	macObjectId: number | null,
-	duidObjectId: number | null,
-	dhcpRangeId: number
+	payload: DHCPLeaseRequest,
+	options?: NodeAPIDataRequestOptions
 ): Promise<APIResponse> {
-	return await apiRequest('/network/dhcp/lease', APIResponseSchema, 'POST', {
-		hostname,
-		comments,
-		ipId: ipObjectId,
-		ipRaw,
-		macId: macObjectId,
-		duidId: duidObjectId,
-		dhcpRangeId
-	});
+	return await apiRequest('/network/dhcp/lease', APIResponseSchema, 'POST', payload, options);
 }
 
 export async function modifyDHCPLease(
 	id: number,
-	hostname: string,
-	comments: string,
-	ipObjectId: number | null,
-	ipRaw: string,
-	macObjectId: number | null,
-	duidObjectId: number | null,
-	dhcpRangeId: number
+	payload: DHCPLeaseRequest,
+	options?: NodeAPIDataRequestOptions
 ): Promise<APIResponse> {
-	return await apiRequest(`/network/dhcp/lease/${id}`, APIResponseSchema, 'PUT', {
-		hostname,
-		comments,
-		ipId: ipObjectId,
-		ipRaw,
-		macId: macObjectId,
-		duidId: duidObjectId,
-		dhcpRangeId
-	});
+	return await apiRequest(`/network/dhcp/lease/${id}`, APIResponseSchema, 'PUT', payload, options);
 }
 
-export async function deleteDHCPLease(id: number): Promise<APIResponse> {
-	return await apiRequest(`/network/dhcp/lease/${id}`, APIResponseSchema, 'DELETE');
+export async function deleteDHCPLease(
+	id: number,
+	options?: NodeAPIDataRequestOptions
+): Promise<APIResponse> {
+	return await apiRequest(
+		`/network/dhcp/lease/${id}`,
+		APIResponseSchema,
+		'DELETE',
+		undefined,
+		options
+	);
 }
 
-export async function deleteDynamicDHCPLease(identifier: string, ip: string): Promise<APIResponse> {
-	return await apiRequest('/network/dhcp/lease/dynamic', APIResponseSchema, 'DELETE', {
-		identifier,
-		ip
-	});
+export async function deleteDynamicDHCPLease(
+	identifier: string,
+	ip: string,
+	options?: NodeAPIDataRequestOptions
+): Promise<APIResponse> {
+	return await apiRequest(
+		'/network/dhcp/lease/dynamic',
+		APIResponseSchema,
+		'DELETE',
+		{ identifier, ip },
+		options
+	);
 }

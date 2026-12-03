@@ -9,6 +9,7 @@
 package network
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"net/netip"
@@ -17,6 +18,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/alchemillahq/sylve/internal/db/models"
 	networkModels "github.com/alchemillahq/sylve/internal/db/models/network"
 	networkServiceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services/network"
 	"github.com/alchemillahq/sylve/internal/logger"
@@ -42,6 +44,10 @@ type dhcpRuntimeOperations struct {
 	atomicWriteFile func(string, []byte, os.FileMode) error
 	removeFile      func(string) error
 	restart         func() error
+	start           func() error
+	stop            func() error
+	serviceEnabled  func() (bool, error)
+	interfaceAddrs  func(string) ([]netip.Prefix, error)
 }
 
 type normalizedDHCPConfigRequest struct {
@@ -196,7 +202,7 @@ func (s *Service) SaveConfig(req *networkServiceInterfaces.ModifyDHCPConfigReque
 		return fmt.Errorf("write_dhcp_config: %w", err)
 	}
 
-	if err := s.restartDNSMasq(); err != nil {
+	if err := s.applyDNSMasq(tx); err != nil {
 		rollback()
 		s.restoreDHCPRuntimeAfterFailure(snapshot, "restart_failed")
 		return fmt.Errorf("restart_dnsmasq: %w", err)
@@ -396,8 +402,36 @@ func (s *Service) WriteDHCPConfig() error {
 	if err := s.writeDHCPConfigFile(candidate); err != nil {
 		return fmt.Errorf("write_dhcp_config: %w", err)
 	}
-	if err := s.restartDNSMasq(); err != nil {
+	if err := s.applyDNSMasq(s.DB); err != nil {
 		s.restoreDHCPRuntimeAfterFailure(snapshot, "restart_failed")
+		return fmt.Errorf("restart_dnsmasq: %w", err)
+	}
+	return nil
+}
+
+func (s *Service) ApplyDHCPServiceState(enabled bool) error {
+	s.dhcpRuntimeMutex.Lock()
+	defer s.dhcpRuntimeMutex.Unlock()
+
+	if !enabled {
+		return s.stopDNSMasq()
+	}
+	candidate, err := renderDHCPConfig(s.DB)
+	if err != nil {
+		return err
+	}
+	snapshot, err := s.snapshotDHCPConfigFile()
+	if err != nil {
+		return fmt.Errorf("snapshot_dhcp_config: %w", err)
+	}
+	if snapshot.exists && bytes.Equal(snapshot.data, candidate) {
+		return s.startDNSMasq()
+	}
+	if err := s.writeDHCPConfigFile(candidate); err != nil {
+		return fmt.Errorf("write_dhcp_config: %w", err)
+	}
+	if err := s.restartDNSMasq(); err != nil {
+		s.restoreDHCPRuntimeAfterFailure(snapshot, "apply_failed")
 		return fmt.Errorf("restart_dnsmasq: %w", err)
 	}
 	return nil
@@ -528,21 +562,19 @@ func renderDHCPConfig(db *gorm.DB) ([]byte, error) {
 		if utils.IsValidIPv6(ip) {
 			ipType = "ipv6"
 		}
-		if lease.MACObject != nil && len(lease.MACObject.Entries) > 0 {
-			mac = lease.MACObject.Entries[0].Value
-		}
-		if lease.DUIDObject != nil && len(lease.DUIDObject.Entries) > 0 {
-			duid = lease.DUIDObject.Entries[0].Value
-		}
+		mac = staticLeaseMAC(&lease)
+		duid = staticLeaseDUID(&lease)
 
 		switch ipType {
 		case "ipv4":
 			if ip == "" || mac == "" {
+				logger.L.Warn().Uint("lease", lease.ID).Str("hostname", lease.Hostname).Msg("dhcp_static_lease_skipped")
 				continue
 			}
 			fmt.Fprintf(&config, "dhcp-host=%s,%s", mac, ip)
 		case "ipv6":
 			if ip == "" || duid == "" {
+				logger.L.Warn().Uint("lease", lease.ID).Str("hostname", lease.Hostname).Msg("dhcp_static_lease_skipped")
 				continue
 			}
 			fmt.Fprintf(&config, "dhcp-host=id:%s,[%s]", duid, ip)
@@ -573,7 +605,7 @@ func (s *Service) restoreDHCPRuntimeAfterFailure(snapshot dhcpConfigFileSnapshot
 		logger.L.Error().Err(err).Str("operation", operation).Msg("dhcp_config_file_restore_failed")
 		return
 	}
-	if err := s.restartDNSMasq(); err != nil {
+	if err := s.applyDNSMasq(s.DB); err != nil {
 		logger.L.Error().Err(err).Str("operation", operation).Msg("dhcp_runtime_restore_failed")
 	}
 }
@@ -662,13 +694,49 @@ func (s *Service) removeDHCPConfigFile() error {
 
 func (s *Service) restartDNSMasq() error {
 	if s.dhcpRuntime.restart != nil {
-		return s.dhcpRuntime.restart()
+		return dhcpServiceFailed(s.dhcpRuntime.restart())
 	}
-	return system.ServiceAction("dnsmasq", "onerestart")
+	return dhcpServiceFailed(system.ServiceAction("dnsmasq", "onerestart"))
 }
 
-func (s *Service) RestartDNSMasq() error {
-	s.dhcpRuntimeMutex.Lock()
-	defer s.dhcpRuntimeMutex.Unlock()
+func (s *Service) startDNSMasq() error {
+	if s.dhcpRuntime.start != nil {
+		return dhcpServiceFailed(s.dhcpRuntime.start())
+	}
+	if system.ServiceAction("dnsmasq", "onestatus") == nil {
+		return nil
+	}
+	return dhcpServiceFailed(system.ServiceAction("dnsmasq", "onestart"))
+}
+
+func (s *Service) stopDNSMasq() error {
+	if s.dhcpRuntime.stop != nil {
+		return s.dhcpRuntime.stop()
+	}
+	if system.ServiceAction("dnsmasq", "onestatus") != nil {
+		return nil
+	}
+	return system.ServiceAction("dnsmasq", "onestop")
+}
+
+func (s *Service) dhcpServiceEnabled(db *gorm.DB) (bool, error) {
+	if s.dhcpRuntime.serviceEnabled != nil {
+		return s.dhcpRuntime.serviceEnabled()
+	}
+	var settings models.BasicSettings
+	if err := db.First(&settings).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return false, nil
+		}
+		return false, fmt.Errorf("load_dhcp_service_state: %w", err)
+	}
+	return slices.Contains(settings.Services, models.DHCPServer), nil
+}
+
+func (s *Service) applyDNSMasq(db *gorm.DB) error {
+	enabled, err := s.dhcpServiceEnabled(db)
+	if err != nil || !enabled {
+		return err
+	}
 	return s.restartDNSMasq()
 }

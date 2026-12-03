@@ -16180,6 +16180,12 @@
                             "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
                         }
                     },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
@@ -16290,6 +16296,12 @@
                             "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
                         }
                     },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
@@ -16385,7 +16397,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Delete an active DHCP lease matching the exact identifier and IP pair",
+                "description": "Delete an active DHCP lease matching the exact identifier (MAC for IPv4, DUID for IPv6) and IP pair, given as a JSON body",
                 "consumes": [
                     "application/json"
                 ],
@@ -16596,6 +16608,12 @@
                             "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
                         }
                     },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
@@ -16629,6 +16647,12 @@
                     },
                     "401": {
                         "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
                         "schema": {
                             "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
                         }
@@ -16860,6 +16884,12 @@
                     },
                     "404": {
                         "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
                         "schema": {
                             "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
                         }
@@ -39879,6 +39909,9 @@
                 "duidObjectId": {
                     "type": "integer"
                 },
+                "duidRaw": {
+                    "type": "string"
+                },
                 "expiry": {
                     "type": "integer"
                 },
@@ -39903,6 +39936,9 @@
                 },
                 "macObjectId": {
                     "type": "integer"
+                },
+                "macRaw": {
+                    "type": "string"
                 },
                 "updatedAt": {
                     "type": "string"
@@ -45353,6 +45389,9 @@
                 "duidId": {
                     "type": "integer"
                 },
+                "duidRaw": {
+                    "type": "string"
+                },
                 "hostname": {
                     "type": "string"
                 },
@@ -45364,6 +45403,9 @@
                 },
                 "macId": {
                     "type": "integer"
+                },
+                "macRaw": {
+                    "type": "string"
                 }
             }
         },
@@ -45831,6 +45873,9 @@
                 "duidId": {
                     "type": "integer"
                 },
+                "duidRaw": {
+                    "type": "string"
+                },
                 "hostname": {
                     "type": "string"
                 },
@@ -45842,6 +45887,9 @@
                 },
                 "macId": {
                     "type": "integer"
+                },
+                "macRaw": {
+                    "type": "string"
                 }
             }
         },

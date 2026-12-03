@@ -161,4 +161,5 @@ type StartupNetworkServiceInterface interface {
 	ReconcileHostInterfaceL3() error
 	StartHostInterfaceL3Sweeper(ctx context.Context)
 	ReconcileGlobalConfig(ctx context.Context) error
+	ApplyDHCPServiceState(enabled bool) error
 }
