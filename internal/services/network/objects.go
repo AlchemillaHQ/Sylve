@@ -907,6 +907,12 @@ func (s *Service) EditObject(id uint, name string, oType string, values []string
 			return networkObjectConflict("network_object_dhcp_requires_one_value", nil)
 		}
 	}
+	if dhcpReferenced && object.Type == "Mac" && normalizeDHCPMAC(values[0]) == "" {
+		return networkObjectConflict("network_object_dhcp_requires_six_byte_mac", nil)
+	}
+	if dhcpReferenced && object.Type == "DUID" && normalizeDHCPDUID(values[0]) == "" {
+		return networkObjectConflict("network_object_dhcp_invalid_duid", nil)
+	}
 
 	if used && len(values) != 1 && s.DB.Migrator().HasTable(&networkModels.StaticRoute{}) {
 		var staticRouteCount int64

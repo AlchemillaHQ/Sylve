@@ -59,31 +59,8 @@ func dhcpRangePathID(c *gin.Context) (uint, bool) {
 	return uint(parsed), true
 }
 
-func dhcpRangeErrorStatus(err error) int {
-	switch {
-	case errors.Is(err, network.ErrInvalidDHCPRange):
-		return http.StatusBadRequest
-	case errors.Is(err, network.ErrDHCPRangeNotFound):
-		return http.StatusNotFound
-	case errors.Is(err, network.ErrDHCPRangeConflict):
-		return http.StatusConflict
-	default:
-		return http.StatusInternalServerError
-	}
-}
-
 func writeDHCPRangeError(c *gin.Context, message string, err error) {
-	status := dhcpRangeErrorStatus(err)
-	if status == http.StatusInternalServerError {
-		logger.L.Error().Err(err).Str("operation", message).Msg("dhcp_range_request_failed")
-	}
-
-	c.JSON(status, internal.APIResponse[any]{
-		Status:  "error",
-		Message: message,
-		Error:   network.DHCPRangeErrorCode(err),
-		Data:    nil,
-	})
+	writeDHCPError(c, message, network.DHCPRangeErrorCode(err), err)
 }
 
 // @Summary List DHCP ranges
@@ -93,6 +70,7 @@ func writeDHCPRangeError(c *gin.Context, message string, err error) {
 // @Security BearerAuth
 // @Success 200 {object} internal.APIResponse[[]networkModels.DHCPRange] "Success"
 // @Failure 401 {object} internal.APIResponse[any] "Unauthorized"
+// @Failure 403 {object} internal.APIResponse[any] "Forbidden"
 // @Failure 500 {object} internal.APIResponse[any] "Internal Server Error"
 // @Router /network/dhcp/range [get]
 func GetDHCPRanges(svc *network.Service) gin.HandlerFunc {
@@ -210,6 +188,7 @@ func ModifyDHCPRange(svc *network.Service) gin.HandlerFunc {
 // @Failure 401 {object} internal.APIResponse[any] "Unauthorized"
 // @Failure 403 {object} internal.APIResponse[any] "Forbidden"
 // @Failure 404 {object} internal.APIResponse[any] "Not Found"
+// @Failure 409 {object} internal.APIResponse[any] "Conflict"
 // @Failure 500 {object} internal.APIResponse[any] "Internal Server Error"
 // @Router /network/dhcp/range/{id} [delete]
 func DeleteDHCPRange(svc *network.Service) gin.HandlerFunc {

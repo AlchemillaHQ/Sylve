@@ -27,8 +27,6 @@ import (
 	"github.com/alchemillahq/sylve/internal/services/directoryservices"
 	iscsiService "github.com/alchemillahq/sylve/internal/services/iscsi"
 	"github.com/alchemillahq/sylve/internal/services/nfs"
-	"github.com/alchemillahq/sylve/pkg/pkg"
-	"github.com/alchemillahq/sylve/pkg/utils"
 	"gorm.io/gorm"
 )
 
@@ -201,24 +199,14 @@ func (s *Service) AddUsablePools(ctx context.Context, pools []string) error {
 
 func (s *Service) ToggleDHCPServer(enable bool) error {
 	if enable {
-		if !pkg.IsPackageInstalled("dnsmasq") {
-			return fmt.Errorf("dnsmasq package is not installed")
-		}
-
-		_, err := utils.RunCommand("/usr/sbin/service", "dnsmasq", "start")
-		if err != nil {
-			if !strings.Contains(err.Error(), "already running") {
-				return err
-			}
-		}
-	} else {
-		_, err := utils.RunCommand("/usr/sbin/service", "dnsmasq", "stop")
-		if err != nil && !strings.Contains(strings.ToLower(err.Error()), "not running") {
+		if err := s.CheckDHCPServer(); err != nil {
 			return err
 		}
 	}
-
-	return nil
+	if s.DHCPServiceApply == nil {
+		return fmt.Errorf("dhcp_service_runtime_unavailable")
+	}
+	return s.DHCPServiceApply(enable)
 }
 
 func (s *Service) EnsureMdnsEnabled(tx *gorm.DB) error {

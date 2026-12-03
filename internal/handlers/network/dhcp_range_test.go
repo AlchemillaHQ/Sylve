@@ -153,3 +153,24 @@ func TestCreateDHCPRangeRejectsOversizedJSON(t *testing.T) {
 func strconvUint(value uint) string {
 	return strconv.FormatUint(uint64(value), 10)
 }
+
+func TestDHCPRangeHandlerReportsConfigConflictsWithTheirCode(t *testing.T) {
+	router, db := setupDHCPRangeHandlerRouter(t, networkService.MaxRequestBodyBytes)
+	sw := networkModels.ManualSwitch{Name: "owned", Bridge: "sylc01234567890"}
+	if err := db.Create(&sw).Error; err != nil {
+		t.Fatal(err)
+	}
+	var config networkModels.DHCPConfig
+	if err := db.First(&config).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Model(&config).Association("ManualSwitches").Append(&sw); err != nil {
+		t.Fatal(err)
+	}
+	body, _ := json.Marshal(map[string]any{"type": "ipv4", "startIp": "10.77.0.10", "endIp": "10.77.0.20", "manualSwitch": sw.ID, "expiry": 3600})
+	recorder := performNetworkJSONRequest(t, router, http.MethodPost, "/network/dhcp/range", body)
+	response := testutil.DecodeJSONResponse[dhcpConfigHandlerResponse](t, recorder)
+	if recorder.Code != http.StatusConflict || response.Error != "dhcp_container_bridge_reserved" {
+		t.Fatalf("status=%d response=%+v, want 409 dhcp_container_bridge_reserved", recorder.Code, response)
+	}
+}

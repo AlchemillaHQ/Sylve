@@ -25,7 +25,8 @@ export function getNodeNavigation(
 	explorer: boolean,
 	samba: boolean,
 	nfs: boolean,
-	iscsi: boolean
+	iscsi: boolean,
+	dhcp: boolean
 ): NavigationItem[] {
 	const host: Need = ['Sys.Audit', hostPath];
 	const modify: Need = ['Sys.Modify', hostPath];
@@ -224,16 +225,35 @@ export function getNodeNavigation(
 					icon: 'icon-[mdi--routes]',
 					href: `/${node}/network/routes`
 				},
-				{
-					id: 'network-dhcp',
-					label: 'DHCP & DNS',
-					icon: 'icon-[solar--server-path-bold]',
-					children: [
-						preview('network-dhcp-ranges', 'Ranges', 'icon-[memory--range]'),
-						preview('network-dhcp-leases', 'Leases', 'icon-[mdi--clipboard-list]'),
-						preview('network-dhcp-settings', 'Settings', 'icon-[mdi--cog-outline]')
-					]
-				},
+				...(dhcp
+					? [
+							{
+								id: 'network-dhcp',
+								label: 'DHCP & DNS',
+								icon: 'icon-[solar--server-path-bold]',
+								children: [
+									{
+										id: 'network-dhcp-ranges',
+										label: 'Ranges',
+										icon: 'icon-[memory--range]',
+										href: `/${node}/network/dhcp/ranges`
+									},
+									{
+										id: 'network-dhcp-leases',
+										label: 'Leases',
+										icon: 'icon-[mdi--clipboard-list]',
+										href: `/${node}/network/dhcp/leases`
+									},
+									{
+										id: 'network-dhcp-settings',
+										label: 'Settings',
+										icon: 'icon-[mdi--cog-outline]',
+										href: `/${node}/network/dhcp/config`
+									}
+								]
+							}
+						]
+					: []),
 				{
 					id: 'network-firewall',
 					label: 'Firewall',

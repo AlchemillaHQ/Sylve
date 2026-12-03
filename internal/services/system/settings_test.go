@@ -792,3 +792,24 @@ func TestSetServiceEnabledSambaAppliesRuntimeStateAndProtectsDirectoryMembership
 		t.Fatalf("a refused enable left Samba saved as enabled: %v %v", current.Services, err)
 	}
 }
+
+func TestDisablingDHCPStopsDnsmasqThroughTheNetworkService(t *testing.T) {
+	db := testutil.NewSQLiteTestDB(t, &models.BasicSettings{})
+	if err := db.Create(&models.BasicSettings{Services: []models.AvailableService{models.DHCPServer}}).Error; err != nil {
+		t.Fatal(err)
+	}
+	var applied []bool
+	service := &Service{DB: db, DHCPServiceApply: func(enabled bool) error {
+		applied = append(applied, enabled)
+		return nil
+	}}
+	if _, err := service.SetServiceEnabled(t.Context(), models.DHCPServer, false, nil); err != nil {
+		t.Fatal(err)
+	}
+	if len(applied) != 1 || applied[0] {
+		t.Fatalf("applied = %v, want one stop", applied)
+	}
+	if err := (&Service{}).ToggleDHCPServer(false); err == nil {
+		t.Fatal("toggling without the network service must fail")
+	}
+}

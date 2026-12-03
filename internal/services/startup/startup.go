@@ -387,8 +387,7 @@ func (s *Service) Initialize(authService serviceInterfaces.AuthServiceInterface,
 			case <-time.After(30 * time.Second):
 			}
 
-			err := ensureServiceStarted("dnsmasq")
-			if err != nil {
+			if err := s.Network.ApplyDHCPServiceState(true); err != nil {
 				logger.L.Error().Err(err).Msg("unable to start dnsmasq")
 			}
 		}()

@@ -321,27 +321,26 @@ under sponsorship from the FreeBSD Foundation.
 		saving = true;
 		try {
 			const result = selectedRange
-				? await updateDHCPRange(
-						selectedRange.type,
-						selectedRange.id,
-						submission.startIp,
-						submission.endIp,
-						submission.expiry,
-						submission.raOnly,
-						submission.slaac,
-						submission.standardSwitchId,
-						submission.manualSwitchId
-					)
-				: await createDHCPRange(
-						submission.type,
-						submission.startIp,
-						submission.endIp,
-						submission.expiry,
-						submission.raOnly,
-						submission.slaac,
-						submission.standardSwitchId,
-						submission.manualSwitchId
-					);
+				? await updateDHCPRange(selectedRange.id, {
+						type: selectedRange.type,
+						startIp: submission.startIp,
+						endIp: submission.endIp,
+						expiry: submission.expiry,
+						raOnly: submission.raOnly,
+						slaac: submission.slaac,
+						standardSwitch: submission.standardSwitchId,
+						manualSwitch: submission.manualSwitchId
+					})
+				: await createDHCPRange({
+						type: submission.type,
+						startIp: submission.startIp,
+						endIp: submission.endIp,
+						expiry: submission.expiry,
+						raOnly: submission.raOnly,
+						slaac: submission.slaac,
+						standardSwitch: submission.standardSwitchId,
+						manualSwitch: submission.manualSwitchId
+					});
 
 			if (result.status !== 'success') {
 				handleAPIError(result);

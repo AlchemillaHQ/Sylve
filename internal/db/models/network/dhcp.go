@@ -54,6 +54,8 @@ type DHCPStaticLease struct {
 	IPRaw        string `json:"ipRaw"`
 	MACObjectID  *uint  `json:"macObjectId"  gorm:"index:uniq_l_mac_per_range,unique"`
 	DUIDObjectID *uint  `json:"duidObjectId" gorm:"index:uniq_l_duid_per_range,unique"`
+	MACRaw       string `json:"macRaw"       gorm:"column:mac_raw"`
+	DUIDRaw      string `json:"duidRaw"      gorm:"column:duid_raw"`
 
 	IPObject   *Object `json:"ipObject"   gorm:"constraint:OnUpdate:CASCADE,OnDelete:RESTRICT"`
 	MACObject  *Object `json:"macObject"  gorm:"constraint:OnUpdate:CASCADE,OnDelete:RESTRICT"`

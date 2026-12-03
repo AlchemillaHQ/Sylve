@@ -892,6 +892,8 @@ function createState(hostname: string): DemoNetworkState {
 				ipRaw: '',
 				macObjectId: 6,
 				duidObjectId: null,
+				macRaw: '',
+				duidRaw: '',
 				ipObject: objects[8],
 				macObject: objects[5],
 				duidObject: null,
@@ -1621,6 +1623,12 @@ function buildLease(
 		ipRaw,
 		macObjectId,
 		duidObjectId,
+		macRaw: stringValue(body, 'macRaw', existing?.macRaw ?? '')
+			.trim()
+			.toLowerCase(),
+		duidRaw: stringValue(body, 'duidRaw', existing?.duidRaw ?? '')
+			.trim()
+			.toLowerCase(),
 		ipObject: state.objects.find((item) => item.id === ipObjectId) ?? null,
 		macObject: state.objects.find((item) => item.id === macObjectId) ?? null,
 		duidObject: state.objects.find((item) => item.id === duidObjectId) ?? null,

@@ -4310,6 +4310,8 @@ definitions:
         $ref: '#/definitions/github_com_alchemillahq_sylve_internal_db_models_network.Object'
       duidObjectId:
         type: integer
+      duidRaw:
+        type: string
       expiry:
         type: integer
       hostname:
@@ -4328,6 +4330,8 @@ definitions:
         $ref: '#/definitions/github_com_alchemillahq_sylve_internal_db_models_network.Object'
       macObjectId:
         type: integer
+      macRaw:
+        type: string
       updatedAt:
         type: string
     type: object
@@ -7979,6 +7983,8 @@ definitions:
         type: integer
       duidId:
         type: integer
+      duidRaw:
+        type: string
       hostname:
         type: string
       ipId:
@@ -7987,6 +7993,8 @@ definitions:
         type: string
       macId:
         type: integer
+      macRaw:
+        type: string
     required:
     - dhcpRangeId
     type: object
@@ -8296,6 +8304,8 @@ definitions:
         type: integer
       duidId:
         type: integer
+      duidRaw:
+        type: string
       hostname:
         type: string
       ipId:
@@ -8304,6 +8314,8 @@ definitions:
         type: string
       macId:
         type: integer
+      macRaw:
+        type: string
     required:
     - dhcpRangeId
     type: object
@@ -24143,6 +24155,10 @@ paths:
           description: Unauthorized
           schema:
             $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
         "500":
           description: Internal Server Error
           schema:
@@ -24211,6 +24227,10 @@ paths:
             $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_interfaces_services_network_Leases'
         "401":
           description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "403":
+          description: Forbidden
           schema:
             $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
         "500":
@@ -24306,6 +24326,10 @@ paths:
           description: Not Found
           schema:
             $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
         "500":
           description: Internal Server Error
           schema:
@@ -24376,8 +24400,8 @@ paths:
     delete:
       consumes:
       - application/json
-      description: Delete an active DHCP lease matching the exact identifier and IP
-        pair
+      description: Delete an active DHCP lease matching the exact identifier (MAC
+        for IPv4, DUID for IPv6) and IP pair, given as a JSON body
       parameters:
       - description: Delete Dynamic DHCP Lease Request
         in: body
@@ -24433,6 +24457,10 @@ paths:
             $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-array_github_com_alchemillahq_sylve_internal_db_models_network_DHCPRange'
         "401":
           description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "403":
+          description: Forbidden
           schema:
             $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
         "500":
@@ -24526,6 +24554,10 @@ paths:
             $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
         "404":
           description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "409":
+          description: Conflict
           schema:
             $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
         "500":

@@ -46,6 +46,7 @@ type Service struct {
 	achMutex                sync.Mutex
 	serviceSettingsMutex    sync.Mutex
 	dhcpServiceStateApply   func(bool) error
+	DHCPServiceApply        func(bool) error
 	SambaServiceStateApply  func(context.Context, bool) error
 	SambaServiceStopCheck   func() error
 	GZFS                    *gzfs.Client

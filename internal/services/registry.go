@@ -245,6 +245,7 @@ func NewServiceRegistry(db *gorm.DB, telemetryDB *gorm.DB) *ServiceRegistry {
 	sambaSvc.WithServiceSettingsLock = sysSvc.WithServiceSettingsLock
 	directoryService.WithServiceSettingsLock = sysSvc.WithServiceSettingsLock
 	sysSvc.MdnsRebuild = mdnsSvc.Rebuild
+	sysSvc.DHCPServiceApply = networkService.(*network.Service).ApplyDHCPServiceState
 
 	migrationService := migration.NewService(
 		db,

@@ -41,6 +41,8 @@ export const DHCPStaticLeaseSchema = z.object({
 	duidObjectId: z.number().optional().nullable(),
 
 	ipRaw: z.string().default(''),
+	macRaw: z.string().default(''),
+	duidRaw: z.string().default(''),
 	ipObject: NetworkObjectSchema.nullable(),
 	macObject: NetworkObjectSchema.nullable(),
 	duidObject: NetworkObjectSchema.nullable(),
@@ -72,6 +74,37 @@ export type DHCPRange = z.infer<typeof DHCPRangeSchema>;
 export type DHCPStaticLease = z.infer<typeof DHCPStaticLeaseSchema>;
 export type FileLease = z.infer<typeof FileLeaseSchema>;
 export type Leases = z.infer<typeof LeasesSchema>;
+
+export type DHCPConfigRequest = {
+	standardSwitches: number[];
+	manualSwitches: number[];
+	dnsServers: string[];
+	domain: string;
+	expandHosts: boolean;
+};
+
+export type DHCPRangeRequest = {
+	type: DHCPRange['type'];
+	startIp: string;
+	endIp: string;
+	expiry: number;
+	raOnly: boolean;
+	slaac: boolean;
+	standardSwitch?: number;
+	manualSwitch?: number;
+};
+
+export type DHCPLeaseRequest = {
+	hostname: string;
+	comments: string;
+	ipId: number | null;
+	ipRaw: string;
+	macId: number | null;
+	macRaw: string;
+	duidId: number | null;
+	duidRaw: string;
+	dhcpRangeId: number;
+};
 
 export function emptyLeases(): Leases {
 	return {

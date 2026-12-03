@@ -38,7 +38,8 @@ under sponsorship from the FreeBSD Foundation.
 				isSuperuser(),
 				services.includes('samba-server'),
 				services.includes('nfs'),
-				services.includes('iscsi')
+				services.includes('iscsi'),
+				services.includes('dhcp-server')
 			)
 		);
 	});

@@ -276,26 +276,20 @@
 		try {
 			const ipSelection = resolveIPSelection(properties.ip.combobox.value);
 			const identifierObjectId = Number(properties.identifier.combobox.value.split('-')[1]);
+			const payload = {
+				hostname: properties.hostname,
+				comments: properties.comments,
+				ipId: ipSelection.objectId,
+				ipRaw: ipSelection.raw,
+				macId: selectedRange.type === 'ipv4' ? identifierObjectId : null,
+				macRaw: '',
+				duidId: selectedRange.type === 'ipv6' ? identifierObjectId : null,
+				duidRaw: '',
+				dhcpRangeId: selectedRange.id
+			};
 			const response = selectedLease
-				? await modifyDHCPLease(
-						Number(selectedLease),
-						properties.hostname,
-						properties.comments,
-						ipSelection.objectId,
-						ipSelection.raw,
-						selectedRange.type === 'ipv4' ? identifierObjectId : null,
-						selectedRange.type === 'ipv6' ? identifierObjectId : null,
-						selectedRange.id
-					)
-				: await createDHCPLease(
-						properties.hostname,
-						properties.comments,
-						ipSelection.objectId,
-						ipSelection.raw,
-						selectedRange.type === 'ipv4' ? identifierObjectId : null,
-						selectedRange.type === 'ipv6' ? identifierObjectId : null,
-						selectedRange.id
-					);
+				? await modifyDHCPLease(Number(selectedLease), payload)
+				: await createDHCPLease(payload);
 
 			if (response.status !== 'success') {
 				handleAPIError(response);

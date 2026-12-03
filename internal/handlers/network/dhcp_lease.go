@@ -58,31 +58,8 @@ func dhcpLeasePathID(c *gin.Context) (uint, bool) {
 	return uint(parsed), true
 }
 
-func dhcpLeaseErrorStatus(err error) int {
-	switch {
-	case errors.Is(err, network.ErrInvalidDHCPLease):
-		return http.StatusBadRequest
-	case errors.Is(err, network.ErrDHCPLeaseNotFound):
-		return http.StatusNotFound
-	case errors.Is(err, network.ErrDHCPLeaseConflict):
-		return http.StatusConflict
-	default:
-		return http.StatusInternalServerError
-	}
-}
-
 func writeDHCPLeaseError(c *gin.Context, message string, err error) {
-	status := dhcpLeaseErrorStatus(err)
-	if status == http.StatusInternalServerError {
-		logger.L.Error().Err(err).Str("operation", message).Msg("dhcp_lease_request_failed")
-	}
-
-	c.JSON(status, internal.APIResponse[any]{
-		Status:  "error",
-		Message: message,
-		Error:   network.DHCPLeaseErrorCode(err),
-		Data:    nil,
-	})
+	writeDHCPError(c, message, network.DHCPLeaseErrorCode(err), err)
 }
 
 // @Summary List DHCP leases
@@ -92,6 +69,7 @@ func writeDHCPLeaseError(c *gin.Context, message string, err error) {
 // @Security BearerAuth
 // @Success 200 {object} internal.APIResponse[networkServiceInterfaces.Leases] "Success"
 // @Failure 401 {object} internal.APIResponse[any] "Unauthorized"
+// @Failure 403 {object} internal.APIResponse[any] "Forbidden"
 // @Failure 500 {object} internal.APIResponse[any] "Internal Server Error"
 // @Router /network/dhcp/lease [get]
 func GetDHCPLeases(svc *network.Service) gin.HandlerFunc {
@@ -209,6 +187,7 @@ func UpdateDHCPLease(svc *network.Service) gin.HandlerFunc {
 // @Failure 401 {object} internal.APIResponse[any] "Unauthorized"
 // @Failure 403 {object} internal.APIResponse[any] "Forbidden"
 // @Failure 404 {object} internal.APIResponse[any] "Not Found"
+// @Failure 409 {object} internal.APIResponse[any] "Conflict"
 // @Failure 500 {object} internal.APIResponse[any] "Internal Server Error"
 // @Router /network/dhcp/lease/{id} [delete]
 func DeleteDHCPLease(svc *network.Service) gin.HandlerFunc {
@@ -233,7 +212,7 @@ func DeleteDHCPLease(svc *network.Service) gin.HandlerFunc {
 }
 
 // @Summary Delete a dynamic DHCP lease
-// @Description Delete an active DHCP lease matching the exact identifier and IP pair
+// @Description Delete an active DHCP lease matching the exact identifier (MAC for IPv4, DUID for IPv6) and IP pair, given as a JSON body
 // @Tags Network
 // @Accept json
 // @Produce json
