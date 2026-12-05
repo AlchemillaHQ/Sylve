@@ -16951,7 +16951,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Replace the locally managed advanced PF rule sections and apply the resulting configuration",
+                "description": "Replace all six advanced PF sections (an omitted section is cleared) and apply the result. A 400 carries the specific reason as the error code, with data.section and data.line pointing into the section, and data.detail for pf rejections. With autoRevert and the firewall on, the response holds a token: keep the change with POST /network/firewall/advanced/keep within the window, or it is reverted",
                 "consumes": [
                     "application/json"
                 ],
@@ -16975,9 +16975,9 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "Success",
+                        "description": "Success; data is null unless the change waits to be kept",
                         "schema": {
-                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_interfaces_services_network_FirewallAdvancedPending"
                         }
                     },
                     "400": {
@@ -17013,6 +17013,118 @@
                 }
             }
         },
+        "/network/firewall/advanced/keep": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Keep the advanced change that is waiting to be kept, so it is not reverted",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Network"
+                ],
+                "summary": "Keep Firewall Advanced Change",
+                "parameters": [
+                    {
+                        "description": "Pending change token",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_interfaces_services_network.FirewallAdvancedTokenRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Success",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict: firewall_advanced_change_not_pending",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    }
+                }
+            }
+        },
+        "/network/firewall/advanced/pending": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Return the advanced change that is applied but not yet kept, or null",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Network"
+                ],
+                "summary": "Get Pending Firewall Advanced Change",
+                "responses": {
+                    "200": {
+                        "description": "Success",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_interfaces_services_network_FirewallAdvancedPending"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    }
+                }
+            }
+        },
         "/network/firewall/advanced/preview": {
             "post": {
                 "security": [
@@ -17020,7 +17132,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Validate and render a candidate advanced PF configuration without persisting or applying it",
+                "description": "Validate and render a candidate advanced PF configuration without persisting or applying it. A 400 carries the specific reason as the error code, with data.section and data.line pointing into the section, and data.detail for pf rejections",
                 "consumes": [
                     "application/json"
                 ],
@@ -17112,6 +17224,75 @@
                     },
                     "403": {
                         "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    }
+                }
+            }
+        },
+        "/network/firewall/advanced/revert": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Revert the advanced change that is waiting to be kept and apply the previous settings",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Network"
+                ],
+                "summary": "Revert Firewall Advanced Change",
+                "parameters": [
+                    {
+                        "description": "Pending change token",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_interfaces_services_network.FirewallAdvancedTokenRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Success",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict: firewall_advanced_change_not_pending",
                         "schema": {
                             "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
                         }
@@ -36069,6 +36250,23 @@
                 }
             }
         },
+        "github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_interfaces_services_network_FirewallAdvancedPending": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_interfaces_services_network.FirewallAdvancedPending"
+                },
+                "error": {
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_interfaces_services_network_FirewallLiveHitsResponse": {
             "type": "object",
             "properties": {
@@ -45481,32 +45679,52 @@
                 }
             }
         },
+        "github_com_alchemillahq_sylve_internal_interfaces_services_network.FirewallAdvancedPending": {
+            "type": "object",
+            "properties": {
+                "expiresAt": {
+                    "type": "string"
+                },
+                "token": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_alchemillahq_sylve_internal_interfaces_services_network.FirewallAdvancedRequest": {
             "type": "object",
             "properties": {
+                "autoRevert": {
+                    "type": "boolean"
+                },
                 "postNatDecl": {
-                    "type": "string",
-                    "maxLength": 262144
+                    "type": "string"
                 },
                 "postRules": {
-                    "type": "string",
-                    "maxLength": 262144
+                    "type": "string"
                 },
                 "postTrafficAnchor": {
-                    "type": "string",
-                    "maxLength": 262144
+                    "type": "string"
                 },
                 "preNatDecl": {
-                    "type": "string",
-                    "maxLength": 262144
+                    "type": "string"
                 },
                 "preRules": {
-                    "type": "string",
-                    "maxLength": 262144
+                    "type": "string"
                 },
                 "preTrafficAnchor": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_alchemillahq_sylve_internal_interfaces_services_network.FirewallAdvancedTokenRequest": {
+            "type": "object",
+            "required": [
+                "token"
+            ],
+            "properties": {
+                "token": {
                     "type": "string",
-                    "maxLength": 262144
+                    "maxLength": 64
                 }
             }
         },

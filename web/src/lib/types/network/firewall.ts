@@ -124,6 +124,11 @@ export const FirewallAdvancedSettingsSchema = z.object({
 	updatedAt: z.string()
 });
 
+export const FirewallAdvancedPendingSchema = z.object({
+	token: z.string(),
+	expiresAt: z.string()
+});
+
 export const FirewallTrafficRuleCounterSchema = z.object({
 	id: z.number().int(),
 	packets: z.number().int().nonnegative(),
@@ -172,6 +177,7 @@ export const RenderedConfigSchema = z.object({
 export type FirewallTrafficRule = z.infer<typeof FirewallTrafficRuleSchema>;
 export type FirewallNATRule = z.infer<typeof FirewallNATRuleSchema>;
 export type FirewallAdvancedSettings = z.infer<typeof FirewallAdvancedSettingsSchema>;
+export type FirewallAdvancedPending = z.infer<typeof FirewallAdvancedPendingSchema>;
 export type FirewallTrafficRuleCounter = z.infer<typeof FirewallTrafficRuleCounterSchema>;
 export type RenderedConfig = z.infer<typeof RenderedConfigSchema>;
 export type FirewallNATRuleCounter = z.infer<typeof FirewallNATRuleCounterSchema>;

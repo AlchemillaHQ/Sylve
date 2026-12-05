@@ -16,6 +16,7 @@ import (
 
 	networkModels "github.com/alchemillahq/sylve/internal/db/models/network"
 	"github.com/alchemillahq/sylve/internal/handlers/middleware"
+	networkServiceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services/network"
 	networkService "github.com/alchemillahq/sylve/internal/services/network"
 	"github.com/alchemillahq/sylve/internal/testutil"
 	"github.com/gin-gonic/gin"
@@ -48,6 +49,9 @@ func setupFirewallAdvancedHandlerRouter(t *testing.T, bodyLimit int64, seed bool
 	advanced.GET("", GetFirewallAdvancedSettings(svc))
 	advanced.PUT("", UpdateFirewallAdvancedSettings(svc))
 	advanced.POST("/preview", PreviewRenderedConfig(svc))
+	advanced.GET("/pending", GetFirewallAdvancedPendingChange(svc))
+	advanced.POST("/keep", KeepFirewallAdvancedChange(svc))
+	advanced.POST("/revert", RevertFirewallAdvancedChange(svc))
 	return router, db
 }
 
@@ -92,7 +96,7 @@ func TestFirewallAdvancedHandlersUseStableErrorsAndBodyLimits(t *testing.T) {
 		body, _ := json.Marshal(map[string]string{"preRules": strings.Repeat("a", networkService.MaxFirewallAdvancedSectionBytes+1)})
 		rr := performNetworkJSONRequest(t, router, http.MethodPost, "/network/firewall/advanced/preview", body)
 		response := testutil.DecodeJSONResponse[firewallAdvancedHandlerResponse](t, rr)
-		if rr.Code != http.StatusBadRequest || response.Error != "invalid_firewall_advanced_request" {
+		if rr.Code != http.StatusBadRequest || response.Error != "pre_rules_too_large" {
 			t.Fatalf("status=%d response=%+v", rr.Code, response)
 		}
 	})
@@ -107,4 +111,32 @@ func TestFirewallAdvancedHandlersUseStableErrorsAndBodyLimits(t *testing.T) {
 			t.Fatalf("status=%d response=%+v", rr.Code, response)
 		}
 	})
+}
+
+func TestFirewallAdvancedHandlersPointAtTheSectionAndGuardTheKeepWindow(t *testing.T) {
+	router, _ := setupFirewallAdvancedHandlerRouter(t, networkService.MaxRequestBodyBytes, true)
+
+	body, _ := json.Marshal(map[string]string{"postRules": "pass in all\nnat on lo0 from any to any -> 192.0.2.1"})
+	rr := performNetworkJSONRequest(t, router, http.MethodPost, "/network/firewall/advanced/preview", body)
+	response := testutil.DecodeJSONResponse[firewallAdvancedHandlerResponse](t, rr)
+	var location networkServiceInterfaces.FirewallAdvancedValidationDetails
+	if rr.Code != http.StatusBadRequest || response.Error != "advanced_translation_not_allowed_here" ||
+		json.Unmarshal(response.Data, &location) != nil || location.Section != "post_rules" || location.Line != 2 {
+		t.Fatalf("status=%d response=%+v data=%s", rr.Code, response, response.Data)
+	}
+
+	rr = performNetworkJSONRequest(t, router, http.MethodGet, "/network/firewall/advanced/pending", nil)
+	response = testutil.DecodeJSONResponse[firewallAdvancedHandlerResponse](t, rr)
+	if rr.Code != http.StatusOK || string(response.Data) != "null" {
+		t.Fatalf("pending with nothing waiting: status=%d response=%+v data=%s", rr.Code, response, response.Data)
+	}
+
+	for _, path := range []string{"/keep", "/revert"} {
+		body, _ := json.Marshal(map[string]string{"token": "not-pending"})
+		rr = performNetworkJSONRequest(t, router, http.MethodPost, "/network/firewall/advanced"+path, body)
+		response = testutil.DecodeJSONResponse[firewallAdvancedHandlerResponse](t, rr)
+		if rr.Code != http.StatusConflict || response.Error != "firewall_advanced_change_not_pending" {
+			t.Fatalf("%s with a stale token: status=%d response=%+v", path, rr.Code, response)
+		}
+	}
 }

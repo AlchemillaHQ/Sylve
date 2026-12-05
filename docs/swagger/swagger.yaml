@@ -1751,6 +1751,17 @@ definitions:
       status:
         type: string
     type: object
+  ? github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_interfaces_services_network_FirewallAdvancedPending
+  : properties:
+      data:
+        $ref: '#/definitions/github_com_alchemillahq_sylve_internal_interfaces_services_network.FirewallAdvancedPending'
+      error:
+        type: string
+      message:
+        type: string
+      status:
+        type: string
+    type: object
   ? github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_interfaces_services_network_FirewallLiveHitsResponse
   : properties:
       data:
@@ -8025,26 +8036,37 @@ definitions:
       mac:
         type: string
     type: object
+  github_com_alchemillahq_sylve_internal_interfaces_services_network.FirewallAdvancedPending:
+    properties:
+      expiresAt:
+        type: string
+      token:
+        type: string
+    type: object
   github_com_alchemillahq_sylve_internal_interfaces_services_network.FirewallAdvancedRequest:
     properties:
+      autoRevert:
+        type: boolean
       postNatDecl:
-        maxLength: 262144
         type: string
       postRules:
-        maxLength: 262144
         type: string
       postTrafficAnchor:
-        maxLength: 262144
         type: string
       preNatDecl:
-        maxLength: 262144
         type: string
       preRules:
-        maxLength: 262144
         type: string
       preTrafficAnchor:
-        maxLength: 262144
         type: string
+    type: object
+  github_com_alchemillahq_sylve_internal_interfaces_services_network.FirewallAdvancedTokenRequest:
+    properties:
+      token:
+        maxLength: 64
+        type: string
+    required:
+    - token
     type: object
   github_com_alchemillahq_sylve_internal_interfaces_services_network.FirewallLiveHitEvent:
     properties:
@@ -24652,8 +24674,12 @@ paths:
     put:
       consumes:
       - application/json
-      description: Replace the locally managed advanced PF rule sections and apply
-        the resulting configuration
+      description: 'Replace all six advanced PF sections (an omitted section is cleared)
+        and apply the result. A 400 carries the specific reason as the error code,
+        with data.section and data.line pointing into the section, and data.detail
+        for pf rejections. With autoRevert and the firewall on, the response holds
+        a token: keep the change with POST /network/firewall/advanced/keep within
+        the window, or it is reverted'
       parameters:
       - description: Firewall Advanced Settings Request
         in: body
@@ -24665,9 +24691,9 @@ paths:
       - application/json
       responses:
         "200":
-          description: Success
+          description: Success; data is null unless the change waits to be kept
           schema:
-            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_interfaces_services_network_FirewallAdvancedPending'
         "400":
           description: Bad Request
           schema:
@@ -24693,12 +24719,87 @@ paths:
       summary: Update Firewall Advanced Settings
       tags:
       - Network
+  /network/firewall/advanced/keep:
+    post:
+      consumes:
+      - application/json
+      description: Keep the advanced change that is waiting to be kept, so it is not
+        reverted
+      parameters:
+      - description: Pending change token
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_alchemillahq_sylve_internal_interfaces_services_network.FirewallAdvancedTokenRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "409":
+          description: 'Conflict: firewall_advanced_change_not_pending'
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Keep Firewall Advanced Change
+      tags:
+      - Network
+  /network/firewall/advanced/pending:
+    get:
+      description: Return the advanced change that is applied but not yet kept, or
+        null
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_interfaces_services_network_FirewallAdvancedPending'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Get Pending Firewall Advanced Change
+      tags:
+      - Network
   /network/firewall/advanced/preview:
     post:
       consumes:
       - application/json
       description: Validate and render a candidate advanced PF configuration without
-        persisting or applying it
+        persisting or applying it. A 400 carries the specific reason as the error
+        code, with data.section and data.line pointing into the section, and data.detail
+        for pf rejections
       parameters:
       - description: Firewall Advanced Settings Preview Request
         in: body
@@ -24763,6 +24864,51 @@ paths:
       security:
       - BearerAuth: []
       summary: Get Rendered Firewall Configuration
+      tags:
+      - Network
+  /network/firewall/advanced/revert:
+    post:
+      consumes:
+      - application/json
+      description: Revert the advanced change that is waiting to be kept and apply
+        the previous settings
+      parameters:
+      - description: Pending change token
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_alchemillahq_sylve_internal_interfaces_services_network.FirewallAdvancedTokenRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "409":
+          description: 'Conflict: firewall_advanced_change_not_pending'
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Revert Firewall Advanced Change
       tags:
       - Network
   /network/firewall/logs/live:

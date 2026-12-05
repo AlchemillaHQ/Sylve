@@ -815,26 +815,30 @@ func bindFirewallAdvancedJSON(c *gin.Context, destination any) bool {
 }
 
 func writeFirewallAdvancedError(c *gin.Context, message string, fallbackCode string, err error) {
-	if errors.Is(err, network.ErrInvalidFirewallAdvancedSettings) {
-		var details *networkServiceInterfaces.FirewallAdvancedValidationDetails
-		if detail := network.FirewallValidationDetail(err); detail != "" {
-			details = &networkServiceInterfaces.FirewallAdvancedValidationDetails{Detail: detail}
-		}
-		c.JSON(http.StatusBadRequest, internal.APIResponse[*networkServiceInterfaces.FirewallAdvancedValidationDetails]{
-			Status:  "error",
-			Message: message,
-			Error:   "invalid_firewall_advanced_settings",
-			Data:    details,
-		})
-		return
+	status := http.StatusInternalServerError
+	switch {
+	case errors.Is(err, network.ErrInvalidFirewallAdvancedSettings):
+		status = http.StatusBadRequest
+	case errors.Is(err, network.ErrFirewallAdvancedChangeNotPending):
+		status = http.StatusConflict
+	}
+	code := fallbackCode
+	if status != http.StatusInternalServerError {
+		code = network.FirewallAdvancedSettingsErrorCode(err)
+	} else {
+		logger.L.Error().Err(err).Str("operation", message).Msg("firewall_advanced_request_failed")
 	}
 
-	logger.L.Error().Err(err).Str("operation", message).Msg("firewall_advanced_request_failed")
-	c.JSON(http.StatusInternalServerError, internal.APIResponse[any]{
+	var details *networkServiceInterfaces.FirewallAdvancedValidationDetails
+	section, line := network.FirewallAdvancedErrorLocation(err)
+	if detail := network.FirewallValidationDetail(err); detail != "" || section != "" {
+		details = &networkServiceInterfaces.FirewallAdvancedValidationDetails{Detail: detail, Section: section, Line: line}
+	}
+	c.JSON(status, internal.APIResponse[*networkServiceInterfaces.FirewallAdvancedValidationDetails]{
 		Status:  "error",
 		Message: message,
-		Error:   fallbackCode,
-		Data:    nil,
+		Error:   code,
+		Data:    details,
 	})
 }
 
@@ -872,14 +876,14 @@ func GetFirewallAdvancedSettings(svc *network.Service) gin.HandlerFunc {
 }
 
 // @Summary Update Firewall Advanced Settings
-// @Description Replace the locally managed advanced PF rule sections and apply the resulting configuration
+// @Description Replace all six advanced PF sections (an omitted section is cleared) and apply the result. A 400 carries the specific reason as the error code, with data.section and data.line pointing into the section, and data.detail for pf rejections. With autoRevert and the firewall on, the response holds a token: keep the change with POST /network/firewall/advanced/keep within the window, or it is reverted
 // @Tags Network
 // @Accept json
 // @Produce json
 // @Security BearerAuth
 // @Failure 401 {object} internal.APIResponse[any] "Unauthorized"
 // @Param request body networkServiceInterfaces.FirewallAdvancedRequest true "Firewall Advanced Settings Request"
-// @Success 200 {object} internal.APIResponse[any] "Success"
+// @Success 200 {object} internal.APIResponse[networkServiceInterfaces.FirewallAdvancedPending] "Success; data is null unless the change waits to be kept"
 // @Failure 400 {object} internal.APIResponse[any] "Bad Request"
 // @Failure 403 {object} internal.APIResponse[any] "Forbidden"
 // @Failure 413 {object} internal.APIResponse[any] "Payload Too Large"
@@ -892,14 +896,110 @@ func UpdateFirewallAdvancedSettings(svc *network.Service) gin.HandlerFunc {
 			return
 		}
 
-		if err := svc.UpdateFirewallAdvancedSettings(&req); err != nil {
+		pending, err := svc.UpdateFirewallAdvancedSettings(&req)
+		if err != nil {
 			writeFirewallAdvancedError(c, "failed_to_update_firewall_advanced_settings", "firewall_advanced_settings_update_failed", err)
+			return
+		}
+
+		c.JSON(http.StatusOK, internal.APIResponse[*networkServiceInterfaces.FirewallAdvancedPending]{
+			Status:  "success",
+			Message: "firewall_advanced_settings_updated",
+			Error:   "",
+			Data:    pending,
+		})
+	}
+}
+
+// @Summary Get Pending Firewall Advanced Change
+// @Description Return the advanced change that is applied but not yet kept, or null
+// @Tags Network
+// @Produce json
+// @Security BearerAuth
+// @Failure 401 {object} internal.APIResponse[any] "Unauthorized"
+// @Success 200 {object} internal.APIResponse[networkServiceInterfaces.FirewallAdvancedPending] "Success"
+// @Failure 403 {object} internal.APIResponse[any] "Forbidden"
+// @Failure 500 {object} internal.APIResponse[any] "Internal Server Error"
+// @Router /network/firewall/advanced/pending [get]
+func GetFirewallAdvancedPendingChange(svc *network.Service) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		pending, err := svc.GetFirewallAdvancedPendingChange()
+		if err != nil {
+			writeFirewallAdvancedError(c, "failed_to_get_pending_firewall_advanced_change", "firewall_advanced_pending_get_failed", err)
+			return
+		}
+
+		c.JSON(http.StatusOK, internal.APIResponse[*networkServiceInterfaces.FirewallAdvancedPending]{
+			Status:  "success",
+			Message: "pending_firewall_advanced_change_retrieved",
+			Error:   "",
+			Data:    pending,
+		})
+	}
+}
+
+// @Summary Keep Firewall Advanced Change
+// @Description Keep the advanced change that is waiting to be kept, so it is not reverted
+// @Tags Network
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Failure 401 {object} internal.APIResponse[any] "Unauthorized"
+// @Param request body networkServiceInterfaces.FirewallAdvancedTokenRequest true "Pending change token"
+// @Success 200 {object} internal.APIResponse[any] "Success"
+// @Failure 400 {object} internal.APIResponse[any] "Bad Request"
+// @Failure 403 {object} internal.APIResponse[any] "Forbidden"
+// @Failure 409 {object} internal.APIResponse[any] "Conflict: firewall_advanced_change_not_pending"
+// @Failure 500 {object} internal.APIResponse[any] "Internal Server Error"
+// @Router /network/firewall/advanced/keep [post]
+func KeepFirewallAdvancedChange(svc *network.Service) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		var req networkServiceInterfaces.FirewallAdvancedTokenRequest
+		if !bindFirewallAdvancedJSON(c, &req) {
+			return
+		}
+		if err := svc.KeepFirewallAdvancedChange(req.Token); err != nil {
+			writeFirewallAdvancedError(c, "failed_to_keep_firewall_advanced_change", "firewall_advanced_keep_failed", err)
 			return
 		}
 
 		c.JSON(http.StatusOK, internal.APIResponse[any]{
 			Status:  "success",
-			Message: "firewall_advanced_settings_updated",
+			Message: "firewall_advanced_change_kept",
+			Error:   "",
+			Data:    nil,
+		})
+	}
+}
+
+// @Summary Revert Firewall Advanced Change
+// @Description Revert the advanced change that is waiting to be kept and apply the previous settings
+// @Tags Network
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Failure 401 {object} internal.APIResponse[any] "Unauthorized"
+// @Param request body networkServiceInterfaces.FirewallAdvancedTokenRequest true "Pending change token"
+// @Success 200 {object} internal.APIResponse[any] "Success"
+// @Failure 400 {object} internal.APIResponse[any] "Bad Request"
+// @Failure 403 {object} internal.APIResponse[any] "Forbidden"
+// @Failure 409 {object} internal.APIResponse[any] "Conflict: firewall_advanced_change_not_pending"
+// @Failure 500 {object} internal.APIResponse[any] "Internal Server Error"
+// @Router /network/firewall/advanced/revert [post]
+func RevertFirewallAdvancedChange(svc *network.Service) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		var req networkServiceInterfaces.FirewallAdvancedTokenRequest
+		if !bindFirewallAdvancedJSON(c, &req) {
+			return
+		}
+		if err := svc.RevertFirewallAdvancedChange(req.Token); err != nil {
+			writeFirewallAdvancedError(c, "failed_to_revert_firewall_advanced_change", "firewall_advanced_revert_failed", err)
+			return
+		}
+
+		c.JSON(http.StatusOK, internal.APIResponse[any]{
+			Status:  "success",
+			Message: "firewall_advanced_change_reverted",
 			Error:   "",
 			Data:    nil,
 		})
@@ -907,7 +1007,7 @@ func UpdateFirewallAdvancedSettings(svc *network.Service) gin.HandlerFunc {
 }
 
 // @Summary Preview Firewall Configuration
-// @Description Validate and render a candidate advanced PF configuration without persisting or applying it
+// @Description Validate and render a candidate advanced PF configuration without persisting or applying it. A 400 carries the specific reason as the error code, with data.section and data.line pointing into the section, and data.detail for pf rejections
 // @Tags Network
 // @Accept json
 // @Produce json

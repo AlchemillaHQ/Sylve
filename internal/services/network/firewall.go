@@ -63,6 +63,8 @@ func SetPFDevicePathForTest(path string) func() {
 }
 
 var pfValidationLinePattern = regexp.MustCompile(`^(.+?):([0-9]+):\s*(.+)$`)
+
+var pfObjectEntryFilePattern = regexp.MustCompile(`^sylve_obj_[0-9]+_inet6?$`)
 var pfTrafficRuleLabelPattern = regexp.MustCompile(`label\s+"sylve_trf_([0-9]+)"`)
 var pfNATRuleLabelPattern = regexp.MustCompile(`(?:label\s+"sylve_nat_([0-9]+)"|tag\s+"?sylve_nat_([0-9]+)"?)`)
 var pfTrafficRuleCounterPattern = regexp.MustCompile(`Packets:\s*([0-9]+)\s+Bytes:\s*([0-9]+)`)
@@ -239,6 +241,9 @@ func (s *Service) ApplyFirewallIfEnabled() error {
 }
 
 func (s *Service) SyncFirewallRuntimeState() error {
+	if err := s.revertUnkeptFirewallAdvancedChangeAtStartup(); err != nil {
+		logger.L.Error().Err(err).Msg("firewall_advanced_startup_revert_failed")
+	}
 	if err := s.reconcileWireGuardManagedFirewallRowsForCurrentState(); err != nil {
 		return s.loadLastAppliedFirewallConfig(fmt.Errorf("failed to reconcile wireguard-managed firewall rules: %w", err))
 	}
@@ -2267,20 +2272,21 @@ func (s *Service) ReorderFirewallNATRules(req []networkServiceInterfaces.Firewal
 	return nil
 }
 
-func (s *Service) UpdateFirewallAdvancedSettings(req *networkServiceInterfaces.FirewallAdvancedRequest) error {
-	s.firewallAdvancedMutex.Lock()
-	defer s.firewallAdvancedMutex.Unlock()
+func (s *Service) UpdateFirewallAdvancedSettings(req *networkServiceInterfaces.FirewallAdvancedRequest) (*networkServiceInterfaces.FirewallAdvancedPending, error) {
+	unlock := s.lockFirewallMutations()
+	defer unlock()
 
-	if err := validateFirewallAdvancedRequest(req); err != nil {
-		return err
-	}
 	if _, err := s.PreviewRenderedConfig(req); err != nil {
-		return err
+		return nil, err
 	}
 
 	current, err := s.GetFirewallAdvancedSettings()
 	if err != nil {
-		return err
+		return nil, err
+	}
+	kept, err := keptFirewallAdvancedSettings(current)
+	if err != nil {
+		return nil, err
 	}
 
 	previous := *current
@@ -2290,9 +2296,17 @@ func (s *Service) UpdateFirewallAdvancedSettings(req *networkServiceInterfaces.F
 	current.PreTrafficAnchor = strings.TrimSpace(req.PreTrafficAnchor)
 	current.PostTrafficAnchor = strings.TrimSpace(req.PostTrafficAnchor)
 	current.PostRules = strings.TrimSpace(req.PostRules)
+	current.PendingToken, current.PendingUntil, current.PendingPrevious = "", nil, ""
+
+	var pending *networkServiceInterfaces.FirewallAdvancedPending
+	if req.AutoRevert && s.IsFirewallServiceEnabled() {
+		if pending, err = holdFirewallAdvancedChange(current, kept); err != nil {
+			return nil, err
+		}
+	}
 
 	if err := s.DB.Save(current).Error; err != nil {
-		return err
+		return nil, err
 	}
 
 	if err := s.ApplyFirewallIfEnabled(); err != nil {
@@ -2301,10 +2315,13 @@ func (s *Service) UpdateFirewallAdvancedSettings(req *networkServiceInterfaces.F
 		if errors.As(err, &validationErr) {
 			applyErr = invalidFirewallAdvancedSettings(err)
 		}
-		return s.restoreFirewallAdvancedSettingsAfterApplyFailure(previous, applyErr)
+		return nil, s.restoreFirewallAdvancedSettingsAfterApplyFailure(previous, applyErr)
 	}
 
-	return nil
+	if pending != nil {
+		s.expireFirewallAdvancedChangeLater(pending.Token)
+	}
+	return pending, nil
 }
 
 func validateFirewallAdvancedRequest(req *networkServiceInterfaces.FirewallAdvancedRequest) error {
@@ -2312,21 +2329,23 @@ func validateFirewallAdvancedRequest(req *networkServiceInterfaces.FirewallAdvan
 		return invalidFirewallAdvancedSettings(fmt.Errorf("missing_firewall_advanced_settings"))
 	}
 
-	sections := []struct {
-		name  string
-		value string
-	}{
-		{name: "pre_rules", value: req.PreRules},
-		{name: "pre_nat_decl", value: req.PreNatDecl},
-		{name: "post_nat_decl", value: req.PostNatDecl},
-		{name: "pre_traffic_anchor", value: req.PreTrafficAnchor},
-		{name: "post_traffic_anchor", value: req.PostTrafficAnchor},
-		{name: "post_rules", value: req.PostRules},
+	texts := map[string]string{
+		"pre_rules":           req.PreRules,
+		"pre_nat_decl":        req.PreNatDecl,
+		"post_nat_decl":       req.PostNatDecl,
+		"pre_traffic_anchor":  req.PreTrafficAnchor,
+		"post_traffic_anchor": req.PostTrafficAnchor,
+		"post_rules":          req.PostRules,
 	}
 
-	for _, section := range sections {
-		if len(section.value) > MaxFirewallAdvancedSectionBytes {
-			return invalidFirewallAdvancedSettings(fmt.Errorf("%s_too_large", section.name))
+	for _, section := range firewallAdvancedSections {
+		if len(texts[section.key]) > MaxFirewallAdvancedSectionBytes {
+			return invalidFirewallAdvancedSettings(&firewallAdvancedSectionError{code: section.key + "_too_large", section: section.key})
+		}
+	}
+	for _, section := range firewallAdvancedSections {
+		if err := checkFirewallAdvancedSection(section, strings.TrimSpace(texts[section.key])); err != nil {
+			return invalidFirewallAdvancedSettings(err)
 		}
 	}
 
@@ -2769,14 +2788,12 @@ func pfValidationHint(path string, message string, line string) string {
 
 type pfValidationError struct {
 	message string
+	section string
+	line    int
 }
 
 func (e *pfValidationError) Error() string {
 	return e.message
-}
-
-func newPFValidationError(message string) error {
-	return &pfValidationError{message: message}
 }
 
 func formatPFValidationError(err error, candidates map[string]string) error {
@@ -2784,53 +2801,48 @@ func formatPFValidationError(err error, candidates map[string]string) error {
 	lines := strings.Split(output, "\n")
 	details := make([]string, 0, len(lines))
 	hints := make([]string, 0, len(lines))
-	hasContext := false
+	section, sectionLine := "", 0
 
 	for _, line := range lines {
-		trimmed := strings.TrimSpace(line)
-		if trimmed == "" {
-			continue
-		}
-
-		match := pfValidationLinePattern.FindStringSubmatch(trimmed)
+		match := pfValidationLinePattern.FindStringSubmatch(strings.TrimSpace(line))
 		if len(match) != 4 {
-			details = append(details, trimmed)
 			continue
 		}
-
-		filePath := match[1]
+		base := filepath.Base(match[1])
 		lineNumber, convErr := strconv.Atoi(match[2])
-		message := match[3]
-		if convErr != nil {
-			details = append(details, trimmed)
+		_, generated := candidates[base]
+		if convErr != nil || (!generated && !pfObjectEntryFilePattern.MatchString(base)) {
 			continue
 		}
+		message := match[3]
 
-		base := filepath.Base(filePath)
 		context := sourceLineAt(candidates[base], lineNumber)
+		location := firewallSnippetLocation(candidates[base], lineNumber)
+		if base == "pf.conf" && section == "" {
+			if key, number := firewallAdvancedSectionAt(candidates[base], lineNumber); key != "" {
+				section, sectionLine = key, number
+				location = fmt.Sprintf(" [%s line=%d]", key, number)
+			}
+		}
 		if context != "" {
-			hasContext = true
-			snippet := firewallSnippetLocation(candidates[base], lineNumber)
-			details = append(details, fmt.Sprintf("%s:%d: %s%s (rule: %s)", base, lineNumber, message, snippet, context))
+			details = append(details, fmt.Sprintf("%s:%d: %s%s (rule: %s)", base, lineNumber, message, location, context))
 		} else {
 			details = append(details, fmt.Sprintf("%s:%d: %s", base, lineNumber, message))
 		}
 
-		if hint := pfValidationHint(filePath, message, context); hint != "" {
+		if hint := pfValidationHint(match[1], message, context); hint != "" {
 			hints = append(hints, hint)
 		}
 	}
 
 	detailText := strings.Join(details, "; ")
-	hints = uniqueStrings(hints)
-	if len(hints) == 0 {
-		if hasContext {
-			return newPFValidationError(fmt.Sprintf("pf_validation_failed: %s", detailText))
-		}
-		return newPFValidationError(fmt.Sprintf("pf_validation_failed: %s", output))
+	if detailText == "" {
+		detailText = "pfctl rejected the configuration"
 	}
-
-	return newPFValidationError(fmt.Sprintf("pf_validation_failed: %s | hint: %s", detailText, strings.Join(hints, " | ")))
+	if hints = uniqueStrings(hints); len(hints) > 0 {
+		detailText += " | hint: " + strings.Join(hints, " | ")
+	}
+	return &pfValidationError{message: "pf_validation_failed: " + detailText, section: section, line: sectionLine}
 }
 
 func (s *Service) containersEnabled() (bool, error) {
@@ -2910,7 +2922,7 @@ func buildPFMainConfig(preRules string, preNatDecl string, postNatDecl string, p
 	if strings.TrimSpace(preRules) != "" {
 		b.WriteString("# --- sylve: pre rules ---\n")
 		b.WriteString(strings.TrimSpace(preRules))
-		b.WriteString("\n\n")
+		b.WriteString("\n# --- sylve: end pre rules ---\n\n")
 	}
 
 	b.WriteString("table <cni-nat> persist\n\n")
@@ -2922,7 +2934,7 @@ func buildPFMainConfig(preRules string, preNatDecl string, postNatDecl string, p
 	if strings.TrimSpace(preNatDecl) != "" {
 		b.WriteString("# --- sylve: pre nat declarations ---\n")
 		b.WriteString(strings.TrimSpace(preNatDecl))
-		b.WriteString("\n\n")
+		b.WriteString("\n# --- sylve: end pre nat declarations ---\n\n")
 	}
 
 	b.WriteString("nat-anchor \"sylve/nat-rules\" all\n")
@@ -2934,7 +2946,7 @@ func buildPFMainConfig(preRules string, preNatDecl string, postNatDecl string, p
 	if strings.TrimSpace(postNatDecl) != "" {
 		b.WriteString("\n# --- sylve: post nat declarations ---\n")
 		b.WriteString(strings.TrimSpace(postNatDecl))
-		b.WriteString("\n")
+		b.WriteString("\n# --- sylve: end post nat declarations ---\n")
 	}
 
 	b.WriteString("\n")
@@ -2944,7 +2956,7 @@ func buildPFMainConfig(preRules string, preNatDecl string, postNatDecl string, p
 	if strings.TrimSpace(preTrafficAnchor) != "" {
 		b.WriteString("# --- sylve: pre traffic anchor ---\n")
 		b.WriteString(strings.TrimSpace(preTrafficAnchor))
-		b.WriteString("\n\n")
+		b.WriteString("\n# --- sylve: end pre traffic anchor ---\n\n")
 	}
 
 	b.WriteString("anchor \"sylve\" {\n")
@@ -2955,13 +2967,13 @@ func buildPFMainConfig(preRules string, preNatDecl string, postNatDecl string, p
 	if strings.TrimSpace(postTrafficAnchor) != "" {
 		b.WriteString("\n# --- sylve: post traffic anchor ---\n")
 		b.WriteString(strings.TrimSpace(postTrafficAnchor))
-		b.WriteString("\n")
+		b.WriteString("\n# --- sylve: end post traffic anchor ---\n")
 	}
 
 	if strings.TrimSpace(postRules) != "" {
 		b.WriteString("\n# --- sylve: post rules ---\n")
 		b.WriteString(strings.TrimSpace(postRules))
-		b.WriteString("\n")
+		b.WriteString("\n# --- sylve: end post rules ---\n")
 	}
 
 	return b.String()

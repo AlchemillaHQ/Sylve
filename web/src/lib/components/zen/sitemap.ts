@@ -242,7 +242,12 @@ export function getNodeNavigation(
 							icon: 'icon-[mdi--swap-horizontal-bold]',
 							href: `/${node}/network/firewall/nat`
 						},
-						preview('network-firewall-advanced', 'Advanced', 'icon-[mdi--cog-outline]'),
+						{
+							id: 'network-firewall-advanced',
+							label: 'Advanced',
+							icon: 'icon-[mdi--cog-outline]',
+							href: `/${node}/network/firewall/advanced`
+						},
 						preview('network-firewall-logs', 'Logs', 'icon-[mdi--text-box-search-outline]')
 					]
 				},

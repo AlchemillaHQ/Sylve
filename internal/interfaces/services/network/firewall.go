@@ -78,16 +78,28 @@ type BulkDeleteFirewallNATRulesRequest struct {
 }
 
 type FirewallAdvancedRequest struct {
-	PreRules          string `json:"preRules" binding:"max=262144"`
-	PreNatDecl        string `json:"preNatDecl" binding:"max=262144"`
-	PostNatDecl       string `json:"postNatDecl" binding:"max=262144"`
-	PreTrafficAnchor  string `json:"preTrafficAnchor" binding:"max=262144"`
-	PostTrafficAnchor string `json:"postTrafficAnchor" binding:"max=262144"`
-	PostRules         string `json:"postRules" binding:"max=262144"`
+	PreRules          string `json:"preRules"`
+	PreNatDecl        string `json:"preNatDecl"`
+	PostNatDecl       string `json:"postNatDecl"`
+	PreTrafficAnchor  string `json:"preTrafficAnchor"`
+	PostTrafficAnchor string `json:"postTrafficAnchor"`
+	PostRules         string `json:"postRules"`
+	AutoRevert        bool   `json:"autoRevert"`
 }
 
 type FirewallAdvancedValidationDetails struct {
-	Detail string `json:"detail"`
+	Detail  string `json:"detail,omitempty"`
+	Section string `json:"section,omitempty"`
+	Line    int    `json:"line,omitempty"`
+}
+
+type FirewallAdvancedPending struct {
+	Token     string    `json:"token"`
+	ExpiresAt time.Time `json:"expiresAt"`
+}
+
+type FirewallAdvancedTokenRequest struct {
+	Token string `json:"token" binding:"required,max=64"`
 }
 
 type FirewallReorderRequest struct {

@@ -1,5 +1,6 @@
 import { APIResponseSchema, type APIResponse } from '$lib/types/common';
 import {
+	FirewallAdvancedPendingSchema,
 	FirewallAdvancedSettingsSchema,
 	FirewallLiveHitsResponseSchema,
 	FirewallNATRuleCounterSchema,
@@ -7,6 +8,7 @@ import {
 	FirewallTrafficRuleCounterSchema,
 	FirewallTrafficRuleSchema,
 	RenderedConfigSchema,
+	type FirewallAdvancedPending,
 	type FirewallAdvancedSettings,
 	type FirewallLiveHitsResponse,
 	type FirewallNATRuleCounter,
@@ -89,6 +91,7 @@ export interface FirewallAdvancedRequest {
 	preTrafficAnchor: string;
 	postTrafficAnchor: string;
 	postRules: string;
+	autoRevert?: boolean;
 }
 
 export async function getFirewallTrafficRules(
@@ -317,32 +320,89 @@ export async function reorderFirewallNATRules(
 	);
 }
 
-export async function getFirewallAdvancedSettings(): Promise<
-	FirewallAdvancedSettings | APIResponse
-> {
-	return await apiRequest('/network/firewall/advanced', FirewallAdvancedSettingsSchema, 'GET');
+export async function getFirewallAdvancedSettings(
+	options?: NodeAPIDataRequestOptions
+): Promise<FirewallAdvancedSettings | APIResponse> {
+	return await apiRequest(
+		'/network/firewall/advanced',
+		FirewallAdvancedSettingsSchema,
+		'GET',
+		undefined,
+		options
+	);
 }
 
 export async function previewRenderedConfig(
-	fields: FirewallAdvancedRequest
+	fields: FirewallAdvancedRequest,
+	options?: NodeAPIDataRequestOptions
 ): Promise<RenderedConfig | APIResponse> {
 	return await apiRequest(
 		'/network/firewall/advanced/preview',
 		RenderedConfigSchema,
 		'POST',
 		fields,
-		{ skipAuditLog: true }
+		{
+			...options,
+			skipAuditLog: true
+		}
 	);
 }
 
-export async function getRenderedConfigOnDisk(): Promise<RenderedConfig | APIResponse> {
-	return await apiRequest('/network/firewall/advanced/rendered', RenderedConfigSchema, 'GET');
+export async function getRenderedConfigOnDisk(
+	options?: NodeAPIDataRequestOptions
+): Promise<RenderedConfig | APIResponse> {
+	return await apiRequest(
+		'/network/firewall/advanced/rendered',
+		RenderedConfigSchema,
+		'GET',
+		undefined,
+		options
+	);
 }
 
 export async function updateFirewallAdvancedSettings(
-	fields: FirewallAdvancedRequest
+	fields: FirewallAdvancedRequest,
+	options?: NodeAPIDataRequestOptions
 ): Promise<APIResponse> {
-	return await apiRequest('/network/firewall/advanced', APIResponseSchema, 'PUT', fields);
+	return await apiRequest('/network/firewall/advanced', APIResponseSchema, 'PUT', fields, options);
+}
+
+export async function getFirewallAdvancedPending(
+	options?: NodeAPIDataRequestOptions
+): Promise<FirewallAdvancedPending | null | APIResponse> {
+	return await apiRequest(
+		'/network/firewall/advanced/pending',
+		FirewallAdvancedPendingSchema.nullable(),
+		'GET',
+		undefined,
+		{ ...options, preserveErrors: true }
+	);
+}
+
+export async function keepFirewallAdvancedChange(
+	token: string,
+	options?: NodeAPIDataRequestOptions
+): Promise<APIResponse> {
+	return await apiRequest(
+		'/network/firewall/advanced/keep',
+		APIResponseSchema,
+		'POST',
+		{ token },
+		options
+	);
+}
+
+export async function revertFirewallAdvancedChange(
+	token: string,
+	options?: NodeAPIDataRequestOptions
+): Promise<APIResponse> {
+	return await apiRequest(
+		'/network/firewall/advanced/revert',
+		APIResponseSchema,
+		'POST',
+		{ token },
+		options
+	);
 }
 
 export async function getFirewallLiveLogs(
