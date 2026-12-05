@@ -9,6 +9,7 @@
 package network
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net"
@@ -27,6 +28,7 @@ import (
 	networkServiceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services/network"
 	"github.com/alchemillahq/sylve/internal/logger"
 	"github.com/alchemillahq/sylve/internal/network/interfaceref"
+	notifier "github.com/alchemillahq/sylve/internal/notifications"
 	"github.com/alchemillahq/sylve/pkg/system"
 	"github.com/alchemillahq/sylve/pkg/utils"
 	"gorm.io/gorm"
@@ -238,11 +240,14 @@ func (s *Service) ApplyFirewallIfEnabled() error {
 
 func (s *Service) SyncFirewallRuntimeState() error {
 	if err := s.reconcileWireGuardManagedFirewallRowsForCurrentState(); err != nil {
-		return fmt.Errorf("failed to reconcile wireguard-managed firewall rules: %w", err)
+		return s.loadLastAppliedFirewallConfig(fmt.Errorf("failed to reconcile wireguard-managed firewall rules: %w", err))
 	}
 
 	if s.IsFirewallServiceEnabled() {
-		return s.ApplyFirewallConfig()
+		if err := s.ApplyFirewallConfig(); err != nil {
+			return s.loadLastAppliedFirewallConfig(err)
+		}
+		return nil
 	}
 
 	if !s.isPFEnabled() {
@@ -258,6 +263,61 @@ func (s *Service) SyncFirewallRuntimeState() error {
 	}
 
 	return s.DisableFirewall()
+}
+
+func (s *Service) loadLastAppliedFirewallConfig(cause error) error {
+	if !s.IsFirewallServiceEnabled() {
+		return cause
+	}
+	loadErr := s.reloadFirewallConfigOnDisk()
+	body, severity := "The firewall is off until the current rules can be applied.", "critical"
+	if loadErr == nil {
+		body, severity = "Sylve is running the rules from the last successful apply until the current rules can be applied.", "error"
+	}
+	if _, err := notifier.Emit(context.Background(), notifier.EventInput{
+		Kind:        "network.firewall.startup",
+		Title:       "Firewall rules couldn’t be applied at startup",
+		Body:        body + "\n\n" + cause.Error(),
+		Severity:    severity,
+		Source:      "network.firewall",
+		Fingerprint: "firewall-startup-apply",
+	}); err != nil && !errors.Is(err, notifier.ErrEmitterNotConfigured) {
+		logger.L.Warn().Err(err).Msg("firewall_startup_notification_failed")
+	}
+	if loadErr != nil {
+		return fmt.Errorf("%w (last applied firewall config not loaded: %v)", cause, loadErr)
+	}
+	return fmt.Errorf("%w (running the last applied firewall config)", cause)
+}
+
+func (s *Service) reloadFirewallConfigOnDisk() error {
+	s.firewallMutex.Lock()
+	defer s.firewallMutex.Unlock()
+
+	data, err := os.ReadFile(pfMainConfPath)
+	if err != nil {
+		return err
+	}
+	if !strings.Contains(string(data), pfManagedHeader) || string(data) == buildPFDisabledConfig() {
+		return fmt.Errorf("no_applied_firewall_config")
+	}
+	if err := s.ensurePFKernelModuleLoaded(); err != nil {
+		return err
+	}
+	if _, err := firewallRunCommand("/sbin/pfctl", "-f", pfMainConfPath); err != nil {
+		return err
+	}
+	containers, err := s.containersEnabled()
+	if err != nil {
+		return err
+	}
+	setPFFilterLocal(containers)
+	if !s.isPFEnabled() {
+		if _, err := firewallRunCommand("/sbin/pfctl", "-e"); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (s *Service) DisableFirewall() error {

@@ -22,6 +22,7 @@ import (
 	containerModels "github.com/alchemillahq/sylve/internal/db/models/container"
 	networkModels "github.com/alchemillahq/sylve/internal/db/models/network"
 	networkServiceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services/network"
+	notifier "github.com/alchemillahq/sylve/internal/notifications"
 )
 
 type fakeFirewallApplyRuntime struct {
@@ -627,5 +628,90 @@ func TestFirewallMutationValidationFailureDoesNotReapplyDatabasePolicy(t *testin
 	assertFirewallApplyFilesRestored(t, files)
 	if len(runtime.loads) != 0 || len(runtime.commands) != 2 || !runtime.enabled {
 		t.Fatalf("database rollback reapplied over independent policy: %+v", runtime)
+	}
+}
+
+type recordingNotifier struct{ events []notifier.EventInput }
+
+func (r *recordingNotifier) Emit(_ context.Context, input notifier.EventInput) (notifier.EmitResult, error) {
+	r.events = append(r.events, input)
+	return notifier.EmitResult{}, nil
+}
+
+func setupFirewallStartupTest(t *testing.T, firewallOn bool, wireGuardTable bool, pfConf string) (*Service, *fakeFirewallApplyRuntime, *recordingNotifier) {
+	t.Helper()
+	svc, runtime, _ := setupFirewallApplyTest(t, false)
+	runtime.validationErr = errors.New("candidate has a syntax error")
+	if firewallOn {
+		var settings models.BasicSettings
+		if err := svc.DB.First(&settings).Error; err != nil {
+			t.Fatal(err)
+		}
+		settings.Services = []models.AvailableService{models.Firewall}
+		if err := svc.DB.Save(&settings).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	if wireGuardTable {
+		if err := svc.DB.AutoMigrate(&networkModels.WireGuardServer{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := atomicWriteFile(pfMainConfPath, []byte(pfConf), 0644); err != nil {
+		t.Fatal(err)
+	}
+	recorder := &recordingNotifier{}
+	notifier.SetEmitter(recorder)
+	t.Cleanup(func() { notifier.SetEmitter(nil) })
+	return svc, runtime, recorder
+}
+
+func TestFirewallStartupFallsBackToTheLastAppliedConfig(t *testing.T) {
+	applied := pfManagedHeader + "\n\n# previous managed policy\nblock in quick all\n"
+	for name, wireGuardTable := range map[string]bool{"apply fails": true, "wireguard reconcile fails": false} {
+		t.Run(name, func(t *testing.T) {
+			svc, runtime, recorder := setupFirewallStartupTest(t, true, wireGuardTable, applied)
+			err := svc.SyncFirewallRuntimeState()
+			if err == nil || !strings.Contains(err.Error(), "running the last applied firewall config") {
+				t.Fatalf("startup error = %v", err)
+			}
+			if !runtime.enabled || len(runtime.loads) != 1 || runtime.loads[0] != applied {
+				t.Fatalf("last applied config not running: enabled=%t loads=%q", runtime.enabled, runtime.loads)
+			}
+			if len(recorder.events) != 1 || recorder.events[0].Kind != "network.firewall.startup" ||
+				recorder.events[0].Severity != "error" || recorder.events[0].Fingerprint != "firewall-startup-apply" {
+				t.Fatalf("notification = %+v", recorder.events)
+			}
+		})
+	}
+}
+
+func TestFirewallStartupStaysOffWithoutAnAppliedConfig(t *testing.T) {
+	for name, pfConf := range map[string]string{
+		"not managed by Sylve": "# independently loaded policy\nblock in quick all\n",
+		"firewall turned off":  buildPFDisabledConfig(),
+	} {
+		t.Run(name, func(t *testing.T) {
+			svc, runtime, recorder := setupFirewallStartupTest(t, true, true, pfConf)
+			if err := svc.SyncFirewallRuntimeState(); err == nil {
+				t.Fatal("startup failure was not reported")
+			}
+			if runtime.enabled || len(runtime.loads) != 0 {
+				t.Fatalf("PF started without an applied config: enabled=%t loads=%q", runtime.enabled, runtime.loads)
+			}
+			if len(recorder.events) != 1 || recorder.events[0].Severity != "critical" {
+				t.Fatalf("notification = %+v", recorder.events)
+			}
+		})
+	}
+}
+
+func TestFirewallStartupFailureWithTheFirewallOffChangesNothing(t *testing.T) {
+	svc, runtime, recorder := setupFirewallStartupTest(t, false, false, pfManagedHeader+"\nblock in quick all\n")
+	if err := svc.SyncFirewallRuntimeState(); err == nil {
+		t.Fatal("reconcile failure was not reported")
+	}
+	if runtime.enabled || len(runtime.loads) != 0 || len(recorder.events) != 0 {
+		t.Fatalf("firewall that is off was touched: enabled=%t loads=%q events=%+v", runtime.enabled, runtime.loads, recorder.events)
 	}
 }
