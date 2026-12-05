@@ -19,7 +19,9 @@ import (
 	directoryModels "github.com/alchemillahq/sylve/internal/db/models/directoryservices"
 )
 
-const controllerAttemptTimeout = 5 * time.Second
+// Each attempt covers CLDAP lookup, net ads testjoin and net ads info; on a
+// loaded host that sequence can exceed 5s even though testjoin succeeds.
+const controllerAttemptTimeout = 20 * time.Second
 const maxControllers = 8
 
 type ADDiscoveryInput struct {
