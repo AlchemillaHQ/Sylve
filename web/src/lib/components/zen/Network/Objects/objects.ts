@@ -191,6 +191,10 @@ const FIELD_ERRORS: Record<string, [Field, string]> = {
 	network_object_name_conflict: ['name', 'Another object uses this name'],
 	invalid_network_object_type: ['type', 'Choose a type'],
 	network_object_type_in_use: ['type', 'It’s in use, so its type can’t change'],
+	network_object_invalid_traffic_rule: [
+		'values',
+		'A traffic rule that uses it would match nothing'
+	],
 	network_object_values_required: ['values', 'Add at least one value'],
 	network_object_value_required: ['values', 'Remove the empty values'],
 	too_many_network_object_values: ['values', 'Use at most 1,024 values'],
@@ -326,7 +330,8 @@ function ago(iso: string, now: number): string {
 
 const REFRESH_ERRORS: Record<string, string> = {
 	firewall_apply_failed: 'The firewall couldn’t use the new addresses',
-	network_object_refresh_invalid_nat_rule: 'A NAT rule that uses it can’t take the new addresses'
+	network_object_refresh_invalid_nat_rule: 'A NAT rule that uses it can’t take the new addresses',
+	network_object_refresh_invalid_traffic_rule: 'A traffic rule that uses it would match nothing'
 };
 
 export function refreshState(object: NetworkObject, now: number): State | null {

@@ -17779,7 +17779,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "List all user-visible firewall traffic rules in evaluation order",
+                "description": "List all firewall traffic rules by priority. Rules managed by Sylve (such as the WireGuard port rule) come first with visible=false and cannot be edited, moved or deleted. pf applies the last matching rule unless a rule is quick.",
                 "produces": [
                     "application/json"
                 ],
@@ -17800,6 +17800,12 @@
                             "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
                         }
                     },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
@@ -17814,7 +17820,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Create and apply a firewall traffic rule",
+                "description": "Create and apply a firewall traffic rule. A 400 carries the specific reason as the error code; pf syntax errors add data.detail",
                 "consumes": [
                     "application/json"
                 ],
@@ -17983,6 +17989,12 @@
                             "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
                         }
                     },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
@@ -17999,7 +18011,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Replace the evaluation order of all user-visible firewall traffic rules and apply it",
+                "description": "Replace the order of all user-visible firewall traffic rules and apply it. Send every visible rule once with positions 1..N; managed rules stay first",
                 "consumes": [
                     "application/json"
                 ],
@@ -18083,7 +18095,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Replace and apply an existing user-managed firewall traffic rule",
+                "description": "Replace and apply an existing user-managed firewall traffic rule. A 400 carries the specific reason as the error code; pf syntax errors add data.detail",
                 "consumes": [
                     "application/json"
                 ],
@@ -46158,9 +46170,6 @@
         "github_com_alchemillahq_sylve_internal_interfaces_services_network.UpsertFirewallTrafficRuleRequest": {
             "type": "object",
             "required": [
-                "egressInterfaces",
-                "icmpTypes",
-                "ingressInterfaces",
                 "name"
             ],
             "properties": {

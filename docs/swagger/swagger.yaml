@@ -8604,9 +8604,6 @@ definitions:
         - none
         type: string
     required:
-    - egressInterfaces
-    - icmpTypes
-    - ingressInterfaces
     - name
     type: object
   github_com_alchemillahq_sylve_internal_interfaces_services_network.UpsertStaticRouteRequest:
@@ -25250,7 +25247,10 @@ paths:
       tags:
       - Network
     get:
-      description: List all user-visible firewall traffic rules in evaluation order
+      description: List all firewall traffic rules by priority. Rules managed by Sylve
+        (such as the WireGuard port rule) come first with visible=false and cannot
+        be edited, moved or deleted. pf applies the last matching rule unless a rule
+        is quick.
       produces:
       - application/json
       responses:
@@ -25260,6 +25260,10 @@ paths:
             $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-array_github_com_alchemillahq_sylve_internal_db_models_network_FirewallTrafficRule'
         "401":
           description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "403":
+          description: Forbidden
           schema:
             $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
         "500":
@@ -25274,7 +25278,8 @@ paths:
     post:
       consumes:
       - application/json
-      description: Create and apply a firewall traffic rule
+      description: Create and apply a firewall traffic rule. A 400 carries the specific
+        reason as the error code; pf syntax errors add data.detail
       parameters:
       - description: Create Firewall Traffic Rule Request
         in: body
@@ -25363,7 +25368,9 @@ paths:
     put:
       consumes:
       - application/json
-      description: Replace and apply an existing user-managed firewall traffic rule
+      description: Replace and apply an existing user-managed firewall traffic rule.
+        A 400 carries the specific reason as the error code; pf syntax errors add
+        data.detail
       parameters:
       - description: Traffic Rule ID
         in: path
@@ -25432,6 +25439,10 @@ paths:
           description: Unauthorized
           schema:
             $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
         "500":
           description: Internal Server Error
           schema:
@@ -25445,8 +25456,9 @@ paths:
     put:
       consumes:
       - application/json
-      description: Replace the evaluation order of all user-visible firewall traffic
-        rules and apply it
+      description: Replace the order of all user-visible firewall traffic rules and
+        apply it. Send every visible rule once with positions 1..N; managed rules
+        stay first
       parameters:
       - description: Complete Traffic Rule Reorder Request
         in: body

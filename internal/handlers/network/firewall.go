@@ -167,11 +167,12 @@ func writeFirewallNATRuleError(c *gin.Context, message string, fallbackCode stri
 }
 
 // @Summary List Firewall Traffic Rules
-// @Description List all user-visible firewall traffic rules in evaluation order
+// @Description List all firewall traffic rules by priority. Rules managed by Sylve (such as the WireGuard port rule) come first with visible=false and cannot be edited, moved or deleted. pf applies the last matching rule unless a rule is quick.
 // @Tags Network
 // @Produce json
 // @Security BearerAuth
 // @Failure 401 {object} internal.APIResponse[any] "Unauthorized"
+// @Failure 403 {object} internal.APIResponse[any] "Forbidden"
 // @Success 200 {object} internal.APIResponse[[]networkModels.FirewallTrafficRule] "Success"
 // @Failure 500 {object} internal.APIResponse[any] "Internal Server Error"
 // @Router /network/firewall/traffic [get]
@@ -204,6 +205,7 @@ func ListFirewallTrafficRules(svc *network.Service) gin.HandlerFunc {
 // @Produce json
 // @Security BearerAuth
 // @Failure 401 {object} internal.APIResponse[any] "Unauthorized"
+// @Failure 403 {object} internal.APIResponse[any] "Forbidden"
 // @Success 200 {object} internal.APIResponse[[]networkServiceInterfaces.FirewallTrafficRuleCounter] "Success"
 // @Failure 500 {object} internal.APIResponse[any] "Internal Server Error"
 // @Router /network/firewall/traffic/counters [get]
@@ -231,7 +233,7 @@ func ListFirewallTrafficRuleCounters(svc *network.Service) gin.HandlerFunc {
 }
 
 // @Summary Create Firewall Traffic Rule
-// @Description Create and apply a firewall traffic rule
+// @Description Create and apply a firewall traffic rule. A 400 carries the specific reason as the error code; pf syntax errors add data.detail
 // @Tags Network
 // @Accept json
 // @Produce json
@@ -267,7 +269,7 @@ func CreateFirewallTrafficRule(svc *network.Service) gin.HandlerFunc {
 }
 
 // @Summary Update Firewall Traffic Rule
-// @Description Replace and apply an existing user-managed firewall traffic rule
+// @Description Replace and apply an existing user-managed firewall traffic rule. A 400 carries the specific reason as the error code; pf syntax errors add data.detail
 // @Tags Network
 // @Accept json
 // @Produce json
@@ -382,7 +384,7 @@ func BulkDeleteFirewallTrafficRules(svc *network.Service) gin.HandlerFunc {
 }
 
 // @Summary Reorder Firewall Traffic Rules
-// @Description Replace the evaluation order of all user-visible firewall traffic rules and apply it
+// @Description Replace the order of all user-visible firewall traffic rules and apply it. Send every visible rule once with positions 1..N; managed rules stay first
 // @Tags Network
 // @Accept json
 // @Produce json

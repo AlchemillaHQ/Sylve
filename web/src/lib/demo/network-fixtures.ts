@@ -942,7 +942,7 @@ function createState(hostname: string): DemoNetworkState {
 				direction: 'in',
 				protocol: 'tcp',
 				ingressInterfaces: ['igb0'],
-				egressInterfaces: ['vm-production'],
+				egressInterfaces: [],
 				family: 'inet',
 				sourceRaw: 'any',
 				sourceObjId: null,
@@ -972,7 +972,7 @@ function createState(hostname: string): DemoNetworkState {
 				action: 'pass',
 				direction: 'out',
 				protocol: 'tcp_udp',
-				ingressInterfaces: ['vm-production'],
+				ingressInterfaces: [],
 				egressInterfaces: ['igb0'],
 				family: 'inet',
 				sourceRaw: '',
@@ -2615,7 +2615,18 @@ export function handleDemoNetworkRequest<T = unknown>(
 	}
 	if (path === '/network/firewall/traffic' && method === 'POST') {
 		const id = nextID(state.trafficRules);
-		state.trafficRules.push(buildTrafficRule(id, body));
+		const requested = numberValue(body, 'priority', 0);
+		const priority =
+			requested > 0
+				? Math.trunc(requested)
+				: Math.max(0, ...state.trafficRules.map((rule) => rule.priority)) + 1;
+		if (requested > 0) {
+			for (const rule of state.trafficRules) {
+				if (rule.priority >= priority) rule.priority += 1;
+			}
+		}
+		state.trafficRules.push(buildTrafficRule(id, { ...body, priority }));
+		state.trafficRules.sort((a, b) => a.priority - b.priority || a.id - b.id);
 		return success(id, 'firewall_traffic_rule_created', 201) as DemoNetworkResponse<T>;
 	}
 	if (path === '/network/firewall/traffic' && method === 'DELETE') {
@@ -2648,12 +2659,14 @@ export function handleDemoNetworkRequest<T = unknown>(
 	}
 	if (path === '/network/firewall/traffic/counters' && method === 'GET') {
 		return success(
-			state.trafficRules.map((rule, index) => ({
-				id: rule.id,
-				packets: (index + 1) * 18_421,
-				bytes: (index + 1) * 24_881_920,
-				updatedAt: new Date().toISOString()
-			}))
+			state.trafficRules
+				.filter((rule) => rule.visible && rule.kind !== 'advanced')
+				.map((rule, index) => ({
+					id: rule.id,
+					packets: (index + 1) * 18_421,
+					bytes: (index + 1) * 24_881_920,
+					updatedAt: new Date().toISOString()
+				}))
 		) as DemoNetworkResponse<T>;
 	}
 	if (path === '/network/firewall/traffic/reorder' && method === 'PUT') {
@@ -2672,8 +2685,8 @@ export function handleDemoNetworkRequest<T = unknown>(
 		const index = state.trafficRules.findIndex((item) => item.id === id);
 		if (index < 0)
 			return failure(
-				'firewall_rule_not_found',
-				'firewall_rule_not_found'
+				'failed_to_edit_firewall_traffic_rule',
+				'firewall_traffic_rule_not_found'
 			) as DemoNetworkResponse<T>;
 		state.trafficRules[index] = buildTrafficRule(
 			state.trafficRules[index].id,
@@ -2685,8 +2698,8 @@ export function handleDemoNetworkRequest<T = unknown>(
 	if (match && method === 'DELETE') {
 		if (!deleteByID(state.trafficRules, Number(match[1]))) {
 			return failure(
-				'firewall_rule_not_found',
-				'firewall_rule_not_found'
+				'failed_to_delete_firewall_traffic_rule',
+				'firewall_traffic_rule_not_found'
 			) as DemoNetworkResponse<T>;
 		}
 		return mutationSuccess('firewall_traffic_rule_deleted') as DemoNetworkResponse<T>;

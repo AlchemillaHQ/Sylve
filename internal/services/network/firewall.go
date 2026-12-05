@@ -52,6 +52,14 @@ const (
 var firewallRCConfPath = "/etc/rc.conf"
 var firewallRunCommand = utils.RunCommand
 var firewallWriteFile = atomicWriteFile
+var pfDevicePath = "/dev/pf"
+
+func SetPFDevicePathForTest(path string) func() {
+	previous := pfDevicePath
+	pfDevicePath = path
+	return func() { pfDevicePath = previous }
+}
+
 var pfValidationLinePattern = regexp.MustCompile(`^(.+?):([0-9]+):\s*(.+)$`)
 var pfTrafficRuleLabelPattern = regexp.MustCompile(`label\s+"sylve_trf_([0-9]+)"`)
 var pfNATRuleLabelPattern = regexp.MustCompile(`(?:label\s+"sylve_nat_([0-9]+)"|tag\s+"?sylve_nat_([0-9]+)"?)`)
@@ -275,7 +283,6 @@ func (s *Service) DisableFirewall() error {
 func (s *Service) GetFirewallTrafficRules() ([]networkModels.FirewallTrafficRule, error) {
 	var rules []networkModels.FirewallTrafficRule
 	if err := s.DB.
-		Where("visible = ?", true).
 		Order("priority ASC, id ASC").
 		Find(&rules).Error; err != nil {
 		return nil, err
@@ -356,7 +363,7 @@ func (s *Service) GetFirewallTrafficRuleCounters() ([]networkServiceInterfaces.F
 
 	counters := make([]networkServiceInterfaces.FirewallTrafficRuleCounter, 0, len(rules))
 	for _, rule := range rules {
-		if normalizeFirewallOption(rule.Kind, "standard") == "advanced" {
+		if !rule.Visible || normalizeFirewallOption(rule.Kind, "standard") == "advanced" {
 			continue
 		}
 		totals := totalsByRuleID[rule.ID]
@@ -372,49 +379,53 @@ func (s *Service) GetFirewallTrafficRuleCounters() ([]networkServiceInterfaces.F
 }
 
 func (s *Service) ensureDefaultAllowTrafficRules() error {
-	var count int64
-	if err := s.DB.Model(&networkModels.FirewallTrafficRule{}).Where("visible = ?", true).Count(&count).Error; err != nil {
-		return err
-	}
-
-	if count > 0 {
-		return nil
-	}
-
-	rules := []networkModels.FirewallTrafficRule{
-		{
-			Name:        defaultAllowRuleInName,
-			Description: "Auto-created by Sylve to preserve allow-by-default baseline policy.",
-			Visible:     true,
-			Enabled:     true,
-			Log:         false,
-			Quick:       false,
-			Priority:    defaultFirewallPriority,
-			Action:      "pass",
-			Direction:   "in",
-			Protocol:    "any",
-			Family:      "any",
-			SourceRaw:   "any",
-			DestRaw:     "any",
-		},
-		{
-			Name:        defaultAllowRuleOutName,
-			Description: "Auto-created by Sylve to preserve allow-by-default baseline policy.",
-			Visible:     true,
-			Enabled:     true,
-			Log:         false,
-			Quick:       false,
-			Priority:    defaultFirewallPriority + 1,
-			Action:      "pass",
-			Direction:   "out",
-			Protocol:    "any",
-			Family:      "any",
-			SourceRaw:   "any",
-			DestRaw:     "any",
-		},
-	}
-
-	return s.DB.Create(&rules).Error
+	return s.DB.Transaction(func(tx *gorm.DB) error {
+		var count int64
+		if err := tx.Model(&networkModels.FirewallTrafficRule{}).Where("visible = ?", true).Count(&count).Error; err != nil {
+			return err
+		}
+		if count > 0 {
+			return nil
+		}
+		maxHidden, err := s.maxHiddenTrafficPriority(tx)
+		if err != nil {
+			return err
+		}
+		priority := max(defaultFirewallPriority, maxHidden+1)
+		rules := []networkModels.FirewallTrafficRule{
+			{
+				Name:        defaultAllowRuleInName,
+				Description: "Auto-created by Sylve to preserve allow-by-default baseline policy.",
+				Visible:     true,
+				Enabled:     true,
+				Log:         false,
+				Quick:       false,
+				Priority:    priority,
+				Action:      "pass",
+				Direction:   "in",
+				Protocol:    "any",
+				Family:      "any",
+				SourceRaw:   "any",
+				DestRaw:     "any",
+			},
+			{
+				Name:        defaultAllowRuleOutName,
+				Description: "Auto-created by Sylve to preserve allow-by-default baseline policy.",
+				Visible:     true,
+				Enabled:     true,
+				Log:         false,
+				Quick:       false,
+				Priority:    priority + 1,
+				Action:      "pass",
+				Direction:   "out",
+				Protocol:    "any",
+				Family:      "any",
+				SourceRaw:   "any",
+				DestRaw:     "any",
+			},
+		}
+		return tx.Create(&rules).Error
+	})
 }
 
 func (s *Service) GetFirewallNATRules() ([]networkModels.FirewallNATRule, error) {
@@ -640,7 +651,7 @@ func (s *Service) restoreFirewallTrafficRulesAfterApplyFailure(
 	if rollbackErr := s.DB.Transaction(func(tx *gorm.DB) error {
 		return restoreFirewallTrafficRules(tx, snapshot)
 	}); rollbackErr != nil {
-		return errors.Join(applyErr, fmt.Errorf("firewall traffic rule rollback failed: %w", rollbackErr))
+		return fmt.Errorf("%v; firewall traffic rule rollback failed: %w", applyErr, rollbackErr)
 	}
 
 	var validationErr *pfValidationError
@@ -1472,7 +1483,10 @@ func (s *Service) CreateFirewallTrafficRule(req *networkServiceInterfaces.Upsert
 		return 0, err
 	}
 
-	if err := s.ApplyFirewallIfEnabled(); err != nil {
+	if err := s.checkFirewallTrafficRuleRenders(rule.ID); err != nil {
+		return 0, s.restoreFirewallTrafficRulesAfterApplyFailure(trafficSnapshot, err)
+	}
+	if err := s.applyFirewallTrafficRules(); err != nil {
 		return 0, s.restoreFirewallTrafficRulesAfterApplyFailure(trafficSnapshot, err)
 	}
 
@@ -1558,7 +1572,10 @@ func (s *Service) EditFirewallTrafficRule(id uint, req *networkServiceInterfaces
 		return err
 	}
 
-	if err := s.ApplyFirewallIfEnabled(); err != nil {
+	if err := s.checkFirewallTrafficRuleRenders(current.ID); err != nil {
+		return s.restoreFirewallTrafficRulesAfterApplyFailure(trafficSnapshot, err)
+	}
+	if err := s.applyFirewallTrafficRules(); err != nil {
 		return s.restoreFirewallTrafficRulesAfterApplyFailure(trafficSnapshot, err)
 	}
 
@@ -1566,11 +1583,86 @@ func (s *Service) EditFirewallTrafficRule(id uint, req *networkServiceInterfaces
 }
 
 func (s *Service) DeleteFirewallTrafficRule(id uint) error {
-	return s.deleteFirewallTrafficRules([]uint{id}, s.ApplyFirewallIfEnabled)
+	return s.deleteFirewallTrafficRules([]uint{id}, s.applyFirewallTrafficRules)
 }
 
 func (s *Service) DeleteFirewallTrafficRules(ids []uint) error {
-	return s.deleteFirewallTrafficRules(ids, s.ApplyFirewallIfEnabled)
+	return s.deleteFirewallTrafficRules(ids, s.applyFirewallTrafficRules)
+}
+
+func (s *Service) applyFirewallTrafficRules() error {
+	if s.IsFirewallServiceEnabled() {
+		return s.ApplyFirewallConfig()
+	}
+	return s.checkFirewallTrafficRules()
+}
+
+func (s *Service) checkFirewallTrafficRuleRenders(id uint) error {
+	var rule networkModels.FirewallTrafficRule
+	if err := s.DB.
+		Preload("SourceObj.Entries").
+		Preload("DestObj.Entries").
+		Preload("SrcPortObj.Entries").
+		Preload("DstPortObj.Entries").
+		First(&rule, id).Error; err != nil {
+		return err
+	}
+	rule.Enabled = true
+	rules := []networkModels.FirewallTrafficRule{rule}
+	objectTables, err := s.buildFirewallObjectTables(rules, nil)
+	if err != nil {
+		return err
+	}
+	if _, err := s.renderTrafficRules(rules, objectTables); err != nil {
+		return invalidFirewallTrafficRule(err)
+	}
+	return nil
+}
+
+func (s *Service) checkFirewallTrafficRules() error {
+	advanced, err := s.GetFirewallAdvancedSettings()
+	if err != nil {
+		return err
+	}
+
+	tmpDir, err := os.MkdirTemp("", "sylve-pf-check-*")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(tmpDir)
+
+	rendered, err := s.renderCurrentConfig(tmpDir, advanced.PreRules, advanced.PreNatDecl, advanced.PostNatDecl, advanced.PreTrafficAnchor, advanced.PostTrafficAnchor, advanced.PostRules)
+	if err != nil {
+		return err
+	}
+	if _, err := os.Stat(pfDevicePath); err != nil {
+		return nil
+	}
+	mainPath := filepath.Join(tmpDir, "pf.conf")
+	if err := os.WriteFile(mainPath, []byte(rendered.PfConf), 0644); err != nil {
+		return err
+	}
+	if _, err := firewallRunCommand("/sbin/pfctl", "-nf", mainPath); err != nil {
+		if !isPFParseFailure(err) {
+			logger.L.Warn().Err(err).Msg("firewall_traffic_rule_check_skipped")
+			return nil
+		}
+		return formatPFValidationError(err, map[string]string{
+			"pf.conf":            rendered.PfConf,
+			"nat-rules.conf":     rendered.NatRules,
+			"traffic-rules.conf": rendered.TrafficRules,
+		})
+	}
+	return nil
+}
+
+func isPFParseFailure(err error) bool {
+	for _, line := range strings.Split(extractCommandOutput(err.Error()), "\n") {
+		if pfValidationLinePattern.MatchString(strings.TrimSpace(line)) {
+			return true
+		}
+	}
+	return false
 }
 
 func normalizeFirewallTrafficRuleIDs(ids []uint) ([]uint, error) {
@@ -1719,7 +1811,7 @@ func (s *Service) ReorderFirewallTrafficRules(req []networkServiceInterfaces.Fir
 		return err
 	}
 
-	if err := s.ApplyFirewallIfEnabled(); err != nil {
+	if err := s.applyFirewallTrafficRules(); err != nil {
 		return s.restoreFirewallTrafficRulesAfterApplyFailure(trafficSnapshot, err)
 	}
 
@@ -3041,8 +3133,15 @@ func objectValuesForFirewall(obj *networkModels.Object) []string {
 }
 
 func firewallPortSelector(raw string, portObj *networkModels.Object) string {
-	if strings.TrimSpace(raw) != "" {
-		return strings.TrimSpace(raw)
+	if raw = strings.TrimSpace(raw); raw != "" {
+		if strings.HasPrefix(raw, "{") {
+			return raw
+		}
+		tokens := strings.Split(raw, ",")
+		for index := range tokens {
+			tokens[index] = strings.TrimSpace(tokens[index])
+		}
+		return compactPFList(tokens)
 	}
 
 	if portObj == nil {
@@ -3190,13 +3289,13 @@ func (s *Service) renderTrafficRules(rules []networkModels.FirewallTrafficRule, 
 		}
 
 		if rule.SourceObjID != nil && strings.TrimSpace(rule.SourceRaw) == "" && rule.SourceObj == nil {
-			return "", fmt.Errorf("traffic rule id=%d name=%q: source object id=%d could not be resolved", rule.ID, rule.Name, *rule.SourceObjID)
+			return "", fmt.Errorf("source_object_unresolved: traffic rule id=%d name=%q object id=%d", rule.ID, rule.Name, *rule.SourceObjID)
 		}
 		if rule.DestObjID != nil && strings.TrimSpace(rule.DestRaw) == "" && rule.DestObj == nil {
-			return "", fmt.Errorf("traffic rule id=%d name=%q: destination object id=%d could not be resolved", rule.ID, rule.Name, *rule.DestObjID)
+			return "", fmt.Errorf("destination_object_unresolved: traffic rule id=%d name=%q object id=%d", rule.ID, rule.Name, *rule.DestObjID)
 		}
 		if (rule.SrcPortObjID != nil && rule.SrcPortObj == nil) || (rule.DstPortObjID != nil && rule.DstPortObj == nil) {
-			return "", fmt.Errorf("traffic rule id=%d name=%q: port object could not be resolved", rule.ID, rule.Name)
+			return "", fmt.Errorf("port_object_unresolved: traffic rule id=%d name=%q", rule.ID, rule.Name)
 		}
 
 		families := familiesForRuleWithTables(rule.Family, rule.SourceObj, rule.DestObj, rule.SourceRaw, rule.DestRaw)
@@ -3207,7 +3306,10 @@ func (s *Service) renderTrafficRules(rules []networkModels.FirewallTrafficRule, 
 			families, validationFamily = []string{"inet6"}, "inet6"
 		}
 		for _, selector := range []string{rule.SourceRaw, rule.DestRaw} {
-			if err := s.validateFirewallAddress(selector, validationFamily, true, "traffic_address", true); err != nil {
+			if _, dynamic := interfaceref.DynamicAddressInterface(selector); dynamic {
+				continue
+			}
+			if err := validateFamilyAgainstRawAddress(selector, validationFamily, true, "traffic_address", true); err != nil {
 				return "", fmt.Errorf("traffic rule id=%d name=%q: %w", rule.ID, rule.Name, err)
 			}
 		}
@@ -3225,7 +3327,7 @@ func (s *Service) renderTrafficRules(rules []networkModels.FirewallTrafficRule, 
 		sourcePort := firewallPortSelector(rule.SrcPortsRaw, rule.SrcPortObj)
 		destPort := firewallPortSelector(rule.DstPortsRaw, rule.DstPortObj)
 		if (rule.SrcPortObjID != nil && sourcePort == "") || (rule.DstPortObjID != nil && destPort == "") {
-			return "", fmt.Errorf("traffic rule id=%d name=%q: port object has no values", rule.ID, rule.Name)
+			return "", fmt.Errorf("port_object_empty: traffic rule id=%d name=%q", rule.ID, rule.Name)
 		}
 		emitted := false
 
@@ -3308,7 +3410,7 @@ func (s *Service) renderTrafficRules(rules []networkModels.FirewallTrafficRule, 
 			}
 		}
 		if !emitted {
-			return "", fmt.Errorf("traffic rule id=%d name=%q has no usable address combination", rule.ID, rule.Name)
+			return "", fmt.Errorf("no_usable_address_combination: traffic rule id=%d name=%q", rule.ID, rule.Name)
 		}
 	}
 

@@ -28,7 +28,15 @@ var (
 	ErrStaticRouteSuggestionUnavailable = errors.New("static route suggestion unavailable")
 )
 
-var staticRouteCodePattern = regexp.MustCompile(`^[a-z0-9_]+$`)
+var errorCodePattern = regexp.MustCompile(`^[a-z0-9_]+$`)
+
+func errorCodePrefix(err error) string {
+	code, _, _ := strings.Cut(err.Error(), ":")
+	if !errorCodePattern.MatchString(code) {
+		return ""
+	}
+	return code
+}
 
 type invalidStaticRouteError struct {
 	code  string
@@ -50,11 +58,7 @@ func invalidStaticRoute(cause error) error {
 	if errors.Is(cause, ErrInvalidStaticRoute) {
 		return cause
 	}
-	code, _, _ := strings.Cut(cause.Error(), ":")
-	if !staticRouteCodePattern.MatchString(code) {
-		code = ""
-	}
-	return &invalidStaticRouteError{code: code, cause: cause}
+	return &invalidStaticRouteError{code: errorCodePrefix(cause), cause: cause}
 }
 
 func staticRouteNotFound(cause error) error {

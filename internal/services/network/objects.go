@@ -932,6 +932,16 @@ func (s *Service) EditObject(id uint, name string, oType string, values []string
 			return err
 		}
 	}
+	if used && !isDynamicObjectType(oType) {
+		candidate := object
+		candidate.Entries = make([]networkModels.ObjectEntry, 0, len(values))
+		for _, value := range values {
+			candidate.Entries = append(candidate.Entries, networkModels.ObjectEntry{ObjectID: id, Value: value})
+		}
+		if err := s.validateFirewallTrafficObjectChange(&candidate); err != nil {
+			return networkObjectConflict("network_object_invalid_traffic_rule", err)
+		}
+	}
 
 	autoUpdate, refreshInterval := objectRefreshSettings(oType)
 	preserveResolutions := isDynamicObjectType(object.Type) && isDynamicObjectType(oType)

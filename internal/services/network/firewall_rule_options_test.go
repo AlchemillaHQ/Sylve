@@ -145,8 +145,11 @@ func TestFirewallCombinedTrafficStreamUsesMainMacroContextAndPreservesWrapperOrd
 }
 
 func TestFirewallCreatePreservesExplicitDisabledFlag(t *testing.T) {
-	svc, db := newNetworkServiceForTest(t, &models.BasicSettings{}, &networkModels.FirewallTrafficRule{}, &networkModels.FirewallNATRule{})
+	svc, db := newNetworkServiceForTest(t, &models.BasicSettings{}, &networkModels.FirewallTrafficRule{}, &networkModels.FirewallNATRule{}, &networkModels.FirewallAdvancedSettings{})
 	if err := db.Create(&models.BasicSettings{}).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Create(&networkModels.FirewallAdvancedSettings{}).Error; err != nil {
 		t.Fatal(err)
 	}
 	for _, req := range []networkServiceInterfaces.UpsertFirewallTrafficRuleRequest{
@@ -178,8 +181,11 @@ func TestFirewallCreatePreservesExplicitDisabledFlag(t *testing.T) {
 }
 
 func TestFirewallMixedRowsShareOrderingAndHiddenRuleProtection(t *testing.T) {
-	svc, db := newNetworkServiceForTest(t, &models.BasicSettings{}, &networkModels.FirewallTrafficRule{})
+	svc, db := newNetworkServiceForTest(t, &models.BasicSettings{}, &networkModels.FirewallTrafficRule{}, &networkModels.FirewallNATRule{}, &networkModels.FirewallAdvancedSettings{})
 	if err := db.Create(&models.BasicSettings{}).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Create(&networkModels.FirewallAdvancedSettings{}).Error; err != nil {
 		t.Fatal(err)
 	}
 	hidden := networkModels.FirewallTrafficRule{Name: "WireGuard generated", Priority: 7, Action: "pass", Direction: "in", Family: "inet"}
@@ -209,7 +215,8 @@ func TestFirewallMixedRowsShareOrderingAndHiddenRuleProtection(t *testing.T) {
 		t.Fatal(err)
 	}
 	rules, err := svc.GetFirewallTrafficRules()
-	if err != nil || len(rules) != 2 || rules[0].ID != standardID || rules[0].Priority != 8 || rules[1].RawPF != raw || rules[1].Priority != 9 {
+	if err != nil || len(rules) != 3 || rules[0].ID != hidden.ID || rules[0].Priority != 7 ||
+		rules[1].ID != standardID || rules[1].Priority != 8 || rules[2].RawPF != raw || rules[2].Priority != 9 {
 		t.Fatalf("mixed visible order changed hidden priority or raw text: %+v err=%v", rules, err)
 	}
 	if err := svc.ReorderFirewallTrafficRules([]networkServiceInterfaces.FirewallReorderRequest{

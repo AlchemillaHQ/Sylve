@@ -323,6 +323,11 @@ func (s *Service) refreshObjectResolutions(object *networkModels.Object) (bool, 
 	if err := s.validateFirewallNATObjectRefresh(object, values); err != nil {
 		return false, err
 	}
+	candidate := *object
+	candidate.Resolutions = buildResolutionRows(object.ID, values)
+	if err := s.validateFirewallTrafficObjectChange(&candidate); err != nil {
+		return false, fmt.Errorf("network_object_refresh_invalid_traffic_rule: %w", err)
+	}
 	incomingChecksum := objectValuesChecksum(values)
 
 	existingChecksum := strings.TrimSpace(object.ResolutionChecksum)
@@ -521,6 +526,34 @@ func (s *Service) validateFirewallNATObjectRefresh(object *networkModels.Object,
 		return fmt.Errorf("network_object_refresh_invalid_nat_rule: %w", err)
 	}
 	return nil
+}
+
+func (s *Service) validateFirewallTrafficObjectChange(candidate *networkModels.Object) error {
+	if !s.DB.Migrator().HasTable(&networkModels.FirewallTrafficRule{}) {
+		return nil
+	}
+	var rules []networkModels.FirewallTrafficRule
+	if err := s.DB.Preload("SourceObj.Entries").Preload("DestObj.Entries").
+		Preload("SrcPortObj.Entries").Preload("DstPortObj.Entries").
+		Where("enabled = ? AND (source_obj_id = ? OR dest_obj_id = ?)", true, candidate.ID, candidate.ID).
+		Find(&rules).Error; err != nil {
+		return err
+	}
+	if len(rules) == 0 {
+		return nil
+	}
+	if _, err := s.buildFirewallObjectTables(rules, nil); err != nil {
+		return err
+	}
+	for i := range rules {
+		for _, ref := range []**networkModels.Object{&rules[i].SourceObj, &rules[i].DestObj} {
+			if *ref != nil && (*ref).ID == candidate.ID {
+				*ref = candidate
+			}
+		}
+	}
+	_, err := s.renderTrafficRules(rules, buildFirewallObjectTables(rules, nil))
+	return err
 }
 
 func (s *Service) StartObjectRefreshWorker(ctx context.Context) {

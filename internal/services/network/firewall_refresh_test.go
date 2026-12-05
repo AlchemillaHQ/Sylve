@@ -2115,7 +2115,7 @@ func TestReorderFirewallNATRulesRejectsDuplicateIDs(t *testing.T) {
 	}
 }
 
-func TestGetFirewallRulesExcludeHiddenManagedRules(t *testing.T) {
+func TestFirewallTrafficListShowsManagedRulesAndNATListHidesThem(t *testing.T) {
 	svc, db := newNetworkServiceForTest(t, &networkModels.FirewallTrafficRule{}, &networkModels.FirewallNATRule{})
 
 	if err := db.Create(&networkModels.FirewallTrafficRule{
@@ -2182,8 +2182,9 @@ func TestGetFirewallRulesExcludeHiddenManagedRules(t *testing.T) {
 	if err != nil {
 		t.Fatalf("expected traffic list to succeed: %v", err)
 	}
-	if len(trafficRules) != 1 || trafficRules[0].Name != "visible-traffic" {
-		t.Fatalf("expected only visible traffic rules, got: %+v", trafficRules)
+	if len(trafficRules) != 2 || trafficRules[0].Name != "hidden-traffic" || trafficRules[0].Visible ||
+		trafficRules[1].Name != "visible-traffic" || !trafficRules[1].Visible {
+		t.Fatalf("expected the managed rule first, then the visible one, got: %+v", trafficRules)
 	}
 
 	natRules, err := svc.GetFirewallNATRules()
@@ -2277,7 +2278,10 @@ func TestHiddenFirewallRulesCannotBeMutatedByGenericFlows(t *testing.T) {
 }
 
 func TestCreateFirewallRulesInsertAtPriorityAndShiftConflicts(t *testing.T) {
-	svc, db := newNetworkServiceForTest(t, &networkModels.FirewallTrafficRule{}, &networkModels.FirewallNATRule{})
+	svc, db := newNetworkServiceForTest(t, &models.BasicSettings{}, &networkModels.FirewallTrafficRule{}, &networkModels.FirewallNATRule{}, &networkModels.FirewallAdvancedSettings{})
+	if err := db.Create(&networkModels.FirewallAdvancedSettings{}).Error; err != nil {
+		t.Fatal(err)
+	}
 
 	hiddenTraffic := networkModels.FirewallTrafficRule{
 		Name:      "hidden-top",
