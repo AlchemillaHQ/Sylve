@@ -565,6 +565,9 @@ func RegisterRoutes(r *gin.Engine,
 			advanced.PUT("", networkHandlers.UpdateFirewallAdvancedSettings(networkService))
 			advanced.POST("/preview", networkHandlers.PreviewRenderedConfig(networkService))
 			advanced.GET("/rendered", networkHandlers.GetRenderedConfig(networkService))
+			advanced.GET("/pending", networkHandlers.GetFirewallAdvancedPendingChange(networkService))
+			advanced.POST("/keep", networkHandlers.KeepFirewallAdvancedChange(networkService))
+			advanced.POST("/revert", networkHandlers.RevertFirewallAdvancedChange(networkService))
 		}
 
 		routes := network.Group("/route")

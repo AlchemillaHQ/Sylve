@@ -114,7 +114,7 @@ func TestUpdateFirewallAdvancedSettingsValidatesBeforePersisting(t *testing.T) {
 	svc, db, originalSettings := setupFirewallAdvancedService(t)
 	stubFirewallValidationCommand(t, errors.New("command failed; output: pf.conf:2: syntax error"))
 
-	err := svc.UpdateFirewallAdvancedSettings(&networkServiceInterfaces.FirewallAdvancedRequest{PreRules: "invalid rule"})
+	_, err := svc.UpdateFirewallAdvancedSettings(&networkServiceInterfaces.FirewallAdvancedRequest{PreRules: "invalid rule"})
 	if !errors.Is(err, ErrInvalidFirewallAdvancedSettings) {
 		t.Fatalf("expected validation failure, got %v", err)
 	}

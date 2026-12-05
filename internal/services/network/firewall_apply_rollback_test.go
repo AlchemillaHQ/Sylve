@@ -367,9 +367,9 @@ func TestFirewallPodmanNATWithoutEgressDoesNotFailApply(t *testing.T) {
 
 func TestFirewallApplySyntaxFailureLeavesRunningPFAndBootSettingsUntouched(t *testing.T) {
 	svc, runtime, files := setupFirewallApplyTest(t, true)
-	runtime.validationErr = errors.New("candidate has a syntax error")
+	runtime.validationErr = errors.New("command execution failed: exit status 1, output: /tmp/sylve-pf-1/pf.conf:3: candidate has a syntax error")
 	var validationErr *pfValidationError
-	if err := svc.ApplyFirewallConfig(); !errors.As(err, &validationErr) || !strings.Contains(err.Error(), runtime.validationErr.Error()) {
+	if err := svc.ApplyFirewallConfig(); !errors.As(err, &validationErr) || !strings.Contains(err.Error(), "pf.conf:3: candidate has a syntax error") {
 		t.Fatalf("expected validation failure, got %v", err)
 	}
 	assertFirewallApplyFilesRestored(t, files)
@@ -600,12 +600,12 @@ func TestFirewallMutationValidationFailureDoesNotReapplyDatabasePolicy(t *testin
 	if err := svc.DB.Save(&settings).Error; err != nil {
 		t.Fatal(err)
 	}
-	runtime.validationErr = errors.New("invalid candidate")
+	runtime.validationErr = errors.New("command execution failed: exit status 1, output: /tmp/sylve-pf-1/pf.conf:3: invalid candidate")
 	_, err := svc.CreateFirewallTrafficRule(&networkServiceInterfaces.UpsertFirewallTrafficRuleRequest{
 		Name: "test", Kind: "advanced", RawPF: "block in from <sshguard>\n",
 	})
 	var validationErr *pfValidationError
-	if !errors.As(err, &validationErr) || !strings.Contains(err.Error(), runtime.validationErr.Error()) {
+	if !errors.As(err, &validationErr) || !strings.Contains(err.Error(), "pf.conf:3: invalid candidate") {
 		t.Fatalf("expected validation failure, got %v", err)
 	}
 	var rules []networkModels.FirewallTrafficRule
