@@ -14,6 +14,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/alchemillahq/sylve/internal/db/models"
 	networkModels "github.com/alchemillahq/sylve/internal/db/models/network"
 	networkServiceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services/network"
 )
@@ -283,7 +284,10 @@ func TestDeleteFirewallTrafficRulesRestoresCompleteSnapshotAfterApplyFailure(t *
 }
 
 func TestReorderFirewallTrafficRulesUsesVisiblePositionsAfterManagedRules(t *testing.T) {
-	svc, db := newNetworkServiceForTest(t, &networkModels.FirewallTrafficRule{})
+	svc, db := newNetworkServiceForTest(t, &models.BasicSettings{}, &networkModels.FirewallTrafficRule{}, &networkModels.FirewallNATRule{}, &networkModels.FirewallAdvancedSettings{})
+	if err := db.Create(&networkModels.FirewallAdvancedSettings{}).Error; err != nil {
+		t.Fatal(err)
+	}
 	hidden := networkModels.FirewallTrafficRule{
 		Name: "managed", Visible: true, Enabled: true, Priority: 1,
 		Action: "pass", Direction: "in", Protocol: "any", Family: "any",

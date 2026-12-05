@@ -9,6 +9,7 @@
 package network
 
 import (
+	"path/filepath"
 	"testing"
 
 	containerModels "github.com/alchemillahq/sylve/internal/db/models/container"
@@ -60,6 +61,7 @@ func newNetworkServiceForTest(t *testing.T, migrateModels ...any) (*Service, *go
 	t.Helper()
 
 	db := newNetworkServiceTestDB(t, migrateModels...)
+	t.Cleanup(SetPFDevicePathForTest(filepath.Join(t.TempDir(), "pf")))
 	return &Service{
 		DB:                db,
 		TelemetryDB:       db,

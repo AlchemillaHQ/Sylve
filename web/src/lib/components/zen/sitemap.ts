@@ -189,6 +189,12 @@ export function getNodeNavigation(
 			need: host,
 			children: [
 				{
+					id: 'network-objects',
+					label: 'Objects',
+					icon: 'icon-[clarity--objects-solid]',
+					href: `/${node}/network/objects`
+				},
+				{
 					id: 'network-interfaces',
 					label: 'Interfaces',
 					icon: 'icon-[carbon--network-interface]',
@@ -224,11 +230,12 @@ export function getNodeNavigation(
 					label: 'Firewall',
 					icon: 'icon-[mdi--firewall]',
 					children: [
-						preview(
-							'network-firewall-traffic',
-							'Traffic Rules',
-							'icon-[mdi--transit-connection-horizontal]'
-						),
+						{
+							id: 'network-firewall-traffic',
+							label: 'Traffic Rules',
+							icon: 'icon-[mdi--transit-connection-horizontal]',
+							href: `/${node}/network/firewall/traffic`
+						},
 						preview('network-firewall-nat', 'NAT Rules', 'icon-[mdi--swap-horizontal-bold]'),
 						preview('network-firewall-advanced', 'Advanced', 'icon-[mdi--cog-outline]'),
 						preview('network-firewall-logs', 'Logs', 'icon-[mdi--text-box-search-outline]')
@@ -282,12 +289,6 @@ export function getNodeNavigation(
 					]
 				},
 				preview('network-mdns', 'mDNS', 'icon-[mdi--broadcast]'),
-				{
-					id: 'network-objects',
-					label: 'Objects',
-					icon: 'icon-[clarity--objects-solid]',
-					href: `/${node}/network/objects`
-				},
 				preview('network-settings', 'Global Configuration', 'icon-[mdi--cog-outline]')
 			]
 		},

@@ -452,11 +452,11 @@ under sponsorship from the FreeBSD Foundation.
 				</Dialog.Close>
 			</div>
 			<ScrollArea
-				class="min-h-0 flex-1"
+				class="flex min-h-0 flex-1 flex-col"
 				fade
 				scrollbarYClasses="hidden"
 				viewportProps={{
-					class: 'overscroll-contain',
+					class: 'min-h-0 flex-1 overscroll-contain',
 					role: 'region',
 					'aria-label': 'Route settings',
 					tabindex: 0

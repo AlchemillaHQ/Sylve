@@ -15,7 +15,7 @@ import {
 	type FirewallTrafficRule,
 	type RenderedConfig
 } from '$lib/types/network/firewall';
-import { apiRequest, isAPIResponse } from '$lib/utils/http';
+import { apiRequest, isAPIResponse, type NodeAPIDataRequestOptions } from '$lib/utils/http';
 import z from 'zod/v4';
 
 export interface FirewallReorderRequest {
@@ -91,27 +91,30 @@ export interface FirewallAdvancedRequest {
 	postRules: string;
 }
 
-export async function getFirewallTrafficRules(): Promise<FirewallTrafficRule[] | APIResponse> {
+export async function getFirewallTrafficRules(
+	options?: NodeAPIDataRequestOptions
+): Promise<FirewallTrafficRule[] | APIResponse> {
 	return await apiRequest(
 		'/network/firewall/traffic',
 		FirewallTrafficRuleSchema.array(),
 		'GET',
 		undefined,
 		{
+			...options,
 			preserveErrors: true
 		}
 	);
 }
 
-export async function getFirewallTrafficRuleCounters(): Promise<
-	FirewallTrafficRuleCounter[] | APIResponse
-> {
+export async function getFirewallTrafficRuleCounters(
+	options?: NodeAPIDataRequestOptions
+): Promise<FirewallTrafficRuleCounter[] | APIResponse> {
 	const response = await apiRequest(
 		'/network/firewall/traffic/counters',
 		APIResponseSchema,
 		'GET',
 		undefined,
-		{ raw: true }
+		{ ...options, raw: true }
 	);
 
 	if (!isAPIResponse(response)) {
@@ -139,35 +142,69 @@ export async function getFirewallTrafficRuleCounters(): Promise<
 }
 
 export async function createFirewallTrafficRule(
-	payload: FirewallTrafficRuleUpsertRequest
+	payload: FirewallTrafficRuleUpsertRequest,
+	options?: NodeAPIDataRequestOptions
 ): Promise<number | APIResponse> {
 	return await apiRequest(
 		'/network/firewall/traffic',
 		z.number().int().positive(),
 		'POST',
-		payload
+		payload,
+		options
 	);
 }
 
 export async function updateFirewallTrafficRule(
 	id: number,
-	payload: FirewallTrafficRuleUpsertRequest
+	payload: FirewallTrafficRuleUpsertRequest,
+	options?: NodeAPIDataRequestOptions
 ): Promise<APIResponse> {
-	return await apiRequest(`/network/firewall/traffic/${id}`, APIResponseSchema, 'PUT', payload);
+	return await apiRequest(
+		`/network/firewall/traffic/${id}`,
+		APIResponseSchema,
+		'PUT',
+		payload,
+		options
+	);
 }
 
-export async function deleteFirewallTrafficRule(id: number): Promise<APIResponse> {
-	return await apiRequest(`/network/firewall/traffic/${id}`, APIResponseSchema, 'DELETE');
+export async function deleteFirewallTrafficRule(
+	id: number,
+	options?: NodeAPIDataRequestOptions
+): Promise<APIResponse> {
+	return await apiRequest(
+		`/network/firewall/traffic/${id}`,
+		APIResponseSchema,
+		'DELETE',
+		undefined,
+		options
+	);
 }
 
-export async function bulkDeleteFirewallTrafficRules(ids: number[]): Promise<APIResponse> {
-	return await apiRequest('/network/firewall/traffic', APIResponseSchema, 'DELETE', { ids });
+export async function bulkDeleteFirewallTrafficRules(
+	ids: number[],
+	options?: NodeAPIDataRequestOptions
+): Promise<APIResponse> {
+	return await apiRequest(
+		'/network/firewall/traffic',
+		APIResponseSchema,
+		'DELETE',
+		{ ids },
+		options
+	);
 }
 
 export async function reorderFirewallTrafficRules(
-	payload: FirewallReorderRequest[]
+	payload: FirewallReorderRequest[],
+	options?: NodeAPIDataRequestOptions
 ): Promise<APIResponse> {
-	return await apiRequest('/network/firewall/traffic/reorder', APIResponseSchema, 'PUT', payload);
+	return await apiRequest(
+		'/network/firewall/traffic/reorder',
+		APIResponseSchema,
+		'PUT',
+		payload,
+		options
+	);
 }
 
 export async function getFirewallNATRules(): Promise<FirewallNATRule[] | APIResponse> {

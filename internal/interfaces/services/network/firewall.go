@@ -21,12 +21,12 @@ type UpsertFirewallTrafficRuleRequest struct {
 	RawPF             string   `json:"rawPF" binding:"max=262144"`
 	StatePolicy       string   `json:"statePolicy" binding:"omitempty,oneof=default keep none"`
 	BlockResponse     string   `json:"blockResponse" binding:"omitempty,oneof=default drop return"`
-	ICMPTypes         []string `json:"icmpTypes" binding:"max=256,unique,dive,required,max=32"`
+	ICMPTypes         []string `json:"icmpTypes" binding:"max=256,unique,dive,min=1,max=32"`
 	Action            string   `json:"action" binding:"required_unless=Kind advanced,omitempty,oneof=pass block"`
 	Direction         string   `json:"direction" binding:"required_unless=Kind advanced,omitempty,oneof=in out"`
 	Protocol          string   `json:"protocol" binding:"required_unless=Kind advanced,omitempty,oneof=any tcp udp tcp_udp icmp icmp6"`
-	IngressInterfaces []string `json:"ingressInterfaces" binding:"max=64,unique,dive,required,max=64"`
-	EgressInterfaces  []string `json:"egressInterfaces" binding:"max=64,unique,dive,required,max=64"`
+	IngressInterfaces []string `json:"ingressInterfaces" binding:"max=64,unique,dive,min=1,max=64"`
+	EgressInterfaces  []string `json:"egressInterfaces" binding:"max=64,unique,dive,min=1,max=64"`
 	Family            string   `json:"family" binding:"required_unless=Kind advanced,omitempty,oneof=any inet inet6"`
 	SourceRaw         string   `json:"sourceRaw" binding:"max=2048"`
 	SourceObjID       *uint    `json:"sourceObjId" binding:"omitempty,gt=0"`

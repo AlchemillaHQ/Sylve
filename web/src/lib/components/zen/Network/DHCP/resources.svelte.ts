@@ -39,7 +39,13 @@ export function nodeResource<T>(options: {
 	const { hostname, lifetime, load, valid, initial, fallback, fresh, cache } = options;
 	const fetcher: ResourceFetcher<string, unknown> = async (node, _previous, { signal }) => {
 		const requestSignal = AbortSignal.any([signal, lifetime]);
-		const result = await load({ hostname: node, signal: requestSignal });
+		let result: T | APIResponse;
+		try {
+			result = await load({ hostname: node, signal: requestSignal });
+		} catch (error) {
+			requestSignal.throwIfAborted();
+			throw error;
+		}
 		requestSignal.throwIfAborted();
 		if (!valid(result)) throw new APIRequestError(result as APIResponse);
 		if (cache) void updateCache(cache, result, node);
