@@ -9,7 +9,10 @@
 package network
 
 import (
+	"fmt"
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	containerModels "github.com/alchemillahq/sylve/internal/db/models/container"
@@ -55,6 +58,74 @@ func newNetworkServiceTestDB(t *testing.T, migrateModels ...any) *gorm.DB {
 		&infoModels.FirewallRuleCounterTotal{},
 	)
 	return testutil.NewSQLiteTestDB(t, models...)
+}
+
+func TestMain(m *testing.M) {
+	root, err := os.MkdirTemp("", "sylve-network-test-*")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	useFirewallFiles(root)
+	run := firewallRunCommand
+	firewallRunCommand = func(command string, args ...string) (string, error) {
+		if !readOnlyFirewallCommand(command, args) {
+			return "", fmt.Errorf("unstubbed host change in test: %s %s", command, strings.Join(args, " "))
+		}
+		return run(command, args...)
+	}
+	code := m.Run()
+	_ = os.RemoveAll(root)
+	os.Exit(code)
+}
+
+func useFirewallFiles(root string) {
+	pfMainConfPath = filepath.Join(root, "pf.conf")
+	pfBackupConfPath = filepath.Join(root, "pf.conf.pre-sylve")
+	pfSylveDir = filepath.Join(root, "pf.sylve")
+	pfObjectTablesPath = filepath.Join(pfSylveDir, "object-tables.conf")
+	pfObjectTableEntriesDir = filepath.Join(pfSylveDir, "entries")
+	pfNatRulesPath = filepath.Join(pfSylveDir, "nat-rules.conf")
+	pfTrafficRulesPath = filepath.Join(pfSylveDir, "traffic-rules.conf")
+	firewallRCConfPath = filepath.Join(root, "rc.conf")
+}
+
+func sandboxFirewallFiles(t *testing.T) {
+	t.Helper()
+	previous := []string{pfMainConfPath, pfBackupConfPath, pfSylveDir, pfObjectTablesPath,
+		pfObjectTableEntriesDir, pfNatRulesPath, pfTrafficRulesPath, firewallRCConfPath}
+	t.Cleanup(func() {
+		pfMainConfPath, pfBackupConfPath, pfSylveDir, pfObjectTablesPath = previous[0], previous[1], previous[2], previous[3]
+		pfObjectTableEntriesDir, pfNatRulesPath, pfTrafficRulesPath, firewallRCConfPath = previous[4], previous[5], previous[6], previous[7]
+	})
+	useFirewallFiles(t.TempDir())
+}
+
+func readOnlyFirewallCommand(command string, args []string) bool {
+	switch command {
+	case "/sbin/kldstat":
+		return true
+	case "/sbin/sysctl":
+		return len(args) == 2 && args[0] == "-n"
+	case "/sbin/ifconfig":
+		return len(args) == 1
+	case "/sbin/route":
+		return len(args) > 1 && args[0] == "-n" && args[1] == "get"
+	case "/sbin/pfctl":
+		switch {
+		case len(args) == 0:
+			return false
+		case args[0] == "-nf" || args[0] == "-si" || args[0] == "-s":
+			return true
+		case args[0] == "-q":
+			return len(args) == 2 && strings.HasPrefix(args[1], "-s")
+		case args[0] == "-t":
+			return len(args) == 4 && args[2] == "-T" && args[3] == "show"
+		case args[0] == "-a":
+			return len(args) == 3 && strings.HasPrefix(args[2], "-vvs")
+		}
+	}
+	return false
 }
 
 func newNetworkServiceForTest(t *testing.T, migrateModels ...any) (*Service, *gorm.DB) {

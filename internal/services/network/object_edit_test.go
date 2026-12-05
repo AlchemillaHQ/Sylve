@@ -12,7 +12,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -40,9 +39,10 @@ func breakFirewallForTest(t *testing.T, db *gorm.DB) *testFirewall {
 	if err := db.Create(&networkModels.FirewallAdvancedSettings{}).Error; err != nil {
 		t.Fatalf("seed firewall settings: %v", err)
 	}
-	previousRCPath := firewallRCConfPath
-	firewallRCConfPath = filepath.Join(t.TempDir(), "rc.conf")
-	t.Cleanup(func() { firewallRCConfPath = previousRCPath })
+	sandboxFirewallFiles(t)
+	if err := atomicWriteFile(pfMainConfPath, []byte(pfManagedHeader+"\npass all\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
 
 	firewall := &testFirewall{broken: true}
 	previousRunCommand := firewallRunCommand

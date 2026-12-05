@@ -141,22 +141,9 @@ func (runtime *fakeFirewallApplyRuntime) run(command string, args ...string) (st
 
 func setupFirewallApplyTest(t *testing.T, enabled bool) (*Service, *fakeFirewallApplyRuntime, []firewallFileState) {
 	t.Helper()
-	previousPaths := []string{pfMainConfPath, pfBackupConfPath, pfSylveDir, pfObjectTablesPath, pfObjectTableEntriesDir, pfNatRulesPath, pfTrafficRulesPath, firewallRCConfPath}
+	sandboxFirewallFiles(t)
 	previousRun, previousWrite := firewallRunCommand, firewallWriteFile
-	root := t.TempDir()
-	pfMainConfPath = filepath.Join(root, "pf.conf")
-	pfBackupConfPath = filepath.Join(root, "pf.conf.pre-sylve")
-	pfSylveDir = filepath.Join(root, "pf.sylve")
-	pfObjectTablesPath = filepath.Join(pfSylveDir, "object-tables.conf")
-	pfObjectTableEntriesDir = filepath.Join(pfSylveDir, "entries")
-	pfNatRulesPath = filepath.Join(pfSylveDir, "nat-rules.conf")
-	pfTrafficRulesPath = filepath.Join(pfSylveDir, "traffic-rules.conf")
-	firewallRCConfPath = filepath.Join(root, "rc.conf")
-	t.Cleanup(func() {
-		pfMainConfPath, pfBackupConfPath, pfSylveDir, pfObjectTablesPath = previousPaths[0], previousPaths[1], previousPaths[2], previousPaths[3]
-		pfObjectTableEntriesDir, pfNatRulesPath, pfTrafficRulesPath, firewallRCConfPath = previousPaths[4], previousPaths[5], previousPaths[6], previousPaths[7]
-		firewallRunCommand, firewallWriteFile = previousRun, previousWrite
-	})
+	t.Cleanup(func() { firewallRunCommand, firewallWriteFile = previousRun, previousWrite })
 	runtime := &fakeFirewallApplyRuntime{enabled: enabled, tables: map[string]string{
 		"sylve_obj_41_inet": "10.9.9.9\n", "sshguard": "8.8.8.8\n", "friends": "10.32.51.0/24\n",
 	}}
