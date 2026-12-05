@@ -48,6 +48,7 @@ under sponsorship from the FreeBSD Foundation.
 	let {
 		hostname,
 		route,
+		preset,
 		interfaces,
 		switches,
 		objects,
@@ -58,6 +59,7 @@ under sponsorship from the FreeBSD Foundation.
 	}: {
 		hostname: string;
 		route?: StaticRoute;
+		preset?: Draft;
 		interfaces: Iface[];
 		switches: SwitchList | null;
 		objects: NetworkObject[];
@@ -70,7 +72,7 @@ under sponsorship from the FreeBSD Foundation.
 	const id = $props.id();
 	const lifetime = new AbortController();
 	const saved = untrack(() => route);
-	const initial = draftFrom(saved);
+	const initial = saved ? draftFrom(saved) : (untrack(() => preset) ?? draftFrom());
 
 	let draft = $state<Draft>(structuredClone(initial));
 	let touched = $state<Partial<Record<Field, boolean>>>({});
@@ -427,7 +429,13 @@ under sponsorship from the FreeBSD Foundation.
 							aria-hidden="true"
 						></span>
 						<span class="min-w-0 break-all">
-							{saved ? (readOnly ? saved.name : `Edit Route — ${saved.name}`) : 'New Route'}
+							{saved
+								? readOnly
+									? saved.name
+									: `Edit Route — ${saved.name}`
+								: preset
+									? 'New Return Route'
+									: 'New Route'}
 						</span>
 					</Dialog.Title>
 					<Dialog.Description class="sr-only">

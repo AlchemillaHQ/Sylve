@@ -30,33 +30,35 @@ under sponsorship from the FreeBSD Foundation.
 	import { errorCode } from '../../../Shares/shared';
 	import {
 		addressObjects,
-		draftFrom,
 		effectiveFamily,
 		FAMILIES,
 		familyLabel,
-		fieldError,
 		firewallInterfaceChoices,
-		icmpChoices,
 		isICMP,
-		lockout,
 		objectSummary,
 		summaryText,
 		portObjects,
 		positionAfter,
 		positionIndex,
 		positionPriority,
-		problems,
 		PROTOCOLS,
 		protocolLabel,
+		usesPorts,
+		validationDetail,
+		type Position,
+		type Protocol
+	} from '../rules';
+	import {
+		draftFrom,
+		fieldError,
+		icmpChoices,
+		lockout,
+		problems,
 		request,
 		requestError,
 		uiConnection,
-		usesPorts,
-		validationDetail,
 		type Draft,
 		type Field,
-		type Position,
-		type Protocol,
 		type Rule
 	} from './traffic';
 
@@ -885,13 +887,13 @@ under sponsorship from the FreeBSD Foundation.
 								'source',
 								'Source',
 								'Where the traffic comes from: an address, a network, (interface) for that interface’s own addresses, or an object. Leave it empty for any.',
-								addressObjects(objects)
+								addressObjects(objects, effectiveFamily(draft))
 							)}
 							{@render selector(
 								'destination',
 								'Destination',
 								'Where the traffic is going: an address, a network, (interface) for that interface’s own addresses, or an object. Leave it empty for any.',
-								addressObjects(objects)
+								addressObjects(objects, effectiveFamily(draft))
 							)}
 						</div>
 						{#if usesPorts(draft.protocol)}

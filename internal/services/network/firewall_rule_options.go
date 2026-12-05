@@ -306,10 +306,18 @@ func firewallBINATSourceSelector(obj *networkModels.Object, family string, table
 	if family == "inet6" {
 		values = table.Inet6Values
 	}
-	if len(values) != 1 {
-		return "", fmt.Errorf("binat_source_requires_single_address: object_id=%d family=%s addresses=%d", obj.ID, family, len(values))
+	if len(values) != 1 || !isHostAddress(values[0]) {
+		return "", fmt.Errorf("binat_source_requires_single_address: object_id=%d family=%s addresses=%v", obj.ID, family, values)
 	}
 	return values[0], nil
+}
+
+func isHostAddress(value string) bool {
+	if !strings.Contains(value, "/") {
+		return true
+	}
+	prefix, err := netip.ParsePrefix(value)
+	return err == nil && prefix.IsSingleIP()
 }
 
 func (s *Service) validateFirewallBINATSource(req *networkServiceInterfaces.UpsertFirewallNATRuleRequest) error {

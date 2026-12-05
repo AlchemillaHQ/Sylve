@@ -254,12 +254,13 @@ func DeleteStaticRoute(svc *network.Service) gin.HandlerFunc {
 }
 
 // @Summary Suggest routes from NAT rule
-// @Description Derive static return-route suggestions from a policy-routed SNAT or BINAT rule
+// @Description Derive static return-route suggestions from a policy-routed SNAT or BINAT rule whose egress uses its own routing table. A 409 carries the reason as the error code, such as nat_rule_egress_uses_the_main_routing_table or no_route_to_nat_source
 // @Tags Network
 // @Produce json
 // @Security BearerAuth
 // @Failure 401 {object} internal.APIResponse[any] "Unauthorized"
-// @Param id path int true "Firewall NAT Rule ID"
+// @Failure 403 {object} internal.APIResponse[any] "Forbidden"
+// @Param id path int true "Firewall NAT Rule ID" minimum(1)
 // @Success 200 {object} internal.APIResponse[[]networkServiceInterfaces.StaticRouteSuggestion] "Success"
 // @Failure 400 {object} internal.APIResponse[any] "Bad Request"
 // @Failure 404 {object} internal.APIResponse[any] "Not Found"

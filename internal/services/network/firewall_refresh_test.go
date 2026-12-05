@@ -1570,7 +1570,7 @@ func TestValidateFirewallNATRuleRequestRejects(t *testing.T) {
 			NATType: "dnat", Protocol: "tcp", Family: "inet", IngressInterfaces: []string{"em0"}, EgressInterfaces: []string{"em1"}, DNATTargetRaw: "10.0.0.10",
 		}, "dnat_rejects_egress_interfaces"},
 		{"dnat with translate mode", networkServiceInterfaces.UpsertFirewallNATRuleRequest{
-			NATType: "dnat", Protocol: "tcp", Family: "inet", IngressInterfaces: []string{"em0"}, DNATTargetRaw: "10.0.0.10", TranslateMode: "interface",
+			NATType: "dnat", Protocol: "tcp", Family: "inet", IngressInterfaces: []string{"em0"}, DNATTargetRaw: "10.0.0.10", TranslateMode: "address",
 		}, "dnat_rejects_translate_mode"},
 		{"dnat ports without transport protocol", networkServiceInterfaces.UpsertFirewallNATRuleRequest{
 			NATType: "dnat", Protocol: "any", Family: "inet", IngressInterfaces: []string{"em0"}, DNATTargetRaw: "10.0.0.10", DstPortsRaw: "443",
@@ -1723,6 +1723,7 @@ func TestValidateFirewallNATRuleRequestPolicyRoutingAcceptsValidSNATAndBINAT(t *
 
 func TestCreateAndEditFirewallNATRulePolicyRoutingPersistence(t *testing.T) {
 	svc, db := newNetworkServiceForTest(t, &networkModels.FirewallNATRule{})
+	seedFirewallBaseline(t, db)
 	boolPtr := func(v bool) *bool { return &v }
 
 	createReq := &networkServiceInterfaces.UpsertFirewallNATRuleRequest{
@@ -2115,7 +2116,7 @@ func TestReorderFirewallNATRulesRejectsDuplicateIDs(t *testing.T) {
 	}
 }
 
-func TestFirewallTrafficListShowsManagedRulesAndNATListHidesThem(t *testing.T) {
+func TestFirewallListsShowManagedRulesFirst(t *testing.T) {
 	svc, db := newNetworkServiceForTest(t, &networkModels.FirewallTrafficRule{}, &networkModels.FirewallNATRule{})
 
 	if err := db.Create(&networkModels.FirewallTrafficRule{
@@ -2191,8 +2192,9 @@ func TestFirewallTrafficListShowsManagedRulesAndNATListHidesThem(t *testing.T) {
 	if err != nil {
 		t.Fatalf("expected nat list to succeed: %v", err)
 	}
-	if len(natRules) != 1 || natRules[0].Name != "visible-nat" {
-		t.Fatalf("expected only visible nat rules, got: %+v", natRules)
+	if len(natRules) != 2 || natRules[0].Name != "hidden-nat" || natRules[0].Visible ||
+		natRules[1].Name != "visible-nat" || !natRules[1].Visible {
+		t.Fatalf("expected the managed NAT rule first, then the visible one, got: %+v", natRules)
 	}
 }
 

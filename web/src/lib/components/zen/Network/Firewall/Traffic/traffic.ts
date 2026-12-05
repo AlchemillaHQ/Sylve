@@ -8,32 +8,38 @@
  * under sponsorship from the FreeBSD Foundation.
  */
 
-import type {
-	FirewallReorderRequest,
-	FirewallTrafficRuleUpsertRequest
-} from '$lib/api/network/firewall';
+import type { FirewallTrafficRuleUpsertRequest } from '$lib/api/network/firewall';
 import type { APIResponse } from '$lib/types/common';
 import type { FirewallTrafficRule } from '$lib/types/network/firewall';
 import type { Iface } from '$lib/types/network/iface';
 import type { NetworkObject } from '$lib/types/network/object';
 import type { SwitchList } from '$lib/types/network/switch';
-import { getAPIErrorText } from '$lib/utils/http';
-import {
-	firewallValidationDetail,
-	icmp6TypeOptions,
-	icmpTypeOptions
-} from '$lib/utils/network/firewall';
-import { isValidIPv4, isValidIPv6, isValidUnmappedIPv6 } from '$lib/utils/string';
+import { icmp6TypeOptions, icmpTypeOptions } from '$lib/utils/network/firewall';
+import { isValidIPv4, isValidUnmappedIPv6 } from '$lib/utils/string';
 import { Address4, Address6 } from 'ip-address';
 import { errorCode } from '../../../Shares/shared';
-import { interfaceKind } from '../../Interfaces/interfaces';
-import { addresses } from '../../Objects/objects';
-import { interfaceChoices } from '../../Routes/routes';
+import {
+	addressFamily,
+	addressIssue,
+	bytes,
+	DYNAMIC_ADDRESS,
+	effectiveFamily,
+	firewallRequestError,
+	isICMP,
+	objectValues,
+	portIssue,
+	portRange,
+	portTokens,
+	targetObjectId,
+	targetRaw,
+	toTarget,
+	usesPorts,
+	type Family,
+	type Protocol,
+	type Target
+} from '../rules';
 
 export type Rule = FirewallTrafficRule;
-export type Protocol = Rule['protocol'];
-type Family = Rule['family'];
-export type Target = { objectId: number } | { value: string };
 
 export type TrafficData = {
 	hostname: string;
@@ -76,49 +82,6 @@ export type Field =
 	| 'sourcePorts'
 	| 'destination'
 	| 'destinationPorts';
-
-export const DYNAMIC_ADDRESS = /^\(([A-Za-z0-9][A-Za-z0-9_.-]{0,63})\)$/;
-
-export const PROTOCOLS: { value: Protocol; label: string }[] = [
-	{ value: 'any', label: 'Any' },
-	{ value: 'tcp', label: 'TCP' },
-	{ value: 'udp', label: 'UDP' },
-	{ value: 'tcp_udp', label: 'TCP + UDP' },
-	{ value: 'icmp', label: 'ICMP' },
-	{ value: 'icmp6', label: 'ICMPv6' }
-];
-
-export const FAMILIES: { value: Family; label: string }[] = [
-	{ value: 'any', label: 'IPv4 + IPv6' },
-	{ value: 'inet', label: 'IPv4' },
-	{ value: 'inet6', label: 'IPv6' }
-];
-
-export function protocolLabel(protocol: Protocol): string {
-	return PROTOCOLS.find((option) => option.value === protocol)?.label ?? protocol;
-}
-
-export function familyLabel(family: Family): string {
-	return FAMILIES.find((option) => option.value === family)?.label ?? family;
-}
-
-export function protocolText(rule: Pick<Rule, 'protocol' | 'family'>): string {
-	if (isICMP(rule.protocol)) return protocolLabel(rule.protocol);
-	return [
-		rule.family === 'any' ? '' : familyLabel(rule.family),
-		rule.protocol === 'any' ? '' : protocolLabel(rule.protocol)
-	]
-		.filter(Boolean)
-		.join(' ');
-}
-
-export function usesPorts(protocol: Protocol): boolean {
-	return protocol === 'tcp' || protocol === 'udp' || protocol === 'tcp_udp';
-}
-
-export function isICMP(protocol: Protocol): boolean {
-	return protocol === 'icmp' || protocol === 'icmp6';
-}
 
 const ICMP_LABELS: Record<string, string> = {
 	echoreq: 'Echo Request',
@@ -174,17 +137,6 @@ export function icmpChoices(protocol: Protocol): { value: string; label: string 
 	}));
 }
 
-export function effectiveFamily(draft: Pick<Draft, 'protocol' | 'family'>): Family {
-	if (draft.protocol === 'icmp') return 'inet';
-	if (draft.protocol === 'icmp6') return 'inet6';
-	return draft.family;
-}
-
-function target(objectId: number | null, raw: string): Target {
-	if (objectId !== null) return { objectId };
-	return { value: raw.trim().toLowerCase() === 'any' ? '' : raw };
-}
-
 export function interfaceNames(rule: Rule): string[] {
 	return rule.direction === 'out' ? rule.egressInterfaces : rule.ingressInterfaces;
 }
@@ -227,21 +179,13 @@ export function draftFrom(rule?: Rule): Draft {
 		protocol: rule.protocol,
 		family: rule.family,
 		icmpTypes: [...rule.icmpTypes],
-		source: target(rule.sourceObjId, rule.sourceRaw),
-		sourcePorts: target(rule.srcPortObjId, rule.srcPortsRaw),
-		destination: target(rule.destObjId, rule.destRaw),
-		destinationPorts: target(rule.dstPortObjId, rule.dstPortsRaw),
+		source: toTarget(rule.sourceObjId, rule.sourceRaw),
+		sourcePorts: toTarget(rule.srcPortObjId, rule.srcPortsRaw),
+		destination: toTarget(rule.destObjId, rule.destRaw),
+		destinationPorts: toTarget(rule.dstPortObjId, rule.dstPortsRaw),
 		quick: rule.quick,
 		log: rule.log
 	};
-}
-
-function raw(value: Target): string {
-	return 'value' in value ? value.value.trim() : '';
-}
-
-function objectId(value: Target): number | null {
-	return 'objectId' in value ? value.objectId : null;
 }
 
 export function request(draft: Draft, priority?: number): FirewallTrafficRuleUpsertRequest {
@@ -268,65 +212,15 @@ export function request(draft: Draft, priority?: number): FirewallTrafficRuleUps
 		protocol: draft.protocol,
 		family: effectiveFamily(draft),
 		icmpTypes: isICMP(draft.protocol) ? [...draft.icmpTypes] : [],
-		sourceRaw: raw(draft.source),
-		sourceObjId: objectId(draft.source),
-		destRaw: raw(draft.destination),
-		destObjId: objectId(draft.destination),
-		srcPortsRaw: ports ? raw(draft.sourcePorts) : '',
-		srcPortObjId: ports ? objectId(draft.sourcePorts) : null,
-		dstPortsRaw: ports ? raw(draft.destinationPorts) : '',
-		dstPortObjId: ports ? objectId(draft.destinationPorts) : null
+		sourceRaw: targetRaw(draft.source),
+		sourceObjId: targetObjectId(draft.source),
+		destRaw: targetRaw(draft.destination),
+		destObjId: targetObjectId(draft.destination),
+		srcPortsRaw: ports ? targetRaw(draft.sourcePorts) : '',
+		srcPortObjId: ports ? targetObjectId(draft.sourcePorts) : null,
+		dstPortsRaw: ports ? targetRaw(draft.destinationPorts) : '',
+		dstPortObjId: ports ? targetObjectId(draft.destinationPorts) : null
 	};
-}
-
-function bytes(value: string): number {
-	return new TextEncoder().encode(value).length;
-}
-
-function addressFamily(value: string): 'inet' | 'inet6' | null {
-	if (isValidIPv4(value) || isValidIPv4(value, true)) return 'inet';
-	if (isValidIPv6(value) || isValidIPv6(value, true)) return 'inet6';
-	return null;
-}
-
-function addressIssue(value: Target, family: Family): string {
-	if (!('value' in value)) return '';
-	const text = value.value.trim();
-	if (!text || text.toLowerCase() === 'any') return '';
-	if (bytes(text) > 2048) return 'It’s too long';
-	if (text.startsWith('(')) {
-		return DYNAMIC_ADDRESS.test(text) ? '' : 'Use an interface name like (igb0)';
-	}
-	const found = addressFamily(text);
-	if (!found) return 'It isn’t an address or network';
-	if (family === 'inet' && found === 'inet6') return 'Use an IPv4 address here';
-	if (family === 'inet6' && found === 'inet') return 'Use an IPv6 address here';
-	return '';
-}
-
-function portTokens(value: string): string[] {
-	let text = value.trim();
-	if (text.startsWith('{') && text.endsWith('}')) text = text.slice(1, -1).trim();
-	return text.split(',').map((token) => token.trim());
-}
-
-function portRange(token: string): [number, number] | null {
-	const match = /^(\d{1,5})(?::(\d{1,5}))?$/.exec(token.trim());
-	if (!match) return null;
-	const start = Number(match[1]);
-	const end = match[2] === undefined ? start : Number(match[2]);
-	if (start < 1 || end > 65535 || end < start) return null;
-	return [start, end];
-}
-
-function portIssue(value: Target): string {
-	if (!('value' in value)) return '';
-	const text = value.value.trim();
-	if (!text) return '';
-	if (bytes(text) > 2048) return 'It’s too long';
-	const tokens = portTokens(text);
-	if (tokens.length > 4096) return 'Use at most 4096 ports';
-	return tokens.every((token) => portRange(token)) ? '' : 'Use ports like 443 or 8000:8080';
 }
 
 export function problems(draft: Draft): Partial<Record<Field, string>> {
@@ -356,70 +250,6 @@ export function problems(draft: Draft): Partial<Record<Field, string>> {
 	return issues;
 }
 
-export function addressObjects(objects: NetworkObject[]): NetworkObject[] {
-	return objects.filter((object) => ['Host', 'Network', 'FQDN', 'List'].includes(object.type));
-}
-
-export function portObjects(objects: NetworkObject[]): NetworkObject[] {
-	return objects.filter((object) => object.type === 'Port');
-}
-
-function objectValues(object: NetworkObject): string[] {
-	if (object.type === 'FQDN' || object.type === 'List') {
-		return (object.resolutions ?? [])
-			.map((resolution) => (resolution.resolvedValue || resolution.resolvedIp).trim())
-			.filter(Boolean);
-	}
-	return (object.entries ?? []).map((entry) => entry.value.trim()).filter(Boolean);
-}
-
-export function objectSummary(object: NetworkObject | undefined): { value: string; note: string } {
-	if (!object) return { value: '', note: '' };
-	const entries = (object.entries ?? []).map((entry) => entry.value.trim()).filter(Boolean);
-	if (object.type === 'FQDN' || object.type === 'List') {
-		const count = object.resolvedCount ?? 0;
-		return {
-			value: object.type === 'FQDN' ? (entries[0] ?? '') : '',
-			note: count ? addresses(count) : 'Nothing resolved yet'
-		};
-	}
-	if (entries.length === 0) return { value: '', note: 'Empty' };
-	return { value: entries[0], note: entries.length > 1 ? `+${entries.length - 1} more` : '' };
-}
-
-export function summaryText(summary: { value: string; note: string }): string {
-	return [summary.value, summary.note].filter(Boolean).join(' · ');
-}
-
-type InterfaceChoice = { value: string; label: string; detail: string; blocked: string };
-
-export function firewallInterfaceChoices(
-	interfaces: Iface[],
-	switches: SwitchList | null,
-	current: string[]
-): InterfaceChoice[] {
-	const choices = interfaceChoices(interfaces, switches, []).map((choice) =>
-		choice.value === 'wgs0' ? { ...choice, label: 'WireGuard Server', detail: 'wgs0' } : choice
-	);
-	const known = new Set(choices.map((choice) => choice.value));
-	for (const name of current) {
-		if (!name || known.has(name)) continue;
-		known.add(name);
-		const iface = interfaces.find((entry) => entry.name === name);
-		choices.push(
-			iface
-				? {
-						value: name,
-						label: iface.description || name,
-						detail: iface.description ? name : interfaceKind(iface).label,
-						blocked: ''
-					}
-				: { value: name, label: name, detail: 'Not on this node', blocked: '' }
-		);
-	}
-	return choices.sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }));
-}
-
 export function ruleSummary(rule: Rule): string {
 	if (rule.kind === 'advanced') return 'Advanced PF';
 	return [
@@ -429,49 +259,6 @@ export function ruleSummary(rule: Rule): string {
 	]
 		.filter(Boolean)
 		.join(' · ');
-}
-
-export function ordered(rules: Rule[]): Rule[] {
-	return [...rules].sort((a, b) => a.priority - b.priority || a.id - b.id);
-}
-
-export type Position = 'end' | `before-${number}`;
-
-function positionRule(position: Position, rows: Rule[]): Rule | undefined {
-	const id = Number(position.slice('before-'.length));
-	return rows.find((rule) => rule.visible && rule.id === id);
-}
-
-export function positionPriority(position: Position, rows: Rule[]): number | undefined {
-	return positionRule(position, rows)?.priority;
-}
-
-export function positionIndex(position: Position, rows: Rule[]): number {
-	const rule = positionRule(position, rows);
-	return rule ? rows.indexOf(rule) : rows.length;
-}
-
-export function positionAfter(rule: Rule, rows: Rule[]): Position {
-	const index = rows.findIndex((entry) => entry.id === rule.id);
-	const next = rows.slice(index + 1).find((entry) => entry.visible);
-	return next ? `before-${next.id}` : 'end';
-}
-
-export type Move = 'top' | 'up' | 'down' | 'bottom';
-
-export function moved(rows: Rule[], id: number, move: Move): number[] | null {
-	const ids = rows.filter((rule) => rule.visible).map((rule) => rule.id);
-	const from = ids.indexOf(id);
-	if (from < 0) return null;
-	const to =
-		move === 'top' ? 0 : move === 'bottom' ? ids.length - 1 : from + (move === 'up' ? -1 : 1);
-	if (to < 0 || to >= ids.length || to === from) return null;
-	ids.splice(to, 0, ...ids.splice(from, 1));
-	return ids;
-}
-
-export function reorderRequest(ids: number[]): FirewallReorderRequest[] {
-	return ids.map((id, index) => ({ id, priority: index + 1 }));
 }
 
 type Connection = { ip: string; family: 'inet' | 'inet6'; port: number; iface: string };
@@ -704,7 +491,7 @@ export function fieldError(
 		case 'filtered_standard_switch_l2_only': {
 			const message = 'That switch is layer 2 only; use its host VLAN';
 			if (draft.interfaces.some(layer2)) return { field: 'interfaces', message };
-			const source = DYNAMIC_ADDRESS.exec(raw(draft.source));
+			const source = DYNAMIC_ADDRESS.exec(targetRaw(draft.source));
 			return { field: source && layer2(source[1]) ? 'source' : 'destination', message };
 		}
 	}
@@ -722,12 +509,5 @@ const MESSAGES: Record<string, string> = {
 };
 
 export function requestError(response: APIResponse, fallback: string): string {
-	const code = errorCode(response);
-	if (MESSAGES[code]) return MESSAGES[code];
-	if (/^[a-z0-9_]+$/.test(code)) return fallback;
-	return getAPIErrorText(response, fallback);
-}
-
-export function validationDetail(response: APIResponse): string {
-	return firewallValidationDetail(response.data)?.trim() ?? '';
+	return firewallRequestError(response, fallback, MESSAGES);
 }

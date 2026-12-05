@@ -473,6 +473,7 @@ func TestFirewallFQDNTargetDependenciesAndNATSnapshotRestore(t *testing.T) {
 	if err := db.Create(&models.BasicSettings{}).Error; err != nil {
 		t.Fatal(err)
 	}
+	seedFirewallBaseline(t, db)
 	obj := networkModels.Object{Name: "target", Type: "FQDN", Entries: []networkModels.ObjectEntry{{Value: "target.example"}}}
 	if err := db.Create(&obj).Error; err != nil {
 		t.Fatal(err)

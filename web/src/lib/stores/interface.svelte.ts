@@ -43,6 +43,7 @@ export const zenRoutes = [
 	'/[node]/network/switches/standard',
 	'/[node]/network/routes',
 	'/[node]/network/firewall/traffic',
+	'/[node]/network/firewall/nat',
 	'/[node]/network/dhcp/ranges',
 	'/[node]/network/dhcp/leases',
 	'/[node]/network/dhcp/config',

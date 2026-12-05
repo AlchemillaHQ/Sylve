@@ -26,7 +26,7 @@ import (
 	"gorm.io/gorm"
 )
 
-func newTrafficCheckService(t *testing.T, enabled bool) (*Service, *gorm.DB) {
+func newFirewallCheckService(t *testing.T, enabled bool) (*Service, *gorm.DB) {
 	t.Helper()
 	svc, db := newNetworkServiceForTest(t,
 		&models.BasicSettings{},
@@ -72,7 +72,7 @@ func trafficRequest(name string) *networkServiceInterfaces.UpsertFirewallTraffic
 }
 
 func TestFirewallTrafficRuleErrorsCarryTheirReason(t *testing.T) {
-	svc, _ := newTrafficCheckService(t, false)
+	svc, _ := newFirewallCheckService(t, false)
 	stubFirewallCommands(t, func(string, ...string) (string, error) { return "", nil })
 	for _, test := range []struct {
 		mutate func(*networkServiceInterfaces.UpsertFirewallTrafficRuleRequest)
@@ -99,7 +99,7 @@ func TestFirewallTrafficRuleErrorsCarryTheirReason(t *testing.T) {
 }
 
 func TestFirewallTrafficRuleThatCannotRenderIsRejectedAtSave(t *testing.T) {
-	svc, db := newTrafficCheckService(t, false)
+	svc, db := newFirewallCheckService(t, false)
 	calls := stubFirewallCommands(t, func(string, ...string) (string, error) { return "", nil })
 	ipv6Host := networkModels.Object{Name: "v6-host", Type: "Host", Entries: []networkModels.ObjectEntry{{Value: "2001:db8::5"}}}
 	emptyPorts := networkModels.Object{Name: "no-ports", Type: "Port"}
@@ -156,7 +156,7 @@ func TestFirewallTrafficRuleThatCannotRenderIsRejectedAtSave(t *testing.T) {
 }
 
 func TestFirewallTrafficRulesAreCheckedWhileTheFirewallIsOff(t *testing.T) {
-	svc, db := newTrafficCheckService(t, false)
+	svc, db := newFirewallCheckService(t, false)
 	rendered := ""
 	failing := true
 	calls := stubFirewallCommands(t, func(command string, args ...string) (string, error) {
@@ -198,7 +198,7 @@ func TestFirewallTrafficRulesAreCheckedWhileTheFirewallIsOff(t *testing.T) {
 }
 
 func TestFirewallTrafficRuleCheckUsesTheStoredAdvancedSections(t *testing.T) {
-	svc, db := newTrafficCheckService(t, false)
+	svc, db := newFirewallCheckService(t, false)
 	if err := db.Model(&networkModels.FirewallAdvancedSettings{}).Where("id > 0").Update("pre_rules", `wan = "em0"`).Error; err != nil {
 		t.Fatal(err)
 	}
@@ -223,7 +223,7 @@ func TestFirewallTrafficRuleCheckUsesTheStoredAdvancedSections(t *testing.T) {
 }
 
 func TestFirewallTrafficRuleCheckIsSkippedWhenPFCannotBeAsked(t *testing.T) {
-	svc, db := newTrafficCheckService(t, false)
+	svc, db := newFirewallCheckService(t, false)
 	calls := stubFirewallCommands(t, func(command string, args ...string) (string, error) {
 		return "", fmt.Errorf("command execution failed: exit status 1, output: pfctl: Failed to open netlink: Operation not permitted")
 	})
@@ -250,7 +250,7 @@ func TestFirewallTrafficRuleCheckIsSkippedWhenPFCannotBeAsked(t *testing.T) {
 }
 
 func TestFirewallTrafficRuleRollbackFailureIsNotAnInvalidRule(t *testing.T) {
-	svc, db := newTrafficCheckService(t, false)
+	svc, db := newFirewallCheckService(t, false)
 	if err := db.Migrator().DropTable(&networkModels.FirewallTrafficRule{}); err != nil {
 		t.Fatal(err)
 	}
@@ -262,7 +262,7 @@ func TestFirewallTrafficRuleRollbackFailureIsNotAnInvalidRule(t *testing.T) {
 }
 
 func TestDefaultAllowRulesGoAfterManagedRules(t *testing.T) {
-	svc, db := newTrafficCheckService(t, true)
+	svc, db := newFirewallCheckService(t, true)
 	managed := networkModels.FirewallTrafficRule{Name: "Allow WireGuard", Priority: 1, Action: "pass", Direction: "in", Protocol: "udp", Family: "any"}
 	if err := db.Create(&managed).Error; err != nil {
 		t.Fatal(err)
@@ -299,7 +299,7 @@ func TestFirewallPortSelectorsWriteCommaListsInBraces(t *testing.T) {
 }
 
 func TestFirewallTrafficCountersSkipManagedRules(t *testing.T) {
-	svc, db := newTrafficCheckService(t, true)
+	svc, db := newFirewallCheckService(t, true)
 	stubFirewallCommands(t, func(command string, args ...string) (string, error) {
 		if command == "/sbin/pfctl" && len(args) == 3 && args[0] == "-a" {
 			return "", fmt.Errorf("pf unavailable")

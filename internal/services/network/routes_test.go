@@ -680,9 +680,12 @@ func TestStaticRouteSuggestionBuildsScopedIPv6Gateway(t *testing.T) {
 		&networkModels.ObjectEntry{},
 		&networkModels.WireGuardClient{},
 	)
+	if err := db.Create(&networkModels.WireGuardClient{ID: 3, Name: "tunnel", FIB: 2}).Error; err != nil {
+		t.Fatal(err)
+	}
 	rule := networkModels.FirewallNATRule{
 		Name: "IPv6 policy", NATType: "snat", PolicyRoutingEnabled: true,
-		EgressInterfaces: []string{"em0"}, Family: "inet6", SourceRaw: "2001:db8:1::/64",
+		EgressInterfaces: []string{"wgc3"}, Family: "inet6", SourceRaw: "2001:db8:1::/64",
 	}
 	if err := db.Create(&rule).Error; err != nil {
 		t.Fatal(err)
@@ -704,9 +707,41 @@ func TestStaticRouteSuggestionBuildsScopedIPv6Gateway(t *testing.T) {
 		t.Fatalf("unexpected suggestions: %+v", suggestions)
 	}
 	suggestion := suggestions[0]
-	if suggestion.NextHopMode != "gateway" || suggestion.Gateway != "fe80::1" ||
+	if suggestion.FIB != 2 || suggestion.NextHopMode != "gateway" || suggestion.Gateway != "fe80::1" ||
 		suggestion.GatewayZone != "em0" || suggestion.Interface != "" {
 		t.Fatalf("invalid scoped gateway suggestion: %+v", suggestion)
+	}
+}
+
+func TestStaticRouteSuggestionExplainsWhyNoneIsOffered(t *testing.T) {
+	svc, db := newNetworkServiceForTest(t,
+		&networkModels.FirewallNATRule{},
+		&networkModels.Object{},
+		&networkModels.ObjectEntry{},
+		&networkModels.WireGuardClient{},
+	)
+	if err := db.Create(&networkModels.WireGuardClient{ID: 3, Name: "tunnel", FIB: 2}).Error; err != nil {
+		t.Fatal(err)
+	}
+	mockStaticRouteFIBCount(t, 4)
+	mockStaticRouteRunCommand(t, func(string, ...string) (string, error) {
+		return "", errors.New("route: writing to routing socket: No such process")
+	})
+	for egress, code := range map[string]string{
+		"em0":  "nat_rule_egress_uses_the_main_routing_table",
+		"wgc3": "no_route_to_nat_source",
+	} {
+		rule := networkModels.FirewallNATRule{
+			Name: egress, NATType: "snat", PolicyRoutingEnabled: true,
+			EgressInterfaces: []string{egress}, Family: "inet", SourceRaw: "192.0.2.0/24",
+		}
+		if err := db.Create(&rule).Error; err != nil {
+			t.Fatal(err)
+		}
+		_, err := svc.SuggestStaticRoutesFromNATRule(rule.ID)
+		if !errors.Is(err, ErrStaticRouteSuggestionUnavailable) || StaticRouteErrorCode(err) != code {
+			t.Fatalf("%s egress: error = %v (%q), want %q", egress, err, StaticRouteErrorCode(err), code)
+		}
 	}
 }
 

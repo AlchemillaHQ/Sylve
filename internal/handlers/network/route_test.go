@@ -167,7 +167,7 @@ func TestStaticRouteHandlersMapStableClientErrors(t *testing.T) {
 		}
 		rr := performNetworkJSONRequest(t, router, http.MethodGet, "/network/firewall/nat/"+strconv.FormatUint(uint64(rule.ID), 10)+"/route-suggestions", nil)
 		response := testutil.DecodeJSONResponse[staticRouteHandlerResponse](t, rr)
-		if rr.Code != http.StatusConflict || response.Error != "static_route_suggestion_unavailable" {
+		if rr.Code != http.StatusConflict || response.Error != "nat_rule_policy_routing_must_be_enabled_for_route_suggestions" {
 			t.Fatalf("status=%d response=%+v", rr.Code, response)
 		}
 	})

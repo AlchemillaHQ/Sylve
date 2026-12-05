@@ -17253,7 +17253,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "List all user-visible firewall NAT rules in evaluation order",
+                "description": "List all firewall NAT rules by priority. Rules managed by Sylve (such as WireGuard masquerade) come first with visible=false and cannot be edited, moved or deleted. Within each NAT type pf applies the first matching rule.",
                 "produces": [
                     "application/json"
                 ],
@@ -17274,6 +17274,12 @@
                             "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
                         }
                     },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
@@ -17288,7 +17294,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Create and apply a firewall NAT rule",
+                "description": "Create and apply a firewall NAT rule. A 400 carries the specific reason as the error code; pf syntax errors add data.detail",
                 "consumes": [
                     "application/json"
                 ],
@@ -17457,6 +17463,12 @@
                             "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
                         }
                     },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
@@ -17473,7 +17485,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Replace the evaluation order of all user-visible firewall NAT rules and apply it",
+                "description": "Replace the order of all user-visible firewall NAT rules and apply it. Send every visible rule once with positions 1..N; managed rules stay first",
                 "consumes": [
                     "application/json"
                 ],
@@ -17557,7 +17569,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Replace and apply an existing user-managed firewall NAT rule",
+                "description": "Replace and apply an existing user-managed firewall NAT rule. A 400 carries the specific reason as the error code; pf syntax errors add data.detail",
                 "consumes": [
                     "application/json"
                 ],
@@ -17715,7 +17727,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Derive static return-route suggestions from a policy-routed SNAT or BINAT rule",
+                "description": "Derive static return-route suggestions from a policy-routed SNAT or BINAT rule whose egress uses its own routing table. A 409 carries the reason as the error code, such as nat_rule_egress_uses_the_main_routing_table or no_route_to_nat_source",
                 "produces": [
                     "application/json"
                 ],
@@ -17725,6 +17737,7 @@
                 "summary": "Suggest routes from NAT rule",
                 "parameters": [
                     {
+                        "minimum": 1,
                         "type": "integer",
                         "description": "Firewall NAT Rule ID",
                         "name": "id",
@@ -17747,6 +17760,12 @@
                     },
                     "401": {
                         "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
                         "schema": {
                             "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
                         }
@@ -46022,9 +46041,7 @@
         "github_com_alchemillahq_sylve_internal_interfaces_services_network.UpsertFirewallNATRuleRequest": {
             "type": "object",
             "required": [
-                "egressInterfaces",
                 "family",
-                "ingressInterfaces",
                 "name",
                 "natType",
                 "protocol"

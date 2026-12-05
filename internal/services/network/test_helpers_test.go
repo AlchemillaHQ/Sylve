@@ -15,6 +15,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/alchemillahq/sylve/internal/db/models"
 	containerModels "github.com/alchemillahq/sylve/internal/db/models/container"
 	infoModels "github.com/alchemillahq/sylve/internal/db/models/info"
 	jailModels "github.com/alchemillahq/sylve/internal/db/models/jail"
@@ -126,6 +127,17 @@ func readOnlyFirewallCommand(command string, args []string) bool {
 		}
 	}
 	return false
+}
+
+func seedFirewallBaseline(t *testing.T, db *gorm.DB) {
+	t.Helper()
+	if err := db.AutoMigrate(&models.BasicSettings{}, &networkModels.FirewallAdvancedSettings{},
+		&networkModels.FirewallTrafficRule{}, &networkModels.FirewallNATRule{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Create(&networkModels.FirewallAdvancedSettings{}).Error; err != nil {
+		t.Fatal(err)
+	}
 }
 
 func newNetworkServiceForTest(t *testing.T, migrateModels ...any) (*Service, *gorm.DB) {

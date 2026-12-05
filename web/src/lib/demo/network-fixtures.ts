@@ -1020,6 +1020,40 @@ function createState(hostname: string): DemoNetworkState {
 		],
 		natRules: [
 			{
+				id: 3,
+				name: 'WireGuard server masquerade',
+				passRedirectedTraffic: false,
+				targetAddressScope: 'all',
+				targetHandling: 'single',
+				description: 'Managed by Sylve for WireGuard server peers',
+				visible: false,
+				enabled: true,
+				log: false,
+				priority: 1,
+				natType: 'snat',
+				policyRoutingEnabled: false,
+				policyRouteGateway: '',
+				ingressInterfaces: [],
+				egressInterfaces: ['igb0'],
+				family: 'inet',
+				protocol: 'any',
+				sourceRaw: '10.99.0.0/24',
+				sourceObjId: null,
+				destRaw: '',
+				destObjId: null,
+				translateMode: 'interface',
+				translateToRaw: '',
+				translateToObjId: null,
+				dnatTargetRaw: '',
+				dnatTargetObjId: null,
+				dstPortsRaw: '',
+				dstPortObjId: null,
+				redirectPortsRaw: '',
+				redirectPortObjId: null,
+				createdAt,
+				updatedAt
+			},
+			{
 				id: 1,
 				name: 'Production outbound NAT',
 				passRedirectedTraffic: false,
@@ -1033,13 +1067,13 @@ function createState(hostname: string): DemoNetworkState {
 				natType: 'snat',
 				policyRoutingEnabled: false,
 				policyRouteGateway: '',
-				ingressInterfaces: ['vm-production'],
+				ingressInterfaces: [],
 				egressInterfaces: ['igb0'],
 				family: 'inet',
 				protocol: 'any',
 				sourceRaw: '',
 				sourceObjId: 1,
-				destRaw: 'any',
+				destRaw: '',
 				destObjId: null,
 				translateMode: 'interface',
 				translateToRaw: '',
@@ -1068,21 +1102,89 @@ function createState(hostname: string): DemoNetworkState {
 				policyRoutingEnabled: false,
 				policyRouteGateway: '',
 				ingressInterfaces: ['igb0'],
-				egressInterfaces: ['vm-production'],
+				egressInterfaces: [],
 				family: 'inet',
 				protocol: 'tcp',
-				sourceRaw: 'any',
+				sourceRaw: '',
 				sourceObjId: null,
-				destRaw: '10.0.0.11',
+				destRaw: '(igb0)',
 				destObjId: null,
-				translateMode: 'address',
+				translateMode: 'interface',
 				translateToRaw: '',
 				translateToObjId: null,
 				dnatTargetRaw: '10.30.0.21',
 				dnatTargetObjId: null,
 				dstPortsRaw: '443',
 				dstPortObjId: null,
-				redirectPortsRaw: '443',
+				redirectPortsRaw: '',
+				redirectPortObjId: null,
+				createdAt,
+				updatedAt
+			},
+			{
+				id: 4,
+				name: 'Map build runner',
+				passRedirectedTraffic: false,
+				targetAddressScope: 'all',
+				targetHandling: 'single',
+				description: 'Give the build runner its own public address',
+				visible: true,
+				enabled: true,
+				log: false,
+				priority: 30,
+				natType: 'binat',
+				policyRoutingEnabled: false,
+				policyRouteGateway: '',
+				ingressInterfaces: [],
+				egressInterfaces: ['igb0'],
+				family: 'inet',
+				protocol: 'any',
+				sourceRaw: '',
+				sourceObjId: 9,
+				destRaw: '',
+				destObjId: null,
+				translateMode: 'address',
+				translateToRaw: '203.0.113.50',
+				translateToObjId: null,
+				dnatTargetRaw: '',
+				dnatTargetObjId: null,
+				dstPortsRaw: '',
+				dstPortObjId: null,
+				redirectPortsRaw: '',
+				redirectPortObjId: null,
+				createdAt,
+				updatedAt
+			},
+			{
+				id: 5,
+				name: 'Storage replication via DR tunnel',
+				passRedirectedTraffic: false,
+				targetAddressScope: 'all',
+				targetHandling: 'single',
+				description: 'Send replication traffic through the disaster recovery tunnel',
+				visible: true,
+				enabled: false,
+				log: false,
+				priority: 40,
+				natType: 'snat',
+				policyRoutingEnabled: true,
+				policyRouteGateway: '10.120.0.1',
+				ingressInterfaces: ['vm-storage'],
+				egressInterfaces: ['wgc2'],
+				family: 'inet',
+				protocol: 'any',
+				sourceRaw: '',
+				sourceObjId: 10,
+				destRaw: '',
+				destObjId: null,
+				translateMode: 'interface',
+				translateToRaw: '',
+				translateToObjId: null,
+				dnatTargetRaw: '',
+				dnatTargetObjId: null,
+				dstPortsRaw: '',
+				dstPortObjId: null,
+				redirectPortsRaw: '',
 				redirectPortObjId: null,
 				createdAt,
 				updatedAt
@@ -2710,7 +2812,22 @@ export function handleDemoNetworkRequest<T = unknown>(
 	}
 	if (path === '/network/firewall/nat' && method === 'POST') {
 		const id = nextID(state.natRules);
-		state.natRules.push(buildNATRule(id, body));
+		const managed = Math.max(
+			0,
+			...state.natRules.filter((rule) => !rule.visible).map((rule) => rule.priority)
+		);
+		const requested = numberValue(body, 'priority', 0);
+		const priority =
+			requested > 0
+				? Math.max(Math.trunc(requested), managed + 1)
+				: Math.max(0, ...state.natRules.map((rule) => rule.priority)) + 1;
+		if (requested > 0) {
+			for (const rule of state.natRules) {
+				if (rule.priority >= priority) rule.priority += 1;
+			}
+		}
+		state.natRules.push(buildNATRule(id, { ...body, priority }));
+		state.natRules.sort((a, b) => a.priority - b.priority || a.id - b.id);
 		return success(id, 'firewall_nat_rule_created', 201) as DemoNetworkResponse<T>;
 	}
 	if (path === '/network/firewall/nat' && method === 'DELETE') {
@@ -2743,21 +2860,27 @@ export function handleDemoNetworkRequest<T = unknown>(
 	}
 	if (path === '/network/firewall/nat/counters' && method === 'GET') {
 		return success(
-			state.natRules.map((rule, index) => ({
-				id: rule.id,
-				packets: (index + 1) * 9_821,
-				bytes: (index + 1) * 18_442_240,
-				updatedAt: new Date().toISOString()
-			}))
+			state.natRules
+				.filter((rule) => rule.visible)
+				.map((rule, index) => ({
+					id: rule.id,
+					packets: (index + 1) * 9_821,
+					bytes: (index + 1) * 18_442_240,
+					updatedAt: new Date().toISOString()
+				}))
 		) as DemoNetworkResponse<T>;
 	}
 	if (path === '/network/firewall/nat/reorder' && method === 'PUT') {
 		if (Array.isArray(config.data)) {
+			const managed = Math.max(
+				0,
+				...state.natRules.filter((rule) => !rule.visible).map((rule) => rule.priority)
+			);
 			for (const item of config.data as Array<Record<string, unknown>>) {
 				const rule = state.natRules.find((candidate) => candidate.id === Number(item.id));
-				if (rule) rule.priority = Math.trunc(Number(item.priority));
+				if (rule?.visible) rule.priority = managed + Math.trunc(Number(item.priority));
 			}
-			state.natRules.sort((a, b) => a.priority - b.priority);
+			state.natRules.sort((a, b) => a.priority - b.priority || a.id - b.id);
 		}
 		return mutationSuccess('firewall_nat_rules_reordered') as DemoNetworkResponse<T>;
 	}
@@ -2767,23 +2890,44 @@ export function handleDemoNetworkRequest<T = unknown>(
 		const rule = state.natRules.find((item) => item.id === id);
 		if (!rule)
 			return failure(
-				'firewall_nat_rule_not_found',
+				'failed_to_suggest_static_routes_from_nat_rule',
 				'firewall_nat_rule_not_found'
 			) as DemoNetworkResponse<T>;
+		const unavailable = (code: string) =>
+			failure('failed_to_suggest_static_routes_from_nat_rule', code, 409) as DemoNetworkResponse<T>;
+		if (rule.natType === 'dnat') {
+			return unavailable('nat_rule_must_be_snat_or_binat_for_route_suggestions');
+		}
+		if (!rule.policyRoutingEnabled) {
+			return unavailable('nat_rule_policy_routing_must_be_enabled_for_route_suggestions');
+		}
+		const client = /^wgc(\d+)$/.exec(rule.egressInterfaces[0] ?? '');
+		const fib = client
+			? (state.wireGuardClients.find((item) => item.id === Number(client[1]))?.fib ?? 0)
+			: 0;
+		if (fib === 0) return unavailable('nat_rule_egress_uses_the_main_routing_table');
+		const source =
+			rule.sourceObjId === null
+				? rule.sourceRaw.trim()
+				: (state.objects.find((object) => object.id === rule.sourceObjId)?.entries?.[0]?.value ??
+					'');
+		if (!source || source.toLowerCase() === 'any') {
+			return unavailable('failed_to_derive_route_suggestions_from_nat_source');
+		}
 		return success([
 			{
-				name: `Route for ${rule.name}`,
-				description: 'Suggested from NAT policy routing',
+				name: `Return for NAT ${rule.id}`,
+				description: `Suggested return route for NAT rule "${rule.name}"`,
 				enabled: true,
-				fib: 0,
-				destinationType: 'network',
-				destination: rule.sourceRaw || '10.30.0.0/24',
+				fib,
+				destinationType: source.includes('/') ? 'network' : 'host',
+				destination: source,
 				family: rule.family === 'inet6' ? 'inet6' : 'inet',
-				nextHopMode: rule.policyRouteGateway ? 'gateway' : 'interface',
-				gateway: rule.policyRouteGateway,
+				nextHopMode: 'interface',
+				gateway: '',
 				gatewayZone: '',
-				interface: rule.egressInterfaces[0] || 'igb0',
-				sourceHint: `NAT rule ${rule.id}`
+				interface: rule.ingressInterfaces[0] || 'igb0',
+				sourceHint: source
 			}
 		]) as DemoNetworkResponse<T>;
 	}
@@ -2796,6 +2940,13 @@ export function handleDemoNetworkRequest<T = unknown>(
 				'firewall_nat_rule_not_found',
 				'firewall_nat_rule_not_found'
 			) as DemoNetworkResponse<T>;
+		if (!state.natRules[index].visible) {
+			return failure(
+				'failed_to_edit_firewall_nat_rule',
+				'hidden_firewall_rule_managed_by_wireguard',
+				409
+			) as DemoNetworkResponse<T>;
+		}
 		state.natRules[index] = buildNATRule(state.natRules[index].id, body, state.natRules[index]);
 		return mutationSuccess('firewall_nat_rule_updated') as DemoNetworkResponse<T>;
 	}

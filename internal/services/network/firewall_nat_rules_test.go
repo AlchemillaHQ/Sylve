@@ -316,6 +316,7 @@ func TestDeleteFirewallNATRulesRestoresCompleteSnapshotAfterApplyFailure(t *test
 
 func TestReorderFirewallNATRulesUsesVisiblePositionsAfterManagedRules(t *testing.T) {
 	svc, db := newNetworkServiceForTest(t, &networkModels.FirewallNATRule{})
+	seedFirewallBaseline(t, db)
 	rules := []networkModels.FirewallNATRule{
 		{Name: "managed", Visible: true, Enabled: true, Priority: 1, NATType: "snat", EgressInterfaces: []string{"em0"}, Family: "inet", Protocol: "any", TranslateMode: "interface"},
 		{Name: "visible-a", Visible: true, Enabled: true, Priority: 2, NATType: "snat", EgressInterfaces: []string{"em0"}, Family: "inet", Protocol: "any", TranslateMode: "interface"},

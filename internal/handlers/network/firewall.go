@@ -421,12 +421,13 @@ func ReorderFirewallTrafficRules(svc *network.Service) gin.HandlerFunc {
 }
 
 // @Summary List Firewall NAT Rules
-// @Description List all user-visible firewall NAT rules in evaluation order
+// @Description List all firewall NAT rules by priority. Rules managed by Sylve (such as WireGuard masquerade) come first with visible=false and cannot be edited, moved or deleted. Within each NAT type pf applies the first matching rule.
 // @Tags Network
 // @Produce json
 // @Security BearerAuth
 // @Failure 401 {object} internal.APIResponse[any] "Unauthorized"
 // @Success 200 {object} internal.APIResponse[[]networkModels.FirewallNATRule] "Success"
+// @Failure 403 {object} internal.APIResponse[any] "Forbidden"
 // @Failure 500 {object} internal.APIResponse[any] "Internal Server Error"
 // @Router /network/firewall/nat [get]
 func ListFirewallNATRules(svc *network.Service) gin.HandlerFunc {
@@ -459,6 +460,7 @@ func ListFirewallNATRules(svc *network.Service) gin.HandlerFunc {
 // @Security BearerAuth
 // @Failure 401 {object} internal.APIResponse[any] "Unauthorized"
 // @Success 200 {object} internal.APIResponse[[]networkServiceInterfaces.FirewallNATRuleCounter] "Success"
+// @Failure 403 {object} internal.APIResponse[any] "Forbidden"
 // @Failure 500 {object} internal.APIResponse[any] "Internal Server Error"
 // @Router /network/firewall/nat/counters [get]
 func ListFirewallNATRuleCounters(svc *network.Service) gin.HandlerFunc {
@@ -601,7 +603,7 @@ func ListFirewallLiveHits(svc *network.Service) gin.HandlerFunc {
 }
 
 // @Summary Create Firewall NAT Rule
-// @Description Create and apply a firewall NAT rule
+// @Description Create and apply a firewall NAT rule. A 400 carries the specific reason as the error code; pf syntax errors add data.detail
 // @Tags Network
 // @Accept json
 // @Produce json
@@ -637,7 +639,7 @@ func CreateFirewallNATRule(svc *network.Service) gin.HandlerFunc {
 }
 
 // @Summary Update Firewall NAT Rule
-// @Description Replace and apply an existing user-managed firewall NAT rule
+// @Description Replace and apply an existing user-managed firewall NAT rule. A 400 carries the specific reason as the error code; pf syntax errors add data.detail
 // @Tags Network
 // @Accept json
 // @Produce json
@@ -752,7 +754,7 @@ func BulkDeleteFirewallNATRules(svc *network.Service) gin.HandlerFunc {
 }
 
 // @Summary Reorder Firewall NAT Rules
-// @Description Replace the evaluation order of all user-visible firewall NAT rules and apply it
+// @Description Replace the order of all user-visible firewall NAT rules and apply it. Send every visible rule once with positions 1..N; managed rules stay first
 // @Tags Network
 // @Accept json
 // @Produce json

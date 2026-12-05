@@ -11,7 +11,11 @@
 import type { APIResponse } from '$lib/types/common';
 import type { Iface } from '$lib/types/network/iface';
 import type { NetworkObject } from '$lib/types/network/object';
-import type { StaticRoute, StaticRouteUpsertRequest } from '$lib/types/network/route';
+import type {
+	StaticRoute,
+	StaticRouteSuggestion,
+	StaticRouteUpsertRequest
+} from '$lib/types/network/route';
 import type { SwitchList } from '$lib/types/network/switch';
 import { getAPIErrorText } from '$lib/utils/http';
 import { isValidIPv4, isValidUnmappedIPv6 } from '$lib/utils/string';
@@ -77,6 +81,22 @@ export function draftFrom(route?: StaticRoute): Draft {
 		gateway: target(route.gatewayObjId, route.gatewayRaw, route.gateway),
 		zone: route.gatewayZone,
 		iface: route.interface
+	};
+}
+
+export function draftFromSuggestion(suggestion: StaticRouteSuggestion): Draft {
+	return {
+		family: suggestion.family,
+		name: suggestion.name,
+		description: suggestion.description,
+		enabled: suggestion.enabled,
+		fib: suggestion.fib,
+		destinationType: suggestion.destinationType,
+		destination: { value: suggestion.destination },
+		nextHopMode: suggestion.nextHopMode,
+		gateway: { value: suggestion.gateway },
+		zone: suggestion.gatewayZone,
+		iface: suggestion.interface
 	};
 }
 

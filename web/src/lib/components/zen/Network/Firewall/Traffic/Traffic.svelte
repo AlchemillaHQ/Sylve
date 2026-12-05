@@ -11,6 +11,8 @@ under sponsorship from the FreeBSD Foundation.
 <script lang="ts">
 	import { storage } from '$lib';
 	import {
+		bulkDeleteFirewallTrafficRules,
+		deleteFirewallTrafficRule,
 		getFirewallTrafficRuleCounters,
 		getFirewallTrafficRules,
 		reorderFirewallTrafficRules,
@@ -47,14 +49,12 @@ under sponsorship from the FreeBSD Foundation.
 	import { toast } from 'svelte-sonner';
 	import ServiceNotice from '../../../Shares/iSCSI/ServiceNotice.svelte';
 	import { isList, nodeResource } from '../../DHCP/resources.svelte';
-	import Delete from './Delete.svelte';
+	import Delete from '../Delete.svelte';
+	import Reorder from '../Reorder.svelte';
 	import Editor from './Editor.svelte';
-	import Reorder from './Reorder.svelte';
 	import {
-		draftFrom,
 		DYNAMIC_ADDRESS,
 		firewallInterfaceChoices,
-		interfaceNames,
 		moved,
 		objectSummary,
 		summaryText,
@@ -62,11 +62,15 @@ under sponsorship from the FreeBSD Foundation.
 		isICMP,
 		protocolText,
 		reorderRequest,
+		usesPorts,
+		type Move
+	} from '../rules';
+	import {
+		draftFrom,
+		interfaceNames,
 		request,
 		requestError,
 		ruleSummary,
-		usesPorts,
-		type Move,
 		type Rule,
 		type TrafficData
 	} from './traffic';
@@ -147,7 +151,7 @@ under sponsorship from the FreeBSD Foundation.
 	let canModify = $derived(allowed('Sys.Modify', nodePath(hostname)));
 	let busy = new SvelteSet<number>();
 	let reordering = $state(false);
-	let moving = $state(false);
+	let moving = $state<number | null>(null);
 	let selection = $state<RowSelectionState>({});
 	let selectedRows = $derived(rows.filter((rule) => selection[String(rule.id)]));
 	let deleting = $state<Rule[] | null>(null);
@@ -213,8 +217,8 @@ under sponsorship from the FreeBSD Foundation.
 
 	async function move(rule: Rule, where: Move) {
 		const ids = moved(rows, rule.id, where);
-		if (!ids || moving) return;
-		moving = true;
+		if (!ids || moving !== null) return;
+		moving = rule.id;
 		const fallback = 'The order couldn’t be saved.';
 		try {
 			const response = await reorderFirewallTrafficRules(reorderRequest(ids), {
@@ -232,7 +236,7 @@ under sponsorship from the FreeBSD Foundation.
 			toast.error(fallback, { position: 'bottom-center' });
 		}
 		await changed();
-		if (!lifetime.signal.aborted) moving = false;
+		if (!lifetime.signal.aborted) moving = null;
 	}
 
 	void loadObjects();
@@ -283,7 +287,7 @@ under sponsorship from the FreeBSD Foundation.
 
 	function moveBlock(rule: Rule, edge: 'top' | 'bottom'): string {
 		if (!rule.visible) return MANAGED;
-		if (moving) return 'The order is being saved';
+		if (moving !== null) return 'The order is being saved';
 		const visible = rows.filter((entry) => entry.visible);
 		if (visible[edge === 'top' ? 0 : visible.length - 1]?.id === rule.id) {
 			return edge === 'top' ? 'It’s already at the top' : 'It’s already at the bottom';
@@ -469,6 +473,12 @@ under sponsorship from the FreeBSD Foundation.
 			</button>
 			{#if !rule.visible}{@render tag('Managed')}{/if}
 			{#if !rule.enabled}{@render tag('Disabled')}{/if}
+			{#if busy.has(rule.id) || moving === rule.id}
+				<span class="text-muted-foreground flex shrink-0 items-center gap-1 text-[11px] leading-4">
+					<span class="icon-[lucide--loader-circle] size-3 animate-spin" aria-hidden="true"
+					></span>Saving…
+				</span>
+			{/if}
 		</span>
 		{#if note}
 			<span
@@ -761,8 +771,9 @@ under sponsorship from the FreeBSD Foundation.
 				<Button class="h-9 gap-2" onclick={() => openEditor()}>
 					<span class="icon-[lucide--plus] size-4" aria-hidden="true"></span>New Rule
 				</Button>
-				{#if visibleCount < 2 || moving}
-					{@const reason = moving ? 'The order is being saved' : 'There’s nothing to reorder yet'}
+				{#if visibleCount < 2 || moving !== null}
+					{@const reason =
+						moving !== null ? 'The order is being saved' : 'There’s nothing to reorder yet'}
 					<Tooltip.Root delayDuration={500}>
 						<Tooltip.Trigger
 							type="button"
@@ -827,6 +838,8 @@ under sponsorship from the FreeBSD Foundation.
 			{columns}
 			getRowId={(rule) => String(rule.id)}
 			getRowLabel={(rule) => rule.name}
+			getRowClass={(rule) =>
+				rule.enabled ? undefined : '[&>td:not(:first-child):not(:last-child)]:opacity-60'}
 			globalFilterFn={(row, _columnId, value) =>
 				searchText(row.original).includes(String(value).trim().toLocaleLowerCase())}
 			initialSorting={[{ id: 'order', desc: false }]}
@@ -873,7 +886,18 @@ under sponsorship from the FreeBSD Foundation.
 	<Delete
 		{hostname}
 		rules={deleting}
-		total={visibleCount}
+		summary={ruleSummary}
+		remove={deleteFirewallTrafficRule}
+		removeMany={bulkDeleteFirewallTrafficRules}
+		missing="firewall_traffic_rule_not_found"
+		effect={{
+			one: 'Traffic it matched is left to the other rules.',
+			many: 'Traffic they matched is left to the other rules.'
+		}}
+		warning={visibleCount <= deleting.length
+			? 'With no rules left, Sylve adds back Allow Inbound All and Allow Outbound All, which let all traffic through.'
+			: ''}
+		describeError={requestError}
 		onClose={() => (deleting = null)}
 		onDone={(deleted) => {
 			selection = Object.fromEntries(
@@ -885,5 +909,15 @@ under sponsorship from the FreeBSD Foundation.
 {/if}
 
 {#if reordering}
-	<Reorder {hostname} {rows} onClose={() => (reordering = false)} onDone={changed} />
+	<Reorder
+		{hostname}
+		{rows}
+		help="PF checks the rules from top to bottom. The last matching rule decides, unless a matching rule is Quick, which decides at once."
+		summary={ruleSummary}
+		save={(ids, options) => reorderFirewallTrafficRules(reorderRequest(ids), options)}
+		stale={['firewall_traffic_rule_conflict', 'firewall_traffic_rule_not_found']}
+		describeError={requestError}
+		onClose={() => (reordering = false)}
+		onDone={changed}
+	/>
 {/if}
