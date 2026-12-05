@@ -11,6 +11,7 @@ package networkHandlers
 import (
 	"encoding/json"
 	"net/http"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -38,11 +39,17 @@ func setupFirewallNATHandlerRouter(t *testing.T, bodyLimit int64) (*gin.Engine, 
 		&networkModels.Object{},
 		&networkModels.ObjectEntry{},
 		&networkModels.FirewallNATRule{},
+		&networkModels.FirewallTrafficRule{},
+		&networkModels.FirewallAdvancedSettings{},
 	)
 	if err := db.Create(&models.BasicSettings{}).Error; err != nil {
 		t.Fatalf("seed basic settings: %v", err)
 	}
+	if err := db.Create(&networkModels.FirewallAdvancedSettings{}).Error; err != nil {
+		t.Fatalf("seed advanced settings: %v", err)
+	}
 
+	t.Cleanup(networkService.SetPFDevicePathForTest(filepath.Join(t.TempDir(), "pf")))
 	svc := &networkService.Service{DB: db, TelemetryDB: db}
 	gin.SetMode(gin.TestMode)
 	router := gin.New()
@@ -293,7 +300,7 @@ func TestFirewallNATHandlersMapStableClientErrors(t *testing.T) {
 		body, _ := json.Marshal(payload)
 		rr := performNetworkJSONRequest(t, router, http.MethodPost, "/network/firewall/nat", body)
 		response := testutil.DecodeJSONResponse[firewallNATHandlerResponse](t, rr)
-		if rr.Code != http.StatusBadRequest || response.Error != "invalid_firewall_nat_rule" {
+		if rr.Code != http.StatusBadRequest || response.Error != "source_raw_and_object_are_mutually_exclusive" {
 			t.Fatalf("status=%d response=%+v", rr.Code, response)
 		}
 	})

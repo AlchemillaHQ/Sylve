@@ -320,11 +320,11 @@ func (s *Service) refreshObjectResolutions(object *networkModels.Object) (bool, 
 	values = uniqueStrings(values)
 	s.firewallMutex.Lock()
 	defer s.firewallMutex.Unlock()
-	if err := s.validateFirewallNATObjectRefresh(object, values); err != nil {
-		return false, err
-	}
 	candidate := *object
 	candidate.Resolutions = buildResolutionRows(object.ID, values)
+	if err := s.validateFirewallNATObjectChange(&candidate); err != nil {
+		return false, fmt.Errorf("network_object_refresh_invalid_nat_rule: %w", err)
+	}
 	if err := s.validateFirewallTrafficObjectChange(&candidate); err != nil {
 		return false, fmt.Errorf("network_object_refresh_invalid_traffic_rule: %w", err)
 	}
@@ -495,7 +495,7 @@ func (s *Service) RefreshObjectByID(id uint) error {
 	return nil
 }
 
-func (s *Service) validateFirewallNATObjectRefresh(object *networkModels.Object, values []string) error {
+func (s *Service) validateFirewallNATObjectChange(candidate *networkModels.Object) error {
 	if !s.DB.Migrator().HasTable(&networkModels.FirewallNATRule{}) {
 		return nil
 	}
@@ -503,7 +503,8 @@ func (s *Service) validateFirewallNATObjectRefresh(object *networkModels.Object,
 	if err := s.DB.Preload("SourceObj.Entries").Preload("DestObj.Entries").
 		Preload("TranslateToObj.Entries").Preload("DNATTargetObj.Entries").
 		Preload("DstPortObj.Entries").Preload("RedirectPortObj.Entries").
-		Where("enabled = ? AND (translate_to_obj_id = ? OR dnat_target_obj_id = ? OR (nat_type = ? AND source_obj_id = ?))", true, object.ID, object.ID, "binat", object.ID).
+		Where("enabled = ? AND (source_obj_id = ? OR dest_obj_id = ? OR translate_to_obj_id = ? OR dnat_target_obj_id = ? OR dst_port_obj_id = ? OR redirect_port_obj_id = ?)",
+			true, candidate.ID, candidate.ID, candidate.ID, candidate.ID, candidate.ID, candidate.ID).
 		Find(&rules).Error; err != nil {
 		return err
 	}
@@ -513,19 +514,20 @@ func (s *Service) validateFirewallNATObjectRefresh(object *networkModels.Object,
 	if _, err := s.buildFirewallObjectTables(nil, rules); err != nil {
 		return err
 	}
-	candidate := *object
-	candidate.Resolutions = buildResolutionRows(object.ID, values)
 	for i := range rules {
-		for _, ref := range []**networkModels.Object{&rules[i].SourceObj, &rules[i].DestObj, &rules[i].TranslateToObj, &rules[i].DNATTargetObj} {
-			if *ref != nil && (*ref).ID == object.ID {
-				*ref = &candidate
+		for _, ref := range []**networkModels.Object{&rules[i].SourceObj, &rules[i].DestObj, &rules[i].TranslateToObj,
+			&rules[i].DNATTargetObj, &rules[i].DstPortObj, &rules[i].RedirectPortObj} {
+			if *ref != nil && (*ref).ID == candidate.ID {
+				*ref = candidate
 			}
 		}
 	}
-	if _, err := s.renderNATRules(rules, buildFirewallObjectTables(nil, rules)); err != nil {
-		return fmt.Errorf("network_object_refresh_invalid_nat_rule: %w", err)
+	tables := buildFirewallObjectTables(nil, rules)
+	if _, err := s.renderNATRules(rules, tables); err != nil {
+		return err
 	}
-	return nil
+	_, err := s.renderNATPolicyRoutingRules(rules, tables)
+	return err
 }
 
 func (s *Service) validateFirewallTrafficObjectChange(candidate *networkModels.Object) error {

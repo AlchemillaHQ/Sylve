@@ -195,6 +195,7 @@ const FIELD_ERRORS: Record<string, [Field, string]> = {
 		'values',
 		'A traffic rule that uses it would match nothing'
 	],
+	network_object_invalid_nat_rule: ['values', 'A NAT rule that uses it can’t take these values'],
 	network_object_values_required: ['values', 'Add at least one value'],
 	network_object_value_required: ['values', 'Remove the empty values'],
 	too_many_network_object_values: ['values', 'Use at most 1,024 values'],

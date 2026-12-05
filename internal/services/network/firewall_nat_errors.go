@@ -29,10 +29,7 @@ var (
 )
 
 func invalidFirewallNATRule(cause error) error {
-	if cause == nil || errors.Is(cause, ErrInvalidFirewallNATRule) {
-		return ErrInvalidFirewallNATRule
-	}
-	return errors.Join(ErrInvalidFirewallNATRule, cause)
+	return withErrorCode(ErrInvalidFirewallNATRule, cause)
 }
 
 func firewallNATRuleNotFound(cause error) error {
@@ -55,7 +52,7 @@ func FirewallNATRuleErrorCode(err error) string {
 	case errors.Is(err, ErrHiddenFirewallRuleMutation):
 		return "hidden_firewall_rule_managed_by_wireguard"
 	case errors.Is(err, ErrInvalidFirewallNATRule):
-		return "invalid_firewall_nat_rule"
+		return errorCodeFor(err, ErrInvalidFirewallNATRule, "invalid_firewall_nat_rule")
 	case errors.Is(err, ErrFirewallNATRuleNotFound):
 		return "firewall_nat_rule_not_found"
 	case errors.Is(err, ErrFirewallNATRuleConflict):

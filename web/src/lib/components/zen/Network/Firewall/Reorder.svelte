@@ -8,32 +8,42 @@ of Alchemilla Ventures Pvt. Ltd. <hello@alchemilla.io>,
 under sponsorship from the FreeBSD Foundation.
 -->
 
-<script lang="ts">
-	import { reorderFirewallTrafficRules } from '$lib/api/network/firewall';
+<script
+	lang="ts"
+	generics="T extends { id: number; name: string; enabled: boolean; visible: boolean }"
+>
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import { ScrollArea } from '$lib/components/ui/scroll-area/index.js';
 	import * as Tooltip from '$lib/components/ui/tooltip/index.js';
+	import type { APIResponse } from '$lib/types/common';
 	import { isRequestCancellation } from '$lib/utils/http';
 	import { onDestroy, tick, untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
-	import { errorCode } from '../../../Shares/shared';
-	import {
-		reorderRequest,
-		requestError,
-		ruleSummary,
-		validationDetail,
-		type Rule
-	} from './traffic';
+	import { errorCode } from '../../Shares/shared';
+	import { validationDetail } from './rules';
 
 	let {
 		hostname,
 		rows,
+		help,
+		summary,
+		save: send,
+		stale,
+		describeError,
 		onClose,
 		onDone
 	}: {
 		hostname: string;
-		rows: Rule[];
+		rows: T[];
+		help: string;
+		summary: (rule: T) => string;
+		save: (
+			ids: number[],
+			options: { hostname: string; signal: AbortSignal }
+		) => Promise<APIResponse>;
+		stale: string[];
+		describeError: (response: APIResponse, fallback: string) => string;
 		onClose: () => void;
 		onDone: () => void;
 	} = $props();
@@ -136,10 +146,7 @@ under sponsorship from the FreeBSD Foundation.
 		failure = '';
 		detail = '';
 		try {
-			const response = await reorderFirewallTrafficRules(reorderRequest(order), {
-				hostname,
-				signal: lifetime.signal
-			});
+			const response = await send(order, { hostname, signal: lifetime.signal });
 			if (lifetime.signal.aborted) return;
 			if (response.status === 'success') {
 				toast.success('Rule order saved', { position: 'bottom-center' });
@@ -147,16 +154,12 @@ under sponsorship from the FreeBSD Foundation.
 				onClose();
 				return;
 			}
-			if (
-				['firewall_traffic_rule_conflict', 'firewall_traffic_rule_not_found'].includes(
-					errorCode(response)
-				)
-			) {
+			if (stale.includes(errorCode(response))) {
 				failure = 'The rules changed while this was open. Close it and open Reorder again.';
 				onDone();
 				return;
 			}
-			failure = requestError(response, 'The order couldn’t be saved.');
+			failure = describeError(response, 'The order couldn’t be saved.');
 			detail = validationDetail(response);
 		} catch (error) {
 			if (lifetime.signal.aborted || isRequestCancellation(error)) return;
@@ -167,7 +170,7 @@ under sponsorship from the FreeBSD Foundation.
 	}
 </script>
 
-{#snippet arrow(rule: Rule, index: number, control: 'up' | 'down', disabled: boolean)}
+{#snippet arrow(rule: T, index: number, control: 'up' | 'down', disabled: boolean)}
 	<Button
 		type="button"
 		variant="ghost"
@@ -185,7 +188,7 @@ under sponsorship from the FreeBSD Foundation.
 	</Button>
 {/snippet}
 
-{#snippet entry(rule: Rule, position: number)}
+{#snippet entry(rule: T, position: number)}
 	<span class="text-muted-foreground w-6 shrink-0 text-right text-xs tabular-nums">{position}</span>
 	<span class="grid min-w-0 flex-1">
 		<span class="flex min-w-0 items-baseline gap-2">
@@ -194,7 +197,7 @@ under sponsorship from the FreeBSD Foundation.
 				<span class="text-muted-foreground shrink-0 text-xs">Disabled</span>
 			{/if}
 		</span>
-		<span class="text-muted-foreground truncate text-xs">{ruleSummary(rule)}</span>
+		<span class="text-muted-foreground truncate text-xs">{summary(rule)}</span>
 	</span>
 {/snippet}
 
@@ -225,14 +228,11 @@ under sponsorship from the FreeBSD Foundation.
 					Reorder Rules
 				</Dialog.Title>
 				<Dialog.Description class="sr-only">
-					Change the order PF checks the traffic rules in.
+					Change the order PF checks these rules in.
 				</Dialog.Description>
 			</Dialog.Header>
 			<div class="flex items-center gap-1">
-				<span id="{id}-help" class="sr-only">
-					PF checks the rules from top to bottom. The last matching rule decides, unless a matching
-					rule is Quick, which decides at once.
-				</span>
+				<span id="{id}-help" class="sr-only">{help}</span>
 				<Tooltip.Root delayDuration={150}>
 					<Tooltip.Trigger
 						type="button"
@@ -248,8 +248,7 @@ under sponsorship from the FreeBSD Foundation.
 						sideOffset={6}
 						class="max-w-72 text-left leading-5"
 					>
-						PF checks the rules from top to bottom. The last matching rule decides, unless a
-						matching rule is Quick, which decides at once.
+						{help}
 					</Tooltip.Content>
 				</Tooltip.Root>
 				<Dialog.Close disabled={saving}>

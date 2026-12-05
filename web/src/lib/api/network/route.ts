@@ -53,13 +53,14 @@ export async function deleteStaticRoute(
 }
 
 export async function suggestStaticRoutesFromNATRule(
-	id: number
+	id: number,
+	options?: NodeAPIDataRequestOptions
 ): Promise<StaticRouteSuggestion[] | APIResponse> {
 	return await apiRequest(
 		`/network/firewall/nat/${id}/route-suggestions`,
 		StaticRouteSuggestionSchema.array(),
 		'GET',
 		undefined,
-		{ preserveErrors: true }
+		{ ...options, preserveErrors: true }
 	);
 }

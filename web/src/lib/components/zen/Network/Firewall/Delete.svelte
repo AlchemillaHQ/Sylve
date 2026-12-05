@@ -8,30 +8,41 @@ of Alchemilla Ventures Pvt. Ltd. <hello@alchemilla.io>,
 under sponsorship from the FreeBSD Foundation.
 -->
 
-<script lang="ts">
-	import {
-		bulkDeleteFirewallTrafficRules,
-		deleteFirewallTrafficRule
-	} from '$lib/api/network/firewall';
+<script lang="ts" generics="T extends { id: number; name: string; enabled: boolean }">
 	import * as AlertDialog from '$lib/components/ui/alert-dialog/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { ScrollArea } from '$lib/components/ui/scroll-area/index.js';
+	import type { APIResponse } from '$lib/types/common';
 	import { isRequestCancellation } from '$lib/utils/http';
 	import { onDestroy, untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
-	import { errorCode } from '../../../Shares/shared';
-	import { requestError, ruleSummary, validationDetail, type Rule } from './traffic';
+	import { errorCode } from '../../Shares/shared';
+	import { validationDetail } from './rules';
+
+	type Options = { hostname: string; signal: AbortSignal };
 
 	let {
 		hostname,
 		rules,
-		total,
+		summary,
+		remove,
+		removeMany,
+		missing: missingCode,
+		effect,
+		warning = '',
+		describeError,
 		onClose,
 		onDone
 	}: {
 		hostname: string;
-		rules: Rule[];
-		total: number;
+		rules: T[];
+		summary: (rule: T) => string;
+		remove: (id: number, options: Options) => Promise<APIResponse>;
+		removeMany: (ids: number[], options: Options) => Promise<APIResponse>;
+		missing: string;
+		effect: { one: string; many: string };
+		warning?: string;
+		describeError: (response: APIResponse, fallback: string) => string;
 		onClose: () => void;
 		onDone: (deleted: number[]) => void;
 	} = $props();
@@ -39,7 +50,6 @@ under sponsorship from the FreeBSD Foundation.
 	const lifetime = new AbortController();
 	const chosen = untrack(() => rules.map((rule) => ({ ...rule })));
 	const single = chosen.length === 1 ? chosen[0] : undefined;
-	const emptied = untrack(() => total) <= chosen.length;
 	let deleting = $state(false);
 	let failure = $state('');
 	let detail = $state('');
@@ -55,13 +65,13 @@ under sponsorship from the FreeBSD Foundation.
 		try {
 			const options = { hostname, signal: lifetime.signal };
 			const response = single
-				? await deleteFirewallTrafficRule(single.id, options)
-				: await bulkDeleteFirewallTrafficRules(
+				? await remove(single.id, options)
+				: await removeMany(
 						chosen.map((rule) => rule.id),
 						options
 					);
 			if (lifetime.signal.aborted) return;
-			const missing = errorCode(response) === 'firewall_traffic_rule_not_found';
+			const missing = errorCode(response) === missingCode;
 			if (response.status === 'success' || (single && missing)) {
 				toast.success(single ? `${single.name} deleted` : `${chosen.length} rules deleted`, {
 					position: 'bottom-center'
@@ -78,7 +88,7 @@ under sponsorship from the FreeBSD Foundation.
 				onClose();
 				return;
 			}
-			failure = requestError(response, fallback);
+			failure = describeError(response, fallback);
 			detail = validationDetail(response);
 		} catch (error) {
 			if (lifetime.signal.aborted || isRequestCancellation(error)) return;
@@ -129,13 +139,11 @@ under sponsorship from the FreeBSD Foundation.
 					<span class="text-foreground font-semibold break-all">{single.name}</span>
 					will be removed from
 					<span class="text-foreground text-sm font-semibold break-words">{hostname}</span>.
-					{single.enabled
-						? 'Traffic it matched is left to the other rules.'
-						: 'It’s disabled, so the firewall doesn’t change.'}
+					{single.enabled ? effect.one : 'It’s disabled, so the firewall doesn’t change.'}
 				{:else}
 					These rules will be removed from
-					<span class="text-foreground text-sm font-semibold break-words">{hostname}</span>. Traffic
-					they matched is left to the other rules.
+					<span class="text-foreground text-sm font-semibold break-words">{hostname}</span>.
+					{effect.many}
 				{/if}
 			</AlertDialog.Description>
 			{#if !single}
@@ -154,13 +162,13 @@ under sponsorship from the FreeBSD Foundation.
 						{#each chosen as rule (rule.id)}
 							<li class="flex min-w-0 items-center justify-between gap-3 px-3 py-2">
 								<span class="truncate font-medium">{rule.name}</span>
-								<span class="text-muted-foreground shrink-0 text-xs">{ruleSummary(rule)}</span>
+								<span class="text-muted-foreground shrink-0 text-xs">{summary(rule)}</span>
 							</li>
 						{/each}
 					</ul>
 				</ScrollArea>
 			{/if}
-			{#if emptied}
+			{#if warning}
 				<p
 					class="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm"
 					role="note"
@@ -169,8 +177,7 @@ under sponsorship from the FreeBSD Foundation.
 						class="icon-[lucide--triangle-alert] mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400"
 						aria-hidden="true"
 					></span>
-					With no rules left, Sylve adds back Allow Inbound All and Allow Outbound All, which let all
-					traffic through.
+					{warning}
 				</p>
 			{/if}
 			{#if failure}

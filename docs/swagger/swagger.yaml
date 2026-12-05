@@ -8496,9 +8496,7 @@ definitions:
         maxLength: 2048
         type: string
     required:
-    - egressInterfaces
     - family
-    - ingressInterfaces
     - name
     - natType
     - protocol
@@ -24905,7 +24903,10 @@ paths:
       tags:
       - Network
     get:
-      description: List all user-visible firewall NAT rules in evaluation order
+      description: List all firewall NAT rules by priority. Rules managed by Sylve
+        (such as WireGuard masquerade) come first with visible=false and cannot be
+        edited, moved or deleted. Within each NAT type pf applies the first matching
+        rule.
       produces:
       - application/json
       responses:
@@ -24915,6 +24916,10 @@ paths:
             $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-array_github_com_alchemillahq_sylve_internal_db_models_network_FirewallNATRule'
         "401":
           description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "403":
+          description: Forbidden
           schema:
             $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
         "500":
@@ -24929,7 +24934,8 @@ paths:
     post:
       consumes:
       - application/json
-      description: Create and apply a firewall NAT rule
+      description: Create and apply a firewall NAT rule. A 400 carries the specific
+        reason as the error code; pf syntax errors add data.detail
       parameters:
       - description: Create Firewall NAT Rule Request
         in: body
@@ -25018,7 +25024,8 @@ paths:
     put:
       consumes:
       - application/json
-      description: Replace and apply an existing user-managed firewall NAT rule
+      description: Replace and apply an existing user-managed firewall NAT rule. A
+        400 carries the specific reason as the error code; pf syntax errors add data.detail
       parameters:
       - description: NAT Rule ID
         in: path
@@ -25075,10 +25082,13 @@ paths:
   /network/firewall/nat/{id}/route-suggestions:
     get:
       description: Derive static return-route suggestions from a policy-routed SNAT
-        or BINAT rule
+        or BINAT rule whose egress uses its own routing table. A 409 carries the reason
+        as the error code, such as nat_rule_egress_uses_the_main_routing_table or
+        no_route_to_nat_source
       parameters:
       - description: Firewall NAT Rule ID
         in: path
+        minimum: 1
         name: id
         required: true
         type: integer
@@ -25095,6 +25105,10 @@ paths:
             $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
         "401":
           description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "403":
+          description: Forbidden
           schema:
             $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
         "404":
@@ -25129,6 +25143,10 @@ paths:
           description: Unauthorized
           schema:
             $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
         "500":
           description: Internal Server Error
           schema:
@@ -25142,8 +25160,8 @@ paths:
     put:
       consumes:
       - application/json
-      description: Replace the evaluation order of all user-visible firewall NAT rules
-        and apply it
+      description: Replace the order of all user-visible firewall NAT rules and apply
+        it. Send every visible rule once with positions 1..N; managed rules stay first
       parameters:
       - description: Complete NAT Rule Reorder Request
         in: body

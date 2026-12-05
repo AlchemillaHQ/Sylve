@@ -207,33 +207,43 @@ export async function reorderFirewallTrafficRules(
 	);
 }
 
-export async function getFirewallNATRules(): Promise<FirewallNATRule[] | APIResponse> {
+export async function getFirewallNATRules(
+	options?: NodeAPIDataRequestOptions
+): Promise<FirewallNATRule[] | APIResponse> {
 	return await apiRequest(
 		'/network/firewall/nat',
 		FirewallNATRuleSchema.array(),
 		'GET',
 		undefined,
 		{
+			...options,
 			preserveErrors: true
 		}
 	);
 }
 
 export async function createFirewallNATRule(
-	payload: FirewallNATRuleUpsertRequest
+	payload: FirewallNATRuleUpsertRequest,
+	options?: NodeAPIDataRequestOptions
 ): Promise<number | APIResponse> {
-	return await apiRequest('/network/firewall/nat', z.number().int().positive(), 'POST', payload);
+	return await apiRequest(
+		'/network/firewall/nat',
+		z.number().int().positive(),
+		'POST',
+		payload,
+		options
+	);
 }
 
-export async function getFirewallNATRuleCounters(): Promise<
-	FirewallNATRuleCounter[] | APIResponse
-> {
+export async function getFirewallNATRuleCounters(
+	options?: NodeAPIDataRequestOptions
+): Promise<FirewallNATRuleCounter[] | APIResponse> {
 	const response = await apiRequest(
 		'/network/firewall/nat/counters',
 		APIResponseSchema,
 		'GET',
 		undefined,
-		{ raw: true }
+		{ ...options, raw: true }
 	);
 
 	if (!isAPIResponse(response)) {
@@ -262,23 +272,49 @@ export async function getFirewallNATRuleCounters(): Promise<
 
 export async function updateFirewallNATRule(
 	id: number,
-	payload: FirewallNATRuleUpsertRequest
+	payload: FirewallNATRuleUpsertRequest,
+	options?: NodeAPIDataRequestOptions
 ): Promise<APIResponse> {
-	return await apiRequest(`/network/firewall/nat/${id}`, APIResponseSchema, 'PUT', payload);
+	return await apiRequest(
+		`/network/firewall/nat/${id}`,
+		APIResponseSchema,
+		'PUT',
+		payload,
+		options
+	);
 }
 
-export async function deleteFirewallNATRule(id: number): Promise<APIResponse> {
-	return await apiRequest(`/network/firewall/nat/${id}`, APIResponseSchema, 'DELETE');
+export async function deleteFirewallNATRule(
+	id: number,
+	options?: NodeAPIDataRequestOptions
+): Promise<APIResponse> {
+	return await apiRequest(
+		`/network/firewall/nat/${id}`,
+		APIResponseSchema,
+		'DELETE',
+		undefined,
+		options
+	);
 }
 
-export async function bulkDeleteFirewallNATRules(ids: number[]): Promise<APIResponse> {
-	return await apiRequest('/network/firewall/nat', APIResponseSchema, 'DELETE', { ids });
+export async function bulkDeleteFirewallNATRules(
+	ids: number[],
+	options?: NodeAPIDataRequestOptions
+): Promise<APIResponse> {
+	return await apiRequest('/network/firewall/nat', APIResponseSchema, 'DELETE', { ids }, options);
 }
 
 export async function reorderFirewallNATRules(
-	payload: FirewallReorderRequest[]
+	payload: FirewallReorderRequest[],
+	options?: NodeAPIDataRequestOptions
 ): Promise<APIResponse> {
-	return await apiRequest('/network/firewall/nat/reorder', APIResponseSchema, 'PUT', payload);
+	return await apiRequest(
+		'/network/firewall/nat/reorder',
+		APIResponseSchema,
+		'PUT',
+		payload,
+		options
+	);
 }
 
 export async function getFirewallAdvancedSettings(): Promise<

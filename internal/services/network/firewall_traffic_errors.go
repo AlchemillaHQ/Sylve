@@ -30,27 +30,8 @@ var (
 	ErrHiddenFirewallRuleMutation  = errors.New(errHiddenFirewallRuleMutation)
 )
 
-type invalidFirewallTrafficRuleError struct {
-	code  string
-	cause error
-}
-
-func (e *invalidFirewallTrafficRuleError) Error() string {
-	return ErrInvalidFirewallTrafficRule.Error() + ": " + e.cause.Error()
-}
-
-func (e *invalidFirewallTrafficRuleError) Unwrap() []error {
-	return []error{ErrInvalidFirewallTrafficRule, e.cause}
-}
-
 func invalidFirewallTrafficRule(cause error) error {
-	if cause == nil {
-		return ErrInvalidFirewallTrafficRule
-	}
-	if errors.Is(cause, ErrInvalidFirewallTrafficRule) {
-		return cause
-	}
-	return &invalidFirewallTrafficRuleError{code: errorCodePrefix(cause), cause: cause}
+	return withErrorCode(ErrInvalidFirewallTrafficRule, cause)
 }
 
 func firewallTrafficRuleNotFound(cause error) error {
@@ -73,11 +54,7 @@ func FirewallTrafficRuleErrorCode(err error) string {
 	case errors.Is(err, ErrHiddenFirewallRuleMutation):
 		return "hidden_firewall_rule_managed_by_wireguard"
 	case errors.Is(err, ErrInvalidFirewallTrafficRule):
-		var invalid *invalidFirewallTrafficRuleError
-		if errors.As(err, &invalid) && invalid.code != "" {
-			return invalid.code
-		}
-		return "invalid_firewall_traffic_rule"
+		return errorCodeFor(err, ErrInvalidFirewallTrafficRule, "invalid_firewall_traffic_rule")
 	case errors.Is(err, ErrFirewallTrafficRuleNotFound):
 		return "firewall_traffic_rule_not_found"
 	case errors.Is(err, ErrFirewallTrafficRuleConflict):

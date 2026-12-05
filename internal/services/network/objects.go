@@ -941,6 +941,9 @@ func (s *Service) EditObject(id uint, name string, oType string, values []string
 		if err := s.validateFirewallTrafficObjectChange(&candidate); err != nil {
 			return networkObjectConflict("network_object_invalid_traffic_rule", err)
 		}
+		if err := s.validateFirewallNATObjectChange(&candidate); err != nil {
+			return networkObjectConflict("network_object_invalid_nat_rule", err)
+		}
 	}
 
 	autoUpdate, refreshInterval := objectRefreshSettings(oType)

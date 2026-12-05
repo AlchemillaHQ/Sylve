@@ -1179,6 +1179,9 @@ func (s *Service) GetFirewallNATRuleCounters() ([]networkServiceInterfaces.Firew
 
 	counters := make([]networkServiceInterfaces.FirewallNATRuleCounter, 0, len(rules))
 	for _, rule := range rules {
+		if !rule.Visible {
+			continue
+		}
 		totals := totalsByRuleID[rule.ID]
 		counters = append(counters, networkServiceInterfaces.FirewallNATRuleCounter{
 			ID:        rule.ID,

@@ -491,7 +491,6 @@ func (s *Service) ensureDefaultAllowTrafficRules() error {
 func (s *Service) GetFirewallNATRules() ([]networkModels.FirewallNATRule, error) {
 	var rules []networkModels.FirewallNATRule
 	if err := s.DB.
-		Where("visible = ?", true).
 		Order("priority ASC, id ASC").
 		Find(&rules).Error; err != nil {
 		return nil, err
@@ -1437,7 +1436,7 @@ func (s *Service) validateFirewallNATRuleRequest(req *networkServiceInterfaces.U
 		if policyRoutingEnabled {
 			return invalidFirewallNATRule(fmt.Errorf("dnat_rejects_policy_routing"))
 		}
-		if strings.TrimSpace(req.TranslateMode) != "" {
+		if mode := strings.TrimSpace(req.TranslateMode); mode != "" && mode != "interface" {
 			return invalidFirewallNATRule(fmt.Errorf("dnat_rejects_translate_mode"))
 		}
 		if hasSelector(req.TranslateToRaw, req.TranslateToObjID) {
@@ -1546,7 +1545,7 @@ func (s *Service) CreateFirewallTrafficRule(req *networkServiceInterfaces.Upsert
 	if err := s.checkFirewallTrafficRuleRenders(rule.ID); err != nil {
 		return 0, s.restoreFirewallTrafficRulesAfterApplyFailure(trafficSnapshot, err)
 	}
-	if err := s.applyFirewallTrafficRules(); err != nil {
+	if err := s.applyFirewallRules(); err != nil {
 		return 0, s.restoreFirewallTrafficRulesAfterApplyFailure(trafficSnapshot, err)
 	}
 
@@ -1635,7 +1634,7 @@ func (s *Service) EditFirewallTrafficRule(id uint, req *networkServiceInterfaces
 	if err := s.checkFirewallTrafficRuleRenders(current.ID); err != nil {
 		return s.restoreFirewallTrafficRulesAfterApplyFailure(trafficSnapshot, err)
 	}
-	if err := s.applyFirewallTrafficRules(); err != nil {
+	if err := s.applyFirewallRules(); err != nil {
 		return s.restoreFirewallTrafficRulesAfterApplyFailure(trafficSnapshot, err)
 	}
 
@@ -1643,18 +1642,18 @@ func (s *Service) EditFirewallTrafficRule(id uint, req *networkServiceInterfaces
 }
 
 func (s *Service) DeleteFirewallTrafficRule(id uint) error {
-	return s.deleteFirewallTrafficRules([]uint{id}, s.applyFirewallTrafficRules)
+	return s.deleteFirewallTrafficRules([]uint{id}, s.applyFirewallRules)
 }
 
 func (s *Service) DeleteFirewallTrafficRules(ids []uint) error {
-	return s.deleteFirewallTrafficRules(ids, s.applyFirewallTrafficRules)
+	return s.deleteFirewallTrafficRules(ids, s.applyFirewallRules)
 }
 
-func (s *Service) applyFirewallTrafficRules() error {
+func (s *Service) applyFirewallRules() error {
 	if s.IsFirewallServiceEnabled() {
 		return s.ApplyFirewallConfig()
 	}
-	return s.checkFirewallTrafficRules()
+	return s.checkFirewallRules()
 }
 
 func (s *Service) checkFirewallTrafficRuleRenders(id uint) error {
@@ -1679,7 +1678,7 @@ func (s *Service) checkFirewallTrafficRuleRenders(id uint) error {
 	return nil
 }
 
-func (s *Service) checkFirewallTrafficRules() error {
+func (s *Service) checkFirewallRules() error {
 	advanced, err := s.GetFirewallAdvancedSettings()
 	if err != nil {
 		return err
@@ -1871,7 +1870,7 @@ func (s *Service) ReorderFirewallTrafficRules(req []networkServiceInterfaces.Fir
 		return err
 	}
 
-	if err := s.applyFirewallTrafficRules(); err != nil {
+	if err := s.applyFirewallRules(); err != nil {
 		return s.restoreFirewallTrafficRulesAfterApplyFailure(trafficSnapshot, err)
 	}
 
@@ -1973,7 +1972,10 @@ func (s *Service) CreateFirewallNATRule(req *networkServiceInterfaces.UpsertFire
 		return 0, err
 	}
 
-	if err := s.ApplyFirewallIfEnabled(); err != nil {
+	if err := s.checkFirewallNATRuleRenders(rule.ID); err != nil {
+		return 0, s.restoreFirewallNATRulesAfterApplyFailure(natSnapshot, err)
+	}
+	if err := s.applyFirewallRules(); err != nil {
 		return 0, s.restoreFirewallNATRulesAfterApplyFailure(natSnapshot, err)
 	}
 
@@ -2067,7 +2069,10 @@ func (s *Service) EditFirewallNATRule(id uint, req *networkServiceInterfaces.Ups
 		return err
 	}
 
-	if err := s.ApplyFirewallIfEnabled(); err != nil {
+	if err := s.checkFirewallNATRuleRenders(current.ID); err != nil {
+		return s.restoreFirewallNATRulesAfterApplyFailure(natSnapshot, err)
+	}
+	if err := s.applyFirewallRules(); err != nil {
 		return s.restoreFirewallNATRulesAfterApplyFailure(natSnapshot, err)
 	}
 
@@ -2075,11 +2080,38 @@ func (s *Service) EditFirewallNATRule(id uint, req *networkServiceInterfaces.Ups
 }
 
 func (s *Service) DeleteFirewallNATRule(id uint) error {
-	return s.deleteFirewallNATRules([]uint{id}, s.ApplyFirewallIfEnabled)
+	return s.deleteFirewallNATRules([]uint{id}, s.applyFirewallRules)
 }
 
 func (s *Service) DeleteFirewallNATRules(ids []uint) error {
-	return s.deleteFirewallNATRules(ids, s.ApplyFirewallIfEnabled)
+	return s.deleteFirewallNATRules(ids, s.applyFirewallRules)
+}
+
+func (s *Service) checkFirewallNATRuleRenders(id uint) error {
+	var rule networkModels.FirewallNATRule
+	if err := s.DB.
+		Preload("SourceObj.Entries").
+		Preload("DestObj.Entries").
+		Preload("TranslateToObj.Entries").
+		Preload("DNATTargetObj.Entries").
+		Preload("DstPortObj.Entries").
+		Preload("RedirectPortObj.Entries").
+		First(&rule, id).Error; err != nil {
+		return err
+	}
+	rule.Enabled = true
+	rules := []networkModels.FirewallNATRule{rule}
+	objectTables, err := s.buildFirewallObjectTables(nil, rules)
+	if err != nil {
+		return err
+	}
+	if _, err := s.renderNATRules(rules, objectTables); err != nil {
+		return invalidFirewallNATRule(err)
+	}
+	if _, err := s.renderNATPolicyRoutingRules(rules, objectTables); err != nil {
+		return invalidFirewallNATRule(err)
+	}
+	return nil
 }
 
 func normalizeFirewallNATRuleIDs(ids []uint) ([]uint, error) {
@@ -2228,7 +2260,7 @@ func (s *Service) ReorderFirewallNATRules(req []networkServiceInterfaces.Firewal
 		return err
 	}
 
-	if err := s.ApplyFirewallIfEnabled(); err != nil {
+	if err := s.applyFirewallRules(); err != nil {
 		return s.restoreFirewallNATRulesAfterApplyFailure(natSnapshot, err)
 	}
 
@@ -3507,8 +3539,11 @@ func (s *Service) renderNATRules(rules []networkModels.FirewallNATRule, objectTa
 			raw       string
 			cidr, any bool
 		}{{rule.SourceRaw, true, true}, {rule.DestRaw, true, true}, {rule.TranslateToRaw, false, false}, {rule.DNATTargetRaw, false, false}} {
-			if err := s.validateFirewallAddress(address.raw, rule.Family, address.cidr, "nat_address", address.any); err != nil {
-				return "", fmt.Errorf("NAT rule id=%d name=%q: %w", rule.ID, rule.Name, err)
+			if _, dynamic := interfaceref.DynamicAddressInterface(address.raw); dynamic {
+				continue
+			}
+			if err := validateFamilyAgainstRawAddress(address.raw, rule.Family, address.cidr, "nat_address", address.any); err != nil {
+				return "", fmt.Errorf("%w (NAT rule id=%d name=%q)", err, rule.ID, rule.Name)
 			}
 		}
 		for _, ref := range []struct {
@@ -3516,7 +3551,7 @@ func (s *Service) renderNATRules(rules []networkModels.FirewallNATRule, objectTa
 			obj *networkModels.Object
 		}{{rule.SourceObjID, rule.SourceObj}, {rule.DestObjID, rule.DestObj}, {rule.TranslateToObjID, rule.TranslateToObj}, {rule.DNATTargetObjID, rule.DNATTargetObj}, {rule.DstPortObjID, rule.DstPortObj}, {rule.RedirectPortObjID, rule.RedirectPortObj}} {
 			if ref.id != nil && ref.obj == nil {
-				return "", fmt.Errorf("NAT rule id=%d name=%q: object id=%d could not be resolved", rule.ID, rule.Name, *ref.id)
+				return "", fmt.Errorf("nat_object_unresolved: NAT rule id=%d name=%q object id=%d", rule.ID, rule.Name, *ref.id)
 			}
 		}
 
@@ -3547,7 +3582,19 @@ func (s *Service) renderNATRules(rules []networkModels.FirewallNATRule, objectTa
 		matchPortSelector := firewallPortSelector(rule.DstPortsRaw, rule.DstPortObj)
 		redirectPortSelector := firewallPortSelector(rule.RedirectPortsRaw, rule.RedirectPortObj)
 		if (rule.DstPortObjID != nil && matchPortSelector == "") || (rule.RedirectPortObjID != nil && redirectPortSelector == "") {
-			return "", fmt.Errorf("NAT rule id=%d name=%q: port object has no values", rule.ID, rule.Name)
+			return "", fmt.Errorf("port_object_empty: NAT rule id=%d name=%q", rule.ID, rule.Name)
+		}
+		if strings.ContainsAny(redirectPortSelector, "{,") {
+			return "", fmt.Errorf("redirect_port_requires_single_port_or_range: NAT rule id=%d name=%q", rule.ID, rule.Name)
+		}
+		if natType == "binat" && rule.SourceObj == nil {
+			source := strings.TrimSpace(rule.SourceRaw)
+			if source == "" || strings.EqualFold(source, "any") {
+				return "", fmt.Errorf("binat_requires_source_host: NAT rule id=%d name=%q", rule.ID, rule.Name)
+			}
+			if _, dynamic := interfaceref.DynamicAddressInterface(source); !dynamic && !isHostAddress(source) {
+				return "", fmt.Errorf("binat_source_requires_single_address: NAT rule id=%d name=%q", rule.ID, rule.Name)
+			}
 		}
 		emitted := false
 
@@ -3557,7 +3604,7 @@ func (s *Service) renderNATRules(rules []networkModels.FirewallNATRule, objectTa
 				var err error
 				srcSelector, err = firewallBINATSourceSelector(rule.SourceObj, family, objectTables)
 				if err != nil {
-					return "", invalidFirewallNATRule(fmt.Errorf("NAT rule id=%d name=%q: %w", rule.ID, rule.Name, err))
+					return "", invalidFirewallNATRule(fmt.Errorf("%w (NAT rule id=%d name=%q)", err, rule.ID, rule.Name))
 				}
 			}
 			dstSelector, _, _ := firewallAddressSelector(rule.DestRaw, rule.DestObj, family, objectTables)
@@ -3568,14 +3615,14 @@ func (s *Service) renderNATRules(rules []networkModels.FirewallNATRule, objectTa
 				if translateMode == "address" {
 					target, err := firewallNATTargetSelector(rule.TranslateToRaw, rule.TranslateToObj, family, scope, handling)
 					if err != nil {
-						return "", fmt.Errorf("NAT rule id=%d name=%q: %w", rule.ID, rule.Name, err)
+						return "", fmt.Errorf("%w (NAT rule id=%d name=%q)", err, rule.ID, rule.Name)
 					}
 					targetSelector = target
 				}
 			case "dnat":
 				target, err := firewallNATTargetSelector(rule.DNATTargetRaw, rule.DNATTargetObj, family, scope, handling)
 				if err != nil {
-					return "", fmt.Errorf("NAT rule id=%d name=%q: %w", rule.ID, rule.Name, err)
+					return "", fmt.Errorf("%w (NAT rule id=%d name=%q)", err, rule.ID, rule.Name)
 				}
 				targetSelector = target
 			}
@@ -3656,7 +3703,7 @@ func (s *Service) renderNATRules(rules []networkModels.FirewallNATRule, objectTa
 			}
 		}
 		if !emitted {
-			return "", fmt.Errorf("NAT rule id=%d name=%q has no usable address combination", rule.ID, rule.Name)
+			return "", fmt.Errorf("no_usable_address_combination: NAT rule id=%d name=%q", rule.ID, rule.Name)
 		}
 	}
 

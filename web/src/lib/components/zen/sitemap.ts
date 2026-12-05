@@ -236,7 +236,12 @@ export function getNodeNavigation(
 							icon: 'icon-[mdi--transit-connection-horizontal]',
 							href: `/${node}/network/firewall/traffic`
 						},
-						preview('network-firewall-nat', 'NAT Rules', 'icon-[mdi--swap-horizontal-bold]'),
+						{
+							id: 'network-firewall-nat',
+							label: 'NAT Rules',
+							icon: 'icon-[mdi--swap-horizontal-bold]',
+							href: `/${node}/network/firewall/nat`
+						},
 						preview('network-firewall-advanced', 'Advanced', 'icon-[mdi--cog-outline]'),
 						preview('network-firewall-logs', 'Logs', 'icon-[mdi--text-box-search-outline]')
 					]

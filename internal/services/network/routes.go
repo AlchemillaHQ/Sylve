@@ -1090,6 +1090,9 @@ func (s *Service) SuggestStaticRoutesFromNATRule(ruleID uint) ([]networkServiceI
 	if err != nil {
 		return nil, err
 	}
+	if fib == 0 {
+		return nil, staticRouteSuggestionUnavailable(fmt.Errorf("nat_rule_egress_uses_the_main_routing_table"))
+	}
 	if fib >= uint(getNetFIBCount()) {
 		return nil, staticRouteSuggestionUnavailable(fmt.Errorf("wireguard_client_fib_is_out_of_range"))
 	}
@@ -1125,7 +1128,7 @@ func (s *Service) SuggestStaticRoutesFromNATRule(ruleID uint) ([]networkServiceI
 	}
 
 	if len(suggestions) == 0 {
-		return nil, fmt.Errorf("failed_to_build_any_route_suggestions_from_nat_rule: %w", errors.Join(pathErrors...))
+		return nil, staticRouteSuggestionUnavailable(fmt.Errorf("no_route_to_nat_source: %w", errors.Join(pathErrors...)))
 	}
 
 	return suggestions, nil

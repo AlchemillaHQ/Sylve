@@ -54,8 +54,8 @@ type UpsertFirewallNATRuleRequest struct {
 	TargetHandling        string   `json:"targetHandling" binding:"omitempty,oneof=single round_robin"`
 	PolicyRoutingEnabled  *bool    `json:"policyRoutingEnabled"`
 	PolicyRouteGateway    string   `json:"policyRouteGateway" binding:"max=64"`
-	IngressInterfaces     []string `json:"ingressInterfaces" binding:"max=64,unique,dive,required,max=64"`
-	EgressInterfaces      []string `json:"egressInterfaces" binding:"max=64,unique,dive,required,max=64"`
+	IngressInterfaces     []string `json:"ingressInterfaces" binding:"max=64,unique,dive,min=1,max=64"`
+	EgressInterfaces      []string `json:"egressInterfaces" binding:"max=64,unique,dive,min=1,max=64"`
 	Family                string   `json:"family" binding:"required,oneof=any inet inet6"`
 	Protocol              string   `json:"protocol" binding:"required,oneof=any tcp udp tcp_udp icmp icmp6"`
 	SourceRaw             string   `json:"sourceRaw" binding:"max=2048"`
