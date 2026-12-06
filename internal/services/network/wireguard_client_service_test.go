@@ -303,7 +303,7 @@ func injectNextWireGuardClientApplyFailure(t *testing.T) {
 
 	failNext := true
 	wireGuardRunCommand = func(command string, args ...string) (string, error) {
-		if failNext && len(args) > 0 && args[0] == "setconf" {
+		if failNext && len(args) > 0 && args[0] == "syncconf" {
 			failNext = false
 			return "", errors.New("injected wireguard client apply failure")
 		}

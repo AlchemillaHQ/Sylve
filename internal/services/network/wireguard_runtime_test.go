@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"net"
 
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -192,7 +193,7 @@ func TestConfigureWireGuardInterfaceAppliesFIB(t *testing.T) {
 	}
 }
 
-func TestConfigureWireGuardDeviceUsesSetconf(t *testing.T) {
+func TestConfigureWireGuardDeviceUsesSyncconf(t *testing.T) {
 	previousResolveWGBinaryPath := wireGuardResolveWGBinaryPath
 	previousRunCommand := wireGuardRunCommand
 	t.Cleanup(func() {
@@ -204,10 +205,10 @@ func TestConfigureWireGuardDeviceUsesSetconf(t *testing.T) {
 		return "/usr/bin/wg", nil
 	}
 
-	setconfCalls := 0
+	syncconfCalls := 0
 	wireGuardRunCommand = func(command string, args ...string) (string, error) {
-		if command == "/usr/bin/wg" && len(args) >= 1 && args[0] == "setconf" {
-			setconfCalls++
+		if command == "/usr/bin/wg" && len(args) >= 1 && args[0] == "syncconf" {
+			syncconfCalls++
 		}
 		return "", nil
 	}
@@ -216,12 +217,12 @@ func TestConfigureWireGuardDeviceUsesSetconf(t *testing.T) {
 	if err := configureWireGuardDevice(wireGuardServerInterfaceName, privateKey.String(), 51820, nil); err != nil {
 		t.Fatalf("expected configure success, got error: %v", err)
 	}
-	if setconfCalls == 0 {
-		t.Fatal("expected configure to use wg setconf")
+	if syncconfCalls == 0 {
+		t.Fatal("expected configure to use wg syncconf")
 	}
 }
 
-func TestConfigureWireGuardDeviceSetconfFailure(t *testing.T) {
+func TestConfigureWireGuardDeviceSyncconfFailure(t *testing.T) {
 	previousResolveWGBinaryPath := wireGuardResolveWGBinaryPath
 	previousRunCommand := wireGuardRunCommand
 	t.Cleanup(func() {
@@ -233,8 +234,8 @@ func TestConfigureWireGuardDeviceSetconfFailure(t *testing.T) {
 		return "/usr/bin/wg", nil
 	}
 	wireGuardRunCommand = func(command string, args ...string) (string, error) {
-		if command == "/usr/bin/wg" && len(args) >= 1 && args[0] == "setconf" {
-			return "", errors.New("setconf failed")
+		if command == "/usr/bin/wg" && len(args) >= 1 && args[0] == "syncconf" {
+			return "", errors.New("syncconf failed")
 		}
 		return "", nil
 	}
@@ -242,10 +243,10 @@ func TestConfigureWireGuardDeviceSetconfFailure(t *testing.T) {
 	privateKey := mustGenerateWireGuardPrivateKey(t)
 	err := configureWireGuardDevice(wireGuardServerInterfaceName, privateKey.String(), 51820, nil)
 	if err == nil {
-		t.Fatal("expected configure failure when wg setconf fails")
+		t.Fatal("expected configure failure when wg syncconf fails")
 	}
-	if !strings.Contains(err.Error(), "wg_setconf_error") {
-		t.Fatalf("expected error to include wg_setconf_error, got: %v", err)
+	if !strings.Contains(err.Error(), "wg_syncconf_error") {
+		t.Fatalf("expected error to include wg_syncconf_error, got: %v", err)
 	}
 }
 
@@ -274,7 +275,7 @@ func TestApplyWireGuardServerRuntimeFailureRollsBackInterface(t *testing.T) {
 	}
 
 	svc := &Service{}
-	err := svc.applyWireGuardServerRuntime(server)
+	_, err := svc.applyWireGuardServerRuntime(server)
 	if err == nil {
 		t.Fatal("expected apply failure when configure path fails")
 	}
@@ -557,6 +558,7 @@ func TestListManagedWireGuardInterfacesFiltersAndSorts(t *testing.T) {
 			{Name: "wgs0"},
 			{Name: "wgc2"},
 			{Name: "wg1"},
+			{Name: "wgcx"},
 			{Name: "lo0"},
 		}, nil
 	}
@@ -566,7 +568,7 @@ func TestListManagedWireGuardInterfacesFiltersAndSorts(t *testing.T) {
 		t.Fatalf("expected managed interface listing to succeed, got: %v", err)
 	}
 
-	expected := []string{"wg1", "wgc12", "wgc2", "wgs0"}
+	expected := []string{"wgc12", "wgc2", "wgs0"}
 	if strings.Join(got, ",") != strings.Join(expected, ",") {
 		t.Fatalf("unexpected managed interfaces: got %v want %v", got, expected)
 	}
@@ -718,13 +720,25 @@ type fakeWireGuardRuntime struct {
 	ifaces         map[string]bool
 	ifaceCounter   int
 	destroyCounter map[string]int
+	addrs          map[string][]string
+	routes         map[string]bool
 }
 
 func newFakeWireGuardRuntime() *fakeWireGuardRuntime {
 	return &fakeWireGuardRuntime{
 		ifaces:         make(map[string]bool),
 		destroyCounter: make(map[string]int),
+		addrs:          make(map[string][]string),
+		routes:         make(map[string]bool),
 	}
+}
+
+func (f *fakeWireGuardRuntime) interfaceAddrs(name string) ([]net.Addr, error) {
+	addrs := make([]net.Addr, 0, len(f.addrs[name]))
+	for _, value := range f.addrs[name] {
+		addrs = append(addrs, &net.IPNet{IP: net.ParseIP(value)})
+	}
+	return addrs, nil
 }
 
 func (f *fakeWireGuardRuntime) interfaceExists(name string) bool {
@@ -748,6 +762,11 @@ func (f *fakeWireGuardRuntime) runCommand(command string, args ...string) (strin
 	case "/sbin/ifconfig":
 		return f.handleIfconfig(args...)
 	case "/sbin/route":
+		for index, arg := range args {
+			if (arg == "add" || arg == "delete") && index+2 < len(args) {
+				f.routes[args[index+2]] = arg == "add"
+			}
+		}
 		return "", nil
 	default:
 		return "", nil
@@ -795,8 +814,70 @@ func (f *fakeWireGuardRuntime) handleIfconfig(args ...string) (string, error) {
 		if !f.ifaces[iface] {
 			return "", errors.New("does not exist")
 		}
+		if len(args) == 4 && (args[1] == "inet" || args[1] == "inet6") {
+			ip, _, _ := strings.Cut(args[2], "/")
+			addrs := slices.DeleteFunc(f.addrs[iface], func(value string) bool { return value == ip })
+			if args[3] == "alias" {
+				addrs = append(addrs, ip)
+			}
+			f.addrs[iface] = addrs
+		}
 		return "", nil
 	}
 
 	return "", nil
+}
+
+func TestApplyWireGuardServerRuntimeUpdatesTheRunningInterfaceInPlace(t *testing.T) {
+	runtime := stubWireGuardServerRuntime(t)
+	peer := func(id uint, clientIP string) networkModels.WireGuardServerPeer {
+		key := mustGenerateWireGuardPrivateKey(t)
+		return networkModels.WireGuardServerPeer{
+			ID: id, Enabled: true, RouteIPs: true, ClientIPs: []string{clientIP},
+			PrivateKey: key.String(), PublicKey: key.PublicKey().String(),
+		}
+	}
+	server := &networkModels.WireGuardServer{
+		Enabled: true, Port: 51820, MTU: 1420, Addresses: []string{"10.210.0.1/24"},
+		PrivateKey: mustGenerateWireGuardPrivateKey(t).String(),
+		Peers:      []networkModels.WireGuardServerPeer{peer(1, "10.210.0.2/32"), peer(2, "10.210.0.3/32")},
+	}
+	svc := &Service{}
+	if created, err := svc.applyWireGuardServerRuntime(server); err != nil || !created {
+		t.Fatalf("first apply: created=%v err=%v", created, err)
+	}
+	if !runtime.routes["10.210.0.2/32"] || !runtime.routes["10.210.0.3/32"] {
+		t.Fatalf("peer routes missing: %v", runtime.routes)
+	}
+
+	runtime.addrs[wireGuardServerInterfaceName] = []string{"10.210.0.1", "10.99.0.1", "fe80::1"}
+	server.Peers = server.Peers[:1]
+	if created, err := svc.applyWireGuardServerRuntime(server); err != nil || created {
+		t.Fatalf("second apply: created=%v err=%v", created, err)
+	}
+	if runtime.destroyCount(wireGuardServerInterfaceName) != 0 {
+		t.Fatal("the running interface was rebuilt for a peer change")
+	}
+	if runtime.routes["10.210.0.3/32"] || !runtime.routes["10.210.0.2/32"] {
+		t.Fatalf("routes after removing a peer: %v", runtime.routes)
+	}
+	if got := strings.Join(runtime.addrs[wireGuardServerInterfaceName], ","); got != "10.210.0.1,fe80::1" {
+		t.Fatalf("addresses after the change = %s, want the stale address gone", got)
+	}
+}
+
+func TestEnsureWireGuardInterfaceDestroysTheNewInterfaceWhenRenameFails(t *testing.T) {
+	runtime := stubWireGuardServerRuntime(t)
+	wireGuardRunCommand = func(command string, args ...string) (string, error) {
+		if len(args) == 3 && args[1] == "name" {
+			return "", errors.New("rename failed")
+		}
+		return runtime.runCommand(command, args...)
+	}
+	if err := ensureWireGuardInterface(wireGuardServerInterfaceName); err == nil {
+		t.Fatal("expected the rename failure to be returned")
+	}
+	if runtime.interfaceExists("wg1") || runtime.destroyCount("wg1") != 1 {
+		t.Fatalf("the unnamed interface was left behind: %v", runtime.ifaces)
+	}
 }

@@ -204,8 +204,8 @@ func TestWireGuardServerReadStatusAndKeyResponse(t *testing.T) {
 		if err := json.Unmarshal(response.Data, &data); err != nil {
 			t.Fatalf("decode server data: %v", err)
 		}
-		if data["privateKey"] != "server-private-key" {
-			t.Fatalf("server private key was not preserved in the response: %s", response.Data)
+		if data["privateKey"] != "" {
+			t.Fatalf("server private key left the server: %s", response.Data)
 		}
 		peers, ok := data["peers"].([]any)
 		if !ok || len(peers) != 1 {
@@ -552,7 +552,7 @@ func TestWireGuardKeysOnlyForThoseWhoMayChangeThem(t *testing.T) {
 	}
 	svc := &networkService.Service{DB: db, TelemetryDB: db}
 	auth := &authService.Service{DB: db}
-	secrets := []string{"server-private-key", "peer-private-key", "peer-psk", "client-private-key", "client-psk"}
+	secrets := []string{"peer-private-key", "peer-psk", "client-private-key", "client-psk"}
 
 	gin.SetMode(gin.TestMode)
 	for _, tt := range []struct {
@@ -577,6 +577,9 @@ func TestWireGuardKeysOnlyForThoseWhoMayChangeThem(t *testing.T) {
 		}
 		if !strings.Contains(body.String(), "peer-public-key") || !strings.Contains(body.String(), "client-public-key") {
 			t.Fatalf("%s: setup missing: %s", tt.user.Username, body.String())
+		}
+		if strings.Contains(body.String(), "server-private-key") {
+			t.Errorf("%s: the server private key was sent", tt.user.Username)
 		}
 		for _, secret := range secrets {
 			if strings.Contains(body.String(), secret) != tt.withKeys {

@@ -297,7 +297,12 @@ export function getNodeNavigation(
 							icon: 'icon-[simple-icons--wireguard]',
 							defaultOpen: true,
 							children: [
-								preview('network-wireguard-servers', 'Servers', 'icon-[mdi--dns]'),
+								{
+									id: 'network-wireguard-servers',
+									label: 'Server',
+									icon: 'icon-[mdi--dns]',
+									href: `/${node}/network/vpn/wireguard/server`
+								},
 								preview('network-wireguard-clients', 'Clients', 'icon-[mdi--account]')
 							]
 						}

@@ -28,11 +28,13 @@ func stubWireGuardServerRuntime(t *testing.T) *fakeWireGuardRuntime {
 	previousResolveWGBinaryPath := wireGuardResolveWGBinaryPath
 	previousHasAddress := wireGuardInterfaceHasAddress
 	previousListInterfaces := wireGuardListInterfaces
+	previousInterfaceAddrs := wireGuardInterfaceAddrs
 	t.Cleanup(func() {
 		wireGuardRunCommand = previousRunCommand
 		wireGuardResolveWGBinaryPath = previousResolveWGBinaryPath
 		wireGuardInterfaceHasAddress = previousHasAddress
 		wireGuardListInterfaces = previousListInterfaces
+		wireGuardInterfaceAddrs = previousInterfaceAddrs
 	})
 
 	runtime := newFakeWireGuardRuntime()
@@ -45,6 +47,7 @@ func stubWireGuardServerRuntime(t *testing.T) *fakeWireGuardRuntime {
 		return true, nil
 	}
 	wireGuardListInterfaces = runtime.listInterfaces
+	wireGuardInterfaceAddrs = runtime.interfaceAddrs
 	return runtime
 }
 
@@ -52,6 +55,7 @@ func TestWireGuardServerSyncsManagedHiddenFirewallRules(t *testing.T) {
 	svc, db := newNetworkServiceForTest(t,
 		&models.BasicSettings{},
 		&networkModels.WireGuardServer{},
+		&networkModels.WireGuardClient{},
 		&networkModels.WireGuardServerPeer{},
 		&networkModels.FirewallTrafficRule{},
 		&networkModels.FirewallNATRule{},
@@ -138,6 +142,7 @@ func TestWireGuardServerInitRejectsOccupiedUDPPort(t *testing.T) {
 	svc, db := newNetworkServiceForTest(t,
 		&models.BasicSettings{},
 		&networkModels.WireGuardServer{},
+		&networkModels.WireGuardClient{},
 	)
 	seedWireGuardServiceEnabled(t, db)
 
@@ -161,6 +166,7 @@ func TestWireGuardServerEnabledStateControlsManagedFirewallRules(t *testing.T) {
 	svc, db := newNetworkServiceForTest(t,
 		&models.BasicSettings{},
 		&networkModels.WireGuardServer{},
+		&networkModels.WireGuardClient{},
 		&networkModels.WireGuardServerPeer{},
 		&networkModels.FirewallTrafficRule{},
 		&networkModels.FirewallNATRule{},
@@ -245,6 +251,7 @@ func TestWireGuardServerEditRuntimeFailureRestoresPreviousState(t *testing.T) {
 	svc, db := newNetworkServiceForTest(t,
 		&models.BasicSettings{},
 		&networkModels.WireGuardServer{},
+		&networkModels.WireGuardClient{},
 		&networkModels.WireGuardServerPeer{},
 		&networkModels.FirewallTrafficRule{},
 		&networkModels.FirewallNATRule{},
@@ -268,7 +275,7 @@ func TestWireGuardServerEditRuntimeFailureRestoresPreviousState(t *testing.T) {
 	t.Cleanup(func() { wireGuardRunCommand = previousRunCommand })
 	failedNewConfig := false
 	wireGuardRunCommand = func(command string, args ...string) (string, error) {
-		if len(args) == 3 && args[0] == "setconf" && !failedNewConfig {
+		if len(args) == 3 && args[0] == "syncconf" && !failedNewConfig {
 			if config, err := os.ReadFile(args[2]); err == nil && strings.Contains(string(config), "ListenPort = 61999") {
 				failedNewConfig = true
 				return "", errors.New("injected runtime apply failure")
@@ -307,6 +314,7 @@ func TestWireGuardServerMasqueradeRejectsFilteredStandardSwitch(t *testing.T) {
 		svc, db := newNetworkServiceForTest(t,
 			&models.BasicSettings{},
 			&networkModels.WireGuardServer{},
+			&networkModels.WireGuardClient{},
 			&networkModels.WireGuardServerPeer{},
 			&networkModels.FirewallTrafficRule{},
 			&networkModels.FirewallNATRule{},
@@ -497,5 +505,21 @@ func assertManagedWireGuardRuleCounts(t *testing.T, db *gorm.DB, trafficWant, na
 	}
 	if trafficCount != trafficWant || natCount != natWant {
 		t.Fatalf("managed rule counts: traffic=%d want=%d nat=%d want=%d", trafficCount, trafficWant, natCount, natWant)
+	}
+}
+
+func TestWireGuardServerPortCannotMatchAClientListenPort(t *testing.T) {
+	svc, db := newNetworkServiceForTest(t,
+		&models.BasicSettings{},
+		&networkModels.WireGuardServer{},
+		&networkModels.WireGuardClient{},
+	)
+	seedWireGuardServiceEnabled(t, db)
+	if err := db.Create(&networkModels.WireGuardClient{Name: "office", ListenPort: 51900}).Error; err != nil {
+		t.Fatal(err)
+	}
+	err := svc.InitWireGuardServer(&InitWireGuardServerRequest{Port: 51900, Addresses: []string{"10.210.0.1/24"}})
+	if !errors.Is(err, ErrWireGuardServerConflict) || WireGuardErrorCode(err) != "wireguard_port_used_by_client" {
+		t.Fatalf("err=%v, want wireguard_port_used_by_client", err)
 	}
 }

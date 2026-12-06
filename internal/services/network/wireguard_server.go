@@ -12,6 +12,8 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/netip"
+	"slices"
 	"strings"
 	"time"
 
@@ -38,6 +40,20 @@ func (s *Service) isWireGuardUDPPortInUse(port int) bool {
 		return s.wireGuardUDPPortInUse(port)
 	}
 	return utils.IsUDPPortInUse(port)
+}
+
+func (s *Service) checkWireGuardServerPort(port uint) error {
+	var clients int64
+	if err := s.DB.Model(&networkModels.WireGuardClient{}).Where("listen_port = ?", port).Count(&clients).Error; err != nil {
+		return err
+	}
+	if clients > 0 {
+		return wireGuardServerConflict("wireguard_port_used_by_client", nil)
+	}
+	if s.isWireGuardUDPPortInUse(int(port)) {
+		return wireGuardServerConflict("wireguard_port_already_in_use", nil)
+	}
+	return nil
 }
 
 func normalizeWireGuardManagedInterface(value string) string {
@@ -499,7 +515,7 @@ func (s *Service) restoreWireGuardServerOperationalState(snapshot *networkModels
 	if err := s.persistWireGuardServerConfig(snapshot); err != nil {
 		rollbackErrors = append(rollbackErrors, fmt.Errorf("restore wireguard server database state: %w", err))
 	}
-	if err := s.applyWireGuardServerRuntime(snapshot); err != nil {
+	if _, err := s.applyWireGuardServerRuntime(snapshot); err != nil {
 		rollbackErrors = append(rollbackErrors, fmt.Errorf("restore wireguard server runtime state: %w", err))
 	}
 	if err := s.syncWireGuardManagedFirewallRules(snapshot, snapshot.Enabled); err != nil {
@@ -541,6 +557,9 @@ func (s *Service) GetWireGuardServer() (*networkModels.WireGuardServer, error) {
 	}
 
 	s.overlayWireGuardServerRuntime(&server)
+	if !server.Enabled {
+		server.Uptime = 0
+	}
 	return &server, nil
 }
 
@@ -636,15 +655,15 @@ func (s *Service) InitWireGuardServer(req *InitWireGuardServerRequest) error {
 	if err := s.validateWireGuardServerConfig(&server); err != nil {
 		return err
 	}
-	if s.isWireGuardUDPPortInUse(int(server.Port)) {
-		return wireGuardServerConflict("wireguard_port_already_in_use", nil)
+	if err := s.checkWireGuardServerPort(server.Port); err != nil {
+		return err
 	}
 
 	if err := s.DB.Create(&server).Error; err != nil {
 		return err
 	}
 
-	if err := s.applyWireGuardServerRuntime(&server); err != nil {
+	if _, err := s.applyWireGuardServerRuntime(&server); err != nil {
 		return errors.Join(err, s.rollbackWireGuardServerInitialization(&server))
 	}
 
@@ -714,21 +733,29 @@ func (s *Service) EditWireGuardServer(req InitWireGuardServerRequest) error {
 	if err := s.validateWireGuardServerConfig(&server); err != nil {
 		return err
 	}
-	if server.Port != previous.Port && s.isWireGuardUDPPortInUse(int(server.Port)) {
-		return wireGuardServerConflict("wireguard_port_already_in_use", nil)
+	for i := range server.Peers {
+		if wireGuardPeerClientIPIssue(server.Peers[i].ClientIPs, server.Addresses) != "" {
+			return invalidWireGuardServer("wireguard_server_addresses_exclude_peers", nil)
+		}
+	}
+	if server.Port != previous.Port {
+		if err := s.checkWireGuardServerPort(server.Port); err != nil {
+			return err
+		}
 	}
 
 	if err := s.persistWireGuardServerConfig(&server); err != nil {
 		return err
 	}
 
-	if err := s.applyWireGuardServerRuntime(&server); err != nil {
+	created, err := s.applyWireGuardServerRuntime(&server)
+	if err != nil {
 		return errors.Join(err, s.restoreWireGuardServerOperationalState(&previous))
 	}
 	if err := s.syncWireGuardManagedFirewallRules(&server, server.Enabled); err != nil {
 		return errors.Join(err, s.restoreWireGuardServerOperationalState(&previous))
 	}
-	if server.Enabled {
+	if created {
 		restartedAt := wireGuardCurrentTime()
 		if err := s.DB.Model(&server).Update("restarted_at", restartedAt).Error; err != nil {
 			return errors.Join(err, s.restoreWireGuardServerOperationalState(&previous))
@@ -765,8 +792,8 @@ func (s *Service) SetWireGuardServerEnabled(enabled bool) error {
 		if err := s.validateWireGuardServerConfig(&server); err != nil {
 			return err
 		}
-		if s.isWireGuardUDPPortInUse(int(server.Port)) {
-			return wireGuardServerConflict("wireguard_port_already_in_use", nil)
+		if err := s.checkWireGuardServerPort(server.Port); err != nil {
+			return err
 		}
 	}
 	if err := s.DB.Model(&networkModels.WireGuardServer{}).
@@ -776,7 +803,7 @@ func (s *Service) SetWireGuardServerEnabled(enabled bool) error {
 	}
 
 	if enabled {
-		if err := s.applyWireGuardServerRuntime(&server); err != nil {
+		if _, err := s.applyWireGuardServerRuntime(&server); err != nil {
 			return errors.Join(err, s.restoreWireGuardServerOperationalState(&previous))
 		}
 		if err := s.syncWireGuardManagedFirewallRules(&server, true); err != nil {
@@ -892,7 +919,63 @@ func wireGuardServerPeerAllowedNetworks(peer *networkModels.WireGuardServerPeer)
 	return networks, nil
 }
 
-func validateWireGuardServerPeerCandidate(candidate *networkModels.WireGuardServerPeer, peers []networkModels.WireGuardServerPeer) error {
+func wireGuardPeerClientIPIssue(clientIPs []string, serverAddresses []string) string {
+	type serverNetwork struct {
+		prefix netip.Prefix
+		host   netip.Addr
+	}
+	networks := make([]serverNetwork, 0, len(serverAddresses))
+	for _, address := range serverAddresses {
+		hostCIDR, _, err := firstUsableIPFromCIDR(address)
+		if err != nil {
+			continue
+		}
+		host, err := netip.ParsePrefix(hostCIDR)
+		if err != nil {
+			continue
+		}
+		networks = append(networks, serverNetwork{prefix: host.Masked(), host: host.Addr()})
+	}
+
+	for _, cidr := range clientIPs {
+		prefix, err := netip.ParsePrefix(strings.TrimSpace(cidr))
+		if err != nil {
+			continue
+		}
+		prefix = prefix.Masked()
+		inside := false
+		for _, network := range networks {
+			if prefix.Contains(network.host) {
+				return "wireguard_peer_client_ip_includes_server_address"
+			}
+			if network.prefix.Bits() <= prefix.Bits() && network.prefix.Contains(prefix.Addr()) {
+				inside = true
+			}
+		}
+		if !inside {
+			return "wireguard_peer_client_ip_outside_server_network"
+		}
+	}
+	return ""
+}
+
+func wireGuardPrefixesOverlap(left []string, right []string) bool {
+	for _, a := range left {
+		first, err := netip.ParsePrefix(strings.TrimSpace(a))
+		if err != nil {
+			continue
+		}
+		for _, b := range right {
+			second, err := netip.ParsePrefix(strings.TrimSpace(b))
+			if err == nil && first.Masked().Overlaps(second.Masked()) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func validateWireGuardServerPeerCandidate(candidate *networkModels.WireGuardServerPeer, server *networkModels.WireGuardServer) error {
 	if candidate == nil {
 		return invalidWireGuardServer("wireguard_peer_required", nil)
 	}
@@ -924,6 +1007,9 @@ func validateWireGuardServerPeerCandidate(candidate *networkModels.WireGuardServ
 	if err := validateWireGuardPSK(candidate.PreSharedKey); err != nil {
 		return invalidWireGuardServer("wireguard_invalid_peer_preshared_key", err)
 	}
+	if code := wireGuardPeerClientIPIssue(candidate.ClientIPs, server.Addresses); code != "" {
+		return invalidWireGuardServer(code, nil)
+	}
 
 	var candidateNetworks map[string]struct{}
 	if candidate.Enabled {
@@ -933,10 +1019,13 @@ func validateWireGuardServerPeerCandidate(candidate *networkModels.WireGuardServ
 		}
 	}
 
-	for i := range peers {
-		existing := &peers[i]
+	for i := range server.Peers {
+		existing := &server.Peers[i]
 		if existing.ID == candidate.ID {
 			continue
+		}
+		if strings.EqualFold(strings.TrimSpace(existing.Name), strings.TrimSpace(candidate.Name)) {
+			return wireGuardServerConflict("wireguard_peer_name_conflict", nil)
 		}
 
 		existingPublicKey, parseErr := wgtypes.ParseKey(strings.TrimSpace(existing.PublicKey))
@@ -949,6 +1038,9 @@ func validateWireGuardServerPeerCandidate(candidate *networkModels.WireGuardServ
 
 		if !candidate.Enabled || !existing.Enabled {
 			continue
+		}
+		if wireGuardPrefixesOverlap(candidate.ClientIPs, existing.ClientIPs) {
+			return wireGuardServerConflict("wireguard_peer_client_ip_conflict", nil)
 		}
 		existingNetworks, networkErr := wireGuardServerPeerAllowedNetworks(existing)
 		if networkErr != nil {
@@ -1037,7 +1129,7 @@ func (s *Service) restoreWireGuardServerPeerMutation(
 		}
 	}
 	if previous != nil && previous.Enabled {
-		if err := s.applyWireGuardServerRuntime(previous); err != nil {
+		if _, err := s.applyWireGuardServerRuntime(previous); err != nil {
 			rollbackErrors = append(rollbackErrors, fmt.Errorf("restore wireguard peer runtime state: %w", err))
 		}
 	}
@@ -1056,17 +1148,19 @@ func (s *Service) applyWireGuardServerPeerMutation(
 		return nil
 	}
 
-	if err := s.applyWireGuardServerRuntime(server); err != nil {
+	created, err := s.applyWireGuardServerRuntime(server)
+	if err != nil {
 		return errors.Join(err, s.restoreWireGuardServerPeerMutation(previous, rollbackDatabase))
 	}
-
-	restartedAt := wireGuardCurrentTime()
-	if err := s.DB.Model(&networkModels.WireGuardServer{}).
-		Where("id = ?", server.ID).
-		Update("restarted_at", restartedAt).Error; err != nil {
-		return errors.Join(err, s.restoreWireGuardServerPeerMutation(previous, rollbackDatabase))
+	if created {
+		restartedAt := wireGuardCurrentTime()
+		if err := s.DB.Model(&networkModels.WireGuardServer{}).
+			Where("id = ?", server.ID).
+			Update("restarted_at", restartedAt).Error; err != nil {
+			return errors.Join(err, s.restoreWireGuardServerPeerMutation(previous, rollbackDatabase))
+		}
+		server.RestartedAt = restartedAt
 	}
-	server.RestartedAt = restartedAt
 	s.flushWireGuardMetricsOnConfigChange()
 	return nil
 }
@@ -1162,7 +1256,7 @@ func (s *Service) AddWireGuardServerPeer(req WireGuardServerPeerRequest) (uint, 
 		RouteIPs:            routeIPs,
 		PersistentKeepalive: persistentKeepalive,
 	}
-	if err := validateWireGuardServerPeerCandidate(&peer, server.Peers); err != nil {
+	if err := validateWireGuardServerPeerCandidate(&peer, &server); err != nil {
 		return 0, err
 	}
 
@@ -1259,7 +1353,7 @@ func (s *Service) EditWireGuardServerPeer(req WireGuardServerPeerRequest) error 
 	if req.PersistentKeepalive != nil {
 		peer.PersistentKeepalive = *req.PersistentKeepalive
 	}
-	if err := validateWireGuardServerPeerCandidate(peer, server.Peers); err != nil {
+	if err := validateWireGuardServerPeerCandidate(peer, server); err != nil {
 		return err
 	}
 
@@ -1303,7 +1397,7 @@ func (s *Service) SetWireGuardServerPeerEnabled(id uint, enabled bool) error {
 	previousServer := cloneWireGuardServer(server)
 
 	peer.Enabled = enabled
-	if err := validateWireGuardServerPeerCandidate(peer, server.Peers); err != nil {
+	if err := validateWireGuardServerPeerCandidate(peer, server); err != nil {
 		return err
 	}
 	if err := s.DB.Model(&networkModels.WireGuardServerPeer{}).
@@ -1397,68 +1491,91 @@ func buildWireGuardServerPeers(peers []networkModels.WireGuardServerPeer) ([]wgt
 	return peerConfigs, nil
 }
 
-func (s *Service) applyWireGuardServerRuntime(server *networkModels.WireGuardServer) (err error) {
+func (s *Service) applyWireGuardServerRuntime(server *networkModels.WireGuardServer) (created bool, err error) {
 	if server == nil {
-		return nil
+		return false, nil
 	}
 
 	if !server.Enabled {
-		return s.teardownWireGuardServerRuntime(server)
+		return false, s.teardownWireGuardServerRuntime(server)
 	}
 
 	if err = parseWireGuardCIDRs(server.Addresses); err != nil {
-		return err
+		return false, err
 	}
 
-	if err = destroyWireGuardInterface(wireGuardServerInterfaceName); err != nil {
-		return err
-	}
-
-	if err = ensureWireGuardInterface(wireGuardServerInterfaceName); err != nil {
-		return err
-	}
-
-	cleanupOnFailure := true
-	defer func() {
-		if err == nil || !cleanupOnFailure {
-			return
+	created = !wireGuardInterfaceExists(wireGuardServerInterfaceName)
+	if created {
+		s.forgetWireGuardServerRoutes()
+		if err = ensureWireGuardInterface(wireGuardServerInterfaceName); err != nil {
+			return false, err
 		}
-		if teardownErr := s.teardownWireGuardServerRuntime(server); teardownErr != nil {
-			logger.L.Warn().Err(teardownErr).Msg("failed to rollback wireguard server runtime after apply error")
-		}
-	}()
+		defer func() {
+			if err == nil {
+				return
+			}
+			if teardownErr := s.teardownWireGuardServerRuntime(server); teardownErr != nil {
+				logger.L.Warn().Err(teardownErr).Msg("failed to rollback wireguard server runtime after apply error")
+			}
+		}()
+	} else if err = removeStaleWireGuardAddresses(wireGuardServerInterfaceName, server.Addresses); err != nil {
+		return false, err
+	}
 
 	if err = configureWireGuardInterface(wireGuardServerInterfaceName, server.Addresses, server.MTU, server.Metric, 0); err != nil {
-		return err
+		return created, err
 	}
 
 	var peerConfigs []wgtypes.PeerConfig
 	peerConfigs, err = buildWireGuardServerPeers(server.Peers)
 	if err != nil {
-		return err
+		return created, err
 	}
 
 	if err = configureWireGuardDevice(wireGuardServerInterfaceName, server.PrivateKey, server.Port, peerConfigs); err != nil {
-		return err
+		return created, err
 	}
 
+	return created, s.reconcileWireGuardServerRoutes(server)
+}
+
+func (s *Service) reconcileWireGuardServerRoutes(server *networkModels.WireGuardServer) error {
+	s.wgServerRoutesMutex.Lock()
+	defer s.wgServerRoutesMutex.Unlock()
+
+	var desired []string
 	for _, peer := range server.Peers {
-		networks := sortedUnique(append(append([]string{}, peer.ClientIPs...), peer.RoutableIPs...))
-		for _, cidr := range networks {
-			_ = deleteRouteViaInterface(cidr, wireGuardServerInterfaceName, 0)
+		if peer.Enabled && peer.RouteIPs {
+			desired = append(append(desired, peer.ClientIPs...), peer.RoutableIPs...)
 		}
-		if !peer.Enabled || !peer.RouteIPs {
+	}
+	desired = sortedUnique(desired)
+
+	if s.wgServerRoutes == nil {
+		s.wgServerRoutes = make(map[string]struct{}, len(desired))
+	}
+	for cidr := range s.wgServerRoutes {
+		if slices.Contains(desired, cidr) {
 			continue
 		}
-		for _, cidr := range networks {
-			if err = addRouteViaInterface(cidr, wireGuardServerInterfaceName, 0); err != nil {
-				return err
-			}
+		if err := deleteRouteViaInterface(cidr, wireGuardServerInterfaceName, 0); err != nil {
+			return err
 		}
+		delete(s.wgServerRoutes, cidr)
 	}
-
-	cleanupOnFailure = false
+	for _, cidr := range desired {
+		if err := addRouteViaInterface(cidr, wireGuardServerInterfaceName, 0); err != nil {
+			return err
+		}
+		s.wgServerRoutes[cidr] = struct{}{}
+	}
 	return nil
+}
+
+func (s *Service) forgetWireGuardServerRoutes() {
+	s.wgServerRoutesMutex.Lock()
+	s.wgServerRoutes = nil
+	s.wgServerRoutesMutex.Unlock()
 }
 
 func (s *Service) teardownWireGuardServerRuntime(server *networkModels.WireGuardServer) error {
@@ -1470,6 +1587,7 @@ func (s *Service) teardownWireGuardServerRuntime(server *networkModels.WireGuard
 			}
 		}
 	}
+	s.forgetWireGuardServerRoutes()
 
 	return destroyWireGuardInterface(wireGuardServerInterfaceName)
 }

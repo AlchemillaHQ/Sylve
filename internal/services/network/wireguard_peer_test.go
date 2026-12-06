@@ -12,6 +12,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/alchemillahq/sylve/internal/db/models"
 	networkModels "github.com/alchemillahq/sylve/internal/db/models/network"
@@ -90,7 +91,7 @@ func injectNextWireGuardPeerApplyFailure(t *testing.T) {
 
 	failNext := true
 	wireGuardRunCommand = func(command string, args ...string) (string, error) {
-		if failNext && len(args) > 0 && args[0] == "setconf" {
+		if failNext && len(args) > 0 && args[0] == "syncconf" {
 			failNext = false
 			return "", errors.New("injected wireguard peer apply failure")
 		}
@@ -114,7 +115,7 @@ func setupWireGuardPeerRollbackTest(
 	if err := db.Preload("Peers").First(&server, server.ID).Error; err != nil {
 		t.Fatal(err)
 	}
-	if err := svc.applyWireGuardServerRuntime(&server); err != nil {
+	if _, err := svc.applyWireGuardServerRuntime(&server); err != nil {
 		t.Fatalf("apply initial wireguard runtime: %v", err)
 	}
 	injectNextWireGuardPeerApplyFailure(t)
@@ -167,7 +168,7 @@ func TestWireGuardServerPeerValidationAndConflicts(t *testing.T) {
 			Name:      "duplicate-ip",
 			ClientIPs: []string{"10.210.0.2/32"},
 		})
-		if !errors.Is(err, ErrWireGuardServerConflict) || WireGuardErrorCode(err) != "wireguard_peer_allowed_ip_conflict" {
+		if !errors.Is(err, ErrWireGuardServerConflict) || WireGuardErrorCode(err) != "wireguard_peer_client_ip_conflict" {
 			t.Fatalf("unexpected error: %v", err)
 		}
 	})
@@ -181,7 +182,7 @@ func TestWireGuardServerPeerEnabledStateIsIdempotent(t *testing.T) {
 	called := false
 	previousRunCommand := wireGuardRunCommand
 	wireGuardRunCommand = func(command string, args ...string) (string, error) {
-		if len(args) > 0 && args[0] == "setconf" {
+		if len(args) > 0 && args[0] == "syncconf" {
 			called = true
 			return "", errors.New("runtime should not be applied")
 		}
@@ -261,4 +262,74 @@ func TestWireGuardServerPeerRuntimeFailureRestoresDatabaseState(t *testing.T) {
 			t.Fatalf("restored peer changed: before=%+v after=%+v", peer, stored)
 		}
 	})
+}
+
+func TestWireGuardServerPeerAddressesStayInsideTheServerNetwork(t *testing.T) {
+	for _, test := range []struct {
+		name     string
+		seed     string
+		enabled  bool
+		peerName string
+		clientIP string
+		code     string
+	}{
+		{"partial overlap with an enabled peer", "10.210.0.4/30", true, "laptop", "10.210.0.5/32", "wireguard_peer_client_ip_conflict"},
+		{"overlap with a disabled peer", "10.210.0.4/30", false, "laptop", "10.210.0.5/32", ""},
+		{"outside the server network", "10.210.0.4/30", true, "laptop", "10.99.0.2/32", "wireguard_peer_client_ip_outside_server_network"},
+		{"the server's own address", "10.210.0.4/30", true, "laptop", "10.210.0.1/32", "wireguard_peer_client_ip_includes_server_address"},
+		{"a network holding the server", "10.210.0.4/30", true, "laptop", "10.210.0.0/24", "wireguard_peer_client_ip_includes_server_address"},
+		{"a name another peer uses", "10.210.0.4/30", true, "Existing-Peer", "10.210.0.9/32", "wireguard_peer_name_conflict"},
+	} {
+		svc, db, server := newWireGuardPeerServiceTest(t, false)
+		seedWireGuardPeerTestPeer(t, db, server.ID, test.enabled, test.seed)
+		_, err := svc.AddWireGuardServerPeer(WireGuardServerPeerRequest{Name: test.peerName, ClientIPs: []string{test.clientIP}})
+		if WireGuardErrorCode(err) != test.code && !(test.code == "" && err == nil) {
+			t.Fatalf("%s: err=%v, want %q", test.name, err, test.code)
+		}
+	}
+}
+
+func TestWireGuardServerAddressesCannotLeavePeersOutside(t *testing.T) {
+	svc, db, server := newWireGuardPeerServiceTest(t, false)
+	seedWireGuardPeerTestPeer(t, db, server.ID, true, "10.210.0.2/32")
+	err := svc.EditWireGuardServer(InitWireGuardServerRequest{Port: server.Port, Addresses: []string{"10.211.0.1/24"}})
+	if !errors.Is(err, ErrInvalidWireGuardServer) || WireGuardErrorCode(err) != "wireguard_server_addresses_exclude_peers" {
+		t.Fatalf("err=%v, want wireguard_server_addresses_exclude_peers", err)
+	}
+}
+
+func TestDisabledWireGuardServerReportsNoUptime(t *testing.T) {
+	svc, db, server := newWireGuardPeerServiceTest(t, false)
+	if err := db.Model(&server).Update("uptime", 123).Error; err != nil {
+		t.Fatal(err)
+	}
+	got, err := svc.GetWireGuardServer()
+	if err != nil || got.Uptime != 0 {
+		t.Fatalf("uptime=%v err=%v, want 0 while disabled", got, err)
+	}
+}
+
+func TestWireGuardPeerChangesKeepTheServerRunning(t *testing.T) {
+	svc, db, server := newWireGuardPeerServiceTest(t, true)
+	runtime := stubWireGuardServerRuntime(t)
+	if err := db.Preload("Peers").First(&server, server.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.applyWireGuardServerRuntime(&server); err != nil {
+		t.Fatal(err)
+	}
+	startedAt := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	if err := db.Model(&server).Update("restarted_at", startedAt).Error; err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := svc.AddWireGuardServerPeer(WireGuardServerPeerRequest{Name: "laptop", ClientIPs: []string{"10.210.0.2/32"}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.First(&server, server.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	if runtime.destroyCount(wireGuardServerInterfaceName) != 0 || !server.RestartedAt.Equal(startedAt) {
+		t.Fatalf("adding a peer restarted the server: destroyed=%d restartedAt=%s", runtime.destroyCount(wireGuardServerInterfaceName), server.RestartedAt)
+	}
 }

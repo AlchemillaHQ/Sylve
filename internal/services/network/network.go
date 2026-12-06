@@ -104,6 +104,8 @@ type Service struct {
 	wgMetricsMutex               sync.RWMutex
 	wgEndpointCache              map[string][]string
 	wgServerCache                *wgServerMetricsCache
+	wgServerRoutes               map[string]struct{}
+	wgServerRoutesMutex          sync.Mutex
 	wgClientMetricsCache         map[uint]*wgClientMetricsCache
 	listSnapshotMigrationOnce    sync.Once
 

@@ -42,6 +42,12 @@ export async function generateKeypair(): Promise<WireGuardKeypair> {
 	};
 }
 
+export function publicKeyFromPrivate(privateKey: string): string {
+	if (!isValidWireGuardKey(privateKey)) return '';
+	const bytes = Uint8Array.from(atob(privateKey), (char) => char.charCodeAt(0));
+	return bytesToBase64(x25519.getPublicKey(bytes));
+}
+
 export function generatePresharedKey(): string {
 	return bytesToBase64(randomBytes(32));
 }

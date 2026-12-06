@@ -47,6 +47,13 @@ var (
 	wireGuardReadDevice          = func(s *Service, iface string) (*wgtypes.Device, error) {
 		return s.readWireGuardDeviceWithClient(iface)
 	}
+	wireGuardInterfaceAddrs = func(name string) ([]net.Addr, error) {
+		iface, err := net.InterfaceByName(name)
+		if err != nil {
+			return nil, err
+		}
+		return iface.Addrs()
+	}
 )
 
 func wireGuardClientInterfaceName(id uint) string {
@@ -247,10 +254,44 @@ func ensureWireGuardInterface(name string) error {
 
 	if created != name {
 		if err := wireGuardRenameInterfaceNativeOrShell(created, name); err != nil {
-			return err
+			return errors.Join(err, destroyWireGuardInterface(created))
 		}
 	}
 
+	return nil
+}
+
+func removeStaleWireGuardAddresses(name string, cidrs []string) error {
+	keep := make(map[string]struct{}, len(cidrs))
+	for _, cidr := range cidrs {
+		hostCIDR, _, err := firstUsableIPFromCIDR(cidr)
+		if err != nil {
+			return err
+		}
+		ip, _, _ := net.ParseCIDR(hostCIDR)
+		keep[ip.String()] = struct{}{}
+	}
+
+	addrs, err := wireGuardInterfaceAddrs(name)
+	if err != nil {
+		return err
+	}
+	for _, addr := range addrs {
+		ipNet, ok := addr.(*net.IPNet)
+		if !ok || ipNet.IP.IsLinkLocalUnicast() {
+			continue
+		}
+		if _, wanted := keep[ipNet.IP.String()]; wanted {
+			continue
+		}
+		family := "inet6"
+		if ipNet.IP.To4() != nil {
+			family = "inet"
+		}
+		if _, err := wireGuardRunCommand("/sbin/ifconfig", name, family, ipNet.IP.String(), "-alias"); err != nil {
+			return fmt.Errorf("failed_to_remove_wireguard_address iface=%s addr=%s: %w", name, ipNet.IP, err)
+		}
+	}
 	return nil
 }
 
@@ -325,8 +366,8 @@ func configureWireGuardDevice(interfaceName string, privateKey string, listenPor
 		return fmt.Errorf("invalid_wireguard_private_key: %w", err)
 	}
 
-	if err := configureWireGuardDeviceWithSetconf(interfaceName, parsedPrivateKey, listenPort, peers); err != nil {
-		return fmt.Errorf("failed_to_configure_wireguard_device_%s: wg_setconf_error=%v", interfaceName, err)
+	if err := configureWireGuardDeviceWithSyncconf(interfaceName, parsedPrivateKey, listenPort, peers); err != nil {
+		return fmt.Errorf("failed_to_configure_wireguard_device_%s: wg_syncconf_error=%v", interfaceName, err)
 	}
 	return nil
 }
@@ -402,7 +443,7 @@ func buildWireGuardSetconfConfig(privateKey wgtypes.Key, listenPort uint, peers 
 	return cfg.String()
 }
 
-func configureWireGuardDeviceWithSetconf(interfaceName string, privateKey wgtypes.Key, listenPort uint, peers []wgtypes.PeerConfig) error {
+func configureWireGuardDeviceWithSyncconf(interfaceName string, privateKey wgtypes.Key, listenPort uint, peers []wgtypes.PeerConfig) error {
 	wgBinary, err := wireGuardResolveWGBinaryPath()
 	if err != nil {
 		return fmt.Errorf("failed_to_resolve_wireguard_binary: %w", err)
@@ -434,8 +475,8 @@ func configureWireGuardDeviceWithSetconf(interfaceName string, privateKey wgtype
 		return fmt.Errorf("failed_to_close_wireguard_temp_config: %w", err)
 	}
 
-	if _, err := wireGuardRunCommand(wgBinary, "setconf", interfaceName, tempPath); err != nil {
-		return fmt.Errorf("failed_to_apply_wireguard_setconf: %w", err)
+	if _, err := wireGuardRunCommand(wgBinary, "syncconf", interfaceName, tempPath); err != nil {
+		return fmt.Errorf("failed_to_apply_wireguard_syncconf: %w", err)
 	}
 
 	return nil
@@ -795,7 +836,7 @@ func (s *Service) syncWireGuardRuntime() error {
 		}
 	} else {
 		if server.Enabled {
-			if err := s.applyWireGuardServerRuntime(&server); err != nil {
+			if _, err := s.applyWireGuardServerRuntime(&server); err != nil {
 				errs = append(errs, fmt.Errorf("wireguard_server_runtime_sync_failed: %w", err))
 			}
 		} else {
@@ -836,7 +877,9 @@ func listManagedWireGuardInterfaces() ([]string, error) {
 	managed := make([]string, 0, len(ifaces))
 	for _, iface := range ifaces {
 		name := strings.TrimSpace(iface.Name)
-		if strings.HasPrefix(name, "wg") {
+		id, isClient := strings.CutPrefix(name, wireGuardClientInterfacePrefx)
+		_, idErr := strconv.ParseUint(id, 10, 64)
+		if name == wireGuardServerInterfaceName || (isClient && idErr == nil) {
 			managed = append(managed, name)
 		}
 	}
