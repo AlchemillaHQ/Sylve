@@ -15,8 +15,7 @@ under sponsorship from the FreeBSD Foundation.
 	import { isRequestCancellation } from '$lib/utils/http';
 	import { onDestroy } from 'svelte';
 	import { toast } from 'svelte-sonner';
-	import { errorCode } from '../../../Shares/shared';
-	import { requestError } from './server';
+	import { errorCode } from '../../Shares/shared';
 
 	let {
 		hostname,
@@ -26,6 +25,7 @@ under sponsorship from the FreeBSD Foundation.
 		action,
 		missing,
 		done,
+		describeError,
 		onClose,
 		onDone
 	}: {
@@ -36,6 +36,7 @@ under sponsorship from the FreeBSD Foundation.
 		action: (options: { hostname: string; signal: AbortSignal }) => Promise<APIResponse>;
 		missing?: string;
 		done: string;
+		describeError: (response: APIResponse, fallback: string) => string;
 		onClose: () => void;
 		onDone: () => void;
 	} = $props();
@@ -59,7 +60,7 @@ under sponsorship from the FreeBSD Foundation.
 				onClose();
 				return;
 			}
-			failure = requestError(response, 'It couldn’t be removed.');
+			failure = describeError(response, 'It couldn’t be removed.');
 		} catch (error) {
 			if (lifetime.signal.aborted || isRequestCancellation(error)) return;
 			failure = 'It couldn’t be removed.';

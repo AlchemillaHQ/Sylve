@@ -611,7 +611,6 @@ func TestWireGuardRecoveryWaitsForFirewallAfterStartupFailure(t *testing.T) {
 	runtime := stubWireGuardServerRuntime(t)
 	stubWireGuardMonitorClient(t)
 	t.Cleanup(svc.stopWireGuardMonitor)
-	svc.wgEndpointCache = map[string][]string{}
 	svc.wgClientMetricsCache = make(map[uint]*wgClientMetricsCache)
 	privateKey := mustGenerateWireGuardPrivateKey(t)
 	server := networkModels.WireGuardServer{

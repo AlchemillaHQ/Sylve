@@ -111,8 +111,12 @@ type WireGuardClient struct {
 	LastHandshake time.Time `json:"lastHandshake"`
 	RestartedAt   time.Time `json:"restartedAt"`
 
+	EndpointRouteIP  string `json:"-"`
+	EndpointRouteVia string `json:"-"`
+
 	RuntimeState      WireGuardClientRuntimeState `json:"runtimeState,omitempty" gorm:"-"`
 	RuntimeObservedAt *time.Time                  `json:"runtimeObservedAt,omitempty" gorm:"-"`
+	UsedBy            []SwitchUsage               `json:"usedBy,omitempty" gorm:"-"`
 
 	CreatedAt time.Time `json:"createdAt" gorm:"autoCreateTime"`
 	UpdatedAt time.Time `json:"updatedAt" gorm:"autoUpdateTime"`

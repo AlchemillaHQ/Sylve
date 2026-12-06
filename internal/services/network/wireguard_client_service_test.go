@@ -10,11 +10,15 @@ package network
 
 import (
 	"errors"
+	"net"
+	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/alchemillahq/sylve/internal/db/models"
 	networkModels "github.com/alchemillahq/sylve/internal/db/models/network"
+	"golang.zx2c4.com/wireguard/wgctrl/wgtypes"
 	"gorm.io/gorm"
 )
 
@@ -432,18 +436,21 @@ func stubWireGuardClientRuntime(t *testing.T) *fakeWireGuardRuntime {
 	previousResolveWGBinaryPath := wireGuardResolveWGBinaryPath
 	previousHasAddress := wireGuardInterfaceHasAddress
 	previousRouteTable := wireGuardRouteTable
+	previousInterfaceAddrs := wireGuardInterfaceAddrs
 	t.Cleanup(func() {
 		wireGuardRunCommand = previousRunCommand
 		wireGuardListInterfaces = previousListInterfaces
 		wireGuardResolveWGBinaryPath = previousResolveWGBinaryPath
 		wireGuardInterfaceHasAddress = previousHasAddress
 		wireGuardRouteTable = previousRouteTable
+		wireGuardInterfaceAddrs = previousInterfaceAddrs
 	})
 
 	runtime := newFakeWireGuardRuntime()
 	wireGuardRunCommand = runtime.runCommand
 	wireGuardListInterfaces = runtime.listInterfaces
 	wireGuardRouteTable = runtime.routeTable
+	wireGuardInterfaceAddrs = runtime.interfaceAddrs
 	wireGuardResolveWGBinaryPath = func() (string, error) {
 		return "/usr/bin/wg", nil
 	}
@@ -518,5 +525,325 @@ func TestWireGuardClientRoutesAnotherInterfaceUsesAreRejected(t *testing.T) {
 	}
 	if runtime.routes["10.40.0.0/16"] != "lo0" {
 		t.Fatalf("another interface's route changed: %v", runtime.routes)
+	}
+}
+
+func newWireGuardClientRuntimeTest(t *testing.T) (*Service, *gorm.DB, *fakeWireGuardRuntime) {
+	t.Helper()
+	svc, db := newNetworkServiceForTest(t,
+		&models.BasicSettings{},
+		&networkModels.WireGuardServer{},
+		&networkModels.WireGuardClient{},
+		&networkModels.StaticRoute{},
+	)
+	seedWireGuardServiceEnabled(t, db)
+	runtime := stubWireGuardClientRuntime(t)
+	runtime.routes["0.0.0.0/0"] = "192.0.2.1"
+	return svc, db, runtime
+}
+
+func storedWireGuardClient(t *testing.T, db *gorm.DB, id uint) networkModels.WireGuardClient {
+	t.Helper()
+	var client networkModels.WireGuardClient
+	if err := db.First(&client, id).Error; err != nil {
+		t.Fatal(err)
+	}
+	return client
+}
+
+func TestWireGuardClientEditsApplyInPlace(t *testing.T) {
+	svc, db, runtime := newWireGuardClientRuntimeTest(t)
+	routeAllowedIPs := true
+	request := validWireGuardClientRequest(t, "office", true)
+	request.RouteAllowedIPs = &routeAllowedIPs
+	id, err := svc.CreateWireGuardClient(&request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	name := wireGuardClientInterfaceName(id)
+	startedAt := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	if err := db.Model(&networkModels.WireGuardClient{}).Where("id = ?", id).Update("restarted_at", startedAt).Error; err != nil {
+		t.Fatal(err)
+	}
+
+	mtu := uint(1300)
+	request.ID = &id
+	request.Name = "Office"
+	request.MTU = &mtu
+	request.AllowedIPs = []string{"10.41.0.0/16"}
+	if err := svc.EditWireGuardClient(&request); err != nil {
+		t.Fatal(err)
+	}
+	if runtime.destroyCount(name) != 0 || !storedWireGuardClient(t, db, id).RestartedAt.Equal(startedAt) {
+		t.Fatalf("an edit restarted the tunnel: destroyed=%d", runtime.destroyCount(name))
+	}
+	if runtime.routes["10.40.0.0/16"] != "" || runtime.routes["10.41.0.0/16"] != name {
+		t.Fatalf("routes after the edit: %v", runtime.routes)
+	}
+
+	fib := uint(3)
+	request.FIB = &fib
+	if err := svc.EditWireGuardClient(&request); err != nil {
+		t.Fatal(err)
+	}
+	if runtime.destroyCount(name) != 1 || storedWireGuardClient(t, db, id).RestartedAt.Equal(startedAt) {
+		t.Fatalf("a FIB change didn't rebuild the tunnel: destroyed=%d", runtime.destroyCount(name))
+	}
+	if runtime.routes["10.41.0.0/16"] != name {
+		t.Fatalf("routes after the rebuild: %v", runtime.routes)
+	}
+}
+
+func TestWireGuardClientEndpointRouteFollowsTheGateway(t *testing.T) {
+	svc, db, runtime := newWireGuardClientRuntimeTest(t)
+	routeAllowedIPs := true
+	request := validWireGuardClientRequest(t, "office", true)
+	request.RouteAllowedIPs = &routeAllowedIPs
+	request.EndpointHost = "203.0.113.5"
+	request.AllowedIPs = []string{"203.0.113.0/24"}
+	id, err := svc.CreateWireGuardClient(&request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stored := storedWireGuardClient(t, db, id); runtime.routes["203.0.113.5"] != "192.0.2.1" || stored.EndpointRouteIP != "203.0.113.5" || stored.EndpointRouteVia != "192.0.2.1" {
+		t.Fatalf("endpoint route = %q, stored %q via %q", runtime.routes["203.0.113.5"], stored.EndpointRouteIP, stored.EndpointRouteVia)
+	}
+
+	runtime.routes["0.0.0.0/0"] = "192.0.2.254"
+	svc.wgClientMetricsCache = map[uint]*wgClientMetricsCache{id: {id: id, endpoint: "203.0.113.5"}}
+	if svc.recheckWireGuardClient(id, []string{"203.0.113.5"}, true) {
+		t.Fatal("a gateway change restarted the tunnel")
+	}
+	if runtime.routes["203.0.113.5"] != "192.0.2.254" || storedWireGuardClient(t, db, id).EndpointRouteVia != "192.0.2.254" {
+		t.Fatalf("endpoint route after the gateway change: %v", runtime.routes)
+	}
+
+	if err := svc.DeleteWireGuardClient(id); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := runtime.routes["203.0.113.5"]; ok {
+		t.Fatalf("the endpoint route outlived the client: %v", runtime.routes)
+	}
+}
+
+func TestWireGuardClientEndpointRouteOnlyWhenNeeded(t *testing.T) {
+	for _, test := range []struct {
+		name      string
+		allowed   string
+		fib       uint
+		otherHost string
+	}{
+		{"routes don't cover the endpoint", "10.40.0.0/16", 0, ""},
+		{"the tunnel uses its own table", "203.0.113.0/24", 2, ""},
+		{"another host route already exists", "203.0.113.0/24", 0, "lo0"},
+	} {
+		svc, db, runtime := newWireGuardClientRuntimeTest(t)
+		if test.otherHost != "" {
+			runtime.routes["203.0.113.5"] = test.otherHost
+		}
+		routeAllowedIPs := true
+		request := validWireGuardClientRequest(t, "office", true)
+		request.RouteAllowedIPs = &routeAllowedIPs
+		request.EndpointHost = "203.0.113.5"
+		request.AllowedIPs = []string{test.allowed}
+		request.FIB = &test.fib
+		id, err := svc.CreateWireGuardClient(&request)
+		if err != nil {
+			t.Fatalf("%s: %v", test.name, err)
+		}
+		if runtime.routes["203.0.113.5"] != test.otherHost || storedWireGuardClient(t, db, id).EndpointRouteIP != "" {
+			t.Fatalf("%s: endpoint route %q", test.name, runtime.routes["203.0.113.5"])
+		}
+		if err := svc.DeleteWireGuardClient(id); err != nil || runtime.routes["203.0.113.5"] != test.otherHost {
+			t.Fatalf("%s: delete err=%v routes=%v", test.name, err, runtime.routes)
+		}
+	}
+}
+
+func TestWireGuardClientDeleteBlockedWhileInUse(t *testing.T) {
+	svc, db, _ := newWireGuardClientRuntimeTest(t)
+	request := validWireGuardClientRequest(t, "office", false)
+	id, err := svc.CreateWireGuardClient(&request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Create(&networkModels.StaticRoute{Name: "Through the Tunnel", Interface: wireGuardClientInterfaceName(id)}).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.DeleteWireGuardClient(id); WireGuardErrorCode(err) != "wireguard_client_in_use_by_static_route" {
+		t.Fatalf("err=%v, want wireguard_client_in_use_by_static_route", err)
+	}
+	clients, err := svc.GetWireGuardClients()
+	if err != nil || len(clients) != 1 || len(clients[0].UsedBy) != 1 || clients[0].UsedBy[0].Name != "Through the Tunnel" {
+		t.Fatalf("usedBy=%+v err=%v", clients, err)
+	}
+}
+
+func TestWireGuardClientChecks(t *testing.T) {
+	routeAllowedIPs := true
+	for _, test := range []struct {
+		name   string
+		change func(*Service, *gorm.DB, *WireGuardClientRequest)
+		code   string
+	}{
+		{"FIB beyond the node's tables", func(_ *Service, _ *gorm.DB, r *WireGuardClientRequest) { fib := uint(8); r.FIB = &fib }, "invalid_wireguard_fib"},
+		{"numeric host name", func(_ *Service, _ *gorm.DB, r *WireGuardClientRequest) { r.EndpointHost = "300.1.1.1" }, "invalid_wireguard_endpoint_host"},
+		{"peer key is our own", func(_ *Service, _ *gorm.DB, r *WireGuardClientRequest) {
+			key, _ := wgtypes.ParseKey(r.PrivateKey)
+			r.PeerPublicKey = key.PublicKey().String()
+		}, "wireguard_client_peer_key_is_own"},
+		{"IPv6 below 1280", func(_ *Service, _ *gorm.DB, r *WireGuardClientRequest) {
+			mtu := uint(1200)
+			r.MTU = &mtu
+			r.Addresses = []string{"fd00::2/128"}
+		}, "wireguard_ipv6_mtu_too_small"},
+		{"full tunnel in the main table", func(_ *Service, _ *gorm.DB, r *WireGuardClientRequest) {
+			r.AllowedIPs = []string{"0.0.0.0/0"}
+			r.RouteAllowedIPs = &routeAllowedIPs
+		}, "wireguard_client_full_tunnel_requires_fib"},
+		{"two full tunnels in one table", func(_ *Service, db *gorm.DB, r *WireGuardClientRequest) {
+			if err := db.Create(&networkModels.WireGuardClient{Name: "first", Enabled: true, FIB: 2, RouteAllowedIPs: true, AllowedIPs: []string{"0.0.0.0/0"}}).Error; err != nil {
+				panic(err)
+			}
+			fib := uint(2)
+			r.FIB = &fib
+			r.AllowedIPs = []string{"0.0.0.0/0"}
+			r.RouteAllowedIPs = &routeAllowedIPs
+		}, "wireguard_client_full_tunnel_fib_conflict"},
+		{"full tunnels of different families share a table", func(_ *Service, db *gorm.DB, r *WireGuardClientRequest) {
+			if err := db.Create(&networkModels.WireGuardClient{Name: "first", Enabled: true, FIB: 2, RouteAllowedIPs: true, AllowedIPs: []string{"::/0"}}).Error; err != nil {
+				panic(err)
+			}
+			fib := uint(2)
+			r.FIB = &fib
+			r.AllowedIPs = []string{"0.0.0.0/0"}
+			r.RouteAllowedIPs = &routeAllowedIPs
+		}, ""},
+		{"listen port in use", func(svc *Service, _ *gorm.DB, r *WireGuardClientRequest) {
+			port := uint(51999)
+			r.ListenPort = &port
+			svc.wireGuardUDPPortInUse = func(int) bool { return true }
+		}, "wireguard_client_listen_port_in_use"},
+		{"endpoint that doesn't resolve", func(_ *Service, _ *gorm.DB, r *WireGuardClientRequest) {
+			r.EndpointHost = "vpn.example.invalid"
+			wireGuardResolveUDP = func(string, string) (*net.UDPAddr, error) { return nil, errors.New("no such host") }
+		}, "wireguard_client_endpoint_unresolved"},
+	} {
+		svc, db, _ := newWireGuardClientRuntimeTest(t)
+		previousResolveUDP := wireGuardResolveUDP
+		request := validWireGuardClientRequest(t, "office", true)
+		test.change(svc, db, &request)
+		_, err := svc.CreateWireGuardClient(&request)
+		wireGuardResolveUDP = previousResolveUDP
+		if WireGuardErrorCode(err) != test.code && !(test.code == "" && err == nil) {
+			t.Fatalf("%s: err=%v, want %q", test.name, err, test.code)
+		}
+		var count int64
+		if err := db.Model(&networkModels.WireGuardClient{}).Where("name = ?", "office").Count(&count).Error; err != nil || (test.code != "" && count != 0) {
+			t.Fatalf("%s: rejected client was kept: count=%d err=%v", test.name, count, err)
+		}
+	}
+}
+
+func TestWireGuardClientWithOldSettingsCanStillBeDisabled(t *testing.T) {
+	svc, db, _ := newWireGuardClientRuntimeTest(t)
+	key := mustGenerateWireGuardPrivateKey(t)
+	client := networkModels.WireGuardClient{
+		Name: "legacy", Enabled: true, EndpointHost: "198.51.100.40", EndpointPort: 51820,
+		PrivateKey: key.String(), PublicKey: key.PublicKey().String(),
+		PeerPublicKey: mustGenerateWireGuardPrivateKey(t).PublicKey().String(),
+		AllowedIPs:    []string{"0.0.0.0/0"}, Addresses: []string{"10.240.0.2/32"}, RouteAllowedIPs: true, MTU: 1280,
+	}
+	if err := db.Create(&client).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.SetWireGuardClientEnabled(client.ID, false); err != nil {
+		t.Fatalf("a full tunnel in the main table couldn't be disabled: %v", err)
+	}
+	if err := svc.SetWireGuardClientEnabled(client.ID, true); WireGuardErrorCode(err) != "wireguard_client_full_tunnel_requires_fib" {
+		t.Fatalf("enable: err=%v", err)
+	}
+}
+
+func TestWireGuardClientEndpointChangeAppliesInPlace(t *testing.T) {
+	svc, _, runtime := newWireGuardClientRuntimeTest(t)
+	previousResolveUDP := wireGuardResolveUDP
+	t.Cleanup(func() { wireGuardResolveUDP = previousResolveUDP })
+	address := "198.51.100.40"
+	wireGuardResolveUDP = func(_ string, hostPort string) (*net.UDPAddr, error) {
+		return &net.UDPAddr{IP: net.ParseIP(address), Port: 51820}, nil
+	}
+	var configured []string
+	wireGuardRunCommand = func(command string, args ...string) (string, error) {
+		if len(args) == 3 && args[0] == "syncconf" {
+			config, _ := os.ReadFile(args[2])
+			configured = append(configured, string(config))
+		}
+		return runtime.runCommand(command, args...)
+	}
+
+	request := validWireGuardClientRequest(t, "office", true)
+	request.EndpointHost = "vpn.example.com"
+	id, err := svc.CreateWireGuardClient(&request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc.wgClientMetricsCache = map[uint]*wgClientMetricsCache{id: {id: id, endpoint: address}}
+
+	if svc.recheckWireGuardClient(id, []string{address, "198.51.100.41"}, true) || len(configured) != 1 {
+		t.Fatalf("an unchanged endpoint was reapplied: %d", len(configured))
+	}
+	address = "198.51.100.41"
+	if svc.recheckWireGuardClient(id, []string{address}, true) {
+		t.Fatal("an endpoint change restarted the tunnel")
+	}
+	name := wireGuardClientInterfaceName(id)
+	if len(configured) != 2 || !strings.Contains(configured[1], "Endpoint = 198.51.100.41:51820") || runtime.destroyCount(name) != 0 {
+		t.Fatalf("endpoint change: applied=%d destroyed=%d", len(configured), runtime.destroyCount(name))
+	}
+}
+
+func TestWireGuardClientMetricsKeepTheHandshake(t *testing.T) {
+	svc, _, runtime := newWireGuardClientRuntimeTest(t)
+	runtime.ifaces[wireGuardClientInterfaceName(4)] = true
+	handshake := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	svc.wgClientMetricsCache = map[uint]*wgClientMetricsCache{4: {id: 4, lastHandshake: handshake}}
+	previousReadDevice := wireGuardReadDevice
+	t.Cleanup(func() { wireGuardReadDevice = previousReadDevice })
+	wireGuardReadDevice = func(*Service, string) (*wgtypes.Device, error) {
+		return &wgtypes.Device{Peers: []wgtypes.Peer{{Endpoint: &net.UDPAddr{IP: net.ParseIP("198.51.100.40"), Port: 51820}}}}, nil
+	}
+
+	svc.collectWireGuardClientMetrics()
+	cached := svc.wgClientMetricsCache[4]
+	if !cached.lastHandshake.Equal(handshake) || cached.endpoint != "198.51.100.40" {
+		t.Fatalf("handshake=%s endpoint=%q", cached.lastHandshake, cached.endpoint)
+	}
+}
+
+func TestWireGuardClientUptimeAndRestarts(t *testing.T) {
+	svc, db, _ := newWireGuardClientRuntimeTest(t)
+	request := validWireGuardClientRequest(t, "office", false)
+	id, err := svc.CreateWireGuardClient(&request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Model(&networkModels.WireGuardClient{}).Where("id = ?", id).Update("uptime", 50).Error; err != nil {
+		t.Fatal(err)
+	}
+	clients, err := svc.GetWireGuardClients()
+	if err != nil || clients[0].Uptime != 0 {
+		t.Fatalf("a disabled client reported uptime: %+v err=%v", clients, err)
+	}
+
+	startedAt := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	if err := db.Model(&networkModels.WireGuardClient{}).Where("id = ?", id).Updates(map[string]any{"enabled": true, "restarted_at": startedAt}).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.syncWireGuardRuntime(); err != nil {
+		t.Fatal(err)
+	}
+	if storedWireGuardClient(t, db, id).RestartedAt.Equal(startedAt) {
+		t.Fatal("starting the client at boot kept the old start time")
 	}
 }

@@ -165,17 +165,14 @@ export const wireGuardServerPeers = {
 };
 
 export async function getWireGuardClients(
-	signal?: AbortSignal
+	options?: NodeAPIDataRequestOptions
 ): Promise<WireGuardClient[] | APIResponse> {
 	const response = await apiRequest(
 		'/network/wireguard/clients',
 		APIResponseSchema,
 		'GET',
 		undefined,
-		{
-			raw: true,
-			signal
-		}
+		{ ...options, raw: true }
 	);
 	if (!isAPIResponse(response)) {
 		return {
@@ -202,19 +199,48 @@ export async function getWireGuardClients(
 }
 
 export const wireGuardClients = {
-	async create(payload: WireGuardClientRequest): Promise<APIResponse> {
-		return apiRequest('/network/wireguard/clients', APIResponseSchema, 'POST', payload);
+	async create(
+		payload: WireGuardClientRequest,
+		options?: NodeAPIDataRequestOptions
+	): Promise<APIResponse> {
+		return apiRequest('/network/wireguard/clients', APIResponseSchema, 'POST', payload, options);
 	},
 
-	async edit(id: number, payload: WireGuardClientRequest): Promise<APIResponse> {
-		return apiRequest(`/network/wireguard/clients/${id}`, APIResponseSchema, 'PUT', payload);
+	async edit(
+		id: number,
+		payload: WireGuardClientRequest,
+		options?: NodeAPIDataRequestOptions
+	): Promise<APIResponse> {
+		return apiRequest(
+			`/network/wireguard/clients/${id}`,
+			APIResponseSchema,
+			'PUT',
+			payload,
+			options
+		);
 	},
 
-	async remove(id: number): Promise<APIResponse> {
-		return apiRequest(`/network/wireguard/clients/${id}`, APIResponseSchema, 'DELETE');
+	async remove(id: number, options?: NodeAPIDataRequestOptions): Promise<APIResponse> {
+		return apiRequest(
+			`/network/wireguard/clients/${id}`,
+			APIResponseSchema,
+			'DELETE',
+			undefined,
+			options
+		);
 	},
 
-	async setEnabled(id: number, enabled: boolean): Promise<APIResponse> {
-		return apiRequest(`/network/wireguard/clients/${id}`, APIResponseSchema, 'PATCH', { enabled });
+	async setEnabled(
+		id: number,
+		enabled: boolean,
+		options?: NodeAPIDataRequestOptions
+	): Promise<APIResponse> {
+		return apiRequest(
+			`/network/wireguard/clients/${id}`,
+			APIResponseSchema,
+			'PATCH',
+			{ enabled },
+			options
+		);
 	}
 };

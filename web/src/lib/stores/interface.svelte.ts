@@ -47,6 +47,7 @@ export const zenRoutes = [
 	'/[node]/network/firewall/advanced',
 	'/[node]/network/firewall/logs',
 	'/[node]/network/vpn/wireguard/server',
+	'/[node]/network/vpn/wireguard/clients',
 	'/[node]/network/dhcp/ranges',
 	'/[node]/network/dhcp/leases',
 	'/[node]/network/dhcp/config',
