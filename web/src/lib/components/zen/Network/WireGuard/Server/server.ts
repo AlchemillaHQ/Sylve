@@ -232,7 +232,15 @@ export const PEER_ERRORS: Record<string, { field: PeerField; message: string }> 
 		field: 'clientIPs',
 		message: 'Another peer already uses one of them'
 	},
+	wireguard_peer_client_ip_route_conflict: {
+		field: 'clientIPs',
+		message: 'Already routed elsewhere'
+	},
 	wireguard_peer_too_many_routable_ips: { field: 'routableIPs', message: 'Use at most 256' },
+	wireguard_peer_routable_ip_route_conflict: {
+		field: 'routableIPs',
+		message: 'Already routed elsewhere'
+	},
 	wireguard_peer_allowed_ip_conflict: {
 		field: 'routableIPs',
 		message: 'Another peer already has one of these'

@@ -11,6 +11,7 @@ package network
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net"
 	"os"
 	"strings"
@@ -29,12 +30,14 @@ func stubWireGuardServerRuntime(t *testing.T) *fakeWireGuardRuntime {
 	previousHasAddress := wireGuardInterfaceHasAddress
 	previousListInterfaces := wireGuardListInterfaces
 	previousInterfaceAddrs := wireGuardInterfaceAddrs
+	previousRouteTable := wireGuardRouteTable
 	t.Cleanup(func() {
 		wireGuardRunCommand = previousRunCommand
 		wireGuardResolveWGBinaryPath = previousResolveWGBinaryPath
 		wireGuardInterfaceHasAddress = previousHasAddress
 		wireGuardListInterfaces = previousListInterfaces
 		wireGuardInterfaceAddrs = previousInterfaceAddrs
+		wireGuardRouteTable = previousRouteTable
 	})
 
 	runtime := newFakeWireGuardRuntime()
@@ -48,6 +51,7 @@ func stubWireGuardServerRuntime(t *testing.T) *fakeWireGuardRuntime {
 	}
 	wireGuardListInterfaces = runtime.listInterfaces
 	wireGuardInterfaceAddrs = runtime.interfaceAddrs
+	wireGuardRouteTable = runtime.routeTable
 	return runtime
 }
 
@@ -521,5 +525,53 @@ func TestWireGuardServerPortCannotMatchAClientListenPort(t *testing.T) {
 	err := svc.InitWireGuardServer(&InitWireGuardServerRequest{Port: 51900, Addresses: []string{"10.210.0.1/24"}})
 	if !errors.Is(err, ErrWireGuardServerConflict) || WireGuardErrorCode(err) != "wireguard_port_used_by_client" {
 		t.Fatalf("err=%v, want wireguard_port_used_by_client", err)
+	}
+}
+
+func TestWireGuardMasqueradeCoversEveryServerNetwork(t *testing.T) {
+	svc, db := newNetworkServiceForTest(t,
+		&models.BasicSettings{},
+		&networkModels.WireGuardServer{},
+		&networkModels.WireGuardClient{},
+		&networkModels.WireGuardServerPeer{},
+		&networkModels.FirewallTrafficRule{},
+		&networkModels.FirewallNATRule{},
+	)
+	seedWireGuardServiceEnabled(t, db)
+	stubWireGuardServerRuntime(t)
+	svc.wireGuardUDPPortInUse = func(int) bool { return false }
+
+	request := InitWireGuardServerRequest{
+		Port:                    61820,
+		Addresses:               []string{"172.29.100.1/24", "172.29.200.1/24", "fd8b:d8b6:e92a::1/48"},
+		MasqueradeIPv4Interface: "bridge0",
+		MasqueradeIPv6Interface: "bridge0",
+	}
+	if err := svc.InitWireGuardServer(&request); err != nil {
+		t.Fatal(err)
+	}
+	masquerade := func() string {
+		var rules []networkModels.FirewallNATRule
+		if err := db.Where("visible = ?", false).Order("priority asc").Find(&rules).Error; err != nil {
+			t.Fatal(err)
+		}
+		var rows []string
+		for _, rule := range rules {
+			rows = append(rows, fmt.Sprintf("%d %s %s", rule.Priority, rule.Name, rule.SourceRaw))
+		}
+		return strings.Join(rows, "; ")
+	}
+	want := "1 Masquerade WG 172.29.100.0/24; 2 Masquerade WG 2 172.29.200.0/24; 3 Masquerade WG v6 fd8b:d8b6:e92a::/48"
+	if got := masquerade(); got != want {
+		t.Fatalf("masquerade rows = %s, want %s", got, want)
+	}
+
+	request.Addresses = []string{"172.29.200.1/24", "fd8b:d8b6:e92a::1/48"}
+	if err := svc.EditWireGuardServer(request); err != nil {
+		t.Fatal(err)
+	}
+	want = "1 Masquerade WG 172.29.200.0/24; 2 Masquerade WG v6 fd8b:d8b6:e92a::/48"
+	if got := masquerade(); got != want {
+		t.Fatalf("masquerade rows after dropping a network = %s, want %s", got, want)
 	}
 }

@@ -333,3 +333,55 @@ func TestWireGuardPeerChangesKeepTheServerRunning(t *testing.T) {
 		t.Fatalf("adding a peer restarted the server: destroyed=%d restartedAt=%s", runtime.destroyCount(wireGuardServerInterfaceName), server.RestartedAt)
 	}
 }
+
+func TestWireGuardPeerRoutesAnotherInterfaceUsesAreRejected(t *testing.T) {
+	for _, test := range []struct {
+		name     string
+		clientIP string
+		routable []string
+		routeIPs bool
+		code     string
+	}{
+		{"routed network", "10.210.0.2/32", []string{"198.51.100.0/24"}, true, "wireguard_peer_routable_ip_route_conflict"},
+		{"own address", "10.210.0.7/32", nil, true, "wireguard_peer_client_ip_route_conflict"},
+		{"without routes", "10.210.0.2/32", []string{"198.51.100.0/24"}, false, ""},
+	} {
+		svc, _, _ := newWireGuardPeerServiceTest(t, true)
+		runtime := stubWireGuardServerRuntime(t)
+		runtime.routes["198.51.100.0/24"] = "lo0"
+		runtime.routes["10.210.0.7/32"] = "lo0"
+		_, err := svc.AddWireGuardServerPeer(WireGuardServerPeerRequest{
+			Name: "laptop", ClientIPs: []string{test.clientIP}, RoutableIPs: test.routable, RouteIPs: &test.routeIPs,
+		})
+		if WireGuardErrorCode(err) != test.code && !(test.code == "" && err == nil) {
+			t.Fatalf("%s: err=%v, want %q", test.name, err, test.code)
+		}
+		if runtime.routes["198.51.100.0/24"] != "lo0" || runtime.routes["10.210.0.7/32"] != "lo0" {
+			t.Fatalf("%s: another interface's route changed: %v", test.name, runtime.routes)
+		}
+	}
+}
+
+func TestWireGuardPeerEditsAndEnablesCheckRoutes(t *testing.T) {
+	svc, db, server := newWireGuardPeerServiceTest(t, true)
+	runtime := stubWireGuardServerRuntime(t)
+	runtime.routes["198.51.100.0/24"] = "lo0"
+	peer := seedWireGuardPeerTestPeer(t, db, server.ID, false, "10.210.0.2/32")
+	peer.RouteIPs = true
+	peer.RoutableIPs = []string{"198.51.100.0/24"}
+	if err := db.Save(&peer).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.SetWireGuardServerPeerEnabled(peer.ID, true); WireGuardErrorCode(err) != "wireguard_peer_routable_ip_route_conflict" {
+		t.Fatalf("enable: err=%v", err)
+	}
+
+	enabled, routeIPs := true, true
+	err := svc.EditWireGuardServerPeer(WireGuardServerPeerRequest{
+		ID: &peer.ID, Name: peer.Name, Enabled: &enabled, RouteIPs: &routeIPs,
+		ClientIPs: []string{"10.210.0.2/32"}, RoutableIPs: []string{"198.51.100.0/24"},
+	})
+	if WireGuardErrorCode(err) != "wireguard_peer_routable_ip_route_conflict" {
+		t.Fatalf("edit: err=%v", err)
+	}
+}

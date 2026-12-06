@@ -15,7 +15,8 @@
 		generateKeypair,
 		generateNextClientIPs,
 		generatePresharedKey,
-		isValidWireGuardKey
+		isValidWireGuardKey,
+		wireGuardErrorText
 	} from '$lib/utils/network/wireguard';
 	import { toast } from 'svelte-sonner';
 	import { watch } from 'runed';
@@ -147,7 +148,9 @@
 			}
 
 			handleAPIError(response);
-			toast.error(response.message || 'Failed to save peer', { position: 'bottom-center' });
+			toast.error(wireGuardErrorText(response, 'Failed to save peer'), {
+				position: 'bottom-center'
+			});
 		} finally {
 			saving = false;
 		}

@@ -234,6 +234,44 @@ func (s *Service) ensureWireGuardClientNameAvailable(name string, exceptID uint)
 	return nil
 }
 
+func (s *Service) ensureWireGuardClientListenPortAvailable(port uint, exceptID uint) error {
+	if port == 0 {
+		return nil
+	}
+	var servers int64
+	if err := s.DB.Model(&networkModels.WireGuardServer{}).Where("port = ?", port).Count(&servers).Error; err != nil {
+		return err
+	}
+	if servers > 0 {
+		return wireGuardClientConflict("wireguard_client_listen_port_used_by_server", nil)
+	}
+	var clients int64
+	if err := s.DB.Model(&networkModels.WireGuardClient{}).Where("listen_port = ? AND id <> ?", port, exceptID).Count(&clients).Error; err != nil {
+		return err
+	}
+	if clients > 0 {
+		return wireGuardClientConflict("wireguard_client_listen_port_conflict", nil)
+	}
+	return nil
+}
+
+func checkWireGuardClientRoutes(client *networkModels.WireGuardClient) error {
+	if !client.Enabled || !client.RouteAllowedIPs {
+		return nil
+	}
+	for _, cidr := range expandedWireGuardRouteCIDRs(client.AllowedIPs) {
+		_, err := checkWireGuardRoute(cidr, wireGuardClientInterfaceName(client.ID), client.FIB)
+		var conflict *wireGuardRouteConflictError
+		if errors.As(err, &conflict) {
+			return wireGuardClientConflict("wireguard_client_route_conflict", err)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (s *Service) createWireGuardClient(client *networkModels.WireGuardClient) error {
 	if client == nil {
 		return invalidWireGuardClient("wireguard_client_required", nil)
@@ -400,6 +438,12 @@ func (s *Service) CreateWireGuardClient(req *WireGuardClientRequest) (uint, erro
 	if err := s.ensureWireGuardClientNameAvailable(client.Name, 0); err != nil {
 		return 0, err
 	}
+	if err := s.ensureWireGuardClientListenPortAvailable(client.ListenPort, 0); err != nil {
+		return 0, err
+	}
+	if err := checkWireGuardClientRoutes(&client); err != nil {
+		return 0, err
+	}
 
 	if err := s.createWireGuardClient(&client); err != nil {
 		return 0, err
@@ -502,6 +546,12 @@ func (s *Service) EditWireGuardClient(req *WireGuardClientRequest) error {
 	if err := s.ensureWireGuardClientNameAvailable(client.Name, client.ID); err != nil {
 		return err
 	}
+	if err := s.ensureWireGuardClientListenPortAvailable(client.ListenPort, client.ID); err != nil {
+		return err
+	}
+	if err := checkWireGuardClientRoutes(&client); err != nil {
+		return err
+	}
 	if err := s.persistWireGuardClient(&client, false); err != nil {
 		return err
 	}
@@ -549,6 +599,9 @@ func (s *Service) SetWireGuardClientEnabled(id uint, enabled bool) error {
 	client := cloneWireGuardClient(stored)
 	client.Enabled = enabled
 	if err := normalizeWireGuardClient(&client); err != nil {
+		return err
+	}
+	if err := checkWireGuardClientRoutes(&client); err != nil {
 		return err
 	}
 	if err := s.DB.Model(&networkModels.WireGuardClient{}).
@@ -712,8 +765,12 @@ func (s *Service) applyWireGuardClientRuntime(client *networkModels.WireGuardCli
 		}
 
 		for _, cidr := range routeCIDRs {
-			if err = addRouteViaInterface(cidr, interfaceName, client.FIB); err != nil {
-				return err
+			if _, routeErr := addRouteViaInterface(cidr, interfaceName, client.FIB); routeErr != nil {
+				var conflict *wireGuardRouteConflictError
+				if !errors.As(routeErr, &conflict) {
+					return routeErr
+				}
+				logger.L.Warn().Uint("client_id", client.ID).Str("network", cidr).Str("interface", conflict.iface).Msg("skipped a wireguard client route that another interface already uses")
 			}
 		}
 	}

@@ -8,6 +8,7 @@
 	import { type WireGuardClient, wireGuardClientStatus } from '$lib/types/network/wireguard';
 	import { formatBytesBinary } from '$lib/utils/bytes';
 	import { handleAPIError, isAPIResponse, updateCache } from '$lib/utils/http';
+	import { wireGuardErrorText } from '$lib/utils/network/wireguard';
 	import { convertDbTime } from '$lib/utils/time';
 	import { storage } from '$lib';
 	import { resource, useInterval } from 'runed';
@@ -91,9 +92,12 @@
 			modals.data = null;
 		} else {
 			handleAPIError(response);
-			toast.error(response.message || `Failed to ${enable ? 'enable' : 'disable'} client`, {
-				position: 'bottom-center'
-			});
+			toast.error(
+				wireGuardErrorText(response, `Failed to ${enable ? 'enable' : 'disable'} client`),
+				{
+					position: 'bottom-center'
+				}
+			);
 		}
 	}
 
