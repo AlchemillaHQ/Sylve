@@ -21,10 +21,14 @@ type UpdateGlobalConfigRequest struct {
 
 type GlobalConfigState struct {
 	networkModels.GlobalConfig
-	Hostname               string   `json:"hostname"`
-	EffectiveDNSServers    []string `json:"effectiveDnsServers"`
-	EffectiveSearchDomains []string `json:"effectiveSearchDomains"`
-	IPv4Gateway            *string  `json:"ipv4Gateway"`
-	IPv6Gateway            *string  `json:"ipv6Gateway"`
-	Warnings               []string `json:"warnings"`
+	Hostname               string                    `json:"hostname"`
+	EffectiveDNSServers    []string                  `json:"effectiveDnsServers"`
+	EffectiveSearchDomains []string                  `json:"effectiveSearchDomains"`
+	IPv4Gateway            *string                   `json:"ipv4Gateway"`
+	IPv4GatewayInterface   string                    `json:"ipv4GatewayInterface"`
+	IPv6Gateway            *string                   `json:"ipv6Gateway"`
+	IPv6GatewayInterface   string                    `json:"ipv6GatewayInterface"`
+	ResolverManaged        bool                      `json:"resolverManaged"`
+	OtherHosts             []networkModels.HostAlias `json:"otherHosts"`
+	Warnings               []string                  `json:"warnings"`
 }

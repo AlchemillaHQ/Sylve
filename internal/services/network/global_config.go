@@ -35,23 +35,42 @@ const (
 var (
 	ErrInvalidGlobalConfig  = errors.New("invalid_network_global_config")
 	ErrGlobalConfigConflict = errors.New("network_global_config_conflict")
+	ErrGlobalConfigApply    = errors.New("network_global_config_apply_failed")
 	globalDNSZonePattern    = regexp.MustCompile(`^[a-zA-Z0-9_.-]{1,32}$`)
 )
 
 type GlobalConfigError struct {
 	Code  string
 	Cause error
+	Field string
+	Index int
+	Value string
 }
 
-func (e *GlobalConfigError) Error() string { return e.Code }
+func (e *GlobalConfigError) Error() string { return e.Code + ": " + e.Cause.Error() }
 func (e *GlobalConfigError) Unwrap() error { return e.Cause }
 
 func invalidGlobalConfig(code string) error {
 	return &GlobalConfigError{Code: code, Cause: ErrInvalidGlobalConfig}
 }
 
+func invalidGlobalConfigAt(code, field string, index int, value string) error {
+	return &GlobalConfigError{Code: code, Cause: ErrInvalidGlobalConfig, Field: field, Index: index, Value: value}
+}
+
 func conflictingGlobalConfig(code string) error {
 	return &GlobalConfigError{Code: code, Cause: ErrGlobalConfigConflict}
+}
+
+func failedGlobalConfigApply(code string, err error) error {
+	return &GlobalConfigError{Code: code, Cause: fmt.Errorf("%w: %w", ErrGlobalConfigApply, err)}
+}
+
+func hostAliasNameField(position int) string {
+	if position == 0 {
+		return "hostAliases.hostname"
+	}
+	return "hostAliases.aliases"
 }
 
 func defaultGlobalConfig() networkModels.GlobalConfig {
@@ -93,39 +112,59 @@ func (s *Service) GetGlobalConfig(ctx context.Context) (*networkServiceInterface
 		return nil, err
 	}
 	state := &networkServiceInterfaces.GlobalConfigState{
-		GlobalConfig: config, Hostname: hostname, EffectiveDNSServers: []string{}, EffectiveSearchDomains: []string{}, Warnings: []string{},
+		GlobalConfig: config, Hostname: hostname, EffectiveDNSServers: []string{}, EffectiveSearchDomains: []string{},
+		ResolverManaged: true, OtherHosts: []networkModels.HostAlias{}, Warnings: []string{},
 	}
 	runtime := s.globalRuntime()
 	resolver, err := os.ReadFile(runtime.resolverPath)
 	if err == nil {
 		state.EffectiveDNSServers, state.EffectiveSearchDomains = parseGlobalResolver(resolver)
+		state.ResolverManaged = resolvconfGenerated(resolver)
 	} else if !errors.Is(err, os.ErrNotExist) {
-		state.Warnings = append(state.Warnings, "Unable to read the effective resolver configuration.")
+		state.Warnings = append(state.Warnings, "global_resolver_unreadable")
+	}
+	hosts, err := os.ReadFile(runtime.hostsPath)
+	if err == nil {
+		hosts, err = replaceGlobalBlock(hosts, globalHostsBlockBegin, globalHostsBlockEnd, "")
+	}
+	if err == nil {
+		state.OtherHosts = parseGlobalHosts(hosts)
+	} else if !errors.Is(err, os.ErrNotExist) {
+		state.Warnings = append(state.Warnings, "global_hosts_unreadable")
 	}
 	for _, family := range []string{"inet", "inet6"} {
 		commandCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 		output, routeErr := runtime.runCommand(commandCtx, "/sbin/route", "-n", "get", "-"+family, "default")
 		cancel()
 		var gateway *string
+		iface := ""
 		if routeErr == nil {
 			value := ""
 			for _, line := range strings.Split(output, "\n") {
-				if key, val, ok := strings.Cut(strings.TrimSpace(line), ":"); ok && key == "gateway" {
+				key, val, ok := strings.Cut(strings.TrimSpace(line), ":")
+				if !ok {
+					continue
+				}
+				switch key {
+				case "gateway":
 					value = strings.TrimSpace(val)
-					break
+				case "interface":
+					iface = strings.TrimSpace(val)
 				}
 			}
 			gateway = &value
 		} else if strings.Contains(output, "not in table") || strings.Contains(output, "No such process") {
 			value := ""
 			gateway = &value
+		} else if family == "inet" {
+			state.Warnings = append(state.Warnings, "global_ipv4_gateway_unreadable")
 		} else {
-			state.Warnings = append(state.Warnings, "Unable to read the "+family+" default gateway.")
+			state.Warnings = append(state.Warnings, "global_ipv6_gateway_unreadable")
 		}
 		if family == "inet" {
-			state.IPv4Gateway = gateway
+			state.IPv4Gateway, state.IPv4GatewayInterface = gateway, iface
 		} else {
-			state.IPv6Gateway = gateway
+			state.IPv6Gateway, state.IPv6GatewayInterface = gateway, iface
 		}
 	}
 	return state, nil
@@ -144,27 +183,30 @@ func normalizeGlobalConfig(req networkServiceInterfaces.UpdateGlobalConfigReques
 	if config.DNSMode == "os" && len(req.DNSServers) > 0 {
 		return config, invalidGlobalConfig("global_os_dns_has_manual_servers")
 	}
-	for _, raw := range req.DNSServers {
+	for i, raw := range req.DNSServers {
 		address, err := netip.ParseAddr(strings.TrimSpace(raw))
 		unmapped := address.Unmap()
 		if err != nil || unmapped.IsUnspecified() || unmapped.IsMulticast() || unmapped.String() == "255.255.255.255" ||
 			(address.Zone() != "" && (!address.IsLinkLocalUnicast() || !globalDNSZonePattern.MatchString(address.Zone()))) ||
 			(address.Is6() && address.IsLinkLocalUnicast() && address.Zone() == "") {
-			return config, invalidGlobalConfig("invalid_global_dns_server")
+			return config, invalidGlobalConfigAt("invalid_global_dns_server", "dnsServers", i, raw)
 		}
 		value := unmapped.String()
 		if slices.Contains(config.DNSServers, value) {
-			return config, invalidGlobalConfig("duplicate_global_dns_server")
+			return config, invalidGlobalConfigAt("duplicate_global_dns_server", "dnsServers", i, raw)
 		}
 		config.DNSServers = append(config.DNSServers, value)
 	}
 	if len(req.SearchDomains) > MaxGlobalSearchDomains || (!req.SearchDomainsOverride && len(req.SearchDomains) > 0) {
 		return config, invalidGlobalConfig("invalid_global_search_domains")
 	}
-	for _, raw := range req.SearchDomains {
+	for i, raw := range req.SearchDomains {
 		domain := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(raw), "."))
-		if !validGlobalHostname(domain) || slices.Contains(config.SearchDomains, domain) {
-			return config, invalidGlobalConfig("invalid_global_search_domain")
+		if !validGlobalHostname(domain) {
+			return config, invalidGlobalConfigAt("invalid_global_search_domain", "searchDomains", i, raw)
+		}
+		if slices.Contains(config.SearchDomains, domain) {
+			return config, invalidGlobalConfigAt("duplicate_global_search_domain", "searchDomains", i, raw)
 		}
 		config.SearchDomains = append(config.SearchDomains, domain)
 	}
@@ -175,25 +217,25 @@ func normalizeGlobalConfig(req networkServiceInterfaces.UpdateGlobalConfigReques
 		return config, invalidGlobalConfig("too_many_global_host_aliases")
 	}
 	seen := map[string]bool{}
-	for _, entry := range req.HostAliases {
+	for index, entry := range req.HostAliases {
 		address, err := netip.ParseAddr(strings.TrimSpace(entry.Address))
 		unmapped := address.Unmap()
 		if err != nil || address.Zone() != "" || unmapped.IsUnspecified() || unmapped.IsMulticast() || unmapped.String() == "255.255.255.255" {
-			return config, invalidGlobalConfig("invalid_global_host_address")
+			return config, invalidGlobalConfigAt("invalid_global_host_address", "hostAliases.address", index, entry.Address)
 		}
 		if len(entry.Aliases) > MaxGlobalAliases {
-			return config, invalidGlobalConfig("too_many_global_host_names")
+			return config, invalidGlobalConfigAt("too_many_global_host_names", "hostAliases.aliases", index, "")
 		}
 		entry.Address = unmapped.String()
 		names := append([]string{entry.Hostname}, entry.Aliases...)
 		for i, raw := range names {
 			name := strings.ToLower(strings.TrimSpace(raw))
 			if !validGlobalHostname(name) {
-				return config, invalidGlobalConfig("invalid_global_host_name")
+				return config, invalidGlobalConfigAt("invalid_global_host_name", hostAliasNameField(i), index, raw)
 			}
 			key := fmt.Sprintf("%t/%s", unmapped.Is6(), name)
 			if seen[key] {
-				return config, invalidGlobalConfig("duplicate_global_host_name")
+				return config, invalidGlobalConfigAt("duplicate_global_host_name", hostAliasNameField(i), index, raw)
 			}
 			seen[key] = true
 			names[i] = name

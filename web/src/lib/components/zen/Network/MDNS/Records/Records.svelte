@@ -23,7 +23,7 @@ under sponsorship from the FreeBSD Foundation.
 	import type { MdnsRecordWithManaged, MdnsSettings } from '$lib/types/network/mdns';
 	import { isSwitchList } from '$lib/types/network/switch';
 	import { getEnabledServicesForHostname } from '$lib/utils/enabled-services';
-	import { isAPIResponse, isRequestCancellation } from '$lib/utils/http';
+	import { asResult, isAPIResponse, isRequestCancellation } from '$lib/utils/http';
 	import { createColumnHelper, renderSnippet, type Row } from '@tanstack/svelte-table';
 	import { useInterval, watch } from 'runed';
 	import { onDestroy } from 'svelte';
@@ -34,7 +34,6 @@ under sponsorship from the FreeBSD Foundation.
 		NOT_FOUND,
 		recordStatus,
 		requestError,
-		result,
 		serviceLabel,
 		splitInterfaces,
 		txtEntries,
@@ -88,8 +87,8 @@ under sponsorship from the FreeBSD Foundation.
 		try {
 			const options = { hostname, signal: lifetime.signal };
 			const [nextRecords, nextSettings] = await Promise.all([
-				result(getMdnsRecords(options)),
-				result(getMdnsSettings(options))
+				asResult(getMdnsRecords(options)),
+				asResult(getMdnsSettings(options))
 			]);
 			if (lifetime.signal.aborted) return;
 			fetched = nextRecords;

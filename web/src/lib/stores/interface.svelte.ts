@@ -53,6 +53,7 @@ export const zenRoutes = [
 	'/[node]/network/dhcp/config',
 	'/[node]/network/mdns/records',
 	'/[node]/network/mdns/settings',
+	'/[node]/network/global-config',
 	'/datacenter/summary'
 ];
 

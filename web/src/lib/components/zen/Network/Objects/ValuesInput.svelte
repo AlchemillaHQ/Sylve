@@ -83,7 +83,7 @@ under sponsorship from the FreeBSD Foundation.
 </script>
 
 <div
-	class="border-input dark:bg-input/30 focus-within:border-ring focus-within:ring-ring/50 w-full cursor-text overflow-hidden rounded-md border bg-transparent shadow-xs focus-within:ring-[3px] {invalid
+	class="border-input dark:bg-input/30 focus-within:border-ring focus-within:ring-ring/50 bg-background w-full cursor-text overflow-hidden rounded-md border shadow-xs focus-within:ring-[3px] {invalid
 		? 'border-destructive dark:border-destructive'
 		: ''} {disabled ? 'cursor-not-allowed opacity-50' : ''}"
 	role="presentation"
