@@ -10,8 +10,10 @@ package network
 
 import (
 	"context"
+	"encoding/binary"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -26,6 +28,8 @@ import (
 	"github.com/alchemillahq/sylve/internal/db/models"
 	networkModels "github.com/alchemillahq/sylve/internal/db/models/network"
 	networkServiceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services/network"
+	"github.com/google/gopacket"
+	"github.com/google/gopacket/layers"
 )
 
 func TestParseListPayloadToValuesAcceptsIPAndCIDRLines(t *testing.T) {
@@ -699,7 +703,7 @@ func TestParseLabeledRuleCountersMapsRuleNumberZero(t *testing.T) {
 	if counters[12].Packets != 2 || counters[12].Bytes != 236 {
 		t.Fatalf("unexpected counters for rule 12 from @0 mapping: %+v", counters[12])
 	}
-	if ruleNumbers[0] != 12 {
+	if ruleNumbers[pfRuleRef{list: "block", number: 0}] != 12 {
 		t.Fatalf("expected rule number 0 to map to rule id 12, got mapping: %v", ruleNumbers)
 	}
 }
@@ -848,8 +852,33 @@ func TestParseNATRuleCountersFromPFAggregatesByLabel(t *testing.T) {
 		t.Fatalf("unexpected nat counters for rule 72: %+v", counters[72])
 	}
 
-	if ruleNumbers[301] != 71 || ruleNumbers[303] != 72 {
+	if ruleNumbers[pfRuleRef{list: "nat", number: 301}] != 71 || ruleNumbers[pfRuleRef{list: "rdr", number: 303}] != 72 {
 		t.Fatalf("unexpected rule number mapping: %v", ruleNumbers)
+	}
+}
+
+func TestParseNATRuleCountersKeepsEachTranslationListApart(t *testing.T) {
+	output := strings.Join([]string{
+		`@0 nat log on em0 inet from any to any tag sylve_nat_71 -> (em0)`,
+		`@1 no nat on em0 inet from 10.0.0.9 to any tag sylve_nat_73`,
+		`@0 rdr pass log on em0 inet proto tcp from any to any port 80 tag sylve_nat_72 -> 10.0.0.10 port 8080`,
+		`@0 binat log on em0 inet from 10.0.0.11 to any tag sylve_nat_74 -> 192.0.2.11`,
+	}, "\n")
+
+	_, ruleNumbers := parseLabeledRuleCounters(output, pfNATRuleLabelPattern)
+	want := map[pfRuleRef]uint{
+		{list: "nat", number: 0}:   71,
+		{list: "nat", number: 1}:   73,
+		{list: "rdr", number: 0}:   72,
+		{list: "binat", number: 0}: 74,
+	}
+	if len(ruleNumbers) != len(want) {
+		t.Fatalf("rule numbers = %v, want %v", ruleNumbers, want)
+	}
+	for ref, id := range want {
+		if ruleNumbers[ref] != id {
+			t.Fatalf("rule numbers = %v, want %v", ruleNumbers, want)
+		}
 	}
 }
 
@@ -979,15 +1008,11 @@ func TestGetFirewallNATRuleCountersParsesPFOutput(t *testing.T) {
 	}
 }
 
-func TestResolveFirewallRuleReferencePrefersSubruleForAnchorRuleset(t *testing.T) {
+func TestResolveFirewallRuleReferenceUsesTheRuleIdentifierForTrafficRules(t *testing.T) {
 	svc, _ := newNetworkServiceForTest(t)
 	runtime := svc.getFirewallTelemetryRuntime()
 
 	runtime.mu.Lock()
-	runtime.trafficRuleNumbers = map[int]uint{
-		0: 12,
-		1: 11,
-	}
 	runtime.ruleNames = map[firewallCounterKey]string{
 		{RuleType: "traffic", RuleID: 11}: "Default allow all (outbound)",
 		{RuleType: "traffic", RuleID: 12}: "Block FireHOL",
@@ -995,9 +1020,10 @@ func TestResolveFirewallRuleReferencePrefersSubruleForAnchorRuleset(t *testing.T
 	runtime.mu.Unlock()
 
 	ruleType, ruleID, ruleName, ok := svc.resolveFirewallRuleReference(parsedFirewallLogLine{
-		RuleNumber:    1,
-		SubruleNumber: 0,
-		Ruleset:       "traffic-rules",
+		RuleNumber:     1,
+		SubruleNumber:  11,
+		Ruleset:        "traffic-rules",
+		RuleIdentifier: 12,
 	})
 	if !ok {
 		t.Fatal("expected resolveFirewallRuleReference to resolve anchor subrule mapping")
@@ -1015,11 +1041,8 @@ func TestResolveFirewallRuleReferencePrefersNATForNATActionWithoutRuleset(t *tes
 	runtime := svc.getFirewallTelemetryRuntime()
 
 	runtime.mu.Lock()
-	runtime.trafficRuleNumbers = map[int]uint{
-		0: 13,
-	}
-	runtime.natRuleNumbers = map[int]uint{
-		0: 3,
+	runtime.natRuleNumbers = map[pfRuleRef]uint{
+		{list: "rdr", number: 0}: 3,
 	}
 	runtime.ruleNames = map[firewallCounterKey]string{
 		{RuleType: "traffic", RuleID: 13}: "Block IPT Office",
@@ -1061,7 +1084,7 @@ func TestGetFirewallLiveHitsCursorPagination(t *testing.T) {
 	}
 	runtime.mu.Unlock()
 
-	resp, err := svc.GetFirewallLiveHits(1, 1, nil)
+	resp, err := svc.GetFirewallLiveHits(1, 1, false, nil)
 	if err != nil {
 		t.Fatalf("expected live hits query to succeed, got: %v", err)
 	}
@@ -1093,7 +1116,7 @@ func TestGetFirewallLiveHitsCapsRequestedLimit(t *testing.T) {
 	runtime.liveHits = hits
 	runtime.mu.Unlock()
 
-	resp, err := svc.GetFirewallLiveHits(1, firewallLiveMaxLimit+500, nil)
+	resp, err := svc.GetFirewallLiveHits(1, firewallLiveMaxLimit+500, false, nil)
 	if err != nil {
 		t.Fatalf("expected live hits query to succeed, got: %v", err)
 	}
@@ -1123,7 +1146,7 @@ func TestGetFirewallLiveHitsInitialCursorBootstrapsWithoutHistory(t *testing.T) 
 	}
 	runtime.mu.Unlock()
 
-	resp, err := svc.GetFirewallLiveHits(0, 2, nil)
+	resp, err := svc.GetFirewallLiveHits(0, 2, false, nil)
 	if err != nil {
 		t.Fatalf("expected live hits query to succeed, got: %v", err)
 	}
@@ -1142,7 +1165,7 @@ func TestGetFirewallLiveHitsInitialCursorBootstrapsWithoutHistory(t *testing.T) 
 	})
 	runtime.mu.Unlock()
 
-	respAfter, err := svc.GetFirewallLiveHits(resp.NextCursor, 10, nil)
+	respAfter, err := svc.GetFirewallLiveHits(resp.NextCursor, 10, false, nil)
 	if err != nil {
 		t.Fatalf("expected post-bootstrap live hits query to succeed, got: %v", err)
 	}
@@ -1193,7 +1216,7 @@ func TestGetFirewallLiveHitsAppliesFilters(t *testing.T) {
 		Query:     "https",
 	}
 
-	resp, err := svc.GetFirewallLiveHits(0, 100, filter)
+	resp, err := svc.GetFirewallLiveHits(0, 100, false, filter)
 	if err != nil {
 		t.Fatalf("expected live hits query to succeed, got: %v", err)
 	}
@@ -1204,7 +1227,7 @@ func TestGetFirewallLiveHitsAppliesFilters(t *testing.T) {
 		t.Fatalf("expected bootstrap next cursor 4, got %d", resp.NextCursor)
 	}
 
-	respAfter, err := svc.GetFirewallLiveHits(resp.NextCursor-1, 100, filter)
+	respAfter, err := svc.GetFirewallLiveHits(resp.NextCursor-1, 100, false, filter)
 	if err != nil {
 		t.Fatalf("expected filtered live hits query to succeed, got: %v", err)
 	}
@@ -1213,6 +1236,178 @@ func TestGetFirewallLiveHitsAppliesFilters(t *testing.T) {
 	}
 	if respAfter.Items[0].Cursor != 4 || respAfter.Items[0].RuleID != 11 {
 		t.Fatalf("unexpected filtered item: %+v", respAfter.Items[0])
+	}
+}
+
+type pflogFrameHeader struct {
+	family     layers.ProtocolFamily
+	action     uint8
+	ifname     string
+	ruleset    string
+	rule       uint32
+	subrule    uint32
+	direction  layers.PFDirection
+	identifier uint32
+}
+
+func pflogFrame(t *testing.T, header pflogFrameHeader, payload ...gopacket.SerializableLayer) gopacket.Packet {
+	t.Helper()
+	buffer := gopacket.NewSerializeBuffer()
+	if err := gopacket.SerializeLayers(buffer, gopacket.SerializeOptions{FixLengths: true}, payload...); err != nil {
+		t.Fatal(err)
+	}
+	frame := make([]byte, 72)
+	frame[0] = 69
+	frame[1] = uint8(header.family)
+	frame[2] = header.action
+	copy(frame[4:20], header.ifname)
+	copy(frame[20:36], header.ruleset)
+	binary.BigEndian.PutUint32(frame[36:40], header.rule)
+	binary.BigEndian.PutUint32(frame[40:44], header.subrule)
+	frame[60] = uint8(header.direction)
+	binary.BigEndian.PutUint32(frame[64:68], header.identifier)
+	return gopacket.NewPacket(append(frame, buffer.Bytes()...), layers.LayerTypePFLog, gopacket.Default)
+}
+
+func TestParsePFLogPacketRecordsAddressesPortsAndPacketSize(t *testing.T) {
+	ipv4 := func(protocol layers.IPProtocol, source, destination string) *layers.IPv4 {
+		return &layers.IPv4{Version: 4, IHL: 5, TTL: 64, Protocol: protocol, SrcIP: net.ParseIP(source), DstIP: net.ParseIP(destination)}
+	}
+	for _, test := range []struct {
+		name   string
+		packet gopacket.Packet
+		want   parsedFirewallLogLine
+		line   string
+	}{
+		{
+			name: "ipv4 tcp in a sylve anchor",
+			packet: pflogFrame(t,
+				pflogFrameHeader{family: layers.ProtocolFamilyIPv4, action: 1, ifname: "igb0", ruleset: "traffic-rules", rule: 0, subrule: 3, direction: layers.PFDirectionIn, identifier: 41},
+				ipv4(layers.IPProtocolTCP, "198.51.100.7", "192.0.2.10"), &layers.TCP{SrcPort: 51514, DstPort: 22, SYN: true, DataOffset: 5}),
+			want: parsedFirewallLogLine{RuleNumber: 0, SubruleNumber: 3, Ruleset: "traffic-rules", Interface: "igb0", Action: "block", Direction: "in", RuleIdentifier: 41,
+				Protocol: "tcp", Source: "198.51.100.7", SourcePort: 51514, Destination: "192.0.2.10", DestinationPort: 22, Bytes: 40},
+			line: "rule 0/3(traffic-rules): block in on igb0: tcp 198.51.100.7:51514 > 192.0.2.10:22 length 40",
+		},
+		{
+			name: "ipv6 udp in the main ruleset",
+			packet: pflogFrame(t,
+				pflogFrameHeader{family: layers.ProtocolFamilyIPv6FreeBSD, action: 0, ifname: "vtnet0", rule: 12, subrule: 0xFFFFFFFF, direction: layers.PFDirectionOut},
+				&layers.IPv6{Version: 6, HopLimit: 64, NextHeader: layers.IPProtocolUDP, SrcIP: net.ParseIP("2001:db8::7"), DstIP: net.ParseIP("2001:db8::1")},
+				&layers.UDP{SrcPort: 5353, DstPort: 53}),
+			want: parsedFirewallLogLine{RuleNumber: 12, SubruleNumber: -1, Interface: "vtnet0", Action: "pass", Direction: "out",
+				Protocol: "udp", Source: "2001:db8::7", SourcePort: 5353, Destination: "2001:db8::1", DestinationPort: 53, Bytes: 48},
+			line: "rule 12: pass out on vtnet0: udp [2001:db8::7]:5353 > [2001:db8::1]:53 length 48",
+		},
+		{
+			name: "icmp from a match rule",
+			packet: pflogFrame(t,
+				pflogFrameHeader{family: layers.ProtocolFamilyIPv4, action: 12, ifname: "bridge0", rule: 4, subrule: 0xFFFFFFFF, direction: layers.PFDirectionIn},
+				ipv4(layers.IPProtocolICMPv4, "10.0.0.5", "10.0.0.1"), &layers.ICMPv4{TypeCode: layers.CreateICMPv4TypeCode(layers.ICMPv4TypeEchoRequest, 0)}),
+			want: parsedFirewallLogLine{RuleNumber: 4, SubruleNumber: -1, Interface: "bridge0", Action: "match", Direction: "in",
+				Protocol: "icmp", Source: "10.0.0.5", Destination: "10.0.0.1", Bytes: 28},
+			line: "rule 4: match in on bridge0: icmp 10.0.0.5 > 10.0.0.1 length 28",
+		},
+		{
+			name: "icmp6 behind a hop-by-hop header",
+			packet: pflogFrame(t,
+				pflogFrameHeader{family: layers.ProtocolFamilyIPv6FreeBSD, action: 1, ifname: "igb0", rule: 2, subrule: 0xFFFFFFFF, direction: layers.PFDirectionIn},
+				gopacket.Payload{
+					0x60, 0, 0, 0, 0, 16, 0, 1,
+					0xfe, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x07,
+					0xff, 0x02, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x16,
+					58, 0, 5, 2, 0, 0, 1, 0,
+					143, 0, 0, 0, 0, 0, 0, 0,
+				}),
+			want: parsedFirewallLogLine{RuleNumber: 2, SubruleNumber: -1, Interface: "igb0", Action: "block", Direction: "in",
+				Protocol: "icmp6", Source: "fe80::7", Destination: "ff02::16", Bytes: 56},
+			line: "rule 2: block in on igb0: icmp6 fe80::7 > ff02::16 length 56",
+		},
+	} {
+		parsed, line, ok := parsePFLogPacket(test.packet)
+		if !ok || parsed != test.want || line != test.line {
+			t.Fatalf("%s: ok=%v\n got %+v\nwant %+v\n line %q\nwant %q", test.name, ok, parsed, test.want, line, test.line)
+		}
+	}
+}
+
+func TestResolveFirewallRuleReferenceCreditsTheRuleThatLogged(t *testing.T) {
+	svc, _ := newNetworkServiceForTest(t)
+	runtime := svc.getFirewallTelemetryRuntime()
+	runtime.mu.Lock()
+	runtime.natRuleNumbers = map[pfRuleRef]uint{{list: "rdr", number: 0}: 3, {list: "rdr", number: 2}: 4, {list: "nat", number: 0}: 5}
+	runtime.ruleNames = map[firewallCounterKey]string{{RuleType: "nat", RuleID: 3}: "Masquerade LAN"}
+	runtime.mu.Unlock()
+
+	for _, test := range []struct {
+		name     string
+		parsed   parsedFirewallLogLine
+		ruleType string
+		ruleID   uint
+		ok       bool
+	}{
+		{"main ruleset filter rule", parsedFirewallLogLine{RuleNumber: 7, SubruleNumber: -1, Action: "block"}, "advanced", 0, true},
+		{"main ruleset nat rule", parsedFirewallLogLine{RuleNumber: 0, SubruleNumber: -1, Action: "nat"}, "advanced", 0, true},
+		{"anchor from the advanced text", parsedFirewallLogLine{RuleNumber: 1, SubruleNumber: 0, Ruleset: "local", Action: "pass"}, "advanced", 0, true},
+		{"rdr rule in an anchor", parsedFirewallLogLine{RuleNumber: 2, SubruleNumber: 0, Action: "rdr"}, "nat", 3, true},
+		{"nat rule sharing the number", parsedFirewallLogLine{RuleNumber: 2, SubruleNumber: 0, Action: "nat"}, "nat", 5, true},
+		{"rdr pass rule in the nat anchor", parsedFirewallLogLine{RuleNumber: 1, SubruleNumber: 2, Ruleset: "nat-rules", Action: "rdr"}, "nat", 4, true},
+		{"filter rule in the nat anchor", parsedFirewallLogLine{RuleNumber: 1, SubruleNumber: 0, Ruleset: "nat-rules", Action: "pass"}, "", 0, false},
+		{"traffic rule", parsedFirewallLogLine{RuleNumber: 0, SubruleNumber: 9, Ruleset: "traffic-rules", Action: "pass", RuleIdentifier: 13}, "traffic", 13, true},
+		{"traffic rule without an identifier", parsedFirewallLogLine{RuleNumber: 0, SubruleNumber: 9, Ruleset: "traffic-rules", Action: "pass"}, "", 0, false},
+	} {
+		ruleType, ruleID, _, ok := svc.resolveFirewallRuleReference(test.parsed)
+		if ruleType != test.ruleType || ruleID != test.ruleID || ok != test.ok {
+			t.Fatalf("%s: got %q #%d ok=%v, want %q #%d ok=%v", test.name, ruleType, ruleID, ok, test.ruleType, test.ruleID, test.ok)
+		}
+	}
+}
+
+func TestIngestFirewallLivePacketRecordsTheRuleAndAddresses(t *testing.T) {
+	svc, _ := newNetworkServiceForTest(t)
+	packet := func(header pflogFrameHeader) gopacket.Packet {
+		return pflogFrame(t, header,
+			&layers.IPv4{Version: 4, IHL: 5, TTL: 64, Protocol: layers.IPProtocolTCP, SrcIP: net.ParseIP("203.0.113.9"), DstIP: net.ParseIP("192.0.2.1")},
+			&layers.TCP{SrcPort: 40000, DstPort: 23, SYN: true, DataOffset: 5})
+	}
+	svc.ingestFirewallLivePacket(packet(pflogFrameHeader{family: layers.ProtocolFamilyIPv4, action: 1, ifname: "igb0", rule: 5, subrule: 0xFFFFFFFF, direction: layers.PFDirectionIn}))
+	svc.ingestFirewallLivePacket(packet(pflogFrameHeader{family: layers.ProtocolFamilyIPv4, action: 1, ifname: "igb0", ruleset: "traffic-rules", rule: 0, subrule: 5, direction: layers.PFDirectionIn, identifier: 13}))
+
+	resp, err := svc.GetFirewallLiveHits(0, 10, true, nil)
+	if err != nil || len(resp.Items) != 2 {
+		t.Fatalf("resp=%+v err=%v", resp, err)
+	}
+	for index, want := range []struct {
+		ruleType string
+		ruleID   uint
+	}{{"advanced", 0}, {"traffic", 13}} {
+		hit := resp.Items[index]
+		if hit.RuleType != want.ruleType || hit.RuleID != want.ruleID || hit.Source != "203.0.113.9" || hit.DestinationPort != 23 || hit.Protocol != "tcp" {
+			t.Fatalf("hit %d = %+v, want %s rule %d with its addresses", index, hit, want.ruleType, want.ruleID)
+		}
+	}
+}
+
+func TestGetFirewallLiveHitsRecentReturnsTheLatestMatchingHits(t *testing.T) {
+	svc, _ := newNetworkServiceForTest(t)
+	runtime := svc.getFirewallTelemetryRuntime()
+	now := time.Now().UTC()
+	runtime.mu.Lock()
+	runtime.liveCursor = 5
+	runtime.liveHits = []networkServiceInterfaces.FirewallLiveHitEvent{
+		{Cursor: 1, Timestamp: now, RuleType: "traffic", RuleID: 11},
+		{Cursor: 2, Timestamp: now, RuleType: "traffic", RuleID: 12},
+		{Cursor: 3, Timestamp: now, RuleType: "traffic", RuleID: 13},
+		{Cursor: 4, Timestamp: now, RuleType: "traffic", RuleID: 14},
+		{Cursor: 5, Timestamp: now, RuleType: "nat", RuleID: 21},
+	}
+	runtime.mu.Unlock()
+
+	resp, err := svc.GetFirewallLiveHits(0, 2, true, &networkServiceInterfaces.FirewallLiveHitsFilter{RuleType: "traffic"})
+	if err != nil || len(resp.Items) != 2 || resp.Items[0].Cursor != 3 || resp.Items[1].Cursor != 4 || resp.NextCursor != 5 {
+		t.Fatalf("resp=%+v err=%v, want cursors 3 and 4 then next cursor 5", resp, err)
+	}
+	if resp, err := svc.GetFirewallLiveHits(4, 2, true, nil); err != nil || len(resp.Items) != 1 || resp.Items[0].Cursor != 5 {
+		t.Fatalf("recent with a cursor should page forward: resp=%+v err=%v", resp, err)
 	}
 }
 

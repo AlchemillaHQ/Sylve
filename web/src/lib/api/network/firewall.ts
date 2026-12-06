@@ -405,20 +405,34 @@ export async function revertFirewallAdvancedChange(
 	);
 }
 
+export type FirewallLiveLogsQuery = {
+	recent?: boolean;
+	ruleType?: 'traffic' | 'nat' | 'advanced';
+	ruleId?: number;
+	action?: string;
+	direction?: 'in' | 'out';
+	query?: string;
+};
+
 export async function getFirewallLiveLogs(
 	cursor: number,
-	limit: number = 200
+	limit: number = 200,
+	filters: FirewallLiveLogsQuery = {},
+	options?: NodeAPIDataRequestOptions
 ): Promise<FirewallLiveHitsResponse | APIResponse> {
 	const query = new URLSearchParams({
 		cursor: String(cursor),
 		limit: String(limit)
 	});
+	for (const [key, value] of Object.entries(filters)) {
+		if (value !== undefined && value !== '' && value !== false) query.set(key, String(value));
+	}
 	const response = await apiRequest(
 		`/network/firewall/logs/live?${query.toString()}`,
 		APIResponseSchema,
 		'GET',
 		undefined,
-		{ raw: true }
+		{ ...options, raw: true }
 	);
 
 	if (!isAPIResponse(response)) {

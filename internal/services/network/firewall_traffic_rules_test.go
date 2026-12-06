@@ -84,7 +84,7 @@ func TestFirewallMigrationPreservesExistingRuleDefaultsAndFlags(t *testing.T) {
 	}
 	migratedTraffic.Enabled = true
 	text, err := svc.renderTrafficRules([]networkModels.FirewallTrafficRule{migratedTraffic}, nil)
-	if err != nil || !strings.Contains(text, `pass in inet from any to any label "sylve_trf_17"`) || strings.Contains(text, " state") {
+	if err != nil || !strings.Contains(text, "pass in inet from any to any label \"sylve_trf_17\" ridentifier 17\n") || strings.Contains(text, " state") {
 		t.Fatalf("default traffic rendering changed: text=%s err=%v", text, err)
 	}
 	migratedNAT.Enabled = true

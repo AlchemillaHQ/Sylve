@@ -1211,39 +1211,91 @@ function createState(hostname: string): DemoNetworkState {
 		liveHits: [
 			{
 				cursor: 101,
-				timestamp: new Date(now - 18_000).toISOString(),
+				timestamp: new Date(now - 64000).toISOString(),
 				ruleType: 'traffic',
 				ruleId: 1,
 				ruleName: 'Allow web ingress',
 				action: 'pass',
 				direction: 'in',
 				interface: 'igb0',
-				bytes: 1460,
-				rawLine: 'pass in quick on igb0 proto tcp to 10.30.0.21 port 443'
+				protocol: 'tcp',
+				source: '203.0.113.44',
+				sourcePort: 52114,
+				destination: '10.30.0.21',
+				destinationPort: 443,
+				bytes: 60,
+				rawLine:
+					'rule 0/0(traffic-rules): pass in on igb0: tcp 203.0.113.44:52114 > 10.30.0.21:443 length 60'
 			},
 			{
 				cursor: 102,
-				timestamp: new Date(now - 9_000).toISOString(),
+				timestamp: new Date(now - 41000).toISOString(),
 				ruleType: 'nat',
 				ruleId: 1,
 				ruleName: 'Production outbound NAT',
 				action: 'nat',
 				direction: 'out',
 				interface: 'igb0',
-				bytes: 892,
-				rawLine: 'nat on igb0 from 10.30.0.0/24 to any -> (igb0)'
+				protocol: 'udp',
+				source: '10.30.0.21',
+				sourcePort: 41622,
+				destination: '192.0.2.53',
+				destinationPort: 53,
+				bytes: 71,
+				rawLine: 'rule 0/0(): nat out on igb0: udp 10.30.0.21:41622 > 192.0.2.53:53 length 71'
 			},
 			{
 				cursor: 103,
-				timestamp: new Date(now - 3_000).toISOString(),
+				timestamp: new Date(now - 27000).toISOString(),
+				ruleType: 'advanced',
+				ruleId: 0,
+				ruleName: '',
+				action: 'block',
+				direction: 'in',
+				interface: 'igb0',
+				protocol: 'tcp',
+				source: '198.51.100.7',
+				sourcePort: 40112,
+				destination: '10.30.0.1',
+				destinationPort: 23,
+				bytes: 40,
+				rawLine: 'rule 9: block in on igb0: tcp 198.51.100.7:40112 > 10.30.0.1:23 length 40'
+			},
+			{
+				cursor: 104,
+				timestamp: new Date(now - 12000).toISOString(),
+				ruleType: 'traffic',
+				ruleId: 1,
+				ruleName: 'Allow web ingress',
+				action: 'pass',
+				direction: 'in',
+				interface: 'igb0',
+				protocol: 'tcp',
+				source: '2001:db8:4::19',
+				sourcePort: 60412,
+				destination: '2001:db8:30::21',
+				destinationPort: 443,
+				bytes: 80,
+				rawLine:
+					'rule 0/0(traffic-rules): pass in on igb0: tcp [2001:db8:4::19]:60412 > [2001:db8:30::21]:443 length 80'
+			},
+			{
+				cursor: 105,
+				timestamp: new Date(now - 3000).toISOString(),
 				ruleType: 'traffic',
 				ruleId: 3,
 				ruleName: 'Default deny',
 				action: 'block',
 				direction: 'in',
 				interface: 'igb0',
-				bytes: 64,
-				rawLine: 'block in on igb0 from 198.51.100.33 to 10.0.0.11'
+				protocol: 'icmp',
+				source: '198.51.100.33',
+				sourcePort: 0,
+				destination: '10.0.0.11',
+				destinationPort: 0,
+				bytes: 84,
+				rawLine:
+					'rule 0/2(traffic-rules): block in on igb0: icmp 198.51.100.33 > 10.0.0.11 length 84'
 			}
 		],
 		wireGuardServer: {
@@ -3083,12 +3135,29 @@ export function handleDemoNetworkRequest<T = unknown>(
 		return success(renderedConfig(state)) as DemoNetworkResponse<T>;
 	}
 	if (path === '/network/firewall/logs/live' && method === 'GET') {
-		const cursor = Math.max(0, Number(parsed.searchParams.get('cursor')) || 0);
-		const limit = Math.max(1, Math.min(500, Number(parsed.searchParams.get('limit')) || 200));
-		const items = state.liveHits.filter((hit) => hit.cursor > cursor).slice(0, limit);
+		const params = parsed.searchParams;
+		const cursor = Math.max(0, Number(params.get('cursor')) || 0);
+		const limit = Math.max(1, Math.min(2000, Number(params.get('limit')) || 200));
+		const recent = cursor === 0 && params.get('recent') === 'true';
+		const query = (params.get('query') ?? '').trim().toLowerCase();
+		const matches = state.liveHits.filter(
+			(hit) =>
+				(!params.get('ruleType') || hit.ruleType === params.get('ruleType')) &&
+				(!params.get('ruleId') || hit.ruleId === Number(params.get('ruleId'))) &&
+				(!params.get('action') || hit.action === params.get('action')) &&
+				(!params.get('direction') || hit.direction === params.get('direction')) &&
+				(!query || `${hit.ruleName} ${hit.rawLine}`.toLowerCase().includes(query))
+		);
+		const last = state.liveHits.at(-1)?.cursor ?? 0;
+		const items = recent
+			? matches.slice(-limit)
+			: cursor === 0
+				? []
+				: matches.filter((hit) => hit.cursor > cursor).slice(0, limit);
 		return success({
 			items,
-			nextCursor: items.at(-1)?.cursor ?? cursor,
+			nextCursor:
+				recent || items.length === 0 ? Math.max(cursor, last) : items[items.length - 1].cursor,
 			sourceStatus: 'ok',
 			sourceError: '',
 			updatedAt: new Date().toISOString()

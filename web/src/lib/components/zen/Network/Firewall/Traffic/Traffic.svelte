@@ -9,6 +9,9 @@ under sponsorship from the FreeBSD Foundation.
 -->
 
 <script lang="ts">
+	import { goto, replaceState } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import { storage } from '$lib';
 	import {
 		bulkDeleteFirewallTrafficRules,
@@ -44,12 +47,13 @@ under sponsorship from the FreeBSD Foundation.
 		type RowSelectionState
 	} from '@tanstack/svelte-table';
 	import { useInterval, watch } from 'runed';
-	import { onDestroy } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { toast } from 'svelte-sonner';
 	import ServiceNotice from '../../../Shares/iSCSI/ServiceNotice.svelte';
 	import { isList, nodeResource } from '../../DHCP/resources.svelte';
 	import Delete from '../Delete.svelte';
+	import { logsUrl } from '../Logs/logs';
 	import Reorder from '../Reorder.svelte';
 	import Editor from './Editor.svelte';
 	import {
@@ -157,6 +161,23 @@ under sponsorship from the FreeBSD Foundation.
 	let deleting = $state<Rule[] | null>(null);
 	let editor = $state<{ session: number; rule?: Rule; copy?: Rule } | null>(null);
 	let editorSession = 0;
+
+	onMount(() => {
+		const linked = rows.find((rule) => String(rule.id) === page.url.searchParams.get('rule'));
+		if (linked) openEditor(linked);
+	});
+
+	function closeEditor() {
+		editor = null;
+		if (page.url.searchParams.has('rule')) {
+			replaceState(resolve('/[node]/network/firewall/traffic', { node: hostname }), page.state);
+		}
+	}
+
+	function viewLog(rule: Rule) {
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
+		void goto(logsUrl(hostname, `traffic:${rule.id}`));
+	}
 
 	function openEditor(rule?: Rule, copy?: Rule) {
 		if (rule && busy.has(rule.id)) return;
@@ -379,6 +400,16 @@ under sponsorship from the FreeBSD Foundation.
 					icon={canModify && !managed ? 'icon-[lucide--pencil]' : 'icon-[lucide--eye]'}
 					blocked={changing}
 					onSelect={() => openEditor(rule)}
+				/>
+				<MenuAction
+					label="View Log"
+					icon="icon-[lucide--scroll-text]"
+					blocked={rule.kind === 'advanced'
+						? 'Advanced PF rules aren’t logged here'
+						: rule.log
+							? ''
+							: 'Log is off for this rule'}
+					onSelect={() => viewLog(rule)}
 				/>
 				{#if canModify}
 					<MenuAction
@@ -876,7 +907,7 @@ under sponsorship from the FreeBSD Foundation.
 			switches={switches.current}
 			{objects}
 			readOnly={!canModify}
-			onClose={() => (editor = null)}
+			onClose={closeEditor}
 			onSaved={changed}
 		/>
 	{/key}

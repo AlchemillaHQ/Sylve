@@ -122,20 +122,25 @@ type FirewallNATRuleCounter struct {
 }
 
 type FirewallLiveHitEvent struct {
-	Cursor    int64     `json:"cursor"`
-	Timestamp time.Time `json:"timestamp"`
-	RuleType  string    `json:"ruleType"` // traffic|nat
-	RuleID    uint      `json:"ruleId"`
-	RuleName  string    `json:"ruleName"`
-	Action    string    `json:"action"`
-	Direction string    `json:"direction"`
-	Interface string    `json:"interface"`
-	Bytes     uint64    `json:"bytes"`
-	RawLine   string    `json:"rawLine"`
+	Cursor          int64     `json:"cursor"`
+	Timestamp       time.Time `json:"timestamp"`
+	RuleType        string    `json:"ruleType"` // traffic|nat|advanced
+	RuleID          uint      `json:"ruleId"`
+	RuleName        string    `json:"ruleName"`
+	Action          string    `json:"action"`
+	Direction       string    `json:"direction"`
+	Interface       string    `json:"interface"`
+	Protocol        string    `json:"protocol"`
+	Source          string    `json:"source"`
+	SourcePort      uint16    `json:"sourcePort"`
+	Destination     string    `json:"destination"`
+	DestinationPort uint16    `json:"destinationPort"`
+	Bytes           uint64    `json:"bytes"`
+	RawLine         string    `json:"rawLine"`
 }
 
 type FirewallLiveHitsFilter struct {
-	RuleType  string `json:"ruleType"`  // traffic|nat
+	RuleType  string `json:"ruleType"`  // traffic|nat|advanced
 	RuleID    *uint  `json:"ruleId"`    // optional
 	Action    string `json:"action"`    // optional
 	Direction string `json:"direction"` // in|out

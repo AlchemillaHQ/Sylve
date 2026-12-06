@@ -11,8 +11,11 @@ package network
 import (
 	"bytes"
 	"context"
+	"encoding/binary"
 	"fmt"
+	"net"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -48,7 +51,7 @@ const (
 )
 
 var (
-	pfVerboseRuleNumberPattern = regexp.MustCompile(`^@([0-9]+)\b`)
+	pfVerboseRuleNumberPattern = regexp.MustCompile(`^@([0-9]+)(?:\s+(?:no\s+)?(\S+))?`)
 	firewallPFLogRetryWait     = func(ctx context.Context, delay time.Duration) error {
 		timer := time.NewTimer(delay)
 		defer timer.Stop()
@@ -65,6 +68,11 @@ var (
 type firewallCounterKey struct {
 	RuleType string
 	RuleID   uint
+}
+
+type pfRuleRef struct {
+	list   string
+	number int
 }
 
 type pfLogCaptureBackend uint8
@@ -88,9 +96,8 @@ type firewallTelemetryRuntime struct {
 	lastPF      map[firewallCounterKey]trafficRuleCounterTotals
 	lastFlushed map[firewallCounterKey]trafficRuleCounterTotals
 
-	ruleNames          map[firewallCounterKey]string
-	trafficRuleNumbers map[int]uint
-	natRuleNumbers     map[int]uint
+	ruleNames      map[firewallCounterKey]string
+	natRuleNumbers map[pfRuleRef]uint
 
 	countersUpdatedAt  time.Time
 	countersAvailable  bool
@@ -107,25 +114,30 @@ type firewallTelemetryRuntime struct {
 }
 
 type parsedFirewallLogLine struct {
-	RuleNumber    int
-	SubruleNumber int
-	Ruleset       string
-	Interface     string
-	Action        string
-	Direction     string
-	Bytes         uint64
+	RuleNumber      int
+	SubruleNumber   int
+	Ruleset         string
+	Interface       string
+	Action          string
+	Direction       string
+	RuleIdentifier  uint32
+	Protocol        string
+	Source          string
+	SourcePort      uint16
+	Destination     string
+	DestinationPort uint16
+	Bytes           uint64
 }
 
 func newFirewallTelemetryRuntime() *firewallTelemetryRuntime {
 	return &firewallTelemetryRuntime{
-		totals:             make(map[firewallCounterKey]trafficRuleCounterTotals),
-		lastPF:             make(map[firewallCounterKey]trafficRuleCounterTotals),
-		lastFlushed:        make(map[firewallCounterKey]trafficRuleCounterTotals),
-		ruleNames:          make(map[firewallCounterKey]string),
-		trafficRuleNumbers: make(map[int]uint),
-		natRuleNumbers:     make(map[int]uint),
-		liveHits:           make([]networkServiceInterfaces.FirewallLiveHitEvent, 0, 1024),
-		liveSourceStatus:   "unavailable",
+		totals:           make(map[firewallCounterKey]trafficRuleCounterTotals),
+		lastPF:           make(map[firewallCounterKey]trafficRuleCounterTotals),
+		lastFlushed:      make(map[firewallCounterKey]trafficRuleCounterTotals),
+		ruleNames:        make(map[firewallCounterKey]string),
+		natRuleNumbers:   make(map[pfRuleRef]uint),
+		liveHits:         make([]networkServiceInterfaces.FirewallLiveHitEvent, 0, 1024),
+		liveSourceStatus: "unavailable",
 	}
 }
 
@@ -257,11 +269,11 @@ func (s *Service) isFirewallServiceEnabledForTelemetry() bool {
 	return enabled
 }
 
-func parseLabeledRuleCounters(output string, labelPattern *regexp.Regexp) (map[uint]trafficRuleCounterTotals, map[int]uint) {
+func parseLabeledRuleCounters(output string, labelPattern *regexp.Regexp) (map[uint]trafficRuleCounterTotals, map[pfRuleRef]uint) {
 	counters := make(map[uint]trafficRuleCounterTotals)
-	ruleNumberToID := make(map[int]uint)
+	ruleNumberToID := make(map[pfRuleRef]uint)
 	currentRuleID := uint(0)
-	currentRuleNumber := 0
+	currentRule := pfRuleRef{}
 	currentRuleNumberSet := false
 
 	lines := strings.Split(output, "\n")
@@ -271,13 +283,13 @@ func parseLabeledRuleCounters(output string, labelPattern *regexp.Regexp) (map[u
 			continue
 		}
 
-		if ruleMatch := pfVerboseRuleNumberPattern.FindStringSubmatch(line); len(ruleMatch) == 2 {
+		if ruleMatch := pfVerboseRuleNumberPattern.FindStringSubmatch(line); len(ruleMatch) == 3 {
 			ruleNumber, err := strconv.Atoi(ruleMatch[1])
 			if err != nil {
-				currentRuleNumber = 0
+				currentRule = pfRuleRef{}
 				currentRuleNumberSet = false
 			} else {
-				currentRuleNumber = ruleNumber
+				currentRule = pfRuleRef{list: ruleMatch[2], number: ruleNumber}
 				currentRuleNumberSet = true
 			}
 		}
@@ -296,7 +308,7 @@ func parseLabeledRuleCounters(output string, labelPattern *regexp.Regexp) (map[u
 				if err == nil {
 					currentRuleID = uint(id64)
 					if currentRuleNumberSet {
-						ruleNumberToID[currentRuleNumber] = currentRuleID
+						ruleNumberToID[currentRule] = currentRuleID
 					}
 				} else {
 					currentRuleID = 0
@@ -389,14 +401,14 @@ func (s *Service) sampleFirewallCountersLocked() {
 
 	type pfResult struct {
 		totals      map[uint]trafficRuleCounterTotals
-		ruleNumbers map[int]uint
+		ruleNumbers map[pfRuleRef]uint
 		err         error
 	}
 	trafficCh := make(chan pfResult, 1)
 	natCh := make(chan pfResult, 1)
 	go func() {
-		t, n, e := s.collectTrafficCountersFromPF()
-		trafficCh <- pfResult{t, n, e}
+		t, e := s.collectTrafficCountersFromPF()
+		trafficCh <- pfResult{totals: t, err: e}
 	}()
 	go func() {
 		t, n, e := s.collectNATCountersFromPF()
@@ -405,7 +417,7 @@ func (s *Service) sampleFirewallCountersLocked() {
 	trafficRes := <-trafficCh
 	natRes := <-natCh
 
-	trafficTotals, trafficRuleNumbers, trafficErr := trafficRes.totals, trafficRes.ruleNumbers, trafficRes.err
+	trafficTotals, trafficErr := trafficRes.totals, trafficRes.err
 	natTotals, natRuleNumbers, natErr := natRes.totals, natRes.ruleNumbers, natRes.err
 
 	combined := make(map[firewallCounterKey]trafficRuleCounterTotals, len(trafficTotals)+len(natTotals))
@@ -432,15 +444,10 @@ func (s *Service) sampleFirewallCountersLocked() {
 	for key, newAbs := range combined {
 		accumulateFirewallCounterTotal(rt, key, newAbs)
 	}
-	if trafficRuleNumbers != nil {
-		rt.trafficRuleNumbers = trafficRuleNumbers
-	} else {
-		rt.trafficRuleNumbers = make(map[int]uint)
-	}
 	if natRuleNumbers != nil {
 		rt.natRuleNumbers = natRuleNumbers
 	} else {
-		rt.natRuleNumbers = make(map[int]uint)
+		rt.natRuleNumbers = make(map[pfRuleRef]uint)
 	}
 	rt.countersUpdatedAt = now
 	rt.countersAvailable = availability
@@ -594,20 +601,6 @@ func (s *Service) flushFirewallCounterDeltasLocked() {
 	rt.mu.Unlock()
 }
 
-func resolveRuleIDByNumbers(mapping map[int]uint, primary int, secondary int) (uint, bool) {
-	if primary >= 0 {
-		if ruleID, ok := mapping[primary]; ok {
-			return ruleID, true
-		}
-	}
-	if secondary >= 0 && secondary != primary {
-		if ruleID, ok := mapping[secondary]; ok {
-			return ruleID, true
-		}
-	}
-	return 0, false
-}
-
 func isNATAction(action string) bool {
 	switch strings.ToLower(strings.TrimSpace(action)) {
 	case "nat", "rdr", "binat":
@@ -622,49 +615,27 @@ func (s *Service) resolveFirewallRuleReference(parsed parsedFirewallLogLine) (st
 	runtime.mu.RLock()
 	defer runtime.mu.RUnlock()
 
-	ruleset := strings.ToLower(strings.TrimSpace(parsed.Ruleset))
-	isTrafficRuleset := strings.Contains(ruleset, "traffic-rules")
-	isNATRuleset := strings.Contains(ruleset, "nat-rules")
-
-	if isTrafficRuleset {
-		if ruleID, ok := resolveRuleIDByNumbers(runtime.trafficRuleNumbers, parsed.SubruleNumber, parsed.RuleNumber); ok {
-			key := firewallCounterKey{RuleType: "traffic", RuleID: ruleID}
-			return "traffic", ruleID, runtime.ruleNames[key], true
+	var key firewallCounterKey
+	switch {
+	case parsed.SubruleNumber < 0:
+		return "advanced", 0, "", true
+	case parsed.Ruleset == "traffic-rules":
+		if parsed.RuleIdentifier == 0 {
+			return "", 0, "", false
 		}
+		key = firewallCounterKey{RuleType: "traffic", RuleID: uint(parsed.RuleIdentifier)}
+	case parsed.Ruleset == "nat-rules", parsed.Ruleset == "" && isNATAction(parsed.Action):
+		ruleID, ok := runtime.natRuleNumbers[pfRuleRef{list: parsed.Action, number: parsed.SubruleNumber}]
+		if !ok {
+			return "", 0, "", false
+		}
+		key = firewallCounterKey{RuleType: "nat", RuleID: ruleID}
+	case parsed.Ruleset != "":
+		return "advanced", 0, "", true
+	default:
 		return "", 0, "", false
 	}
-	if isNATRuleset {
-		if ruleID, ok := resolveRuleIDByNumbers(runtime.natRuleNumbers, parsed.SubruleNumber, parsed.RuleNumber); ok {
-			key := firewallCounterKey{RuleType: "nat", RuleID: ruleID}
-			return "nat", ruleID, runtime.ruleNames[key], true
-		}
-		return "", 0, "", false
-	}
-
-	// If ruleset metadata is unavailable, use action semantics to choose the safer default.
-	// Translation actions should prefer nat-rule mapping over filter-rule mapping.
-	if isNATAction(parsed.Action) {
-		if ruleID, ok := resolveRuleIDByNumbers(runtime.natRuleNumbers, parsed.RuleNumber, parsed.SubruleNumber); ok {
-			key := firewallCounterKey{RuleType: "nat", RuleID: ruleID}
-			return "nat", ruleID, runtime.ruleNames[key], true
-		}
-		if ruleID, ok := resolveRuleIDByNumbers(runtime.trafficRuleNumbers, parsed.RuleNumber, parsed.SubruleNumber); ok {
-			key := firewallCounterKey{RuleType: "traffic", RuleID: ruleID}
-			return "traffic", ruleID, runtime.ruleNames[key], true
-		}
-		return "", 0, "", false
-	}
-
-	if ruleID, ok := resolveRuleIDByNumbers(runtime.trafficRuleNumbers, parsed.RuleNumber, parsed.SubruleNumber); ok {
-		key := firewallCounterKey{RuleType: "traffic", RuleID: ruleID}
-		return "traffic", ruleID, runtime.ruleNames[key], true
-	}
-	if ruleID, ok := resolveRuleIDByNumbers(runtime.natRuleNumbers, parsed.RuleNumber, parsed.SubruleNumber); ok {
-		key := firewallCounterKey{RuleType: "nat", RuleID: ruleID}
-		return "nat", ruleID, runtime.ruleNames[key], true
-	}
-
-	return "", 0, "", false
+	return key.RuleType, key.RuleID, runtime.ruleNames[key], true
 }
 
 func normalizeNullTerminatedBytes(in []byte) string {
@@ -685,6 +656,8 @@ func pfLogActionName(action uint8) string {
 		return "binat"
 	case 8:
 		return "rdr"
+	case 12:
+		return "match"
 	default:
 		return fmt.Sprintf("action_%d", action)
 	}
@@ -712,39 +685,85 @@ func parsePFLogPacket(packet gopacket.Packet) (parsedFirewallLogLine, string, bo
 		return parsedFirewallLogLine{}, "", false
 	}
 
-	bytesCount := uint64(packet.Metadata().CaptureInfo.Length)
-	if bytesCount == 0 {
-		bytesCount = uint64(len(packet.Data()))
+	size := packet.Metadata().CaptureInfo.Length
+	if size == 0 {
+		size = len(packet.Data())
 	}
 
 	parsed := parsedFirewallLogLine{
 		RuleNumber:    int(pfLog.RuleNum),
-		SubruleNumber: int(pfLog.SubruleNum),
+		SubruleNumber: int(int32(pfLog.SubruleNum)),
 		Ruleset:       strings.ToLower(strings.TrimSpace(normalizeNullTerminatedBytes(pfLog.Ruleset))),
 		Interface:     normalizeNullTerminatedBytes(pfLog.IFName),
 		Action:        strings.ToLower(strings.TrimSpace(pfLogActionName(pfLog.Action))),
 		Direction:     strings.ToLower(strings.TrimSpace(pfLogDirectionName(pfLog.Direction))),
-		Bytes:         bytesCount,
+		Bytes:         uint64(max(size-len(pfLog.Contents), 0)),
+	}
+	if len(pfLog.Contents) >= 68 {
+		parsed.RuleIdentifier = binary.BigEndian.Uint32(pfLog.Contents[64:68])
 	}
 
-	ruleset := strings.TrimSpace(parsed.Ruleset)
-	rawLine := fmt.Sprintf(
-		"rule %d/%d(%s): %s %s on %s length %d",
-		pfLog.RuleNum,
-		pfLog.SubruleNum,
-		ruleset,
-		parsed.Action,
-		parsed.Direction,
-		parsed.Interface,
-		parsed.Bytes,
-	)
+	var protocol layers.IPProtocol
+	switch network := packet.NetworkLayer().(type) {
+	case *layers.IPv4:
+		parsed.Source, parsed.Destination, protocol = network.SrcIP.String(), network.DstIP.String(), network.Protocol
+	case *layers.IPv6:
+		parsed.Source, parsed.Destination, protocol = network.SrcIP.String(), network.DstIP.String(), network.NextHeader
+	}
+	switch transport := packet.TransportLayer().(type) {
+	case *layers.TCP:
+		protocol, parsed.SourcePort, parsed.DestinationPort = layers.IPProtocolTCP, uint16(transport.SrcPort), uint16(transport.DstPort)
+	case *layers.UDP:
+		protocol, parsed.SourcePort, parsed.DestinationPort = layers.IPProtocolUDP, uint16(transport.SrcPort), uint16(transport.DstPort)
+	default:
+		if packet.Layer(layers.LayerTypeICMPv6) != nil {
+			protocol = layers.IPProtocolICMPv6
+		}
+	}
+	if parsed.Source != "" {
+		parsed.Protocol = pfLogProtocolName(protocol)
+	}
 
-	return parsed, strings.TrimSpace(rawLine), true
+	return parsed, pfLogRawLine(parsed), true
+}
+
+func pfLogProtocolName(protocol layers.IPProtocol) string {
+	switch protocol {
+	case layers.IPProtocolICMPv4:
+		return "icmp"
+	case layers.IPProtocolICMPv6:
+		return "icmp6"
+	default:
+		return strings.ToLower(protocol.String())
+	}
+}
+
+func pfLogEndpoint(address string, port uint16) string {
+	if port == 0 {
+		return address
+	}
+	return net.JoinHostPort(address, strconv.Itoa(int(port)))
+}
+
+func pfLogRawLine(parsed parsedFirewallLogLine) string {
+	var line strings.Builder
+	if parsed.SubruleNumber < 0 {
+		fmt.Fprintf(&line, "rule %d", parsed.RuleNumber)
+	} else {
+		fmt.Fprintf(&line, "rule %d/%d(%s)", parsed.RuleNumber, parsed.SubruleNumber, parsed.Ruleset)
+	}
+	fmt.Fprintf(&line, ": %s %s on %s", parsed.Action, parsed.Direction, parsed.Interface)
+	if parsed.Source != "" {
+		fmt.Fprintf(&line, ": %s %s > %s", parsed.Protocol,
+			pfLogEndpoint(parsed.Source, parsed.SourcePort), pfLogEndpoint(parsed.Destination, parsed.DestinationPort))
+	}
+	fmt.Fprintf(&line, " length %d", parsed.Bytes)
+	return line.String()
 }
 
 func (s *Service) ingestFirewallLiveHitParsed(parsed parsedFirewallLogLine, rawLine string) {
 	ruleType, ruleID, ruleName, ok := s.resolveFirewallRuleReference(parsed)
-	if !ok || ruleID == 0 {
+	if !ok {
 		return
 	}
 
@@ -753,16 +772,21 @@ func (s *Service) ingestFirewallLiveHitParsed(parsed parsedFirewallLogLine, rawL
 	runtime.mu.Lock()
 	runtime.liveCursor++
 	event := networkServiceInterfaces.FirewallLiveHitEvent{
-		Cursor:    runtime.liveCursor,
-		Timestamp: now,
-		RuleType:  ruleType,
-		RuleID:    ruleID,
-		RuleName:  ruleName,
-		Action:    parsed.Action,
-		Direction: parsed.Direction,
-		Interface: parsed.Interface,
-		Bytes:     parsed.Bytes,
-		RawLine:   strings.TrimSpace(rawLine),
+		Cursor:          runtime.liveCursor,
+		Timestamp:       now,
+		RuleType:        ruleType,
+		RuleID:          ruleID,
+		RuleName:        ruleName,
+		Action:          parsed.Action,
+		Direction:       parsed.Direction,
+		Interface:       parsed.Interface,
+		Protocol:        parsed.Protocol,
+		Source:          parsed.Source,
+		SourcePort:      parsed.SourcePort,
+		Destination:     parsed.Destination,
+		DestinationPort: parsed.DestinationPort,
+		Bytes:           parsed.Bytes,
+		RawLine:         strings.TrimSpace(rawLine),
 	}
 	runtime.liveHits = append(runtime.liveHits, event)
 
@@ -1233,7 +1257,7 @@ func firewallLiveHitMatchesFilter(
 	return true
 }
 
-func (s *Service) GetFirewallLiveHits(cursor int64, limit int, filter *networkServiceInterfaces.FirewallLiveHitsFilter) (*networkServiceInterfaces.FirewallLiveHitsResponse, error) {
+func (s *Service) GetFirewallLiveHits(cursor int64, limit int, recent bool, filter *networkServiceInterfaces.FirewallLiveHitsFilter) (*networkServiceInterfaces.FirewallLiveHitsResponse, error) {
 	if limit <= 0 {
 		limit = firewallLiveDefaultLimit
 	}
@@ -1244,6 +1268,15 @@ func (s *Service) GetFirewallLiveHits(cursor int64, limit int, filter *networkSe
 	runtime := s.getFirewallTelemetryRuntime()
 	runtime.mu.RLock()
 	items := make([]networkServiceInterfaces.FirewallLiveHitEvent, 0, limit)
+	replay := cursor == 0 && recent
+	if replay {
+		for i := len(runtime.liveHits) - 1; i >= 0 && len(items) < limit; i-- {
+			if firewallLiveHitMatchesFilter(runtime.liveHits[i], filter) {
+				items = append(items, runtime.liveHits[i])
+			}
+		}
+		slices.Reverse(items)
+	}
 	// For initial "live view opened" requests, bootstrap the caller to current cursor
 	// without replaying historical entries.
 	if cursor > 0 && len(runtime.liveHits) > 0 {
@@ -1265,7 +1298,9 @@ func (s *Service) GetFirewallLiveHits(cursor int64, limit int, filter *networkSe
 	}
 
 	nextCursor := cursor
-	if len(items) > 0 {
+	if replay {
+		nextCursor = runtime.liveCursor
+	} else if len(items) > 0 {
 		nextCursor = items[len(items)-1].Cursor
 	} else if runtime.liveCursor > nextCursor {
 		nextCursor = runtime.liveCursor

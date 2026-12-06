@@ -248,7 +248,12 @@ export function getNodeNavigation(
 							icon: 'icon-[mdi--cog-outline]',
 							href: `/${node}/network/firewall/advanced`
 						},
-						preview('network-firewall-logs', 'Logs', 'icon-[mdi--text-box-search-outline]')
+						{
+							id: 'network-firewall-logs',
+							label: 'Logs',
+							icon: 'icon-[mdi--text-box-search-outline]',
+							href: `/${node}/network/firewall/logs`
+						}
 					]
 				},
 				...(dhcp
