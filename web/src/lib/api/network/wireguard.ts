@@ -5,7 +5,7 @@ import {
 	type WireGuardClient,
 	type WireGuardServer
 } from '$lib/types/network/wireguard';
-import { apiRequest, isAPIResponse } from '$lib/utils/http';
+import { apiRequest, isAPIResponse, type NodeAPIDataRequestOptions } from '$lib/utils/http';
 
 export type WireGuardServerRequest = {
 	port: number;
@@ -46,15 +46,15 @@ export type WireGuardClientRequest = {
 	persistentKeepalive?: boolean;
 };
 
-export async function getWireGuardServer(): Promise<WireGuardServer | APIResponse> {
+export async function getWireGuardServer(
+	options?: NodeAPIDataRequestOptions
+): Promise<WireGuardServer | APIResponse> {
 	const response = await apiRequest(
 		'/network/wireguard/server',
 		APIResponseSchema,
 		'GET',
 		undefined,
-		{
-			raw: true
-		}
+		{ ...options, raw: true }
 	);
 	if (!isAPIResponse(response)) {
 		return {
@@ -84,39 +84,83 @@ export async function getWireGuardServer(): Promise<WireGuardServer | APIRespons
 	return parsed.data;
 }
 
-export async function initWireGuardServer(payload: WireGuardServerRequest): Promise<APIResponse> {
-	return apiRequest('/network/wireguard/server', APIResponseSchema, 'POST', payload);
+export async function initWireGuardServer(
+	payload: WireGuardServerRequest,
+	options?: NodeAPIDataRequestOptions
+): Promise<APIResponse> {
+	return apiRequest('/network/wireguard/server', APIResponseSchema, 'POST', payload, options);
 }
 
-export async function editWireGuardServer(payload: WireGuardServerRequest): Promise<APIResponse> {
-	return apiRequest('/network/wireguard/server', APIResponseSchema, 'PUT', payload);
+export async function editWireGuardServer(
+	payload: WireGuardServerRequest,
+	options?: NodeAPIDataRequestOptions
+): Promise<APIResponse> {
+	return apiRequest('/network/wireguard/server', APIResponseSchema, 'PUT', payload, options);
 }
 
-export async function setWireGuardServerEnabled(enabled: boolean): Promise<APIResponse> {
-	return apiRequest('/network/wireguard/server', APIResponseSchema, 'PATCH', { enabled });
+export async function setWireGuardServerEnabled(
+	enabled: boolean,
+	options?: NodeAPIDataRequestOptions
+): Promise<APIResponse> {
+	return apiRequest('/network/wireguard/server', APIResponseSchema, 'PATCH', { enabled }, options);
 }
 
-export async function deinitWireGuardServer(): Promise<APIResponse> {
-	return apiRequest('/network/wireguard/server', APIResponseSchema, 'DELETE');
+export async function deinitWireGuardServer(
+	options?: NodeAPIDataRequestOptions
+): Promise<APIResponse> {
+	return apiRequest('/network/wireguard/server', APIResponseSchema, 'DELETE', undefined, options);
 }
 
 export const wireGuardServerPeers = {
-	async add(payload: WireGuardServerPeerRequest): Promise<APIResponse> {
-		return apiRequest('/network/wireguard/server/peer', APIResponseSchema, 'POST', payload);
+	async add(
+		payload: WireGuardServerPeerRequest,
+		options?: NodeAPIDataRequestOptions
+	): Promise<APIResponse> {
+		return apiRequest(
+			'/network/wireguard/server/peer',
+			APIResponseSchema,
+			'POST',
+			payload,
+			options
+		);
 	},
 
-	async edit(id: number, payload: WireGuardServerPeerRequest): Promise<APIResponse> {
-		return apiRequest(`/network/wireguard/server/peer/${id}`, APIResponseSchema, 'PUT', payload);
+	async edit(
+		id: number,
+		payload: WireGuardServerPeerRequest,
+		options?: NodeAPIDataRequestOptions
+	): Promise<APIResponse> {
+		return apiRequest(
+			`/network/wireguard/server/peer/${id}`,
+			APIResponseSchema,
+			'PUT',
+			payload,
+			options
+		);
 	},
 
-	async remove(id: number): Promise<APIResponse> {
-		return apiRequest(`/network/wireguard/server/peer/${id}`, APIResponseSchema, 'DELETE');
+	async remove(id: number, options?: NodeAPIDataRequestOptions): Promise<APIResponse> {
+		return apiRequest(
+			`/network/wireguard/server/peer/${id}`,
+			APIResponseSchema,
+			'DELETE',
+			undefined,
+			options
+		);
 	},
 
-	async setEnabled(id: number, enabled: boolean): Promise<APIResponse> {
-		return apiRequest(`/network/wireguard/server/peer/${id}`, APIResponseSchema, 'PATCH', {
-			enabled
-		});
+	async setEnabled(
+		id: number,
+		enabled: boolean,
+		options?: NodeAPIDataRequestOptions
+	): Promise<APIResponse> {
+		return apiRequest(
+			`/network/wireguard/server/peer/${id}`,
+			APIResponseSchema,
+			'PATCH',
+			{ enabled },
+			options
+		);
 	}
 };
 

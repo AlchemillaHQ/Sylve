@@ -153,8 +153,8 @@ func GetWireGuardServer(svc *network.Service, authService *auth.Service) gin.Han
 			writeWireGuardError(c, err, "failed_to_get_wireguard_server")
 			return
 		}
+		server.PrivateKey = ""
 		if !showKeys {
-			server.PrivateKey = ""
 			for i := range server.Peers {
 				server.Peers[i].PrivateKey, server.Peers[i].PreSharedKey = "", ""
 			}

@@ -123,8 +123,8 @@ func TestWireGuardServerMetricsAvailableBeforeDatabaseFlush(t *testing.T) {
 				t.Fatalf("peer configuration changed in the response: %+v", gotPeer)
 			}
 		case noHandshakePeer.ID:
-			if !gotPeer.LastHandshake.IsZero() {
-				t.Fatalf("zero kernel handshake did not replace the persisted handshake: %s", gotPeer.LastHandshake)
+			if !gotPeer.LastHandshake.Equal(oldHandshake) {
+				t.Fatalf("zero kernel handshake replaced the persisted handshake: %s", gotPeer.LastHandshake)
 			}
 		default:
 			t.Fatalf("unexpected peer: %+v", gotPeer)

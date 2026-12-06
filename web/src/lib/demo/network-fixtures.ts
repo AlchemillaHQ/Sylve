@@ -3166,7 +3166,10 @@ export function handleDemoNetworkRequest<T = unknown>(
 
 	if (path === '/network/wireguard/server' && method === 'GET') {
 		return state.wireGuardServer
-			? (success(state.wireGuardServer, 'wireguard_server_loaded') as DemoNetworkResponse<T>)
+			? (success(
+					{ ...state.wireGuardServer, privateKey: '' },
+					'wireguard_server_loaded'
+				) as DemoNetworkResponse<T>)
 			: (success(null, 'wireguard_server_not_initialized') as DemoNetworkResponse<T>);
 	}
 	if (path === '/network/wireguard/server' && method === 'POST') {

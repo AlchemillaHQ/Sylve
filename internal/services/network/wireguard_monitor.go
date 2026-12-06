@@ -278,7 +278,9 @@ func (s *Service) collectWireGuardServerMetrics() {
 		pc.tx += currentTX - pc.lastKernelTX
 		pc.lastKernelRX = currentRX
 		pc.lastKernelTX = currentTX
-		pc.lastHandshake = kpeer.LastHandshakeTime
+		if !kpeer.LastHandshakeTime.IsZero() {
+			pc.lastHandshake = kpeer.LastHandshakeTime
+		}
 		pc.dirty = true
 	}
 
@@ -291,7 +293,9 @@ func (s *Service) collectWireGuardServerMetrics() {
 	cache.tx += totalKernelTX - cache.lastKernelTX
 	cache.lastKernelRX = totalKernelRX
 	cache.lastKernelTX = totalKernelTX
-	cache.lastHandshake = lastHandshake
+	if !lastHandshake.IsZero() {
+		cache.lastHandshake = lastHandshake
+	}
 	cache.dirty = true
 }
 
@@ -533,7 +537,7 @@ func (s *Service) retryWireGuardServerRuntimeLocked() bool {
 	if !server.Enabled || wireGuardInterfaceExists(wireGuardServerInterfaceName) {
 		return false
 	}
-	if err := s.applyWireGuardServerRuntime(&server); err != nil {
+	if _, err := s.applyWireGuardServerRuntime(&server); err != nil {
 		logger.L.Debug().Err(err).Msg("failed to retry wireguard server runtime")
 		return false
 	}
