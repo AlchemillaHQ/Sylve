@@ -9,8 +9,8 @@ under sponsorship from the FreeBSD Foundation.
 -->
 
 <script lang="ts">
+	import { goto, replaceState } from '$app/navigation';
 	import { storage } from '$lib';
-	import { replaceState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import {
@@ -50,7 +50,7 @@ under sponsorship from the FreeBSD Foundation.
 		type RowSelectionState
 	} from '@tanstack/svelte-table';
 	import { useInterval, watch } from 'runed';
-	import { onDestroy, untrack } from 'svelte';
+	import { onDestroy, onMount, untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { toast } from 'svelte-sonner';
 	import ServiceNotice from '../../../Shares/iSCSI/ServiceNotice.svelte';
@@ -58,6 +58,7 @@ under sponsorship from the FreeBSD Foundation.
 	import RouteEditor from '../../Routes/Editor.svelte';
 	import { draftFromSuggestion, type Draft as RouteDraft } from '../../Routes/routes';
 	import Delete from '../Delete.svelte';
+	import { logsUrl } from '../Logs/logs';
 	import Reorder from '../Reorder.svelte';
 	import {
 		DYNAMIC_ADDRESS,
@@ -199,6 +200,28 @@ under sponsorship from the FreeBSD Foundation.
 		const route = resolve('/[node]/network/firewall/nat', { node: hostname });
 		// eslint-disable-next-line svelte/no-navigation-without-resolve
 		replaceState(`${route}?kind=${next}`, page.state);
+	}
+
+	onMount(() => {
+		const linked = rules.current.find(
+			(rule) => String(rule.id) === page.url.searchParams.get('rule')
+		);
+		if (!linked) return;
+		tab = linked.natType;
+		openEditor(linked);
+	});
+
+	function closeEditor() {
+		editor = null;
+		if (!page.url.searchParams.has('rule')) return;
+		const route = resolve('/[node]/network/firewall/nat', { node: hostname });
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
+		replaceState(`${route}?kind=${tab}`, page.state);
+	}
+
+	function viewLog(rule: Rule) {
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
+		void goto(logsUrl(hostname, `nat:${rule.id}`));
 	}
 
 	function openEditor(rule?: Rule, copy?: Rule) {
@@ -533,6 +556,12 @@ under sponsorship from the FreeBSD Foundation.
 					icon={canModify && !managed ? 'icon-[lucide--pencil]' : 'icon-[lucide--eye]'}
 					blocked={changing}
 					onSelect={() => openEditor(rule)}
+				/>
+				<MenuAction
+					label="View Log"
+					icon="icon-[lucide--scroll-text]"
+					blocked={rule.log ? '' : 'Log is off for this rule'}
+					onSelect={() => viewLog(rule)}
 				/>
 				{#if canModify}
 					<MenuAction
@@ -981,7 +1010,7 @@ under sponsorship from the FreeBSD Foundation.
 			switches={switches.current}
 			{objects}
 			readOnly={!canModify}
-			onClose={() => (editor = null)}
+			onClose={closeEditor}
 			onSaved={changed}
 		/>
 	{/key}

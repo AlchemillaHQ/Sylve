@@ -8,16 +8,16 @@
 
 package network
 
-func (s *Service) collectTrafficCountersFromPF() (map[uint]trafficRuleCounterTotals, map[int]uint, error) {
+func (s *Service) collectTrafficCountersFromPF() (map[uint]trafficRuleCounterTotals, error) {
 	out, err := firewallRunCommand("/sbin/pfctl", "-a", "sylve/traffic-rules", "-vvsr")
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	totals, numbers := parseLabeledRuleCounters(out, pfTrafficRuleLabelPattern)
-	return totals, numbers, nil
+	totals, _ := parseLabeledRuleCounters(out, pfTrafficRuleLabelPattern)
+	return totals, nil
 }
 
-func (s *Service) collectNATCountersFromPF() (map[uint]trafficRuleCounterTotals, map[int]uint, error) {
+func (s *Service) collectNATCountersFromPF() (map[uint]trafficRuleCounterTotals, map[pfRuleRef]uint, error) {
 	out, err := firewallRunCommand("/sbin/pfctl", "-a", "sylve/nat-rules", "-vvsn")
 	if err != nil {
 		return nil, nil, err

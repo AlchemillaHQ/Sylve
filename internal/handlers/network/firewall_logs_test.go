@@ -41,7 +41,7 @@ func TestListFirewallLiveHitsAcceptsCanonicalQueryParameters(t *testing.T) {
 		t,
 		router,
 		http.MethodGet,
-		"/network/firewall/logs/live?cursor=0&limit=1&ruleType=TRAFFIC&ruleId=1&action=PASS&direction=IN&interface=bridge0&query=https",
+		"/network/firewall/logs/live?cursor=0&limit=1&recent=true&ruleType=TRAFFIC&ruleId=1&action=PASS&direction=IN&interface=bridge0&query=https",
 		nil,
 	)
 
@@ -65,6 +65,7 @@ func TestListFirewallLiveHitsRejectsInvalidQueryParameters(t *testing.T) {
 		{name: "zero limit", query: "limit=0", errorCode: "invalid_firewall_live_hits_limit"},
 		{name: "negative limit", query: "limit=-1", errorCode: "invalid_firewall_live_hits_limit"},
 		{name: "invalid limit", query: "limit=nope", errorCode: "invalid_firewall_live_hits_limit"},
+		{name: "invalid recent", query: "recent=maybe", errorCode: "invalid_firewall_live_hits_recent"},
 		{name: "invalid rule type", query: "ruleType=filter", errorCode: "invalid_firewall_live_hits_rule_type"},
 		{name: "zero rule id", query: "ruleId=0", errorCode: "invalid_firewall_live_hits_rule_id"},
 		{name: "negative rule id", query: "ruleId=-1", errorCode: "invalid_firewall_live_hits_rule_id"},

@@ -146,7 +146,7 @@ export const FirewallNATRuleCounterSchema = z.object({
 export const FirewallLiveHitEventSchema = z.object({
 	cursor: z.number().int().nonnegative(),
 	timestamp: z.string(),
-	ruleType: z.enum(['traffic', 'nat']),
+	ruleType: z.enum(['traffic', 'nat', 'advanced']),
 	ruleId: z.number().int().nonnegative(),
 	ruleName: z
 		.string()
@@ -155,6 +155,11 @@ export const FirewallLiveHitEventSchema = z.object({
 	action: nullableString,
 	direction: nullableString,
 	interface: nullableString,
+	protocol: nullableString,
+	source: nullableString,
+	sourcePort: z.number().int().nonnegative().default(0),
+	destination: nullableString,
+	destinationPort: z.number().int().nonnegative().default(0),
 	bytes: z.number().int().nonnegative(),
 	rawLine: nullableString
 });

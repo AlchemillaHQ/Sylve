@@ -206,16 +206,23 @@ func TestFirewallApplySamplesBeforeReloadAndRefreshesRuleNumbersAfterward(t *tes
 	}
 	firewallRunCommand = func(command string, args ...string) (string, error) {
 		output, err := runtime.run(command, args...)
-		if err != nil || command != "/sbin/pfctl" || len(args) != 3 || args[1] != "sylve/traffic-rules" {
+		if err != nil || command != "/sbin/pfctl" || len(args) != 3 {
 			return output, err
 		}
 		runtime.mu.Lock()
 		reloaded := len(runtime.loads) > 0
 		runtime.mu.Unlock()
+		number, packets := 9, 10
 		if reloaded {
-			return fmt.Sprintf("@0 pass in from any to any label \"sylve_trf_%d\"\n  [ Evaluations: 1 Packets: 2 Bytes: 20 States: 0 ]", rule.ID), nil
+			number, packets = 0, 2
 		}
-		return fmt.Sprintf("@9 pass in from any to any label \"sylve_trf_%d\"\n  [ Evaluations: 1 Packets: 10 Bytes: 100 States: 0 ]", rule.ID), nil
+		switch args[1] {
+		case "sylve/traffic-rules":
+			return fmt.Sprintf("@%d pass in from any to any label \"sylve_trf_%d\"\n  [ Evaluations: 1 Packets: %d Bytes: %d States: 0 ]", number, rule.ID, packets, packets*10), nil
+		case "sylve/nat-rules":
+			return fmt.Sprintf("@%d nat on lo0 from any to any tag sylve_nat_71 -> (lo0)", number), nil
+		}
+		return output, err
 	}
 
 	if err := svc.ApplyFirewallConfig(); err != nil {
@@ -228,8 +235,8 @@ func TestFirewallApplySamplesBeforeReloadAndRefreshesRuleNumbersAfterward(t *tes
 	if total := rt.totals[key]; total.Packets != 12 || total.Bytes != 120 {
 		t.Fatalf("reload lost cumulative counters: %+v", total)
 	}
-	if rt.trafficRuleNumbers[0] != rule.ID || len(rt.trafficRuleNumbers) != 1 {
-		t.Fatalf("rule number mapping was not refreshed after reload: %v", rt.trafficRuleNumbers)
+	if rt.natRuleNumbers[pfRuleRef{list: "nat", number: 0}] != 71 || len(rt.natRuleNumbers) != 1 {
+		t.Fatalf("NAT rule numbers were not refreshed after reload: %v", rt.natRuleNumbers)
 	}
 }
 

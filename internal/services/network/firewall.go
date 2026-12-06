@@ -3506,7 +3506,8 @@ func (s *Service) renderTrafficRules(rules []networkModels.FirewallTrafficRule, 
 				}
 				line.WriteString(" label \"")
 				line.WriteString(trafficRuleLabel(rule.ID))
-				line.WriteString("\"")
+				line.WriteString("\" ridentifier ")
+				line.WriteString(strconv.FormatUint(uint64(rule.ID), 10))
 
 				b.WriteString(line.String())
 				b.WriteString("\n")

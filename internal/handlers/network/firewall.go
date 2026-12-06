@@ -497,7 +497,7 @@ func writeFirewallLiveHitsQueryError(c *gin.Context, message string, code string
 
 func isFirewallLiveHitAction(action string) bool {
 	switch action {
-	case "pass", "block", "scrub", "nat", "binat", "rdr":
+	case "pass", "block", "match", "scrub", "nat", "binat", "rdr":
 		return true
 	default:
 		return false
@@ -505,19 +505,20 @@ func isFirewallLiveHitAction(action string) bool {
 }
 
 // @Summary List Live Firewall Logs
-// @Description List live firewall rule hits after a cursor. Cursor 0 starts at the current stream position without replaying retained history.
+// @Description List live firewall rule hits after a cursor. Cursor 0 starts at the current stream position without replaying retained history, unless recent is set: then it returns the latest retained hits that match. Hits from rules in the Advanced text have ruleType advanced and ruleId 0.
 // @Tags Network
 // @Produce json
 // @Security BearerAuth
 // @Failure 401 {object} internal.APIResponse[any] "Unauthorized"
 // @Param cursor query int false "Return hits after this cursor; 0 initializes the live stream" minimum(0) default(0)
 // @Param limit query int false "Maximum hits to return; values above 2000 are capped" minimum(1) maximum(2000) default(200)
-// @Param ruleType query string false "Rule type" Enums(traffic,nat)
+// @Param recent query bool false "With cursor 0, return the latest retained hits instead of none" default(false)
+// @Param ruleType query string false "Rule type" Enums(traffic,nat,advanced)
 // @Param ruleId query int false "Rule ID" minimum(1)
-// @Param action query string false "PF action" Enums(pass,block,scrub,nat,binat,rdr)
+// @Param action query string false "PF action" Enums(pass,block,match,scrub,nat,binat,rdr)
 // @Param direction query string false "Packet direction" Enums(in,out)
 // @Param interface query string false "PF interface name"
-// @Param query query string false "Text search over the rule name, ID, and rendered log line"
+// @Param query query string false "Text search over the rule name, ID, and rendered log line (which includes the addresses and ports)"
 // @Success 200 {object} internal.APIResponse[networkServiceInterfaces.FirewallLiveHitsResponse] "Success"
 // @Failure 400 {object} internal.APIResponse[any] "Bad Request"
 // @Failure 403 {object} internal.APIResponse[any] "Forbidden"
@@ -545,9 +546,19 @@ func ListFirewallLiveHits(svc *network.Service) gin.HandlerFunc {
 			limit = parsed
 		}
 
+		recent := false
+		if rawRecent := strings.TrimSpace(c.Query("recent")); rawRecent != "" {
+			parsed, err := strconv.ParseBool(rawRecent)
+			if err != nil {
+				writeFirewallLiveHitsQueryError(c, "invalid_recent", "invalid_firewall_live_hits_recent")
+				return
+			}
+			recent = parsed
+		}
+
 		filter := &networkServiceInterfaces.FirewallLiveHitsFilter{}
 		if ruleType := strings.ToLower(strings.TrimSpace(c.Query("ruleType"))); ruleType != "" {
-			if ruleType != "traffic" && ruleType != "nat" {
+			if ruleType != "traffic" && ruleType != "nat" && ruleType != "advanced" {
 				writeFirewallLiveHitsQueryError(c, "invalid_rule_type", "invalid_firewall_live_hits_rule_type")
 				return
 			}
@@ -581,7 +592,7 @@ func ListFirewallLiveHits(svc *network.Service) gin.HandlerFunc {
 		filter.Interface = strings.TrimSpace(c.Query("interface"))
 		filter.Query = strings.TrimSpace(c.Query("query"))
 
-		hits, err := svc.GetFirewallLiveHits(cursor, limit, filter)
+		hits, err := svc.GetFirewallLiveHits(cursor, limit, recent, filter)
 		if err != nil {
 			logger.L.Error().Err(err).Msg("failed_to_list_firewall_live_hits")
 			c.JSON(http.StatusInternalServerError, internal.APIResponse[any]{

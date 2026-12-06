@@ -17313,7 +17313,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "List live firewall rule hits after a cursor. Cursor 0 starts at the current stream position without replaying retained history.",
+                "description": "List live firewall rule hits after a cursor. Cursor 0 starts at the current stream position without replaying retained history, unless recent is set: then it returns the latest retained hits that match. Hits from rules in the Advanced text have ruleType advanced and ruleId 0.",
                 "produces": [
                     "application/json"
                 ],
@@ -17340,9 +17340,17 @@
                         "in": "query"
                     },
                     {
+                        "type": "boolean",
+                        "default": false,
+                        "description": "With cursor 0, return the latest retained hits instead of none",
+                        "name": "recent",
+                        "in": "query"
+                    },
+                    {
                         "enum": [
                             "traffic",
-                            "nat"
+                            "nat",
+                            "advanced"
                         ],
                         "type": "string",
                         "description": "Rule type",
@@ -17360,6 +17368,7 @@
                         "enum": [
                             "pass",
                             "block",
+                            "match",
                             "scrub",
                             "nat",
                             "binat",
@@ -17388,7 +17397,7 @@
                     },
                     {
                         "type": "string",
-                        "description": "Text search over the rule name, ID, and rendered log line",
+                        "description": "Text search over the rule name, ID, and rendered log line (which includes the addresses and ports)",
                         "name": "query",
                         "in": "query"
                     }
@@ -45740,10 +45749,19 @@
                 "cursor": {
                     "type": "integer"
                 },
+                "destination": {
+                    "type": "string"
+                },
+                "destinationPort": {
+                    "type": "integer"
+                },
                 "direction": {
                     "type": "string"
                 },
                 "interface": {
+                    "type": "string"
+                },
+                "protocol": {
                     "type": "string"
                 },
                 "rawLine": {
@@ -45756,8 +45774,14 @@
                     "type": "string"
                 },
                 "ruleType": {
-                    "description": "traffic|nat",
+                    "description": "traffic|nat|advanced",
                     "type": "string"
+                },
+                "source": {
+                    "type": "string"
+                },
+                "sourcePort": {
+                    "type": "integer"
                 },
                 "timestamp": {
                     "type": "string"
