@@ -13,8 +13,10 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/netip"
 	"os"
 	"os/exec"
+	"slices"
 
 	"sort"
 	"strconv"
@@ -54,7 +56,17 @@ var (
 		}
 		return iface.Addrs()
 	}
+	wireGuardRouteTable = kernelRouteTable
 )
+
+type wireGuardRouteConflictError struct {
+	cidr  string
+	iface string
+}
+
+func (e *wireGuardRouteConflictError) Error() string {
+	return fmt.Sprintf("wireguard_route_conflict: %s is routed through %s", e.cidr, e.iface)
+}
 
 func wireGuardClientInterfaceName(id uint) string {
 	return fmt.Sprintf("%s%d", wireGuardClientInterfacePrefx, id)
@@ -521,7 +533,44 @@ func isRouteInvalidArgumentError(err error) bool {
 	return strings.Contains(lower, "invalid argument")
 }
 
-func addRouteViaInterface(cidr string, iface string, fib uint) error {
+func wireGuardRouteInterfaces(cidr string, fib uint) ([]string, error) {
+	prefix, err := netip.ParsePrefix(strings.TrimSpace(cidr))
+	if err != nil {
+		return nil, fmt.Errorf("invalid_wireguard_cidr: %s", cidr)
+	}
+	table, err := wireGuardRouteTable(fib)
+	if err != nil {
+		return nil, err
+	}
+	prefix = prefix.Masked()
+	var ifaces []string
+	for _, route := range table {
+		if route.prefix == prefix {
+			ifaces = append(ifaces, route.iface)
+		}
+	}
+	return ifaces, nil
+}
+
+func checkWireGuardRoute(cidr string, iface string, fib uint) (bool, error) {
+	ifaces, err := wireGuardRouteInterfaces(cidr, fib)
+	if err != nil {
+		return false, err
+	}
+	for _, other := range ifaces {
+		if other != iface {
+			return false, &wireGuardRouteConflictError{cidr: cidr, iface: other}
+		}
+	}
+	return len(ifaces) > 0, nil
+}
+
+func addRouteViaInterface(cidr string, iface string, fib uint) (bool, error) {
+	present, err := checkWireGuardRoute(cidr, iface, fib)
+	if err != nil || present {
+		return false, err
+	}
+
 	args := []string{"-n"}
 	if strings.Contains(cidr, ":") {
 		args = append(args, "-6")
@@ -529,14 +578,10 @@ func addRouteViaInterface(cidr string, iface string, fib uint) error {
 	args = append(args, "add", "-net", cidr, "-iface", iface)
 
 	if _, err := wireGuardRunRoute(fib, args...); err != nil {
-		lower := strings.ToLower(err.Error())
-		if strings.Contains(lower, "file exists") || strings.Contains(lower, "already in table") {
-			return nil
-		}
-		return fmt.Errorf("failed_to_add_wireguard_route_%s: %w", cidr, err)
+		return false, fmt.Errorf("failed_to_add_wireguard_route_%s: %w", cidr, err)
 	}
 
-	return nil
+	return true, nil
 }
 
 func hasDefaultWireGuardRouteCIDR(cidrs []string) bool {
@@ -699,6 +744,14 @@ func parseRouteGetField(output string, key string) string {
 }
 
 func deleteRouteViaInterface(cidr string, iface string, fib uint) error {
+	ifaces, err := wireGuardRouteInterfaces(cidr, fib)
+	if err != nil {
+		return err
+	}
+	if !slices.Contains(ifaces, iface) {
+		return nil
+	}
+
 	args := []string{"-n"}
 	if strings.Contains(cidr, ":") {
 		args = append(args, "-6")
@@ -840,7 +893,7 @@ func (s *Service) syncWireGuardRuntime() error {
 				errs = append(errs, fmt.Errorf("wireguard_server_runtime_sync_failed: %w", err))
 			}
 		} else {
-			if err := s.teardownWireGuardServerRuntime(&server); err != nil {
+			if err := s.teardownWireGuardServerRuntime(); err != nil {
 				errs = append(errs, fmt.Errorf("wireguard_server_runtime_teardown_failed: %w", err))
 			}
 		}
@@ -856,12 +909,10 @@ func (s *Service) syncWireGuardRuntime() error {
 		client := clients[i]
 		if client.Enabled {
 			if err := s.applyWireGuardClientRuntime(&client); err != nil {
-				errs = append(errs, fmt.Errorf("wireguard_client_runtime_sync_failed client_id=%d endpoint=%s: %w", client.ID, client.EndpointHost, err))
+				logger.L.Warn().Err(err).Uint("client_id", client.ID).Str("endpoint", client.EndpointHost).Msg("wireguard client did not start; retrying in the background")
 			}
-		} else {
-			if err := s.teardownWireGuardClientRuntime(&client); err != nil {
-				errs = append(errs, fmt.Errorf("wireguard_client_runtime_teardown_failed client_id=%d: %w", client.ID, err))
-			}
+		} else if err := s.teardownWireGuardClientRuntime(&client); err != nil {
+			logger.L.Warn().Err(err).Uint("client_id", client.ID).Msg("failed to tear down a disabled wireguard client")
 		}
 	}
 
@@ -903,14 +954,7 @@ func (s *Service) teardownWireGuardRuntime() error {
 		}
 	}
 
-	var server networkModels.WireGuardServer
-	if err := s.DB.Preload("Peers").First(&server).Error; err == nil {
-		if err := s.teardownWireGuardServerRuntime(&server); err != nil {
-			return err
-		}
-	}
-
-	return nil
+	return s.teardownWireGuardServerRuntime()
 }
 
 func sortedUnique(values []string) []string {

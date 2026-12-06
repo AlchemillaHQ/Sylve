@@ -424,27 +424,99 @@ func seedWireGuardServiceEnabled(t *testing.T, db *gorm.DB) {
 	}
 }
 
-func stubWireGuardClientRuntime(t *testing.T) {
+func stubWireGuardClientRuntime(t *testing.T) *fakeWireGuardRuntime {
 	t.Helper()
 
 	previousRunCommand := wireGuardRunCommand
 	previousListInterfaces := wireGuardListInterfaces
 	previousResolveWGBinaryPath := wireGuardResolveWGBinaryPath
 	previousHasAddress := wireGuardInterfaceHasAddress
+	previousRouteTable := wireGuardRouteTable
 	t.Cleanup(func() {
 		wireGuardRunCommand = previousRunCommand
 		wireGuardListInterfaces = previousListInterfaces
 		wireGuardResolveWGBinaryPath = previousResolveWGBinaryPath
 		wireGuardInterfaceHasAddress = previousHasAddress
+		wireGuardRouteTable = previousRouteTable
 	})
 
 	runtime := newFakeWireGuardRuntime()
 	wireGuardRunCommand = runtime.runCommand
 	wireGuardListInterfaces = runtime.listInterfaces
+	wireGuardRouteTable = runtime.routeTable
 	wireGuardResolveWGBinaryPath = func() (string, error) {
 		return "/usr/bin/wg", nil
 	}
 	wireGuardInterfaceHasAddress = func(string, string) (bool, error) {
 		return true, nil
+	}
+	return runtime
+}
+
+func TestWireGuardClientListenPortMustBeFree(t *testing.T) {
+	svc, db := newNetworkServiceForTest(t, &models.BasicSettings{}, &networkModels.WireGuardServer{}, &networkModels.WireGuardClient{})
+	seedWireGuardServiceEnabled(t, db)
+	if err := db.Create(&networkModels.WireGuardServer{Port: 51820}).Error; err != nil {
+		t.Fatal(err)
+	}
+	port := func(value uint) *uint { return &value }
+
+	request := validWireGuardClientRequest(t, "office", false)
+	request.ListenPort = port(51820)
+	if _, err := svc.CreateWireGuardClient(&request); WireGuardErrorCode(err) != "wireguard_client_listen_port_used_by_server" {
+		t.Fatalf("server port: err=%v", err)
+	}
+	request.ListenPort = port(51900)
+	id, err := svc.CreateWireGuardClient(&request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	other := validWireGuardClientRequest(t, "branch", false)
+	other.ListenPort = port(51900)
+	if _, err := svc.CreateWireGuardClient(&other); WireGuardErrorCode(err) != "wireguard_client_listen_port_conflict" {
+		t.Fatalf("another client's port: err=%v", err)
+	}
+	request.ID = &id
+	if err := svc.EditWireGuardClient(&request); err != nil {
+		t.Fatalf("editing a client kept its own port: %v", err)
+	}
+}
+
+func TestWireGuardClientRoutesAnotherInterfaceUsesAreRejected(t *testing.T) {
+	svc, db := newNetworkServiceForTest(t, &models.BasicSettings{}, &networkModels.WireGuardClient{})
+	seedWireGuardServiceEnabled(t, db)
+	runtime := stubWireGuardClientRuntime(t)
+	runtime.routes["10.40.0.0/16"] = "lo0"
+	routeAllowedIPs := true
+
+	request := validWireGuardClientRequest(t, "office", true)
+	request.RouteAllowedIPs = &routeAllowedIPs
+	if _, err := svc.CreateWireGuardClient(&request); WireGuardErrorCode(err) != "wireguard_client_route_conflict" {
+		t.Fatalf("create: err=%v", err)
+	}
+	disabled := false
+	request.Enabled = &disabled
+	id, err := svc.CreateWireGuardClient(&request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.SetWireGuardClientEnabled(id, true); WireGuardErrorCode(err) != "wireguard_client_route_conflict" {
+		t.Fatalf("enable: err=%v", err)
+	}
+
+	running := validWireGuardClientRequest(t, "branch", true)
+	running.RouteAllowedIPs = &routeAllowedIPs
+	running.AllowedIPs = []string{"10.50.0.0/16"}
+	runningID, err := svc.CreateWireGuardClient(&running)
+	if err != nil {
+		t.Fatal(err)
+	}
+	running.ID = &runningID
+	running.AllowedIPs = []string{"10.50.0.0/16", "10.40.0.0/16"}
+	if err := svc.EditWireGuardClient(&running); WireGuardErrorCode(err) != "wireguard_client_route_conflict" {
+		t.Fatalf("edit: err=%v", err)
+	}
+	if runtime.routes["10.40.0.0/16"] != "lo0" {
+		t.Fatalf("another interface's route changed: %v", runtime.routes)
 	}
 }

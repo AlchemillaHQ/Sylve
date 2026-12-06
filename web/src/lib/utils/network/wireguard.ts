@@ -1,3 +1,4 @@
+import type { APIResponse } from '$lib/types/common';
 import { x25519 } from '@noble/curves/ed25519.js';
 
 export const clientAddressesPlaceHolder = `10.210.0.2/32\nfdc7:8a97:6114::2/128`;
@@ -240,4 +241,28 @@ export function generateNextClientIPs(server: WireGuardServer): string[] {
 	}
 
 	return result;
+}
+
+const errorMessages: Record<string, string> = {
+	wireguard_port_used_by_client: 'A WireGuard client already listens on that port.',
+	wireguard_server_addresses_exclude_peers:
+		'Some peers’ addresses don’t fit the new server addresses.',
+	wireguard_peer_name_conflict: 'Another peer already has that name.',
+	wireguard_peer_client_ip_conflict: 'Another peer already uses one of those addresses.',
+	wireguard_peer_client_ip_outside_server_network:
+		'Peer addresses must be inside the server’s networks.',
+	wireguard_peer_client_ip_includes_server_address:
+		'Peer addresses can’t include the server’s own address.',
+	wireguard_peer_client_ip_route_conflict:
+		'Another interface already routes one of the peer’s addresses.',
+	wireguard_peer_routable_ip_route_conflict:
+		'Another interface already routes one of the peer’s routed networks.',
+	wireguard_client_route_conflict: 'Another interface already routes one of the allowed IPs.',
+	wireguard_client_listen_port_used_by_server: 'The WireGuard server already listens on that port.',
+	wireguard_client_listen_port_conflict: 'Another WireGuard client already listens on that port.'
+};
+
+export function wireGuardErrorText(response: APIResponse, fallback: string): string {
+	const code = typeof response.error === 'string' ? response.error.trim() : '';
+	return errorMessages[code] ?? (response.message || fallback);
 }

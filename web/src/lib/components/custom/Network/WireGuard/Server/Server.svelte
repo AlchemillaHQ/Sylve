@@ -26,7 +26,11 @@
 	import { handleAPIError, isAPIResponse, updateCache } from '$lib/utils/http';
 	import { randomPrivateIPv4Range, randomPrivateIPv6Range } from '$lib/utils/inet';
 	import { buildHostInterfaceOptions } from '$lib/utils/network/helpers';
-	import { generateKeypair, isValidWireGuardKey } from '$lib/utils/network/wireguard';
+	import {
+		generateKeypair,
+		isValidWireGuardKey,
+		wireGuardErrorText
+	} from '$lib/utils/network/wireguard';
 	import { sleep } from '$lib/utils';
 	import { convertDbTime, formatUptime } from '$lib/utils/time';
 	import { resource, useInterval, watch } from 'runed';
@@ -274,7 +278,7 @@
 			}
 
 			handleAPIError(response);
-			toast.error(response.message || 'Failed to save WireGuard server', {
+			toast.error(wireGuardErrorText(response, 'Failed to save WireGuard server'), {
 				position: 'bottom-center'
 			});
 		} finally {
@@ -296,7 +300,7 @@
 				return;
 			}
 			handleAPIError(response);
-			toast.error(response.message || 'Failed to toggle WireGuard server', {
+			toast.error(wireGuardErrorText(response, 'Failed to toggle WireGuard server'), {
 				position: 'bottom-center'
 			});
 		} finally {
@@ -339,9 +343,12 @@
 				return;
 			}
 			handleAPIError(response);
-			toast.error(response.message || `Failed to ${enabled ? 'enable' : 'disable'} peer`, {
-				position: 'bottom-center'
-			});
+			toast.error(
+				wireGuardErrorText(response, `Failed to ${enabled ? 'enable' : 'disable'} peer`),
+				{
+					position: 'bottom-center'
+				}
+			);
 		} finally {
 			peerTogglingID = null;
 		}

@@ -8,7 +8,7 @@
 	import SpanWithIcon from '$lib/components/custom/SpanWithIcon.svelte';
 	import type { WireGuardClient } from '$lib/types/network/wireguard';
 	import { handleAPIError } from '$lib/utils/http';
-	import { isValidWireGuardKey } from '$lib/utils/network/wireguard';
+	import { isValidWireGuardKey, wireGuardErrorText } from '$lib/utils/network/wireguard';
 	import { watch } from 'runed';
 	import { toast } from 'svelte-sonner';
 
@@ -236,7 +236,9 @@
 			}
 
 			handleAPIError(response);
-			toast.error(response.message || 'Failed to save client', { position: 'bottom-center' });
+			toast.error(wireGuardErrorText(response, 'Failed to save client'), {
+				position: 'bottom-center'
+			});
 		} finally {
 			saving = false;
 		}
