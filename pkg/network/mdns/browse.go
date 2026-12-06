@@ -52,7 +52,7 @@ func LookupTypeAtInterfaces(ctx context.Context, service string, add AddFunc, rm
 }
 
 func (e BrowseEntry) EscapedServiceInstanceName() string {
-	return fmt.Sprintf("%s.%s.%s.", escape.Replace(e.Name), e.Type, e.Domain)
+	return fmt.Sprintf("%s.%s.%s.", escapeLabel(e.Name), e.Type, e.Domain)
 }
 
 func (e BrowseEntry) ServiceInstanceName() string {

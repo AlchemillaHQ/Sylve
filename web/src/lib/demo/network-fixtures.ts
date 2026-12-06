@@ -1373,7 +1373,16 @@ function createState(hostname: string): DemoNetworkState {
 				updatedAt
 			}
 		],
-		mdnsSettings: { id: 1, interfaces: 'vm-production,bridge-lab', hostname },
+		mdnsSettings: {
+			id: 1,
+			interfaces: 'vm-production,bridge-lab',
+			hostname,
+			systemHostname: hostname,
+			advertisedHostname: hostname,
+			running: true,
+			error: '',
+			missingInterfaces: []
+		},
 		mdnsRecords: [
 			{
 				id: 1,
@@ -1386,7 +1395,9 @@ function createState(hostname: string): DemoNetworkState {
 				updatedAt,
 				managed: false,
 				source: 'user',
-				active: true
+				active: true,
+				advertisedName: '',
+				missingInterfaces: []
 			},
 			{
 				id: 2,
@@ -1399,7 +1410,9 @@ function createState(hostname: string): DemoNetworkState {
 				updatedAt,
 				managed: true,
 				source: 'samba',
-				active: true
+				active: true,
+				advertisedName: '',
+				missingInterfaces: []
 			}
 		],
 		dynamicDNSEntries: [
@@ -3359,7 +3372,9 @@ export function handleDemoNetworkRequest<T = unknown>(
 			updatedAt: new Date().toISOString(),
 			managed: false,
 			source: 'user',
-			active: true
+			active: true,
+			advertisedName: '',
+			missingInterfaces: []
 		});
 		return mutationSuccess('mdns_record_created', 201) as DemoNetworkResponse<T>;
 	}

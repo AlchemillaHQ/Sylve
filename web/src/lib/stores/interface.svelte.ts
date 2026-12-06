@@ -51,6 +51,8 @@ export const zenRoutes = [
 	'/[node]/network/dhcp/ranges',
 	'/[node]/network/dhcp/leases',
 	'/[node]/network/dhcp/config',
+	'/[node]/network/mdns/records',
+	'/[node]/network/mdns/settings',
 	'/datacenter/summary'
 ];
 

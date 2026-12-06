@@ -9,10 +9,44 @@
 package dnssd
 
 import (
+	"bytes"
 	"net"
 	"reflect"
 	"testing"
+
+	"github.com/miekg/dns"
 )
+
+func TestNewServiceKeepsTheNameAsGiven(t *testing.T) {
+	for _, name := range []string{"Office (2)", "Printer ()", "Café"} {
+		srv, err := NewService(Config{Name: name, Type: "_ipp._tcp", Port: 631})
+		if err != nil || srv.Name != name {
+			t.Fatalf("NewService(%q) = %q, %v", name, srv.Name, err)
+		}
+	}
+	if is, want := escapeLabel("Café (2)"), `Caf\195\169\ \(2\)`; is != want {
+		t.Fatalf("escapeLabel = %q, want %q", is, want)
+	}
+	if is, want := unescapeLabel(escapeLabel(`Café (2). \x`)), `Café (2). \x`; is != want {
+		t.Fatalf("unescapeLabel = %q, want %q", is, want)
+	}
+}
+
+func TestTXTKeepsBackslashes(t *testing.T) {
+	srv, err := NewService(Config{Name: "Share", Type: "_smb._tcp", Port: 445, Text: map[string]string{"path": `C:\share`}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	msg := new(dns.Msg)
+	msg.Answer = []dns.RR{TXT(srv)}
+	packed, err := msg.Pack()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(packed, []byte(`path=C:\share`)) {
+		t.Fatalf("packed TXT lost its backslash: %q", packed)
+	}
+}
 
 func TestParseServiceInstanceName(t *testing.T) {
 	instance, service, domain := parseServiceInstanceName("Test._hap._tcp.local.")
@@ -182,6 +216,9 @@ func TestTrimServiceNameSuffixRight(t *testing.T) {
 		{"My Name-2", "My Name-2"},
 		{"My Name (2)", "My Name"},
 		{"My Name (0)", "My Name"},
+		{"My Name (12)", "My Name"},
+		{"My Name ()", "My Name ()"},
+		{"Office (B)", "Office (B)"},
 	}
 
 	for _, test := range tests {

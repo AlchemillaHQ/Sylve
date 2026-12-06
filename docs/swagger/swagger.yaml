@@ -4246,11 +4246,23 @@ definitions:
     type: object
   github_com_alchemillahq_sylve_internal_db_models_mdns.MdnsSettings:
     properties:
+      advertisedHostname:
+        type: string
+      error:
+        type: string
       hostname:
         type: string
       id:
         type: integer
       interfaces:
+        type: string
+      missingInterfaces:
+        items:
+          type: string
+        type: array
+      running:
+        type: boolean
+      systemHostname:
         type: string
     type: object
   github_com_alchemillahq_sylve_internal_db_models_network.DHCPConfig:
@@ -7897,6 +7909,8 @@ definitions:
     properties:
       active:
         type: boolean
+      advertisedName:
+        type: string
       createdAt:
         type: string
       id:
@@ -7905,6 +7919,10 @@ definitions:
         type: string
       managed:
         type: boolean
+      missingInterfaces:
+        items:
+          type: string
+        type: array
       name:
         type: string
       port:
@@ -23989,7 +24007,9 @@ paths:
     get:
       consumes:
       - application/json
-      description: Retrieve the mDNS service discovery settings
+      description: Retrieve the mDNS service discovery settings, with the system hostname,
+        the hostname actually advertised, whether the responder is running, its last
+        error and any configured interfaces that no longer exist
       produces:
       - application/json
       responses:
@@ -24009,7 +24029,8 @@ paths:
     put:
       consumes:
       - application/json
-      description: Update the mDNS service discovery settings
+      description: Update the mDNS service discovery settings. Rejected input returns
+        mdns_hostname_invalid, mdns_interface_not_found or mdns_interface_layer2_only.
       parameters:
       - description: mDNS Settings
         in: body
@@ -24041,7 +24062,10 @@ paths:
     get:
       consumes:
       - application/json
-      description: List all mDNS records (managed and user-created)
+      description: List all mDNS records (managed and user-created). active is true
+        only while the record is being advertised; advertisedName is set when a name
+        conflict on the network made the responder rename it, and missingInterfaces
+        lists configured interfaces that no longer exist.
       produces:
       - application/json
       responses:
@@ -24061,7 +24085,9 @@ paths:
     post:
       consumes:
       - application/json
-      description: Create a user-defined mDNS record
+      description: Create a user-defined mDNS record. Rejected input returns a field-specific
+        message code such as mdns_record_name_required, mdns_record_type_invalid,
+        mdns_record_txt_key_duplicate, mdns_interface_not_found or mdns_record_conflict.
       parameters:
       - description: mDNS Record
         in: body
@@ -24131,7 +24157,8 @@ paths:
     put:
       consumes:
       - application/json
-      description: Update a user-defined mDNS record
+      description: Update a user-defined mDNS record. Rejected input returns the same
+        message codes as create, and mdns_record_not_found for a missing record.
       parameters:
       - description: Record ID
         in: path

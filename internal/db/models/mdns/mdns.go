@@ -16,6 +16,12 @@ type MdnsSettings struct {
 	ID         uint   `json:"id" gorm:"primaryKey;autoIncrement"`
 	Interfaces string `json:"interfaces"`
 	Hostname   string `json:"hostname"`
+
+	SystemHostname     string   `json:"systemHostname" gorm:"-"`
+	AdvertisedHostname string   `json:"advertisedHostname,omitempty" gorm:"-"`
+	Running            bool     `json:"running" gorm:"-"`
+	Error              string   `json:"error,omitempty" gorm:"-"`
+	MissingInterfaces  []string `json:"missingInterfaces,omitempty" gorm:"-"`
 }
 
 type MdnsRecord struct {

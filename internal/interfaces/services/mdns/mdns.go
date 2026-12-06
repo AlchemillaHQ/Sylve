@@ -14,9 +14,11 @@ import (
 
 type MdnsRecordWithManaged struct {
 	mdnsModels.MdnsRecord
-	Managed bool   `json:"managed"`
-	Source  string `json:"source"`
-	Active  bool   `json:"active"`
+	Managed           bool     `json:"managed"`
+	Source            string   `json:"source"`
+	Active            bool     `json:"active"`
+	AdvertisedName    string   `json:"advertisedName,omitempty"`
+	MissingInterfaces []string `json:"missingInterfaces,omitempty"`
 }
 
 type MdnsServiceInterface interface {

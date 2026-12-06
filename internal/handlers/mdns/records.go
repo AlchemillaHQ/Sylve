@@ -43,6 +43,13 @@ func mdnsRecordServiceErrorStatus(err error) int {
 	}
 }
 
+func mdnsErrorMessage(err error, fallback string) string {
+	if code := mdnsService.ErrorCode(err); code != "" {
+		return code
+	}
+	return fallback
+}
+
 func mdnsRecordID(c *gin.Context) (uint, bool) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, strconv.IntSize)
 	if err != nil || id == 0 {
@@ -59,7 +66,7 @@ func mdnsRecordID(c *gin.Context) (uint, bool) {
 }
 
 // @Summary List mDNS records
-// @Description List all mDNS records (managed and user-created)
+// @Description List all mDNS records (managed and user-created). active is true only while the record is being advertised; advertisedName is set when a name conflict on the network made the responder rename it, and missingInterfaces lists configured interfaces that no longer exist.
 // @Tags mDNS
 // @Accept json
 // @Produce json
@@ -90,7 +97,7 @@ func GetRecords(mdnsService mdnsInterfaces.MdnsServiceInterface) gin.HandlerFunc
 }
 
 // @Summary Create an mDNS record
-// @Description Create a user-defined mDNS record
+// @Description Create a user-defined mDNS record. Rejected input returns a field-specific message code such as mdns_record_name_required, mdns_record_type_invalid, mdns_record_txt_key_duplicate, mdns_interface_not_found or mdns_record_conflict.
 // @Tags mDNS
 // @Accept json
 // @Produce json
@@ -118,7 +125,7 @@ func CreateRecord(mdnsService mdnsInterfaces.MdnsServiceInterface) gin.HandlerFu
 		if err != nil {
 			c.JSON(mdnsRecordServiceErrorStatus(err), internal.APIResponse[any]{
 				Status:  "error",
-				Message: "failed_to_create_mdns_record",
+				Message: mdnsErrorMessage(err, "failed_to_create_mdns_record"),
 				Error:   err.Error(),
 				Data:    nil,
 			})
@@ -135,7 +142,7 @@ func CreateRecord(mdnsService mdnsInterfaces.MdnsServiceInterface) gin.HandlerFu
 }
 
 // @Summary Update an mDNS record
-// @Description Update a user-defined mDNS record
+// @Description Update a user-defined mDNS record. Rejected input returns the same message codes as create, and mdns_record_not_found for a missing record.
 // @Tags mDNS
 // @Accept json
 // @Produce json
@@ -169,7 +176,7 @@ func UpdateRecord(mdnsService mdnsInterfaces.MdnsServiceInterface) gin.HandlerFu
 		if err := mdnsService.UpdateRecord(id, req.Name, req.Type, req.Port, req.Txt, req.Interfaces); err != nil {
 			c.JSON(mdnsRecordServiceErrorStatus(err), internal.APIResponse[any]{
 				Status:  "error",
-				Message: "failed_to_update_mdns_record",
+				Message: mdnsErrorMessage(err, "failed_to_update_mdns_record"),
 				Error:   err.Error(),
 				Data:    nil,
 			})
@@ -207,7 +214,7 @@ func DeleteRecord(mdnsService mdnsInterfaces.MdnsServiceInterface) gin.HandlerFu
 		if err := mdnsService.DeleteRecord(id); err != nil {
 			c.JSON(mdnsRecordServiceErrorStatus(err), internal.APIResponse[any]{
 				Status:  "error",
-				Message: "failed_to_delete_mdns_record",
+				Message: mdnsErrorMessage(err, "failed_to_delete_mdns_record"),
 				Error:   err.Error(),
 				Data:    nil,
 			})

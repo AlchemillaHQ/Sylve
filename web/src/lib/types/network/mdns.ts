@@ -3,7 +3,12 @@ import { z } from 'zod/v4';
 export const MdnsSettingsSchema = z.object({
 	id: z.number(),
 	interfaces: z.string().default(''),
-	hostname: z.string().default('')
+	hostname: z.string().default(''),
+	systemHostname: z.string().default(''),
+	advertisedHostname: z.string().default(''),
+	running: z.boolean().default(false),
+	error: z.string().default(''),
+	missingInterfaces: z.array(z.string()).default([])
 });
 
 export type MdnsSettings = z.infer<typeof MdnsSettingsSchema>;
@@ -28,7 +33,9 @@ export type MdnsRecord = z.infer<typeof MdnsRecordSchema>;
 export const MdnsRecordWithManagedSchema = MdnsRecordSchema.extend({
 	managed: z.boolean(),
 	source: z.string(),
-	active: z.boolean().default(false)
+	active: z.boolean().default(false),
+	advertisedName: z.string().default(''),
+	missingInterfaces: z.array(z.string()).default([])
 });
 
 export type MdnsRecordWithManaged = z.infer<typeof MdnsRecordWithManagedSchema>;

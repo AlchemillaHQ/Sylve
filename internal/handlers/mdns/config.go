@@ -27,7 +27,7 @@ type MdnsSettingsRequest struct {
 }
 
 // @Summary Get mDNS settings
-// @Description Retrieve the mDNS service discovery settings
+// @Description Retrieve the mDNS service discovery settings, with the system hostname, the hostname actually advertised, whether the responder is running, its last error and any configured interfaces that no longer exist
 // @Tags mDNS
 // @Accept json
 // @Produce json
@@ -58,7 +58,7 @@ func GetSettings(mdnsService mdnsInterfaces.MdnsServiceInterface) gin.HandlerFun
 }
 
 // @Summary Update mDNS settings
-// @Description Update the mDNS service discovery settings
+// @Description Update the mDNS service discovery settings. Rejected input returns mdns_hostname_invalid, mdns_interface_not_found or mdns_interface_layer2_only.
 // @Tags mDNS
 // @Accept json
 // @Produce json
@@ -88,7 +88,7 @@ func SetSettings(mdnsService mdnsInterfaces.MdnsServiceInterface) gin.HandlerFun
 			}
 			c.JSON(status, internal.APIResponse[any]{
 				Status:  "error",
-				Message: "failed_to_set_mdns_settings",
+				Message: mdnsErrorMessage(err, "failed_to_set_mdns_settings"),
 				Error:   err.Error(),
 				Data:    nil,
 			})

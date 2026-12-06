@@ -10,6 +10,7 @@ package dnssd
 
 import (
 	"net"
+	"sync/atomic"
 	"time"
 
 	"github.com/miekg/dns"
@@ -21,21 +22,38 @@ type ServiceHandle interface {
 }
 
 type serviceHandle struct {
-	service *Service
+	current atomic.Pointer[Service]
+	removed bool
+}
+
+func newServiceHandle(srv Service) *serviceHandle {
+	h := &serviceHandle{}
+	h.set(srv)
+	return h
+}
+
+func (h *serviceHandle) service() *Service {
+	return h.current.Load()
+}
+
+func (h *serviceHandle) set(srv Service) {
+	h.current.Store(&srv)
 }
 
 func (h *serviceHandle) UpdateText(text map[string]string, r Responder) {
-	h.service.Text = text
+	updated := h.Service()
+	updated.Text = text
+	h.set(updated)
 
 	msg := new(dns.Msg)
-	msg.Answer = []dns.RR{TXT(*h.service)}
+	msg.Answer = []dns.RR{TXT(updated)}
 	msg.Response = true
 	msg.Authoritative = true
 
 	setAnswerCacheFlushBit(msg)
 
 	rr := r.(*responder)
-	for _, iface := range h.service.Interfaces() {
+	for _, iface := range updated.Interfaces() {
 		resp := &Response{msg: msg, iface: iface}
 		go func() {
 			rr.conn.SendResponse(resp)
@@ -46,13 +64,13 @@ func (h *serviceHandle) UpdateText(text map[string]string, r Responder) {
 }
 
 func (h *serviceHandle) Service() Service {
-	return *h.service
+	return *h.service()
 }
 
 func (h *serviceHandle) IPv4s() []net.IP {
 	var result []net.IP
 
-	for _, ip := range h.service.IPs {
+	for _, ip := range h.service().IPs {
 		if ip.To4() != nil {
 			result = append(result, ip)
 		}
@@ -64,7 +82,7 @@ func (h *serviceHandle) IPv4s() []net.IP {
 func (h *serviceHandle) IPv6s() []net.IP {
 	var result []net.IP
 
-	for _, ip := range h.service.IPs {
+	for _, ip := range h.service().IPs {
 		if ip.To16() != nil {
 			result = append(result, ip)
 		}

@@ -13,6 +13,7 @@ import (
 	"net"
 	"reflect"
 	"sort"
+	"strings"
 
 	"github.com/miekg/dns"
 )
@@ -68,7 +69,7 @@ func TXT(srv Service) *dns.TXT {
 
 	txts := []string{}
 	for _, k := range keys {
-		txts = append(txts, fmt.Sprintf("%s=%s", k, srv.Text[k]))
+		txts = append(txts, strings.ReplaceAll(fmt.Sprintf("%s=%s", k, srv.Text[k]), "\\", "\\\\"))
 	}
 
 	// An empty TXT record containing zero strings is not allowed. (RFC6763 6.1)
@@ -245,19 +246,19 @@ func remove(this []dns.RR, that []dns.RR) []dns.RR {
 			switch a := thisRr.(type) {
 			case *dns.PTR:
 				if ptr, ok := thatRr.(*dns.PTR); ok {
-					if a.Ptr == ptr.Ptr && a.Hdr.Name == ptr.Hdr.Name && a.Hdr.Ttl > ptr.Hdr.Ttl/2 {
+					if strings.EqualFold(a.Ptr, ptr.Ptr) && strings.EqualFold(a.Hdr.Name, ptr.Hdr.Name) && a.Hdr.Ttl > ptr.Hdr.Ttl/2 {
 						isUnknown = false
 					}
 				}
 			case *dns.SRV:
 				if srv, ok := thatRr.(*dns.SRV); ok {
-					if a.Target == srv.Target && a.Port == srv.Port && a.Hdr.Name == srv.Hdr.Name && a.Hdr.Ttl > srv.Hdr.Ttl/2 {
+					if strings.EqualFold(a.Target, srv.Target) && a.Port == srv.Port && strings.EqualFold(a.Hdr.Name, srv.Hdr.Name) && a.Hdr.Ttl > srv.Hdr.Ttl/2 {
 						isUnknown = false
 					}
 				}
 			case *dns.TXT:
 				if txt, ok := thatRr.(*dns.TXT); ok {
-					if reflect.DeepEqual(a.Txt, txt.Txt) && a.Hdr.Ttl > txt.Hdr.Ttl/2 {
+					if strings.EqualFold(a.Hdr.Name, txt.Hdr.Name) && reflect.DeepEqual(a.Txt, txt.Txt) && a.Hdr.Ttl > txt.Hdr.Ttl/2 {
 						isUnknown = false
 					}
 				}

@@ -12,13 +12,16 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net"
 	"os"
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/alchemillahq/sylve/internal/db/models"
@@ -39,22 +42,65 @@ var (
 	ErrInvalidSettings  = errors.New("invalid mDNS settings")
 	ErrRecordNotFound   = errors.New("mDNS record not found")
 	ErrRecordConflict   = errors.New("mDNS record conflicts with an existing record")
-	recordTypePattern   = regexp.MustCompile(`^_[a-z0-9-]+\._(tcp|udp)$`)
+	serviceTypePattern  = regexp.MustCompile(`^_([a-z0-9](?:[a-z0-9-]{0,13}[a-z0-9])?)\._(tcp|udp)$`)
+	hostnamePattern     = regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$`)
 	mdnsInterfaceByName = net.InterfaceByName
+	mdnsSystemHostname  = os.Hostname
 )
 
+const maxTXTBytes = 1300
+
+type Error struct {
+	kind   error
+	code   string
+	detail string
+}
+
+func (e *Error) Error() string {
+	return e.kind.Error() + ": " + e.detail
+}
+
+func (e *Error) Unwrap() error {
+	return e.kind
+}
+
+func ErrorCode(err error) string {
+	var mdnsErr *Error
+	if errors.As(err, &mdnsErr) {
+		return mdnsErr.code
+	}
+	return ""
+}
+
+func mdnsError(kind error, code string, format string, args ...any) error {
+	return &Error{kind: kind, code: code, detail: fmt.Sprintf(format, args...)}
+}
+
 type Service struct {
-	DB               *gorm.DB
-	mu               sync.Mutex
-	responder        dnssd.Responder
-	responderFactory func() (dnssd.Responder, error)
-	handles          []dnssd.ServiceHandle
-	cancelFunc       context.CancelFunc
-	wg               sync.WaitGroup
-	activeState      *mdnsActivationState
-	responderExited  atomic.Bool
+	DB                *gorm.DB
+	mu                sync.Mutex
+	responder         dnssd.Responder
+	responderFactory  func() (dnssd.Responder, error)
+	published         map[string]publishedService
+	publishedSettings mdnsModels.MdnsSettings
+	cancelFunc        context.CancelFunc
+	wg                sync.WaitGroup
+	activeState       *mdnsActivationState
+	responderExited   atomic.Bool
+	lastError         atomic.Pointer[string]
 
 	interfaceReferenceCoordinator *interfaceref.Coordinator
+}
+
+type publishedService struct {
+	key    string
+	handle dnssd.ServiceHandle
+}
+
+type preparedService struct {
+	identity string
+	key      string
+	service  dnssd.Service
 }
 
 type mdnsActivationState struct {
@@ -81,6 +127,21 @@ func (s *Service) lockInterfaceReferencesRead() func() {
 	return s.interfaceReferenceCoordinator.ReadLock()
 }
 
+func (s *Service) setLastError(err error) {
+	text := ""
+	if err != nil {
+		text = err.Error()
+	}
+	s.lastError.Store(&text)
+}
+
+func (s *Service) lastErrorText() string {
+	if text := s.lastError.Load(); text != nil {
+		return *text
+	}
+	return ""
+}
+
 func mdnsEnabled(db *gorm.DB) (bool, error) {
 	var basic models.BasicSettings
 	if err := db.First(&basic).Error; err != nil {
@@ -94,10 +155,48 @@ func mdnsEnabled(db *gorm.DB) (bool, error) {
 	return false, nil
 }
 
+func systemHostname() string {
+	host, err := mdnsSystemHostname()
+	if err != nil {
+		return ""
+	}
+	label, _, _ := strings.Cut(strings.TrimSpace(host), ".")
+	return label
+}
+
+func advertisedHostname(settings mdnsModels.MdnsSettings) string {
+	if settings.Hostname != "" {
+		return settings.Hostname
+	}
+	return systemHostname()
+}
+
+func splitInterfaces(interfaces string) []string {
+	var names []string
+	for _, name := range strings.Split(interfaces, ",") {
+		if name = strings.TrimSpace(name); name != "" && !slices.Contains(names, name) {
+			names = append(names, name)
+		}
+	}
+	return names
+}
+
+func missingInterfaces(interfaces string) []string {
+	var missing []string
+	for _, name := range splitInterfaces(interfaces) {
+		if _, err := mdnsInterfaceByName(name); err != nil {
+			missing = append(missing, name)
+		}
+	}
+	return missing
+}
+
 func (s *Service) Rebuild() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.rebuildLocked()
+	err := s.rebuildLocked()
+	s.setLastError(err)
+	return err
 }
 
 func (s *Service) rebuildLocked() error {
@@ -131,12 +230,18 @@ func (s *Service) loadActivationState(db *gorm.DB) (mdnsActivationState, error) 
 	if err != nil {
 		return mdnsActivationState{}, err
 	}
-	state := mdnsActivationState{enabled: enabled}
 	if !enabled {
-		return state, nil
+		return mdnsActivationState{}, nil
 	}
+	settings, err := getSettings(db)
+	if err != nil {
+		return mdnsActivationState{}, fmt.Errorf("failed to load mdns settings: %w", err)
+	}
+	return s.activationStateFor(db, settings)
+}
 
-	managed, err := s.gatherManagedRecords(db)
+func (s *Service) activationStateFor(db *gorm.DB, settings mdnsModels.MdnsSettings) (mdnsActivationState, error) {
+	managed, err := s.gatherManagedRecords(db, advertisedHostname(settings))
 	if err != nil {
 		return mdnsActivationState{}, fmt.Errorf("failed to gather managed records: %w", err)
 	}
@@ -144,24 +249,27 @@ func (s *Service) loadActivationState(db *gorm.DB) (mdnsActivationState, error) 
 	if err != nil {
 		return mdnsActivationState{}, fmt.Errorf("failed to load user records: %w", err)
 	}
-	settings, err := getSettings(db)
-	if err != nil {
-		return mdnsActivationState{}, fmt.Errorf("failed to load mdns settings: %w", err)
-	}
+	return mdnsActivationState{enabled: true, records: append(managed, user...), settings: settings}, nil
+}
 
-	state.records = append(managed, user...)
-	state.settings = settings
-	return state, nil
+func (s *Service) savedHostname(db *gorm.DB) string {
+	settings, _ := getSettings(db)
+	return advertisedHostname(settings)
 }
 
 func (s *Service) activateStateLocked(state mdnsActivationState) (bool, error) {
 	if !state.enabled || len(state.records) == 0 {
 		return s.unpublishLocked()
 	}
+	if s.responder != nil && !s.responderExited.Load() &&
+		s.publishedSettings.Interfaces == state.settings.Interfaces &&
+		s.publishedSettings.Hostname == state.settings.Hostname {
+		return s.updatePublishedLocked(state.records, state.settings)
+	}
 	return s.publishLocked(state.records, state.settings)
 }
 
-func (s *Service) gatherManagedRecords(db *gorm.DB) ([]mdnsInterfaces.MdnsRecordWithManaged, error) {
+func (s *Service) gatherManagedRecords(db *gorm.DB, host string) ([]mdnsInterfaces.MdnsRecordWithManaged, error) {
 	var records []mdnsInterfaces.MdnsRecordWithManaged
 	var basicSettings models.BasicSettings
 	if err := db.First(&basicSettings).Error; err != nil {
@@ -178,8 +286,6 @@ func (s *Service) gatherManagedRecords(db *gorm.DB) ([]mdnsInterfaces.MdnsRecord
 	if !sambaEnabled {
 		return records, nil
 	}
-
-	host, _ := os.Hostname()
 
 	var sambaSettings sambaModels.SambaSettings
 	if err := db.First(&sambaSettings).Error; err != nil {
@@ -270,44 +376,35 @@ type responderWithReadiness interface {
 	RespondReady(context.Context, chan<- error) error
 }
 
+func serviceKey(service dnssd.Service) string {
+	var key strings.Builder
+	fmt.Fprintf(&key, "%q %q %q %d %q", service.Name, service.Type, service.Host, service.Port, service.Ifaces)
+	for _, name := range slices.Sorted(maps.Keys(service.Text)) {
+		fmt.Fprintf(&key, " %q=%q", name, service.Text[name])
+	}
+	return key.String()
+}
+
 func buildMdnsServices(
 	records []mdnsInterfaces.MdnsRecordWithManaged,
 	settings mdnsModels.MdnsSettings,
-) ([]dnssd.Service, error) {
-	host, _ := os.Hostname()
-	if settings.Hostname != "" {
-		host = settings.Hostname
-	}
-
-	var ifaces []string
-	if settings.Interfaces != "" {
-		for _, iface := range strings.Split(settings.Interfaces, ",") {
-			iface = strings.TrimSpace(iface)
-			if iface != "" {
-				ifaces = append(ifaces, iface)
-			}
-		}
-	}
+) ([]preparedService, error) {
+	host := advertisedHostname(settings)
+	ifaces := splitInterfaces(settings.Interfaces)
 
 	seen := map[string]bool{}
-	var services []dnssd.Service
+	var prepared []preparedService
 	for _, r := range records {
-		key := recordIdentity(r.Name, r.Type)
-		if seen[key] {
+		identity := recordIdentity(r.Name, r.Type)
+		if seen[identity] {
 			logger.L.Warn().Str("name", r.Name).Str("type", r.Type).Msg("duplicate mdns record, skipping")
 			continue
 		}
-		seen[key] = true
+		seen[identity] = true
 
 		recordIfaces := ifaces
 		if r.Interfaces != "" {
-			recordIfaces = nil
-			for _, ri := range strings.Split(r.Interfaces, ",") {
-				ri = strings.TrimSpace(ri)
-				if ri != "" {
-					recordIfaces = append(recordIfaces, ri)
-				}
-			}
+			recordIfaces = splitInterfaces(r.Interfaces)
 		}
 
 		port := r.Port
@@ -327,12 +424,12 @@ func buildMdnsServices(
 		if err != nil {
 			return nil, fmt.Errorf("failed to prepare mdns service %q of type %q: %w", r.Name, r.Type, err)
 		}
-		services = append(services, service)
+		prepared = append(prepared, preparedService{identity: identity, key: serviceKey(service), service: service})
 	}
-	if len(services) == 0 {
+	if len(prepared) == 0 {
 		return nil, fmt.Errorf("no valid mdns records to publish")
 	}
-	return services, nil
+	return prepared, nil
 }
 
 func (s *Service) publishedLocked(state mdnsActivationState) bool {
@@ -343,14 +440,50 @@ func (s *Service) publishedLocked(state mdnsActivationState) bool {
 }
 
 func (s *Service) hasResponderLocked() bool {
-	return s.responder != nil || s.cancelFunc != nil || len(s.handles) > 0
+	return s.responder != nil || s.cancelFunc != nil || len(s.published) > 0
+}
+
+func (s *Service) updatePublishedLocked(
+	records []mdnsInterfaces.MdnsRecordWithManaged,
+	settings mdnsModels.MdnsSettings,
+) (bool, error) {
+	prepared, err := buildMdnsServices(records, settings)
+	if err != nil {
+		return false, err
+	}
+	desired := make(map[string]preparedService, len(prepared))
+	for _, next := range prepared {
+		desired[next.identity] = next
+	}
+
+	changed := false
+	for identity, current := range s.published {
+		if next, ok := desired[identity]; ok && next.key == current.key {
+			continue
+		}
+		s.responder.Remove(current.handle)
+		delete(s.published, identity)
+		changed = true
+	}
+	for _, next := range prepared {
+		if _, ok := s.published[next.identity]; ok {
+			continue
+		}
+		handle, err := s.responder.Add(next.service)
+		if err != nil {
+			return true, fmt.Errorf("failed to add mdns service %q of type %q: %w", next.service.Name, next.service.Type, err)
+		}
+		s.published[next.identity] = publishedService{key: next.key, handle: handle}
+		changed = true
+	}
+	return changed, nil
 }
 
 func (s *Service) publishLocked(
 	records []mdnsInterfaces.MdnsRecordWithManaged,
 	settings mdnsModels.MdnsSettings,
 ) (bool, error) {
-	services, err := buildMdnsServices(records, settings)
+	prepared, err := buildMdnsServices(records, settings)
 	if err != nil {
 		return false, err
 	}
@@ -367,14 +500,14 @@ func (s *Service) publishLocked(
 		return hadResponder, fmt.Errorf("failed to create responder: %w", err)
 	}
 
-	handles := make([]dnssd.ServiceHandle, 0, len(services))
-	for _, service := range services {
-		handle, err := rp.Add(service)
+	published := make(map[string]publishedService, len(prepared))
+	for _, next := range prepared {
+		handle, err := rp.Add(next.service)
 		if err != nil {
 			rp.Close()
-			return hadResponder, fmt.Errorf("failed to add mdns service %q of type %q: %w", service.Name, service.Type, err)
+			return hadResponder, fmt.Errorf("failed to add mdns service %q of type %q: %w", next.service.Name, next.service.Type, err)
 		}
-		handles = append(handles, handle)
+		published[next.identity] = publishedService{key: next.key, handle: handle}
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -393,6 +526,7 @@ func (s *Service) publishLocked(
 			respondErr = rp.Respond(ctx)
 		}
 		if respondErr != nil && ctx.Err() == nil {
+			s.setLastError(fmt.Errorf("the mdns responder stopped: %w", respondErr))
 			logger.L.Warn().Err(respondErr).Msg("mdns responder exited with error")
 		}
 	}()
@@ -405,7 +539,8 @@ func (s *Service) publishLocked(
 	}
 
 	s.responder = rp
-	s.handles = handles
+	s.published = published
+	s.publishedSettings = settings
 	s.cancelFunc = cancel
 	return true, nil
 }
@@ -427,11 +562,26 @@ func (s *Service) stopResponderLocked() {
 		s.responder.Close()
 		s.responder = nil
 	}
-	s.handles = nil
+	s.published = nil
+	s.publishedSettings = mdnsModels.MdnsSettings{}
 }
 
 func (s *Service) GetSettings() (mdnsModels.MdnsSettings, error) {
-	return getSettings(s.DB)
+	settings, err := getSettings(s.DB)
+	if err != nil {
+		return settings, err
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	settings.SystemHostname = systemHostname()
+	settings.Running = s.responder != nil && !s.responderExited.Load()
+	if identities := slices.Sorted(maps.Keys(s.published)); settings.Running && len(identities) > 0 {
+		settings.AdvertisedHostname = s.published[identities[0]].handle.Service().Host
+	}
+	settings.Error = s.lastErrorText()
+	settings.MissingInterfaces = missingInterfaces(settings.Interfaces)
+	return settings, nil
 }
 
 func getSettings(db *gorm.DB) (mdnsModels.MdnsSettings, error) {
@@ -453,10 +603,9 @@ func (s *Service) restoreMutationStateLocked(
 
 	if _, err := s.activateStateLocked(previous); err != nil {
 		s.activeState = nil
-		return errors.Join(
-			primaryErr,
-			fmt.Errorf("failed to restore previous mdns responder: %w", err),
-		)
+		restoreErr := fmt.Errorf("failed to restore previous mdns responder: %w", err)
+		s.setLastError(restoreErr)
+		return errors.Join(primaryErr, restoreErr)
 	}
 
 	restored := cloneActivationState(previous)
@@ -485,6 +634,7 @@ func (s *Service) applyMutationLocked(
 
 	active := cloneActivationState(*desired)
 	s.activeState = &active
+	s.setLastError(nil)
 	return nil
 }
 
@@ -492,6 +642,8 @@ func (s *Service) SetSettings(interfaces, hostname string) error {
 	unlockInterfaceReferences := s.lockInterfaceReferencesRead()
 	defer unlockInterfaceReferences()
 
+	interfaces = strings.Join(splitInterfaces(interfaces), ",")
+	hostname = strings.TrimSpace(hostname)
 	if err := validateSettingsInput(interfaces, hostname); err != nil {
 		return err
 	}
@@ -513,9 +665,11 @@ func (s *Service) SetSettings(interfaces, hostname string) error {
 
 	settings.Interfaces = interfaces
 	settings.Hostname = hostname
-	desired := cloneActivationState(previous)
-	if desired.enabled {
-		desired.settings = settings
+	desired := previous
+	if previous.enabled {
+		if desired, err = s.activationStateFor(s.DB, settings); err != nil {
+			return err
+		}
 	}
 
 	return s.applyMutationLocked(previous, &desired, func(tx *gorm.DB) error {
@@ -530,7 +684,7 @@ func (s *Service) GetRecords() ([]mdnsInterfaces.MdnsRecordWithManaged, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	managed, err := s.gatherManagedRecords(s.DB)
+	managed, err := s.gatherManagedRecords(s.DB, s.savedHostname(s.DB))
 	if err != nil {
 		return nil, err
 	}
@@ -539,21 +693,20 @@ func (s *Service) GetRecords() ([]mdnsInterfaces.MdnsRecordWithManaged, error) {
 		return nil, err
 	}
 	records := append(managed, user...)
-	active := make(map[string]struct{})
-	if s.activeState != nil && s.activeState.enabled {
-		for _, record := range s.activeState.records {
-			active[recordIdentity(record.Name, record.Type)] = struct{}{}
-		}
-	}
+	running := s.responder != nil && !s.responderExited.Load()
 	reported := make(map[string]struct{})
 	for i := range records {
 		identity := recordIdentity(records[i].Name, records[i].Type)
-		_, isActive := active[identity]
+		published, isPublished := s.published[identity]
 		_, alreadyReported := reported[identity]
-		records[i].Active = isActive && !alreadyReported
+		records[i].Active = running && isPublished && !alreadyReported
 		if records[i].Active {
 			reported[identity] = struct{}{}
+			if name := published.handle.Service().Name; name != records[i].Name {
+				records[i].AdvertisedName = name
+			}
 		}
+		records[i].MissingInterfaces = missingInterfaces(records[i].Interfaces)
 	}
 	return records, nil
 }
@@ -574,32 +727,33 @@ func (s *Service) ensureRecordIdentityAvailable(db *gorm.DB, excludeID uint, nam
 		return fmt.Errorf("failed to check mdns record identity: %w", err)
 	}
 	if count > 0 {
-		return fmt.Errorf("%w: name %q and type %q already exist", ErrRecordConflict, name, recordType)
+		return mdnsError(ErrRecordConflict, "mdns_record_conflict", "name %q and type %q already exist", name, recordType)
 	}
 
-	managed, err := s.gatherManagedRecords(db)
+	managed, err := s.gatherManagedRecords(db, s.savedHostname(db))
 	if err != nil {
 		return fmt.Errorf("failed to check managed mdns record identities: %w", err)
 	}
 	for _, record := range managed {
 		if recordIdentity(record.Name, record.Type) == recordIdentity(name, recordType) {
-			return fmt.Errorf(
-				"%w: name %q and type %q are managed by %s",
-				ErrRecordConflict,
-				name,
-				recordType,
-				record.Source,
-			)
+			return mdnsError(ErrRecordConflict, "mdns_record_managed_conflict", "name %q and type %q are managed by %s", name, recordType, record.Source)
 		}
 	}
 
 	return nil
 }
 
+func normalizeRecordInput(name, recordType, interfaces string) (string, string, string) {
+	return strings.TrimSpace(name),
+		strings.ToLower(strings.TrimSpace(recordType)),
+		strings.Join(splitInterfaces(interfaces), ",")
+}
+
 func (s *Service) CreateRecord(name, recordType string, port int, txt map[string]string, interfaces string) (mdnsModels.MdnsRecord, error) {
 	unlockInterfaceReferences := s.lockInterfaceReferencesRead()
 	defer unlockInterfaceReferences()
 
+	name, recordType, interfaces = normalizeRecordInput(name, recordType, interfaces)
 	if err := validateRecordInput(name, recordType, port, txt, interfaces); err != nil {
 		return mdnsModels.MdnsRecord{}, err
 	}
@@ -636,7 +790,7 @@ func (s *Service) CreateRecord(name, recordType string, port int, txt map[string
 	if err := s.applyMutationLocked(previous, &desired, func(tx *gorm.DB) error {
 		if err := tx.Create(&record).Error; err != nil {
 			if errors.Is(err, gorm.ErrDuplicatedKey) {
-				return fmt.Errorf("%w: name %q and type %q already exist", ErrRecordConflict, name, recordType)
+				return mdnsError(ErrRecordConflict, "mdns_record_conflict", "name %q and type %q already exist", name, recordType)
 			}
 			return fmt.Errorf("failed to create mdns record: %w", err)
 		}
@@ -654,6 +808,7 @@ func (s *Service) UpdateRecord(id uint, name, recordType string, port int, txt m
 	unlockInterfaceReferences := s.lockInterfaceReferencesRead()
 	defer unlockInterfaceReferences()
 
+	name, recordType, interfaces = normalizeRecordInput(name, recordType, interfaces)
 	if err := validateRecordInput(name, recordType, port, txt, interfaces); err != nil {
 		return err
 	}
@@ -667,7 +822,7 @@ func (s *Service) UpdateRecord(id uint, name, recordType string, port int, txt m
 	var record mdnsModels.MdnsRecord
 	if err := s.DB.First(&record, id).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return fmt.Errorf("%w: id %d", ErrRecordNotFound, id)
+			return mdnsError(ErrRecordNotFound, "mdns_record_not_found", "id %d", id)
 		}
 		return fmt.Errorf("failed to get mdns record %d: %w", id, err)
 	}
@@ -703,7 +858,7 @@ func (s *Service) UpdateRecord(id uint, name, recordType string, port int, txt m
 	return s.applyMutationLocked(previous, &desired, func(tx *gorm.DB) error {
 		if err := tx.Save(&record).Error; err != nil {
 			if errors.Is(err, gorm.ErrDuplicatedKey) {
-				return fmt.Errorf("%w: name %q and type %q already exist", ErrRecordConflict, name, recordType)
+				return mdnsError(ErrRecordConflict, "mdns_record_conflict", "name %q and type %q already exist", name, recordType)
 			}
 			return fmt.Errorf("failed to update mdns record: %w", err)
 		}
@@ -726,7 +881,7 @@ func (s *Service) DeleteRecord(id uint) error {
 	var record mdnsModels.MdnsRecord
 	if err := s.DB.First(&record, id).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return fmt.Errorf("%w: id %d", ErrRecordNotFound, id)
+			return mdnsError(ErrRecordNotFound, "mdns_record_not_found", "id %d", id)
 		}
 		return fmt.Errorf("failed to get mdns record %d: %w", id, err)
 	}
@@ -758,93 +913,84 @@ func (s *Service) DeleteRecord(id uint) error {
 			return fmt.Errorf("failed to delete mdns record: %w", result.Error)
 		}
 		if result.RowsAffected == 0 {
-			return fmt.Errorf("%w: id %d", ErrRecordNotFound, id)
+			return mdnsError(ErrRecordNotFound, "mdns_record_not_found", "id %d", id)
 		}
 		return nil
 	})
 }
 
+func validServiceType(recordType string) bool {
+	match := serviceTypePattern.FindStringSubmatch(recordType)
+	return match != nil && !strings.Contains(match[1], "--") && strings.ContainsFunc(match[1], unicode.IsLetter)
+}
+
 func validateRecordInput(name, recordType string, port int, txt map[string]string, interfaces string) error {
-	if strings.TrimSpace(name) == "" {
-		return fmt.Errorf("%w: name is required", ErrInvalidRecord)
+	if name == "" {
+		return mdnsError(ErrInvalidRecord, "mdns_record_name_required", "name is required")
 	}
-	if !utf8.ValidString(name) || len([]byte(name)) > 63 || strings.ContainsAny(name, "\x00\r\n") {
-		return fmt.Errorf("%w: name must be valid UTF-8, at most 63 bytes, and contain no control line breaks", ErrInvalidRecord)
+	if !utf8.ValidString(name) || strings.ContainsFunc(name, unicode.IsControl) {
+		return mdnsError(ErrInvalidRecord, "mdns_record_name_invalid", "name must be UTF-8 text without control characters")
 	}
-	if !recordTypePattern.MatchString(recordType) {
-		return fmt.Errorf("%w: invalid record type %q: must match _name._tcp or _name._udp", ErrInvalidRecord, recordType)
+	if len(name) > 63 {
+		return mdnsError(ErrInvalidRecord, "mdns_record_name_too_long", "name must be at most 63 bytes")
+	}
+	if !validServiceType(recordType) {
+		return mdnsError(ErrInvalidRecord, "mdns_record_type_invalid", "invalid record type %q: must look like _name._tcp or _name._udp", recordType)
 	}
 	if port < 1 || port > 65535 {
-		return fmt.Errorf("%w: port must be between 1 and 65535", ErrInvalidRecord)
+		return mdnsError(ErrInvalidRecord, "mdns_record_port_invalid", "port must be between 1 and 65535")
 	}
-	for key, value := range txt {
-		if key == "" || strings.ContainsAny(key, "=\x00\r\n") {
-			return fmt.Errorf("%w: TXT keys must be non-empty and cannot contain '=' or control line breaks", ErrInvalidRecord)
+
+	keys := make(map[string]bool, len(txt))
+	total := 0
+	for _, key := range slices.Sorted(maps.Keys(txt)) {
+		if key == "" || strings.ContainsFunc(key, func(r rune) bool { return r < 0x20 || r > 0x7e || r == '=' }) {
+			return mdnsError(ErrInvalidRecord, "mdns_record_txt_key_invalid", "TXT key %q must be printable ASCII without '='", key)
 		}
-		if len([]byte(key+"="+value)) > 255 {
-			return fmt.Errorf("%w: TXT entry %q exceeds 255 bytes", ErrInvalidRecord, key)
+		lower := strings.ToLower(key)
+		if keys[lower] {
+			return mdnsError(ErrInvalidRecord, "mdns_record_txt_key_duplicate", "TXT key %q appears more than once", key)
 		}
+		keys[lower] = true
+		entry := len(key) + 1 + len(txt[key])
+		if entry > 255 {
+			return mdnsError(ErrInvalidRecord, "mdns_record_txt_entry_too_long", "TXT entry %q exceeds 255 bytes", key)
+		}
+		total += 1 + entry
 	}
-	if err := validateInterfaces(interfaces); err != nil {
-		return fmt.Errorf("%w: %v", ErrInvalidRecord, err)
+	if total > maxTXTBytes {
+		return mdnsError(ErrInvalidRecord, "mdns_record_txt_too_long", "TXT entries exceed %d bytes in total", maxTXTBytes)
 	}
-	return nil
+
+	return validateInterfaces(interfaces, ErrInvalidRecord)
 }
 
 func validateSettingsInput(interfaces, hostname string) error {
-	if err := validateInterfaces(interfaces); err != nil {
-		return fmt.Errorf("%w: %v", ErrInvalidSettings, err)
+	if err := validateInterfaces(interfaces, ErrInvalidSettings); err != nil {
+		return err
 	}
-	if hostname == "" {
-		return nil
-	}
-	if len(hostname) > 253 || strings.ContainsAny(hostname, "\x00\r\n") {
-		return fmt.Errorf("%w: invalid target hostname", ErrInvalidSettings)
-	}
-	for _, label := range strings.Split(strings.TrimSuffix(hostname, "."), ".") {
-		if label == "" || len(label) > 63 || label[0] == '-' || label[len(label)-1] == '-' {
-			return fmt.Errorf("%w: invalid target hostname", ErrInvalidSettings)
-		}
-		for _, r := range label {
-			if (r < 'a' || r > 'z') && (r < 'A' || r > 'Z') && (r < '0' || r > '9') && r != '-' {
-				return fmt.Errorf("%w: invalid target hostname", ErrInvalidSettings)
-			}
-		}
+	if hostname != "" && !hostnamePattern.MatchString(hostname) {
+		return mdnsError(ErrInvalidSettings, "mdns_hostname_invalid", "hostname must be one label of letters, digits and hyphens")
 	}
 	return nil
 }
 
-func validateInterfaces(interfaces string) error {
-	seen := make(map[string]struct{})
-	for _, name := range strings.Split(interfaces, ",") {
-		name = strings.TrimSpace(name)
-		if name == "" {
-			continue
-		}
-		if _, exists := seen[name]; exists {
-			continue
-		}
-		seen[name] = struct{}{}
+func validateInterfaces(interfaces string, kind error) error {
+	for _, name := range splitInterfaces(interfaces) {
 		if _, err := mdnsInterfaceByName(name); err != nil {
-			return fmt.Errorf("network interface %q does not exist", name)
+			return mdnsError(kind, "mdns_interface_not_found", "network interface %q does not exist", name)
 		}
 	}
 	return nil
 }
 
 func (s *Service) rejectFilteredStandardBridgeInterfaces(interfaces string, invalidKind error) error {
-	names := make([]string, 0)
-	for _, name := range strings.Split(interfaces, ",") {
-		if name = strings.TrimSpace(name); name != "" {
-			names = append(names, name)
-		}
-	}
-
-	err := interfaceref.RejectFilteredStandardBridgeInterfaces(s.DB, names...)
+	err := interfaceref.RejectFilteredStandardBridgeInterfaces(s.DB, splitInterfaces(interfaces)...)
 	if errors.Is(err, interfaceref.ErrFilteredStandardSwitchL2Only) {
-		return fmt.Errorf(
-			"%w: a VLAN-filtered Standard Switch base is layer 2 only; select its Host VLAN interface",
+		return mdnsError(
 			invalidKind,
+			"mdns_interface_layer2_only",
+			"a VLAN-filtered Standard Switch base is layer 2 only; select its Host VLAN interface",
 		)
 	}
 	if err != nil {

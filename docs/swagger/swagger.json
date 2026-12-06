@@ -15864,7 +15864,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Retrieve the mDNS service discovery settings",
+                "description": "Retrieve the mDNS service discovery settings, with the system hostname, the hostname actually advertised, whether the responder is running, its last error and any configured interfaces that no longer exist",
                 "consumes": [
                     "application/json"
                 ],
@@ -15896,7 +15896,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Update the mDNS service discovery settings",
+                "description": "Update the mDNS service discovery settings. Rejected input returns mdns_hostname_invalid, mdns_interface_not_found or mdns_interface_layer2_only.",
                 "consumes": [
                     "application/json"
                 ],
@@ -15947,7 +15947,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "List all mDNS records (managed and user-created)",
+                "description": "List all mDNS records (managed and user-created). active is true only while the record is being advertised; advertisedName is set when a name conflict on the network made the responder rename it, and missingInterfaces lists configured interfaces that no longer exist.",
                 "consumes": [
                     "application/json"
                 ],
@@ -15979,7 +15979,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Create a user-defined mDNS record",
+                "description": "Create a user-defined mDNS record. Rejected input returns a field-specific message code such as mdns_record_name_required, mdns_record_type_invalid, mdns_record_txt_key_duplicate, mdns_interface_not_found or mdns_record_conflict.",
                 "consumes": [
                     "application/json"
                 ],
@@ -16036,7 +16036,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Update a user-defined mDNS record",
+                "description": "Update a user-defined mDNS record. Rejected input returns the same message codes as create, and mdns_record_not_found for a missing record.",
                 "consumes": [
                     "application/json"
                 ],
@@ -40045,6 +40045,12 @@
         "github_com_alchemillahq_sylve_internal_db_models_mdns.MdnsSettings": {
             "type": "object",
             "properties": {
+                "advertisedHostname": {
+                    "type": "string"
+                },
+                "error": {
+                    "type": "string"
+                },
                 "hostname": {
                     "type": "string"
                 },
@@ -40052,6 +40058,18 @@
                     "type": "integer"
                 },
                 "interfaces": {
+                    "type": "string"
+                },
+                "missingInterfaces": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "running": {
+                    "type": "boolean"
+                },
+                "systemHostname": {
                     "type": "string"
                 }
             }
@@ -45492,6 +45510,9 @@
                 "active": {
                     "type": "boolean"
                 },
+                "advertisedName": {
+                    "type": "string"
+                },
                 "createdAt": {
                     "type": "string"
                 },
@@ -45503,6 +45524,12 @@
                 },
                 "managed": {
                     "type": "boolean"
+                },
+                "missingInterfaces": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 },
                 "name": {
                     "type": "string"

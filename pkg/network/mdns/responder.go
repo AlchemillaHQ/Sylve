@@ -10,6 +10,7 @@ package dnssd
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math/rand"
 	"net"
@@ -30,8 +31,11 @@ type Responder interface {
 	Close()
 }
 
+const legacyUnicastTTL uint32 = 10
+
 type responder struct {
 	isRunning bool
+	ctx       context.Context
 
 	conn      MDNSConn
 	unmanaged []*serviceHandle
@@ -43,6 +47,7 @@ type responder struct {
 	upIfaces  []string
 	watcher   LinkWatcher
 	probe     func(context.Context, Service) (Service, error)
+	reprobe   func(context.Context, Service) (Service, error)
 }
 
 func NewResponder() (Responder, error) {
@@ -66,39 +71,57 @@ func newResponder(conn MDNSConn) *responder {
 		random:    rand.New(rand.NewSource(time.Now().UnixNano())),
 		upIfaces:  []string{},
 		probe:     ProbeService,
+		reprobe:   ReprobeService,
 	}
 }
 
 func (r *responder) Remove(h ServiceHandle) {
+	handle, ok := h.(*serviceHandle)
+	if !ok {
+		return
+	}
+
 	r.mutex.Lock()
 	defer r.mutex.Unlock()
-	for i, s := range r.managed {
-		if h == s {
-			handle := h.(*serviceHandle)
-			r.unannounce([]*Service{handle.service})
-			r.managed = append(r.managed[:i], r.managed[i+1:]...)
-			return
+	handle.removed = true
+	r.unmanaged = withoutHandle(r.unmanaged, handle)
+	if managed := withoutHandle(r.managed, handle); len(managed) != len(r.managed) {
+		r.managed = managed
+		r.unannounce([]*Service{handle.service()}, false)
+	}
+}
+
+func withoutHandle(handles []*serviceHandle, handle *serviceHandle) []*serviceHandle {
+	for i, h := range handles {
+		if h == handle {
+			return append(handles[:i:i], handles[i+1:]...)
 		}
 	}
+	return handles
 }
 
 func (r *responder) Add(srv Service) (ServiceHandle, error) {
 	r.mutex.Lock()
-	defer r.mutex.Unlock()
+	if !r.isRunning {
+		defer r.mutex.Unlock()
+		return r.addUnmanaged(srv), nil
+	}
+	ctx := r.ctx
+	r.mutex.Unlock()
 
-	if r.isRunning {
-		ctx, cancel := context.WithCancel(context.TODO())
-		defer cancel()
-
-		srv, err := r.register(ctx, srv)
-		if err != nil {
-			return nil, err
-		}
-
-		return r.addManaged(srv), nil
+	probed, err := r.probe(ctx, srv)
+	if err != nil {
+		return nil, err
 	}
 
-	return r.addUnmanaged(srv), nil
+	r.mutex.Lock()
+	defer r.mutex.Unlock()
+	if !r.isRunning {
+		return nil, errors.New("mdns responder stopped")
+	}
+	h := r.addManaged(probed)
+	r.announce([]*serviceHandle{h})
+	return h, nil
 }
 
 func (r *responder) Respond(ctx context.Context) error {
@@ -115,20 +138,9 @@ func (r *responder) respondReady(ctx context.Context, ready chan<- error) error 
 	defer r.Close()
 
 	r.mutex.Lock()
-	err := func() error {
-		r.isRunning = true
-		for _, h := range r.unmanaged {
-			srv, err := r.register(ctx, *h.service)
-			if err != nil {
-				return err
-			}
-
-			h.service = &srv
-			r.managed = append(r.managed, h)
-		}
-		r.unmanaged = []*serviceHandle{}
-		return nil
-	}()
+	r.isRunning = true
+	r.ctx = ctx
+	err := r.registerUnmanaged(ctx)
 	r.mutex.Unlock()
 
 	if err != nil {
@@ -159,14 +171,39 @@ func (r *responder) respondReady(ctx context.Context, ready chan<- error) error 
 	return err
 }
 
+func (r *responder) registerUnmanaged(ctx context.Context) error {
+	pending := r.unmanaged
+	probed := make([]Service, len(pending))
+	errs := make([]error, len(pending))
+	var wg sync.WaitGroup
+	for i, h := range pending {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			probed[i], errs[i] = r.probe(ctx, h.Service())
+		}()
+	}
+	wg.Wait()
+	if err := errors.Join(errs...); err != nil {
+		return err
+	}
+
+	for i, h := range pending {
+		h.set(probed[i])
+		r.managed = append(r.managed, h)
+	}
+	r.unmanaged = []*serviceHandle{}
+	r.announce(pending)
+	return nil
+}
+
 func (r *responder) Close() {
 	r.mutex.Lock()
-	defer r.mutex.Unlock()
-
 	if r.isRunning {
-		r.unannounce(services(r.managed))
 		r.isRunning = false
+		r.unannounce(services(r.managed), true)
 	}
+	r.mutex.Unlock()
 	r.conn.Close()
 }
 
@@ -178,21 +215,24 @@ func (r *responder) handleLinkUpdates(ctx context.Context) {
 
 	for range ch {
 		r.mutex.Lock()
-		r.announce(services(r.managed))
+		if joiner, ok := r.conn.(interface{ joinGroups() }); ok {
+			joiner.joinGroups()
+		}
+		r.announce(r.managed)
 		r.mutex.Unlock()
 	}
 }
 
-func (r *responder) announce(services []*Service) {
-	for _, service := range services {
+func (r *responder) announce(handles []*serviceHandle) {
+	for _, h := range handles {
+		service := h.service()
 		for _, iface := range service.Interfaces() {
-			service, iface := service, iface
-			go r.announceAtInterface(service, iface)
+			go r.announceAtInterface(h, service, iface)
 		}
 	}
 }
 
-func (r *responder) announceAtInterface(service *Service, iface *net.Interface) {
+func (r *responder) announceAtInterface(h *serviceHandle, service *Service, iface *net.Interface) {
 	ips := service.IPsAtInterface(iface)
 	if len(ips) == 0 {
 		return
@@ -215,36 +255,23 @@ func (r *responder) announceAtInterface(service *Service, iface *net.Interface) 
 
 	r.conn.SendResponse(resp)
 	time.Sleep(1 * time.Second)
-	r.conn.SendResponse(resp)
+
+	r.mutex.Lock()
+	current := r.isRunning && !h.removed && h.service() == service
+	r.mutex.Unlock()
+	if current {
+		r.conn.SendResponse(resp)
+	}
 }
 
-func (r *responder) register(ctx context.Context, srv Service) (Service, error) {
-	if !r.isRunning {
-		return srv, fmt.Errorf("cannot register service when responder is not responding")
-	}
-
-	probed, err := r.probe(ctx, srv)
-	if err != nil {
-		return srv, err
-	}
-
-	srvs := []*Service{&probed}
-	for _, h := range r.managed {
-		srvs = append(srvs, h.service)
-	}
-	go r.announce(srvs)
-
-	return probed, nil
-}
-
-func (r *responder) addManaged(srv Service) ServiceHandle {
-	h := &serviceHandle{&srv}
+func (r *responder) addManaged(srv Service) *serviceHandle {
+	h := newServiceHandle(srv)
 	r.managed = append(r.managed, h)
 	return h
 }
 
-func (r *responder) addUnmanaged(srv Service) ServiceHandle {
-	h := &serviceHandle{&srv}
+func (r *responder) addUnmanaged(srv Service) *serviceHandle {
+	h := newServiceHandle(srv)
 	r.unmanaged = append(r.unmanaged, h)
 	return h
 }
@@ -287,67 +314,105 @@ func (r *responder) handleRequest(req *Request) {
 		req.msg = mergeMsgs(msgs)
 	}
 
-	if len(req.msg.Question) > 0 {
-		r.handleQuery(req, services(r.managed))
-	} else {
-		conflicts := findConflicts(req, r.managed)
-		for _, h := range conflicts {
-			go r.reprobe(h)
+	if !req.msg.Response {
+		r.handleQuery(req)
+		return
+	}
 
-			for i, m := range r.managed {
-				if h == m {
-					r.managed = append(r.managed[:i], r.managed[i+1:]...)
-					break
-				}
-			}
+	for _, h := range append([]*serviceHandle(nil), r.managed...) {
+		if isConflictingResponse(req, h.service()) {
+			r.managed = withoutHandle(r.managed, h)
+			r.startReprobe(h)
 		}
 	}
 }
 
-func (r *responder) unannounce(services []*Service) {
+func (r *responder) startReprobe(h *serviceHandle) {
+	ctx := r.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	conflicted := h.Service()
+	go func() {
+		probed, err := r.reprobe(ctx, conflicted)
+		r.mutex.Lock()
+		defer r.mutex.Unlock()
+		if err != nil || !r.isRunning || h.removed {
+			return
+		}
+		h.set(probed)
+		r.managed = append(r.managed, h)
+		r.announce([]*serviceHandle{h})
+	}()
+}
+
+func (r *responder) unannounce(services []*Service, withHost bool) {
 	if len(services) == 0 {
 		return
 	}
 
-	rrsByIfaceName := map[string][]dns.RR{}
+	msgs := map[string]*Response{}
+	seen := map[string]bool{}
 	for _, srv := range services {
-		rr := PTR(*srv)
-		rr.Header().Ttl = 0
 		for _, iface := range srv.Interfaces() {
-			ips := srv.IPsAtInterface(iface)
-			if len(ips) == 0 {
+			if len(srv.IPsAtInterface(iface)) == 0 {
 				continue
 			}
-			if rrs, ok := rrsByIfaceName[iface.Name]; ok {
-				rrsByIfaceName[iface.Name] = append(rrs, rr)
-			} else {
-				rrsByIfaceName[iface.Name] = []dns.RR{rr}
+			records := []dns.RR{PTR(*srv), SRV(*srv), TXT(*srv)}
+			if withHost {
+				records = append(records, aOrAaaaFilter(srv, iface)...)
+			}
+
+			resp, ok := msgs[iface.Name]
+			if !ok {
+				msg := new(dns.Msg)
+				msg.Response = true
+				msg.Authoritative = true
+				resp = &Response{msg: msg, iface: iface}
+				msgs[iface.Name] = resp
+			}
+			for _, rr := range records {
+				rr.Header().Ttl = 0
+				key := iface.Name + "\x00" + rr.String()
+				if seen[key] {
+					continue
+				}
+				seen[key] = true
+				resp.msg.Answer = append(resp.msg.Answer, rr)
 			}
 		}
 	}
 
-	for name, rrs := range rrsByIfaceName {
-		iface, err := net.InterfaceByName(name)
-		if err != nil {
-			continue
-		}
-		msg := new(dns.Msg)
-		msg.Answer = rrs
-		msg.Response = true
-		msg.Authoritative = true
-		resp := &Response{msg: msg, iface: iface}
+	if len(msgs) == 0 {
+		return
+	}
+	for _, resp := range msgs {
 		r.conn.SendResponse(resp)
-		time.Sleep(250 * time.Millisecond)
+	}
+	time.Sleep(250 * time.Millisecond)
+	for _, resp := range msgs {
 		r.conn.SendResponse(resp)
 	}
 }
 
-func (r *responder) handleQuery(req *Request, services []*Service) {
+func (r *responder) handleQuery(req *Request) {
+	var visible []*Service
+	for _, h := range r.managed {
+		srv := h.service()
+		if req.iface != nil && !srv.IsVisibleAtInterface(req.iface.Name) {
+			continue
+		}
+		visible = append(visible, srv)
+	}
+
+	legacy := isLegacyUnicastSource(req.from)
 	for _, q := range req.msg.Question {
 		msgs := []*dns.Msg{}
-		for _, srv := range services {
-			if msg := r.handleQuestion(q, req, *srv); msg != nil {
+		shared := false
+		for _, srv := range visible {
+			if msg, isShared := r.handleQuestion(q, req, *srv); msg != nil {
 				msgs = append(msgs, msg)
+				shared = shared || isShared
 			}
 		}
 
@@ -356,48 +421,50 @@ func (r *responder) handleQuery(req *Request, services []*Service) {
 		msg.Response = true
 		msg.Authoritative = true
 
-		if isLegacyUnicastSource(req.from) {
-			msg.Question = []dns.Question{q}
-		} else {
-			msg.Question = nil
-		}
-
 		if len(msg.Answer) == 0 {
 			continue
 		}
 
-		if isUnicastQuestion(q) || isLegacyUnicastSource(req.from) {
-			resp := &Response{msg: msg, addr: req.from, iface: req.iface}
-			r.conn.SendResponse(resp)
+		if legacy {
+			msg.Question = []dns.Question{q}
+			for _, rr := range append(append([]dns.RR(nil), msg.Answer...), msg.Extra...) {
+				if rr.Header().Ttl > legacyUnicastTTL {
+					rr.Header().Ttl = legacyUnicastTTL
+				}
+			}
 		} else {
-			resp := &Response{msg: msg, iface: req.iface}
-			r.conn.SendResponse(resp)
+			msg.Question = nil
 		}
+
+		resp := &Response{msg: msg, iface: req.iface}
+		if isUnicastQuestion(q) || legacy {
+			resp.addr = req.from
+		}
+		if shared && resp.addr == nil {
+			delay := time.Duration(r.random.Intn(101)+20) * time.Millisecond
+			go func() {
+				time.Sleep(delay)
+				r.conn.SendResponse(resp)
+			}()
+			continue
+		}
+		r.conn.SendResponse(resp)
 	}
 }
 
-func (r *responder) reprobe(h *serviceHandle) {
-	ctx, cancel := context.WithCancel(context.TODO())
-	defer cancel()
-
-	probed, err := ReprobeService(ctx, *h.service)
-	if err != nil {
-		return
+func (r *responder) handleQuestion(q dns.Question, req *Request, srv Service) (*dns.Msg, bool) {
+	wants := func(rrtype uint16) bool {
+		return q.Qtype == dns.TypeANY || q.Qtype == rrtype
 	}
-	h.service = &probed
+	legacy := isLegacyUnicastSource(req.from)
 
-	r.mutex.Lock()
-	managed := append(r.managed, h)
-	r.managed = managed
-	r.mutex.Unlock()
-
-	go r.announce(services(managed))
-}
-
-func (r *responder) handleQuestion(q dns.Question, req *Request, srv Service) *dns.Msg {
 	resp := new(dns.Msg)
+	shared := false
 	switch strings.ToLower(q.Name) {
 	case strings.ToLower(srv.ServiceName()):
+		if !wants(dns.TypePTR) {
+			return nil, false
+		}
 		ptr := PTR(srv)
 		resp.Answer = []dns.RR{ptr}
 
@@ -410,95 +477,82 @@ func (r *responder) handleQuestion(q dns.Question, req *Request, srv Service) *d
 		}
 
 		resp.Extra = extra
-
-		delay := time.Duration(r.random.Intn(105)+20) * time.Millisecond
-		time.Sleep(delay)
+		shared = true
 
 	case strings.ToLower(srv.EscapedServiceInstanceName()):
-		resp.Answer = []dns.RR{SRV(srv), TXT(srv), PTR(srv)}
-
-		var extra []dns.RR
-
-		extra = append(extra, aOrAaaaFilter(&srv, req.iface)...)
-
-		if nsec := NSEC(SRV(srv), srv, req.iface); nsec != nil {
-			extra = append(extra, nsec)
+		if wants(dns.TypeSRV) {
+			resp.Answer = append(resp.Answer, SRV(srv))
+			resp.Extra = append(resp.Extra, aOrAaaaFilter(&srv, req.iface)...)
+			if nsec := NSEC(SRV(srv), srv, req.iface); nsec != nil {
+				resp.Extra = append(resp.Extra, nsec)
+			}
+		}
+		if wants(dns.TypeTXT) {
+			resp.Answer = append(resp.Answer, TXT(srv))
+		}
+		if len(resp.Answer) == 0 {
+			return nil, false
 		}
 
-		resp.Extra = extra
-
-		if !isLegacyUnicastSource(req.from) {
+		if !legacy {
 			setAnswerCacheFlushBit(resp)
 		}
 
 	case strings.ToLower(srv.Hostname()):
-		var answer []dns.RR
-
-		answer = append(answer, aOrAaaaFilter(&srv, req.iface)...)
-
-		resp.Answer = answer
-
-		if nsec := NSEC(SRV(srv), srv, req.iface); nsec != nil {
-			resp.Extra = []dns.RR{nsec}
+		for _, rr := range aOrAaaaFilter(&srv, req.iface) {
+			if wants(rr.Header().Rrtype) {
+				resp.Answer = append(resp.Answer, rr)
+			} else {
+				resp.Extra = append(resp.Extra, rr)
+			}
+		}
+		if len(resp.Answer) == 0 {
+			return nil, false
 		}
 
-		if !isLegacyUnicastSource(req.from) {
+		if nsec := NSEC(SRV(srv), srv, req.iface); nsec != nil {
+			resp.Extra = append(resp.Extra, nsec)
+		}
+
+		if !legacy {
 			setAnswerCacheFlushBit(resp)
 		}
 
 	case strings.ToLower(srv.ServicesMetaQueryName()):
+		if !wants(dns.TypePTR) {
+			return nil, false
+		}
 		resp.Answer = []dns.RR{DNSSDServicesPTR(srv)}
+		shared = true
 
 	default:
-		return nil
+		return nil, false
 	}
 
 	resp.Answer = remove(req.msg.Answer, resp.Answer)
 
 	resp.SetReply(req.msg)
-	if !isLegacyUnicastSource(req.from) {
+	if !legacy {
 		resp.Question = nil
 	}
 	resp.Response = true
 	resp.Authoritative = true
 
-	return resp
-}
-
-func findConflicts(req *Request, hs []*serviceHandle) []*serviceHandle {
-	var conflicts []*serviceHandle
-	for _, h := range hs {
-		if containsConflictingAnswers(req, h) {
-			conflicts = append(conflicts, h)
-		}
-	}
-
-	return conflicts
+	return resp, shared
 }
 
 func services(hs []*serviceHandle) []*Service {
 	var result []*Service
 	for _, h := range hs {
-		result = append(result, h.service)
+		result = append(result, h.service())
 	}
 
 	return result
 }
 
-func containsConflictingAnswers(req *Request, handle *serviceHandle) bool {
-	as := A(*handle.service, req.iface)
-	aaaas := AAAA(*handle.service, req.iface)
-	reqAs, reqAAAAs, _ := splitRecords(filterRecords(req, handle.service))
-
-	if len(reqAs) > 0 && areDenyingAs(reqAs, as) {
-		return true
-	}
-
-	if len(reqAAAAs) > 0 && areDenyingAAAAs(reqAAAAs, aaaas) {
-		return true
-	}
-
-	return false
+func isConflictingResponse(req *Request, service *Service) bool {
+	as, aaaas, srvs := splitRecords(filterRecords(req, service))
+	return len(as) > 0 || len(aaaas) > 0 || len(srvs) > 0
 }
 
 func aOrAaaaFilter(service *Service, iface *net.Interface) []dns.RR {

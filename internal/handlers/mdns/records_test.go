@@ -119,6 +119,22 @@ func TestCreateRecordMapsServiceErrors(t *testing.T) {
 	}
 }
 
+func TestRecordHandlersReportErrorCodes(t *testing.T) {
+	_, coded := (&mdnsService.Service{}).CreateRecord(" ", "_ipp._tcp", 631, nil, "")
+	router := newMdnsRecordsTestRouter(&mdnsHandlerTestService{createErr: coded, updateErr: coded})
+
+	for _, request := range []struct{ method, path string }{
+		{http.MethodPost, "/mdns/records"},
+		{http.MethodPut, "/mdns/records/7"},
+	} {
+		response := testutil.PerformJSONRequest(t, router, request.method, request.path, validMdnsRecordRequest)
+		body := testutil.DecodeJSONResponse[internal.APIResponse[any]](t, response)
+		if response.Code != http.StatusBadRequest || body.Message != "mdns_record_name_required" {
+			t.Fatalf("%s: status=%d message=%q", request.method, response.Code, body.Message)
+		}
+	}
+}
+
 func TestUpdateRecordMapsServiceErrors(t *testing.T) {
 	tests := []struct {
 		name       string
