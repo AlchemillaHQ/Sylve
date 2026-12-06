@@ -20,7 +20,7 @@ export const MdnsRecordSchema = z.object({
 	type: z.string(),
 	port: z.number(),
 	txt: z
-		.record(z.string(), z.string())
+		.record(z.string(), z.string().nullable())
 		.nullish()
 		.transform((value) => value ?? {}),
 	interfaces: z.string().default(''),
@@ -35,7 +35,8 @@ export const MdnsRecordWithManagedSchema = MdnsRecordSchema.extend({
 	source: z.string(),
 	active: z.boolean().default(false),
 	advertisedName: z.string().default(''),
-	missingInterfaces: z.array(z.string()).default([])
+	missingInterfaces: z.array(z.string()).default([]),
+	problem: z.string().default('')
 });
 
 export type MdnsRecordWithManaged = z.infer<typeof MdnsRecordWithManagedSchema>;

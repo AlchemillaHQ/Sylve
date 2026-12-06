@@ -78,7 +78,7 @@ under sponsorship from the FreeBSD Foundation.
 	let defaults = $derived(
 		splitInterfaces(settings?.interfaces ?? '')
 			.map((name) => labels.get(name) ?? name)
-			.join(', ') || 'Every Interface'
+			.join(', ') || 'Every Interface Except WireGuard'
 	);
 
 	async function load() {

@@ -208,11 +208,15 @@ func (r *responder) Close() {
 }
 
 func (r *responder) handleLinkUpdates(ctx context.Context) {
-	ch, err := r.watcher.Subscribe(ctx)
-	if err != nil || ch == nil {
-		return
+	if ch, err := r.watcher.Subscribe(ctx); err == nil && ch != nil {
+		r.reannounceOn(ch)
 	}
+	if ctx.Err() == nil {
+		r.reannounceOn(pollLinks(ctx))
+	}
+}
 
+func (r *responder) reannounceOn(ch <-chan LinkUpdate) {
 	for range ch {
 		r.mutex.Lock()
 		if joiner, ok := r.conn.(interface{ joinGroups() }); ok {

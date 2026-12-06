@@ -26,6 +26,7 @@ export const DHCPRangeSchema = z.object({
 	expiry: z.number(),
 	raOnly: z.boolean().default(false),
 	slaac: z.boolean().default(false),
+	noDefaultRouter: z.boolean().default(false),
 	createdAt: z.string(),
 	updatedAt: z.string()
 });
@@ -90,6 +91,7 @@ export type DHCPRangeRequest = {
 	expiry: number;
 	raOnly: boolean;
 	slaac: boolean;
+	noDefaultRouter?: boolean;
 	standardSwitch?: number;
 	manualSwitch?: number;
 };

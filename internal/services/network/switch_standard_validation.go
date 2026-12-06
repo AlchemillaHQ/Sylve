@@ -541,6 +541,9 @@ func (s *Service) validateStandardSwitchInput(
 		if slices.Contains(interfaceObj.Groups, standardSwitchHostVLANGroup) {
 			return input, invalidStandardSwitch("standard_switch_host_vlan_cannot_be_port", nil)
 		}
+		if slices.Contains(interfaceObj.Groups, "wg") {
+			return input, invalidStandardSwitch("standard_switch_port_is_wireguard", nil)
+		}
 
 		if input.vlan > 0 {
 			vlanName := fmt.Sprintf("%s.%d", port, input.vlan)

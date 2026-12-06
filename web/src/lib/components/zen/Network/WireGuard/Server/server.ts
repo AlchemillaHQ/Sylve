@@ -271,7 +271,10 @@ const MESSAGES: Record<string, string> = {
 };
 
 export function requestError(response: APIResponse, fallback: string): string {
-	return MESSAGES[errorCode(response)] ?? getAPIErrorText(response, fallback);
+	const code = errorCode(response);
+	if (MESSAGES[code]) return MESSAGES[code];
+	if (/^[a-z0-9_]+$/.test(code)) return fallback;
+	return getAPIErrorText(response, fallback);
 }
 
 export type EndpointChoice = { value: string; label: string; detail: string };

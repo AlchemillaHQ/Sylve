@@ -471,6 +471,10 @@ const FIELD_ERRORS: Record<string, { field: Field; message: string }> = {
 		field: 'ports',
 		message: 'A switch’s host VLAN can’t be a port'
 	},
+	standard_switch_port_is_wireguard: {
+		field: 'ports',
+		message: 'A WireGuard interface can’t be a port'
+	},
 	standard_switch_port_has_host_ip: {
 		field: 'ports',
 		message: 'A port has a Host IP; remove it on the Interfaces page first'

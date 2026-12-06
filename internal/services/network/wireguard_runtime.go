@@ -826,7 +826,7 @@ func (s *Service) syncWireGuardRuntime() error {
 			if err != nil {
 				errs = append(errs, fmt.Errorf("wireguard_server_runtime_sync_failed: %w", err))
 			} else if created {
-				if err := s.DB.Model(&server).Update("restarted_at", wireGuardCurrentTime()).Error; err != nil {
+				if err := s.markWireGuardServerRestarted(&server); err != nil {
 					errs = append(errs, err)
 				}
 			}

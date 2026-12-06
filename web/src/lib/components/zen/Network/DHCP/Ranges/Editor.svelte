@@ -11,6 +11,7 @@ under sponsorship from the FreeBSD Foundation.
 <script lang="ts">
 	import { createDHCPRange, updateDHCPRange } from '$lib/api/network/dhcp';
 	import { Button } from '$lib/components/ui/button/index.js';
+	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
@@ -90,6 +91,7 @@ under sponsorship from the FreeBSD Foundation.
 		!saved || JSON.stringify(rangeRequest(draft)) !== JSON.stringify(rangeRequest(initial))
 	);
 	let poolShown = $derived(draft.family === 'ipv4' || draft.mode !== 'slaac');
+	let router = $derived(draft.router ?? !selected?.slaac);
 	let suggestion = $derived(poolSuggestion(selected, draft.family));
 	let subnetText = $derived(switchSubnets(selected, draft.family).map(subnetLabel).join(', '));
 	let switchName = $derived(
@@ -415,11 +417,28 @@ under sponsorship from the FreeBSD Foundation.
 							{@render header(
 								'mode',
 								'Mode',
-								'DHCPv6 hands out pool addresses, but clients only ask when a router advertisement tells them to, and this node doesn’t send one in that mode. DHCPv6 + SLAAC advertises too, so clients get a pool address and one they make themselves. SLAAC Only advertises without a pool.'
+								'This node sends router advertisements on the switch. With DHCPv6 they tell clients to ask for a pool address. DHCPv6 + SLAAC also lets clients make one of their own. SLAAC Only advertises without a pool.'
 							)}
 							{@render cards('mode', draft.mode, MODES, locked, (value) => {
 								draft.mode = value as Mode;
 							})}
+							<div
+								class="flex min-h-9 items-center justify-between gap-3 rounded-md border px-3 py-2"
+							>
+								<div class="flex min-w-0 items-center gap-2.5">
+									<Checkbox
+										id="{id}-router"
+										checked={router}
+										disabled={locked}
+										onCheckedChange={(value) => (draft.router = value === true)}
+									/>
+									<Label for="{id}-router" class="leading-snug">Advertise as Default Router</Label>
+								</div>
+								{@render hint(
+									'Advertise as Default Router',
+									'The router advertisements also offer this node as the switch’s default IPv6 router. Turn it off when another router serves the switch or this node can’t route its IPv6 traffic; clients still learn to use DHCPv6 or SLAAC. It starts off on a switch that gets its own IPv6 address by SLAAC.'
+								)}
+							</div>
 						</section>
 					{/if}
 					{#if poolShown}

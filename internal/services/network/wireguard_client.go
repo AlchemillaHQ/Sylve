@@ -791,7 +791,8 @@ func (s *Service) applyWireGuardClientChange(client *networkModels.WireGuardClie
 
 func (s *Service) markWireGuardClientRestarted(client *networkModels.WireGuardClient) error {
 	restartedAt := wireGuardCurrentTime()
-	if err := s.DB.Model(&networkModels.WireGuardClient{}).Where("id = ?", client.ID).Update("restarted_at", restartedAt).Error; err != nil {
+	if err := s.DB.Model(&networkModels.WireGuardClient{}).Where("id = ?", client.ID).
+		Updates(map[string]any{"restarted_at": restartedAt, "kernel_last_rx": 0, "kernel_last_tx": 0}).Error; err != nil {
 		return err
 	}
 	client.RestartedAt = restartedAt
@@ -820,6 +821,7 @@ func (s *Service) applyWireGuardClientRuntime(client *networkModels.WireGuardCli
 	created = !wireGuardInterfaceExists(interfaceName)
 	if created {
 		s.forgetWireGuardClientRoutes(client.ID)
+		s.resetWireGuardClientKernelBaseline(client.ID)
 		if err = ensureWireGuardInterface(interfaceName); err != nil {
 			return false, err
 		}

@@ -39,6 +39,8 @@ type DHCPRange struct {
 	RAOnly bool `json:"raOnly" gorm:"default:false"`
 	SLAAC  bool `json:"slaac" gorm:"default:false"`
 
+	NoDefaultRouter bool `json:"noDefaultRouter" gorm:"default:false"`
+
 	CreatedAt time.Time `json:"createdAt" gorm:"autoCreateTime"`
 	UpdatedAt time.Time `json:"updatedAt" gorm:"autoUpdateTime"`
 }

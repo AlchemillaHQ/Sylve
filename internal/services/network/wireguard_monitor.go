@@ -301,6 +301,39 @@ func (s *Service) collectWireGuardServerMetrics() {
 	cache.dirty = true
 }
 
+func (s *Service) resetWireGuardClientKernelBaseline(id uint) {
+	s.wgMetricsMutex.Lock()
+	defer s.wgMetricsMutex.Unlock()
+	if cached, ok := s.wgClientMetricsCache[id]; ok {
+		cached.kernelLastRX, cached.kernelLastTX = 0, 0
+	}
+}
+
+func (s *Service) resetWireGuardServerKernelBaseline() {
+	s.wgMetricsMutex.Lock()
+	defer s.wgMetricsMutex.Unlock()
+	if s.wgServerCache != nil {
+		s.wgServerCache.lastKernelRX, s.wgServerCache.lastKernelTX = 0, 0
+		for _, peer := range s.wgServerCache.peers {
+			peer.lastKernelRX, peer.lastKernelTX = 0, 0
+		}
+	}
+}
+
+func (s *Service) markWireGuardServerRestarted(server *networkModels.WireGuardServer) error {
+	if err := s.DB.Model(&networkModels.WireGuardServerPeer{}).Where("wire_guard_server_id = ?", server.ID).
+		Updates(map[string]any{"last_kernel_rx": 0, "last_kernel_tx": 0}).Error; err != nil {
+		return err
+	}
+	restartedAt := wireGuardCurrentTime()
+	if err := s.DB.Model(&networkModels.WireGuardServer{}).Where("id = ?", server.ID).
+		Updates(map[string]any{"restarted_at": restartedAt, "last_kernel_rx": 0, "last_kernel_tx": 0}).Error; err != nil {
+		return err
+	}
+	server.RestartedAt = restartedAt
+	return nil
+}
+
 // collectWireGuardClientMetrics reads each outbound client's device state and
 // updates in-memory counters. No DB I/O for clients already in the cache.
 func (s *Service) collectWireGuardClientMetrics() {
@@ -544,7 +577,7 @@ func (s *Service) retryWireGuardServerRuntimeLocked() bool {
 		logger.L.Debug().Err(err).Msg("failed to retry wireguard server runtime")
 		return false
 	}
-	_ = s.DB.Model(&server).Update("restarted_at", wireGuardCurrentTime()).Error
+	_ = s.markWireGuardServerRestarted(&server)
 
 	return true
 }

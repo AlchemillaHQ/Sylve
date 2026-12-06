@@ -62,6 +62,7 @@ export type DHCPSwitch = {
 	name: string;
 	iface: string;
 	layer2: boolean;
+	slaac: boolean;
 	subnets: Subnet[];
 };
 
@@ -132,6 +133,7 @@ export function dhcpSwitches(switches: SwitchList | null, interfaces: Iface[]): 
 			name: sw.name,
 			iface,
 			layer2: iface === '',
+			slaac: sw.slaac,
 			subnets: iface ? subnets(iface) : []
 		});
 	}
@@ -144,6 +146,7 @@ export function dhcpSwitches(switches: SwitchList | null, interfaces: Iface[]): 
 			name: sw.name,
 			iface: sw.bridge,
 			layer2: false,
+			slaac: false,
 			subnets: subnets(sw.bridge)
 		});
 	}
@@ -262,7 +265,8 @@ export function rangeMode(range: Pick<DHCPRange, 'type' | 'raOnly' | 'slaac'>): 
 
 export function modeLabel(range: DHCPRange): string {
 	if (range.type === 'ipv4') return 'DHCP';
-	return MODES.find((mode) => mode.value === rangeMode(range))?.label ?? '';
+	const label = MODES.find((mode) => mode.value === rangeMode(range))?.label ?? '';
+	return range.noDefaultRouter ? `${label}, No Default Router` : label;
 }
 
 export type Health = { label: string; detail: string; tone: 'good' | 'warning' | 'muted' };
@@ -326,6 +330,7 @@ export type RangeDraft = {
 	end: string;
 	amount: string;
 	unit: Unit;
+	router: boolean | null;
 };
 export type RangeField = 'switch' | 'pool' | 'leaseTime';
 
@@ -338,7 +343,8 @@ export function rangeDraft(range?: DHCPRange): RangeDraft {
 			start: '',
 			end: '',
 			amount: '12',
-			unit: 'h'
+			unit: 'h',
+			router: null
 		};
 	return {
 		switchKey: rangeSwitchKey(range),
@@ -346,7 +352,8 @@ export function rangeDraft(range?: DHCPRange): RangeDraft {
 		mode: rangeMode(range),
 		start: range.startIp,
 		end: range.endIp,
-		...leaseTimeParts(range.expiry)
+		...leaseTimeParts(range.expiry),
+		router: !range.noDefaultRouter
 	};
 }
 
@@ -360,6 +367,7 @@ export function rangeRequest(draft: RangeDraft): DHCPRangeRequest {
 		expiry: leaseTimeSeconds(draft.amount, draft.unit) ?? 0,
 		raOnly: draft.family === 'ipv6' && draft.mode === 'slaac',
 		slaac: draft.family === 'ipv6' && draft.mode === 'both',
+		noDefaultRouter: draft.family === 'ipv6' && draft.router !== null ? !draft.router : undefined,
 		standardSwitch: kind === 'standard' ? Number(id) : undefined,
 		manualSwitch: kind === 'manual' ? Number(id) : undefined
 	};

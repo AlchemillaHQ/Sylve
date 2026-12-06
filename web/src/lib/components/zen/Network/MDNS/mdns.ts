@@ -162,17 +162,18 @@ function txtLines(value: string): string[] {
 		.filter(Boolean);
 }
 
-export function txtEntries(txt: Record<string, string>): string[] {
+export function txtEntries(txt: Record<string, string | null>): string[] {
 	return Object.entries(txt)
 		.sort(([a], [b]) => a.localeCompare(b))
-		.map(([key, value]) => `${key}=${value}`);
+		.map(([key, value]) => (value === null ? key : `${key}=${value}`));
 }
 
-function txtMap(value: string): Record<string, string> {
-	const txt: Record<string, string> = {};
+function txtMap(value: string): Record<string, string | null> {
+	const txt: Record<string, string | null> = {};
 	for (const line of txtLines(value)) {
 		const index = line.indexOf('=');
-		txt[line.slice(0, index).trim()] = line.slice(index + 1).trim();
+		if (index < 0) txt[line] = null;
+		else txt[line.slice(0, index).trim()] = line.slice(index + 1).trim();
 	}
 	return txt;
 }
@@ -196,11 +197,11 @@ function txtIssue(value: string): string {
 	for (const line of txtLines(value)) {
 		const index = line.indexOf('=');
 		const key = index < 0 ? line : line.slice(0, index).trim();
-		if (index < 1 || !key) return `${line} isn’t like key=value`;
+		if (!key) return `${line} has no key before =`;
 		if (!/^[\x20-\x3c\x3e-\x7e]+$/.test(key)) return `${key} has characters keys can’t use`;
 		if (keys.has(key.toLowerCase())) return `${key} appears twice`;
 		keys.add(key.toLowerCase());
-		const entry = bytes(`${key}=${line.slice(index + 1).trim()}`);
+		const entry = bytes(index < 0 ? key : `${key}=${line.slice(index + 1).trim()}`);
 		if (entry > 255) return `${key} is longer than 255 bytes`;
 		total += entry + 1;
 	}
@@ -309,6 +310,9 @@ export function recordStatus(
 	records: MdnsRecordWithManaged[],
 	running: boolean
 ): { label: string; tone: Tone } {
+	if (record.problem) {
+		return { label: record.active ? 'Advertising, Needs Fixing' : 'Needs Fixing', tone: 'idle' };
+	}
 	if (record.active && record.advertisedName) {
 		return { label: `Advertised as ${record.advertisedName}`, tone: 'idle' };
 	}

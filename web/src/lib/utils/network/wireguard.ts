@@ -244,10 +244,77 @@ export function generateNextClientIPs(server: WireGuardServer): string[] {
 }
 
 const errorMessages: Record<string, string> = {
+	wireguard_service_disabled: 'WireGuard is off on this node.',
+	wireguard_server_not_initialized: 'The WireGuard server isn’t set up.',
+	wireguard_server_already_initialized: 'This node already has a WireGuard server.',
+	invalid_wireguard_request: 'Some of the values aren’t valid.',
+	wireguard_request_too_large: 'The request is too large.',
+	wireguard_invalid_port: 'The port must be between 1 and 65535.',
+	wireguard_port_already_in_use: 'Another program already uses that port.',
 	wireguard_port_used_by_client: 'A WireGuard client already listens on that port.',
+	wireguard_invalid_mtu: 'The MTU must be between 576 and 9000.',
+	wireguard_ipv6_mtu_too_small: 'IPv6 needs an MTU of at least 1280.',
+	wireguard_addresses_required: 'Add at least one address.',
+	wireguard_invalid_address: 'One of the addresses isn’t a valid network.',
 	wireguard_server_addresses_exclude_peers:
 		'Some peers’ addresses don’t fit the new server addresses.',
+	wireguard_invalid_private_key: 'The private key isn’t a valid WireGuard key.',
+	wireguard_invalid_masquerade_interface: 'That masquerade interface isn’t valid.',
+	wireguard_masquerade_interface_cannot_be_server: 'The server can’t masquerade through itself.',
+	wireguard_masquerade_interface_not_found: 'That masquerade interface no longer exists.',
+	wireguard_filtered_standard_switch_l2_only:
+		'That switch is layer 2 only; masquerade through its host VLAN.',
+	wireguard_masquerade_ipv4_requires_server_ipv4_cidr:
+		'IPv4 masquerade needs an IPv4 server address.',
+	wireguard_masquerade_ipv6_requires_server_ipv6_cidr:
+		'IPv6 masquerade needs an IPv6 server address.',
+	wireguard_server_peer_not_found: 'The peer no longer exists.',
+	wireguard_peer_name_required: 'The peer name is required.',
+	wireguard_peer_name_too_long: 'The peer name must be at most 128 bytes.',
 	wireguard_peer_name_conflict: 'Another peer already has that name.',
+	wireguard_peer_client_ips_required: 'Add at least one client IP.',
+	wireguard_peer_too_many_client_ips: 'Use at most 256 client IPs.',
+	wireguard_peer_too_many_routable_ips: 'Use at most 256 routable IPs.',
+	wireguard_peer_allowed_ip_conflict: 'Another peer already has one of the routable IPs.',
+	wireguard_invalid_peer_cidr: 'One of the networks isn’t valid.',
+	wireguard_peer_cidr_too_long: 'One of the networks is too long.',
+	wireguard_invalid_peer_private_key: 'The peer’s private key isn’t a valid WireGuard key.',
+	wireguard_invalid_peer_public_key: 'The peer’s public key isn’t a valid WireGuard key.',
+	wireguard_peer_public_key_conflict: 'Another peer already uses that key.',
+	wireguard_invalid_peer_preshared_key: 'The preshared key isn’t a valid WireGuard key.',
+	wireguard_client_not_found: 'The client no longer exists.',
+	wireguard_client_name_required: 'The client name is required.',
+	wireguard_client_name_too_long: 'The client name must be at most 128 bytes.',
+	wireguard_client_name_conflict: 'Another client already has that name.',
+	wireguard_endpoint_host_required: 'The endpoint host is required.',
+	invalid_wireguard_endpoint_host: 'The endpoint host must be a host name or an IP address.',
+	wireguard_endpoint_host_too_long: 'The endpoint host is too long.',
+	wireguard_client_endpoint_unresolved: 'The endpoint host doesn’t resolve to an address.',
+	wireguard_endpoint_port_invalid: 'The endpoint port must be between 1 and 65535.',
+	invalid_wireguard_listen_port: 'The listen port must be between 1 and 65535.',
+	wireguard_client_listen_port_in_use: 'Another program already uses that listen port.',
+	wireguard_client_private_key_required: 'The private key is required.',
+	invalid_wireguard_private_key: 'The private key isn’t a valid WireGuard key.',
+	wireguard_peer_public_key_required: 'The peer public key is required.',
+	invalid_wireguard_peer_public_key: 'The peer public key isn’t a valid WireGuard key.',
+	wireguard_client_peer_key_is_own: 'The peer public key is this client’s own key.',
+	invalid_wireguard_psk: 'The preshared key isn’t a valid WireGuard key.',
+	wireguard_allowed_ips_required: 'Add at least one allowed IP.',
+	wireguard_client_too_many_allowed_ips: 'Use at most 256 allowed IPs.',
+	wireguard_client_too_many_addresses: 'Use at most 256 addresses.',
+	invalid_wireguard_mtu: 'The MTU must be between 576 and 9000.',
+	invalid_wireguard_cidr: 'One of the networks isn’t valid.',
+	wireguard_client_cidr_too_long: 'One of the networks is too long.',
+	invalid_wireguard_fib: 'This node doesn’t have that FIB.',
+	wireguard_client_full_tunnel_requires_fib: 'A full tunnel needs its own FIB.',
+	wireguard_client_full_tunnel_fib_conflict: 'Another full tunnel already uses that FIB.',
+	wireguard_client_in_use_by_static_route: 'A static route still uses this client.',
+	wireguard_client_in_use_by_firewall: 'A firewall rule still uses this client.',
+	wireguard_client_in_use_by_dynamic_dns: 'A Dynamic DNS entry still uses this client.',
+	wireguard_client_in_use_by_mdns: 'mDNS still uses this client.',
+	wireguard_client_in_use_by_samba: 'Samba still uses this client.',
+	wireguard_client_in_use_by_wireguard:
+		'The WireGuard server still masquerades through this client.',
 	wireguard_peer_client_ip_conflict: 'Another peer already uses one of those addresses.',
 	wireguard_peer_client_ip_outside_server_network:
 		'Peer addresses must be inside the server’s networks.',
@@ -264,5 +331,8 @@ const errorMessages: Record<string, string> = {
 
 export function wireGuardErrorText(response: APIResponse, fallback: string): string {
 	const code = typeof response.error === 'string' ? response.error.trim() : '';
-	return errorMessages[code] ?? (response.message || fallback);
+	if (errorMessages[code]) return errorMessages[code];
+	if (code.startsWith('wireguard_client_in_use_by_')) return 'Something still uses this client.';
+	const message = response.message?.trim() ?? '';
+	return message && !/^[a-z0-9_]+$/.test(message) ? message : fallback;
 }

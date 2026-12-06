@@ -23,11 +23,11 @@ import (
 )
 
 type MdnsRecordRequest struct {
-	Name       string            `json:"name"`
-	Type       string            `json:"type"`
-	Port       int               `json:"port"`
-	Txt        map[string]string `json:"txt"`
-	Interfaces string            `json:"interfaces"`
+	Name       string             `json:"name"`
+	Type       string             `json:"type"`
+	Port       int                `json:"port"`
+	Txt        map[string]*string `json:"txt"`
+	Interfaces string             `json:"interfaces"`
 }
 
 func mdnsRecordServiceErrorStatus(err error) int {
@@ -66,7 +66,7 @@ func mdnsRecordID(c *gin.Context) (uint, bool) {
 }
 
 // @Summary List mDNS records
-// @Description List all mDNS records (managed and user-created). active is true only while the record is being advertised; advertisedName is set when a name conflict on the network made the responder rename it, and missingInterfaces lists configured interfaces that no longer exist.
+// @Description List all mDNS records (managed and user-created). active is true only while the record is being advertised; advertisedName is set when a name conflict on the network made the responder rename it, missingInterfaces lists configured interfaces that no longer exist, and problem is the message code of a rule a user record saved before that rule existed now breaks. In txt, a null value means the key is published without a value.
 // @Tags mDNS
 // @Accept json
 // @Produce json
@@ -97,7 +97,7 @@ func GetRecords(mdnsService mdnsInterfaces.MdnsServiceInterface) gin.HandlerFunc
 }
 
 // @Summary Create an mDNS record
-// @Description Create a user-defined mDNS record. Rejected input returns a field-specific message code such as mdns_record_name_required, mdns_record_type_invalid, mdns_record_txt_key_duplicate, mdns_interface_not_found or mdns_record_conflict.
+// @Description Create a user-defined mDNS record. In txt, a null value publishes the key without a value. Rejected input returns a field-specific message code such as mdns_record_name_required, mdns_record_type_invalid, mdns_record_txt_key_duplicate, mdns_interface_not_found or mdns_record_conflict.
 // @Tags mDNS
 // @Accept json
 // @Produce json

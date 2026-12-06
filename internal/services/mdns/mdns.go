@@ -46,6 +46,7 @@ var (
 	hostnamePattern     = regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$`)
 	mdnsInterfaceByName = net.InterfaceByName
 	mdnsSystemHostname  = os.Hostname
+	wireGuardInterface  = regexp.MustCompile(`^wg(s0|c?[0-9]+)$`)
 )
 
 const maxTXTBytes = 1300
@@ -308,7 +309,7 @@ func (s *Service) gatherManagedRecords(db *gorm.DB, host string) ([]mdnsInterfac
 				Name: host,
 				Type: "_smb._tcp",
 				Port: 445,
-				Txt:  map[string]string{},
+				Txt:  map[string]*string{},
 			},
 			Managed: true,
 			Source:  "samba",
@@ -321,7 +322,7 @@ func (s *Service) gatherManagedRecords(db *gorm.DB, host string) ([]mdnsInterfac
 				Name: host,
 				Type: "_device-info._tcp",
 				Port: 9,
-				Txt:  map[string]string{"model": "RackMac"},
+				Txt:  map[string]*string{"model": txtValue("RackMac")},
 			},
 			Managed: true,
 			Source:  "samba",
@@ -334,11 +335,11 @@ func (s *Service) gatherManagedRecords(db *gorm.DB, host string) ([]mdnsInterfac
 			}
 		}
 		if len(tmShares) > 0 {
-			txt := map[string]string{
-				"sys": "waMa=0,adVF=0x100",
+			txt := map[string]*string{
+				"sys": txtValue("waMa=0,adVF=0x100"),
 			}
 			for i, name := range tmShares {
-				txt[fmt.Sprintf("dk%d", i)] = fmt.Sprintf("adVN=%s,adVF=0x82", name)
+				txt[fmt.Sprintf("dk%d", i)] = txtValue(fmt.Sprintf("adVN=%s,adVF=0x82", name))
 			}
 			records = append(records, mdnsInterfaces.MdnsRecordWithManaged{
 				MdnsRecord: mdnsModels.MdnsRecord{
@@ -372,16 +373,29 @@ func (s *Service) userRecords(db *gorm.DB) ([]mdnsInterfaces.MdnsRecordWithManag
 	return out, nil
 }
 
+func txtValue(value string) *string {
+	return &value
+}
+
+func txtEntries(txt map[string]*string) []string {
+	entries := []string{}
+	for _, key := range slices.Sorted(maps.Keys(txt)) {
+		if value := txt[key]; value != nil {
+			entries = append(entries, key+"="+*value)
+		} else {
+			entries = append(entries, key)
+		}
+	}
+	return entries
+}
+
 type responderWithReadiness interface {
 	RespondReady(context.Context, chan<- error) error
 }
 
 func serviceKey(service dnssd.Service) string {
 	var key strings.Builder
-	fmt.Fprintf(&key, "%q %q %q %d %q", service.Name, service.Type, service.Host, service.Port, service.Ifaces)
-	for _, name := range slices.Sorted(maps.Keys(service.Text)) {
-		fmt.Fprintf(&key, " %q=%q", name, service.Text[name])
-	}
+	fmt.Fprintf(&key, "%q %q %q %d %q %q", service.Name, service.Type, service.Host, service.Port, service.Ifaces, service.TextEntries)
 	return key.String()
 }
 
@@ -413,13 +427,14 @@ func buildMdnsServices(
 		}
 
 		service, err := dnssd.NewService(dnssd.Config{
-			Name:   r.Name,
-			Type:   r.Type,
-			Domain: "local",
-			Host:   host,
-			Port:   port,
-			Text:   r.Txt,
-			Ifaces: recordIfaces,
+			Name:        r.Name,
+			Type:        r.Type,
+			Domain:      "local",
+			Host:        host,
+			Port:        port,
+			TextEntries: txtEntries(r.Txt),
+			Ifaces:      recordIfaces,
+			SkipIface:   wireGuardInterface.MatchString,
 		})
 		if err != nil {
 			return nil, fmt.Errorf("failed to prepare mdns service %q of type %q: %w", r.Name, r.Type, err)
@@ -707,6 +722,10 @@ func (s *Service) GetRecords() ([]mdnsInterfaces.MdnsRecordWithManaged, error) {
 			}
 		}
 		records[i].MissingInterfaces = missingInterfaces(records[i].Interfaces)
+		if !records[i].Managed {
+			name, recordType, _ := normalizeRecordInput(records[i].Name, records[i].Type, "")
+			records[i].Problem = ErrorCode(validateRecordFields(name, recordType, records[i].Port, records[i].Txt))
+		}
 	}
 	return records, nil
 }
@@ -749,7 +768,7 @@ func normalizeRecordInput(name, recordType, interfaces string) (string, string, 
 		strings.Join(splitInterfaces(interfaces), ",")
 }
 
-func (s *Service) CreateRecord(name, recordType string, port int, txt map[string]string, interfaces string) (mdnsModels.MdnsRecord, error) {
+func (s *Service) CreateRecord(name, recordType string, port int, txt map[string]*string, interfaces string) (mdnsModels.MdnsRecord, error) {
 	unlockInterfaceReferences := s.lockInterfaceReferencesRead()
 	defer unlockInterfaceReferences()
 
@@ -804,7 +823,7 @@ func (s *Service) CreateRecord(name, recordType string, port int, txt map[string
 	return record, nil
 }
 
-func (s *Service) UpdateRecord(id uint, name, recordType string, port int, txt map[string]string, interfaces string) error {
+func (s *Service) UpdateRecord(id uint, name, recordType string, port int, txt map[string]*string, interfaces string) error {
 	unlockInterfaceReferences := s.lockInterfaceReferencesRead()
 	defer unlockInterfaceReferences()
 
@@ -924,7 +943,14 @@ func validServiceType(recordType string) bool {
 	return match != nil && !strings.Contains(match[1], "--") && strings.ContainsFunc(match[1], unicode.IsLetter)
 }
 
-func validateRecordInput(name, recordType string, port int, txt map[string]string, interfaces string) error {
+func validateRecordInput(name, recordType string, port int, txt map[string]*string, interfaces string) error {
+	if err := validateRecordFields(name, recordType, port, txt); err != nil {
+		return err
+	}
+	return validateInterfaces(interfaces, ErrInvalidRecord)
+}
+
+func validateRecordFields(name, recordType string, port int, txt map[string]*string) error {
 	if name == "" {
 		return mdnsError(ErrInvalidRecord, "mdns_record_name_required", "name is required")
 	}
@@ -952,7 +978,10 @@ func validateRecordInput(name, recordType string, port int, txt map[string]strin
 			return mdnsError(ErrInvalidRecord, "mdns_record_txt_key_duplicate", "TXT key %q appears more than once", key)
 		}
 		keys[lower] = true
-		entry := len(key) + 1 + len(txt[key])
+		entry := len(key)
+		if value := txt[key]; value != nil {
+			entry += 1 + len(*value)
+		}
 		if entry > 255 {
 			return mdnsError(ErrInvalidRecord, "mdns_record_txt_entry_too_long", "TXT entry %q exceeds 255 bytes", key)
 		}
@@ -961,8 +990,7 @@ func validateRecordInput(name, recordType string, port int, txt map[string]strin
 	if total > maxTXTBytes {
 		return mdnsError(ErrInvalidRecord, "mdns_record_txt_too_long", "TXT entries exceed %d bytes in total", maxTXTBytes)
 	}
-
-	return validateInterfaces(interfaces, ErrInvalidRecord)
+	return nil
 }
 
 func validateSettingsInput(interfaces, hostname string) error {

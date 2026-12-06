@@ -50,6 +50,7 @@ under sponsorship from the FreeBSD Foundation.
 		expiry: number;
 		raOnly: boolean;
 		slaac: boolean;
+		noDefaultRouter?: boolean;
 		standardSwitchId?: number;
 		manualSwitchId?: number;
 	}
@@ -132,11 +133,18 @@ under sponsorship from the FreeBSD Foundation.
 			},
 			expiry: selectedRange ? secondsToDnsmasq(selectedRange.expiry, true) : '12h',
 			raOnly: selectedRange?.raOnly ?? false,
-			slaac: selectedRange?.slaac ?? false
+			slaac: selectedRange?.slaac ?? false,
+			router: selectedRange ? !selectedRange.noDefaultRouter : (null as boolean | null)
 		};
 	}
 
 	let properties = $state(createProperties());
+	let switchUsesSLAAC = $derived.by(() => {
+		const selection = parseSwitchSelection(properties.switchId.combobox.value);
+		return selection?.kind === 'stan'
+			? (networkSwitches.standard.find((sw) => sw.id === selection.id)?.slaac ?? false)
+			: false;
+	});
 	let currentSwitchOption = $derived(optionForRange(selectedRange));
 	let configuredSwitchKeys = $derived.by(() => {
 		const configured: string[] = [];
@@ -308,6 +316,8 @@ under sponsorship from the FreeBSD Foundation.
 			expiry,
 			raOnly: type === 'ipv6' && properties.raOnly,
 			slaac: type === 'ipv6' && properties.slaac,
+			noDefaultRouter:
+				type === 'ipv6' && properties.router !== null ? !properties.router : undefined,
 			standardSwitchId: selection.kind === 'stan' ? selection.id : undefined,
 			manualSwitchId: selection.kind === 'man' ? selection.id : undefined
 		};
@@ -328,6 +338,7 @@ under sponsorship from the FreeBSD Foundation.
 						expiry: submission.expiry,
 						raOnly: submission.raOnly,
 						slaac: submission.slaac,
+						noDefaultRouter: submission.noDefaultRouter,
 						standardSwitch: submission.standardSwitchId,
 						manualSwitch: submission.manualSwitchId
 					})
@@ -338,6 +349,7 @@ under sponsorship from the FreeBSD Foundation.
 						expiry: submission.expiry,
 						raOnly: submission.raOnly,
 						slaac: submission.slaac,
+						noDefaultRouter: submission.noDefaultRouter,
 						standardSwitch: submission.standardSwitchId,
 						manualSwitch: submission.manualSwitchId
 					});
@@ -456,6 +468,15 @@ under sponsorship from the FreeBSD Foundation.
 				<CustomCheckbox
 					label="SLAAC"
 					bind:checked={properties.slaac}
+					disabled={saving}
+					classes="flex items-center gap-2"
+				/>
+
+				<CustomCheckbox
+					label="Default Router"
+					bind:checked={
+						() => properties.router ?? !switchUsesSLAAC, (value) => (properties.router = value)
+					}
 					disabled={saving}
 					classes="flex items-center gap-2"
 				/>

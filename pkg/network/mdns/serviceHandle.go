@@ -42,7 +42,7 @@ func (h *serviceHandle) set(srv Service) {
 
 func (h *serviceHandle) UpdateText(text map[string]string, r Responder) {
 	updated := h.Service()
-	updated.Text = text
+	updated.Text, updated.TextEntries = text, nil
 	h.set(updated)
 
 	msg := new(dns.Msg)

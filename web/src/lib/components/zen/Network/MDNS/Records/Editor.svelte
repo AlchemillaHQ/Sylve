@@ -68,7 +68,7 @@ under sponsorship from the FreeBSD Foundation.
 	let attempted = $state(false);
 	let saving = $state(false);
 	let saveError = $state('');
-	let serverErrors = $state<Partial<Record<RecordField, { message: string; value: string }>>>({});
+	let serverErrors = $state(savedProblem());
 	let locked = $derived(saving || readOnly);
 	let issues = $derived(recordProblems(draft, others, saved?.id));
 	let valid = $derived(Object.values(issues).every((issue) => !issue));
@@ -78,8 +78,15 @@ under sponsorship from the FreeBSD Foundation.
 
 	onDestroy(() => lifetime.abort());
 
-	function fieldValue(field: RecordField): string {
-		return JSON.stringify(draft[field]);
+	function fieldValue(field: RecordField, from: RecordDraft = draft): string {
+		return JSON.stringify(from[field]);
+	}
+
+	function savedProblem(): Partial<Record<RecordField, { message: string; value: string }>> {
+		const detail = RECORD_ERRORS[saved?.problem ?? ''];
+		return detail
+			? { [detail.field]: { message: detail.message, value: fieldValue(detail.field, initial) } }
+			: {};
 	}
 
 	function problem(field: RecordField): string {
@@ -95,7 +102,7 @@ under sponsorship from the FreeBSD Foundation.
 		touched = {};
 		attempted = false;
 		saveError = '';
-		serverErrors = {};
+		serverErrors = savedProblem();
 	}
 
 	function submit(event: SubmitEvent) {
@@ -332,13 +339,13 @@ under sponsorship from the FreeBSD Foundation.
 						{@render header(
 							'txt',
 							'TXT Entries',
-							'Extra details for the service, one key=value per line, like path=/admin. Leave empty for none.'
+							'Extra details for the service, one per line: key=value like path=/admin, or a key on its own like color. Leave empty for none.'
 						)}
 						<Textarea
 							id="{id}-txt"
 							value={draft.txt}
 							rows={3}
-							placeholder="One key=value per Line"
+							placeholder="One key=value or key per Line"
 							class="font-mono text-sm"
 							disabled={locked}
 							spellcheck={false}

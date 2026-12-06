@@ -46,11 +46,11 @@ func (s *mdnsHandlerTestService) GetRecords() ([]mdnsInterfaces.MdnsRecordWithMa
 	return nil, nil
 }
 
-func (s *mdnsHandlerTestService) CreateRecord(string, string, int, map[string]string, string) (mdnsModels.MdnsRecord, error) {
+func (s *mdnsHandlerTestService) CreateRecord(string, string, int, map[string]*string, string) (mdnsModels.MdnsRecord, error) {
 	return s.createdRecord, s.createErr
 }
 
-func (s *mdnsHandlerTestService) UpdateRecord(uint, string, string, int, map[string]string, string) error {
+func (s *mdnsHandlerTestService) UpdateRecord(uint, string, string, int, map[string]*string, string) error {
 	return s.updateErr
 }
 
