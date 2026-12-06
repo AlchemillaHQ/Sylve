@@ -636,3 +636,117 @@ func testGlobalConfigNativeResolvconfLifecycle(t *testing.T, subscriberMode os.F
 		t.Fatal("resolver comment was interpreted as shell code")
 	}
 }
+
+func TestGlobalConfigErrorsNameTheEntry(t *testing.T) {
+	for _, test := range []struct {
+		name   string
+		change func(*networkServiceInterfaces.UpdateGlobalConfigRequest)
+		code   string
+		field  string
+		index  int
+		value  string
+	}{
+		{"bad DNS server", func(r *networkServiceInterfaces.UpdateGlobalConfigRequest) {
+			r.DNSServers = []string{"1.1.1.1", "not-an-ip"}
+		}, "invalid_global_dns_server", "dnsServers", 1, "not-an-ip"},
+		{"duplicate DNS server", func(r *networkServiceInterfaces.UpdateGlobalConfigRequest) {
+			r.DNSServers = []string{"1.1.1.1", "::ffff:1.1.1.1"}
+		}, "duplicate_global_dns_server", "dnsServers", 1, "::ffff:1.1.1.1"},
+		{"bad search domain", func(r *networkServiceInterfaces.UpdateGlobalConfigRequest) {
+			r.SearchDomainsOverride, r.SearchDomains = true, []string{"lab.test", "bad_domain"}
+		}, "invalid_global_search_domain", "searchDomains", 1, "bad_domain"},
+		{"duplicate search domain", func(r *networkServiceInterfaces.UpdateGlobalConfigRequest) {
+			r.SearchDomainsOverride, r.SearchDomains = true, []string{"lab.test", "LAB.test."}
+		}, "duplicate_global_search_domain", "searchDomains", 1, "LAB.test."},
+		{"bad host address", func(r *networkServiceInterfaces.UpdateGlobalConfigRequest) {
+			r.HostAliases = append(r.HostAliases, networkModels.HostAlias{Address: "fe80::1%bridge0", Hostname: "scoped"})
+		}, "invalid_global_host_address", "hostAliases.address", 1, "fe80::1%bridge0"},
+		{"bad extra name", func(r *networkServiceInterfaces.UpdateGlobalConfigRequest) {
+			r.HostAliases[0].Aliases = []string{"ok", "bad_name"}
+		}, "invalid_global_host_name", "hostAliases.aliases", 0, "bad_name"},
+		{"duplicate hostname", func(r *networkServiceInterfaces.UpdateGlobalConfigRequest) {
+			r.HostAliases = append(r.HostAliases, networkModels.HostAlias{Address: "192.0.2.11", Hostname: "Files"})
+		}, "duplicate_global_host_name", "hostAliases.hostname", 1, "Files"},
+	} {
+		request := globalTestRequest(0)
+		test.change(&request)
+		_, err := normalizeGlobalConfig(request)
+		var configError *GlobalConfigError
+		if !errors.As(err, &configError) || configError.Code != test.code || configError.Field != test.field ||
+			configError.Index != test.index || configError.Value != test.value {
+			t.Fatalf("%s: err = %#v", test.name, configError)
+		}
+	}
+
+	service := newGlobalConfigServiceForTest(t)
+	request := globalTestRequest(0)
+	request.HostAliases = append(request.HostAliases, networkModels.HostAlias{Address: "192.0.2.11", Hostname: "other.example.com", Aliases: []string{"Existing"}})
+	err := service.UpdateGlobalConfig(t.Context(), request)
+	var configError *GlobalConfigError
+	if !errors.As(err, &configError) || configError.Code != "global_host_alias_conflicts_with_unmanaged_entry" ||
+		configError.Field != "hostAliases.aliases" || configError.Index != 1 || configError.Value != "existing" {
+		t.Fatalf("unmanaged conflict = %#v", configError)
+	}
+}
+
+func TestGlobalConfigReportsHostsResolverAndGateways(t *testing.T) {
+	service := newGlobalConfigServiceForTest(t)
+	runtime := service.globalRuntime()
+	writeGlobalTestFile(t, runtime.hostsPath, "127.0.0.1 localhost\n"+globalHostsBlockBegin+"\n192.0.2.10\tfiles.example.com\n"+globalHostsBlockEnd+"\n::ffff:192.0.2.50 existing.example.com existing # hand-written\n")
+	writeGlobalTestFile(t, runtime.resolverPath, "# hand managed\nnameserver 192.0.2.1\n")
+	service.globalConfigRuntime.runCommand = func(_ context.Context, _ string, args ...string) (string, error) {
+		if slices.Contains(args, "-inet") {
+			return "   route to: default\n    gateway: 192.0.2.1\n  interface: em0\n", nil
+		}
+		return "   route to: default\n  interface: wg0\n", nil
+	}
+
+	state, err := service.GetGlobalConfig(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantHosts := []networkModels.HostAlias{
+		{Address: "127.0.0.1", Hostname: "localhost", Aliases: []string{}},
+		{Address: "192.0.2.50", Hostname: "existing.example.com", Aliases: []string{"existing"}},
+	}
+	if !reflect.DeepEqual(state.OtherHosts, wantHosts) || state.ResolverManaged || len(state.Warnings) != 0 {
+		t.Fatalf("hosts=%+v resolverManaged=%v warnings=%v", state.OtherHosts, state.ResolverManaged, state.Warnings)
+	}
+	if *state.IPv4Gateway != "192.0.2.1" || state.IPv4GatewayInterface != "em0" || *state.IPv6Gateway != "" || state.IPv6GatewayInterface != "wg0" {
+		t.Fatalf("gateways = %q %q / %q %q", *state.IPv4Gateway, state.IPv4GatewayInterface, *state.IPv6Gateway, state.IPv6GatewayInterface)
+	}
+
+	service.globalConfigRuntime.runCommand = func(context.Context, string, ...string) (string, error) {
+		return "", errors.New("route failed")
+	}
+	if state, err = service.GetGlobalConfig(t.Context()); err != nil ||
+		!slices.Equal(state.Warnings, []string{"global_ipv4_gateway_unreadable", "global_ipv6_gateway_unreadable"}) {
+		t.Fatalf("warnings = %v, %v", state.Warnings, err)
+	}
+}
+
+func TestGlobalConfigApplyFailuresHaveCodes(t *testing.T) {
+	for _, test := range []struct {
+		code       string
+		resolvconf func(path string) error
+	}{
+		{"global_dns_apply_failed", func(string) error { return errors.New("resolvconf failed") }},
+		{"global_dns_apply_verification_failed", func(path string) error {
+			return os.WriteFile(path, []byte("# Generated by resolvconf\nnameserver 192.0.2.99\n"), 0o640)
+		}},
+	} {
+		service := newGlobalConfigServiceForTest(t)
+		resolverPath := service.globalRuntime().resolverPath
+		service.globalConfigRuntime.runCommand = func(_ context.Context, command string, _ ...string) (string, error) {
+			if command == "/sbin/route" {
+				return "", nil
+			}
+			return "", test.resolvconf(resolverPath)
+		}
+		err := service.UpdateGlobalConfig(t.Context(), globalTestRequest(0))
+		var configError *GlobalConfigError
+		if !errors.As(err, &configError) || configError.Code != test.code || !errors.Is(err, ErrGlobalConfigApply) {
+			t.Fatalf("%s: err = %v", test.code, err)
+		}
+	}
+}

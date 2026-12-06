@@ -337,7 +337,12 @@ export function getNodeNavigation(
 							}
 						]
 					: []),
-				preview('network-settings', 'Global Configuration', 'icon-[mdi--cog-outline]')
+				{
+					id: 'network-settings',
+					label: 'Global Configuration',
+					icon: 'icon-[mdi--cog-outline]',
+					href: `/${node}/network/global-config`
+				}
 			]
 		},
 		preview('vms', 'Virtual Machines', 'icon-[material-symbols--monitor-outline]'),

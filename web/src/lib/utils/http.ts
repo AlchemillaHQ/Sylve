@@ -52,6 +52,15 @@ export class APIRequestError extends Error {
 	}
 }
 
+export async function asResult<T>(request: Promise<T>): Promise<T | APIResponse> {
+	try {
+		return await request;
+	} catch (error) {
+		if (error instanceof APIRequestError) return error.response;
+		throw error;
+	}
+}
+
 export function isRequestCancellation(error: unknown): boolean {
 	if (!(error instanceof Error)) return false;
 	const code = 'code' in error ? String(error.code || '') : '';

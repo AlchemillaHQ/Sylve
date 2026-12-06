@@ -41,7 +41,11 @@ export const NetworkGlobalConfigSchema = z.object({
 	effectiveDnsServers: z.array(z.string()),
 	effectiveSearchDomains: z.array(z.string()),
 	ipv4Gateway: z.string().nullable(),
+	ipv4GatewayInterface: z.string().default(''),
 	ipv6Gateway: z.string().nullable(),
+	ipv6GatewayInterface: z.string().default(''),
+	resolverManaged: z.boolean().default(true),
+	otherHosts: z.array(HostAliasSchema).default([]),
 	warnings: z.array(z.string())
 });
 

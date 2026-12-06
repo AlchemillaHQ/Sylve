@@ -21,7 +21,7 @@ under sponsorship from the FreeBSD Foundation.
 	import type { MdnsSettings } from '$lib/types/network/mdns';
 	import { isSwitchList } from '$lib/types/network/switch';
 	import { getEnabledServicesForHostname } from '$lib/utils/enabled-services';
-	import { isAPIResponse, isRequestCancellation } from '$lib/utils/http';
+	import { asResult, isAPIResponse, isRequestCancellation } from '$lib/utils/http';
 	import { useInterval, watch } from 'runed';
 	import { onDestroy } from 'svelte';
 	import { toast } from 'svelte-sonner';
@@ -32,7 +32,6 @@ under sponsorship from the FreeBSD Foundation.
 		hostnameIssue,
 		interfaceChoices,
 		requestError,
-		result,
 		SETTINGS_ERRORS,
 		splitInterfaces,
 		type MdnsData,
@@ -113,7 +112,7 @@ under sponsorship from the FreeBSD Foundation.
 		if (loading) return;
 		loading = true;
 		try {
-			const next = await result(getMdnsSettings({ hostname, signal: lifetime.signal }));
+			const next = await asResult(getMdnsSettings({ hostname, signal: lifetime.signal }));
 			if (lifetime.signal.aborted) return;
 			failed = isAPIResponse(next);
 			if (!isAPIResponse(next)) settings = next;

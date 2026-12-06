@@ -17,7 +17,7 @@ import { IfaceSchema, type Iface } from '$lib/types/network/iface';
 import type { MdnsRecordWithManaged, MdnsSettings } from '$lib/types/network/mdns';
 import { SwitchListSchema, type SwitchList } from '$lib/types/network/switch';
 import { SEVEN_DAYS } from '$lib/utils';
-import { APIRequestError, cachedFetch, getAPIErrorText } from '$lib/utils/http';
+import { asResult, cachedFetch, getAPIErrorText } from '$lib/utils/http';
 import { errorCode } from '../../Shares/shared';
 import { firewallInterfaceChoices } from '../Firewall/rules';
 
@@ -28,15 +28,6 @@ export type MdnsData = {
 	interfaces: Iface[] | APIResponse | null;
 	switches: SwitchList | APIResponse | null;
 };
-
-export async function result<T>(request: Promise<T>): Promise<T | APIResponse> {
-	try {
-		return await request;
-	} catch (error) {
-		if (error instanceof APIRequestError) return error.response;
-		throw error;
-	}
-}
 
 const DENIED: APIResponse = { status: 'error', message: 'denied', error: 'permission_denied' };
 
@@ -57,8 +48,8 @@ export async function loadMdns(
 	}
 	const options = { hostname: node };
 	const [settings, records, interfaces, switches] = await Promise.all([
-		result(getMdnsSettings(options)),
-		withRecords ? result(getMdnsRecords(options)) : null,
+		asResult(getMdnsSettings(options)),
+		withRecords ? asResult(getMdnsRecords(options)) : null,
 		cachedFetch(
 			'network-interfaces',
 			() => getInterfaces(options),

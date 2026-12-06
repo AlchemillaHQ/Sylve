@@ -831,7 +831,11 @@ function createState(hostname: string): DemoNetworkState {
 			effectiveDnsServers: ['10.30.0.1'],
 			effectiveSearchDomains: ['demo.sylve.io'],
 			ipv4Gateway: '10.30.0.1',
+			ipv4GatewayInterface: 'vm-production',
 			ipv6Gateway: null,
+			ipv6GatewayInterface: '',
+			resolverManaged: true,
+			otherHosts: [{ address: '127.0.0.1', hostname: 'localhost', aliases: [] }],
 			warnings: []
 		},
 		switches,

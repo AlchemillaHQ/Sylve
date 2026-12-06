@@ -85,6 +85,7 @@ func TestGlobalConfigHandlerErrorMapping(t *testing.T) {
 	}{
 		{"validation", &network.GlobalConfigError{Code: "invalid_global_dns_server", Cause: network.ErrInvalidGlobalConfig}, 400, "invalid_global_dns_server"},
 		{"conflict", &network.GlobalConfigError{Code: "global_config_revision_conflict", Cause: network.ErrGlobalConfigConflict}, 409, "global_config_revision_conflict"},
+		{"apply", &network.GlobalConfigError{Code: "global_dns_apply_failed", Cause: errors.Join(network.ErrGlobalConfigApply, errors.New("secret resolvconf output"))}, 500, "global_dns_apply_failed"},
 		{"internal", errors.New("secret database or host details"), 500, "network_global_config_update_failed"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -124,5 +125,23 @@ func TestGlobalConfigHandlerGetFailureDoesNotLeakDetails(t *testing.T) {
 	recorder := performNetworkJSONRequest(t, globalConfigHandlerRouter(service), http.MethodGet, "/network/global-config", nil)
 	if recorder.Code != 500 || strings.Contains(recorder.Body.String(), "secret") {
 		t.Fatalf("failed GET = %d %s", recorder.Code, recorder.Body.String())
+	}
+}
+
+func TestGlobalConfigHandlerNamesTheEntry(t *testing.T) {
+	service := &globalConfigHandlerService{err: &network.GlobalConfigError{
+		Code: "invalid_global_host_name", Cause: network.ErrInvalidGlobalConfig,
+		Field: "hostAliases.aliases", Index: 2, Value: "bad_name",
+	}}
+	recorder := performNetworkJSONRequest(t, globalConfigHandlerRouter(service), http.MethodPut, "/network/global-config", []byte(`{"expectedRevision":0,"dnsMode":"os"}`))
+	response := testutil.DecodeJSONResponse[dhcpConfigHandlerResponse](t, recorder)
+	var data struct {
+		Field string `json:"field"`
+		Index int    `json:"index"`
+		Value string `json:"value"`
+	}
+	if err := json.Unmarshal(response.Data, &data); err != nil || recorder.Code != http.StatusBadRequest ||
+		data.Field != "hostAliases.aliases" || data.Index != 2 || data.Value != "bad_name" {
+		t.Fatalf("response = %d %s", recorder.Code, recorder.Body.String())
 	}
 }
