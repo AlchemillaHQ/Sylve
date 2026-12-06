@@ -45,6 +45,42 @@ func TestTargetDatasetRootsStagesPoolsMergedIntoOne(t *testing.T) {
 	}
 }
 
+func TestMergeNameReasonsWarnsForZvolsAndBlocksTheRest(t *testing.T) {
+	const tank, fast, data = "tank/sylve/virtual-machines/40", "fast/sylve/virtual-machines/40", "data/sylve/virtual-machines/40"
+	children := map[string][]mergeChild{
+		data: {{name: "raw-2"}, {name: "zvol-14", volume: true}},
+		fast: {{name: "raw-2"}, {name: "zvol-14", volume: true}, {name: "zvol-3", volume: true}},
+		tank: {{name: "zvol-3", volume: true}},
+	}
+
+	// data is received into the root, then fast and tank are merged into it.
+	targets := TargetDatasetRoots([]string{tank, fast, data}, map[string]string{"tank": "data", "fast": "data"})
+	got := mergeNameReasons(targets, children)
+	want := []string{
+		"target_pool_merge_name_conflict: " + fast + "/raw-2",
+		"warning_target_disk_renamed: " + fast + "/zvol-14",
+		"warning_target_disk_renamed: " + tank + "/zvol-3",
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("reasons = %v, want %v", got, want)
+	}
+
+	targets = TargetDatasetRoots([]string{tank, fast, data}, map[string]string{"tank": "zroot"})
+	if got := mergeNameReasons(targets, children); len(got) != 0 {
+		t.Fatalf("reasons without a merge = %v", got)
+	}
+}
+
+func TestIsZvolDiskName(t *testing.T) {
+	for name, want := range map[string]bool{
+		"zvol-14": true, "zvol-0": false, "zvol-014": false, "zvol-": false, "raw-14": false, "zvol-1a": false,
+	} {
+		if got := isZvolDiskName(name); got != want {
+			t.Errorf("isZvolDiskName(%q) = %t, want %t", name, got, want)
+		}
+	}
+}
+
 func TestTargetPoolPreflightChecksMappingAgainstUsableTargetPools(t *testing.T) {
 	db := testutil.NewSQLiteTestDB(t,
 		&vmModels.VM{}, &vmModels.Storage{}, &vmModels.VMStorageDataset{},

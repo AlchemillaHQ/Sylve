@@ -14,9 +14,11 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/alchemillahq/gzfs"
 	clusterModels "github.com/alchemillahq/sylve/internal/db/models/cluster"
 	"github.com/alchemillahq/sylve/internal/services/cluster"
 	"gorm.io/gorm"
@@ -125,7 +127,8 @@ func (s *Service) targetPoolPreflight(
 		}
 	}
 
-	for _, root := range TargetDatasetRoots(slices.Collect(maps.Values(rootByPool)), pools) {
+	targets := TargetDatasetRoots(slices.Collect(maps.Values(rootByPool)), pools)
+	for _, root := range targets {
 		pool, _, _ := strings.Cut(root.Root, "/")
 		if !slices.Contains(nodePools, pool) {
 			if reason := fmt.Sprintf("target_missing_pool: %s", pool); !slices.Contains(reasons, reason) {
@@ -142,8 +145,79 @@ func (s *Service) targetPoolPreflight(
 			reasons = append(reasons, fmt.Sprintf("warning_stale_dataset_on_target: %s", root.Receive))
 		}
 	}
+	reasons = append(reasons, s.sourceMergeNameReasons(ctx, targets)...)
 
 	return reasons, guestPools, nodePools
+}
+
+type mergeChild struct {
+	name   string
+	volume bool
+}
+
+func (s *Service) sourceMergeNameReasons(ctx context.Context, targets []TargetRoot) []string {
+	if s.GZFS == nil || s.GZFS.ZFS == nil {
+		return nil
+	}
+	sources := make(map[string]int)
+	for _, target := range targets {
+		sources[target.Root]++
+	}
+	children := make(map[string][]mergeChild)
+	for _, target := range targets {
+		if sources[target.Root] < 2 {
+			continue
+		}
+		datasets, err := s.GZFS.ZFS.List(ctx, true, target.Source)
+		if err != nil {
+			return []string{fmt.Sprintf("target_pool_merge_check_failed: %v", err)}
+		}
+		for _, ds := range datasets {
+			if ds == nil || ds.Type == gzfs.DatasetTypeSnapshot {
+				continue
+			}
+			name, found := strings.CutPrefix(ds.Name, target.Source+"/")
+			if found && !strings.Contains(name, "/") {
+				children[target.Source] = append(children[target.Source],
+					mergeChild{name: name, volume: ds.Type == gzfs.DatasetTypeVolume})
+			}
+		}
+	}
+	return mergeNameReasons(targets, children)
+}
+
+// The target renames a clashing zvol but nothing else (see
+// zelta.MergeMigratedVMRoots), so any other clash has to stop the migration
+// before the guest does.
+func mergeNameReasons(targets []TargetRoot, children map[string][]mergeChild) []string {
+	taken := make(map[string]map[string]bool)
+	var reasons []string
+	for _, target := range targets {
+		names := taken[target.Root]
+		if names == nil {
+			names = make(map[string]bool)
+			taken[target.Root] = names
+		}
+		for _, child := range children[target.Source] {
+			if !names[child.name] {
+				names[child.name] = true
+				continue
+			}
+			dataset := target.Source + "/" + child.name
+			if child.volume && isZvolDiskName(child.name) {
+				reasons = append(reasons, "warning_target_disk_renamed: "+dataset)
+			} else {
+				reasons = append(reasons, "target_pool_merge_name_conflict: "+dataset)
+			}
+		}
+	}
+	return reasons
+}
+
+func isZvolDiskName(name string) bool {
+	digits, ok := strings.CutPrefix(name, "zvol-")
+	number, err := strconv.ParseUint(digits, 10, 64)
+	return ok && err == nil && number > 0 && strconv.FormatUint(number, 10) == digits
 }
 
 // A backup job names the guest's datasets with their pool, so moving the

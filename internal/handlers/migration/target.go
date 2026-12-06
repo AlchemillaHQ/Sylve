@@ -159,7 +159,7 @@ type targetMigrationImportOperations struct {
 	ValidateRoots          func(context.Context, uint, []string) ([]string, error)
 	// MergeRoots moves datasets received into staging beside a guest root into
 	// that root. Only VMs can span pools, so jails leave it nil.
-	MergeRoots         func(context.Context, uint, map[string][]string) error
+	MergeRoots         func(context.Context, uint, []string, []zelta.MigrationStaging) ([]string, error)
 	RuntimeState       func(uint) (targetMigrationRuntimeState, error)
 	Import             func(context.Context, uint, []string, map[string]string) ([]string, error)
 	SetIntentionalStop func(uint, bool) error
@@ -295,19 +295,23 @@ func targetMigrationImport(
 			return none, fmt.Errorf("migration_target_cutover_guard_rejected: %w", err)
 		}
 		var roots []string
-		staged := make(map[string][]string)
+		var stagings []zelta.MigrationStaging
 		for _, target := range migrationService.TargetDatasetRoots(req.SourceDatasetRoots, req.TargetPools) {
 			if target.Receive == target.Root {
 				roots = append(roots, target.Root)
 			} else {
-				staged[target.Root] = append(staged[target.Root], target.Receive)
+				stagings = append(stagings, zelta.MigrationStaging{
+					Source: target.Source, Root: target.Root, Staging: target.Receive,
+				})
 			}
 		}
-		if len(staged) > 0 {
+		var mergeWarnings []string
+		if len(stagings) > 0 {
 			if ops.MergeRoots == nil {
 				return none, fmt.Errorf("migration_target_merge_not_supported")
 			}
-			if err := ops.MergeRoots(ctx, req.GuestID, staged); err != nil {
+			var err error
+			if mergeWarnings, err = ops.MergeRoots(ctx, req.GuestID, roots, stagings); err != nil {
 				return none, fmt.Errorf("migration_target_merge_failed: %w", err)
 			}
 		}
@@ -345,10 +349,11 @@ func targetMigrationImport(
 			return none, fmt.Errorf("migration_target_runtime_state_not_safe_for_import")
 		}
 		if runtimeState == targetMigrationRuntimeActive {
-			return receipt(ops.AlreadyActiveMessage, nil), nil
+			return receipt(ops.AlreadyActiveMessage, mergeWarnings), nil
 		}
 
 		warnings, err := ops.Import(ctx, req.GuestID, roots, req.TargetPools)
+		warnings = append(mergeWarnings, warnings...)
 		if err != nil {
 			logger.L.Warn().Err(err).
 				Str("guest_type", ops.GuestType).

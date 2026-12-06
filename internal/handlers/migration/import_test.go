@@ -13,6 +13,7 @@ import (
 	"time"
 
 	clusterModels "github.com/alchemillahq/sylve/internal/db/models/cluster"
+	"github.com/alchemillahq/sylve/internal/services/zelta"
 	"github.com/alchemillahq/sylve/internal/testutil"
 	goLibvirt "github.com/digitalocean/go-libvirt"
 )
@@ -484,18 +485,26 @@ func TestTargetMigrationImportReceivesIntoMappedPools(t *testing.T) {
 		!strings.Contains(err.Error(), "migration_target_merge_not_supported") {
 		t.Fatalf("merge without MergeRoots: err = %v", err)
 	}
-	var merged map[string][]string
-	ops.MergeRoots = func(_ context.Context, _ uint, staged map[string][]string) error {
-		merged = staged
-		return nil
+	var mergedRoots []string
+	var stagings []zelta.MigrationStaging
+	const renamed = "warning_migrated_disk_renamed: tank/sylve/virtual-machines/40/zvol-1 -> fast/sylve/virtual-machines/40/zvol-2"
+	ops.MergeRoots = func(_ context.Context, _ uint, roots []string, staged []zelta.MigrationStaging) ([]string, error) {
+		mergedRoots, stagings = roots, staged
+		return []string{renamed}, nil
 	}
-	if _, err := targetMigrationImport(ops)(t.Context(), "", request); err != nil {
+	receipt, err = targetMigrationImport(ops)(t.Context(), "", request)
+	if err != nil {
 		t.Fatal(err)
 	}
 	root := "fast/sylve/virtual-machines/40"
-	if !slices.Equal(merged[root], []string{root + ".merge-1"}) || len(merged) != 1 ||
+	if !slices.Equal(stagings, []zelta.MigrationStaging{
+		{Source: "tank/sylve/virtual-machines/40", Root: root, Staging: root + ".merge-1"},
+	}) || !slices.Equal(mergedRoots, []string{root}) ||
 		!slices.Equal(validated, []string{root}) || !slices.Equal(imported, []string{root}) {
-		t.Fatalf("merged %v, validated %v, imported %v", merged, validated, imported)
+		t.Fatalf("merged %v into %v, validated %v, imported %v", stagings, mergedRoots, validated, imported)
+	}
+	if !slices.Equal(receipt.Warnings, []string{renamed}) {
+		t.Fatalf("receipt warnings = %v", receipt.Warnings)
 	}
 }
 

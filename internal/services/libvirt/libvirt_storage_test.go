@@ -1552,3 +1552,88 @@ func TestListVMStorageIsStableAndReturnsEmptySlice(t *testing.T) {
 		t.Fatalf("empty storage = %#v, want non-nil empty slice", empty)
 	}
 }
+
+func TestStorageAttachSkipsIDsTheVMsDisksUse(t *testing.T) {
+	db := testutil.NewSQLiteTestDB(t, &vmModels.VM{}, &vmModels.Storage{}, &vmModels.VMStorageDataset{})
+	vm := vmModels.VM{RID: 301, Name: "vm-301"}
+	if err := db.Create(&vm).Error; err != nil {
+		t.Fatal(err)
+	}
+	// The boot disk came from another node: it's storage 1 here but kept the
+	// name zvol-2, which is this node's next ID. A leftover raw-3 takes 3.
+	const boot, leftover = "zroot/sylve/virtual-machines/301/zvol-2", "nvme/sylve/virtual-machines/301/raw-3"
+	bootDataset := vmModels.VMStorageDataset{Pool: "zroot", Name: boot, GUID: "boot-guid"}
+	if err := db.Create(&bootDataset).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Create(&vmModels.Storage{
+		VMID: vm.ID, Name: "boot", Type: vmModels.VMStorageTypeZVol, Pool: "zroot", DatasetID: &bootDataset.ID, Enable: true,
+	}).Error; err != nil {
+		t.Fatal(err)
+	}
+	service := newStorageTestService(db, []string{"zroot", "nvme"}, map[string]storageTestDataset{
+		boot:     {name: boot, pool: "zroot", kind: gzfs.DatasetTypeVolume},
+		leftover: {name: leftover, pool: "nvme", kind: gzfs.DatasetTypeFilesystem},
+	})
+
+	pool, size := "nvme", int64(1<<30)
+	attach := func() vmModels.Storage {
+		t.Helper()
+		created, err := service.storageAttachApply(libvirtServiceInterfaces.StorageAttachRequest{
+			AttachType:  libvirtServiceInterfaces.StorageAttachTypeNew,
+			StorageType: libvirtServiceInterfaces.StorageTypeZVOL,
+			Emulation:   libvirtServiceInterfaces.VirtIOStorageEmulation,
+			Name:        "data",
+			RID:         vm.RID,
+			Pool:        &pool,
+			Size:        &size,
+		}, vm, t.Context(), storageRuntimeHooks{
+			createVMDisk: func(rid uint, storage vmModels.Storage, _ context.Context, db *gorm.DB) (vmModels.Storage, bool, error) {
+				dataset := vmModels.VMStorageDataset{Pool: pool, Name: fmt.Sprintf("%s/sylve/virtual-machines/%d/zvol-%d", pool, rid, storage.ID)}
+				if err := db.Create(&dataset).Error; err != nil {
+					return storage, false, err
+				}
+				storage.DatasetID, storage.Dataset = &dataset.ID, dataset
+				return storage, false, db.Save(&storage).Error
+			},
+			syncVMDisks: func(context.Context, *gorm.DB, uint) error { return nil },
+		})
+		if err != nil {
+			t.Fatalf("attach: %v", err)
+		}
+		return created
+	}
+
+	if first := attach(); first.ID != 4 || first.Dataset.Name != "nvme/sylve/virtual-machines/301/zvol-4" {
+		t.Fatalf("first disk = ID %d, dataset %s; want 4 above zvol-2 and raw-3", first.ID, first.Dataset.Name)
+	}
+	if second := attach(); second.ID != 5 {
+		t.Fatalf("second disk ID = %d, want the next ID after 4", second.ID)
+	}
+	if got := mustCountRows[vmModels.Storage](t, db); got != 3 {
+		t.Fatalf("storage rows = %d, want the boot disk and the two new ones", got)
+	}
+}
+
+func TestVMDiskDatasetNumber(t *testing.T) {
+	for name, want := range map[string]uint{
+		"tank/sylve/virtual-machines/7/zvol-14": 14,
+		"tank/sylve/virtual-machines/7/raw-3":   3,
+	} {
+		if got, ok := vmDiskDatasetNumber(name, 7); !ok || got != want {
+			t.Errorf("vmDiskDatasetNumber(%q) = %d, %t; want %d", name, got, ok, want)
+		}
+	}
+	for _, name := range []string{
+		"tank/sylve/virtual-machines/7",
+		"tank/sylve/virtual-machines/70/zvol-14",
+		"tank/sylve/virtual-machines/7/zvol-0",
+		"tank/sylve/virtual-machines/7/cloud-init",
+		"tank/sylve/virtual-machines/7/zvol-14/child",
+		"tank/shares/zvol-14",
+	} {
+		if got, ok := vmDiskDatasetNumber(name, 7); ok {
+			t.Errorf("vmDiskDatasetNumber(%q) = %d, want no number", name, got)
+		}
+	}
+}

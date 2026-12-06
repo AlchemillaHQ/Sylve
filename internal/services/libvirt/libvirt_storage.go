@@ -1238,6 +1238,100 @@ func baseStorageForAttach(
 	return storage
 }
 
+// A disk that arrived from another node keeps the number that node gave it,
+// so this node's next ID can repeat one of the VM's disk names. Such an ID is
+// skipped.
+func (s *Service) createDiskStorageRecord(
+	ctx context.Context,
+	db *gorm.DB,
+	vm vmModels.VM,
+	storage *vmModels.Storage,
+) error {
+	used, err := s.usedVMDiskNumbers(ctx, db, vm)
+	if err != nil {
+		return err
+	}
+	err = db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(storage).Error; err != nil {
+			return err
+		}
+		if !used[storage.ID] {
+			return nil
+		}
+		id := storage.ID
+		for number := range used {
+			id = max(id, number)
+		}
+		if err := tx.Delete(&vmModels.Storage{ID: storage.ID}).Error; err != nil {
+			return err
+		}
+		storage.ID = id + 1
+		return tx.Create(storage).Error
+	})
+	if err != nil {
+		storage.ID = 0
+	}
+	return err
+}
+
+func (s *Service) usedVMDiskNumbers(ctx context.Context, db *gorm.DB, vm vmModels.VM) (map[uint]bool, error) {
+	var names []string
+	if err := db.Table("vm_storage_datasets").
+		Joins("JOIN vm_storages ON vm_storages.dataset_id = vm_storage_datasets.id").
+		Where("vm_storages.vm_id = ?", vm.ID).
+		Pluck("vm_storage_datasets.name", &names).Error; err != nil {
+		return nil, fmt.Errorf("failed_to_list_vm_disk_datasets: %w", err)
+	}
+	var pools []*gzfs.ZPool
+	if s.System != nil && s.GZFS != nil && s.GZFS.ZFS != nil {
+		var err error
+		if pools, err = s.System.GetUsablePools(ctx); err != nil {
+			return nil, fmt.Errorf("failed_to_get_usable_pools: %w", err)
+		}
+	}
+	for _, pool := range pools {
+		if pool == nil {
+			continue
+		}
+		root := fmt.Sprintf("%s/sylve/virtual-machines/%d", pool.Name, vm.RID)
+		datasets, err := s.GZFS.ZFS.List(ctx, true, root)
+		if err != nil {
+			if isVMDatasetNotFoundError(err) {
+				continue
+			}
+			return nil, fmt.Errorf("failed_to_list_vm_datasets: %w", err)
+		}
+		for _, dataset := range datasets {
+			if dataset != nil {
+				names = append(names, dataset.Name)
+			}
+		}
+	}
+
+	used := make(map[uint]bool)
+	for _, name := range names {
+		if number, ok := vmDiskDatasetNumber(name, vm.RID); ok {
+			used[number] = true
+		}
+	}
+	return used, nil
+}
+
+func vmDiskDatasetNumber(name string, rid uint) (uint, bool) {
+	parts := strings.Split(strings.TrimSpace(name), "/")
+	if len(parts) != 5 || parts[1] != "sylve" || parts[2] != "virtual-machines" ||
+		parts[3] != strconv.FormatUint(uint64(rid), 10) {
+		return 0, false
+	}
+	for _, prefix := range []string{"zvol-", "raw-"} {
+		if digits, ok := strings.CutPrefix(parts[4], prefix); ok {
+			number, err := strconv.ParseUint(digits, 10, strconv.IntSize)
+			return uint(number), err == nil && number > 0
+		}
+	}
+	return 0, false
+}
+
 func (s *Service) storageImport(
 	req libvirtServiceInterfaces.StorageAttachRequest,
 	vm vmModels.VM,
@@ -1263,7 +1357,7 @@ func (s *Service) storageImport(
 
 		storage.Type = vmModels.VMStorageTypeRaw
 		storage.Size = info.Size()
-		if err := tx.Create(&storage).Error; err != nil {
+		if err := s.createDiskStorageRecord(ctx, tx, vm, &storage); err != nil {
 			return fmt.Errorf("failed_to_create_storage_record: %w", err)
 		}
 		state.storage = storage
@@ -1317,7 +1411,7 @@ func (s *Service) storageImport(
 		}
 		storage.Type = vmModels.VMStorageTypeZVol
 		storage.Size = volSize
-		if err := tx.Create(&storage).Error; err != nil {
+		if err := s.createDiskStorageRecord(ctx, tx, vm, &storage); err != nil {
 			return fmt.Errorf("failed_to_create_storage_record: %w", err)
 		}
 		state.storage = storage
@@ -1450,7 +1544,7 @@ func (s *Service) storageNew(
 		} else {
 			storage.Type = vmModels.VMStorageTypeZVol
 		}
-		if err := tx.Create(&storage).Error; err != nil {
+		if err := s.createDiskStorageRecord(ctx, tx, vm, &storage); err != nil {
 			return fmt.Errorf("failed_to_create_storage_record: %w", err)
 		}
 		state.storage = storage

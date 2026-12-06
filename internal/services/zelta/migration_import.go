@@ -77,26 +77,9 @@ func (s *Service) ImportMigratedVMWithRoots(
 		return nil, err
 	}
 
-	metadataDataset := ""
-	var migratedMetadata *restoredVMMetadata
-	for _, dataset := range roots {
-		meta, readErr := s.readLocalRestoredVMMetadata(ctx, dataset, rid)
-		if readErr != nil {
-			return nil, fmt.Errorf("failed_to_read_migrated_vm_metadata_from_%s: %w", dataset, readErr)
-		}
-		if meta == nil {
-			continue
-		}
-		if meta.VM.RID != rid {
-			return nil, fmt.Errorf("migrated_vm_metadata_identity_mismatch_on_%s", dataset)
-		}
-		if metadataDataset == "" {
-			metadataDataset = dataset
-			migratedMetadata = meta
-		}
-	}
-	if metadataDataset == "" || migratedMetadata == nil {
-		return nil, fmt.Errorf("migrated_vm_metadata_invalid")
+	metadataDataset, migratedMetadata, err := s.readMigratedVMMetadata(ctx, rid, roots)
+	if err != nil {
+		return nil, err
 	}
 	if err := libvirt.ValidateVMBootConfiguration(migratedMetadata.VM); err != nil {
 		return nil, err
@@ -136,6 +119,34 @@ func (s *Service) ImportMigratedVMWithRoots(
 	}
 
 	return warnings, nil
+}
+
+func (s *Service) readMigratedVMMetadata(
+	ctx context.Context,
+	rid uint,
+	roots []string,
+) (string, *restoredVMMetadata, error) {
+	metadataDataset := ""
+	var migratedMetadata *restoredVMMetadata
+	for _, dataset := range roots {
+		meta, err := s.readLocalRestoredVMMetadata(ctx, dataset, rid)
+		if err != nil {
+			return "", nil, fmt.Errorf("failed_to_read_migrated_vm_metadata_from_%s: %w", dataset, err)
+		}
+		if meta == nil {
+			continue
+		}
+		if meta.VM.RID != rid {
+			return "", nil, fmt.Errorf("migrated_vm_metadata_identity_mismatch_on_%s", dataset)
+		}
+		if metadataDataset == "" {
+			metadataDataset, migratedMetadata = dataset, meta
+		}
+	}
+	if metadataDataset == "" {
+		return "", nil, fmt.Errorf("migrated_vm_metadata_invalid")
+	}
+	return metadataDataset, migratedMetadata, nil
 }
 
 func (s *Service) resolveMigratedVMVNCPort(rid uint, requestedPort int) (int, bool, error) {
@@ -364,47 +375,6 @@ func (s *Service) CleanupMigrationSnapshots(ctx context.Context, dataset string)
 	return s.destroyDatasetMigrationSnapshots(ctx, dataset)
 }
 
-// MergeMigratedVMRoots moves the disk datasets a migration staged beside each
-// VM root into that root, then destroys the staging dataset. Disk datasets are
-// named by storage ID, so they can't collide. A retried import finds the
-// staging dataset already gone and skips it.
-func (s *Service) MergeMigratedVMRoots(ctx context.Context, rid uint, staged map[string][]string) error {
-	for root, stagings := range staged {
-		if _, err := s.ValidateMigratedVMRoots(ctx, rid, []string{root}); err != nil {
-			return err
-		}
-		for _, staging := range stagings {
-			if !strings.HasPrefix(staging, root+".merge-") {
-				return fmt.Errorf("migration_merge_staging_invalid: %s", staging)
-			}
-			ds, err := s.getLocalDataset(ctx, staging)
-			if err != nil {
-				return err
-			}
-			if ds == nil {
-				continue
-			}
-			datasets, err := s.GZFS.ZFS.List(ctx, true, staging)
-			if err != nil {
-				return fmt.Errorf("migration_merge_list_%s_failed: %w", staging, err)
-			}
-			for _, child := range datasets {
-				name, found := strings.CutPrefix(child.Name, staging+"/")
-				if !found || strings.Contains(name, "/") || child.Type == gzfs.DatasetTypeSnapshot {
-					continue
-				}
-				if err := s.renameLocalDataset(ctx, child.Name, root+"/"+name); err != nil {
-					return fmt.Errorf("migration_merge_move_%s_failed: %w", child.Name, err)
-				}
-			}
-			if err := s.destroyLocalDataset(ctx, staging, true); err != nil {
-				return fmt.Errorf("migration_merge_cleanup_%s_failed: %w", staging, err)
-			}
-		}
-	}
-	return nil
-}
-
 func (s *Service) ValidateMigratedVMRoots(ctx context.Context, rid uint, roots []string) ([]string, error) {
 	return s.validateMigratedGuestRoots(ctx, "virtual-machines", rid, roots)
 }
@@ -428,12 +398,9 @@ func (s *Service) validateMigratedGuestRoots(
 
 	seen := make(map[string]struct{}, len(roots))
 	normalized := make([]string, 0, len(roots))
-	wantID := strconv.FormatUint(uint64(guestID), 10)
 	for _, root := range roots {
 		root = strings.TrimSpace(root)
-		parts := strings.Split(root, "/")
-		if len(parts) != 4 || parts[0] == "" || parts[1] != "sylve" ||
-			parts[2] != guestDir || parts[3] != wantID || strings.Contains(root, "@") {
+		if !migratedGuestRootNameValid(guestDir, guestID, root) {
 			return nil, fmt.Errorf("migration_dataset_manifest_root_invalid: %s", root)
 		}
 		if _, duplicate := seen[root]; duplicate {
@@ -454,6 +421,12 @@ func (s *Service) validateMigratedGuestRoots(
 	}
 	sort.Strings(normalized)
 	return normalized, nil
+}
+
+func migratedGuestRootNameValid(guestDir string, guestID uint, root string) bool {
+	parts := strings.Split(root, "/")
+	return len(parts) == 4 && parts[0] != "" && parts[1] == "sylve" && parts[2] == guestDir &&
+		parts[3] == strconv.FormatUint(uint64(guestID), 10) && !strings.Contains(root, "@")
 }
 
 func activateMigratedDatasetRoots(
@@ -517,7 +490,7 @@ func (s *Service) writeVMMetadataToDataset(ctx context.Context, dataset string, 
 	if err := os.MkdirAll(filepath.Dir(metaPath), 0755); err != nil {
 		return fmt.Errorf("failed_to_create_metadata_dir: %w", err)
 	}
-	if err := os.WriteFile(metaPath, raw, 0644); err != nil {
+	if err := utils.AtomicWriteFile(metaPath, raw, 0644); err != nil {
 		return fmt.Errorf("failed_to_write_vm_metadata_file: %w", err)
 	}
 

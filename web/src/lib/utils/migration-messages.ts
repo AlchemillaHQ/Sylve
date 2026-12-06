@@ -32,6 +32,10 @@ const REASON_MESSAGES: Record<string, string | ReasonFormatter> = {
 		`This guest has no datasets on the pool${d ? ` \u201c${d}\u201d` : ''}.`,
 	target_pool_change_with_backup_jobs:
 		'This guest has backup jobs, which name its datasets by pool. Keep the same pool names, or remove its backup jobs first.',
+	target_pool_merge_name_conflict: (d) =>
+		`The dataset${d ? ` \u201c${d}\u201d` : ''} has the same name as a dataset on another pool mapped to the same target pool, and only zvol disks can be renamed. Map these pools to different target pools.`,
+	target_pool_merge_check_failed: (d) =>
+		`Could not check this guest\u2019s datasets for name conflicts on the target pool${d ? `: ${d}` : ''}.`,
 	guest_dataset_resolution_failed: (d) =>
 		`Could not list this guest\u2019s datasets${d ? `: ${d}` : ''}.`,
 	target_already_has_guest: 'A guest with this ID already exists on the target node.',
@@ -82,6 +86,10 @@ const REASON_MESSAGES: Record<string, string | ReasonFormatter> = {
 		`The target assigned a different VNC port${d ? ` (${d})` : ''}.`,
 	warning_stale_dataset_on_target: (d) =>
 		`A leftover dataset${d ? ` \u201c${d}\u201d` : ''} already exists on the target and will be replaced by the migrated data.`,
+	warning_target_disk_renamed: (d) =>
+		`The disk${d ? ` \u201c${d}\u201d` : ''} has the same name as a disk on another pool mapped to the same target pool. It will be renamed on the target.`,
+	warning_migrated_disk_renamed: (d) =>
+		`A disk was renamed on the target because another disk mapped to the same pool had the same name${d ? ` (${d})` : ''}.`,
 	warning_ownership_reassignment_failed:
 		'Cluster ownership could not be updated yet. The migration remains protected and will retry safely.',
 	warning_ownership_reassignment_skipped_no_guard:
