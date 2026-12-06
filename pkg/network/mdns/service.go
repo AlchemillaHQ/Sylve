@@ -156,7 +156,7 @@ func NewService(cfg Config) (s Service, err error) {
 
 	blocked := make([]*net.IPNet, len(cfg.BlockedIPNets))
 	for i, str := range cfg.BlockedIPNets {
-		if _, ipNet, netErr := net.ParseCIDR(str); err != nil {
+		if _, ipNet, netErr := net.ParseCIDR(str); netErr != nil {
 			err = netErr
 			return
 		} else {
@@ -165,7 +165,7 @@ func NewService(cfg Config) (s Service, err error) {
 	}
 
 	return Service{
-		Name:            trimServiceNameSuffixRight(name),
+		Name:            name,
 		Type:            typ,
 		Domain:          domain,
 		Host:            validHostname(host),
@@ -236,16 +236,16 @@ func (s *Service) IPsAtInterface(iface *net.Interface) []net.IP {
 	return ips
 }
 
-func (s *Service) HasIPOnAnyInterface(ip net.IP) bool {
-	for _, iface := range s.Interfaces() {
-		ips := s.IPsAtInterface(iface)
-		for _, ifaceIP := range ips {
-			if ifaceIP.Equal(ip) {
-				return true
-			}
+func isLocalIP(ip net.IP) bool {
+	addrs, err := net.InterfaceAddrs()
+	if err != nil {
+		return false
+	}
+	for _, addr := range addrs {
+		if ipNet, ok := addr.(*net.IPNet); ok && ipNet.IP.Equal(ip) {
+			return true
 		}
 	}
-
 	return false
 }
 
@@ -268,7 +268,7 @@ func (s Service) Copy() *Service {
 }
 
 func (s Service) EscapedName() string {
-	return escape.Replace(s.Name)
+	return escapeLabel(s.Name)
 }
 
 func (s *Service) filterIPs(ips []net.IP) []net.IP {
@@ -327,7 +327,10 @@ func trimServiceNameSuffixRight(name string) string {
 		return name
 	}
 
-	between := name[open+1 : close-1]
+	between := name[open+1 : close]
+	if between == "" {
+		return name
+	}
 	for _, r := range between {
 		if !isDigit(r) {
 			return name
@@ -402,17 +405,41 @@ func newService(instance string) *Service {
 	}
 }
 
-var unescape = strings.NewReplacer("\\", "")
-var escape *strings.Replacer
-
-func init() {
-	specialChars := []byte{'.', ' ', '\'', '@', ';', '(', ')', '"', '\\'}
-	replaces := make([]string, 2*len(specialChars))
-	for i, char := range specialChars {
-		replaces[2*i] = string(char)
-		replaces[2*i+1] = "\\" + string(char)
+func escapeLabel(label string) string {
+	var escaped strings.Builder
+	for i := 0; i < len(label); i++ {
+		switch b := label[i]; {
+		case b < ' ' || b > '~':
+			fmt.Fprintf(&escaped, "\\%03d", b)
+		case strings.IndexByte(".'@;()\"\\ ", b) >= 0:
+			escaped.WriteByte('\\')
+			escaped.WriteByte(b)
+		default:
+			escaped.WriteByte(b)
+		}
 	}
-	escape = strings.NewReplacer(replaces...)
+	return escaped.String()
+}
+
+func unescapeLabel(label string) string {
+	var unescaped strings.Builder
+	for i := 0; i < len(label); i++ {
+		if label[i] != '\\' || i+1 == len(label) {
+			unescaped.WriteByte(label[i])
+			continue
+		}
+		if i+3 < len(label) && isDigit(rune(label[i+1])) && isDigit(rune(label[i+2])) && isDigit(rune(label[i+3])) {
+			value := int(label[i+1]-'0')*100 + int(label[i+2]-'0')*10 + int(label[i+3]-'0')
+			if value <= 255 {
+				unescaped.WriteByte(byte(value))
+				i += 3
+				continue
+			}
+		}
+		unescaped.WriteByte(label[i+1])
+		i++
+	}
+	return unescaped.String()
 }
 
 func reverse(s string) string {
@@ -442,7 +469,7 @@ func parseServiceInstanceName(str string) (name string, service string, domain s
 	}
 	service = fmt.Sprintf("%s.%s", strings.Trim(reverse(typee), "."), strings.Trim(reverse(proto), "."))
 	name = reverse(r.String())
-	name = unescape.Replace(name)
+	name = unescapeLabel(name)
 
 	return
 }

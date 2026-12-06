@@ -14,7 +14,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net"
-	"os"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -49,6 +49,12 @@ type fakeResponder struct {
 	startOnce sync.Once
 	stopOnce  sync.Once
 	closeOnce sync.Once
+
+	mu      sync.Mutex
+	running bool
+	addErr  error
+	added   []string
+	removed []string
 }
 
 func newFakeResponder() *fakeResponder {
@@ -60,10 +66,29 @@ func newFakeResponder() *fakeResponder {
 }
 
 func (r *fakeResponder) Add(service dnssd.Service) (dnssd.ServiceHandle, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.running {
+		if err := r.addErr; err != nil {
+			r.addErr = nil
+			return nil, err
+		}
+		r.added = append(r.added, service.Name)
+	}
 	return &fakeServiceHandle{service: service}, nil
 }
 
-func (r *fakeResponder) Remove(dnssd.ServiceHandle) {}
+func (r *fakeResponder) Remove(handle dnssd.ServiceHandle) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.removed = append(r.removed, handle.Service().Name)
+}
+
+func (r *fakeResponder) changes() ([]string, []string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return append([]string(nil), r.added...), append([]string(nil), r.removed...)
+}
 
 func (r *fakeResponder) Respond(ctx context.Context) error {
 	return r.respond(ctx, nil)
@@ -80,6 +105,9 @@ func (r *fakeResponder) respond(ctx context.Context, ready chan<- error) error {
 		}
 		return r.readyErr
 	}
+	r.mu.Lock()
+	r.running = true
+	r.mu.Unlock()
 	r.startOnce.Do(func() { close(r.started) })
 	if ready != nil {
 		ready <- nil
@@ -130,6 +158,8 @@ func newMDNSMutationFixture(t *testing.T, responders ...*fakeResponder) *mdnsMut
 		&mdnsModels.MdnsSettings{},
 		&mdnsModels.MdnsRecord{},
 		&networkModels.StandardSwitch{},
+		&sambaModels.SambaSettings{},
+		&sambaModels.SambaShare{},
 	)
 	if err := db.Create(&models.BasicSettings{
 		Services: []models.AvailableService{models.Mdns},
@@ -201,6 +231,7 @@ func assertResponderRollback(
 
 type mdnsMutationTestCase struct {
 	name      string
+	restarts  bool
 	operation string
 	schema    string
 	mutate    func(*mdnsMutationFixture) error
@@ -211,6 +242,7 @@ func mdnsMutationTestCases() []mdnsMutationTestCase {
 	return []mdnsMutationTestCase{
 		{
 			name:      "settings",
+			restarts:  true,
 			operation: "update",
 			schema:    "MdnsSettings",
 			mutate: func(fixture *mdnsMutationFixture) error {
@@ -534,11 +566,9 @@ func TestRecordMutationsRejectManagedIdentity(t *testing.T) {
 		t.Fatalf("seed user mDNS record: %v", err)
 	}
 
-	hostname, err := os.Hostname()
-	if err != nil {
-		t.Fatalf("get hostname: %v", err)
-	}
+	hostname := systemHostname()
 	service := &Service{DB: db}
+	var err error
 	_, err = service.CreateRecord(hostname, "_smb._tcp", 1445, map[string]string{}, "")
 	if err == nil || !errors.Is(err, ErrRecordConflict) {
 		t.Fatalf("expected managed create conflict, got %v", err)
@@ -582,7 +612,7 @@ func TestGatherManagedRecordsForAppleSambaShares(t *testing.T) {
 	}
 
 	service := &Service{DB: db}
-	records, err := service.gatherManagedRecords(db)
+	records, err := service.gatherManagedRecords(db, "zeus")
 	if err != nil {
 		t.Fatalf("gathering managed records failed: %v", err)
 	}
@@ -641,7 +671,7 @@ func TestGatherManagedRecordsSkipsDisabledSambaShares(t *testing.T) {
 		t.Fatalf("failed to disable samba share: %v", err)
 	}
 
-	records, err := (&Service{DB: db}).gatherManagedRecords(db)
+	records, err := (&Service{DB: db}).gatherManagedRecords(db, "zeus")
 	if err != nil {
 		t.Fatalf("gathering managed records failed: %v", err)
 	}
@@ -671,7 +701,7 @@ func TestGatherManagedRecordsHonorsAutomaticAdvertisingToggle(t *testing.T) {
 		t.Fatalf("failed to create samba share: %v", err)
 	}
 
-	records, err := (&Service{DB: db}).gatherManagedRecords(db)
+	records, err := (&Service{DB: db}).gatherManagedRecords(db, "zeus")
 	if err != nil {
 		t.Fatalf("gathering managed records failed: %v", err)
 	}
@@ -702,7 +732,7 @@ func TestGatherManagedRecordsOrdersMultipleTimeMachineShares(t *testing.T) {
 		}
 	}
 
-	records, err := (&Service{DB: db}).gatherManagedRecords(db)
+	records, err := (&Service{DB: db}).gatherManagedRecords(db, "zeus")
 	if err != nil {
 		t.Fatalf("gathering managed records failed: %v", err)
 	}
@@ -772,21 +802,27 @@ func TestGetRecordsReportsPublishedState(t *testing.T) {
 		}
 	}
 
+	running := newFakeResponder()
 	service := &Service{
-		DB: db,
-		activeState: &mdnsActivationState{
-			enabled: true,
-			records: []mdnsInterfaces.MdnsRecordWithManaged{{
-				MdnsRecord: mdnsModels.MdnsRecord{Name: "active-service", Type: "_active._tcp", Port: 1234},
-			}},
+		DB:        db,
+		responder: running,
+		published: map[string]publishedService{
+			recordIdentity("active-service", "_active._tcp"): {
+				handle: &fakeServiceHandle{service: dnssd.Service{Name: "active-service (2)", Host: "zeus-2"}},
+			},
 		},
 	}
 	records, err := service.GetRecords()
 	if err != nil {
 		t.Fatalf("getting mDNS records failed: %v", err)
 	}
-	if len(records) != 2 || !records[0].Active || records[1].Active {
-		t.Fatalf("unexpected active flags: %+v", records)
+	if len(records) != 2 || !records[0].Active || records[1].Active || records[0].AdvertisedName != "active-service (2)" {
+		t.Fatalf("unexpected published state: %+v", records)
+	}
+
+	service.responderExited.Store(true)
+	if records, err = service.GetRecords(); err != nil || records[0].Active {
+		t.Fatalf("a stopped responder still reported active records: %+v err=%v", records, err)
 	}
 }
 
@@ -844,11 +880,54 @@ func TestPublishLockedReplacesRunningResponder(t *testing.T) {
 	}
 }
 
+func publishedKeys(service *Service) map[string]string {
+	service.mu.Lock()
+	defer service.mu.Unlock()
+	keys := make(map[string]string, len(service.published))
+	for identity, published := range service.published {
+		keys[identity] = published.key
+	}
+	return keys
+}
+
+func assertPublishedInPlace(t *testing.T, fixture *mdnsMutationFixture, before map[string]string) {
+	t.Helper()
+	if fixture.service.responder != fixture.initial {
+		t.Fatal("a record change replaced the running responder")
+	}
+	select {
+	case <-fixture.initial.stopped:
+		t.Fatal("a record change stopped the running responder")
+	default:
+	}
+	if after := publishedKeys(fixture.service); !reflect.DeepEqual(after, before) {
+		t.Fatalf("published records after rollback = %v, want %v", after, before)
+	}
+}
+
 func TestMutationsDoNotPersistWhenResponderActivationFails(t *testing.T) {
 	for _, test := range mdnsMutationTestCases() {
+		if test.operation == "delete" {
+			continue
+		}
 		t.Run(test.name, func(t *testing.T) {
 			injected := errors.New("injected responder registration failure")
 			initial := newFakeResponder()
+			if !test.restarts {
+				fixture := newMDNSMutationFixture(t, initial)
+				before := publishedKeys(fixture.service)
+				initial.mu.Lock()
+				initial.addErr = injected
+				initial.mu.Unlock()
+
+				if err := test.mutate(fixture); !errors.Is(err, injected) {
+					t.Fatalf("mutation error = %v, want injected activation failure", err)
+				}
+				test.assertDB(t, fixture)
+				assertPublishedInPlace(t, fixture, before)
+				return
+			}
+
 			attempted := newFakeResponder()
 			attempted.readyErr = injected
 			restored := newFakeResponder()
@@ -872,6 +951,7 @@ func TestMutationsRestoreResponderWhenPersistenceFails(t *testing.T) {
 			attempted := newFakeResponder()
 			restored := newFakeResponder()
 			fixture := newMDNSMutationFixture(t, initial, attempted, restored)
+			before := publishedKeys(fixture.service)
 			registerMDNSPersistenceFailure(
 				t,
 				fixture.db,
@@ -885,7 +965,11 @@ func TestMutationsRestoreResponderWhenPersistenceFails(t *testing.T) {
 				t.Fatalf("mutation error = %v, want injected persistence failure", err)
 			}
 			test.assertDB(t, fixture)
-			assertResponderRollback(t, fixture, attempted, restored)
+			if test.restarts {
+				assertResponderRollback(t, fixture, attempted, restored)
+			} else {
+				assertPublishedInPlace(t, fixture, before)
+			}
 		})
 	}
 }
@@ -986,7 +1070,7 @@ func TestMDNSMutationsRejectFilteredStandardSwitchBaseInterface(t *testing.T) {
 	}
 	service := &Service{DB: db}
 
-	if err := service.SetSettings("vm-tenant", ""); !errors.Is(err, ErrInvalidSettings) {
+	if err := service.SetSettings("vm-tenant", ""); !errors.Is(err, ErrInvalidSettings) || ErrorCode(err) != "mdns_interface_layer2_only" {
 		t.Fatalf("expected invalid settings error, got %v", err)
 	}
 	if _, err := service.CreateRecord(
@@ -1042,9 +1126,11 @@ func TestRebuildKeepsTheRunningResponderWhenNothingChanged(t *testing.T) {
 	if err := fixture.service.Rebuild(); err != nil {
 		t.Fatalf("a changed rebuild failed: %v", err)
 	}
-	waitForSignal(t, changed.started, "replacement responder startup")
-	if fixture.service.responder != changed {
-		t.Fatal("a changed record did not republish")
+	if fixture.service.responder != initial {
+		t.Fatal("a changed record replaced the running responder")
+	}
+	if added, removed := initial.changes(); !reflect.DeepEqual(added, []string{"printer"}) || !reflect.DeepEqual(removed, []string{"printer"}) {
+		t.Fatalf("a changed record was not republished in place: added=%v removed=%v", added, removed)
 	}
 }
 
@@ -1068,5 +1154,212 @@ func TestRebuildRestartsAResponderThatExited(t *testing.T) {
 	waitForSignal(t, replacement.started, "replacement responder startup")
 	if fixture.service.responder != replacement {
 		t.Fatal("an exited responder was not replaced")
+	}
+}
+
+func TestRecordChangesApplyInPlaceAndSettingsRestart(t *testing.T) {
+	initial := newFakeResponder()
+	restarted := newFakeResponder()
+	fixture := newMDNSMutationFixture(t, initial, restarted)
+
+	if _, err := fixture.service.CreateRecord("new-service", "_new._tcp", 9999, nil, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := fixture.service.DeleteRecord(fixture.records[1].ID); err != nil {
+		t.Fatal(err)
+	}
+	added, removed := initial.changes()
+	if fixture.service.responder != initial || !reflect.DeepEqual(added, []string{"new-service"}) || !reflect.DeepEqual(removed, []string{"scanner"}) {
+		t.Fatalf("record changes: responder replaced=%v added=%v removed=%v", fixture.service.responder != initial, added, removed)
+	}
+
+	if err := fixture.service.SetSettings("em1", "nas"); err != nil {
+		t.Fatal(err)
+	}
+	waitForSignal(t, restarted.started, "restarted responder")
+	waitForSignal(t, initial.closed, "previous responder close")
+	if fixture.service.responder != restarted {
+		t.Fatal("a settings change did not restart the responder")
+	}
+}
+
+func TestMutationsReportErrorCodes(t *testing.T) {
+	previousInterfaceByName := mdnsInterfaceByName
+	mdnsInterfaceByName = func(name string) (*net.Interface, error) {
+		if name == "em0" {
+			return &net.Interface{Name: name, Index: 1}, nil
+		}
+		return nil, errors.New("not found")
+	}
+	t.Cleanup(func() { mdnsInterfaceByName = previousInterfaceByName })
+
+	for _, test := range []struct {
+		code       string
+		name       string
+		recordType string
+		port       int
+		txt        map[string]string
+		interfaces string
+	}{
+		{code: "mdns_record_name_required", name: "   ", recordType: "_ipp._tcp", port: 631},
+		{code: "mdns_record_name_invalid", name: "Bad\tName", recordType: "_ipp._tcp", port: 631},
+		{code: "mdns_record_name_too_long", name: strings.Repeat("é", 32), recordType: "_ipp._tcp", port: 631},
+		{code: "mdns_record_type_invalid", name: "Printer", recordType: "_a-very-long-service._tcp", port: 631},
+		{code: "mdns_record_type_invalid", name: "Printer", recordType: "_my--printer._tcp", port: 631},
+		{code: "mdns_record_type_invalid", name: "Printer", recordType: "_1234._tcp", port: 631},
+		{code: "mdns_record_port_invalid", name: "Printer", recordType: "_ipp._tcp", port: 70000},
+		{code: "mdns_record_txt_key_invalid", name: "Printer", recordType: "_ipp._tcp", port: 631, txt: map[string]string{"café": "x"}},
+		{code: "mdns_record_txt_key_duplicate", name: "Printer", recordType: "_ipp._tcp", port: 631, txt: map[string]string{"Path": "/", "path": "/x"}},
+		{code: "mdns_record_txt_entry_too_long", name: "Printer", recordType: "_ipp._tcp", port: 631, txt: map[string]string{"note": strings.Repeat("x", 251)}},
+		{code: "mdns_record_txt_too_long", name: "Printer", recordType: "_ipp._tcp", port: 631, txt: map[string]string{"a": strings.Repeat("x", 250), "b": strings.Repeat("x", 250), "c": strings.Repeat("x", 250), "d": strings.Repeat("x", 250), "e": strings.Repeat("x", 250), "f": strings.Repeat("x", 250)}},
+		{code: "mdns_interface_not_found", name: "Printer", recordType: "_ipp._tcp", port: 631, interfaces: "em0,gone0"},
+	} {
+		_, err := (&Service{}).CreateRecord(test.name, test.recordType, test.port, test.txt, test.interfaces)
+		if ErrorCode(err) != test.code || !errors.Is(err, ErrInvalidRecord) {
+			t.Fatalf("%q/%q: err=%v, want %s", test.name, test.recordType, err, test.code)
+		}
+	}
+
+	for _, hostname := range []string{"zeus.local", "-zeus", "zeus_1"} {
+		if err := (&Service{}).SetSettings("", hostname); ErrorCode(err) != "mdns_hostname_invalid" {
+			t.Fatalf("hostname %q: err=%v", hostname, err)
+		}
+	}
+	if err := (&Service{}).SetSettings("gone0", ""); ErrorCode(err) != "mdns_interface_not_found" || !errors.Is(err, ErrInvalidSettings) {
+		t.Fatalf("missing interface: err=%v", err)
+	}
+}
+
+func TestRecordInputIsNormalized(t *testing.T) {
+	fixture := newMDNSMutationFixture(t, newFakeResponder())
+	created, err := fixture.service.CreateRecord("  Office Printer  ", " _IPP._TCP ", 631, map[string]string{"pdl": "application/pdf"}, " em0 , em0 ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if created.Name != "Office Printer" || created.Type != "_ipp._tcp" || created.Interfaces != "em0" {
+		t.Fatalf("created %+v", created)
+	}
+	if _, err := fixture.service.CreateRecord("office printer", "_ipp._tcp", 632, nil, ""); ErrorCode(err) != "mdns_record_conflict" {
+		t.Fatalf("a duplicate with different case: err=%v", err)
+	}
+}
+
+func TestSettingsReportTheRunningState(t *testing.T) {
+	previousHostname := mdnsSystemHostname
+	mdnsSystemHostname = func() (string, error) { return "zeus.example.com", nil }
+	t.Cleanup(func() { mdnsSystemHostname = previousHostname })
+
+	initial := newFakeResponder()
+	initial.exit = make(chan struct{})
+	fixture := newMDNSMutationFixture(t, initial)
+	fixture.service.mu.Lock()
+	for identity, published := range fixture.service.published {
+		renamed := published.handle.Service()
+		renamed.Host = "old-host-2"
+		published.handle = &fakeServiceHandle{service: renamed}
+		fixture.service.published[identity] = published
+	}
+	fixture.service.mu.Unlock()
+	mdnsInterfaceByName = func(name string) (*net.Interface, error) {
+		if name == "em0" {
+			return nil, errors.New("not found")
+		}
+		return &net.Interface{Name: name}, nil
+	}
+
+	settings, err := fixture.service.GetSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if settings.SystemHostname != "zeus" || !settings.Running || settings.AdvertisedHostname != "old-host-2" ||
+		settings.Error != "" || !reflect.DeepEqual(settings.MissingInterfaces, []string{"em0"}) {
+		t.Fatalf("running settings = %+v", settings)
+	}
+
+	close(initial.exit)
+	deadline := time.Now().Add(2 * time.Second)
+	for !fixture.service.responderExited.Load() {
+		if time.Now().After(deadline) {
+			t.Fatal("the responder exit was not noticed")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	settings, err = fixture.service.GetSettings()
+	if err != nil || settings.Running || settings.AdvertisedHostname != "" || !strings.Contains(settings.Error, "responder exited") {
+		t.Fatalf("stopped settings = %+v err=%v", settings, err)
+	}
+}
+
+func TestManagedRecordsUseTheAdvertisedHostname(t *testing.T) {
+	previousHostname := mdnsSystemHostname
+	mdnsSystemHostname = func() (string, error) { return "zeus.example.com", nil }
+	t.Cleanup(func() { mdnsSystemHostname = previousHostname })
+
+	db := testutil.NewSQLiteTestDB(t, &models.BasicSettings{}, &mdnsModels.MdnsSettings{}, &mdnsModels.MdnsRecord{}, &sambaModels.SambaSettings{}, &sambaModels.SambaShare{})
+	for _, row := range []any{
+		&models.BasicSettings{Services: []models.AvailableService{models.SambaServer}},
+		&sambaModels.SambaSettings{},
+		&sambaModels.SambaShare{Name: "documents", Dataset: "tank/documents", Enabled: true},
+	} {
+		if err := db.Create(row).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	service := &Service{DB: db}
+	settings := mdnsModels.MdnsSettings{}
+	if err := db.Create(&settings).Error; err != nil {
+		t.Fatal(err)
+	}
+	records, err := service.GetRecords()
+	if err != nil || len(records) != 1 || records[0].Name != "zeus" {
+		t.Fatalf("managed records with the system hostname: %+v err=%v", records, err)
+	}
+
+	if err := db.Model(&settings).Update("hostname", "nas").Error; err != nil {
+		t.Fatal(err)
+	}
+	records, err = service.GetRecords()
+	if err != nil || len(records) != 1 || records[0].Name != "nas" {
+		t.Fatalf("managed records with an mDNS hostname: %+v err=%v", records, err)
+	}
+	prepared, err := buildMdnsServices(records, mdnsModels.MdnsSettings{})
+	if err != nil || prepared[0].service.Host != "zeus" {
+		t.Fatalf("advertised host = %+v err=%v", prepared, err)
+	}
+}
+
+func TestHostnameChangesRenameManagedRecords(t *testing.T) {
+	initial := newFakeResponder()
+	restarted := newFakeResponder()
+	fixture := newMDNSMutationFixture(t, initial, restarted)
+	for _, row := range []any{
+		&sambaModels.SambaSettings{},
+		&sambaModels.SambaShare{Name: "documents", Dataset: "tank/documents", Enabled: true},
+	} {
+		if err := fixture.db.Create(row).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	var basic models.BasicSettings
+	if err := fixture.db.First(&basic).Error; err != nil {
+		t.Fatal(err)
+	}
+	basic.Services = append(basic.Services, models.SambaServer)
+	if err := fixture.db.Save(&basic).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := fixture.service.Rebuild(); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := publishedKeys(fixture.service)[recordIdentity("old-host", "_smb._tcp")]; !ok {
+		t.Fatalf("published before the change: %v", publishedKeys(fixture.service))
+	}
+
+	if err := fixture.service.SetSettings("em0", "nas"); err != nil {
+		t.Fatal(err)
+	}
+	waitForSignal(t, restarted.started, "restarted responder")
+	if _, ok := publishedKeys(fixture.service)[recordIdentity("nas", "_smb._tcp")]; !ok {
+		t.Fatalf("published after the change: %v", publishedKeys(fixture.service))
 	}
 }

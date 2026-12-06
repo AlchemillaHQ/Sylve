@@ -188,35 +188,35 @@ func filterRecords(req *Request, service *Service) []dns.RR {
 	for _, answer := range all {
 		switch rr := answer.(type) {
 		case *dns.SRV:
-			if rr.Target == service.Hostname() {
+			if strings.EqualFold(rr.Target, service.Hostname()) {
 				// Ignore records coming from ourself
 				continue
 			}
-			if rr.Hdr.Name != service.EscapedServiceInstanceName() {
+			if !strings.EqualFold(rr.Hdr.Name, service.EscapedServiceInstanceName()) {
 				// Ignore records from other service instances
 				continue
 			}
 		case *dns.A:
-			if rr.Hdr.Name != service.Hostname() {
+			if !strings.EqualFold(rr.Hdr.Name, service.Hostname()) {
 				// Ignore IPv4 address from other hosts
 				continue
 			}
 
 			ip := rr.A.To4()
-			if service.HasIPOnAnyInterface(ip) {
+			if isLocalIP(ip) {
 				// Ignore this record because we know that the service
 				// has this ip address but on a different interface.
 				continue
 			}
 
 		case *dns.AAAA:
-			if rr.Hdr.Name != service.Hostname() {
+			if !strings.EqualFold(rr.Hdr.Name, service.Hostname()) {
 				// Ignore IPv6 address from other hosts
 				continue
 			}
 
 			ip := rr.AAAA.To16()
-			if service.HasIPOnAnyInterface(ip) {
+			if isLocalIP(ip) {
 				// Ignore this record because we know that the service
 				// has this ip address but on a different interface.
 				continue

@@ -50,7 +50,8 @@ under sponsorship from the FreeBSD Foundation.
 				services.includes('samba-server'),
 				services.includes('nfs'),
 				services.includes('iscsi'),
-				services.includes('dhcp-server')
+				services.includes('dhcp-server'),
+				services.includes('mdns')
 			)
 		);
 	});

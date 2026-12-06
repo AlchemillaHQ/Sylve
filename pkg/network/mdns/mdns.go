@@ -10,6 +10,7 @@ package dnssd
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"sync"
@@ -34,7 +35,7 @@ var (
 		Port: 5353,
 	}
 
-	TTLDefault  uint32 = 75 * 6
+	TTLDefault  uint32 = 75 * 60
 	TTLHostname uint32 = 120
 )
 
@@ -100,6 +101,8 @@ type mdnsConn struct {
 	ipv6      *ipv6.PacketConn
 	udpConn4  *net.UDPConn
 	udpConn6  *net.UDPConn
+	ifaces    []string
+	writeMu   sync.Mutex
 	ch        chan *Request
 	closed    chan struct{}
 	readOnce  sync.Once
@@ -164,10 +167,6 @@ func newMDNSConn(ifs ...string) (*mdnsConn, error) {
 		}
 		if err := connIPv4.SetMulticastTTL(255); err != nil {
 		}
-
-		for _, iface := range MulticastInterfaces(ifs...) {
-			connIPv4.JoinGroup(iface, &net.UDPAddr{IP: IPv4LinkLocalMulticast})
-		}
 	}
 
 	conn6, err := net.ListenUDP("udp6", AddrIPv6LinkLocalMulticast)
@@ -184,23 +183,34 @@ func newMDNSConn(ifs ...string) (*mdnsConn, error) {
 		}
 		if err := connIPv6.SetMulticastHopLimit(255); err != nil {
 		}
-		for _, iface := range MulticastInterfaces(ifs...) {
-			connIPv6.JoinGroup(iface, &net.UDPAddr{IP: IPv6LinkLocalMulticast})
-		}
 	}
 
 	if err := first(errs...); connIPv4 == nil && connIPv6 == nil {
 		return nil, fmt.Errorf("Failed setting up UDP server: %v", err)
 	}
 
-	return &mdnsConn{
+	conn := &mdnsConn{
 		ipv4:     connIPv4,
 		ipv6:     connIPv6,
 		udpConn4: conn4,
 		udpConn6: conn6,
-		ch:       make(chan *Request),
+		ifaces:   ifs,
+		ch:       make(chan *Request, 32),
 		closed:   make(chan struct{}),
-	}, nil
+	}
+	conn.joinGroups()
+	return conn, nil
+}
+
+func (c *mdnsConn) joinGroups() {
+	for _, iface := range MulticastInterfaces(c.ifaces...) {
+		if c.ipv4 != nil {
+			_ = c.ipv4.JoinGroup(iface, &net.UDPAddr{IP: IPv4LinkLocalMulticast})
+		}
+		if c.ipv6 != nil {
+			_ = c.ipv6.JoinGroup(iface, &net.UDPAddr{IP: IPv6LinkLocalMulticast})
+		}
+	}
 }
 
 func (c *mdnsConn) close() {
@@ -230,7 +240,12 @@ func (c *mdnsConn) read(ctx context.Context) <-chan *Request {
 		go func() {
 			select {
 			case <-ctx.Done():
-				c.close()
+				if c.ipv4 != nil {
+					_ = c.ipv4.SetReadDeadline(time.Now())
+				}
+				if c.ipv6 != nil {
+					_ = c.ipv6.SetReadDeadline(time.Now())
+				}
 			case <-c.closed:
 			}
 		}()
@@ -272,7 +287,7 @@ func (c *mdnsConn) readInto(ctx context.Context, ch chan *Request) {
 
 				if n > 0 {
 					m := new(dns.Msg)
-					if err := m.Unpack(buf); err == nil && !shouldIgnore(m) {
+					if err := m.Unpack(buf[:n]); err == nil && !shouldIgnore(m) {
 						select {
 						case ch <- &Request{m, udpAddr, iface}:
 						case <-ctx.Done():
@@ -317,7 +332,7 @@ func (c *mdnsConn) readInto(ctx context.Context, ch chan *Request) {
 
 				if n > 0 {
 					m := new(dns.Msg)
-					if err := m.Unpack(buf); err == nil && !shouldIgnore(m) {
+					if err := m.Unpack(buf[:n]); err == nil && !shouldIgnore(m) {
 						select {
 						case ch <- &Request{m, udpAddr, iface}:
 						case <-ctx.Done():
@@ -333,18 +348,24 @@ func (c *mdnsConn) readInto(ctx context.Context, ch chan *Request) {
 }
 
 func (c *mdnsConn) sendQuery(m *dns.Msg, iface *net.Interface) error {
+	c.writeMu.Lock()
+	defer c.writeMu.Unlock()
 	sanitizeQuery(m)
 
 	return c.writeMsg(m, iface)
 }
 
 func (c *mdnsConn) sendResponse(m *dns.Msg, iface *net.Interface) error {
+	c.writeMu.Lock()
+	defer c.writeMu.Unlock()
 	sanitizeResponse(m)
 
 	return c.writeMsg(m, iface)
 }
 
 func (c *mdnsConn) sendResponseTo(m *dns.Msg, iface *net.Interface, addr *net.UDPAddr) error {
+	c.writeMu.Lock()
+	defer c.writeMu.Unlock()
 	if !isLegacyUnicastSource(addr) {
 		sanitizeResponse(m)
 	}
@@ -353,54 +374,52 @@ func (c *mdnsConn) sendResponseTo(m *dns.Msg, iface *net.Interface, addr *net.UD
 }
 
 func (c *mdnsConn) writeMsg(m *dns.Msg, iface *net.Interface) error {
-	var err error
+	var errs []error
 	if c.ipv4 != nil {
-		err = c.writeMsgTo(m, iface, AddrIPv4LinkLocalMulticast)
+		errs = append(errs, c.writeMsgTo(m, iface, AddrIPv4LinkLocalMulticast))
 	}
 
 	if c.ipv6 != nil {
-		err = c.writeMsgTo(m, iface, AddrIPv6LinkLocalMulticast)
+		errs = append(errs, c.writeMsgTo(m, iface, AddrIPv6LinkLocalMulticast))
 	}
 
-	return err
+	return errors.Join(errs...)
 }
 
 func (c *mdnsConn) writeMsgTo(m *dns.Msg, iface *net.Interface, addr *net.UDPAddr) error {
 	if !isLegacyUnicastSource(addr) {
 		sanitizeMsg(m)
 	}
+	m.Compress = true
+	out, err := m.Pack()
+	if err != nil {
+		return err
+	}
 
-	if c.ipv4 != nil && addr.IP.To4() != nil {
-		if out, err := m.Pack(); err == nil {
-			var ctrl *ipv4.ControlMessage
-			if iface != nil {
-				ctrl = &ipv4.ControlMessage{
-					IfIndex: iface.Index,
-				}
-			}
-			c.ipv4.PacketConn.SetWriteDeadline(time.Now().Add(time.Second))
-			if _, err = c.ipv4.WriteTo(out, ctrl, addr); err != nil {
+	if addr.IP.To4() != nil {
+		if c.ipv4 == nil {
+			return nil
+		}
+		if iface != nil && addr.IP.IsMulticast() {
+			if err := c.ipv4.SetMulticastInterface(iface); err != nil {
 				return err
 			}
 		}
+		_ = c.ipv4.SetWriteDeadline(time.Now().Add(time.Second))
+		_, err = c.ipv4.WriteTo(out, nil, addr)
+		return err
 	}
 
-	if c.ipv6 != nil && addr.IP.To4() == nil {
-		if out, err := m.Pack(); err == nil {
-			var ctrl *ipv6.ControlMessage
-			if iface != nil {
-				ctrl = &ipv6.ControlMessage{
-					IfIndex: iface.Index,
-				}
-			}
-			c.ipv6.PacketConn.SetWriteDeadline(time.Now().Add(time.Second))
-			if _, err = c.ipv6.WriteTo(out, ctrl, addr); err != nil {
-				return err
-			}
-		}
+	if c.ipv6 == nil {
+		return nil
 	}
-
-	return nil
+	var ctrl *ipv6.ControlMessage
+	if iface != nil {
+		ctrl = &ipv6.ControlMessage{IfIndex: iface.Index}
+	}
+	_ = c.ipv6.SetWriteDeadline(time.Now().Add(time.Second))
+	_, err = c.ipv6.WriteTo(out, ctrl, addr)
+	return err
 }
 
 func shouldIgnore(m *dns.Msg) bool {

@@ -26,7 +26,8 @@ export function getNodeNavigation(
 	samba: boolean,
 	nfs: boolean,
 	iscsi: boolean,
-	dhcp: boolean
+	dhcp: boolean,
+	mdns: boolean
 ): NavigationItem[] {
 	const host: Need = ['Sys.Audit', hostPath];
 	const modify: Need = ['Sys.Modify', hostPath];
@@ -313,7 +314,29 @@ export function getNodeNavigation(
 						}
 					]
 				},
-				preview('network-mdns', 'mDNS', 'icon-[mdi--broadcast]'),
+				...(mdns
+					? [
+							{
+								id: 'network-mdns',
+								label: 'mDNS',
+								icon: 'icon-[mdi--broadcast]',
+								children: [
+									{
+										id: 'network-mdns-records',
+										label: 'Records',
+										icon: 'icon-[mdi--format-list-bulleted]',
+										href: `/${node}/network/mdns/records`
+									},
+									{
+										id: 'network-mdns-settings',
+										label: 'Settings',
+										icon: 'icon-[mdi--cog-outline]',
+										href: `/${node}/network/mdns/settings`
+									}
+								]
+							}
+						]
+					: []),
 				preview('network-settings', 'Global Configuration', 'icon-[mdi--cog-outline]')
 			]
 		},

@@ -186,7 +186,7 @@ under sponsorship from the FreeBSD Foundation.
 {#snippet nameCell(client: WireGuardClient)}
 	{@const status = clientStatus(client)}
 	<div class="grid grid-cols-[minmax(0,1fr)] justify-items-start">
-		<span class="flex max-w-full min-w-0 items-baseline gap-2">
+		<span class="flex max-w-full min-w-0 items-baseline">
 			<button
 				type="button"
 				class="focus-visible:ring-ring text-zen-highlight-foreground min-w-0 cursor-pointer truncate rounded-sm text-left font-medium underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none"
@@ -196,7 +196,7 @@ under sponsorship from the FreeBSD Foundation.
 			>
 				{client.name}
 			</button>
-			<span class="text-muted-foreground shrink-0 font-mono text-xs">(wgc{client.id})</span>
+			<span class="text-muted-foreground shrink-0 font-mono text-xs">&nbsp;(wgc{client.id})</span>
 		</span>
 		<span class="text-muted-foreground flex min-w-0 items-center gap-2 text-xs">
 			{@render dot(status.tone)}

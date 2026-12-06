@@ -73,6 +73,27 @@ func TestMDNSConnReadStopsAfterContextCancellation(t *testing.T) {
 	cancel()
 
 	waitForMDNSReaders(t, conn)
+	select {
+	case <-conn.closed:
+		t.Fatal("cancelling the read closed the socket, so goodbyes can't be sent")
+	default:
+	}
+}
+
+func TestMDNSConnSendsMulticastOnTheChosenInterface(t *testing.T) {
+	conn := newLoopbackMDNSConn(t)
+	iface, err := loopbackInterface()
+	if err != nil {
+		t.Fatal(err)
+	}
+	msg := new(dns.Msg)
+	msg.Response = true
+	_ = conn.writeMsgTo(msg, iface, &net.UDPAddr{IP: net.IPv4(239, 255, 42, 99), Port: 45353})
+
+	chosen, err := conn.ipv4.MulticastInterface()
+	if err != nil || chosen == nil || chosen.Index != iface.Index {
+		t.Fatalf("multicast interface = %v, %v; want %s", chosen, err, iface.Name)
+	}
 }
 
 func TestMDNSConnReadDeliversPacket(t *testing.T) {

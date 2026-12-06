@@ -317,7 +317,7 @@ func TestDenyingAs(t *testing.T) {
 					A: net.ParseIP("169.254.99.200"),
 				},
 			},
-			Result: true,
+			Result: false,
 		},
 		{
 			This:   []*dns.A{},
@@ -330,5 +330,39 @@ func TestDenyingAs(t *testing.T) {
 		if is, want := areDenyingAs(test.This, test.That), test.Result; is != want {
 			t.Fatalf("%v != %v is=%v want=%v", test.This, test.That, is, want)
 		}
+	}
+}
+
+func TestProbeConflictsWithExistingOwnersAndLaterProbes(t *testing.T) {
+	srv, err := NewService(Config{Name: "Office", Type: "_smb._tcp", Host: "zeus", Port: 445})
+	if err != nil {
+		t.Fatal(err)
+	}
+	iface := &net.Interface{Name: "test0"}
+	srv.ifaceIPs = map[string][]net.IP{iface.Name: {net.IPv4(192, 0, 2, 20)}}
+	theirs := func(ip net.IP) []dns.RR {
+		return []dns.RR{&dns.A{Hdr: dns.RR_Header{Name: srv.Hostname(), Rrtype: dns.TypeA, Class: dns.ClassINET, Ttl: 120}, A: ip}}
+	}
+	request := func(msg *dns.Msg) *Request {
+		return &Request{msg: msg, from: &net.UDPAddr{IP: net.IPv4(192, 0, 2, 99), Port: 5353}, iface: iface}
+	}
+
+	if !probeConflictsIn(request(&dns.Msg{MsgHdr: dns.MsgHdr{Response: true}, Answer: theirs(net.IPv4(192, 0, 2, 10))}), srv).hostname {
+		t.Fatal("an existing owner with a lower address wasn't a conflict")
+	}
+	if probeConflictsIn(request(&dns.Msg{Ns: theirs(net.IPv4(192, 0, 2, 10))}), srv).hostname {
+		t.Fatal("a simultaneous probe that loses the tie-break was a conflict")
+	}
+	if !probeConflictsIn(request(&dns.Msg{Ns: theirs(net.IPv4(192, 0, 2, 30))}), srv).hostname {
+		t.Fatal("a simultaneous probe that wins the tie-break wasn't a conflict")
+	}
+	if !areDenyingAs(
+		[]*dns.A{{A: net.IPv4(10, 0, 0, 9)}, {A: net.IPv4(10, 0, 0, 10)}},
+		[]*dns.A{{A: net.IPv4(10, 0, 0, 9)}},
+	) {
+		t.Fatal("a longer record set didn't win the tie-break")
+	}
+	if msg := probeQuery(srv, iface).msg; isUnicastQuestion(msg.Question[0]) || isUnicastQuestion(msg.Question[1]) {
+		t.Fatal("probes asked for unicast replies, which the shared socket can miss")
 	}
 }

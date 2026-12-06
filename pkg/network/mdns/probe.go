@@ -9,10 +9,12 @@
 package dnssd
 
 import (
+	"cmp"
 	"context"
+	"errors"
 	"math/rand"
 	"net"
-	"sort"
+	"slices"
 	"strings"
 	"time"
 
@@ -95,7 +97,7 @@ func probeService(ctx context.Context, conn MDNSConn, srv Service, delay time.Du
 		time.Sleep(delay)
 	}
 
-	return
+	return srv, errors.New("mdns probing kept finding conflicts")
 }
 
 func probe(ctx context.Context, conn MDNSConn, requests <-chan *Request, service Service) (conflict probeConflict, err error) {
@@ -118,22 +120,9 @@ func probe(ctx context.Context, conn MDNSConn, requests <-chan *Request, service
 				continue
 			}
 
-			reqAs, reqAAAAs, reqSRVs := splitRecords(filterRecords(rsp, &service))
-
-			as := A(service, rsp.iface)
-			aaaas := AAAA(service, rsp.iface)
-
-			if len(reqAs) > 0 && len(as) > 0 && areDenyingAs(reqAs, as) {
-				conflict.hostname = true
-			}
-
-			if len(reqAAAAs) > 0 && len(aaaas) > 0 && areDenyingAAAAs(reqAAAAs, aaaas) {
-				conflict.hostname = true
-			}
-
-			if len(reqSRVs) > 0 {
-				conflict.serviceName = true
-			}
+			found := probeConflictsIn(rsp, service)
+			conflict.hostname = conflict.hostname || found.hostname
+			conflict.serviceName = conflict.serviceName || found.serviceName
 
 		case <-ctx.Done():
 			err = ctx.Err()
@@ -156,6 +145,34 @@ func probe(ctx context.Context, conn MDNSConn, requests <-chan *Request, service
 			queryTime = time.After(250 * time.Millisecond)
 		}
 	}
+}
+
+func probeConflictsIn(rsp *Request, service Service) probeConflict {
+	if rsp.msg.Response {
+		as, aaaas, srvs := splitRecords(filterRecords(rsp, &service))
+		return probeConflict{
+			hostname:    len(as) > 0 || len(aaaas) > 0,
+			serviceName: len(srvs) > 0,
+		}
+	}
+
+	authority := &Request{msg: &dns.Msg{Ns: rsp.msg.Ns}, from: rsp.from, iface: rsp.iface}
+	theirAs, theirAAAAs, theirSRVs := splitRecords(filterRecords(authority, &service))
+	ourAs := A(service, rsp.iface)
+	ourAAAAs := AAAA(service, rsp.iface)
+
+	var conflict probeConflict
+	if len(theirAs) > 0 && len(ourAs) > 0 && areDenyingAs(theirAs, ourAs) {
+		conflict.hostname = true
+	}
+	if len(theirAAAAs) > 0 && len(ourAAAAs) > 0 && areDenyingAAAAs(theirAAAAs, ourAAAAs) {
+		conflict.hostname = true
+	}
+	ours := SRV(service)
+	conflict.serviceName = slices.ContainsFunc(theirSRVs, func(theirs *dns.SRV) bool {
+		return isDenyingSRV(theirs, ours)
+	})
+	return conflict
 }
 
 func drainProbeRequests(requests <-chan *Request) {
@@ -185,9 +202,6 @@ func probeQuery(service Service, iface *net.Interface) *Query {
 		Qtype:  dns.TypeANY,
 		Qclass: dns.ClassINET,
 	}
-
-	setQuestionUnicast(&instanceQ)
-	setQuestionUnicast(&hostQ)
 
 	msg.Question = []dns.Question{instanceQ, hostQ}
 
@@ -220,90 +234,39 @@ func (pr probeConflict) hasAny() bool {
 	return pr.hostname || pr.serviceName
 }
 
-func isDenyingA(this *dns.A, that *dns.A) bool {
-	if strings.EqualFold(this.Hdr.Name, that.Hdr.Name) {
-		if !isValidRR(this) {
-			return true
-		}
-
-		switch compareIP(this.A.To4(), that.A.To4()) {
-		case -1:
-		case 1:
-			return true
-		default:
-		}
-	}
-
-	return false
-}
-
-func isDenyingAAAA(this *dns.AAAA, that *dns.AAAA) bool {
-	if strings.EqualFold(this.Hdr.Name, that.Hdr.Name) {
-		if !isValidRR(this) {
-			return true
-		}
-
-		switch compareIP(this.AAAA.To16(), that.AAAA.To16()) {
-		case -1:
-		case 1:
-			return true
-		default:
-		}
-	}
-
-	return false
-}
-
 func areDenyingAs(this []*dns.A, that []*dns.A) bool {
-	if len(this) != len(that) {
-		return true
+	theirs := make([]net.IP, 0, len(this))
+	for _, a := range this {
+		theirs = append(theirs, a.A.To4())
 	}
-
-	sort.Sort(byAIP(this))
-	sort.Sort(byAIP(that))
-
-	for i, ti := range this {
-		ta := that[i]
-		if isDenyingA(ti, ta) {
-			return true
-		}
+	ours := make([]net.IP, 0, len(that))
+	for _, a := range that {
+		ours = append(ours, a.A.To4())
 	}
-
-	return false
+	return compareIPSets(theirs, ours) > 0
 }
 
 func areDenyingAAAAs(this []*dns.AAAA, that []*dns.AAAA) bool {
-	if len(this) != len(that) {
-		return true
+	theirs := make([]net.IP, 0, len(this))
+	for _, aaaa := range this {
+		theirs = append(theirs, aaaa.AAAA.To16())
 	}
+	ours := make([]net.IP, 0, len(that))
+	for _, aaaa := range that {
+		ours = append(ours, aaaa.AAAA.To16())
+	}
+	return compareIPSets(theirs, ours) > 0
+}
 
-	sort.Sort(byAAAAIP(this))
-	sort.Sort(byAAAAIP(that))
-
-	for i, ti := range this {
-		ta := that[i]
-		if isDenyingAAAA(ti, ta) {
-			return true
+func compareIPSets(this []net.IP, that []net.IP) int {
+	slices.SortFunc(this, compareIP)
+	slices.SortFunc(that, compareIP)
+	for i := range min(len(this), len(that)) {
+		if c := compareIP(this[i], that[i]); c != 0 {
+			return c
 		}
 	}
-
-	return false
-}
-
-type byAIP []*dns.A
-
-func (a byAIP) Len() int      { return len(a) }
-func (a byAIP) Swap(i, j int) { a[i], a[j] = a[j], a[i] }
-func (a byAIP) Less(i, j int) bool {
-	return strings.Compare(a[i].A.To4().String(), a[j].A.To4().String()) == -1
-}
-
-type byAAAAIP []*dns.AAAA
-
-func (a byAAAAIP) Len() int      { return len(a) }
-func (a byAAAAIP) Swap(i, j int) { a[i], a[j] = a[j], a[i] }
-func (a byAAAAIP) Less(i, j int) bool {
-	return strings.Compare(a[i].AAAA.To16().String(), a[j].AAAA.To16().String()) == -1
+	return cmp.Compare(len(this), len(that))
 }
 
 func isDenyingSRV(this *dns.SRV, that *dns.SRV) bool {
