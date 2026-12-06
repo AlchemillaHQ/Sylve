@@ -11,6 +11,8 @@ package network
 import (
 	"context"
 	"errors"
+	"net/netip"
+	"slices"
 	"strings"
 	"time"
 
@@ -330,11 +332,15 @@ func (s *Service) collectWireGuardClientMetrics() {
 
 		var kernelRX, kernelTX uint64
 		lastHandshake := time.Time{}
+		cc.endpoint = ""
 		for _, peer := range dev.Peers {
 			kernelRX += uint64(peer.ReceiveBytes)
 			kernelTX += uint64(peer.TransmitBytes)
 			if peer.LastHandshakeTime.After(lastHandshake) {
 				lastHandshake = peer.LastHandshakeTime
+			}
+			if peer.Endpoint != nil {
+				cc.endpoint = peer.Endpoint.IP.String()
 			}
 		}
 
@@ -347,7 +353,9 @@ func (s *Service) collectWireGuardClientMetrics() {
 		cc.tx += kernelTX - cc.kernelLastTX
 		cc.kernelLastRX = kernelRX
 		cc.kernelLastTX = kernelTX
-		cc.lastHandshake = lastHandshake
+		if !lastHandshake.IsZero() {
+			cc.lastHandshake = lastHandshake
+		}
 		cc.dirty = true
 	}
 }
@@ -484,36 +492,11 @@ func (s *Service) resyncMetricsCacheAfterFlush() {
 	}
 }
 
-func equalStringSlice(a []string, b []string) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		if a[i] != b[i] {
-			return false
-		}
-	}
-	return true
-}
-
 func (s *Service) retryWireGuardRuntime() {
-	s.wireGuardServerMutationMutex.Lock()
-	defer s.wireGuardServerMutationMutex.Unlock()
-	if !s.isWireGuardServiceEnabled() {
+	runtimeChanged, ok := s.retryWireGuardServerRuntime()
+	if !ok {
 		return
 	}
-	if s.wgRuntimeSyncPending {
-		if err := loadWireGuardKernelModule(); err != nil {
-			logger.L.Debug().Err(err).Msg("failed to load wireguard kernel module for recovery")
-			return
-		}
-		if err := s.syncWireGuardServiceFirewall(); err != nil {
-			logger.L.Debug().Err(err).Msg("failed to reconcile wireguard firewall for recovery")
-			return
-		}
-		s.wgRuntimeSyncPending = false
-	}
-	runtimeChanged := s.retryWireGuardServerRuntimeLocked()
 	clientsChanged, err := s.refreshWireGuardClientEndpoints()
 	if err != nil {
 		logger.L.Debug().Err(err).Msg("failed to refresh wireguard client endpoints")
@@ -524,6 +507,26 @@ func (s *Service) retryWireGuardRuntime() {
 	if err := s.ReconcileManagedRoutes(); err != nil {
 		logger.L.Debug().Err(err).Msg("failed to reconcile managed routes after wireguard recovery")
 	}
+}
+
+func (s *Service) retryWireGuardServerRuntime() (changed bool, ok bool) {
+	s.wireGuardServerMutationMutex.Lock()
+	defer s.wireGuardServerMutationMutex.Unlock()
+	if !s.isWireGuardServiceEnabled() {
+		return false, false
+	}
+	if s.wgRuntimeSyncPending {
+		if err := loadWireGuardKernelModule(); err != nil {
+			logger.L.Debug().Err(err).Msg("failed to load wireguard kernel module for recovery")
+			return false, false
+		}
+		if err := s.syncWireGuardServiceFirewall(); err != nil {
+			logger.L.Debug().Err(err).Msg("failed to reconcile wireguard firewall for recovery")
+			return false, false
+		}
+		s.wgRuntimeSyncPending = false
+	}
+	return s.retryWireGuardServerRuntimeLocked(), true
 }
 
 func (s *Service) retryWireGuardServerRuntimeLocked() bool {
@@ -547,42 +550,74 @@ func (s *Service) retryWireGuardServerRuntimeLocked() bool {
 }
 
 func (s *Service) refreshWireGuardClientEndpoints() (bool, error) {
-	s.wireGuardClientMutationMutex.Lock()
-	defer s.wireGuardClientMutationMutex.Unlock()
-
 	var clients []networkModels.WireGuardClient
 	if err := s.DB.Where("enabled = ?", true).Find(&clients).Error; err != nil {
 		return false, err
 	}
-	runtimeChanged := false
 
+	restarted := false
 	for _, client := range clients {
 		resolved, err := resolveEndpointIPs(client.EndpointHost)
 		if err != nil {
 			logger.L.Debug().Err(err).Uint("client_id", client.ID).Str("endpoint", client.EndpointHost).Msg("failed to resolve wireguard client endpoint")
-			continue
 		}
-
-		cacheKey := strings.TrimSpace(client.EndpointHost)
-		s.wgMonitorMutex.Lock()
-		previous := append([]string(nil), s.wgEndpointCache[cacheKey]...)
-		s.wgEndpointCache[cacheKey] = resolved
-		s.wgMonitorMutex.Unlock()
-
-		interfaceMissing := !wireGuardInterfaceExists(wireGuardClientInterfaceName(client.ID))
-		endpointChanged := len(previous) > 0 && !equalStringSlice(previous, resolved)
-		if !interfaceMissing && !endpointChanged {
-			continue
+		if s.recheckWireGuardClient(client.ID, resolved, err == nil) {
+			restarted = true
 		}
+	}
+	return restarted, nil
+}
 
-		if err := s.applyWireGuardClientRuntime(&client); err != nil {
-			logger.L.Debug().Err(err).Uint("client_id", client.ID).Str("endpoint", client.EndpointHost).Msg("failed to retry wireguard client runtime")
-			continue
-		}
+func (s *Service) wireGuardClientEndpoint(id uint) string {
+	s.wgMetricsMutex.RLock()
+	defer s.wgMetricsMutex.RUnlock()
+	if cached, ok := s.wgClientMetricsCache[id]; ok {
+		return cached.endpoint
+	}
+	return ""
+}
 
-		_ = s.DB.Model(&client).Update("restarted_at", wireGuardCurrentTime()).Error
-		runtimeChanged = true
+func (s *Service) recheckWireGuardClient(id uint, resolved []string, resolvedOK bool) bool {
+	s.wireGuardServerMutationMutex.Lock()
+	defer s.wireGuardServerMutationMutex.Unlock()
+	if !s.isWireGuardServiceEnabled() {
+		return false
+	}
+	s.wireGuardClientMutationMutex.Lock()
+	defer s.wireGuardClientMutationMutex.Unlock()
+
+	client, err := s.loadWireGuardClient(id)
+	if err != nil || !client.Enabled {
+		return false
 	}
 
-	return runtimeChanged, nil
+	configured := s.wireGuardClientEndpoint(id)
+	missing := !wireGuardInterfaceExists(wireGuardClientInterfaceName(id))
+	if missing || (resolvedOK && configured != "" && !slices.Contains(resolved, configured)) {
+		if !resolvedOK {
+			return false
+		}
+		created, err := s.applyWireGuardClientRuntime(client)
+		if err != nil {
+			logger.L.Debug().Err(err).Uint("client_id", id).Str("endpoint", client.EndpointHost).Msg("failed to retry wireguard client runtime")
+			return false
+		}
+		if created {
+			if err := s.markWireGuardClientRestarted(client); err != nil {
+				logger.L.Debug().Err(err).Uint("client_id", id).Msg("failed to record wireguard client restart")
+			}
+		}
+		return created
+	}
+
+	if endpoint, err := netip.ParseAddr(configured); err == nil {
+		var routes []string
+		if client.RouteAllowedIPs {
+			routes = expandedWireGuardRouteCIDRs(client.AllowedIPs)
+		}
+		if err := s.reconcileWireGuardClientEndpointRoute(client, endpoint, routes); err != nil {
+			logger.L.Debug().Err(err).Uint("client_id", id).Msg("failed to refresh wireguard client endpoint route")
+		}
+	}
+	return false
 }

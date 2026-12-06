@@ -20475,7 +20475,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Permanently remove an outbound WireGuard client and its runtime interface",
+                "description": "Permanently remove an outbound WireGuard client and its runtime interface. Refused with a wireguard_client_in_use_by_* conflict while anything in its usedBy list uses it.",
                 "produces": [
                     "application/json"
                 ],
@@ -20520,6 +20520,12 @@
                     },
                     "404": {
                         "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
                         "schema": {
                             "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
                         }
@@ -20601,6 +20607,12 @@
                     },
                     "404": {
                         "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
                         "schema": {
                             "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
                         }
@@ -41031,6 +41043,12 @@
                 },
                 "uptime": {
                     "type": "integer"
+                },
+                "usedBy": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_db_models_network.SwitchUsage"
+                    }
                 }
             }
         },

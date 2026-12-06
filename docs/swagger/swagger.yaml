@@ -4917,6 +4917,10 @@ definitions:
         type: string
       uptime:
         type: integer
+      usedBy:
+        items:
+          $ref: '#/definitions/github_com_alchemillahq_sylve_internal_db_models_network.SwitchUsage'
+        type: array
     type: object
   github_com_alchemillahq_sylve_internal_db_models_network.WireGuardClientRuntimeState:
     enum:
@@ -26978,7 +26982,8 @@ paths:
   /network/wireguard/clients/{clientId}:
     delete:
       description: Permanently remove an outbound WireGuard client and its runtime
-        interface
+        interface. Refused with a wireguard_client_in_use_by_* conflict while anything
+        in its usedBy list uses it.
       parameters:
       - description: WireGuard Client ID
         in: path
@@ -27007,6 +27012,10 @@ paths:
             $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
         "404":
           description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "409":
+          description: Conflict
           schema:
             $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
         "500":
@@ -27060,6 +27069,10 @@ paths:
             $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
         "404":
           description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "409":
+          description: Conflict
           schema:
             $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
         "413":

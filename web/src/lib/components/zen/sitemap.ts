@@ -303,7 +303,12 @@ export function getNodeNavigation(
 									icon: 'icon-[mdi--dns]',
 									href: `/${node}/network/vpn/wireguard/server`
 								},
-								preview('network-wireguard-clients', 'Clients', 'icon-[mdi--account]')
+								{
+									id: 'network-wireguard-clients',
+									label: 'Clients',
+									icon: 'icon-[mdi--account]',
+									href: `/${node}/network/vpn/wireguard/clients`
+								}
 							]
 						}
 					]

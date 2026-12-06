@@ -224,7 +224,7 @@ under sponsorship from the FreeBSD Foundation.
 			getSwitches(hostname).catch(() => null),
 			getVMsResult(options).catch(() => null),
 			getJailsResult(options).catch(() => null),
-			getWireGuardClients(lifetime.signal).catch(() => null)
+			getWireGuardClients(options).catch(() => null)
 		]);
 		if (lifetime.signal.aborted) return;
 		owners = {

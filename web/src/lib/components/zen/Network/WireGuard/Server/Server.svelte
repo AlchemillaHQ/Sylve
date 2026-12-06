@@ -45,7 +45,7 @@ under sponsorship from the FreeBSD Foundation.
 	import { firewallInterfaceChoices } from '../../Firewall/rules';
 	import Config from './Config.svelte';
 	import PeerEditor from './Peer.svelte';
-	import Remove from './Remove.svelte';
+	import Remove from '../Remove.svelte';
 	import { NOT_SET_UP, peerStatus, requestError, SERVICE_OFF, type ServerData } from './server';
 	import Settings from './Settings.svelte';
 
@@ -687,6 +687,7 @@ under sponsorship from the FreeBSD Foundation.
 			action={(options) => wireGuardServerPeers.remove(peer.id, options)}
 			missing="wireguard_server_peer_not_found"
 			done="{peer.name} deleted"
+			describeError={requestError}
 			onClose={() => (removing = null)}
 			onDone={() => void load()}
 		/>
@@ -703,6 +704,7 @@ under sponsorship from the FreeBSD Foundation.
 					: 'Its settings are'} removed with it, and every tunnel closes."
 			action={deinitWireGuardServer}
 			done="WireGuard server removed"
+			describeError={requestError}
 			onClose={() => (removing = null)}
 			onDone={() => void load()}
 		/>

@@ -145,10 +145,14 @@ func newNetworkServiceForTest(t *testing.T, migrateModels ...any) (*Service, *go
 
 	db := newNetworkServiceTestDB(t, migrateModels...)
 	t.Cleanup(SetPFDevicePathForTest(filepath.Join(t.TempDir(), "pf")))
+	previousFIBCount := getNetFIBCountFunc
+	getNetFIBCountFunc = func() (int64, error) { return 8, nil }
+	t.Cleanup(func() { getNetFIBCountFunc = previousFIBCount })
 	return &Service{
-		DB:                db,
-		TelemetryDB:       db,
-		firewallTelemetry: newFirewallTelemetryRuntime(),
+		DB:                    db,
+		TelemetryDB:           db,
+		firewallTelemetry:     newFirewallTelemetryRuntime(),
+		wireGuardUDPPortInUse: func(int) bool { return false },
 	}, db
 }
 

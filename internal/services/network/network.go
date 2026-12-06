@@ -69,6 +69,7 @@ type wgClientMetricsCache struct {
 	restartedAt       time.Time
 	runtimeState      networkModels.WireGuardClientRuntimeState
 	runtimeObservedAt time.Time
+	endpoint          string
 	dirty             bool
 }
 
@@ -102,10 +103,11 @@ type Service struct {
 	wgClient                     *wgctrl.Client
 	wgClientMutex                sync.Mutex
 	wgMetricsMutex               sync.RWMutex
-	wgEndpointCache              map[string][]string
 	wgServerCache                *wgServerMetricsCache
 	wgServerRoutes               map[string]struct{}
 	wgServerRoutesMutex          sync.Mutex
+	wgClientRoutes               map[uint]map[string]struct{}
+	wgClientRoutesMutex          sync.Mutex
 	wgClientMetricsCache         map[uint]*wgClientMetricsCache
 	listSnapshotMigrationOnce    sync.Once
 
@@ -150,7 +152,6 @@ func NewNetworkService(db *gorm.DB, telemetryDB *gorm.DB, libvirt libvirtService
 		TelemetryDB:          telemetryDB,
 		LibVirt:              libvirt,
 		firewallTelemetry:    newFirewallTelemetryRuntime(),
-		wgEndpointCache:      map[string][]string{},
 		wgClientMetricsCache: make(map[uint]*wgClientMetricsCache),
 	}
 

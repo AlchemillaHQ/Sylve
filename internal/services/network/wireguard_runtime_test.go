@@ -75,74 +75,6 @@ func TestExpandedWireGuardRouteCIDRsExpandsDefaultRoutes(t *testing.T) {
 	}
 }
 
-func TestAddEndpointHostRouteUsesGatewayFromRouteGet(t *testing.T) {
-	previousRunCommand := wireGuardRunCommand
-	t.Cleanup(func() {
-		wireGuardRunCommand = previousRunCommand
-	})
-
-	var calls [][]string
-	wireGuardRunCommand = func(command string, args ...string) (string, error) {
-		if command != "/sbin/route" {
-			return "", fmt.Errorf("unexpected command: %s", command)
-		}
-
-		full := append([]string{command}, args...)
-		calls = append(calls, full)
-
-		if len(args) >= 2 && args[len(args)-2] == "get" {
-			return "gateway: 178.63.44.129\ninterface: em0\n", nil
-		}
-		return "", nil
-	}
-
-	if err := addEndpointHostRoute("94.207.111.109", 0); err != nil {
-		t.Fatalf("expected host route add success, got error: %v", err)
-	}
-
-	if len(calls) != 2 {
-		t.Fatalf("expected 2 route calls (get+add), got %d", len(calls))
-	}
-
-	expectedAdd := "/sbin/route -n add -host 94.207.111.109 178.63.44.129"
-	gotAdd := strings.Join(calls[1], " ")
-	if gotAdd != expectedAdd {
-		t.Fatalf("unexpected add command: got %q want %q", gotAdd, expectedAdd)
-	}
-}
-
-func TestAddEndpointHostRouteUsesInterfaceWhenGatewayIsLink(t *testing.T) {
-	previousRunCommand := wireGuardRunCommand
-	t.Cleanup(func() {
-		wireGuardRunCommand = previousRunCommand
-	})
-
-	var calls [][]string
-	wireGuardRunCommand = func(command string, args ...string) (string, error) {
-		if command != "/sbin/route" {
-			return "", fmt.Errorf("unexpected command: %s", command)
-		}
-
-		full := append([]string{command}, args...)
-		calls = append(calls, full)
-
-		if len(args) >= 2 && args[len(args)-2] == "get" {
-			return "gateway: link#7\ninterface: em0\n", nil
-		}
-		return "", nil
-	}
-
-	if err := addEndpointHostRoute("94.207.111.109", 0); err != nil {
-		t.Fatalf("expected host route add success, got error: %v", err)
-	}
-
-	expectedAdd := "/sbin/route -n add -host 94.207.111.109 -iface em0"
-	gotAdd := strings.Join(calls[1], " ")
-	if gotAdd != expectedAdd {
-		t.Fatalf("unexpected add command: got %q want %q", gotAdd, expectedAdd)
-	}
-}
-
 func TestAddRouteViaInterfaceIncludesFIB(t *testing.T) {
 	previousRunCommand := wireGuardRunCommand
 	previousRouteTable := wireGuardRouteTable
@@ -325,7 +257,7 @@ func TestApplyWireGuardClientRuntimeFailureRollsBackInterface(t *testing.T) {
 	}
 
 	svc := &Service{}
-	err := svc.applyWireGuardClientRuntime(client)
+	_, err := svc.applyWireGuardClientRuntime(client)
 	if err == nil {
 		t.Fatal("expected apply failure when configure path fails")
 	}
@@ -592,7 +524,6 @@ func TestWireGuardRuntimeIsolatesFailuresAndRetries(t *testing.T) {
 	)
 	seedWireGuardServiceEnabled(t, db)
 	runtime := stubWireGuardServerRuntime(t)
-	svc.wgEndpointCache = make(map[string][]string)
 
 	serverKey := mustGenerateWireGuardPrivateKey(t)
 	server := networkModels.WireGuardServer{
@@ -750,8 +681,13 @@ func (f *fakeWireGuardRuntime) interfaceAddrs(name string) ([]net.Addr, error) {
 
 func (f *fakeWireGuardRuntime) routeTable(uint) ([]kernelRoute, error) {
 	table := make([]kernelRoute, 0, len(f.routes))
-	for cidr, iface := range f.routes {
-		table = append(table, kernelRoute{prefix: netip.MustParsePrefix(cidr).Masked(), iface: iface})
+	for destination, via := range f.routes {
+		prefix, err := netip.ParsePrefix(destination)
+		if err != nil {
+			addr := netip.MustParseAddr(destination)
+			prefix = netip.PrefixFrom(addr, addr.BitLen())
+		}
+		table = append(table, kernelRoute{prefix: prefix.Masked(), gateway: via, iface: via})
 	}
 	return table, nil
 }
@@ -776,6 +712,11 @@ func (f *fakeWireGuardRuntime) runCommand(command string, args ...string) (strin
 	switch command {
 	case "/sbin/ifconfig":
 		return f.handleIfconfig(args...)
+	case "/usr/sbin/setfib":
+		if len(args) > 2 {
+			return f.runCommand(args[2], args[3:]...)
+		}
+		return "", nil
 	case "/sbin/route":
 		for index, arg := range args {
 			if index+2 >= len(args) {
@@ -827,6 +768,11 @@ func (f *fakeWireGuardRuntime) handleIfconfig(args ...string) (string, error) {
 		}
 		delete(f.ifaces, name)
 		f.destroyCounter[name]++
+		for destination, via := range f.routes {
+			if via == name {
+				delete(f.routes, destination)
+			}
+		}
 		return "", nil
 	}
 
@@ -945,10 +891,22 @@ func TestWireGuardClientRuntimeSkipsRoutesAnotherInterfaceUses(t *testing.T) {
 	client.AllowedIPs = []string{"10.40.0.0/16", "10.41.0.0/16"}
 
 	svc := &Service{}
-	if err := svc.applyWireGuardClientRuntime(&client); err != nil {
+	if _, err := svc.applyWireGuardClientRuntime(&client); err != nil {
 		t.Fatalf("a route another interface uses stopped the client: %v", err)
 	}
 	if runtime.routes["10.40.0.0/16"] != "lo0" || runtime.routes["10.41.0.0/16"] != wireGuardClientInterfaceName(client.ID) {
 		t.Fatalf("routes after apply: %v", runtime.routes)
+	}
+}
+
+func TestWireGuardEndpointRouteDeleteLeavesOtherRoutes(t *testing.T) {
+	runtime := stubWireGuardClientRuntime(t)
+	runtime.routes["203.0.113.5"] = "lo0"
+	if err := deleteWireGuardEndpointRoute("203.0.113.5", "192.0.2.1"); err != nil || runtime.routes["203.0.113.5"] != "lo0" {
+		t.Fatalf("deleted a host route Sylve didn't add: err=%v routes=%v", err, runtime.routes)
+	}
+	runtime.routes["203.0.113.5"] = "192.0.2.1"
+	if err := deleteWireGuardEndpointRoute("203.0.113.5", "192.0.2.1"); err != nil || runtime.routes["203.0.113.5"] != "" {
+		t.Fatalf("kept the host route Sylve added: err=%v routes=%v", err, runtime.routes)
 	}
 }

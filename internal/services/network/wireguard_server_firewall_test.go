@@ -149,6 +149,7 @@ func TestWireGuardServerInitRejectsOccupiedUDPPort(t *testing.T) {
 		&networkModels.WireGuardClient{},
 	)
 	seedWireGuardServiceEnabled(t, db)
+	svc.wireGuardUDPPortInUse = nil
 
 	listener, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.ParseIP("127.0.0.1"), Port: 0})
 	if err != nil {

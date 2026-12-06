@@ -359,10 +359,8 @@ func configureWireGuardInterface(name string, addresses []string, mtu uint, metr
 		}
 	}
 
-	if metric > 0 {
-		if err := wireGuardSetMetricNativeOrShell(name, metric); err != nil {
-			return fmt.Errorf("failed_to_set_wireguard_metric: %w", err)
-		}
+	if err := wireGuardSetMetricNativeOrShell(name, metric); err != nil {
+		return fmt.Errorf("failed_to_set_wireguard_metric: %w", err)
 	}
 
 	if err := wireGuardSetUpNativeOrShell(name); err != nil {
@@ -504,35 +502,6 @@ func wireGuardRunRoute(fib uint, routeArgs ...string) (string, error) {
 	return wireGuardRunCommand("/sbin/route", routeArgs...)
 }
 
-func isRouteNotFoundError(err error) bool {
-	if err == nil {
-		return false
-	}
-
-	lower := strings.ToLower(err.Error())
-	return strings.Contains(lower, "route has not been found") ||
-		strings.Contains(lower, "not in table") ||
-		strings.Contains(lower, "network is unreachable")
-}
-
-func isRouteAlreadyExistsError(err error) bool {
-	if err == nil {
-		return false
-	}
-
-	lower := strings.ToLower(err.Error())
-	return strings.Contains(lower, "file exists") || strings.Contains(lower, "already in table")
-}
-
-func isRouteInvalidArgumentError(err error) bool {
-	if err == nil {
-		return false
-	}
-
-	lower := strings.ToLower(err.Error())
-	return strings.Contains(lower, "invalid argument")
-}
-
 func wireGuardRouteInterfaces(cidr string, fib uint) ([]string, error) {
 	prefix, err := netip.ParsePrefix(strings.TrimSpace(cidr))
 	if err != nil {
@@ -584,22 +553,6 @@ func addRouteViaInterface(cidr string, iface string, fib uint) (bool, error) {
 	return true, nil
 }
 
-func hasDefaultWireGuardRouteCIDR(cidrs []string) bool {
-	for _, cidr := range cidrs {
-		_, network, err := net.ParseCIDR(strings.TrimSpace(cidr))
-		if err != nil || network == nil {
-			continue
-		}
-
-		ones, bits := network.Mask.Size()
-		if ones == 0 && (bits == 32 || bits == 128) {
-			return true
-		}
-	}
-
-	return false
-}
-
 func expandedWireGuardRouteCIDRs(cidrs []string) []string {
 	if len(cidrs) == 0 {
 		return []string{}
@@ -628,95 +581,75 @@ func expandedWireGuardRouteCIDRs(cidrs []string) []string {
 	return sortedUnique(expanded)
 }
 
-func addEndpointHostRoute(endpointIP string, fib uint) error {
-	target := strings.TrimSpace(endpointIP)
-	if ip := net.ParseIP(target); ip == nil {
-		return fmt.Errorf("invalid_wireguard_endpoint_ip: %s", endpointIP)
-	}
-
-	args := []string{"-n"}
-	if strings.Contains(target, ":") {
-		args = append(args, "-6")
-	}
-
-	getArgs := append(append([]string{}, args...), "get", target)
-	output, err := wireGuardRunRoute(fib, getArgs...)
-	if err != nil && fib > 0 && isRouteNotFoundError(err) {
-		// In policy-routing setups, the endpoint can be resolvable only in fib 0
-		// during bootstrap. Resolve in fib 0 and still install the endpoint host
-		// route in the target client fib.
-		output, err = wireGuardRunRoute(0, getArgs...)
-	}
+func wireGuardEndpointRouteVia(endpoint netip.Addr, ownVia string) (string, bool, error) {
+	table, err := wireGuardRouteTable(0)
 	if err != nil {
-		return fmt.Errorf("failed_to_get_wireguard_endpoint_route_%s: %w", target, err)
+		return "", false, err
 	}
-
-	gateway := parseRouteGetField(output, "gateway:")
-	iface := parseRouteGetField(output, "interface:")
-
-	addArgs := append(append([]string{}, args...), "add", "-host", target)
-	usingGateway := gateway != "" && !strings.HasPrefix(strings.ToLower(gateway), "link#")
-	if usingGateway {
-		addArgs = append(addArgs, gateway)
-	} else {
-		if iface == "" {
-			return fmt.Errorf("failed_to_resolve_wireguard_endpoint_route_target_%s", target)
+	host := netip.PrefixFrom(endpoint, endpoint.BitLen())
+	var best *kernelRoute
+	for index := range table {
+		route := &table[index]
+		if isManagedWireGuardInterface(route.iface) || !route.prefix.Contains(endpoint) {
+			continue
 		}
-		addArgs = append(addArgs, "-iface", iface)
+		if route.prefix == host {
+			if ownVia != "" && (route.gateway == ownVia || route.iface == ownVia) {
+				continue
+			}
+			return "", true, nil
+		}
+		if best == nil || route.prefix.Bits() > best.prefix.Bits() {
+			best = route
+		}
 	}
-
-	if _, err := wireGuardRunRoute(fib, addArgs...); err != nil {
-		if isRouteAlreadyExistsError(err) {
-			return nil
-		}
-
-		// In non-default FIBs, the resolved upstream gateway might not yet have
-		// a direct host route in that FIB. Prime it via the resolved egress
-		// interface and retry the endpoint host route once.
-		if fib > 0 && usingGateway && iface != "" && net.ParseIP(gateway) != nil && isRouteInvalidArgumentError(err) {
-			gatewayArgs := []string{"-n"}
-			if strings.Contains(gateway, ":") {
-				gatewayArgs = append(gatewayArgs, "-6")
-			}
-			gatewayArgs = append(gatewayArgs, "add", "-host", gateway, "-iface", iface)
-
-			if _, gwErr := wireGuardRunRoute(fib, gatewayArgs...); gwErr != nil && !isRouteAlreadyExistsError(gwErr) {
-				return fmt.Errorf("failed_to_add_wireguard_gateway_route_%s: %w", gateway, gwErr)
-			}
-
-			if _, retryErr := wireGuardRunRoute(fib, addArgs...); retryErr == nil || isRouteAlreadyExistsError(retryErr) {
-				return nil
-			} else {
-				return fmt.Errorf("failed_to_add_wireguard_endpoint_route_%s: %w", target, retryErr)
-			}
-		}
-
-		return fmt.Errorf("failed_to_add_wireguard_endpoint_route_%s: %w", target, err)
+	if best == nil {
+		return "", false, fmt.Errorf("wireguard_endpoint_unroutable: %s", endpoint)
 	}
-
-	return nil
+	if gateway, err := netip.ParseAddr(best.gateway); err == nil {
+		return gateway.String(), false, nil
+	}
+	return best.iface, false, nil
 }
 
-func deleteEndpointHostRoute(endpointIP string, fib uint) error {
-	target := strings.TrimSpace(endpointIP)
-	if ip := net.ParseIP(target); ip == nil {
-		return fmt.Errorf("invalid_wireguard_endpoint_ip: %s", endpointIP)
-	}
-
+func wireGuardEndpointRouteArgs(action string, ip string, via string) []string {
 	args := []string{"-n"}
-	if strings.Contains(target, ":") {
+	if strings.Contains(ip, ":") {
 		args = append(args, "-6")
 	}
-	args = append(args, "delete", "-host", target)
-
-	if _, err := wireGuardRunRoute(fib, args...); err != nil {
-		lower := strings.ToLower(err.Error())
-		if strings.Contains(lower, "not in table") || strings.Contains(lower, "no such process") {
-			return nil
-		}
-		return fmt.Errorf("failed_to_delete_wireguard_endpoint_route_%s: %w", target, err)
+	args = append(args, action, "-host", ip)
+	if _, err := netip.ParseAddr(via); err == nil {
+		return append(args, via)
 	}
+	return append(args, "-iface", via)
+}
 
+func wireGuardEndpointRoutePresent(ip string, via string) (bool, error) {
+	addr, err := netip.ParseAddr(ip)
+	if err != nil {
+		return false, err
+	}
+	table, err := wireGuardRouteTable(0)
+	if err != nil {
+		return false, err
+	}
+	host := netip.PrefixFrom(addr, addr.BitLen())
+	for _, route := range table {
+		if route.prefix == host && (route.gateway == via || route.iface == via) {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func deleteWireGuardEndpointRoute(ip string, via string) error {
+	present, err := wireGuardEndpointRoutePresent(ip, via)
+	if err != nil || !present {
+		return err
+	}
+	if _, err := wireGuardRunRoute(0, wireGuardEndpointRouteArgs("delete", ip, via)...); err != nil {
+		return fmt.Errorf("failed_to_delete_wireguard_endpoint_route_%s: %w", ip, err)
+	}
 	return nil
 }
 
@@ -889,8 +822,13 @@ func (s *Service) syncWireGuardRuntime() error {
 		}
 	} else {
 		if server.Enabled {
-			if _, err := s.applyWireGuardServerRuntime(&server); err != nil {
+			created, err := s.applyWireGuardServerRuntime(&server)
+			if err != nil {
 				errs = append(errs, fmt.Errorf("wireguard_server_runtime_sync_failed: %w", err))
+			} else if created {
+				if err := s.DB.Model(&server).Update("restarted_at", wireGuardCurrentTime()).Error; err != nil {
+					errs = append(errs, err)
+				}
 			}
 		} else {
 			if err := s.teardownWireGuardServerRuntime(); err != nil {
@@ -908,15 +846,27 @@ func (s *Service) syncWireGuardRuntime() error {
 	for i := range clients {
 		client := clients[i]
 		if client.Enabled {
-			if err := s.applyWireGuardClientRuntime(&client); err != nil {
+			created, err := s.applyWireGuardClientRuntime(&client)
+			if err != nil {
 				logger.L.Warn().Err(err).Uint("client_id", client.ID).Str("endpoint", client.EndpointHost).Msg("wireguard client did not start; retrying in the background")
+			} else if created {
+				if err := s.markWireGuardClientRestarted(&client); err != nil {
+					errs = append(errs, err)
+				}
 			}
 		} else if err := s.teardownWireGuardClientRuntime(&client); err != nil {
 			logger.L.Warn().Err(err).Uint("client_id", client.ID).Msg("failed to tear down a disabled wireguard client")
 		}
 	}
 
+	s.flushWireGuardMetricsOnConfigChange()
 	return errors.Join(errs...)
+}
+
+func isManagedWireGuardInterface(name string) bool {
+	id, isClient := strings.CutPrefix(name, wireGuardClientInterfacePrefx)
+	_, idErr := strconv.ParseUint(id, 10, 64)
+	return name == wireGuardServerInterfaceName || (isClient && idErr == nil)
 }
 
 func listManagedWireGuardInterfaces() ([]string, error) {
@@ -927,10 +877,7 @@ func listManagedWireGuardInterfaces() ([]string, error) {
 
 	managed := make([]string, 0, len(ifaces))
 	for _, iface := range ifaces {
-		name := strings.TrimSpace(iface.Name)
-		id, isClient := strings.CutPrefix(name, wireGuardClientInterfacePrefx)
-		_, idErr := strconv.ParseUint(id, 10, 64)
-		if name == wireGuardServerInterfaceName || (isClient && idErr == nil) {
+		if name := strings.TrimSpace(iface.Name); isManagedWireGuardInterface(name) {
 			managed = append(managed, name)
 		}
 	}

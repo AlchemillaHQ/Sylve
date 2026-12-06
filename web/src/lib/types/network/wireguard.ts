@@ -1,4 +1,5 @@
 import { z } from 'zod/v4';
+import { SwitchUsageSchema } from './switch';
 
 export const WireGuardServerPeerSchema = z.object({
 	id: z.number().int(),
@@ -85,6 +86,7 @@ export const WireGuardClientSchema = z.object({
 	restartedAt: z.string(),
 	runtimeState: WireGuardClientRuntimeStateSchema.optional(),
 	runtimeObservedAt: z.string().nullable().optional(),
+	usedBy: z.array(SwitchUsageSchema).optional(),
 	createdAt: z.string(),
 	updatedAt: z.string()
 });

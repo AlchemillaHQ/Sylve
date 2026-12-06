@@ -41,12 +41,12 @@ export function lines(value: string): string[] {
 		.filter(Boolean);
 }
 
-function networkIssue(values: string[]): string {
+export function networkIssue(values: string[]): string {
 	const bad = values.find((value) => !isValidIPv4(value, true) && !isValidIPv6(value, true));
 	return bad ? `${bad} isn’t a network like 10.0.0.2/32` : '';
 }
 
-function keyIssue(value: string): string {
+export function keyIssue(value: string): string {
 	return value.trim() && !isValidWireGuardKey(value.trim()) ? 'It isn’t a WireGuard key' : '';
 }
 

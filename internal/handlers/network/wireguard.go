@@ -605,6 +605,7 @@ func EditWireGuardClient(svc *network.Service) gin.HandlerFunc {
 // @Failure 401 {object} internal.APIResponse[any] "Unauthorized"
 // @Failure 403 {object} internal.APIResponse[any] "Forbidden"
 // @Failure 404 {object} internal.APIResponse[any] "Not Found"
+// @Failure 409 {object} internal.APIResponse[any] "Conflict"
 // @Failure 413 {object} internal.APIResponse[any] "Payload Too Large"
 // @Failure 500 {object} internal.APIResponse[any] "Internal Server Error"
 // @Failure 503 {object} internal.APIResponse[any] "Service Unavailable"
@@ -636,7 +637,7 @@ func SetWireGuardClientEnabled(svc *network.Service) gin.HandlerFunc {
 }
 
 // @Summary Delete WireGuard client
-// @Description Permanently remove an outbound WireGuard client and its runtime interface
+// @Description Permanently remove an outbound WireGuard client and its runtime interface. Refused with a wireguard_client_in_use_by_* conflict while anything in its usedBy list uses it.
 // @Tags Network
 // @Produce json
 // @Security BearerAuth
@@ -646,6 +647,7 @@ func SetWireGuardClientEnabled(svc *network.Service) gin.HandlerFunc {
 // @Failure 401 {object} internal.APIResponse[any] "Unauthorized"
 // @Failure 403 {object} internal.APIResponse[any] "Forbidden"
 // @Failure 404 {object} internal.APIResponse[any] "Not Found"
+// @Failure 409 {object} internal.APIResponse[any] "Conflict"
 // @Failure 500 {object} internal.APIResponse[any] "Internal Server Error"
 // @Failure 503 {object} internal.APIResponse[any] "Service Unavailable"
 // @Router /network/wireguard/clients/{clientId} [delete]
