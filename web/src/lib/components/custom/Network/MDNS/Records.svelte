@@ -86,7 +86,7 @@
 		modalState.port = rec.port;
 		modalState.txt = rec.txt
 			? Object.entries(rec.txt)
-					.map(([k, v]) => `${k}=${v}`)
+					.map(([k, v]) => (v === null ? k : `${k}=${v}`))
 					.join(',')
 			: '';
 		modalState.interfaces = rec.interfaces
@@ -126,13 +126,15 @@
 		isSaving = true;
 
 		try {
-			const txtMap: Record<string, string> = {};
+			const txtMap: Record<string, string | null> = {};
 			const txtStr = modalState.txt.trim();
 			if (txtStr) {
 				for (const pair of txtStr.split(',')) {
 					const eq = pair.indexOf('=');
 					if (eq > 0) {
 						txtMap[pair.substring(0, eq).trim()] = pair.substring(eq + 1).trim();
+					} else if (eq < 0 && pair.trim()) {
+						txtMap[pair.trim()] = null;
 					}
 				}
 			}
@@ -196,7 +198,7 @@
 		const rows: Row[] = (records.current ?? []).map((r: MdnsRecordWithManaged) => {
 			const txtStr = r.txt
 				? Object.entries(r.txt)
-						.map(([k, v]) => `${k}=${v}`)
+						.map(([k, v]) => (v === null ? k : `${k}=${v}`))
 						.join(', ')
 				: '';
 			return {
@@ -207,7 +209,7 @@
 				txt_display: txtStr,
 				interfaces_display: r.interfaces || 'Global setting',
 				source_display: r.managed ? 'Managed by Samba' : 'User',
-				active_display: r.active ? 'Yes' : 'No',
+				active_display: `${r.active ? 'Yes' : 'No'}${r.problem ? ', needs fixing' : ''}`,
 				_managed: r.managed,
 				_record: r
 			};
@@ -327,7 +329,7 @@
 				type="number"
 			/>
 			<CustomValueInput
-				label="TXT (key=val,key2=val2)"
+				label="TXT (key=val,key2=val2,flag)"
 				placeholder="path=/"
 				bind:value={modalState.txt}
 				classes="flex-1 space-y-1"

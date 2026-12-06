@@ -15,6 +15,7 @@ import (
 	"errors"
 	"net"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -171,7 +172,7 @@ func newMDNSMutationFixture(t *testing.T, responders ...*fakeResponder) *mdnsMut
 		t.Fatalf("seed mDNS settings: %v", err)
 	}
 	records := []mdnsModels.MdnsRecord{
-		{Name: "printer", Type: "_ipp._tcp", Port: 631, Txt: map[string]string{"note": "old"}},
+		{Name: "printer", Type: "_ipp._tcp", Port: 631, Txt: map[string]*string{"note": txtValue("old")}},
 		{Name: "scanner", Type: "_scanner._tcp", Port: 8080},
 	}
 	if err := db.Create(&records).Error; err != nil {
@@ -263,7 +264,7 @@ func mdnsMutationTestCases() []mdnsMutationTestCase {
 			operation: "create",
 			schema:    "MdnsRecord",
 			mutate: func(fixture *mdnsMutationFixture) error {
-				_, err := fixture.service.CreateRecord("new-service", "_new._tcp", 9999, map[string]string{}, "")
+				_, err := fixture.service.CreateRecord("new-service", "_new._tcp", 9999, map[string]*string{}, "")
 				return err
 			},
 			assertDB: func(t *testing.T, fixture *mdnsMutationFixture) {
@@ -288,7 +289,7 @@ func mdnsMutationTestCases() []mdnsMutationTestCase {
 					"renamed-printer",
 					"_printer._tcp",
 					9100,
-					map[string]string{"note": "new"},
+					map[string]*string{"note": txtValue("new")},
 					"em1",
 				)
 			},
@@ -300,7 +301,7 @@ func mdnsMutationTestCases() []mdnsMutationTestCase {
 				original := fixture.records[0]
 				if record.Name != original.Name || record.Type != original.Type ||
 					record.Port != original.Port || record.Interfaces != original.Interfaces ||
-					record.Txt["note"] != original.Txt["note"] {
+					!slices.Equal(txtEntries(record.Txt), txtEntries(original.Txt)) {
 					t.Fatalf("failed update changed the database: %+v", record)
 				}
 			},
@@ -397,14 +398,14 @@ func TestValidateRecordInputClassifiesInvalidRecords(t *testing.T) {
 		recordName string
 		recordType string
 		port       int
-		txt        map[string]string
+		txt        map[string]*string
 		interfaces string
 	}{
 		{name: "missing name", recordType: "_test._tcp", port: 1234},
 		{name: "invalid type", recordName: "test", recordType: "test", port: 1234},
 		{name: "invalid port", recordName: "test", recordType: "_test._tcp", port: 0},
-		{name: "invalid TXT key", recordName: "test", recordType: "_test._tcp", port: 1234, txt: map[string]string{"bad=key": "value"}},
-		{name: "oversized TXT entry", recordName: "test", recordType: "_test._tcp", port: 1234, txt: map[string]string{"key": strings.Repeat("x", 252)}},
+		{name: "invalid TXT key", recordName: "test", recordType: "_test._tcp", port: 1234, txt: map[string]*string{"bad=key": txtValue("value")}},
+		{name: "oversized TXT entry", recordName: "test", recordType: "_test._tcp", port: 1234, txt: map[string]*string{"key": txtValue(strings.Repeat("x", 252))}},
 		{name: "missing interface", recordName: "test", recordType: "_test._tcp", port: 1234, interfaces: "missing0"},
 	}
 
@@ -444,7 +445,7 @@ func TestMissingRecordMutationsReturnNotFound(t *testing.T) {
 	db := testutil.NewSQLiteTestDB(t, &mdnsModels.MdnsRecord{})
 	service := &Service{DB: db}
 
-	updateErr := service.UpdateRecord(42, "test", "_test._tcp", 1234, map[string]string{}, "")
+	updateErr := service.UpdateRecord(42, "test", "_test._tcp", 1234, map[string]*string{}, "")
 	if updateErr == nil || !errors.Is(updateErr, ErrRecordNotFound) {
 		t.Fatalf("expected update to return ErrRecordNotFound, got %v", updateErr)
 	}
@@ -470,16 +471,16 @@ func TestCreateRecordRejectsDuplicateIdentity(t *testing.T) {
 	}
 
 	service := &Service{DB: db}
-	_, err := service.CreateRecord("printer", "_ipp._tcp", 8631, map[string]string{}, "")
+	_, err := service.CreateRecord("printer", "_ipp._tcp", 8631, map[string]*string{}, "")
 	if err == nil || !errors.Is(err, ErrRecordConflict) {
 		t.Fatalf("expected duplicate create to return ErrRecordConflict, got %v", err)
 	}
-	_, err = service.CreateRecord("Printer", "_ipp._tcp", 8631, map[string]string{}, "")
+	_, err = service.CreateRecord("Printer", "_ipp._tcp", 8631, map[string]*string{}, "")
 	if err == nil || !errors.Is(err, ErrRecordConflict) {
 		t.Fatalf("expected case-insensitive duplicate create to return ErrRecordConflict, got %v", err)
 	}
 
-	created, err := service.CreateRecord("printer", "_printer._tcp", 9100, map[string]string{}, "")
+	created, err := service.CreateRecord("printer", "_printer._tcp", 9100, map[string]*string{}, "")
 	if err != nil {
 		t.Fatalf("same name with a different type should be allowed: %v", err)
 	}
@@ -526,7 +527,7 @@ func TestUpdateRecordRejectsDuplicateIdentity(t *testing.T) {
 	}
 
 	service := &Service{DB: db}
-	err := service.UpdateRecord(second.ID, first.Name, first.Type, 9100, map[string]string{}, "")
+	err := service.UpdateRecord(second.ID, first.Name, first.Type, 9100, map[string]*string{}, "")
 	if err == nil || !errors.Is(err, ErrRecordConflict) {
 		t.Fatalf("expected duplicate update to return ErrRecordConflict, got %v", err)
 	}
@@ -539,7 +540,7 @@ func TestUpdateRecordRejectsDuplicateIdentity(t *testing.T) {
 		t.Fatalf("conflicting update changed the record: %+v", unchanged)
 	}
 
-	if err := service.UpdateRecord(first.ID, first.Name, first.Type, 8631, map[string]string{}, ""); err != nil {
+	if err := service.UpdateRecord(first.ID, first.Name, first.Type, 8631, map[string]*string{}, ""); err != nil {
 		t.Fatalf("updating a record without changing its identity failed: %v", err)
 	}
 }
@@ -569,12 +570,12 @@ func TestRecordMutationsRejectManagedIdentity(t *testing.T) {
 	hostname := systemHostname()
 	service := &Service{DB: db}
 	var err error
-	_, err = service.CreateRecord(hostname, "_smb._tcp", 1445, map[string]string{}, "")
+	_, err = service.CreateRecord(hostname, "_smb._tcp", 1445, map[string]*string{}, "")
 	if err == nil || !errors.Is(err, ErrRecordConflict) {
 		t.Fatalf("expected managed create conflict, got %v", err)
 	}
 
-	err = service.UpdateRecord(userRecord.ID, hostname, "_smb._tcp", 1445, map[string]string{}, "")
+	err = service.UpdateRecord(userRecord.ID, hostname, "_smb._tcp", 1445, map[string]*string{}, "")
 	if err == nil || !errors.Is(err, ErrRecordConflict) {
 		t.Fatalf("expected managed update conflict, got %v", err)
 	}
@@ -638,12 +639,12 @@ func TestGatherManagedRecordsForAppleSambaShares(t *testing.T) {
 	}
 
 	device, ok := byType["_device-info._tcp"]
-	if !ok || device.Txt["model"] != "RackMac" {
+	if !ok || !slices.Equal(txtEntries(device.Txt), []string{"model=RackMac"}) {
 		t.Fatalf("expected Apple device-info record, got %+v", device)
 	}
 
 	adisk, ok := byType["_adisk._tcp"]
-	if !ok || adisk.Txt["dk0"] != "adVN=backups,adVF=0x82" {
+	if !ok || !slices.Contains(txtEntries(adisk.Txt), "dk0=adVN=backups,adVF=0x82") {
 		t.Fatalf("expected Time Machine adisk record, got %+v", adisk)
 	}
 }
@@ -738,7 +739,7 @@ func TestGatherManagedRecordsOrdersMultipleTimeMachineShares(t *testing.T) {
 	}
 	for _, record := range records {
 		if record.Type == "_adisk._tcp" {
-			if record.Txt["dk0"] != "adVN=alpha,adVF=0x82" || record.Txt["dk1"] != "adVN=zeta,adVF=0x82" {
+			if !slices.Equal(txtEntries(record.Txt), []string{"dk0=adVN=alpha,adVF=0x82", "dk1=adVN=zeta,adVF=0x82", "sys=waMa=0,adVF=0x100"}) {
 				t.Fatalf("unexpected deterministic adisk records: %#v", record.Txt)
 			}
 			return
@@ -1198,7 +1199,7 @@ func TestMutationsReportErrorCodes(t *testing.T) {
 		name       string
 		recordType string
 		port       int
-		txt        map[string]string
+		txt        map[string]*string
 		interfaces string
 	}{
 		{code: "mdns_record_name_required", name: "   ", recordType: "_ipp._tcp", port: 631},
@@ -1208,10 +1209,10 @@ func TestMutationsReportErrorCodes(t *testing.T) {
 		{code: "mdns_record_type_invalid", name: "Printer", recordType: "_my--printer._tcp", port: 631},
 		{code: "mdns_record_type_invalid", name: "Printer", recordType: "_1234._tcp", port: 631},
 		{code: "mdns_record_port_invalid", name: "Printer", recordType: "_ipp._tcp", port: 70000},
-		{code: "mdns_record_txt_key_invalid", name: "Printer", recordType: "_ipp._tcp", port: 631, txt: map[string]string{"café": "x"}},
-		{code: "mdns_record_txt_key_duplicate", name: "Printer", recordType: "_ipp._tcp", port: 631, txt: map[string]string{"Path": "/", "path": "/x"}},
-		{code: "mdns_record_txt_entry_too_long", name: "Printer", recordType: "_ipp._tcp", port: 631, txt: map[string]string{"note": strings.Repeat("x", 251)}},
-		{code: "mdns_record_txt_too_long", name: "Printer", recordType: "_ipp._tcp", port: 631, txt: map[string]string{"a": strings.Repeat("x", 250), "b": strings.Repeat("x", 250), "c": strings.Repeat("x", 250), "d": strings.Repeat("x", 250), "e": strings.Repeat("x", 250), "f": strings.Repeat("x", 250)}},
+		{code: "mdns_record_txt_key_invalid", name: "Printer", recordType: "_ipp._tcp", port: 631, txt: map[string]*string{"café": txtValue("x")}},
+		{code: "mdns_record_txt_key_duplicate", name: "Printer", recordType: "_ipp._tcp", port: 631, txt: map[string]*string{"Path": txtValue("/"), "path": txtValue("/x")}},
+		{code: "mdns_record_txt_entry_too_long", name: "Printer", recordType: "_ipp._tcp", port: 631, txt: map[string]*string{"note": txtValue(strings.Repeat("x", 251))}},
+		{code: "mdns_record_txt_too_long", name: "Printer", recordType: "_ipp._tcp", port: 631, txt: map[string]*string{"a": txtValue(strings.Repeat("x", 250)), "b": txtValue(strings.Repeat("x", 250)), "c": txtValue(strings.Repeat("x", 250)), "d": txtValue(strings.Repeat("x", 250)), "e": txtValue(strings.Repeat("x", 250)), "f": txtValue(strings.Repeat("x", 250))}},
 		{code: "mdns_interface_not_found", name: "Printer", recordType: "_ipp._tcp", port: 631, interfaces: "em0,gone0"},
 	} {
 		_, err := (&Service{}).CreateRecord(test.name, test.recordType, test.port, test.txt, test.interfaces)
@@ -1232,7 +1233,7 @@ func TestMutationsReportErrorCodes(t *testing.T) {
 
 func TestRecordInputIsNormalized(t *testing.T) {
 	fixture := newMDNSMutationFixture(t, newFakeResponder())
-	created, err := fixture.service.CreateRecord("  Office Printer  ", " _IPP._TCP ", 631, map[string]string{"pdl": "application/pdf"}, " em0 , em0 ")
+	created, err := fixture.service.CreateRecord("  Office Printer  ", " _IPP._TCP ", 631, map[string]*string{"pdl": txtValue("application/pdf")}, " em0 , em0 ")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1361,5 +1362,101 @@ func TestHostnameChangesRenameManagedRecords(t *testing.T) {
 	waitForSignal(t, restarted.started, "restarted responder")
 	if _, ok := publishedKeys(fixture.service)[recordIdentity("nas", "_smb._tcp")]; !ok {
 		t.Fatalf("published after the change: %v", publishedKeys(fixture.service))
+	}
+}
+
+func TestRecordsSavedBeforeTheRulesReportTheirProblem(t *testing.T) {
+	fixture := newMDNSMutationFixture(t, newFakeResponder())
+	legacy := []mdnsModels.MdnsRecord{
+		{Name: "Old Port", Type: "_ipp._tcp", Port: 0},
+		{Name: "Old Type", Type: "_my_service._tcp", Port: 80},
+		{Name: "Old TXT", Type: "_http._tcp", Port: 80, Txt: map[string]*string{"a=b": txtValue("c")}},
+		{Name: "Upper", Type: "_HTTP._TCP", Port: 81},
+	}
+	if err := fixture.db.Create(&legacy).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := fixture.service.Rebuild(); err != nil {
+		t.Fatal(err)
+	}
+
+	records, err := fixture.service.GetRecords()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{
+		"printer":  "",
+		"scanner":  "",
+		"Old Port": "mdns_record_port_invalid",
+		"Old Type": "mdns_record_type_invalid",
+		"Old TXT":  "mdns_record_txt_key_invalid",
+		"Upper":    "",
+	}
+	if len(records) != len(want) {
+		t.Fatalf("records = %+v", records)
+	}
+	for _, record := range records {
+		if record.Problem != want[record.Name] || !record.Active {
+			t.Errorf("%s: problem = %q, active = %v; want %q, active", record.Name, record.Problem, record.Active, want[record.Name])
+		}
+	}
+}
+
+func TestTXTKeysWithoutAValue(t *testing.T) {
+	fixture := newMDNSMutationFixture(t, newFakeResponder())
+	created, err := fixture.service.CreateRecord("Office Printer", "_ipp._tcp", 631, map[string]*string{"color": nil, "note": txtValue("")}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var stored mdnsModels.MdnsRecord
+	if err := fixture.db.First(&stored, created.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	if value, ok := stored.Txt["color"]; !ok || value != nil || stored.Txt["note"] == nil || *stored.Txt["note"] != "" {
+		t.Fatalf("stored TXT = %#v", stored.Txt)
+	}
+	publishedEntries := func() []string {
+		fixture.service.mu.Lock()
+		defer fixture.service.mu.Unlock()
+		return fixture.service.published[recordIdentity("Office Printer", "_ipp._tcp")].handle.Service().TextEntries
+	}
+	if entries := publishedEntries(); !slices.Equal(entries, []string{"color", "note="}) {
+		t.Fatalf("published TXT entries = %q", entries)
+	}
+	if err := fixture.service.UpdateRecord(created.ID, created.Name, created.Type, created.Port, map[string]*string{"color": txtValue(""), "note": txtValue("")}, ""); err != nil {
+		t.Fatal(err)
+	}
+	if entries := publishedEntries(); !slices.Equal(entries, []string{"color=", "note="}) {
+		t.Fatalf("published TXT entries after giving color an empty value = %q", entries)
+	}
+
+	key := strings.Repeat("k", 255)
+	if _, err := fixture.service.CreateRecord("Bare", "_ipp._tcp", 631, map[string]*string{key: nil}, ""); err != nil {
+		t.Fatalf("a 255-byte key without a value: %v", err)
+	}
+	if _, err := fixture.service.CreateRecord("Empty", "_ipp._tcp", 631, map[string]*string{key: txtValue("")}, ""); ErrorCode(err) != "mdns_record_txt_entry_too_long" {
+		t.Fatalf("a 255-byte key with an empty value: %v", err)
+	}
+}
+
+func TestEveryInterfaceSkipsWireGuard(t *testing.T) {
+	records := []mdnsInterfaces.MdnsRecordWithManaged{{MdnsRecord: mdnsModels.MdnsRecord{Name: "Box", Type: "_ssh._tcp", Port: 22}}}
+	everywhere, err := buildMdnsServices(records, mdnsModels.MdnsSettings{Hostname: "zeus"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	service := everywhere[0].service
+	for name, visible := range map[string]bool{"wgs0": false, "wgc3": false, "wg0": false, "em0": true, "bridge0": true, "wgcx": true} {
+		if service.IsVisibleAtInterface(name) != visible {
+			t.Errorf("%s: visible = %v, want %v", name, !visible, visible)
+		}
+	}
+
+	picked, err := buildMdnsServices(records, mdnsModels.MdnsSettings{Hostname: "zeus", Interfaces: "wgs0"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !picked[0].service.IsVisibleAtInterface("wgs0") {
+		t.Fatal("a picked WireGuard interface was skipped")
 	}
 }

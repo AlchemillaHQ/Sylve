@@ -12,6 +12,7 @@ import (
 	"bytes"
 	"net"
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/miekg/dns"
@@ -245,5 +246,59 @@ func TestBlockedIPs(t *testing.T) {
 	iface := &net.Interface{Name: "dummy"}
 	if is, want := s.IPsAtInterface(iface), []net.IP{net.IPv4(192, 168, 0, 10)}; !reflect.DeepEqual(is, want) {
 		t.Fatalf("%v != %v", is, want)
+	}
+}
+
+func TestTXTEntriesKeepBareKeys(t *testing.T) {
+	srv, err := NewService(Config{
+		Name: "Printer", Type: "_ipp._tcp", Port: 631,
+		Text:        map[string]string{"ignored": "yes"},
+		TextEntries: []string{"paper", `path=C:\x`, "empty="},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	msg := new(dns.Msg)
+	msg.Answer = []dns.RR{TXT(srv)}
+	packed, err := msg.Pack()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(packed, []byte("\x05paper\x09path=C:\\x\x06empty=")) || bytes.Contains(packed, []byte("ignored")) {
+		t.Fatalf("packed TXT = %q", packed)
+	}
+}
+
+func TestSkipIfaceOnlyNarrowsEveryInterface(t *testing.T) {
+	lo, err := loopbackInterface()
+	if err != nil {
+		t.Fatal(err)
+	}
+	onLoopback := func(ifaces []*net.Interface) bool {
+		return slices.ContainsFunc(ifaces, func(iface *net.Interface) bool { return iface.Name == lo.Name })
+	}
+	plain, err := NewService(Config{Name: "Box", Type: "_ssh._tcp", Port: 22})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !onLoopback(plain.Interfaces()) {
+		t.Skipf("%s isn't a multicast interface here", lo.Name)
+	}
+
+	skip := func(name string) bool { return name == lo.Name }
+	everywhere, err := NewService(Config{Name: "Box", Type: "_ssh._tcp", Port: 22, SkipIface: skip})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if onLoopback(everywhere.Interfaces()) || everywhere.IsVisibleAtInterface(lo.Name) || !everywhere.IsVisibleAtInterface("em0") {
+		t.Fatalf("skipped interface still used: interfaces=%v", everywhere.Interfaces())
+	}
+
+	picked, err := NewService(Config{Name: "Box", Type: "_ssh._tcp", Port: 22, Ifaces: []string{lo.Name}, SkipIface: skip})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !onLoopback(picked.Interfaces()) || !picked.IsVisibleAtInterface(lo.Name) {
+		t.Fatal("a picked interface was skipped")
 	}
 }

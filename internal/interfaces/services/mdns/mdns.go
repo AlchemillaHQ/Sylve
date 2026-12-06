@@ -19,6 +19,7 @@ type MdnsRecordWithManaged struct {
 	Active            bool     `json:"active"`
 	AdvertisedName    string   `json:"advertisedName,omitempty"`
 	MissingInterfaces []string `json:"missingInterfaces,omitempty"`
+	Problem           string   `json:"problem,omitempty"`
 }
 
 type MdnsServiceInterface interface {
@@ -26,7 +27,7 @@ type MdnsServiceInterface interface {
 	GetSettings() (mdnsModels.MdnsSettings, error)
 	SetSettings(interfaces, hostname string) error
 	GetRecords() ([]MdnsRecordWithManaged, error)
-	CreateRecord(name, recordType string, port int, txt map[string]string, interfaces string) (mdnsModels.MdnsRecord, error)
-	UpdateRecord(id uint, name, recordType string, port int, txt map[string]string, interfaces string) error
+	CreateRecord(name, recordType string, port int, txt map[string]*string, interfaces string) (mdnsModels.MdnsRecord, error)
+	UpdateRecord(id uint, name, recordType string, port int, txt map[string]*string, interfaces string) error
 	DeleteRecord(id uint) error
 }

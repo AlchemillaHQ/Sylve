@@ -118,19 +118,22 @@ under sponsorship from the FreeBSD Foundation.
 		{ lazy: true }
 	);
 
-	async function load() {
-		if (loading) return;
+	let generation = 0;
+
+	async function load(force = false) {
+		if (loading && !force) return;
+		const current = ++generation;
 		loading = true;
 		try {
 			const next = await asResult(getNetworkGlobalConfig({ hostname, signal: lifetime.signal }));
-			if (lifetime.signal.aborted) return;
+			if (lifetime.signal.aborted || current !== generation) return;
 			failed = isAPIResponse(next);
 			if (!isAPIResponse(next)) config = next;
 		} catch (error) {
-			if (lifetime.signal.aborted || isRequestCancellation(error)) return;
+			if (lifetime.signal.aborted || isRequestCancellation(error) || current !== generation) return;
 			failed = true;
 		} finally {
-			if (!lifetime.signal.aborted) loading = false;
+			if (!lifetime.signal.aborted && current === generation) loading = false;
 		}
 	}
 
@@ -186,7 +189,7 @@ under sponsorship from the FreeBSD Foundation.
 				attempted = false;
 				touched.clear();
 				toast.success('Global configuration saved', { position: 'bottom-center' });
-				void load();
+				void load(true);
 				return;
 			}
 			const problem = serverProblem(response, value);

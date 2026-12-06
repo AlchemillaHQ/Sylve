@@ -679,11 +679,9 @@ func (s *Service) InitWireGuardServer(req *InitWireGuardServerRequest) error {
 		return errors.Join(err, s.rollbackWireGuardServerInitialization(&server))
 	}
 
-	restartedAt := wireGuardCurrentTime()
-	if err := s.DB.Model(&server).Update("restarted_at", restartedAt).Error; err != nil {
+	if err := s.markWireGuardServerRestarted(&server); err != nil {
 		return errors.Join(err, s.rollbackWireGuardServerInitialization(&server))
 	}
-	server.RestartedAt = restartedAt
 	s.flushWireGuardMetricsOnConfigChange()
 	return nil
 }
@@ -764,11 +762,9 @@ func (s *Service) EditWireGuardServer(req InitWireGuardServerRequest) error {
 		return errors.Join(err, s.restoreWireGuardServerOperationalState(&previous))
 	}
 	if created {
-		restartedAt := wireGuardCurrentTime()
-		if err := s.DB.Model(&server).Update("restarted_at", restartedAt).Error; err != nil {
+		if err := s.markWireGuardServerRestarted(&server); err != nil {
 			return errors.Join(err, s.restoreWireGuardServerOperationalState(&previous))
 		}
-		server.RestartedAt = restartedAt
 	}
 
 	s.flushWireGuardMetricsOnConfigChange()
@@ -817,11 +813,9 @@ func (s *Service) SetWireGuardServerEnabled(enabled bool) error {
 		if err := s.syncWireGuardManagedFirewallRules(&server, true); err != nil {
 			return errors.Join(err, s.restoreWireGuardServerOperationalState(&previous))
 		}
-		restartedAt := wireGuardCurrentTime()
-		if err := s.DB.Model(&server).Update("restarted_at", restartedAt).Error; err != nil {
+		if err := s.markWireGuardServerRestarted(&server); err != nil {
 			return errors.Join(err, s.restoreWireGuardServerOperationalState(&previous))
 		}
-		server.RestartedAt = restartedAt
 		s.flushWireGuardMetricsOnConfigChange()
 		return nil
 	}
@@ -1161,13 +1155,9 @@ func (s *Service) applyWireGuardServerPeerMutation(
 		return errors.Join(err, s.restoreWireGuardServerPeerMutation(previous, rollbackDatabase))
 	}
 	if created {
-		restartedAt := wireGuardCurrentTime()
-		if err := s.DB.Model(&networkModels.WireGuardServer{}).
-			Where("id = ?", server.ID).
-			Update("restarted_at", restartedAt).Error; err != nil {
+		if err := s.markWireGuardServerRestarted(server); err != nil {
 			return errors.Join(err, s.restoreWireGuardServerPeerMutation(previous, rollbackDatabase))
 		}
-		server.RestartedAt = restartedAt
 	}
 	s.flushWireGuardMetricsOnConfigChange()
 	return nil
@@ -1524,6 +1514,7 @@ func (s *Service) applyWireGuardServerRuntime(server *networkModels.WireGuardSer
 	created = !wireGuardInterfaceExists(wireGuardServerInterfaceName)
 	if created {
 		s.forgetWireGuardServerRoutes()
+		s.resetWireGuardServerKernelBaseline()
 		if err = ensureWireGuardInterface(wireGuardServerInterfaceName); err != nil {
 			return false, err
 		}

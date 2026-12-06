@@ -329,6 +329,7 @@ export function requestError(response: APIResponse, fallback: string): string {
 	if (CLIENT_ERRORS[code]) return `${CLIENT_ERRORS[code].message}.`;
 	if (code.startsWith('wireguard_client_in_use_by_'))
 		return 'Something on this node still uses it.';
+	if (/^[a-z0-9_]+$/.test(code)) return fallback;
 	return getAPIErrorText(response, fallback);
 }
 

@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"slices"
 	"strings"
 	"time"
 )
@@ -24,9 +25,11 @@ type Config struct {
 	Domain          string
 	Host            string
 	Text            map[string]string
+	TextEntries     []string
 	IPs             []net.IP
 	Port            int
 	Ifaces          []string
+	SkipIface       func(string) bool
 	BlockedIPNets   []string
 	AdvertiseIPType IPType
 }
@@ -38,9 +41,11 @@ func (c Config) Copy() Config {
 		Domain:          c.Domain,
 		Host:            c.Host,
 		Text:            c.Text,
+		TextEntries:     c.TextEntries,
 		IPs:             c.IPs,
 		Port:            c.Port,
 		Ifaces:          c.Ifaces,
+		SkipIface:       c.SkipIface,
 		BlockedIPNets:   c.BlockedIPNets,
 		AdvertiseIPType: c.AdvertiseIPType,
 	}
@@ -97,10 +102,12 @@ type Service struct {
 	Domain          string
 	Host            string
 	Text            map[string]string
+	TextEntries     []string
 	TTL             time.Duration
 	Port            int
 	IPs             []net.IP
 	Ifaces          []string
+	SkipIface       func(string) bool
 	Blocked         []*net.IPNet
 	AdvertiseIPType IPType
 
@@ -170,11 +177,13 @@ func NewService(cfg Config) (s Service, err error) {
 		Domain:          domain,
 		Host:            validHostname(host),
 		Text:            text,
+		TextEntries:     cfg.TextEntries,
 		Port:            port,
 		IPs:             ips,
 		Blocked:         blocked,
 		AdvertiseIPType: cfg.AdvertiseIPType,
 		Ifaces:          ifaces,
+		SkipIface:       cfg.SkipIface,
 		ifaceIPs:        map[string][]net.IP{},
 	}, nil
 }
@@ -191,12 +200,18 @@ func (s *Service) Interfaces() []*net.Interface {
 		return ifis
 	}
 
-	return MulticastInterfaces()
+	return slices.DeleteFunc(MulticastInterfaces(), func(iface *net.Interface) bool {
+		return s.skips(iface.Name)
+	})
+}
+
+func (s *Service) skips(name string) bool {
+	return s.SkipIface != nil && s.SkipIface(name)
 }
 
 func (s *Service) IsVisibleAtInterface(n string) bool {
 	if len(s.Ifaces) == 0 {
-		return true
+		return !s.skips(n)
 	}
 
 	for _, name := range s.Ifaces {
@@ -256,11 +271,13 @@ func (s Service) Copy() *Service {
 		Domain:          s.Domain,
 		Host:            s.Host,
 		Text:            s.Text,
+		TextEntries:     s.TextEntries,
 		TTL:             s.TTL,
 		IPs:             s.IPs,
 		Port:            s.Port,
 		AdvertiseIPType: s.AdvertiseIPType,
 		Ifaces:          s.Ifaces,
+		SkipIface:       s.SkipIface,
 		Blocked:         s.Blocked,
 		ifaceIPs:        s.ifaceIPs,
 		expiration:      s.expiration,

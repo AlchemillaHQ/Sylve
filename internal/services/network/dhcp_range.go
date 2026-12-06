@@ -30,6 +30,7 @@ type normalizedDHCPRangeRequest struct {
 	expiry         uint
 	raOnly         bool
 	slaac          bool
+	noRouter       *bool
 }
 
 func (s *Service) GetRanges() ([]networkModels.DHCPRange, error) {
@@ -52,16 +53,7 @@ func (s *Service) CreateRange(req *networkServiceInterfaces.CreateDHCPRangeReque
 		return 0, invalidDHCPRange("invalid_dhcp_range_request", nil)
 	}
 
-	normalized, err := normalizeDHCPRangeRequest(
-		req.Type,
-		req.StartIP,
-		req.EndIP,
-		req.StandardSwitch,
-		req.ManualSwitch,
-		req.Expiry,
-		req.RAOnly,
-		req.SLAAC,
-	)
+	normalized, err := normalizeDHCPRangeRequest(*req)
 	if err != nil {
 		return 0, err
 	}
@@ -78,6 +70,13 @@ func (s *Service) CreateRange(req *networkServiceInterfaces.CreateDHCPRangeReque
 		if err := s.checkDHCPRangeAddresses(iface, normalized); err != nil {
 			return false, err
 		}
+		if normalized.noRouter == nil {
+			noRouter, err := dhcpSwitchUsesSLAAC(tx, normalized)
+			if err != nil {
+				return false, err
+			}
+			normalized.noRouter = &noRouter
+		}
 
 		newRange := networkModels.DHCPRange{
 			Type:             normalized.rangeType,
@@ -88,6 +87,7 @@ func (s *Service) CreateRange(req *networkServiceInterfaces.CreateDHCPRangeReque
 			Expiry:           normalized.expiry,
 			RAOnly:           normalized.raOnly,
 			SLAAC:            normalized.slaac,
+			NoDefaultRouter:  *normalized.noRouter,
 		}
 		if err := tx.Create(&newRange).Error; err != nil {
 			return false, fmt.Errorf("create_dhcp_range: %w", err)
@@ -109,16 +109,7 @@ func (s *Service) ModifyRange(id uint, req *networkServiceInterfaces.ModifyDHCPR
 		return invalidDHCPRange("invalid_dhcp_range_request", nil)
 	}
 
-	normalized, err := normalizeDHCPRangeRequest(
-		req.Type,
-		req.StartIP,
-		req.EndIP,
-		req.StandardSwitch,
-		req.ManualSwitch,
-		req.Expiry,
-		req.RAOnly,
-		req.SLAAC,
-	)
+	normalized, err := normalizeDHCPRangeRequest(networkServiceInterfaces.CreateDHCPRangeRequest(*req))
 	if err != nil {
 		return err
 	}
@@ -133,6 +124,10 @@ func (s *Service) ModifyRange(id uint, req *networkServiceInterfaces.ModifyDHCPR
 		}
 		if current.Type != normalized.rangeType {
 			return false, conflictingDHCPRange("dhcp_range_type_immutable", nil)
+		}
+		if normalized.noRouter == nil {
+			noRouter := current.NoDefaultRouter
+			normalized.noRouter = &noRouter
 		}
 		if sameDHCPRange(&current, normalized) {
 			return false, nil
@@ -156,6 +151,7 @@ func (s *Service) ModifyRange(id uint, req *networkServiceInterfaces.ModifyDHCPR
 			"expiry":             normalized.expiry,
 			"ra_only":            normalized.raOnly,
 			"sla_ac":             normalized.slaac,
+			"no_default_router":  *normalized.noRouter,
 		}
 		if err := tx.Model(&current).Updates(updates).Error; err != nil {
 			return false, fmt.Errorf("update_dhcp_range: %w", err)
@@ -188,16 +184,9 @@ func (s *Service) DeleteRange(id uint) error {
 	})
 }
 
-func normalizeDHCPRangeRequest(
-	rangeType string,
-	startIP string,
-	endIP string,
-	standardSwitch *uint,
-	manualSwitch *uint,
-	expiry *uint,
-	raOnly *bool,
-	slaac *bool,
-) (*normalizedDHCPRangeRequest, error) {
+func normalizeDHCPRangeRequest(req networkServiceInterfaces.CreateDHCPRangeRequest) (*normalizedDHCPRangeRequest, error) {
+	rangeType, startIP, endIP := req.Type, req.StartIP, req.EndIP
+	standardSwitch, manualSwitch, expiry := req.StandardSwitch, req.ManualSwitch, req.Expiry
 	if rangeType != "ipv4" && rangeType != "ipv6" {
 		return nil, invalidDHCPRange("invalid_dhcp_range_request", nil)
 	}
@@ -224,19 +213,25 @@ func normalizeDHCPRangeRequest(
 		manualSwitch:   copyUintPointer(manualSwitch),
 		expiry:         *expiry,
 	}
-	if raOnly != nil {
-		normalized.raOnly = *raOnly
+	if req.RAOnly != nil {
+		normalized.raOnly = *req.RAOnly
 	}
-	if slaac != nil {
-		normalized.slaac = *slaac
+	if req.SLAAC != nil {
+		normalized.slaac = *req.SLAAC
+	}
+	if req.NoDefaultRouter != nil {
+		noRouter := *req.NoDefaultRouter
+		normalized.noRouter = &noRouter
 	}
 
 	startIP = strings.TrimSpace(startIP)
 	endIP = strings.TrimSpace(endIP)
 	if rangeType == "ipv4" {
-		if normalized.raOnly || normalized.slaac {
+		if normalized.raOnly || normalized.slaac || (normalized.noRouter != nil && *normalized.noRouter) {
 			return nil, invalidDHCPRange("dhcp_ipv4_ra_flags_not_allowed", nil)
 		}
+		noRouter := false
+		normalized.noRouter = &noRouter
 		start, startErr := netip.ParseAddr(startIP)
 		end, endErr := netip.ParseAddr(endIP)
 		if startErr != nil || endErr != nil || !start.Is4() || !end.Is4() || start.Compare(end) >= 0 {
@@ -344,7 +339,19 @@ func sameDHCPRange(current *networkModels.DHCPRange, requested *normalizedDHCPRa
 		sameOptionalUint(current.ManualSwitchID, requested.manualSwitch) &&
 		current.Expiry == requested.expiry &&
 		current.RAOnly == requested.raOnly &&
-		current.SLAAC == requested.slaac
+		current.SLAAC == requested.slaac &&
+		current.NoDefaultRouter == *requested.noRouter
+}
+
+func dhcpSwitchUsesSLAAC(tx *gorm.DB, req *normalizedDHCPRangeRequest) (bool, error) {
+	if req.standardSwitch == nil {
+		return false, nil
+	}
+	var sw networkModels.StandardSwitch
+	if err := tx.Select("id", "sla_ac").First(&sw, "id = ?", *req.standardSwitch).Error; err != nil {
+		return false, fmt.Errorf("load_dhcp_standard_switch: %w", err)
+	}
+	return sw.SLAAC, nil
 }
 
 func sameOptionalUint(left *uint, right *uint) bool {

@@ -73,7 +73,9 @@
 			modals.data = null;
 		} else {
 			handleAPIError(response);
-			toast.error(response.message || 'Failed to remove client', { position: 'bottom-center' });
+			toast.error(wireGuardErrorText(response, 'Failed to remove client'), {
+				position: 'bottom-center'
+			});
 		}
 	}
 

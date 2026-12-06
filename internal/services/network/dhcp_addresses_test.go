@@ -106,7 +106,7 @@ func TestDHCPRangeExpiryHasADnsmasqMinimum(t *testing.T) {
 	}{{0, true}, {119, false}, {1, false}, {120, true}} {
 		request := validCreateDHCPRangeRequest(1)
 		request.Expiry = dhcpUintPtr(test.expiry)
-		_, err := normalizeDHCPRangeRequest(request.Type, request.StartIP, request.EndIP, request.StandardSwitch, request.ManualSwitch, request.Expiry, nil, nil)
+		_, err := normalizeDHCPRangeRequest(request)
 		if test.ok != (err == nil) {
 			t.Fatalf("expiry %d: err=%v, want ok=%v", test.expiry, err, test.ok)
 		}

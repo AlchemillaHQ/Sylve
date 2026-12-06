@@ -19,25 +19,27 @@ type ModifyDHCPConfigRequest struct {
 }
 
 type CreateDHCPRangeRequest struct {
-	Type           string `json:"type" binding:"required,oneof=ipv4 ipv6"`
-	StartIP        string `json:"startIp"`
-	EndIP          string `json:"endIp"`
-	StandardSwitch *uint  `json:"standardSwitch"`
-	ManualSwitch   *uint  `json:"manualSwitch"`
-	Expiry         *uint  `json:"expiry" binding:"required"`
-	RAOnly         *bool  `json:"raOnly"`
-	SLAAC          *bool  `json:"slaac"`
+	Type            string `json:"type" binding:"required,oneof=ipv4 ipv6"`
+	StartIP         string `json:"startIp"`
+	EndIP           string `json:"endIp"`
+	StandardSwitch  *uint  `json:"standardSwitch"`
+	ManualSwitch    *uint  `json:"manualSwitch"`
+	Expiry          *uint  `json:"expiry" binding:"required"`
+	RAOnly          *bool  `json:"raOnly"`
+	SLAAC           *bool  `json:"slaac"`
+	NoDefaultRouter *bool  `json:"noDefaultRouter"`
 }
 
 type ModifyDHCPRangeRequest struct {
-	Type           string `json:"type" binding:"required,oneof=ipv4 ipv6"`
-	StartIP        string `json:"startIp"`
-	EndIP          string `json:"endIp"`
-	StandardSwitch *uint  `json:"standardSwitch"`
-	ManualSwitch   *uint  `json:"manualSwitch"`
-	Expiry         *uint  `json:"expiry" binding:"required"`
-	RAOnly         *bool  `json:"raOnly"`
-	SLAAC          *bool  `json:"slaac"`
+	Type            string `json:"type" binding:"required,oneof=ipv4 ipv6"`
+	StartIP         string `json:"startIp"`
+	EndIP           string `json:"endIp"`
+	StandardSwitch  *uint  `json:"standardSwitch"`
+	ManualSwitch    *uint  `json:"manualSwitch"`
+	Expiry          *uint  `json:"expiry" binding:"required"`
+	RAOnly          *bool  `json:"raOnly"`
+	SLAAC           *bool  `json:"slaac"`
+	NoDefaultRouter *bool  `json:"noDefaultRouter"`
 }
 
 type FileLeases struct {

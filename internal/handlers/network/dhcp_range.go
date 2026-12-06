@@ -97,7 +97,7 @@ func GetDHCPRanges(svc *network.Service) gin.HandlerFunc {
 }
 
 // @Summary Create a DHCP range
-// @Description Create and apply a DHCP range for a configured switch
+// @Description Create and apply a DHCP range for a configured switch. Every IPv6 range sends router advertisements that offer this node as the default IPv6 router unless noDefaultRouter is true; when noDefaultRouter is omitted it is true on a standard switch that takes its own IPv6 address by SLAAC.
 // @Tags Network
 // @Accept json
 // @Produce json
@@ -135,7 +135,7 @@ func CreateDHCPRange(svc *network.Service) gin.HandlerFunc {
 }
 
 // @Summary Update a DHCP range
-// @Description Replace and apply an existing DHCP range; its address family is immutable
+// @Description Replace and apply an existing DHCP range; its address family is immutable. An omitted noDefaultRouter keeps the current value.
 // @Tags Network
 // @Accept json
 // @Produce json

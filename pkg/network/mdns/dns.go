@@ -9,10 +9,10 @@
 package dnssd
 
 import (
-	"fmt"
+	"maps"
 	"net"
 	"reflect"
-	"sort"
+	"slices"
 	"strings"
 
 	"github.com/miekg/dns"
@@ -61,15 +61,16 @@ func SRV(srv Service) *dns.SRV {
 
 // TXT returns the TXT record for the service.
 func TXT(srv Service) *dns.TXT {
-	keys := []string{}
-	for key := range srv.Text {
-		keys = append(keys, key)
+	entries := srv.TextEntries
+	if entries == nil {
+		for _, key := range slices.Sorted(maps.Keys(srv.Text)) {
+			entries = append(entries, key+"="+srv.Text[key])
+		}
 	}
-	sort.Strings(keys)
 
 	txts := []string{}
-	for _, k := range keys {
-		txts = append(txts, strings.ReplaceAll(fmt.Sprintf("%s=%s", k, srv.Text[k]), "\\", "\\\\"))
+	for _, entry := range entries {
+		txts = append(txts, strings.ReplaceAll(entry, "\\", "\\\\"))
 	}
 
 	// An empty TXT record containing zero strings is not allowed. (RFC6763 6.1)

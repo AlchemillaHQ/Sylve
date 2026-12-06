@@ -320,7 +320,7 @@
 				return;
 			}
 			handleAPIError(response);
-			toast.error(response.message || 'Failed to deinitialize WireGuard server', {
+			toast.error(wireGuardErrorText(response, 'Failed to deinitialize WireGuard server'), {
 				position: 'bottom-center'
 			});
 		} finally {
@@ -366,7 +366,9 @@
 		}
 
 		handleAPIError(response);
-		toast.error(response.message || 'Failed to remove peer', { position: 'bottom-center' });
+		toast.error(wireGuardErrorText(response, 'Failed to remove peer'), {
+			position: 'bottom-center'
+		});
 	}
 </script>
 

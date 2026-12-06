@@ -847,3 +847,80 @@ func TestWireGuardClientUptimeAndRestarts(t *testing.T) {
 		t.Fatal("starting the client at boot kept the old start time")
 	}
 }
+
+func TestWireGuardClientRebuildResetsTheTransferBaseline(t *testing.T) {
+	svc, db, _ := newWireGuardClientRuntimeTest(t)
+	request := validWireGuardClientRequest(t, "office", true)
+	id, err := svc.CreateWireGuardClient(&request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Model(&networkModels.WireGuardClient{}).Where("id = ?", id).
+		Updates(map[string]any{"kernel_last_rx": 5000, "kernel_last_tx": 5000}).Error; err != nil {
+		t.Fatal(err)
+	}
+	svc.wgClientMetricsCache = map[uint]*wgClientMetricsCache{id: {id: id, rx: 100, tx: 100, kernelLastRX: 5000, kernelLastTX: 5000}}
+
+	fib := uint(3)
+	request.ID, request.FIB = &id, &fib
+	if err := svc.EditWireGuardClient(&request); err != nil {
+		t.Fatal(err)
+	}
+	if stored := storedWireGuardClient(t, db, id); stored.KernelLastRX != 0 || stored.KernelLastTX != 0 {
+		t.Fatalf("stored baseline after the rebuild = %d/%d", stored.KernelLastRX, stored.KernelLastTX)
+	}
+
+	previousReadDevice := wireGuardReadDevice
+	t.Cleanup(func() { wireGuardReadDevice = previousReadDevice })
+	wireGuardReadDevice = func(*Service, string) (*wgtypes.Device, error) {
+		return &wgtypes.Device{Peers: []wgtypes.Peer{{ReceiveBytes: 6000, TransmitBytes: 6000}}}, nil
+	}
+	svc.collectWireGuardClientMetrics()
+	if cached := svc.wgClientMetricsCache[id]; cached.rx != 6100 || cached.tx != 6100 {
+		t.Fatalf("transfer after the rebuild = %d/%d, want 6100/6100", cached.rx, cached.tx)
+	}
+}
+
+func TestWireGuardServerRestartResetsTheTransferBaseline(t *testing.T) {
+	svc, db := newNetworkServiceForTest(t, &networkModels.WireGuardServer{}, &networkModels.WireGuardServerPeer{})
+	stubWireGuardClientRuntime(t)
+	server := networkModels.WireGuardServer{
+		Enabled: true, Port: 51820, Addresses: []string{"10.210.0.1/24"},
+		PrivateKey: mustGenerateWireGuardPrivateKey(t).String(), LastKernelRX: 5000, LastKernelTX: 5000,
+	}
+	if err := db.Create(&server).Error; err != nil {
+		t.Fatal(err)
+	}
+	peer := networkModels.WireGuardServerPeer{
+		Name: "laptop", WireGuardServerID: server.ID, PublicKey: mustGenerateWireGuardPrivateKey(t).PublicKey().String(),
+		ClientIPs: []string{"10.210.0.2/32"}, LastKernelRX: 4000, LastKernelTX: 4000,
+	}
+	if err := db.Create(&peer).Error; err != nil {
+		t.Fatal(err)
+	}
+	svc.wgServerCache = &wgServerMetricsCache{
+		lastKernelRX: 5000, lastKernelTX: 5000,
+		peers: map[string]*wgPeerMetrics{peer.PublicKey: {lastKernelRX: 4000, lastKernelTX: 4000}},
+	}
+
+	if created, err := svc.applyWireGuardServerRuntime(&server); err != nil || !created {
+		t.Fatalf("apply = %v, %v", created, err)
+	}
+	if svc.wgServerCache.lastKernelRX != 0 || svc.wgServerCache.peers[peer.PublicKey].lastKernelRX != 0 {
+		t.Fatal("recreating wgs0 kept the old counter baseline")
+	}
+	if err := svc.markWireGuardServerRestarted(&server); err != nil {
+		t.Fatal(err)
+	}
+	var storedServer networkModels.WireGuardServer
+	var storedPeer networkModels.WireGuardServerPeer
+	if err := db.First(&storedServer, server.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.First(&storedPeer, peer.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	if storedServer.LastKernelRX != 0 || storedPeer.LastKernelRX != 0 || storedServer.RestartedAt.IsZero() || server.RestartedAt.IsZero() {
+		t.Fatalf("stored after restart: server=%d peer=%d restarted=%v", storedServer.LastKernelRX, storedPeer.LastKernelRX, storedServer.RestartedAt)
+	}
+}

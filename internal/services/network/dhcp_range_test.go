@@ -79,22 +79,14 @@ func TestNormalizeDHCPRangeRequestValidatesFamiliesAndRequiredFields(t *testing.
 		{name: "missing expiry", req: networkServiceInterfaces.CreateDHCPRangeRequest{Type: "ipv4", StartIP: "192.0.2.1", EndIP: "192.0.2.2", StandardSwitch: &standardID}, code: "invalid_dhcp_range_expiry"},
 		{name: "reversed IPv4", req: networkServiceInterfaces.CreateDHCPRangeRequest{Type: "ipv4", StartIP: "192.0.2.2", EndIP: "192.0.2.1", StandardSwitch: &standardID, Expiry: &expiry}, code: "invalid_dhcp_ipv4_range"},
 		{name: "IPv4 with RA flag", req: networkServiceInterfaces.CreateDHCPRangeRequest{Type: "ipv4", StartIP: "192.0.2.1", EndIP: "192.0.2.2", StandardSwitch: &standardID, Expiry: &expiry, RAOnly: &trueValue}, code: "dhcp_ipv4_ra_flags_not_allowed"},
+		{name: "IPv4 without a default router", req: networkServiceInterfaces.CreateDHCPRangeRequest{Type: "ipv4", StartIP: "192.0.2.1", EndIP: "192.0.2.2", StandardSwitch: &standardID, Expiry: &expiry, NoDefaultRouter: &trueValue}, code: "dhcp_ipv4_ra_flags_not_allowed"},
 		{name: "half IPv6 range", req: networkServiceInterfaces.CreateDHCPRangeRequest{Type: "ipv6", StartIP: "2001:db8::1", StandardSwitch: &standardID, Expiry: &expiry}, code: "invalid_dhcp_ipv6_range"},
 		{name: "equal IPv6 range", req: networkServiceInterfaces.CreateDHCPRangeRequest{Type: "ipv6", StartIP: "2001:db8::1", EndIP: "2001:db8::1", StandardSwitch: &standardID, Expiry: &expiry}, code: "invalid_dhcp_ipv6_range"},
 	}
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			_, err := normalizeDHCPRangeRequest(
-				test.req.Type,
-				test.req.StartIP,
-				test.req.EndIP,
-				test.req.StandardSwitch,
-				test.req.ManualSwitch,
-				test.req.Expiry,
-				test.req.RAOnly,
-				test.req.SLAAC,
-			)
+			_, err := normalizeDHCPRangeRequest(test.req)
 			if !errors.Is(err, ErrInvalidDHCPRange) || DHCPRangeErrorCode(err) != test.code {
 				t.Fatalf("expected %q validation error, got %v (%q)", test.code, err, DHCPRangeErrorCode(err))
 			}
@@ -104,13 +96,13 @@ func TestNormalizeDHCPRangeRequestValidatesFamiliesAndRequiredFields(t *testing.
 	tooLarge := MaxDHCPRangeExpirySeconds + 1
 	if uint64(uint(tooLarge)) == tooLarge {
 		expiry := uint(tooLarge)
-		_, err := normalizeDHCPRangeRequest("ipv4", "192.0.2.1", "192.0.2.2", &standardID, nil, &expiry, nil, nil)
+		_, err := normalizeDHCPRangeRequest(networkServiceInterfaces.CreateDHCPRangeRequest{Type: "ipv4", StartIP: "192.0.2.1", EndIP: "192.0.2.2", StandardSwitch: &standardID, Expiry: &expiry})
 		if !errors.Is(err, ErrInvalidDHCPRange) || DHCPRangeErrorCode(err) != "invalid_dhcp_range_expiry" {
 			t.Fatalf("expected expiry-bound validation error, got %v", err)
 		}
 	}
 
-	constructor, err := normalizeDHCPRangeRequest("ipv6", "", "", &standardID, nil, &expiry, &trueValue, &trueValue)
+	constructor, err := normalizeDHCPRangeRequest(networkServiceInterfaces.CreateDHCPRangeRequest{Type: "ipv6", StandardSwitch: &standardID, Expiry: &expiry, RAOnly: &trueValue, SLAAC: &trueValue})
 	if err != nil || constructor.startIP != "" || constructor.endIP != "" || constructor.expiry != 0 {
 		t.Fatalf("expected valid infinite IPv6 constructor range, range=%#v error=%v", constructor, err)
 	}
@@ -341,5 +333,124 @@ func assertDHCPRangeRuntimeRestored(t *testing.T, path string, restartCalls int)
 	data, err := os.ReadFile(path)
 	if err != nil || string(data) != "old config\n" {
 		t.Fatalf("expected restored runtime config, data=%q error=%v", data, err)
+	}
+}
+
+func validIPv6DHCPRangeRequest(switchID uint) networkServiceInterfaces.CreateDHCPRangeRequest {
+	request := validCreateDHCPRangeRequest(switchID)
+	request.Type, request.StartIP, request.EndIP = "ipv6", "2001:db8::100", "2001:db8::1ff"
+	return request
+}
+
+func TestDHCPv6RangesSendRouterAdvertisements(t *testing.T) {
+	svc, db, standard, path := setupDHCPRangeService(t, func() error { return nil })
+	rendered := func() string {
+		t.Helper()
+		contents, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(contents)
+	}
+
+	ipv4 := validCreateDHCPRangeRequest(standard.ID)
+	if _, err := svc.CreateRange(&ipv4); err != nil {
+		t.Fatal(err)
+	}
+	if config := rendered(); strings.Contains(config, "enable-ra") || strings.Contains(config, "ra-param") {
+		t.Fatalf("IPv4 only config advertises routers:\n%s", config)
+	}
+
+	ipv6 := validIPv6DHCPRangeRequest(standard.ID)
+	id, err := svc.CreateRange(&ipv6)
+	if err != nil {
+		t.Fatal(err)
+	}
+	config := rendered()
+	if strings.Count(config, "enable-ra\n") != 1 || strings.Contains(config, "ra-param") ||
+		!strings.Contains(config, "dhcp-range=bridge0,2001:db8::100,2001:db8::1ff,43200\n") {
+		t.Fatalf("DHCPv6 config:\n%s", config)
+	}
+
+	noRouter := true
+	modify := networkServiceInterfaces.ModifyDHCPRangeRequest(ipv6)
+	modify.NoDefaultRouter = &noRouter
+	if err := svc.ModifyRange(id, &modify); err != nil {
+		t.Fatal(err)
+	}
+	if config := rendered(); strings.Count(config, "enable-ra\n") != 1 || !strings.Contains(config, "ra-param=bridge0,0,0\n") {
+		t.Fatalf("config without a default router:\n%s", config)
+	}
+
+	second := networkModels.StandardSwitch{Name: "second", BridgeName: "bridge1"}
+	if err := db.Create(&second).Error; err != nil {
+		t.Fatal(err)
+	}
+	var dhcpConfig networkModels.DHCPConfig
+	if err := db.First(&dhcpConfig).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Model(&dhcpConfig).Association("StandardSwitches").Append(&second); err != nil {
+		t.Fatal(err)
+	}
+	other := validIPv6DHCPRangeRequest(second.ID)
+	if _, err := svc.CreateRange(&other); err != nil {
+		t.Fatal(err)
+	}
+	if config := rendered(); strings.Count(config, "enable-ra\n") != 1 || strings.Count(config, "ra-param=") != 1 {
+		t.Fatalf("config with two IPv6 ranges:\n%s", config)
+	}
+}
+
+func TestDHCPv6DefaultRouterFollowsTheSwitch(t *testing.T) {
+	svc, db, standard, _ := setupDHCPRangeService(t, func() error { return nil })
+	if err := db.Model(&standard).Updates(networkModels.StandardSwitch{SLAAC: true}).Error; err != nil {
+		t.Fatal(err)
+	}
+	stored := func(id uint) bool {
+		t.Helper()
+		var dhcpRange networkModels.DHCPRange
+		if err := db.First(&dhcpRange, id).Error; err != nil {
+			t.Fatal(err)
+		}
+		return dhcpRange.NoDefaultRouter
+	}
+
+	request := validIPv6DHCPRangeRequest(standard.ID)
+	id, err := svc.CreateRange(&request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !stored(id) {
+		t.Fatal("a range on a SLAAC switch advertises a default router by default")
+	}
+
+	modify := networkServiceInterfaces.ModifyDHCPRangeRequest(request)
+	modify.EndIP = "2001:db8::2ff"
+	if err := svc.ModifyRange(id, &modify); err != nil {
+		t.Fatal(err)
+	}
+	if !stored(id) {
+		t.Fatal("an edit without the setting changed it")
+	}
+
+	advertise := false
+	modify.NoDefaultRouter = &advertise
+	if err := svc.ModifyRange(id, &modify); err != nil {
+		t.Fatal(err)
+	}
+	if stored(id) {
+		t.Fatal("turning the default router back on was skipped")
+	}
+
+	if err := svc.DeleteRange(id); err != nil {
+		t.Fatal(err)
+	}
+	request.NoDefaultRouter = &advertise
+	if id, err = svc.CreateRange(&request); err != nil {
+		t.Fatal(err)
+	}
+	if stored(id) {
+		t.Fatal("an explicit default router on a SLAAC switch was not kept")
 	}
 }

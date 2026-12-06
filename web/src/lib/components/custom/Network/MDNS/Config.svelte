@@ -86,7 +86,7 @@
 				bind:value={properties.interfaces.combobox.values}
 				data={interfaceOptions}
 				classes="space-y-1.5"
-				placeholder="All interfaces"
+				placeholder="All interfaces except WireGuard"
 				width="w-full"
 				multiple={true}
 			/>

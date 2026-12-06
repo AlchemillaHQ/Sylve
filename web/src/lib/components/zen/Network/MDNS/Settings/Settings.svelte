@@ -326,13 +326,13 @@ under sponsorship from the FreeBSD Foundation.
 									{@render label(
 										'interfaces',
 										'Interfaces',
-										'mDNS answers only on these interfaces. Leave it empty to answer on every interface. A record can pick its own interfaces instead.'
+										'mDNS answers only on these interfaces. Leave it empty to answer on every interface except WireGuard tunnels. A record can pick its own interfaces instead.'
 									)}
 									<Interfaces
 										id="{id}-interfaces"
 										{choices}
 										selected={draft.interfaces}
-										placeholder="Every Interface"
+										placeholder="Every Interface Except WireGuard"
 										disabled={locked}
 										invalid={Boolean(problem('interfaces'))}
 										describedBy={problem('interfaces') ? `${id}-interfaces-error` : undefined}

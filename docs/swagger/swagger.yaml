@@ -4304,6 +4304,8 @@ definitions:
         $ref: '#/definitions/github_com_alchemillahq_sylve_internal_db_models_network.ManualSwitch'
       manualSwitchId:
         type: integer
+      noDefaultRouter:
+        type: boolean
       raOnly:
         type: boolean
       slaac:
@@ -7927,6 +7929,8 @@ definitions:
         type: string
       port:
         type: integer
+      problem:
+        type: string
       source:
         type: string
       txt:
@@ -7991,6 +7995,8 @@ definitions:
         type: integer
       manualSwitch:
         type: integer
+      noDefaultRouter:
+        type: boolean
       raOnly:
         type: boolean
       slaac:
@@ -8343,6 +8349,8 @@ definitions:
         type: integer
       manualSwitch:
         type: integer
+      noDefaultRouter:
+        type: boolean
       raOnly:
         type: boolean
       slaac:
@@ -24074,8 +24082,10 @@ paths:
       - application/json
       description: List all mDNS records (managed and user-created). active is true
         only while the record is being advertised; advertisedName is set when a name
-        conflict on the network made the responder rename it, and missingInterfaces
-        lists configured interfaces that no longer exist.
+        conflict on the network made the responder rename it, missingInterfaces lists
+        configured interfaces that no longer exist, and problem is the message code
+        of a rule a user record saved before that rule existed now breaks. In txt,
+        a null value means the key is published without a value.
       produces:
       - application/json
       responses:
@@ -24095,9 +24105,10 @@ paths:
     post:
       consumes:
       - application/json
-      description: Create a user-defined mDNS record. Rejected input returns a field-specific
-        message code such as mdns_record_name_required, mdns_record_type_invalid,
-        mdns_record_txt_key_duplicate, mdns_interface_not_found or mdns_record_conflict.
+      description: Create a user-defined mDNS record. In txt, a null value publishes
+        the key without a value. Rejected input returns a field-specific message code
+        such as mdns_record_name_required, mdns_record_type_invalid, mdns_record_txt_key_duplicate,
+        mdns_interface_not_found or mdns_record_conflict.
       parameters:
       - description: mDNS Record
         in: body
@@ -24543,7 +24554,10 @@ paths:
     post:
       consumes:
       - application/json
-      description: Create and apply a DHCP range for a configured switch
+      description: Create and apply a DHCP range for a configured switch. Every IPv6
+        range sends router advertisements that offer this node as the default IPv6
+        router unless noDefaultRouter is true; when noDefaultRouter is omitted it
+        is true on a standard switch that takes its own IPv6 address by SLAAC.
       parameters:
       - description: Create DHCP Range Request
         in: body
@@ -24641,7 +24655,7 @@ paths:
       consumes:
       - application/json
       description: Replace and apply an existing DHCP range; its address family is
-        immutable
+        immutable. An omitted noDefaultRouter keeps the current value.
       parameters:
       - description: DHCP Range ID
         in: path

@@ -10,6 +10,7 @@ package network
 
 import (
 	"errors"
+	"fmt"
 	"net"
 	"testing"
 
@@ -154,6 +155,41 @@ func TestJailClaimedInterfaceCannotBecomeSwitchPortOrHostIP(t *testing.T) {
 			if !target.Eligible {
 				t.Fatalf("unclaimed interface Host IP target = %+v", target)
 			}
+		}
+	}
+}
+
+func TestWireGuardInterfacesCannotBecomeSwitchPorts(t *testing.T) {
+	svc, _ := newNetworkServiceForTest(t,
+		&networkModels.ManualSwitch{},
+		&networkModels.NetworkPort{},
+		&networkModels.DHCPRange{},
+	)
+	interfaces := map[string]*iface.Interface{
+		"wgc4": {Name: "wgc4", Groups: []string{"wg"}},
+		"wg0":  {Name: "wg0", Groups: []string{"wg"}},
+	}
+	stubHostInterfaceL3Interfaces(t, []*iface.Interface{interfaces["wgc4"], interfaces["wg0"]})
+	previousIfaceGet := syncIfaceGet
+	t.Cleanup(func() { syncIfaceGet = previousIfaceGet })
+	syncIfaceGet = func(name string) (*iface.Interface, error) {
+		if found, ok := interfaces[name]; ok {
+			return found, nil
+		}
+		return nil, fmt.Errorf("interface %s not found", name)
+	}
+
+	macSource := createTestStandardSwitchMACSource(t, svc)
+	for _, port := range []string{"wgc4", "wg0"} {
+		_, err := svc.validateStandardSwitchInput(0, "vm-tunnel", standardSwitchInput{
+			mtu:         1500,
+			dhcp:        true,
+			disableIPv6: true,
+			ports:       []string{port},
+			macSource:   macSource,
+		})
+		if StandardSwitchErrorCode(err) != "standard_switch_port_is_wireguard" {
+			t.Fatalf("%s: switch port error = %v, code = %q", port, err, StandardSwitchErrorCode(err))
 		}
 	}
 }

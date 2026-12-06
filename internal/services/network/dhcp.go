@@ -504,6 +504,7 @@ func renderDHCPConfig(db *gorm.DB) ([]byte, error) {
 	if err := db.Preload("StandardSwitch").Preload("ManualSwitch").Find(&ranges).Error; err != nil {
 		return nil, fmt.Errorf("failed_to_fetch_dhcp_ranges: %w", err)
 	}
+	var routerAdvertisements strings.Builder
 	for _, r := range ranges {
 		var rangeInterface string
 		if r.StandardSwitch != nil {
@@ -537,8 +538,15 @@ func renderDHCPConfig(db *gorm.DB) ([]byte, error) {
 				config.WriteString(",slaac")
 			}
 			fmt.Fprintf(&config, ",%s\n", expiry)
+			if routerAdvertisements.Len() == 0 {
+				routerAdvertisements.WriteString("enable-ra\n")
+			}
+			if r.NoDefaultRouter {
+				fmt.Fprintf(&routerAdvertisements, "ra-param=%s,0,0\n", rangeInterface)
+			}
 		}
 	}
+	config.WriteString(routerAdvertisements.String())
 	config.WriteString("\n")
 
 	var leases []networkModels.DHCPStaticLease

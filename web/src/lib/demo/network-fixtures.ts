@@ -777,6 +777,7 @@ function createState(hostname: string): DemoNetworkState {
 			expiry: 86400,
 			raOnly: false,
 			slaac: false,
+			noDefaultRouter: false,
 			createdAt,
 			updatedAt
 		},
@@ -792,6 +793,7 @@ function createState(hostname: string): DemoNetworkState {
 			expiry: 43200,
 			raOnly: false,
 			slaac: true,
+			noDefaultRouter: false,
 			createdAt,
 			updatedAt
 		}
@@ -1401,7 +1403,8 @@ function createState(hostname: string): DemoNetworkState {
 				source: 'user',
 				active: true,
 				advertisedName: '',
-				missingInterfaces: []
+				missingInterfaces: [],
+				problem: ''
 			},
 			{
 				id: 2,
@@ -1416,7 +1419,8 @@ function createState(hostname: string): DemoNetworkState {
 				source: 'samba',
 				active: true,
 				advertisedName: '',
-				missingInterfaces: []
+				missingInterfaces: [],
+				problem: ''
 			}
 		],
 		dynamicDNSEntries: [
@@ -1776,6 +1780,7 @@ function buildRange(
 		expiry: Math.trunc(numberValue(body, 'expiry', existing?.expiry ?? 86400)),
 		raOnly: booleanValue(body, 'raOnly', existing?.raOnly ?? false),
 		slaac: booleanValue(body, 'slaac', existing?.slaac ?? false),
+		noDefaultRouter: booleanValue(body, 'noDefaultRouter', existing?.noDefaultRouter ?? false),
 		createdAt: existing?.createdAt ?? new Date().toISOString(),
 		updatedAt: new Date().toISOString()
 	};
@@ -3378,7 +3383,8 @@ export function handleDemoNetworkRequest<T = unknown>(
 			source: 'user',
 			active: true,
 			advertisedName: '',
-			missingInterfaces: []
+			missingInterfaces: [],
+			problem: ''
 		});
 		return mutationSuccess('mdns_record_created', 201) as DemoNetworkResponse<T>;
 	}
