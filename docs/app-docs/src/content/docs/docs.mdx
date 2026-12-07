@@ -7,9 +7,13 @@ import ArchitectureDiagram from '../../components/ArchitectureDiagram.astro';
 import DeliveryDiagram from '../../components/DeliveryDiagram.astro';
 import ComparisonTable from '../../components/ComparisonTable.astro';
 
-Sylve is an open-source control panel built on FreeBSD, bringing virtual machines, containers, storage, networking, firewalls, NAT, WireGuard, TLS, dynamic DNS, monitoring, notifications and system services into one place. The backend is written in **Go**, with a **SvelteKit** frontend.
+Sylve is an open-source control panel built on FreeBSD, bringing virtual machines, containers, storage and file-sharing, networking, firewalls, NAT, WireGuard, TLS, dynamic DNS, monitoring, notifications and system services into one place. The backend is written in **Go**, with a **SvelteKit** frontend.
 
-The goal is simple: manage your infrastructure without relying on a pile of shell scripts. To get started, run `pkg install sylve` on FreeBSD 15 or newer, then open `https://<host>:8181` in your browser. For more information, see the [getting started](/getting-started/) guide.
+The goal is simple: manage your infrastructure without relying on a pile of shell scripts.
+To get started, download the FreeBSD + Sylve ISO and boot the installer. It sets up FreeBSD, Sylve and the required dependencies in one pass, so it is the recommended path for a new machine. If you already run a supported FreeBSD 15+ host that you administer, you can instead install Sylve with `pkg install sylve`; that path only adds Sylve to the existing system and leaves the base OS and its configuration your responsibility. For more information, see the [getting started](/getting-started/) guide.
+:::note
+Prefer the ISO installer for new hosts. `pkg install sylve` is supported on an existing FreeBSD installation, but it does not install, configure or validate the base system for you.
+:::
 
 ### What Sylve Delivers
 
