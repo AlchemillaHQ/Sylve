@@ -183,7 +183,7 @@ func (s *Service) Interfaces() []*net.Interface {
 	if len(s.Ifaces) > 0 {
 		ifis := []*net.Interface{}
 		for _, name := range s.Ifaces {
-			if ifi, err := net.InterfaceByName(name); err == nil {
+			if ifi := snapshotInterfaceByName(name); ifi != nil {
 				ifis = append(ifis, ifi)
 			}
 		}
@@ -221,7 +221,7 @@ func (s *Service) IPsAtInterface(iface *net.Interface) []net.IP {
 		return s.filterIPs(s.IPs)
 	}
 
-	addrs, err := iface.Addrs()
+	addrs, err := snapshotInterfaceAddrs(iface)
 	if err != nil {
 		return []net.IP{}
 	}
@@ -472,7 +472,7 @@ func parseHostname(str string) (name string, domain string) {
 
 func MulticastInterfaces(filters ...string) []*net.Interface {
 	var tmp []*net.Interface
-	ifaces, err := net.Interfaces()
+	ifaces, err := snapshotInterfaces()
 	if err != nil {
 		return nil
 	}
@@ -491,7 +491,7 @@ func MulticastInterfaces(filters ...string) []*net.Interface {
 			continue
 		}
 
-		addrs, err := iface.Addrs()
+		addrs, err := snapshotInterfaceAddrs(&iface)
 		if err != nil {
 			continue
 		}
