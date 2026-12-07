@@ -177,6 +177,8 @@ func (r *responder) handleLinkUpdates(ctx context.Context) {
 	}
 
 	for range ch {
+		invalidateIfaceSnapshot()
+
 		r.mutex.Lock()
 		r.announce(services(r.managed))
 		r.mutex.Unlock()
