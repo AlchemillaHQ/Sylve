@@ -4,4 +4,4 @@
 
 /sbin/sysctl kern.consmute=0 >/dev/null 2>&1 || true
 
-exec /usr/local/bin/firefox --no-remote --profile "$XDG_RUNTIME_DIR/firefox" --kiosk "$SYLVE_KIOSK_URL"
+exec /usr/local/bin/firefox --kiosk --no-remote --profile "$XDG_RUNTIME_DIR/firefox" "$SYLVE_KIOSK_URL"

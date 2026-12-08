@@ -51,6 +51,7 @@ user_pref("signon.rememberSignons", false);
 user_pref("signon.generation.enabled", false);
 user_pref("signon.autofillForms", false);
 user_pref("browser.formfill.enable", false);
+user_pref("browser.fullscreen.autohide", true);
 EOF
 
 	if [ -e /dev/dri/card0 ]; then
