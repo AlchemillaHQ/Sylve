@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<openbox_config xmlns="http://openbox.org/3.4/rc" xmlns:xi="http://www.w3.org/2001/XInclude">
+  <desktops>
+    <number>1</number>
+  </desktops>
+  <focus>
+    <focusNew>yes</focusNew>
+    <followMouse>yes</followMouse>
+  </focus>
+  <placement>
+    <policy>Smart</policy>
+  </placement>
+  <keyboard/>
+  <mouse/>
+  <menu>
+    <file>/usr/local/share/freebsd-sylve/openbox-menu.xml</file>
+  </menu>
+  <applications>
+    <application class="firefox">
+      <fullscreen>yes</fullscreen>
+      <decor>no</decor>
+      <maximized>yes</maximized>
+    </application>
+  </applications>
+</openbox_config>
