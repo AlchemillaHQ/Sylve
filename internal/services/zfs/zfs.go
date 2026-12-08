@@ -42,6 +42,8 @@ type Service struct {
 	cacheInvalidationMutex    sync.Mutex
 	cacheInvalidationSequence uint64
 	pendingCacheInvalidations map[string]uint64
+	zfsRefreshMutex           sync.Mutex
+	zfsRefreshAt              map[string]time.Time
 	OnDatasetsDeleted         func(context.Context, []string) error
 	StorageTopologyGuard      func(context.Context, ...string) (func(), error)
 	ReleasePool               func(pool string)

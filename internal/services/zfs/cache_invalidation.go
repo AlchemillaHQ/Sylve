@@ -27,7 +27,19 @@ const (
 	cacheInvalidationMaxDelay    = 30 * time.Second
 	cacheInvalidationPollPeriod  = time.Second
 	cacheInvalidationWriteLimit  = 5 * time.Second
+
+	// A quiet period shorter than a refresh rebuilds the cache back to back.
+	// A snapshot listing is a full walk - 8223 snapshots took 45s on a loaded
+	// host in 2026-12 - while filesystem plus volume takes about 1.2s, so
+	// bursts are coalesced per kind instead of per quiet period.
+	snapshotCacheRefreshCooldown = time.Minute
+	datasetCacheRefreshCooldown  = 10 * time.Second
+	cacheRefreshSlowThreshold    = 5 * time.Second
 )
+
+// errCacheRefreshDeferred means the kind is in its cooldown window. The
+// invalidation stays pending and is retried on a later pass.
+var errCacheRefreshDeferred = errors.New("zfs cache refresh deferred")
 
 type cacheRefreshFunc func(context.Context, string) error
 
@@ -60,6 +72,9 @@ func processCacheInvalidations(
 
 		invalidation := invalidations[i]
 		if err := refresh(ctx, invalidation.Kind); err != nil {
+			if errors.Is(err, errCacheRefreshDeferred) {
+				continue
+			}
 			refreshErrors = append(refreshErrors, fmt.Errorf("refresh %s zfs cache: %w", invalidation.Kind, err))
 			continue
 		}
@@ -182,6 +197,27 @@ func completeCacheInvalidation(conn *gorm.DB, invalidation models.ZFSCacheInvali
 }
 
 func (s *Service) refreshInvalidatedCache(ctx context.Context, kind string) error {
+	if !s.zfsCacheRefreshDue(kind, time.Now()) {
+		return errCacheRefreshDeferred
+	}
+
+	started := time.Now()
+	err := s.refreshZFSCacheKind(ctx, kind)
+	s.recordZFSRefreshAttempt(kind)
+
+	if err == nil {
+		if took := time.Since(started); took > cacheRefreshSlowThreshold {
+			logger.L.Warn().
+				Str("kind", kind).
+				Dur("took", took).
+				Msg("zfs_cron: slow ZFS cache refresh")
+		}
+	}
+
+	return err
+}
+
+func (s *Service) refreshZFSCacheKind(ctx context.Context, kind string) error {
 	switch kind {
 	case db.ZFSCacheKindSnapshot:
 		return s.RefreshDatasets(ctx, gzfs.DatasetTypeSnapshot, datasetCacheTTL)
@@ -193,4 +229,34 @@ func (s *Service) refreshInvalidatedCache(ctx context.Context, kind string) erro
 	default:
 		return fmt.Errorf("unsupported zfs cache invalidation kind %q", kind)
 	}
+}
+
+func zfsCacheRefreshCooldown(kind string) time.Duration {
+	if kind == db.ZFSCacheKindSnapshot {
+		return snapshotCacheRefreshCooldown
+	}
+	return datasetCacheRefreshCooldown
+}
+
+func (s *Service) zfsCacheRefreshDue(kind string, now time.Time) bool {
+	s.zfsRefreshMutex.Lock()
+	defer s.zfsRefreshMutex.Unlock()
+
+	last, ok := s.zfsRefreshAt[kind]
+	if !ok {
+		return true
+	}
+	return now.Sub(last) >= zfsCacheRefreshCooldown(kind)
+}
+
+// recordZFSRefreshAttempt also covers failures: a refresh that keeps failing
+// walks the same list again on the next poll, so back off either way.
+func (s *Service) recordZFSRefreshAttempt(kind string) {
+	s.zfsRefreshMutex.Lock()
+	defer s.zfsRefreshMutex.Unlock()
+
+	if s.zfsRefreshAt == nil {
+		s.zfsRefreshAt = make(map[string]time.Time, 2)
+	}
+	s.zfsRefreshAt[kind] = time.Now()
 }
