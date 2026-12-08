@@ -195,7 +195,7 @@ const vmCreateErrorMessageByCode: Record<string, string> = {
 	invalid_iso_or_image_format:
 		'Invalid or unsupported ISO/image format. Verify the selected media file',
 	invalid_vnc_bind_ip: 'VNC bind IP must be a valid IPv4 or IPv6 address',
-	invalid_vm_name: 'Invalid VM name. Use a valid hostname-style name',
+	invalid_vm_name: 'Invalid VM name. Use letters, digits, hyphens and underscores',
 	guest_id_already_in_use:
 		'This numeric guest ID is already used by a VM or jail. Choose a different ID',
 	guest_identity_inventory_conflict:

@@ -39,6 +39,12 @@ func TestClassifyCreateVMError(t *testing.T) {
 			wantCode:   "vm_create_stale_artifacts_detected",
 		},
 		{
+			name:       "missing VNC resolution",
+			err:        fmt.Errorf("no_vnc_resolution_selected"),
+			wantStatus: http.StatusBadRequest,
+			wantCode:   "no_vnc_resolution_selected",
+		},
+		{
 			name:       "rid or name conflict",
 			err:        fmt.Errorf("rid_or_name_already_in_use"),
 			wantStatus: http.StatusConflict,

@@ -46,7 +46,7 @@
 
 	function updateMemory(value: string | number) {
 		const bytes = parseSizeInputToBytes(String(value));
-		memory = bytes ?? 1024 * 1024 * 1024;
+		memory = bytes ?? 0;
 	}
 
 	let checkboxItems = $derived.by(() =>

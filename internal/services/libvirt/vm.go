@@ -96,17 +96,20 @@ func (s *Service) ListVMs() ([]vmModels.VM, error) {
 		logger.L.Err(err).Msg("Error fetching domain states")
 	}
 
-	applyDomainStates(vms, states)
+	applyDomainStates(vms, states, err == nil)
 
 	return vms, nil
 }
 
-func applyDomainStates(vms []vmModels.VM, states []libvirtServiceInterfaces.DomainState) {
+func applyDomainStates(vms []vmModels.VM, states []libvirtServiceInterfaces.DomainState, known bool) {
 	for i := range vms {
 		vms[i].State = 0
+		vms[i].StateUnknown = !known
+		vms[i].Orphaned = known
 		for _, state := range states {
 			if state.Domain == strconv.Itoa(int(vms[i].RID)) {
 				vms[i].State = state.State
+				vms[i].Orphaned = false
 				break
 			}
 		}
@@ -551,11 +554,11 @@ func (s *Service) validateCreate(data libvirtServiceInterfaces.CreateVMRequest, 
 		vncEnabled = *data.VNCEnabled
 	}
 
-	if err := ValidateVNCBindAddress(data.VNCBind); err != nil {
-		return err
-	}
-
 	if vncEnabled {
+		if err := ValidateVNCBindAddress(data.VNCBind); err != nil {
+			return err
+		}
+
 		if data.VNCPort < 1 || data.VNCPort > 65535 {
 			return fmt.Errorf("vnc_port_must_be_between_1_and_65535")
 		} else {
@@ -574,10 +577,6 @@ func (s *Service) validateCreate(data libvirtServiceInterfaces.CreateVMRequest, 
 			if utils.IsTCPPortInUse(data.VNCPort) {
 				return fmt.Errorf("vnc_port_already_in_use_by_another_service")
 			}
-		}
-
-		if data.VNCPassword != "" && len(data.VNCPassword) < 1 {
-			return fmt.Errorf("vnc_password_required")
 		}
 
 		if strings.Contains(data.VNCPassword, ",") {

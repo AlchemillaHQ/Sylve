@@ -104,7 +104,7 @@
 		() => {
 			if (humanSize) {
 				const parsed = parseSizeInputToBytes(humanSize);
-				size = parsed ?? 1024 * 1024 * 1024;
+				size = parsed ?? 0;
 			}
 		}
 	);

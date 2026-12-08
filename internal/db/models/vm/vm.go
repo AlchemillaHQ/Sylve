@@ -363,6 +363,12 @@ type VM struct {
 	Stats []VMStats           `json:"-" gorm:"foreignKey:VMID;references:ID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE;"`
 	State libvirt.DomainState `json:"state" gorm:"-"`
 
+	StateUnknown      bool     `json:"stateUnknown,omitempty" gorm:"-"`
+	Orphaned          bool     `json:"orphaned,omitempty" gorm:"-"`
+	PendingAction     string   `json:"pendingAction,omitempty" gorm:"-"`
+	OverrideRequested bool     `json:"overrideRequested,omitempty" gorm:"-"`
+	Usage             *VMStats `json:"usage,omitempty" gorm:"-"`
+
 	CloudInitData          string       `json:"cloudInitData" gorm:"type:text"`
 	CloudInitMetaData      string       `json:"cloudInitMetaData" gorm:"type:text"`
 	CloudInitNetworkConfig string       `json:"cloudInitNetworkConfig" gorm:"type:text"`

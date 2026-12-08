@@ -5423,10 +5423,16 @@ definitions:
         items:
           $ref: '#/definitions/github_com_alchemillahq_sylve_internal_db_models_vm.Network'
         type: array
+      orphaned:
+        type: boolean
+      overrideRequested:
+        type: boolean
       pciDevices:
         items:
           type: integer
         type: array
+      pendingAction:
+        type: string
       qemuGuestAgent:
         type: boolean
       ram:
@@ -5449,6 +5455,8 @@ definitions:
         type: string
       state:
         $ref: '#/definitions/libvirt.DomainState'
+      stateUnknown:
+        type: boolean
       stoppedAt:
         type: string
       storages:
@@ -5461,6 +5469,8 @@ definitions:
         type: boolean
       updatedAt:
         type: string
+      usage:
+        $ref: '#/definitions/github_com_alchemillahq_sylve_internal_db_models_vm.VMStats'
       vncBind:
         type: string
       vncEnabled:

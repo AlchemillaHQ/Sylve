@@ -23,8 +23,6 @@
 	import Network from './Network.svelte';
 	import Storage from './Storage.svelte';
 	import { getNextGuestID, getNodes } from '$lib/api/cluster/cluster';
-	import { getSimpleJails } from '$lib/api/jail/jail';
-	import { getSimpleContainers } from '$lib/api/container/container';
 	import { getNetworkObjects } from '$lib/api/network/object';
 	import { reload as reloadStore } from '$lib/stores/api.svelte';
 	import { hostDetail } from '$lib/stores/permissions.svelte';
@@ -210,22 +208,6 @@
 		{ initialValue: [] }
 	);
 
-	const jails = resource(
-		() => `simple-jail-list-${modal.node || '__default__'}`,
-		async (key) => {
-			const result = await getSimpleJails(modal.node || undefined);
-			updateCache(key, result);
-			return result;
-		},
-		{ initialValue: [] }
-	);
-
-	const containers = resource(
-		() => `container-list-${modal.node || '__default__'}`,
-		async () => await getSimpleContainers(modal.node || undefined),
-		{ initialValue: [] }
-	);
-
 	const clusterNodes = resource(
 		() => 'cluster-nodes',
 		async (key) => {
@@ -316,8 +298,6 @@
 			pptDevices.refetch();
 			downloadsByUtype.refetch();
 			vms.refetch();
-			jails.refetch();
-			containers.refetch();
 			clusterNodes.refetch();
 			nextGuestID.refetch();
 			basicSettings.refetch();

@@ -345,7 +345,20 @@ export function getNodeNavigation(
 				}
 			]
 		},
-		preview('vms', 'Virtual Machines', 'icon-[material-symbols--monitor-outline]'),
+		{
+			id: 'vms',
+			label: 'Virtual Machines',
+			icon: 'icon-[material-symbols--monitor-outline]',
+			children: [
+				{
+					id: 'vms-instances',
+					label: 'Instances',
+					icon: 'icon-[material-symbols--monitor-outline]',
+					href: `/${node}/vm`
+				},
+				preview('vms-templates', 'Templates', 'icon-[mdi--monitor-shimmer]')
+			]
+		},
 		preview('jails', 'Jails', 'icon-[hugeicons--prison]'),
 		{
 			id: 'containers',
