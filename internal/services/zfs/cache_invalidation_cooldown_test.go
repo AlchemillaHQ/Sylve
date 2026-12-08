@@ -71,15 +71,15 @@ func TestZFSCacheRefreshDueHonoursCooldownPerKind(t *testing.T) {
 }
 
 func TestRecordZFSRefreshAttemptBacksOffFailures(t *testing.T) {
-	now := time.Now()
 	service := &Service{}
 
 	service.recordZFSRefreshAttempt(db.ZFSCacheKindGenericDataset)
 
-	if service.zfsCacheRefreshDue(db.ZFSCacheKindGenericDataset, now.Add(time.Second)) {
+	recorded := time.Now()
+	if service.zfsCacheRefreshDue(db.ZFSCacheKindGenericDataset, recorded.Add(time.Second)) {
 		t.Fatal("a failed attempt must still back off")
 	}
-	if !service.zfsCacheRefreshDue(db.ZFSCacheKindGenericDataset, now.Add(datasetCacheRefreshCooldown)) {
+	if !service.zfsCacheRefreshDue(db.ZFSCacheKindGenericDataset, recorded.Add(datasetCacheRefreshCooldown)) {
 		t.Fatal("a failed attempt must be retried after the cooldown")
 	}
 }
