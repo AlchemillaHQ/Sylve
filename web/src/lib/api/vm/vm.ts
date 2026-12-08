@@ -17,6 +17,7 @@ import {
 	VMStatSchema,
 	VMStatsBootstrapSchema,
 	type CreateData,
+	type CreateVMRequest,
 	type QGAInfo,
 	type SimpleVm,
 	type SimpleVmTemplate,
@@ -102,6 +103,13 @@ export async function getSimpleVMByIdResult(
 	return await apiRequestResult(`/vm/simple/${rid}`, SimpleVmSchema, 'GET', undefined, options);
 }
 
+export async function createVM(
+	request: CreateVMRequest,
+	options?: NodeAPIDataRequestOptions
+): Promise<APIResponse> {
+	return await apiRequestResult('/vm', APIResponseSchema, 'POST', request, options);
+}
+
 export async function newVM(data: CreateData, hostname: string): Promise<APIResponse> {
 	const iso = data.storage.iso.toLowerCase() === 'none' ? '' : data.storage.iso;
 
@@ -141,7 +149,7 @@ export async function newVM(data: CreateData, hostname: string): Promise<APIResp
 			bootRom: data.advanced.bootRom,
 			cloudInit: data.advanced.cloudInit.enabled,
 			cloudInitData: data.advanced.cloudInit.data,
-			cloudInitMetadata: data.advanced.cloudInit.metadata,
+			cloudInitMetaData: data.advanced.cloudInit.metadata,
 			cloudInitNetworkConfig: data.advanced.cloudInit.networkConfig,
 			extraBhyveOptions: toExtraBhyveOptions(data.advanced.extraBhyveOptions),
 			ignoreUMSR: data.advanced.ignoreUmsrs,

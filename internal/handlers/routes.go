@@ -731,7 +731,7 @@ func RegisterRoutes(r *gin.Engine,
 			vmHandlers.DeleteVMSnapshot(libvirtService),
 		)
 		vm.GET("/:rid", vmHandlers.GetVMByRID(libvirtService, authService))
-		vm.GET("", vmHandlers.ListVMs(libvirtService, authService))
+		vm.GET("", vmHandlers.ListVMs(libvirtService, lifecycleService, authService))
 		vm.POST("", vmHandlers.CreateVM(libvirtService, authService))
 		vm.DELETE("/:rid/registration",
 			vmHandlers.RequireVMDeletionDetached(libvirtService, "rid"),

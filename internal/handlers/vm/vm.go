@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/alchemillahq/sylve/internal"
 	clusterModels "github.com/alchemillahq/sylve/internal/db/models/cluster"
@@ -28,6 +29,7 @@ import (
 	"github.com/alchemillahq/sylve/internal/services/libvirt"
 	"github.com/alchemillahq/sylve/internal/services/lifecycle"
 
+	golibvirt "github.com/digitalocean/go-libvirt"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
@@ -113,6 +115,36 @@ type vmDomainLifecycleService interface {
 	GetActiveTaskForGuest(guestType string, guestID uint) (*taskModels.GuestLifecycleTask, error)
 }
 
+type vmListLifecycleService interface {
+	ListActiveTasks(guestType string, guestID uint) ([]taskModels.GuestLifecycleTask, error)
+}
+
+const vmUsageFreshness = time.Minute
+
+func applyVMListRuntime(
+	vms []vmModels.VM,
+	tasks []taskModels.GuestLifecycleTask,
+	usage map[uint]vmModels.VMStats,
+	now time.Time,
+) {
+	pending := make(map[uint]taskModels.GuestLifecycleTask, len(tasks))
+	for _, task := range tasks {
+		if _, seen := pending[task.GuestID]; !seen {
+			pending[task.GuestID] = task
+		}
+	}
+	for i := range vms {
+		if task, ok := pending[vms[i].RID]; ok {
+			vms[i].PendingAction = task.Action
+			vms[i].OverrideRequested = task.OverrideRequested
+		}
+		stat, ok := usage[vms[i].ID]
+		if ok && vms[i].State == golibvirt.DomainRunning && now.Sub(stat.CreatedAt) <= vmUsageFreshness {
+			vms[i].Usage = &stat
+		}
+	}
+}
+
 var vmCreateConflictCodes = map[string]struct{}{
 	"filesystem_dataset_mountpoint_not_usable":   {},
 	"mac_object_already_in_use":                  {},
@@ -171,8 +203,8 @@ var vmCreateBadRequestCodes = map[string]struct{}{
 	"uboot_only_available_on_arm64":                    {},
 	"uefi_firmware_not_available_on_arm64":             {},
 	"vm_vcpu_limit_exceeded":                           {},
+	"no_vnc_resolution_selected":                       {},
 	"vnc_password_cannot_contain_commas":               {},
-	"vnc_password_required":                            {},
 	"vnc_port_must_be_between_1_and_65535":             {},
 }
 
@@ -584,7 +616,7 @@ func GetVMByRID(libvirtService vmDetailService, authService *auth.Service) gin.H
 // @Failure 401 {object} internal.APIResponse[any] "Unauthorized"
 // @Failure 500 {object} internal.APIResponse[any] "Internal Server Error"
 // @Router /vm [get]
-func ListVMs(libvirtService *libvirt.Service, authService *auth.Service) gin.HandlerFunc {
+func ListVMs(libvirtService *libvirt.Service, lifecycleService vmListLifecycleService, authService *auth.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		vms, err := libvirtService.ListVMs()
 		if err != nil {
@@ -604,6 +636,22 @@ func ListVMs(libvirtService *libvirt.Service, authService *auth.Service) gin.Han
 		if !ok {
 			return
 		}
+
+		tasks, err := lifecycleService.ListActiveTasks("vm", 0)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, internal.APIResponse[any]{
+				Status:  "error",
+				Message: "failed_to_get_vm_lifecycle_state",
+				Data:    nil,
+				Error:   err.Error(),
+			})
+			return
+		}
+		usage, err := libvirtService.LatestVMUsage()
+		if err != nil {
+			logger.L.Warn().Err(err).Msg("failed to read the latest vm usage")
+		}
+		applyVMListRuntime(vms, tasks, usage, time.Now())
 
 		for i := range vms {
 			hideVNCPassword(can, &vms[i])

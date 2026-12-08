@@ -41798,11 +41798,20 @@
                         "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_db_models_vm.Network"
                     }
                 },
+                "orphaned": {
+                    "type": "boolean"
+                },
+                "overrideRequested": {
+                    "type": "boolean"
+                },
                 "pciDevices": {
                     "type": "array",
                     "items": {
                         "type": "integer"
                     }
+                },
+                "pendingAction": {
+                    "type": "string"
                 },
                 "qemuGuestAgent": {
                     "type": "boolean"
@@ -41837,6 +41846,9 @@
                 "state": {
                     "$ref": "#/definitions/libvirt.DomainState"
                 },
+                "stateUnknown": {
+                    "type": "boolean"
+                },
                 "stoppedAt": {
                     "type": "string"
                 },
@@ -41854,6 +41866,9 @@
                 },
                 "updatedAt": {
                     "type": "string"
+                },
+                "usage": {
+                    "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_db_models_vm.VMStats"
                 },
                 "vncBind": {
                     "type": "string"

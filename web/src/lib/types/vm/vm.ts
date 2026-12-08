@@ -119,6 +119,45 @@ export const VMCPUPinningSchema = z.object({
 	hostCpu: z.array(z.number().int())
 });
 
+export type CreateVMRequest = {
+	name: string;
+	rid: number;
+	description: string;
+	iso: string;
+	storagePool: string;
+	storageType: 'zvol' | 'raw' | 'none';
+	storageSize: number;
+	storageEmulationType: string;
+	switchName: string;
+	switchEmulationType: string;
+	macId: number;
+	cpuSockets: number;
+	cpuCores: number;
+	cpuThreads: number;
+	cpuPinning: CPUPin[];
+	ram: number;
+	pciDevices: number[];
+	tpmEmulation: boolean;
+	serial: boolean;
+	vncEnabled: boolean;
+	vncPort: number;
+	vncBind: string;
+	vncPassword: string;
+	vncWait: boolean;
+	vncResolution: string;
+	startAtBoot: boolean;
+	startOrder: number;
+	timeOffset: 'utc' | 'localtime';
+	bootRom: VMBootRom;
+	cloudInit: boolean;
+	cloudInitData: string;
+	cloudInitMetaData: string;
+	cloudInitNetworkConfig: string;
+	extraBhyveOptions: string[];
+	ignoreUMSR: boolean;
+	qemuGuestAgent: boolean;
+};
+
 export enum DomainState {
 	DomainNostate = 0,
 	DomainRunning = 1,
@@ -131,6 +170,14 @@ export enum DomainState {
 }
 
 export const DomainStateSchema = z.enum(DomainState);
+
+export const VMStatSchema = z.object({
+	vmId: z.number().int().default(0),
+	cpuUsage: z.number().default(0),
+	memoryUsage: z.number().default(0),
+	memoryUsed: z.number().default(0),
+	createdAt: z.string().default(new Date(0).toISOString())
+});
 
 export const VMSchema = z.object({
 	id: z.number().int(),
@@ -171,15 +218,13 @@ export const VMSchema = z.object({
 	updatedAt: z.string(),
 
 	startedAt: z.string().nullable(),
-	stoppedAt: z.string().nullable()
-});
+	stoppedAt: z.string().nullable(),
 
-export const VMStatSchema = z.object({
-	vmId: z.number().int().default(0),
-	cpuUsage: z.number().default(0),
-	memoryUsage: z.number().default(0),
-	memoryUsed: z.number().default(0),
-	createdAt: z.string().default(new Date(0).toISOString())
+	stateUnknown: z.boolean().default(false),
+	orphaned: z.boolean().default(false),
+	pendingAction: z.string().default(''),
+	overrideRequested: z.boolean().default(false),
+	usage: VMStatSchema.nullish()
 });
 
 export const VMStatsBootstrapSchema = z.object({

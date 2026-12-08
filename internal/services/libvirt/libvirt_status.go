@@ -347,6 +347,19 @@ func (s *Service) applyVMStatsRetentionIfDue() error {
 	return nil
 }
 
+func (s *Service) LatestVMUsage() (map[uint]vmModels.VMStats, error) {
+	var stats []vmModels.VMStats
+	latest := s.DB.Model(&vmModels.VMStats{}).Select("MAX(id)").Group("vm_id")
+	if err := s.DB.Where("id IN (?)", latest).Find(&stats).Error; err != nil {
+		return nil, fmt.Errorf("failed_to_get_latest_vm_usage: %w", err)
+	}
+	usage := make(map[uint]vmModels.VMStats, len(stats))
+	for _, stat := range stats {
+		usage[stat.VMID] = stat
+	}
+	return usage, nil
+}
+
 func (s *Service) GetVMUsage(rid int, step db.GFSStep) ([]vmModels.VMStats, error) {
 	vmId, err := s.GetVMIDByRID(uint(rid))
 	if err != nil {

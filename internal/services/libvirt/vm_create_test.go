@@ -640,3 +640,24 @@ func TestValidateCreate_FailsWhenVNCBindInvalid(t *testing.T) {
 		t.Fatalf("expected invalid_vnc_bind_ip error, got %v", err)
 	}
 }
+
+func TestValidateCreateChecksTheVNCBindOnlyWithVNCOn(t *testing.T) {
+	t.Setenv("SYLVE_DATA_PATH", t.TempDir())
+	db := testutil.NewSQLiteTestDB(t, &vmModels.VM{}, &vmModels.VMStorageDataset{})
+	svc := newVMCreatePrecheckTestService(db, nil, nil)
+
+	req := testCreateRequest(519, 0)
+	off := false
+	req.VNCEnabled = &off
+	req.VNCBind = "not-an-address"
+	if err := svc.validateCreate(req, context.Background()); err != nil {
+		t.Fatalf("VNC off with a bad bind address: %v", err)
+	}
+
+	on := true
+	req.VNCEnabled = &on
+	req.VNCPort = 65000
+	if err := svc.validateCreate(req, context.Background()); err == nil || err.Error() != "invalid_vnc_bind_ip" {
+		t.Fatalf("VNC on with a bad bind address: %v", err)
+	}
+}

@@ -12,6 +12,7 @@ under sponsorship from the FreeBSD Foundation.
 	import * as Sidebar from '$lib/components/ui/sidebar/index.js';
 	import { PersistedState } from 'runed';
 	import type { Snippet } from 'svelte';
+	import GuestAction from './GuestAction.svelte';
 	import AppSidebar from './Sidebar.svelte';
 	import Topbar from './Topbar.svelte';
 
@@ -38,3 +39,4 @@ under sponsorship from the FreeBSD Foundation.
 		</main>
 	</div>
 </Sidebar.Provider>
+<GuestAction />
