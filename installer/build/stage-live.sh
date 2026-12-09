@@ -118,7 +118,8 @@ chmod 755 "$STAGE/root/.login"
 chmod 755 "$STAGE/usr/local/bin/kiosk-session" "$STAGE/usr/local/bin/kiosk-launch" \
 	"$STAGE/usr/local/bin/x11-kiosk-session"
 chmod 644 "$STAGE/usr/local/share/freebsd-sylve/xorg-vesa.conf" \
-	"$STAGE/usr/local/share/freebsd-sylve/xorg-scfb.conf"
+	"$STAGE/usr/local/share/freebsd-sylve/xorg-scfb.conf" \
+	"$STAGE/usr/local/share/freebsd-sylve/openbox-rc.xml"
 chmod 755 "$STAGE/usr/local/share/freebsd-sylve"
 chmod 555 "$STAGE/usr/local/etc/rc.d/sylve_installerd" \
 	"$STAGE/etc/sylve-live-rc"

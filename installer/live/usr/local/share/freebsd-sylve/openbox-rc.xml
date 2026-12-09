@@ -12,9 +12,6 @@
   </placement>
   <keyboard/>
   <mouse/>
-  <menu>
-    <file>/usr/local/share/freebsd-sylve/openbox-menu.xml</file>
-  </menu>
   <applications>
     <application class="firefox">
       <fullscreen>yes</fullscreen>

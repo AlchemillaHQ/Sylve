@@ -8,6 +8,7 @@ SELFDIR=/usr/local/share/freebsd-sylve
 xorg_pid=""
 browser_pid=""
 wm_pid=""
+wm_failed=""
 cleanup() {
 	[ -z "$browser_pid" ] || kill "$browser_pid" 2>/dev/null || true
 	[ -z "$wm_pid" ] || kill "$wm_pid" 2>/dev/null || true
@@ -15,11 +16,27 @@ cleanup() {
 	[ -z "$xorg_pid" ] || wait "$xorg_pid" 2>/dev/null || true
 	browser_pid=""
 	xorg_pid=""
-  wm_pid=""
+	wm_pid=""
 	unset DISPLAY
 }
 trap cleanup EXIT
 trap 'exit 0' INT TERM HUP
+
+# Without a window manager, firefox still needs a screen-sized window
+xdotool_resize() {
+	[ -x /usr/local/bin/xdotool ] || return 0
+	i=0
+	while [ "$i" -lt 30 ] && kill -0 "$browser_pid" 2>/dev/null; do
+		window=$(/usr/local/bin/xdotool search --onlyvisible --pid "$browser_pid" --class firefox 2>/dev/null | head -n 1)
+		if [ -n "$window" ]; then
+			/usr/local/bin/xdotool windowsize "$window" 100% 100% windowmove "$window" 0 0 >>"$SYLVE_KIOSK_LOG" 2>&1
+			return 0
+		fi
+		i=$((i + 1))
+		sleep 0.5
+	done
+	return 1
+}
 
 if [ "$(sysctl -n machdep.bootmethod 2>/dev/null)" = "BIOS" ] && [ ! -e /dev/fb0 ]; then
 	CONF="$SELFDIR/xorg-vesa.conf"
@@ -44,18 +61,23 @@ if [ ! -e /tmp/.X11-unix/X0 ] || ! kill -0 "$xorg_pid" 2>/dev/null; then
 fi
 
 # Firefox's fullscreen needs a window manager with supported _NET_WM_STATE_FULLSCREEN
-/usr/local/bin/openbox --sm-disable --config-file "$SELFDIR/openbox-rc.xml" >>/var/log/xorg.log 2>&1 &
+/usr/local/bin/openbox --sm-disable --config-file "$SELFDIR/openbox-rc.xml" >>"$SYLVE_KIOSK_LOG" 2>&1 &
 wm_pid=$!
 sleep 1
 
 if ! kill -0 "$wm_pid" 2>/dev/null; then
-  echo "Openbox failed to start; falling back" >> "$SYLVE_KIOSK_LOG"
-  cleanup
-  exec /usr/local/bin/kiosk-launch --headless
+	echo "Openbox failed to start; using xdotool resize fallback" >> "$SYLVE_KIOSK_LOG"
+	wm_failed=1
+	wm_pid=""
 fi
 
-/usr/local/bin/firefox --kiosk --no-remote --profile "$XDG_RUNTIME_DIR/firefox" "$SYLVE_KIOSK_URL" >>"$SYLVE_KIOSK_LOG" 2>&1 &
+/usr/local/bin/firefox --no-remote --profile "$XDG_RUNTIME_DIR/firefox" --kiosk "$SYLVE_KIOSK_URL" >>"$SYLVE_KIOSK_LOG" 2>&1 &
 browser_pid=$!
+
+if [ -n "$wm_failed" ]; then
+	xdotool_resize
+fi
+
 
 /sbin/sysctl kern.consmute=0 >/dev/null 2>&1 || true
 wait "$browser_pid"
