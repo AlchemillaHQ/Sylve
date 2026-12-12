@@ -6,10 +6,19 @@ description: This guide helps you set up Sylve and reach your first successful r
 import HardwareEstimator from '../../components/HardwareEstimator.astro';
 import ConfigurationReference from '../../components/ConfigurationReference.astro';
 import NetworkPortsTable from '../../components/NetworkPortsTable.astro';
+import isoInstallerWalkthrough from "./iso-installer.mp4";
+
+## Quick Start
+
+<video class="docs-walkthrough-video" autoplay muted loop playsinline controls aria-label="Sylve ISO Installer walkthrough">
+  <source src={isoInstallerWalkthrough} type="video/mp4" />
+</video>
+
+For a new machine or VM, boot the [FreeBSD + Sylve ISO](https://github.com/AlchemillaHQ/Sylve/releases). If FreeBSD 15 or newer is already installed, use `pkg install sylve` instead. Either path ends at `https://<host>:8181`.
 
 ## System Requirements
 
-As of the latest release, Sylve requires **FreeBSD 15.0-RELEASE or later**. You will also need to have a **ZFS pool** available if you intend to use Sylve for managing Virtual Machines or Jails. If you are using Sylve just for things like WireGuard or the built-in firewall, you can use any filesystem, but ZFS is still recommended for its advanced features and reliability.
+Sylve requires **FreeBSD 15.0-RELEASE or later**. You will also need to have a **ZFS pool** available if you intend to use Sylve for managing Virtual Machines or Jails. If you are using Sylve just for things like WireGuard or the built-in firewall, you can use any filesystem, but ZFS is still recommended for its advanced features and reliability.
 
 :::note
 Although we list support for FreeBSD **15.0-RELEASE**, we **strongly recommend** using **-STABLE** with pkgbase, **-CURRENT** is also supported, but remember to disable any debug features in the config if you're using it in production!
@@ -42,10 +51,6 @@ service ntpd start
 Check the current time with `date`. Run `tzsetup` if you also need to set the local time zone; keeping the clock accurate matters more than the displayed zone.
 :::
 
-## TL;DR
-
-If you want to get going right away, run `pkg install sylve` on a FreeBSD >= 15 machine and open `https://<host>:8181` in your browser. For more details, continue reading.
-
 ## Software Dependencies
 
 Sylve is designed to run using only **base FreeBSD dependencies** if you prefer. However, we recommend installing the following packages:
@@ -63,7 +68,7 @@ Install all recommended dependencies at once:
 pkg install -y libvirt bhyve-firmware swtpm qemu-tools samba423 dnsmasq podman cni-dnsname
 ```
 
-If you install Sylve with `pkg install sylve`, these dependencies are pulled in **automatically**; the command above is only needed when installing Sylve manually or building it from source.
+The ISO installer includes these dependencies, and `pkg install sylve` pulls them in automatically. The command above is only for manual or source installs.
 
 ## Hardware Requirements
 
@@ -77,11 +82,17 @@ Replica capacity is shown separately because it is consumed on the destination h
 If you are going to test out Sylve on providers like Hetzner, know that many of them **do not** support nested virtualization, so they cannot run Bhyve guests. Jails do not require nested virtualization and remain available on those hosts, along with all other features of Sylve.
 :::
 
-## Installing Sylve
+## FreeBSD + Sylve ISO installer (recommended for new hosts)
+
+Download the latest `FreeBSD+Sylve-*-Installer-amd64.iso` from the [releases page](https://github.com/AlchemillaHQ/Sylve/releases). The installer sets up FreeBSD, Sylve, the RC script and the recommended dependencies, enables NTP and Sylve at boot, and offers guided ZFS or UFS storage with optional GELI encryption.
+
+Selected disks are erased. Back up existing data first, and remove the installation media before rebooting. After the reboot, open `https://<host>:8181` and sign in with the administrator credentials you set in the installer.
+ 
+Unattended installs are supported; see the [autoinstall documentation](https://github.com/AlchemillaHQ/Sylve/blob/master/installer/docs/autoinstall.md).
+
+## Manual Installation (for existing hosts)
 
 ### From pkg
-
-As mentioned before, the easiest way to install Sylve is via the FreeBSD package manager. Run the following command:
 
 ```bash
 pkg install sylve
@@ -101,7 +112,7 @@ The releases are built using GitHub actions and does **NOT** involve any manual 
 
 Choose one owner for the Sylve executable: **pkg/ports** or a **standalone GitHub binary**. A registered Sylve package, including a locked package, is updated only through the package manager. Do not replace a package-owned binary with a GitHub release.
 
-For new hosts, the [FreeBSD + Sylve ISO installer](https://github.com/AlchemillaHQ/Sylve/releases) sets up the standalone binary, RC script and dependencies for you. Installing an operating system can erase existing disks; back up existing hosts before reinstalling.
+For a new host, use the ISO installer above; this section is for an existing FreeBSD host you manage yourself.
 
 #### Switching an existing pkg installation to standalone
 
@@ -176,7 +187,7 @@ mv bin/sylve /usr/local/sbin/
 ### Setting up Sylve
 
 :::note
-This section is primarily a **configuration reference for manual installations** from GitHub Releases or source. If you installed Sylve with `pkg install sylve`, the package provides the service integration and expected filesystem layout; you only need to review the configuration and enable the service.
+This section is primarily a **configuration reference for manual installations** from GitHub Releases or source. The ISO installer, `pkg`, and ports provide the service integration and expected filesystem layout; with those paths you only need to review the configuration and enable the service.
 :::
 
 #### Configuration file
@@ -245,7 +256,7 @@ Sylve creates `dataPath` and its required subdirectories automatically. Place it
 
 #### Service integration
 
-The `pkg` and ports installations provide the rc.d service automatically. For manual GitHub Release or source installations, use the maintained [FreeBSD ports rc.d template](https://github.com/freebsd/freebsd-ports/blob/main/sysutils/sylve/files/sylve.in) as the reference implementation instead of copying a script from this guide. Ports placeholders such as `%%PREFIX%%` and `%%ETCDIR%%` are substituted during packaging and must resolve to the paths used by your manual installation.
+The ISO installer, `pkg` and ports installations provide the rc.d service automatically. For manual GitHub Release or source installations, use the maintained [FreeBSD ports rc.d template](https://github.com/freebsd/freebsd-ports/blob/main/sysutils/sylve/files/sylve.in) as the reference implementation instead of copying a script from this guide. Ports placeholders such as `%%PREFIX%%` and `%%ETCDIR%%` are substituted during packaging and must resolve to the paths used by your manual installation.
 
 Sylve loads its required kernel modules during operational startup. If you enable Jails while RACCT is disabled, Sylve adds `kern.racct.enable=1` to `/boot/loader.conf`; reboot once after that automatic change so the boot-time setting can take effect.
 
