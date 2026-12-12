@@ -38,6 +38,9 @@ service sylve enable
 service sylve start
 ```
 
+
+> `pkg install sylve` installs Sylve itself. Optional feature packages such as `libvirt`, `samba4XX`, `dnsmasq`, `podman`, and `cni-dnsname` are not pulled in; install the ones you need for your workloads.
+
 Alternatively, install it from the FreeBSD Ports Collection:
 
 ```bash

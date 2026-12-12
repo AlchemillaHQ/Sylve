@@ -31,6 +31,12 @@ On the FreeBSD node, install Sylve from the package repository as `root`:
 pkg install sylve
 ```
 
+Install packages required for VM feature:
+
+```sh
+pkg install -y libvirt bhyve-firmware swtpm qemu-tools
+```
+
 After the installation completes, enable Sylve so it starts automatically when FreeBSD boots, then start it now:
 
 ```sh

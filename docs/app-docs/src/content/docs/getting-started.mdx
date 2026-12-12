@@ -14,7 +14,7 @@ import isoInstallerWalkthrough from "./iso-installer.mp4";
   <source src={isoInstallerWalkthrough} type="video/mp4" />
 </video>
 
-For a new machine or VM, boot the [FreeBSD + Sylve ISO](https://github.com/AlchemillaHQ/Sylve/releases). If FreeBSD 15 or newer is already installed, use `pkg install sylve` instead. Either path ends at `https://<host>:8181`.
+For a new machine or VM, [download the FreeBSD + Sylve 15-STABLE ISO](https://github.com/AlchemillaHQ/Sylve/releases/download/tip/FreeBSD%2BSylve-15-STABLE-Installer-amd64.iso) and boot it. If FreeBSD 15 or newer is already installed, use `pkg install sylve` instead. Either path ends at `https://<host>:8181`.
 
 ## System Requirements
 
@@ -68,7 +68,7 @@ Install all recommended dependencies at once:
 pkg install -y libvirt bhyve-firmware swtpm qemu-tools samba423 dnsmasq podman cni-dnsname
 ```
 
-The ISO installer includes these dependencies, and `pkg install sylve` pulls them in automatically. The command above is only for manual or source installs.
+The ISO installer includes these dependencies. Starting with the 0.3.2 port, `pkg install sylve` no longer pulls in optional packages: it installs Sylve itself, and you install only the packages for the features you use. The command above installs the full recommended set.
 
 ## Hardware Requirements
 
@@ -84,13 +84,23 @@ If you are going to test out Sylve on providers like Hetzner, know that many of 
 
 ## FreeBSD + Sylve ISO installer (recommended for new hosts)
 
-Download the latest `FreeBSD+Sylve-*-Installer-amd64.iso` from the [releases page](https://github.com/AlchemillaHQ/Sylve/releases). The installer sets up FreeBSD, Sylve, the RC script and the recommended dependencies, enables NTP and Sylve at boot, and offers guided ZFS or UFS storage with optional GELI encryption.
+[Download the FreeBSD + Sylve 15-STABLE installer](https://github.com/AlchemillaHQ/Sylve/releases/download/tip/FreeBSD%2BSylve-15-STABLE-Installer-amd64.iso) (recommended), or the [16-CURRENT installer](https://github.com/AlchemillaHQ/Sylve/releases/download/tip/FreeBSD%2BSylve-16-CURRENT-Installer-amd64.iso) for testing. Both are rolling `tip` assets and start the download immediately.
+
+The [tip release page](https://github.com/AlchemillaHQ/Sylve/releases/tag/tip) lists the same assets. Tagged releases are available on the [releases page](https://github.com/AlchemillaHQ/Sylve/releases), but are **not recommended**.
+
+The installer sets up FreeBSD, Sylve, the RC script and the recommended dependencies, enables NTP and Sylve at boot, and offers guided ZFS or UFS storage with optional GELI encryption.
 
 Selected disks are erased. Back up existing data first, and remove the installation media before rebooting. After the reboot, open `https://<host>:8181` and sign in with the administrator credentials you set in the installer.
  
 Unattended installs are supported; see the [autoinstall documentation](https://github.com/AlchemillaHQ/Sylve/blob/master/installer/docs/autoinstall.md).
 
-## Manual Installation (for existing hosts)
+## Manual Installation (for existing FreeBSD hosts)
+
+:::caution[Use the ISO for a new host]
+Manual installation is supported, but it is not recommended for a new machine. The ISO installs a pkgbase-based FreeBSD from the 15-STABLE image, sets up the initial switch and uplink, installs the recommended dependencies, enables NTP and Sylve at boot, and initializes the node. Those defaults avoid most bridge, package, and base-system setup problems. Use the manual paths only when you already manage the FreeBSD host.
+
+The ISO is currently amd64-only; arm64 hosts must use a manual path.
+:::
 
 ### From pkg
 
@@ -98,7 +108,7 @@ Unattended installs are supported; see the [autoinstall documentation](https://g
 pkg install sylve
 ```
 
-It will pull in all the required dependencies and install Sylve on your system. Once the installation is complete, you can enable and start the service using:
+The package installs Sylve itself and no longer pulls in optional dependencies. Install the packages for the features you need from the table above, then enable and start the service:
 
 ```bash
 service sylve enable && service sylve start
@@ -133,7 +143,7 @@ pkg remove sylve
 install -o root -g wheel -m 0555 /root/sylve.rc.backup /usr/local/etc/rc.d/sylve
 ```
 
-For a manual installation, place the executable at `/usr/local/sbin/sylve`. Install a root-owned, executable RC script at `/usr/local/etc/rc.d/sylve`; the [installer's RC script](https://github.com/AlchemillaHQ/Sylve/blob/master/installer/backend/internal/assets/rcd/sylve) is a template if you did not save an existing one. Install the dependencies listed above and retain or create your configuration before starting the service.
+For a manual installation, place the executable at `/usr/local/sbin/sylve`. Install the [rc.d script](#service-integration) as `/usr/local/etc/rc.d/sylve`, and install the dependencies listed above. Retain or create your configuration before starting the service.
 
 Download the release for your architecture while Sylve is stopped:
 
@@ -256,7 +266,83 @@ Sylve creates `dataPath` and its required subdirectories automatically. Place it
 
 #### Service integration
 
-The ISO installer, `pkg` and ports installations provide the rc.d service automatically. For manual GitHub Release or source installations, use the maintained [FreeBSD ports rc.d template](https://github.com/freebsd/freebsd-ports/blob/main/sysutils/sylve/files/sylve.in) as the reference implementation instead of copying a script from this guide. Ports placeholders such as `%%PREFIX%%` and `%%ETCDIR%%` are substituted during packaging and must resolve to the paths used by your manual installation.
+The ISO installer, `pkg`, and ports installations provide the rc.d service automatically. For manual GitHub Release or source installations, save the script below as `/usr/local/etc/rc.d/sylve`, then set its ownership and mode:
+
+<details>
+<summary>Show the rc.d script</summary>
+
+```sh title="/usr/local/etc/rc.d/sylve"
+#!/bin/sh
+#
+# PROVIDE: sylve
+# REQUIRE: DAEMON NETWORKING
+# KEYWORD: shutdown
+#
+# Add the following lines to /etc/rc.conf.local or /etc/rc.conf to enable sylve:
+#
+# sylve_enable (bool):      Set to "NO" by default.
+#                           Set it to "YES" to enable sylve.
+# sylve_user (user):        Set to "root" by default.
+#                           User to run sylve as.
+# sylve_group (group):      Set to "wheel" by default.
+#                           Group to run sylve as.
+# sylve_args (str):         Set to "-config /usr/local/etc/sylve/config.json" by default.
+#                           Extra flags passed to sylve.
+#
+# Sylve rc.d script for manual installations.
+# Save as /usr/local/etc/rc.d/sylve.
+
+. /etc/rc.subr
+
+name=sylve
+rcvar=sylve_enable
+
+load_rc_config $name
+
+: ${sylve_enable:="NO"}
+: ${sylve_user:="root"}
+: ${sylve_group:="wheel"}
+: ${sylve_args:="-config /usr/local/etc/sylve/config.json"}
+
+export PATH="${PATH}:/usr/local/bin:/usr/local/sbin"
+
+pidfile="/var/run/${name}.pid"
+daemon_pidfile="/var/run/${name}-daemon.pid"
+procname="/usr/local/sbin/sylve"
+command="/usr/sbin/daemon"
+command_args="-f -c -T ${name} -p ${pidfile} -P ${daemon_pidfile} ${procname} ${sylve_args}"
+
+start_precmd=sylve_startprecmd
+stop_postcmd=sylve_stoppostcmd
+
+sylve_startprecmd()
+{
+	if [ ! -e ${daemon_pidfile} ]; then
+		install -o ${sylve_user} -g ${sylve_group} /dev/null ${daemon_pidfile};
+	fi
+	if [ ! -e ${pidfile} ]; then
+		install -o ${sylve_user} -g ${sylve_group} /dev/null ${pidfile};
+	fi
+}
+
+sylve_stoppostcmd()
+{
+	if [ -f "${daemon_pidfile}" ]; then
+		pids=$( pgrep -F ${daemon_pidfile} 2>&1 )
+		_err=$?
+		[ ${_err} -eq 0 ] && kill -9 ${pids}
+	fi
+}
+
+run_rc_command "$1"
+```
+
+</details>
+
+```bash
+chown root:wheel /usr/local/etc/rc.d/sylve
+chmod 0555 /usr/local/etc/rc.d/sylve
+```
 
 Sylve loads its required kernel modules during operational startup. If you enable Jails while RACCT is disabled, Sylve adds `kern.racct.enable=1` to `/boot/loader.conf`; reboot once after that automatic change so the boot-time setting can take effect.
 
