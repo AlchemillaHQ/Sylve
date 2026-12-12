@@ -1,29 +1,36 @@
-# Sylve LLM / AI Contribution Policy
+## LLM usage
 
-_Note: This policy is taken from the LLM/AI contribution policies of [Daemonless](https://github.com/daemonless/daemonless/blob/main/LLM_POLICY.md), which in-turn was loosely based on [Jellyfin](https://jellyfin.org/docs/general/contributing/llm-policies/) and [Podman](https://github.com/containers/podman/blob/main/LLM_POLICY.md) policies._
+Sylve follows a **human-in-the-loop** principle: when using an LLM, a human must be making decisions beyond mere prompting. The resulting work must express the contributor's own understanding, judgment, and creativity.
 
-We’re all developers here. We know that AI tools like GitHub Copilot, ChatGPT, and Claude are incredibly useful for writing boilerplate, generating ideas, and speeding up workflows. We aren't going to ban the tools that make you productive.
+The use of an LLM should not be apparent from the quality, style, or substance of your contribution. Not because its use must be concealed, but because the resulting work should be indistinguishable from work you could have produced independently.
 
-However, as maintainers, our most valuable resource is time. This policy exists to protect the quality of the `Sylve` codebase and prevent maintainer burnout from reviewing low-effort, AI-generated noise.
+How can you ensure that? Here are some examples:
 
-This policy applies to **all repositories** under the AlchemillaHQ organization.
+### Acceptable LLM usage
 
-## 1. Code Contributions: Own Your Code
+1. Have an LLM produce a rough draft, then rewrite or refine it yourself.
+2. Have an LLM identify a potential bug, then investigate, verify, and fix it yourself.
+3. Have an LLM help resolve a merge conflict, then review, verify, and test the resulting changes yourself.
+4. Use an LLM to debug an issue and identify a potential cause, then report the issue yourself, in your own words.
+5. Write text intended for other people to read yourself, in your native language, then machine-translate it into English without stylistic or tonal changes.
+6. Use an LLM to explain or teach you something you don't understand, then apply your new knowledge and verify that it was correct.
 
-You are welcome to use AI tools to help write code or configurations for Sylve, but **you are 100% responsible for what you submit.**
+### Prohibited
 
-- **Understand what you are committing:** Please do not blindly copy-paste AI output. If you submit a PR, we expect you to understand exactly how the configuration or code works, how it interacts with the system, and why it is necessary.
-- **Test it first:** AI-assisted contributions must actually work. If you submit raw, untested AI output and rely on the maintainers to debug it for you, your PR will be closed. Take the time to verify your work locally.
-- **Keep it clean:** Remove any leftover AI artifacts, strange naming conventions, or overly verbose comments before you open the PR. Keep things minimal and declarative.
+1. Don't ask an LLM to write English text and copy-paste the result into a chat, issue, or merge request description.
+2. Don't copy someone else's response into an LLM, ask it to formulate a reply, and copy-paste the output as your response to that person.
+3. Don't submit vibe-coded or vibe-slopped changes you don't understand, cannot explain, or aren't prepared to maintain.
+4. Don't use LLM disclosure as a disclaimer, excuse, or substitute for taking responsibility for the quality and correctness of your contribution.
+5. Don't add `Assisted-by: [some LLM]` tags to your commits. It's free advertising for the LLM's provider.
 
-## 2. Communication: Keep It Human
+### The golden rule
 
-While we allow AI to help write code, **we do not allow AI-generated text in our communication channels.** This includes:
+**Don't be lazy.** If your contribution requires someone else to clean up after your LLM, you were being lazy.
 
-- GitHub Issues and Bug Reports
-- Pull Request descriptions and review comments
-- Discord/Community discussions
+Don't use an LLM to replace your own judgment, interpersonal communication, or learning process. Don't take unsustainable shortcuts. Don't avoid growing as a developer. Any of this will produce poor-quality work that eventually becomes someone else's problem.
 
-AI tends to pad its responses with corporate fluff, apologies, and irrelevant context. We want clear, direct technical communication. Tell us what is broken or what you are fixing in your own words.
+These guidelines apply equally to all Sylve contributors and maintainers, regardless of their role or standing in the project. **Contributions that violate these guidelines may be ignored or closed at the maintainers' discretion.**
 
-_Exception: If English is not your first language, you are absolutely welcome to use an LLM to translate your original thoughts into English. Just give us a heads-up (e.g., "Translated with AI")._
+---
+
+This policy is loosely based on the draft policy proposed by Nate Graham on the KDE development mailing list: https://mail.kde.org/pipermail/kde-devel/2026-September/004516.html
