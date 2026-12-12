@@ -18,9 +18,14 @@ under sponsorship from the FreeBSD Foundation.
 		guestActionConfirmation
 	} from '$lib/stores/guest-actions.svelte';
 	import { onDestroy } from 'svelte';
+	import { cluster, loadCluster } from './cluster.svelte';
 
 	const ACTIONS = {
-		start: { label: 'Start', icon: 'icon-[lucide--play]', effect: '' },
+		start: {
+			label: 'Start',
+			icon: 'icon-[lucide--play]',
+			effect: 'It boots with its current settings.'
+		},
 		shutdown: {
 			label: 'Shut Down',
 			icon: 'icon-[lucide--power]',
@@ -63,6 +68,8 @@ under sponsorship from the FreeBSD Foundation.
 	let action = $derived(target ? ACTIONS[target.action] : null);
 	let harsh = $derived(target ? ['stop', 'force-stop', 'kill'].includes(target.action) : false);
 
+	void loadCluster();
+
 	beforeNavigate(cancelGuestActionConfirmation);
 	onDestroy(cancelGuestActionConfirmation);
 </script>
@@ -99,9 +106,12 @@ under sponsorship from the FreeBSD Foundation.
 			<div class="min-h-0 flex-1 overflow-y-auto p-4">
 				<AlertDialog.Description class="w-full text-left leading-relaxed text-pretty break-words">
 					{action.effect}
-					<span class="text-muted-foreground block pt-2 text-sm">
-						On <span class="text-foreground font-medium break-all">{target.hostname}</span>
-					</span>
+					{#if cluster.enabled}
+						<span class="text-muted-foreground">
+							It runs on <span class="text-foreground font-medium break-all">{target.hostname}</span
+							>.
+						</span>
+					{/if}
 				</AlertDialog.Description>
 			</div>
 			<AlertDialog.Footer class="shrink-0 border-t p-4">

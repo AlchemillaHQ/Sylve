@@ -748,7 +748,7 @@ under sponsorship from the FreeBSD Foundation.
 		<FieldBlock
 			id="{id}-bootRom"
 			label="Boot Firmware"
-			help="UEFI boots most modern guests. UEFI + CSM adds a legacy BIOS for older ones."
+			help="UEFI boots most modern guests. UEFI + CSM adds a legacy BIOS for older ones. None loads no firmware and is only for debugging."
 			error={problem('bootRom')}
 			labelFor={false}
 		>
@@ -1044,7 +1044,7 @@ under sponsorship from the FreeBSD Foundation.
 							Loading this node’s settings…
 						</div>
 					{:else}
-						<div class="space-y-5 p-4">
+						<div class="space-y-4 p-4">
 							{#if step === 'basics'}
 								{@render basics()}
 							{:else if step === 'hardware'}

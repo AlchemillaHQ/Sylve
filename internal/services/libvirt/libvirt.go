@@ -59,6 +59,11 @@ type Service struct {
 	metricsCache         metrics.Cache[metrics.VM]
 	vmUsageRetentionMu   sync.Mutex
 	lastVMUsageRetention time.Time
+	vmIOMu               sync.Mutex
+	vmIO                 map[uint]vmIOReading
+	objsetMu             sync.Mutex
+	objsets              map[string]objsetEntry
+	objsetResolver       func(dataset string) (uint64, error)
 
 	isDomainShutOffFn func(rid uint) (bool, error)
 	getVMMMaxCPUsFn   func() (int64, error)

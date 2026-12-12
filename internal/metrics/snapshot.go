@@ -41,6 +41,11 @@ type VM struct {
 	MemoryConfigured int
 	VCPUs            int
 	Success          bool
+
+	DiskReadBytes        OptionalValue
+	DiskWrittenBytes     OptionalValue
+	NetworkReceivedBytes OptionalValue
+	NetworkSentBytes     OptionalValue
 }
 
 type Container struct {

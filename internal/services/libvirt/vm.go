@@ -103,17 +103,29 @@ func (s *Service) ListVMs() ([]vmModels.VM, error) {
 
 func applyDomainStates(vms []vmModels.VM, states []libvirtServiceInterfaces.DomainState, known bool) {
 	for i := range vms {
-		vms[i].State = 0
-		vms[i].StateUnknown = !known
-		vms[i].Orphaned = known
-		for _, state := range states {
-			if state.Domain == strconv.Itoa(int(vms[i].RID)) {
-				vms[i].State = state.State
-				vms[i].Orphaned = false
-				break
-			}
+		applyDomainState(&vms[i], states, known)
+	}
+}
+
+func applyDomainState(vm *vmModels.VM, states []libvirtServiceInterfaces.DomainState, known bool) {
+	vm.State = 0
+	vm.StateUnknown = !known
+	vm.Orphaned = known
+	for _, state := range states {
+		if state.Domain == strconv.Itoa(int(vm.RID)) {
+			vm.State = state.State
+			vm.Orphaned = false
+			return
 		}
 	}
+}
+
+func (s *Service) ApplyDomainState(vm *vmModels.VM) {
+	states, err := s.GetDomainStates()
+	if err != nil {
+		logger.L.Debug().Err(err).Uint("rid", vm.RID).Msg("Error fetching domain states")
+	}
+	applyDomainState(vm, states, err == nil)
 }
 
 func (s *Service) SimpleListVM() ([]libvirtServiceInterfaces.SimpleList, error) {

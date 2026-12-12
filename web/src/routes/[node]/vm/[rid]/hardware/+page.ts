@@ -1,6 +1,7 @@
 import { getRAMInfoResult } from '$lib/api/info/ram.js';
 import { getPCIDevices, getPPTDevices } from '$lib/api/system/pci';
 import { getVmByIdResult, getVMsResult } from '$lib/api/vm/vm';
+import { ui } from '$lib/stores/interface.svelte';
 import { hostDetail } from '$lib/stores/permissions.svelte';
 import type { APIResponse } from '$lib/types/common';
 import { ALWAYS_REFRESH, SEVEN_DAYS } from '$lib/utils';
@@ -13,6 +14,7 @@ export async function load({ params }) {
 	if (!Number.isSafeInteger(rid) || rid <= 0) {
 		error(404, 'Invalid VM RID');
 	}
+	if (ui.zen) return { zen: true as const, node, rid };
 
 	const [vmsResult, vmResult, ramResult, pciDevicesResult, pptDevicesResult] = await Promise.all([
 		cachedFetch('vm-list', async () => getVMsResult({ hostname: node }), SEVEN_DAYS, false, node),
@@ -59,6 +61,7 @@ export async function load({ params }) {
 	) as APIResponse[];
 
 	return {
+		zen: false as const,
 		node,
 		rid,
 		vm: vmResult,

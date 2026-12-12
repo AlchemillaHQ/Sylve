@@ -29,11 +29,11 @@ under sponsorship from the FreeBSD Foundation.
 		end: number;
 		floor?: number;
 		limit?: number;
+		height?: number;
 	}
 
-	let { series, format, start, end, floor = 0, limit = Infinity }: Props = $props();
+	let { series, format, start, end, floor = 0, limit = Infinity, height = 104 }: Props = $props();
 
-	const height = 104;
 	const inset = 16;
 	const width = 1000;
 

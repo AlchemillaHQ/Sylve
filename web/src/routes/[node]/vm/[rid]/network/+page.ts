@@ -1,6 +1,7 @@
 import { getNetworkObjects } from '$lib/api/network/object.js';
 import { getSwitches } from '$lib/api/network/switch';
 import { getVmByIdResult } from '$lib/api/vm/vm';
+import { ui } from '$lib/stores/interface.svelte';
 import { hostDetail } from '$lib/stores/permissions.svelte';
 import type { APIResponse } from '$lib/types/common';
 import { emptySwitchList, isSwitchList } from '$lib/types/network/switch';
@@ -14,6 +15,7 @@ export async function load({ params }) {
 	if (!Number.isSafeInteger(rid) || rid <= 0) {
 		error(404, 'Invalid VM RID');
 	}
+	if (ui.zen) return { zen: true as const, node, rid };
 
 	const [vmResult, switchesResult, networkObjectsResult] = await Promise.all([
 		cachedFetch(
@@ -46,6 +48,7 @@ export async function load({ params }) {
 	const loadErrors = [switchesResult, networkObjectsResult].filter(isAPIResponse) as APIResponse[];
 
 	return {
+		zen: false as const,
 		node,
 		rid,
 		vm: vmResult,

@@ -68,6 +68,7 @@ type vmRemovalService interface {
 
 type vmDetailService interface {
 	GetVMByRID(rid uint) (vmModels.VM, error)
+	ApplyDomainState(vm *vmModels.VM)
 }
 
 type vmSimpleDetailService interface {
@@ -590,6 +591,8 @@ func GetVMByRID(libvirtService vmDetailService, authService *auth.Service) gin.H
 			})
 			return
 		}
+
+		libvirtService.ApplyDomainState(&vm)
 
 		can, ok := middleware.Checker(c, authService)
 		if !ok {

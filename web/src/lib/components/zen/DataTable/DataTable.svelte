@@ -62,6 +62,7 @@ under sponsorship from the FreeBSD Foundation.
 		mobileRow?: Snippet<[Row<DataTableFeatures, TData>]>;
 		view?: 'table' | 'grid';
 		gridItem?: Snippet<[Row<DataTableFeatures, TData>]>;
+		compact?: boolean;
 	}
 
 	let {
@@ -96,7 +97,8 @@ under sponsorship from the FreeBSD Foundation.
 		toolbarRow = false,
 		mobileRow,
 		view = 'table',
-		gridItem
+		gridItem,
+		compact = false
 	}: Props = $props();
 	let grid = $derived(view === 'grid' && Boolean(gridItem));
 
@@ -228,12 +230,16 @@ under sponsorship from the FreeBSD Foundation.
 		: undefined}
 	aria-busy={loading}
 >
-	<div class="mb-3 flex flex-wrap items-center gap-2">
+	<div
+		class="mb-3 flex flex-wrap items-center gap-2"
+		class:hidden={compact && !heading && !toolbar}
+	>
 		{#if heading}
 			<div class="w-full min-w-0 @xl:w-auto">{@render heading()}</div>
 		{/if}
 		<div
 			class="relative min-w-40 flex-1 {fullWidthSearch ? '' : '@2xl:max-w-sm'}"
+			class:hidden={compact}
 			class:ml-auto={!!heading}
 		>
 			<span
@@ -249,7 +255,7 @@ under sponsorship from the FreeBSD Foundation.
 				oninput={(event) => search(event.currentTarget.value)}
 			/>
 		</div>
-		{#if mobileRow || grid}
+		{#if !compact && (mobileRow || grid)}
 			<div class={grid ? undefined : '@2xl:hidden'}>
 				<DropdownMenu.Root>
 					<DropdownMenu.Trigger>
@@ -462,7 +468,10 @@ under sponsorship from the FreeBSD Foundation.
 		{/if}
 	{/if}
 
-	<div class="text-muted-foreground mt-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+	<div
+		class="text-muted-foreground mt-3 flex flex-wrap items-center justify-between gap-3 text-xs"
+		class:hidden={compact}
+	>
 		<p aria-live="polite">
 			{grid ? 'Items' : 'Rows'}
 			{filteredCount ? pagination.pageIndex * pagination.pageSize + 1 : 0}–{Math.min(

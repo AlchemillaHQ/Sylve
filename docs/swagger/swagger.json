@@ -41975,6 +41975,12 @@
                 "createdAt": {
                     "type": "string"
                 },
+                "diskReadBytesPerSecond": {
+                    "type": "number"
+                },
+                "diskWriteBytesPerSecond": {
+                    "type": "number"
+                },
                 "id": {
                     "type": "integer"
                 },
@@ -41982,6 +41988,12 @@
                     "type": "number"
                 },
                 "memoryUsed": {
+                    "type": "number"
+                },
+                "networkReceiveBytesPerSecond": {
+                    "type": "number"
+                },
+                "networkSendBytesPerSecond": {
                     "type": "number"
                 },
                 "vmId": {

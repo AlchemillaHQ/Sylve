@@ -16,19 +16,26 @@ under sponsorship from the FreeBSD Foundation.
 		icon: string;
 		class?: string;
 		aside?: Snippet;
+		divided?: boolean;
 		children: Snippet;
 	}
 
-	let { title, icon, class: className = '', aside, children }: Props = $props();
+	let { title, icon, class: className = '', aside, divided = false, children }: Props = $props();
 </script>
 
 <section class="bg-card flex min-w-0 flex-col rounded-lg border p-4 {className}">
-	<header class="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+	<header
+		class="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm {divided
+			? '-mx-4 box-content min-h-7 border-b px-4 pb-3'
+			: ''}"
+	>
 		<span class="{icon} text-muted-foreground size-4 shrink-0"></span>
 		<h2 class="font-semibold">{title}</h2>
 		{#if aside}
-			<div class="text-muted-foreground ml-auto text-xs">{@render aside()}</div>
+			<div class="text-muted-foreground ml-auto flex items-center text-xs">{@render aside()}</div>
 		{/if}
 	</header>
-	<div class="mt-3 flex min-h-0 min-w-0 flex-1 flex-col">{@render children()}</div>
+	<div class="{divided ? 'mt-4' : 'mt-3'} flex min-h-0 min-w-0 flex-1 flex-col">
+		{@render children()}
+	</div>
 </section>

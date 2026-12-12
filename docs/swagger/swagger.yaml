@@ -5542,11 +5542,19 @@ definitions:
         type: number
       createdAt:
         type: string
+      diskReadBytesPerSecond:
+        type: number
+      diskWriteBytesPerSecond:
+        type: number
       id:
         type: integer
       memoryUsage:
         type: number
       memoryUsed:
+        type: number
+      networkReceiveBytesPerSecond:
+        type: number
+      networkSendBytesPerSecond:
         type: number
       vmId:
         type: integer

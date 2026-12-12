@@ -2,6 +2,7 @@ import { getNodes } from '$lib/api/cluster/cluster';
 import { getQGAInfo, getStatsBootstrap, getVmByIdResult } from '$lib/api/vm/vm';
 import type { ClusterNode } from '$lib/types/cluster/cluster';
 import { SEVEN_DAYS } from '$lib/utils.js';
+import { ui } from '$lib/stores/interface.svelte';
 import { cachedFetch, isAPIResponse } from '$lib/utils/http';
 import { error } from '@sveltejs/kit';
 
@@ -11,6 +12,7 @@ export async function load({ params }) {
 	const rid = Number(params.rid);
 	if (!Number.isSafeInteger(rid) || rid <= 0) error(400, 'Invalid VM RID');
 	if (!node) error(400, 'Invalid node hostname');
+	if (ui.zen) return { zen: true as const, node, rid };
 
 	const [vm, statsResult, gaInfoCached, nodes] = await Promise.all([
 		cachedFetch(
@@ -47,6 +49,7 @@ export async function load({ params }) {
 	]);
 
 	return {
+		zen: false as const,
 		node,
 		rid,
 		vm,

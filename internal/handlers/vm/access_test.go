@@ -98,6 +98,8 @@ type vmDetailStub vmModels.VM
 
 func (s vmDetailStub) GetVMByRID(uint) (vmModels.VM, error) { return vmModels.VM(s), nil }
 
+func (vmDetailStub) ApplyDomainState(*vmModels.VM) {}
+
 func TestVNCPasswordOnlyForConsoleOrVNCSettings(t *testing.T) {
 	db := testutil.NewSQLiteTestDB(t, &models.User{}, &models.Migrations{},
 		&clusterModels.ACLGrant{}, &clusterModels.ACLRole{}, &clusterModels.ACLGroup{})
