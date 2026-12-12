@@ -142,6 +142,8 @@ This command does not intentionally modify source files. It:
 3. Runs the frontend lint task, which checks Prettier formatting and ESLint rules.
 4. Runs `svelte-check`, treating warnings as failures.
 
+CI also validates changelogs with `scripts/validate-release-changelog.sh --all`.
+
 If the formatting or lint steps fail, apply the available automatic fixes with:
 
 ```bash
@@ -170,13 +172,15 @@ make test
 
 ### Integration tests
 
-Backend changes that interact with Jails, ZFS, networking, libvirt, migration, clustering, or replication should also run the integration suite:
+Backend changes that interact with containers, Jails, ZFS, downloads, networking, iSCSI, libvirt, migration, clustering, or replication should also run the integration suite:
 
 ```bash
 doas make test-integration
 ```
 
 Integration tests must run as `root` on FreeBSD with ZFS available. The target checks for leaked ZFS test resources before and after the suite and runs integration packages without the Go test cache.
+
+Container integration tests need `podman` and `cni-dnsname`; they skip when Podman is missing. CI installs both.
 
 #### iSCSI and NVMe/TCP
 
@@ -202,6 +206,9 @@ The repository also provides more specialized suites:
 | --- | --- |
 | `doas make test-acceptance` | A change affects end-to-end console workflows. |
 | `doas make test-acceptance-full` | You need the longer full acceptance run. |
+| `doas make test-acceptance-all` | You need every console acceptance run, including the full suite. |
+| `doas make test-vlan-integration` | A change affects Standard Switch VLAN filtering, host VLANs, or bridge VLAN cleanup. |
+| `doas make test-jail-packages-integration` | A change affects jail package transactions. Requires `pkg-static` 2.8.4. |
 | `doas make test-smart-integration SMART_DEVICE=/dev/…` | A disk or SMART change must be tested against explicitly selected hardware. This target can interact with the named device, so review its options first. |
 
 These specialized targets are not part of the standard pull-request workflow, but maintainers may request them for relevant changes.
@@ -233,13 +240,39 @@ make build
 This ensures the CSMWrap embed inputs on amd64, builds the frontend assets, and
 then produces the FreeBSD `sylve` binary in `bin/`.
 
+### Installer
+
+The installer under `installer/` is a separate Go daemon and Svelte UI. Build the UI first, then the daemon:
+
+```bash
+make installer-ui
+make installer-backend
+make installer-test
+make installer-vet
+```
+
+`make installer-backend` cross-compiles the FreeBSD/amd64 daemon. On Linux, use `make installer-backend-linux` for local development. `make installer-help` lists the remaining targets.
+
+ISO assembly is FreeBSD-only and separate from the normal Sylve build:
+
+```bash
+make installer-stage-live
+make installer-image
+```
+
+See `installer/README.md` for staging directories, offline payloads, and image assembly.
+
 ### What runs on a pull request
 
-For pull requests that change application code, GitHub runs both the **Test** and **Build** workflows before merge:
+For pull requests that change application code, GitHub runs **Code Quality**, **Test**, **Build Web**, and **Build Daemon** workflows before merge:
 
 | Workflow | Automated checks |
 | --- | --- |
+| **Code Quality** | `make quality`, release changelog validation, and the demo frontend build. |
 | **Test** | Runs the short Go unit suite on FreeBSD 15. If it succeeds, prepares ZFS, PF, VMM, libvirt, and local SSH before running the integration suite. Test summaries and raw reports are uploaded as workflow artifacts. |
-| **Build** | Uses Node.js 24 to check and build the production frontend and demo frontend, then cross-builds FreeBSD 15 binaries for `amd64` and `arm64` and verifies each binary's OS and architecture. |
+| **Build Web** | Uses Node.js 24 to check and build the production frontend and demo frontend. |
+| **Build Daemon** | Cross-builds FreeBSD 15 binaries for `amd64` and `arm64` and verifies each binary's OS and architecture. |
 
 Both workflows cancel superseded runs when a pull request is updated. Their test and build checks are expected to pass before a pull request is merged. Because the workflows ignore changes confined to `docs/**`, documentation-only pull requests do not run the application test/build matrix.
+
+Pull requests touching `installer/**` or the root `Makefile` also run **Installer CI**, which builds, vets, tests, and cross-builds the installer daemon and checks/builds the installer UI. The **Installer Image** workflow builds the 15-STABLE and 16-CURRENT ISOs in CI/tip and release runs; it is not part of every pull request.
