@@ -25,6 +25,8 @@ type fakeVMUsageSource struct {
 	lookupErr error
 	info      func(domain libvirt.Domain) (vmUsageDomainInfo, error)
 	memory    func(domain libvirt.Domain) (uint64, uint64, error)
+	disk      func(dataset string) (vmIOCounter, error)
+	network   func(domain libvirt.Domain) (map[string]vmIOCounter, error)
 }
 
 func (f fakeVMUsageSource) EnsureConnection() error {
@@ -52,10 +54,24 @@ func (f fakeVMUsageSource) MemoryStats(domain libvirt.Domain) (uint64, uint64, e
 	return f.memory(domain)
 }
 
+func (f fakeVMUsageSource) DatasetIO(dataset string) (vmIOCounter, error) {
+	if f.disk == nil {
+		return vmIOCounter{}, errors.New("dataset_io_unavailable")
+	}
+	return f.disk(dataset)
+}
+
+func (f fakeVMUsageSource) InterfaceIO(domain libvirt.Domain) (map[string]vmIOCounter, error) {
+	if f.network == nil {
+		return nil, errors.New("interface_io_unavailable")
+	}
+	return f.network(domain)
+}
+
 func newVMUsageTestService(t *testing.T, rids ...uint) (*Service, []vmModels.VM) {
 	t.Helper()
 
-	database := testutil.NewSQLiteTestDB(t, &vmModels.VM{}, &vmModels.VMStats{})
+	database := testutil.NewSQLiteTestDB(t, &vmModels.VM{}, &vmModels.VMStats{}, &vmModels.Storage{}, &vmModels.VMStorageDataset{})
 	vms := make([]vmModels.VM, 0, len(rids))
 	for _, rid := range rids {
 		vms = append(vms, vmModels.VM{RID: rid, Name: "vm-" + strconv.Itoa(int(rid))})

@@ -119,6 +119,8 @@ type vmUsageDomainSource interface {
 	LookupDomain(rid uint) (libvirt.Domain, error)
 	DomainInfo(domain libvirt.Domain) (vmUsageDomainInfo, error)
 	MemoryStats(domain libvirt.Domain) (rssKB uint64, availableKB uint64, err error)
+	DatasetIO(dataset string) (vmIOCounter, error)
+	InterfaceIO(domain libvirt.Domain) (map[string]vmIOCounter, error)
 }
 
 type libvirtVMUsageSource struct {
@@ -167,6 +169,7 @@ type vmUsageSample struct {
 	domain   libvirt.Domain
 	vcpus    uint16
 	cpuTime1 uint64
+	datasets []string
 	guest    metrics.VM
 }
 
@@ -177,7 +180,7 @@ func (s *Service) vmUsageDomains() vmUsageDomainSource {
 	return libvirtVMUsageSource{service: s}
 }
 
-// StoreVMUsage samples CPU and memory usage without taking crudMutex.
+// StoreVMUsage samples CPU, memory, disk and network usage without taking crudMutex.
 func (s *Service) StoreVMUsage() error {
 	if err := s.sampleVMUsage(); err != nil {
 		return err
@@ -190,6 +193,15 @@ func (s *Service) sampleVMUsage() error {
 	if err := s.DB.Model(&vmModels.VM{}).Select("id", "rid", "name", "ram", "cpu_sockets", "cpu_cores", "cpu_threads").Find(&vms).Error; err != nil {
 		s.metricsCache.Fail()
 		return fmt.Errorf("failed_to_get_vm_usage_targets: %w", err)
+	}
+
+	vmIDs := make([]uint, 0, len(vms))
+	for _, vm := range vms {
+		vmIDs = append(vmIDs, vm.ID)
+	}
+	datasets, err := s.vmDiskDatasets(vmIDs)
+	if err != nil {
+		logger.LogWithDeduplication(zerolog.WarnLevel, err.Error())
 	}
 
 	source := s.vmUsageDomains()
@@ -231,9 +243,16 @@ func (s *Service) sampleVMUsage() error {
 			domain:   domain,
 			vcpus:    info.vcpus,
 			cpuTime1: info.cpuTime,
+			datasets: datasets[vm.ID],
 			guest:    guest,
 		})
 	}
+
+	measured := make(map[uint]struct{}, len(samples))
+	for _, sample := range samples {
+		measured[sample.vmID] = struct{}{}
+	}
+	s.keepVMIO(measured)
 
 	if len(samples) > 0 {
 		vmUsageSleep(vmUsageSampleInterval)
@@ -259,12 +278,16 @@ func (s *Service) storeVMUsageSample(source vmUsageDomainSource, sample vmUsageS
 	guest := sample.guest
 	info, err := source.DomainInfo(sample.domain)
 	var rssKB, availableKB uint64
+	var rates vmIORates
 	if err == nil {
 		guest.State = metrics.VMStateName(int(info.state))
 		guest.Success = guest.State != ""
 		switch info.state {
 		case libvirt.DomainRunning, libvirt.DomainBlocked, libvirt.DomainPaused, libvirt.DomainShutdown, libvirt.DomainPmsuspended:
 			guest.CPUSeconds = metrics.OptionalValue{Value: float64(info.cpuTime) / 1e9, Available: true}
+			reading := readVMIO(source, sample.domain, sample.datasets)
+			reading.totals(&guest)
+			rates = ioRates(s.swapVMIO(sample.vmID, reading), reading)
 			rssKB, availableKB, err = source.MemoryStats(sample.domain)
 			if err != nil || rssKB == 0 {
 				guest.Success = false
@@ -278,7 +301,11 @@ func (s *Service) storeVMUsageSample(source vmUsageDomainSource, sample vmUsageS
 			} else {
 				guest.MemoryRSS = metrics.OptionalValue{Value: float64(rssKB * 1024), Available: true}
 			}
+		default:
+			s.forgetVMIO(sample.vmID)
 		}
+	} else {
+		s.forgetVMIO(sample.vmID)
 	}
 
 	// The guest may have been deleted, and its RID reused, while sampling.
@@ -316,6 +343,11 @@ func (s *Service) storeVMUsageSample(source vmUsageDomainSource, sample vmUsageS
 		CPUUsage:    math.Max(0, math.Min(100, cpuUsage)),
 		MemoryUsage: math.Max(0, math.Min(100, memUsagePercent)),
 		MemoryUsed:  usedMemMB,
+
+		DiskReadBytesPerSecond:       rates.diskRead,
+		DiskWriteBytesPerSecond:      rates.diskWrite,
+		NetworkReceiveBytesPerSecond: rates.netIn,
+		NetworkSendBytesPerSecond:    rates.netOut,
 	}
 	if err := s.DB.Create(stats).Error; err != nil {
 		logger.LogWithDeduplication(zerolog.WarnLevel, fmt.Sprintf(

@@ -17,6 +17,7 @@
 		AxisPointerComponent
 	} from 'echarts/components';
 	import { CanvasRenderer } from 'echarts/renderers';
+	import { Button } from '$lib/components/ui/button/index.js';
 	import * as Card from '$lib/components/ui/card/index.js';
 	import { mode } from 'mode-watcher';
 	import type { EChartsOption, EChartsType } from 'echarts';
@@ -54,6 +55,10 @@
 		containerClass?: string;
 		containerContentHeight?: string;
 		animateOnMount?: boolean;
+		emptyMessage?: string;
+		loading?: boolean;
+		error?: boolean;
+		onRetry?: () => void;
 	}
 
 	let {
@@ -66,8 +71,14 @@
 		smooth = true,
 		containerClass = 'p-5',
 		containerContentHeight = 'h-[360px]',
-		animateOnMount = false
+		animateOnMount = false,
+		emptyMessage = '',
+		loading = false,
+		error = false,
+		onRetry
 	}: Props = $props();
+
+	let empty = $derived(series.every((entry) => entry.points.length === 0));
 
 	const mountAnimationDuration = 1400;
 	const mountAnimationEnabled = untrack(() => animateOnMount);
@@ -484,9 +495,31 @@
 					>{title}</span
 				>
 			</div>
-			{#key mode.current}
-				<Chart {init} options={mountOptions ?? getOptions()} bind:chart onrestore={handleRestore} />
-			{/key}
+			{#if empty && (emptyMessage || loading)}
+				<div
+					role="status"
+					class="text-muted-foreground flex h-full w-full flex-col items-center justify-center gap-3 px-6 pt-8 text-center text-sm"
+				>
+					<div class="flex items-center gap-2">
+						{#if loading}
+							<span class="icon-[mdi--loading] h-4 w-4 shrink-0 animate-spin"></span>
+						{/if}
+						<span>{emptyMessage || 'Loading telemetry…'}</span>
+					</div>
+					{#if error && onRetry}
+						<Button size="sm" variant="outline" onclick={onRetry}>Retry</Button>
+					{/if}
+				</div>
+			{:else}
+				{#key mode.current}
+					<Chart
+						{init}
+						options={mountOptions ?? getOptions()}
+						bind:chart
+						onrestore={handleRestore}
+					/>
+				{/key}
+			{/if}
 		</div>
 	</Card.Content>
 </Card.Root>

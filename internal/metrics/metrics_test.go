@@ -125,7 +125,8 @@ func TestMetricsLifecycleAndPartialFailure(t *testing.T) {
 		{CTID: 102, Name: "stopped\xff", CPUCores: 8},
 	}}
 	vms := Snapshot[VM]{CollectedAt: now, LastSuccessAt: now, Success: true, Items: []VM{
-		{RID: 201, Name: "database", State: "running", CPUSeconds: OptionalValue{12.5, true}, MemoryRSS: OptionalValue{1 << 30, true}, MemoryConfigured: 4 << 30, VCPUs: 4, Success: true},
+		{RID: 201, Name: "database", State: "running", CPUSeconds: OptionalValue{12.5, true}, MemoryRSS: OptionalValue{1 << 30, true}, MemoryConfigured: 4 << 30, VCPUs: 4, Success: true,
+			DiskReadBytes: OptionalValue{4096, true}, DiskWrittenBytes: OptionalValue{8192, true}, NetworkReceivedBytes: OptionalValue{300, true}, NetworkSentBytes: OptionalValue{700, true}},
 		{RID: 202, Name: "stopped", State: "shutoff", MemoryConfigured: 1 << 30, VCPUs: 1, Success: true},
 	}}
 	containers := Snapshot[Container]{CollectedAt: now, LastSuccessAt: now, Success: true, Items: []Container{
@@ -152,6 +153,17 @@ func TestMetricsLifecycleAndPartialFailure(t *testing.T) {
 		t.Fatal("CPU must be a counter emitted only when available")
 	}
 	assertValue(t, families, "sylve_vm_running", 0, "rid", "202")
+	for name, want := range map[string]float64{
+		"sylve_vm_disk_read_bytes_total":        4096,
+		"sylve_vm_disk_written_bytes_total":     8192,
+		"sylve_vm_network_received_bytes_total": 300,
+		"sylve_vm_network_sent_bytes_total":     700,
+	} {
+		assertValue(t, families, name, want, "rid", "201")
+		if families[name].GetType() != dto.MetricType_COUNTER || len(families[name].Metric) != 1 {
+			t.Fatalf("%s must be a counter emitted only when measured", name)
+		}
+	}
 	for _, rid := range []string{"201", "202"} {
 		states, active := 0, 0
 		for _, metric := range families["sylve_vm_state"].Metric {

@@ -10,35 +10,35 @@ under sponsorship from the FreeBSD Foundation.
 
 <script lang="ts">
 	import { storage } from '$lib';
-	import { actionVm, getVMsResult } from '$lib/api/vm/vm';
+	import { getVMsResult } from '$lib/api/vm/vm';
 	import * as Breadcrumb from '$lib/components/ui/breadcrumb/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
 	import DataTable from '$lib/components/zen/DataTable/DataTable.svelte';
 	import type { DataTableFeatures } from '$lib/components/zen/DataTable/features';
 	import MenuAction from '$lib/components/zen/Storage/Disks/MenuAction.svelte';
-	import { confirmGuestAction } from '$lib/stores/guest-actions.svelte';
 	import { allowed } from '$lib/stores/permissions.svelte';
 	import type { APIResponse } from '$lib/types/common';
 	import type { VM } from '$lib/types/vm/vm';
 	import { formatBytesBinary } from '$lib/utils/bytes';
 	import { getEnabledServicesForHostname } from '$lib/utils/enabled-services';
-	import { asResult, isAPIResponse, isRequestCancellation } from '$lib/utils/http';
+	import { asResult, isRequestCancellation } from '$lib/utils/http';
 	import { createColumnHelper, renderSnippet, type Row } from '@tanstack/svelte-table';
 	import { useInterval, watch } from 'runed';
 	import { onDestroy } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
-	import { toast } from 'svelte-sonner';
 	import ServiceNotice from '../Shares/iSCSI/ServiceNotice.svelte';
 	import Create from './Create/Create.svelte';
 	import Delete from './Delete.svelte';
 	import Reregister from './Reregister.svelte';
+	import { rememberVMs } from './VM/cache';
 	import {
+		confirmPower,
 		deleteBlock,
 		networkLabels,
 		orphanBlock,
 		powerBlock,
-		requestError,
+		sendPower,
 		storageSummary,
 		vcpus,
 		vmStatus,
@@ -56,6 +56,7 @@ under sponsorship from the FreeBSD Foundation.
 
 	let fetched = $state.raw<VM[] | APIResponse>(initial.vms);
 	let vms = $state.raw<VM[]>(Array.isArray(initial.vms) ? initial.vms : []);
+	if (Array.isArray(initial.vms)) rememberVMs(hostname, initial.vms);
 	let loading = $state(false);
 	let now = $state(Date.now());
 	let removing = $state.raw<{ vm: VM; stale: boolean } | null>(null);
@@ -77,7 +78,10 @@ under sponsorship from the FreeBSD Foundation.
 			const next = await asResult(getVMsResult({ hostname, signal: lifetime.signal }));
 			if (lifetime.signal.aborted || current !== generation) return;
 			fetched = next;
-			if (Array.isArray(next)) vms = next;
+			if (Array.isArray(next)) {
+				vms = next;
+				rememberVMs(hostname, next);
+			}
 			now = Date.now();
 		} catch (error) {
 			if (lifetime.signal.aborted || isRequestCancellation(error) || current !== generation) return;
@@ -104,55 +108,14 @@ under sponsorship from the FreeBSD Foundation.
 		interval.pause();
 	});
 
-	const PROMPT = {
-		start: 'start',
-		shutdown: 'shutdown',
-		reboot: 'reboot',
-		stop: 'force-stop'
-	} as const;
-	const STARTED: Record<PowerAction, string> = {
-		start: 'Starting',
-		shutdown: 'Shutting down',
-		reboot: 'Rebooting',
-		stop: 'Force stopping'
-	};
-	const FAILED: Record<PowerAction, string> = {
-		start: 'started',
-		shutdown: 'shut down',
-		reboot: 'rebooted',
-		stop: 'force stopped'
-	};
-
 	async function power(vm: VM, action: PowerAction) {
 		if (acting.has(vm.rid)) return;
-		const confirmed = await confirmGuestAction({
-			guestType: 'vm',
-			guestId: vm.rid,
-			name: vm.name,
-			hostname,
-			action: PROMPT[action]
-		});
-		if (!confirmed || lifetime.signal.aborted) return;
+		if (!(await confirmPower(vm, action, hostname)) || lifetime.signal.aborted) return;
 		acting.add(vm.rid);
-		const fallback = `${vm.name} couldn’t be ${FAILED[action]}.`;
-		try {
-			const result = await actionVm(vm.rid, action, hostname);
-			if (lifetime.signal.aborted) return;
-			if (isAPIResponse(result)) {
-				toast.error(requestError(result, fallback), { position: 'bottom-center' });
-			} else if (result.outcome === 'force_stop_requested') {
-				toast.warning(`${vm.name} is being forced off`, { position: 'bottom-center' });
-			} else {
-				toast.success(`${STARTED[action]} ${vm.name}`, { position: 'bottom-center' });
-			}
-		} catch (error) {
-			if (lifetime.signal.aborted || isRequestCancellation(error)) return;
-			toast.error(fallback, { position: 'bottom-center' });
-		} finally {
-			if (!lifetime.signal.aborted) {
-				acting.delete(vm.rid);
-				void load(true);
-			}
+		await sendPower(vm, action, hostname);
+		if (!lifetime.signal.aborted) {
+			acting.delete(vm.rid);
+			void load(true);
 		}
 	}
 

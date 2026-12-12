@@ -176,6 +176,10 @@ export const VMStatSchema = z.object({
 	cpuUsage: z.number().default(0),
 	memoryUsage: z.number().default(0),
 	memoryUsed: z.number().default(0),
+	diskReadBytesPerSecond: z.number().nullish(),
+	diskWriteBytesPerSecond: z.number().nullish(),
+	networkReceiveBytesPerSecond: z.number().nullish(),
+	networkSendBytesPerSecond: z.number().nullish(),
 	createdAt: z.string().default(new Date(0).toISOString())
 });
 

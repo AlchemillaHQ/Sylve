@@ -1,5 +1,6 @@
 import { getBasicInfoResult } from '$lib/api/info/basic';
 import { getVmByIdResult } from '$lib/api/vm/vm';
+import { ui } from '$lib/stores/interface.svelte';
 import type { APIResponse } from '$lib/types/common';
 import type { Architecture } from '$lib/types/info/cpu';
 import { SEVEN_DAYS } from '$lib/utils';
@@ -12,6 +13,7 @@ export async function load({ params }) {
 	if (!Number.isSafeInteger(rid) || rid <= 0) {
 		error(404, 'Invalid VM RID');
 	}
+	if (ui.zen) return { zen: true as const, node, rid };
 
 	const [vmResult, basicResult] = await Promise.all([
 		cachedFetch(
@@ -32,6 +34,7 @@ export async function load({ params }) {
 	}
 
 	return {
+		zen: false as const,
 		node,
 		rid,
 		vm: vmResult,

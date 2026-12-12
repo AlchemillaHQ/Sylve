@@ -118,9 +118,13 @@ VM measurements use the `rid` label. Names appear in the information metric.
 | `sylve_vm_cpu_seconds_total` | Cumulative CPU seconds; resets on guest restart |
 | `sylve_vm_memory_rss_bytes` | Host bhyve process RSS, rather than guest application memory usage |
 | `sylve_vm_memory_configured_bytes`, `sylve_vm_vcpus` | Configured memory and vCPU count |
+| `sylve_vm_disk_read_bytes_total`, `sylve_vm_disk_written_bytes_total` | Bytes read from and written to the VM’s zvol and raw disks, from ZFS dataset statistics |
+| `sylve_vm_network_received_bytes_total`, `sylve_vm_network_sent_bytes_total` | Bytes received and sent on switch-attached NICs, from their host taps |
 | `sylve_vm_collection_success` | Whether the latest measurements for this VM were collected successfully |
 
-Stopped VMs remain in the inventory. CPU and RSS measurements are omitted while stopped or unavailable. VM CPU time is a counter; use `rate()` to calculate utilization.
+Stopped VMs remain in the inventory. CPU, RSS, disk and network measurements are omitted while stopped or unavailable. VM CPU time, disk bytes and network bytes are counters; use `rate()` to calculate utilization and throughput.
+
+Disk counters cover zvol and raw disks, not installation media or shared folders, and reset when a pool is imported or the VM’s disks change. Network counters reset when the guest restarts. User-mode (SLIRP) NICs have no host interface, so their traffic isn’t counted.
 
 ## Container metrics
 
@@ -192,6 +196,13 @@ VM CPU utilization as a percentage of configured vCPUs:
 
 ```promql
 100 * rate(sylve_vm_cpu_seconds_total[5m]) / sylve_vm_vcpus
+```
+
+VM disk and network throughput, in bytes per second:
+
+```promql
+rate(sylve_vm_disk_read_bytes_total[5m])
+rate(sylve_vm_network_received_bytes_total[5m])
 ```
 
 Container CPU utilization as a percentage of available cores:

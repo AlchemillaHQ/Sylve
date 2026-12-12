@@ -59,6 +59,10 @@ var (
 	vmState              = gauge("vm_state", "VM state reported by libvirt (one-hot).", "rid", "state")
 	vmCPU                = counter("vm_cpu_seconds_total", "Cumulative VM CPU time in seconds; resets on guest restart.", "rid")
 	vmMemory             = gauge("vm_memory_rss_bytes", "Host bhyve process RSS in bytes, not guest application memory usage.", "rid")
+	vmDiskRead           = counter("vm_disk_read_bytes_total", "Bytes the guest read from its zvol and raw disks, from ZFS dataset kstats; resets when a pool is imported or the VM’s disks change.", "rid")
+	vmDiskWritten        = counter("vm_disk_written_bytes_total", "Bytes the guest wrote to its zvol and raw disks, from ZFS dataset kstats; resets when a pool is imported or the VM’s disks change.", "rid")
+	vmNetworkReceived    = counter("vm_network_received_bytes_total", "Bytes the guest received on switch-attached NICs, from their host taps; resets on guest restart. SLIRP NICs are not counted.", "rid")
+	vmNetworkSent        = counter("vm_network_sent_bytes_total", "Bytes the guest sent on switch-attached NICs, from their host taps; resets on guest restart. SLIRP NICs are not counted.", "rid")
 	vmMemoryConfigured   = gauge("vm_memory_configured_bytes", "VM memory configured in Sylve, in bytes.", "rid")
 	vmVCPUs              = gauge("vm_vcpus", "VM vCPUs configured in Sylve.", "rid")
 	vmSuccess            = gauge("vm_collection_success", "Whether the latest VM state and supported usage measurements were collected successfully.", "rid")
@@ -76,6 +80,7 @@ var (
 var descriptors = []metric{
 	jailInfo, jailRunning, jailCPU, jailCores, jailMemory, jailLimits, jailMemoryLimit,
 	vmInfo, vmRunning, vmState, vmCPU, vmMemory, vmMemoryConfigured, vmVCPUs, vmSuccess,
+	vmDiskRead, vmDiskWritten, vmNetworkReceived, vmNetworkSent,
 	containerInfo, containerRunning, containerCPU, containerCores, containerMemory, containerMemoryLimit, containerUpdate,
 	collectorSuccess, collectorLastSuccess,
 }
@@ -168,6 +173,10 @@ func (c *collector) Collect(ch chan<- prometheus.Metric) {
 			}
 			vmCPU.emitOptional(ch, vm.CPUSeconds, id)
 			vmMemory.emitOptional(ch, vm.MemoryRSS, id)
+			vmDiskRead.emitOptional(ch, vm.DiskReadBytes, id)
+			vmDiskWritten.emitOptional(ch, vm.DiskWrittenBytes, id)
+			vmNetworkReceived.emitOptional(ch, vm.NetworkReceivedBytes, id)
+			vmNetworkSent.emitOptional(ch, vm.NetworkSentBytes, id)
 		}
 	}
 	containers := read(c.Containers)

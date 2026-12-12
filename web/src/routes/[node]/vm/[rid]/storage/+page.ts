@@ -2,6 +2,7 @@ import { getDownloadsResult } from '$lib/api/utilities/downloader';
 import { getVmByIdResult, getVMsResult } from '$lib/api/vm/vm';
 import { getDatasetsResult } from '$lib/api/zfs/datasets';
 import { getPoolsResult } from '$lib/api/zfs/pool';
+import { ui } from '$lib/stores/interface.svelte';
 import type { APIResponse } from '$lib/types/common';
 import { GZFSDatasetTypeSchema } from '$lib/types/zfs/dataset';
 import { SEVEN_DAYS } from '$lib/utils.js';
@@ -15,6 +16,7 @@ export async function load({ params }) {
 	if (!Number.isSafeInteger(rid) || rid <= 0) {
 		error(404, 'Invalid VM RID');
 	}
+	if (ui.zen) return { zen: true as const, node, rid };
 
 	const [vmsResult, vmResult, filesystemsResult, volumesResult, poolsResult, downloadsResult] =
 		await Promise.all([
@@ -75,6 +77,7 @@ export async function load({ params }) {
 	].filter(isAPIResponse) as APIResponse[];
 
 	return {
+		zen: false as const,
 		node,
 		rid,
 		vms: isAPIResponse(vmsResult) ? [] : vmsResult,

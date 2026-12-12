@@ -8,10 +8,13 @@
  * under sponsorship from the FreeBSD Foundation.
  */
 
-import { getVMsResult } from '$lib/api/vm/vm';
+import { actionVm, getVMsResult } from '$lib/api/vm/vm';
+import { confirmGuestAction } from '$lib/stores/guest-actions.svelte';
+import type { ClusterNode } from '$lib/types/cluster/cluster';
 import type { APIResponse } from '$lib/types/common';
-import { DomainState, type VM } from '$lib/types/vm/vm';
-import { asResult } from '$lib/utils/http';
+import { DomainState, type VM, type VMDomain } from '$lib/types/vm/vm';
+import { asResult, isAPIResponse, isRequestCancellation } from '$lib/utils/http';
+import { toast } from 'svelte-sonner';
 
 export type VMsData = { zen: true; hostname: string; vms: VM[] | APIResponse };
 
@@ -112,6 +115,20 @@ export function powerBlock(vm: VM, action: PowerAction, canPower: boolean): stri
 	return '';
 }
 
+export function actionBlock(vm: VM, allowed: boolean, denied: string): string {
+	if (!allowed) return denied;
+	if (vm.stateUnknown) return 'Libvirt isn’t reachable right now';
+	if (vm.orphaned) return 'Its libvirt definition is missing. Re-register it first.';
+	if (vm.pendingAction) return waiting(vm);
+	return '';
+}
+
+export function editBlock(vm: VM, allowed: boolean, denied = 'You can’t change this'): string {
+	const block = actionBlock(vm, allowed, denied);
+	if (block) return block;
+	return vm.state !== DomainState.DomainShutoff ? 'Shut it down first' : '';
+}
+
 export function deleteBlock(vm: VM, canAllocate: boolean): string {
 	if (!canAllocate) return 'You can’t delete this VM';
 	if (vm.orphaned) return 'Its libvirt definition is missing. Remove the stale entry instead.';
@@ -152,6 +169,8 @@ export function networkLabels(vm: VM): { label: string; off: boolean }[] {
 
 const MESSAGES: Record<string, string> = {
 	vm_not_found: 'The VM no longer exists.',
+	domain_state_not_shutoff: 'Shut it down first.',
+	domain_not_shutoff: 'Shut it down first.',
 	lifecycle_task_in_progress: 'Another action is already running on it.',
 	vm_operation_in_progress: 'Another action is already running on it.',
 	migration_in_progress: 'It’s being migrated.',
@@ -189,4 +208,109 @@ export function vmCode(response: Pick<APIResponse, 'message'>): string {
 
 export function requestError(response: APIResponse, fallback: string): string {
 	return MESSAGES[vmCode(response)] ?? fallback;
+}
+
+const DOMAIN_STATES: Record<string, DomainState> = {
+	'no state': DomainState.DomainNostate,
+	running: DomainState.DomainRunning,
+	blocked: DomainState.DomainBlocked,
+	paused: DomainState.DomainPaused,
+	shutdown: DomainState.DomainShutdown,
+	shutoff: DomainState.DomainShutoff,
+	crashed: DomainState.DomainCrashed,
+	pmsuspended: DomainState.DomainPmsuspended
+};
+
+export function withDomain(vm: VM, domain: VMDomain | null, unreachable: boolean): VM {
+	if (unreachable) {
+		return { ...vm, state: DomainState.DomainNostate, stateUnknown: true, orphaned: false };
+	}
+	if (!domain) return vm;
+	const status = domain.status.toLowerCase();
+	return {
+		...vm,
+		state: DOMAIN_STATES[status] ?? DomainState.DomainNostate,
+		stateUnknown: false,
+		orphaned: status === 'orphan',
+		pendingAction: domain.pendingAction,
+		overrideRequested: domain.overrideRequested,
+		usage: status === 'running' ? vm.usage : null
+	};
+}
+
+const PROMPT = {
+	start: 'start',
+	shutdown: 'shutdown',
+	reboot: 'reboot',
+	stop: 'force-stop'
+} as const;
+const STARTED: Record<PowerAction, string> = {
+	start: 'Starting',
+	shutdown: 'Shutting down',
+	reboot: 'Rebooting',
+	stop: 'Force stopping'
+};
+const FAILED: Record<PowerAction, string> = {
+	start: 'started',
+	shutdown: 'shut down',
+	reboot: 'rebooted',
+	stop: 'force stopped'
+};
+
+export function confirmPower(vm: VM, action: PowerAction, hostname: string): Promise<boolean> {
+	return confirmGuestAction({
+		guestType: 'vm',
+		guestId: vm.rid,
+		name: vm.name,
+		hostname,
+		action: PROMPT[action]
+	});
+}
+
+export async function sendPower(vm: VM, action: PowerAction, hostname: string): Promise<void> {
+	const fallback = `${vm.name} couldn’t be ${FAILED[action]}.`;
+	try {
+		const result = await actionVm(vm.rid, action, hostname);
+		if (isAPIResponse(result)) {
+			toast.error(requestError(result, fallback), { position: 'bottom-center' });
+		} else if (result.outcome === 'force_stop_requested') {
+			toast.warning(`${vm.name} is being forced off`, { position: 'bottom-center' });
+		} else {
+			toast.success(`${STARTED[action]} ${vm.name}`, { position: 'bottom-center' });
+		}
+	} catch (error) {
+		if (!isRequestCancellation(error)) toast.error(fallback, { position: 'bottom-center' });
+	}
+}
+
+export function sourceNode(nodes: ClusterNode[], hostname: string, rid: number): string {
+	const owner = nodes.find((node) => node.guestIDs?.includes(rid));
+	if (owner) return owner.nodeUUID;
+	return (
+		nodes.find((node) => node.hostname.toLowerCase() === hostname.toLowerCase())?.nodeUUID ?? ''
+	);
+}
+
+export function migrateBlock(
+	vm: VM,
+	nodes: ClusterNode[],
+	hostname: string,
+	canMigrate: boolean,
+	clustered: boolean | null
+): string {
+	if (clustered === false) return 'This node isn’t in a cluster';
+	if (!canMigrate) return 'You can’t migrate this VM';
+	const source = sourceNode(nodes, hostname, vm.rid);
+	const targets = nodes.filter(
+		(node) =>
+			node.nodeUUID &&
+			node.status === 'online' &&
+			node.nodeUUID !== source &&
+			node.hostname.toLowerCase() !== hostname.toLowerCase()
+	);
+	if (!targets.length) return 'No other node in the cluster is online';
+	if (vm.orphaned) return 'Its libvirt definition is missing. Re-register it first.';
+	if (vm.stateUnknown) return 'Libvirt isn’t reachable right now';
+	if (vm.pendingAction) return waiting(vm);
+	return '';
 }

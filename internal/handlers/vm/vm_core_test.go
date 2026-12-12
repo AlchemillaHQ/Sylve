@@ -20,6 +20,7 @@ import (
 	vmModels "github.com/alchemillahq/sylve/internal/db/models/vm"
 	libvirtServiceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services/libvirt"
 	"github.com/alchemillahq/sylve/internal/testutil"
+	"github.com/digitalocean/go-libvirt"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
@@ -50,6 +51,10 @@ type vmCoreHandlerStub struct {
 func (s *vmCoreHandlerStub) GetVMByRID(rid uint) (vmModels.VM, error) {
 	s.lookupRID = rid
 	return s.vm, s.vmErr
+}
+
+func (s *vmCoreHandlerStub) ApplyDomainState(vm *vmModels.VM) {
+	vm.State = libvirt.DomainRunning
 }
 
 func (s *vmCoreHandlerStub) GetSimpleVMByRID(rid uint) (libvirtServiceInterfaces.SimpleList, error) {
@@ -104,14 +109,18 @@ func TestGetVMByRIDHandlerUsesRIDPathIdentity(t *testing.T) {
 		t.Fatalf("response = %+v", response)
 	}
 	var data struct {
-		ID  uint `json:"id"`
-		RID uint `json:"rid"`
+		ID    uint                `json:"id"`
+		RID   uint                `json:"rid"`
+		State libvirt.DomainState `json:"state"`
 	}
 	if err := json.Unmarshal(response.Data, &data); err != nil {
 		t.Fatalf("decode VM data: %v", err)
 	}
 	if data.ID != 12 || data.RID != 901 {
 		t.Fatalf("VM identity = %+v, want ID 12 and RID 901", data)
+	}
+	if data.State != libvirt.DomainRunning {
+		t.Fatalf("VM state = %d, want the domain state", data.State)
 	}
 }
 

@@ -180,10 +180,10 @@ export const BOOT_ROMS: Record<string, { value: VMBootRom; label: string; descri
 	uefi_csmwrap: {
 		value: 'uefi_csmwrap',
 		label: 'UEFI + CSM',
-		description: 'For guests that need a legacy BIOS'
+		description: 'For legacy BIOS guests'
 	},
 	uboot: { value: 'uboot', label: 'U-Boot', description: 'Firmware for ARM64 guests' },
-	none: { value: 'none', label: 'None', description: 'bhyve loads the guest directly' }
+	none: { value: 'none', label: 'None', description: 'Debugging only' }
 };
 
 export function bootRomChoices(architecture: Architecture | undefined) {
@@ -262,7 +262,12 @@ export function switchChoices(
 
 export function macChoices(objects: NetworkObject[]): Choice[] {
 	return objects
-		.filter((object) => object.type === 'Mac' && object.entries?.length === 1 && !object.isUsed)
+		.filter(
+			(object) =>
+				object.type === 'Mac' &&
+				object.entries?.length === 1 &&
+				object.usedBy.every((usage) => usage.type === 'dhcp')
+		)
 		.map((object) => ({
 			value: String(object.id),
 			label: object.name,
@@ -274,7 +279,7 @@ export function macChoices(objects: NetworkObject[]): Choice[] {
 const NAME = /^[A-Za-z0-9_-]+$/;
 const encoder = new TextEncoder();
 
-function whole(value: string, min: number, max: number): number | null {
+export function whole(value: string, min: number, max: number): number | null {
 	const text = value.trim();
 	if (!/^\d+$/.test(text)) return null;
 	const number = Number(text);

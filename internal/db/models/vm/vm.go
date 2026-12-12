@@ -277,6 +277,11 @@ type VMStats struct {
 	MemoryUsage float64 `json:"memoryUsage"`
 	MemoryUsed  float64 `json:"memoryUsed"`
 
+	DiskReadBytesPerSecond       *float64 `json:"diskReadBytesPerSecond"`
+	DiskWriteBytesPerSecond      *float64 `json:"diskWriteBytesPerSecond"`
+	NetworkReceiveBytesPerSecond *float64 `json:"networkReceiveBytesPerSecond"`
+	NetworkSendBytesPerSecond    *float64 `json:"networkSendBytesPerSecond"`
+
 	CreatedAt time.Time `json:"createdAt" gorm:"autoCreateTime"`
 }
 

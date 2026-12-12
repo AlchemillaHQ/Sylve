@@ -55,6 +55,14 @@ export const zenRoutes = [
 	'/[node]/network/mdns/settings',
 	'/[node]/network/global-config',
 	'/[node]/vm',
+	'/[node]/vm/[rid]',
+	'/[node]/vm/[rid]/summary',
+	'/[node]/vm/[rid]/console',
+	'/[node]/vm/[rid]/hardware',
+	'/[node]/vm/[rid]/storage',
+	'/[node]/vm/[rid]/network',
+	'/[node]/vm/[rid]/snapshots',
+	'/[node]/vm/[rid]/options',
 	'/datacenter/summary'
 ];
 
