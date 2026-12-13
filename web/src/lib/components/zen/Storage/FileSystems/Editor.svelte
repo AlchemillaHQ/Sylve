@@ -47,6 +47,7 @@ under sponsorship from the FreeBSD Foundation.
 		type Choice,
 		type Draft
 	} from './form';
+	import { typing } from '../../typing.svelte';
 
 	let {
 		hostname,
@@ -126,6 +127,7 @@ under sponsorship from the FreeBSD Foundation.
 	onDestroy(() => lifetime.abort());
 
 	function problem(key: keyof Draft): string {
+		if (typing(`${id}-${key}`)) return '';
 		if (attempted) return problems[key] ?? '';
 		return touched[key] && draft[key].trim() ? (problems[key] ?? '') : '';
 	}

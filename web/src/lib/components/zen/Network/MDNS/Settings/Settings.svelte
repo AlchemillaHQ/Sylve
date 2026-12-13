@@ -38,6 +38,7 @@ under sponsorship from the FreeBSD Foundation.
 		type SettingsField
 	} from '../mdns';
 	import Status from '../Status.svelte';
+	import { typing } from '../../../typing.svelte';
 
 	type Draft = { hostname: string; interfaces: string[] };
 
@@ -94,7 +95,7 @@ under sponsorship from the FreeBSD Foundation.
 		const rejected = serverErrors[field];
 		if (rejected && rejected.value === fieldValue(field)) return rejected.message;
 		if (field !== 'hostname') return '';
-		return attempted || touched ? issue : '';
+		return !typing(`${id}-hostname`) && (attempted || touched) ? issue : '';
 	}
 
 	watch(

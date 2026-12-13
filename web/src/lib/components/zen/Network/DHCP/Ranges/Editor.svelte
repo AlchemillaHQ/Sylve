@@ -44,6 +44,7 @@ under sponsorship from the FreeBSD Foundation.
 		type RangeField,
 		type Unit
 	} from '../dhcp';
+	import { typing } from '../../../typing.svelte';
 
 	let {
 		hostname,
@@ -123,6 +124,7 @@ under sponsorship from the FreeBSD Foundation.
 		const server = serverErrors[field];
 		if (server && server.value === fieldValue(field)) return server.message;
 		const issue = issues[field] ?? '';
+		if (typing(`${id}-${field}`)) return '';
 		if (attempted) return issue;
 		const seen =
 			field === 'pool'
@@ -447,11 +449,11 @@ under sponsorship from the FreeBSD Foundation.
 								'pool',
 								'Address Pool',
 								`The first and last address handed out. They must sit in the switch’s subnet and leave out this node’s own address.${subnetText ? ` The subnet is ${subnetText}.` : ''}`,
-								`${id}-start`
+								`${id}-pool-start`
 							)}
 							<div class="flex min-w-0 items-center gap-2">
 								<Input
-									id="{id}-start"
+									id="{id}-pool-start"
 									value={draft.start}
 									placeholder={suggestion[0]}
 									class="min-w-0 flex-1 font-mono"
@@ -466,7 +468,7 @@ under sponsorship from the FreeBSD Foundation.
 								/>
 								<span class="text-muted-foreground shrink-0" aria-hidden="true">–</span>
 								<Input
-									id="{id}-end"
+									id="{id}-pool-end"
 									value={draft.end}
 									placeholder={suggestion[1]}
 									class="min-w-0 flex-1 font-mono"
@@ -487,12 +489,12 @@ under sponsorship from the FreeBSD Foundation.
 							'leaseTime',
 							'Lease Time',
 							'How long a client keeps an address before it must renew. dnsmasq needs at least 2 minutes.',
-							draft.unit === 'never' ? `${id}-unit` : `${id}-amount`
+							draft.unit === 'never' ? `${id}-leaseTime-unit` : `${id}-leaseTime-amount`
 						)}
 						<div class="flex min-w-0 gap-2">
 							{#if draft.unit !== 'never'}
 								<Input
-									id="{id}-amount"
+									id="{id}-leaseTime-amount"
 									value={draft.amount}
 									placeholder="12"
 									inputmode="numeric"
@@ -516,7 +518,7 @@ under sponsorship from the FreeBSD Foundation.
 								disabled={locked}
 							>
 								<Select.Trigger
-									id="{id}-unit"
+									id="{id}-leaseTime-unit"
 									class="bg-background dark:hover:bg-input/30 {draft.unit === 'never'
 										? 'w-full'
 										: 'w-40 shrink-0'}"

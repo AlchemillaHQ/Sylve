@@ -47,6 +47,7 @@ under sponsorship from the FreeBSD Foundation.
 		type AddressOption,
 		type SettingsData
 	} from './nfs';
+	import { typing } from '../../typing.svelte';
 
 	let { data }: { data: SettingsData } = $props();
 
@@ -255,6 +256,7 @@ under sponsorship from the FreeBSD Foundation.
 		const server = serverErrors[key];
 		if (server && server.value === fieldValue(key)) return server.message;
 		const value = problems[key] ?? '';
+		if (typing(`${id}-${key}`)) return '';
 		if (!value || attempted || key === 'bindAddresses') return value;
 		if (key === 'threads') return threadsShown() ? value : '';
 		return touched[key] ? value : '';

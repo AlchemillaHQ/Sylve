@@ -47,6 +47,7 @@ under sponsorship from the FreeBSD Foundation.
 		type HostField,
 		type ServerProblem
 	} from './globalConfig';
+	import { typing } from '../../typing.svelte';
 
 	let { data }: { data: GlobalConfigData } = $props();
 
@@ -93,6 +94,7 @@ under sponsorship from the FreeBSD Foundation.
 		}
 		const issue = problems?.hosts[row]?.[part] ?? '';
 		const key = draft ? `${draft.hosts[row]?.key}-${part}` : '';
+		if (typing(`${id}-host-${key}`)) return '';
 		return attempted || (touched.has(key) && issue !== 'Required') ? issue : '';
 	}
 

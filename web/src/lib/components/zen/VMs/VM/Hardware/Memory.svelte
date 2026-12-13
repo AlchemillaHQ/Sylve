@@ -19,6 +19,7 @@ under sponsorship from the FreeBSD Foundation.
 	import FieldBlock from '../../Create/Field.svelte';
 	import EditDialog from '../EditDialog.svelte';
 	import { memoryProblem, saved } from './hardware';
+	import { typing } from '../../../typing.svelte';
 
 	let {
 		hostname,
@@ -63,6 +64,7 @@ under sponsorship from the FreeBSD Foundation.
 
 	function problem(): string {
 		if (rejected?.value === memory) return rejected.message;
+		if (typing(`${id}-memory`)) return '';
 		if (attempted) return issue;
 		return touched && issue !== 'Required' ? issue : '';
 	}

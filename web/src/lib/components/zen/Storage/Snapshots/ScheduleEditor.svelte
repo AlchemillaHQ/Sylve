@@ -43,6 +43,7 @@ under sponsorship from the FreeBSD Foundation.
 		simpleFields,
 		type CountKey
 	} from './schedule';
+	import { typing } from '../../typing.svelte';
 
 	let {
 		hostname,
@@ -117,7 +118,7 @@ under sponsorship from the FreeBSD Foundation.
 	}
 
 	function shown(key: string, problem: string, value: string): string {
-		return attempted || (touched[key] && value.trim()) ? problem : '';
+		return !typing(`${id}-${key}`) && (attempted || (touched[key] && value.trim())) ? problem : '';
 	}
 
 	async function save(event: SubmitEvent) {
@@ -358,27 +359,33 @@ under sponsorship from the FreeBSD Foundation.
 									shown('cron', cronError, draft.cron),
 									'Five fields: minute, hour, day of month, month and day of week. For example, 0 3 * * 1-5 runs at 3 AM on weekdays.'
 								)}
-								<Input
-									id="{id}-cron"
-									bind:value={draft.cron}
-									placeholder="0 3 * * *"
-									autocomplete="off"
-									spellcheck={false}
-									disabled={saving}
-									class="font-mono text-sm"
-									onblur={() => (touched.cron = true)}
-									aria-invalid={shown('cron', cronError, draft.cron) ? true : undefined}
-									aria-describedby={shown('cron', cronError, draft.cron)
-										? `${id}-cron-error`
-										: cronDescription
-											? `${id}-cron-description`
-											: undefined}
-								/>
-								{#if cronDescription}
-									<p id="{id}-cron-description" class="text-muted-foreground text-xs">
-										{cronDescription}
-									</p>
-								{/if}
+								<div class="relative" title={cronDescription || undefined}>
+									<Input
+										id="{id}-cron"
+										bind:value={draft.cron}
+										placeholder="0 3 * * *"
+										autocomplete="off"
+										spellcheck={false}
+										disabled={saving}
+										class="font-mono text-sm"
+										onblur={() => (touched.cron = true)}
+										aria-invalid={shown('cron', cronError, draft.cron) ? true : undefined}
+										aria-describedby={shown('cron', cronError, draft.cron)
+											? `${id}-cron-error`
+											: cronDescription
+												? `${id}-cron-description`
+												: undefined}
+									/>
+									{#if cronDescription}
+										<span
+											id="{id}-cron-description"
+											class="text-muted-foreground pointer-events-none absolute inset-y-0 right-3 flex items-center font-mono text-sm"
+											style="max-width: calc(100% - {draft.cron.length + 4}ch)"
+										>
+											<span class="truncate font-sans text-xs">{cronDescription}</span>
+										</span>
+									{/if}
+								</div>
 							</div>
 						{/if}
 					</div>

@@ -25,6 +25,7 @@ under sponsorship from the FreeBSD Foundation.
 	import Toggle from '../../Create/Toggle.svelte';
 	import EditDialog from '../EditDialog.svelte';
 	import { displayProblem, saved } from './hardware';
+	import { typing } from '../../../typing.svelte';
 
 	type Field = 'vncPort' | 'vncBind' | 'vncPassword' | 'vncResolution';
 
@@ -94,6 +95,7 @@ under sponsorship from the FreeBSD Foundation.
 	function problem(field: Field): string {
 		if (rejected?.field === field && rejected.value === draft[field]) return rejected.message;
 		const issue = issues[field] ?? '';
+		if (typing(`${id}-${field}`)) return '';
 		if (attempted) return issue;
 		return touched.has(field) && issue !== 'Required' ? issue : '';
 	}

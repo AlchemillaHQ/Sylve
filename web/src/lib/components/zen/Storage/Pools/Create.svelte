@@ -45,6 +45,7 @@ under sponsorship from the FreeBSD Foundation.
 	} from './create';
 	import { booleanPoolSettings, failModes } from './edit';
 	import { poolHref } from './pools';
+	import { typing } from '../../typing.svelte';
 
 	let {
 		hostname,
@@ -112,7 +113,9 @@ under sponsorship from the FreeBSD Foundation.
 		targets.some((option) => option.value === target) ? target : (targets[0]?.value ?? '')
 	);
 	let problemName = $derived(nameProblem(name, pools));
-	let nameError = $derived(attempted || (nameTouched && name.trim()) ? problemName : '');
+	let nameError = $derived(
+		!typing(`${id}-name`) && (attempted || (nameTouched && name.trim())) ? problemName : ''
+	);
 	let problems = $derived(poolProblems(vdevs, spareDevices, byPath, force));
 	let usable = $derived(usableEstimate(vdevs, byPath));
 	let valid = $derived(

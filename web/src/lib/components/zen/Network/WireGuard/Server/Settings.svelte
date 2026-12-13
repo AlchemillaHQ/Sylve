@@ -38,6 +38,7 @@ under sponsorship from the FreeBSD Foundation.
 		type SettingsDraft,
 		type SettingsField
 	} from './server';
+	import { typing } from '../../../typing.svelte';
 
 	let {
 		hostname,
@@ -92,6 +93,7 @@ under sponsorship from the FreeBSD Foundation.
 		const rejected = serverErrors[field];
 		if (rejected && rejected.value === String(draft[field])) return rejected.message;
 		const issue = issues[field] ?? '';
+		if (typing(`${id}-${field}`)) return '';
 		if (attempted) return issue;
 		return touched[field] && issue !== 'Required' ? issue : '';
 	}

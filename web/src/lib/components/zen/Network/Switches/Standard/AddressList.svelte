@@ -15,6 +15,7 @@ under sponsorship from the FreeBSD Foundation.
 	import * as Tooltip from '$lib/components/ui/tooltip/index.js';
 	import type { NetworkObject } from '$lib/types/network/object';
 	import { cidrProblem, type Family, type Source } from './standard';
+	import { typing } from '../../../typing.svelte';
 
 	let {
 		id,
@@ -78,7 +79,7 @@ under sponsorship from the FreeBSD Foundation.
 					{:else}
 						{@const issue = source.cidr.trim() ? cidrProblem(source.cidr, family) : ''}
 						<Input
-							id={index === 0 ? id : undefined}
+							id={index === 0 ? id : `${id}-${index}`}
 							value={source.cidr}
 							placeholder={family === 4 ? '192.168.10.1/24' : 'fd00:10::1/64'}
 							class="min-w-0 flex-1 font-mono"
@@ -86,8 +87,8 @@ under sponsorship from the FreeBSD Foundation.
 							autocomplete="off"
 							spellcheck={false}
 							aria-label="IPv{family} address {index + 1}"
-							aria-invalid={showErrors && issue ? true : undefined}
-							title={showErrors && issue ? issue : undefined}
+							aria-invalid={showErrors && issue && !typing(id) ? true : undefined}
+							title={showErrors && issue && !typing(id) ? issue : undefined}
 							oninput={(event) => update(index, { cidr: event.currentTarget.value })}
 							onblur={onBlur}
 						/>

@@ -18,6 +18,7 @@ under sponsorship from the FreeBSD Foundation.
 	import FieldBlock from '../Create/Field.svelte';
 	import { requestError, vmCode } from '../vms';
 	import EditDialog from './EditDialog.svelte';
+	import { typing } from '../../typing.svelte';
 
 	let {
 		hostname,
@@ -59,6 +60,7 @@ under sponsorship from the FreeBSD Foundation.
 		const value = field === 'name' ? name : description;
 		if (rejected && rejected.field === field && rejected.value === value) return rejected.message;
 		const issue = field === 'name' ? nameIssue : descriptionIssue;
+		if (typing(`${id}-${field}`)) return '';
 		if (attempted) return issue;
 		return field === 'name' && !touched ? '' : issue === 'Required' ? '' : issue;
 	}

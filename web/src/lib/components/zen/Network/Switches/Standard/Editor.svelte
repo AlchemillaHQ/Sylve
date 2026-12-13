@@ -65,6 +65,7 @@ under sponsorship from the FreeBSD Foundation.
 		type Tab,
 		type VLANMode
 	} from './standard';
+	import { typing } from '../../../typing.svelte';
 
 	let {
 		hostname,
@@ -187,6 +188,7 @@ under sponsorship from the FreeBSD Foundation.
 		const server = serverErrors[field];
 		if (server && server.value === fieldValue(field)) return server.message;
 		const issue = issues[field];
+		if (typing(`${id}-${field}`)) return '';
 		if (!issue || attempted) return issue;
 		if (!touched[field]) return '';
 		return TEXT_FIELDS.includes(field) && fieldValue(field) === '""' ? '' : issue;
@@ -831,7 +833,9 @@ under sponsorship from the FreeBSD Foundation.
 						{#each draft.ports as port (port)}
 							{@const policy = draft.policies[port]}
 							{@const invalid =
-								(attempted || touched.policies) && Boolean(policyProblem(draft.policies[port]))}
+								!typing(`${id}-policies-${port}`) &&
+								(attempted || touched.policies) &&
+								Boolean(policyProblem(draft.policies[port]))}
 							<li
 								class="grid gap-2 rounded-md border p-2 sm:grid-cols-[minmax(0,7rem)_8rem_minmax(0,1fr)] sm:items-center"
 							>
@@ -855,6 +859,7 @@ under sponsorship from the FreeBSD Foundation.
 								</Select.Root>
 								{#if policy.mode === 'access'}
 									<Input
+										id="{id}-policies-{port}-untagged"
 										value={policy.untagged}
 										placeholder="VLAN"
 										inputmode="numeric"
@@ -866,6 +871,7 @@ under sponsorship from the FreeBSD Foundation.
 								{:else}
 									<div class="flex min-w-0 gap-2">
 										<Input
+											id="{id}-policies-{port}-native"
 											value={policy.untagged}
 											placeholder="Native"
 											inputmode="numeric"
@@ -876,6 +882,7 @@ under sponsorship from the FreeBSD Foundation.
 											oninput={(event) => setPolicy(port, { untagged: event.currentTarget.value })}
 										/>
 										<Input
+											id="{id}-policies-{port}-tagged"
 											value={policy.tagged}
 											placeholder="Tagged, Like 20,30-32"
 											class="min-w-0 flex-1 font-mono"

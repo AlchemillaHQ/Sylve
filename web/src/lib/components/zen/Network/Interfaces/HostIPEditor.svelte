@@ -34,6 +34,7 @@ under sponsorship from the FreeBSD Foundation.
 		requestError,
 		type Field
 	} from './interfaces';
+	import { typing } from '../../typing.svelte';
 
 	type Mode = 'inherit' | 'enabled' | 'disabled';
 	type Draft = { addresses: string[]; mtu: string; metric: string; ipv6Mode: Mode };
@@ -176,6 +177,7 @@ under sponsorship from the FreeBSD Foundation.
 		const server = serverErrors[field];
 		if (server && server.value === current(field)) return server.message;
 		const issue = problems[field];
+		if (typing(`${id}-${field === 'addresses' ? 'address' : field}`)) return '';
 		if (!issue || attempted || field === 'ipv6Mode') return issue;
 		if (field === 'addresses') {
 			const index = rowProblems.findIndex(Boolean);
@@ -185,7 +187,11 @@ under sponsorship from the FreeBSD Foundation.
 	}
 
 	function rowInvalid(index: number): boolean {
-		return Boolean(rowProblems[index] && (attempted || touched[`address-${index}`]));
+		return Boolean(
+			rowProblems[index] &&
+			!typing(`${id}-address-${index}`) &&
+			(attempted || touched[`address-${index}`])
+		);
 	}
 
 	function primaryState(index: number): 'primary' | 'secondary' | 'alias' | '' {
