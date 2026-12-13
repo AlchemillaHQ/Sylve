@@ -365,7 +365,20 @@ export function getNodeNavigation(
 				}
 			]
 		},
-		preview('jails', 'Jails', 'icon-[hugeicons--prison]'),
+		{
+			id: 'jails',
+			label: 'Jails',
+			icon: 'icon-[hugeicons--prison]',
+			children: [
+				{
+					id: 'jails-instances',
+					label: 'Instances',
+					icon: 'icon-[hugeicons--prison]',
+					href: `/${node}/jail`
+				},
+				preview('jails-templates', 'Templates', 'icon-[mdi--monitor-shimmer]')
+			]
+		},
 		{
 			id: 'containers',
 			label: 'Containers',
