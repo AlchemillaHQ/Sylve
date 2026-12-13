@@ -420,7 +420,9 @@ expressive-code .frame {
 }
 
 .sl-markdown-content img[alt="Initialization Page"],
-.sl-markdown-content img[alt="Initialization validation error for a missing Samba package"] {
+.sl-markdown-content img[alt="Initialization validation error for a missing Samba package"],
+.sl-markdown-content img[alt="Review changes to this host"],
+.sl-markdown-content img[alt="Trigger Reboot"] {
   display: block;
   margin-inline: auto;
 }
