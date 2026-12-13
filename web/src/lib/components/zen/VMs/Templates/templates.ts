@@ -12,17 +12,9 @@ import { allowed, permissions } from '$lib/stores/permissions.svelte';
 import type { APIResponse } from '$lib/types/common';
 import type { LifecycleTask } from '$lib/types/task/lifecycle';
 import type { VM, VMTemplate } from '$lib/types/vm/vm';
+import { explain, joined } from '../../Templates/errors';
+import type { Pending } from '../../Templates/tasks.svelte';
 import { isOn } from '../vms';
-
-export type Pending = {
-	id: number;
-	hostname: string;
-	kind: 'capture' | 'create';
-	name: string;
-	guestId: number;
-	count: number;
-	first: string;
-};
 
 const CAPTURE_ERRORS: Record<string, string> = {
 	template_name_required: 'Give the template a name.',
@@ -63,16 +55,6 @@ const DELETE_ERRORS: Record<string, string> = {
 	vm_template_creation_in_progress: 'VMs are being created from it. Try again when they’re done.',
 	template_not_found: 'It no longer exists.'
 };
-
-function explain(text: string, table: Record<string, string>, fallback: string): string {
-	const lower = text.toLowerCase();
-	return Object.entries(table).find(([code]) => lower.includes(code))?.[1] ?? fallback;
-}
-
-function joined(response: Pick<APIResponse, 'message' | 'error'>): string {
-	const error = Array.isArray(response.error) ? response.error.join(' ') : response.error || '';
-	return `${response.message ?? ''} ${error}`;
-}
 
 export function captureError(response: Pick<APIResponse, 'message' | 'error'>, fallback: string) {
 	return explain(joined(response), CAPTURE_ERRORS, fallback);
@@ -162,38 +144,4 @@ export function createBlock(template: VMTemplate, hostname: string, pending: Pen
 		return 'VMs are already being created from it';
 	}
 	return '';
-}
-
-export function pendingOf(task: LifecycleTask, hostname: string): Pending | null {
-	let payload: Record<string, unknown> = {};
-	try {
-		payload = JSON.parse(task.payload || '{}');
-	} catch {
-		payload = {};
-	}
-	if (task.action === 'convert') {
-		return {
-			id: task.id,
-			hostname,
-			kind: 'capture',
-			name: typeof payload.name === 'string' ? payload.name : 'Template',
-			guestId: task.guestId,
-			count: 1,
-			first: ''
-		};
-	}
-	if (task.action === 'create') {
-		const multiple = payload.mode === 'multiple';
-		const count = multiple && typeof payload.count === 'number' ? payload.count : 1;
-		return {
-			id: task.id,
-			hostname,
-			kind: 'create',
-			name: '',
-			guestId: task.guestId,
-			count,
-			first: ''
-		};
-	}
-	return null;
 }

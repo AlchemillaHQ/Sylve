@@ -48,11 +48,10 @@ under sponsorship from the FreeBSD Foundation.
 		createBlock,
 		deleteError,
 		diskSize,
-		pendingOf,
 		switchLabel,
-		vcpus,
-		type Pending
+		vcpus
 	} from './templates';
+	import { pendingOf, type Pending } from '../../Templates/tasks.svelte';
 
 	let { hostname }: { hostname: string } = $props();
 

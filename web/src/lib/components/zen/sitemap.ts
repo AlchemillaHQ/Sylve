@@ -376,7 +376,13 @@ export function getNodeNavigation(
 					icon: 'icon-[hugeicons--prison]',
 					href: `/${node}/jail`
 				},
-				preview('jails-templates', 'Templates', 'icon-[mdi--monitor-shimmer]')
+				{
+					id: 'jails-templates',
+					label: 'Templates',
+					icon: 'icon-[lucide--layout-template]',
+					href: `/${node}/jail/templates`,
+					need: ['Guest.Audit', '/jail']
+				}
 			]
 		},
 		{
