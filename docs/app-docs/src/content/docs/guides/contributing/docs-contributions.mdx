@@ -38,7 +38,34 @@ description: Write, preview, and submit improvements to the Sylve documentation.
 ---
 ```
 
+Every page is also listed in the `sidebar` array in `docs/app-docs/astro.config.mjs`. A new MDX file builds without being linked, so add it to the matching section and keep the sidebar label consistent with the page title.
+
+## Images and Video
+
 Keep screenshots close to the guide that uses them, usually in an adjacent `assets/` directory. Shared layouts, diagrams, and interactive elements live in `src/components/`. Reuse an existing component when it already expresses the same idea and visual language.
+
+Short UI walkthroughs uses an MP4 imported from the page folder:
+
+```mdx
+import walkthrough from './installer.mp4';
+
+<video class="docs-walkthrough-video" autoplay muted loop playsinline controls aria-label="Installer walkthrough">
+  <source src={walkthrough} type="video/mp4" />
+</video>
+```
+
+The `docs-walkthrough-video` class is auto-played by the site, so use it only for short, muted loops. For a click-to-play demo, use a plain `<video>` with `controls` instead.
+
+CLI recordings use `.cast` files in `public/demos/` and the `AsciinemaPlayer` component. Import it with the relative path from the page to `src/components/AsciinemaPlayer.astro`:
+
+```mdx
+<AsciinemaPlayer
+  src="/demos/example.cast"
+  title="Example console session"
+/>
+```
+
+Keep clips short and describe them with `aria-label` or `title`. Do not put required instructions only in a video.
 
 ## Choose A Focused Change
 
@@ -58,13 +85,10 @@ You need a current Node.js installation with npm. Clone the repository, then ent
 
 ```bash
 git clone https://github.com/AlchemillaHQ/Sylve
-cd Sylve/docs/app-docs
-```
-
-Install the locked dependencies:
-
-```bash
-npm ci
+cd Sylve
+npm ci --prefix web
+npm run prepare --prefix web
+cd docs/app-docs
 ```
 
 Start the local development server:
