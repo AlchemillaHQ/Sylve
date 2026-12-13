@@ -99,7 +99,8 @@
 			username: properties.username,
 			email: properties.email,
 			password: properties.password,
-			confirmGuestActions: properties.confirmGuestActions
+			confirmGuestActions: properties.confirmGuestActions,
+			...(requestEdit && user ? { locked: user.locked } : {})
 		};
 		const requestHostname = hostname;
 

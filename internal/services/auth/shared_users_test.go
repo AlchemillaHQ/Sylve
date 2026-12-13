@@ -10,6 +10,7 @@ package auth
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/alchemillahq/sylve/internal/db/models"
@@ -194,5 +195,53 @@ func TestShareLocalUsersSharesWhatTheClusterLacks(t *testing.T) {
 		if sharedUser(t, svc, name) != nil {
 			t.Fatalf("%s was shared", name)
 		}
+	}
+}
+
+func TestEditUserLocksSylveUsers(t *testing.T) {
+	svc := newLocalTestService(t)
+	alice := models.User{Username: "alice", Password: "password-1", FullName: "Alice", Email: "a@example.com"}
+	if err := svc.CreateUser(&alice, CreateUserOpts{}); err != nil {
+		t.Fatal(err)
+	}
+	carol := seedUser(t, svc, models.User{Username: "carol", Password: "hashed", FullName: "Carol", Email: "c@example.com", Source: "local"})
+
+	for _, user := range []models.User{alice, carol} {
+		profile := EditUserOpts{Username: user.Username, FullName: user.FullName, Email: user.Email}
+		seedUserToken(t, svc, user.ID, "session-"+user.Username)
+		locked := profile
+		locked.Locked = true
+		if err := svc.EditUser(user.ID, locked); err != nil {
+			t.Fatalf("lock %s: %v", user.Username, err)
+		}
+		row, err := svc.GetUserByID(user.ID)
+		if err != nil || !row.Locked || row.FullName != user.FullName || row.Email != user.Email {
+			t.Fatalf("after locking %s: %+v, %v; want it locked with its profile kept", user.Username, row, err)
+		}
+		if sessions := userTokenCount(t, svc, user.ID); sessions != 0 {
+			t.Fatalf("after locking %s: %d sessions left, want them ended", user.Username, sessions)
+		}
+		if user.Shared {
+			if shared := sharedUser(t, svc, user.Username); shared == nil || !shared.Locked {
+				t.Fatalf("cluster copy of %s = %+v, want it locked", user.Username, shared)
+			}
+		}
+
+		if err := svc.EditUser(user.ID, profile); err != nil {
+			t.Fatalf("unlock %s: %v", user.Username, err)
+		}
+		if row, err := svc.GetUserByID(user.ID); err != nil || row.Locked {
+			t.Fatalf("after unlocking %s: %+v, %v; want it unlocked", user.Username, row, err)
+		}
+		if user.Shared {
+			if shared := sharedUser(t, svc, user.Username); shared == nil || shared.Locked {
+				t.Fatalf("cluster copy of %s = %+v, want it unlocked", user.Username, shared)
+			}
+		}
+	}
+
+	admin := seedUser(t, svc, models.User{Username: "admin", Password: "hashed", Admin: true, Source: "local"})
+	if err := svc.EditUser(admin.ID, EditUserOpts{Username: "admin", Locked: true}); err == nil || !strings.Contains(err.Error(), "cannot_lock_admin_user") {
+		t.Fatalf("locking admin: %v, want cannot_lock_admin_user", err)
 	}
 }
