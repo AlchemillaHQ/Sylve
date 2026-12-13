@@ -31,6 +31,9 @@ under sponsorship from the FreeBSD Foundation.
 	import Create from './Create/Create.svelte';
 	import Delete from './Delete.svelte';
 	import Reregister from './Reregister.svelte';
+	import MakeTemplate from './Templates/MakeTemplate.svelte';
+	import { templateTasks } from './Templates/tasks.svelte';
+	import { captureBlock } from './Templates/templates';
 	import { rememberVMs } from './VM/cache';
 	import {
 		confirmPower,
@@ -61,6 +64,7 @@ under sponsorship from the FreeBSD Foundation.
 	let now = $state(Date.now());
 	let removing = $state.raw<{ vm: VM; stale: boolean } | null>(null);
 	let reregistering = $state.raw<VM | null>(null);
+	let templating = $state.raw<VM | null>(null);
 	let creating = $state(0);
 	const acting = new SvelteSet<number>();
 	let generation = 0;
@@ -278,7 +282,7 @@ under sponsorship from the FreeBSD Foundation.
 				align="end"
 				class="w-56"
 				onCloseAutoFocus={(event) => {
-					if (removing || reregistering) event.preventDefault();
+					if (removing || reregistering || templating) event.preventDefault();
 				}}
 			>
 				<MenuAction
@@ -307,6 +311,12 @@ under sponsorship from the FreeBSD Foundation.
 					onSelect={() => void power(vm, 'stop')}
 				/>
 				<DropdownMenu.Separator />
+				<MenuAction
+					label="Make Template…"
+					icon="icon-[mdi--monitor-shimmer]"
+					blocked={waiting || captureBlock(vm, canAllocate, templateTasks.on(hostname))}
+					onSelect={() => (templating = vm)}
+				/>
 				{#if vm.orphaned}
 					<MenuAction
 						label="Re-register"
@@ -465,6 +475,13 @@ under sponsorship from the FreeBSD Foundation.
 {#if creating}
 	{#key creating}
 		<Create {hostname} {vms} onClose={() => (creating = 0)} onCreated={() => void load(true)} />
+	{/key}
+{/if}
+
+{#if templating}
+	{@const target = templating}
+	{#key target.rid}
+		<MakeTemplate {hostname} vms={[target]} vm={target} onClose={() => (templating = null)} />
 	{/key}
 {/if}
 

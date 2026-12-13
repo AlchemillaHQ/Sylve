@@ -356,7 +356,13 @@ export function getNodeNavigation(
 					icon: 'icon-[material-symbols--monitor-outline]',
 					href: `/${node}/vm`
 				},
-				preview('vms-templates', 'Templates', 'icon-[mdi--monitor-shimmer]')
+				{
+					id: 'vms-templates',
+					label: 'Templates',
+					icon: 'icon-[mdi--monitor-shimmer]',
+					href: `/${node}/vm/templates`,
+					need: ['Guest.Audit', '/vm']
+				}
 			]
 		},
 		preview('jails', 'Jails', 'icon-[hugeicons--prison]'),

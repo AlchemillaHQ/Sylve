@@ -506,7 +506,7 @@
 			);
 		} else if (pathName.startsWith(`/${node}/vm`)) {
 			const rid = pathName.split('/')[3];
-			if (pathName === `/${node}/vm/${rid}`) {
+			if (/^\d+$/.test(rid ?? '') && pathName === `/${node}/vm/${rid}`) {
 				useSafeGoto(`/${node}/vm/${rid}/summary`, { replaceState: true });
 			}
 		} else if (pathName.startsWith(`/${node}/jail`)) {

@@ -32,6 +32,9 @@ under sponsorship from the FreeBSD Foundation.
 	import { prefersReducedMotion } from 'svelte/motion';
 	import { fade } from 'svelte/transition';
 	import Delete from '../Delete.svelte';
+	import MakeTemplate from '../Templates/MakeTemplate.svelte';
+	import { templateTasks } from '../Templates/tasks.svelte';
+	import { captureBlock } from '../Templates/templates';
 	import Reregister from '../Reregister.svelte';
 	import {
 		confirmPower,
@@ -88,6 +91,7 @@ under sponsorship from the FreeBSD Foundation.
 	let removing = $state<'delete' | 'stale' | null>(null);
 	let reregistering = $state(false);
 	let migrating = $state(false);
+	let templating = $state(false);
 	let generation = 0;
 
 	let live = $derived(vm ? withDomain(vm, domain, unreachable) : null);
@@ -412,7 +416,7 @@ under sponsorship from the FreeBSD Foundation.
 						align="end"
 						class="w-56"
 						onCloseAutoFocus={(event) => {
-							if (removing || reregistering || migrating) event.preventDefault();
+							if (removing || reregistering || migrating || templating) event.preventDefault();
 						}}
 					>
 						<MenuAction
@@ -440,6 +444,12 @@ under sponsorship from the FreeBSD Foundation.
 									cluster.known ? cluster.enabled : null
 								)}
 							onSelect={() => (migrating = true)}
+						/>
+						<MenuAction
+							label="Make Template…"
+							icon="icon-[mdi--monitor-shimmer]"
+							blocked={waiting || captureBlock(live, canAllocate, templateTasks.on(hostname))}
+							onSelect={() => (templating = true)}
 						/>
 						<DropdownMenu.Separator />
 						{#if live.orphaned}
@@ -635,6 +645,10 @@ under sponsorship from the FreeBSD Foundation.
 		onClose={() => (reregistering = false)}
 		onDone={() => void load(true)}
 	/>
+{/if}
+
+{#if live && templating}
+	<MakeTemplate {hostname} vms={[live]} vm={live} onClose={() => (templating = false)} />
 {/if}
 
 {#if live && migrating}
