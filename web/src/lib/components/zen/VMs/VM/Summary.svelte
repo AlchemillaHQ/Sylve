@@ -10,7 +10,7 @@ under sponsorship from the FreeBSD Foundation.
 
 <script lang="ts">
 	import { storage } from '$lib';
-	import { getQGAInfo, getStats } from '$lib/api/vm/vm';
+	import { getQGAInfo, getStats, getVMLogs } from '$lib/api/vm/vm';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
 	import * as Tooltip from '$lib/components/ui/tooltip/index.js';
@@ -752,7 +752,12 @@ under sponsorship from the FreeBSD Foundation.
 	{/if}
 
 	{#if viewingLog}
-		<Log {hostname} {rid} name={vm.name} onClose={() => (viewingLog = false)} />
+		<Log
+			name={vm.name}
+			description="The last 512 lines from bhyve, updated every few seconds."
+			read={(signal) => getVMLogs(rid, { hostname, signal })}
+			onClose={() => (viewingLog = false)}
+		/>
 	{/if}
 
 	{#if viewingAddresses && agent}

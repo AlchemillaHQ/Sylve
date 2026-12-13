@@ -11,11 +11,12 @@
 import type { APIResponse } from '$lib/types/common';
 import type { VMSnapshot } from '$lib/types/vm/snapshots';
 import type { VM } from '$lib/types/vm/vm';
-import type { SnapshotSummary } from '$lib/types/zfs/dataset';
+import type { Problem, Snapshot } from '../../../Snapshots/snapshots';
 import { requestError, vmCode } from '../../vms';
 
-export type Field = 'name' | 'description';
-export type Problem = { field?: Field; message: string };
+export function fromVM(snapshot: VMSnapshot): Snapshot {
+	return { ...snapshot, roots: snapshot.rootDatasets };
+}
 
 export function rootsOf(vm: VM): string[] {
 	const roots = new Set<string>();
@@ -25,66 +26,6 @@ export function rootsOf(vm: VM): string[] {
 		if (pool) roots.add(`${pool}/sylve/virtual-machines/${vm.rid}`);
 	}
 	return [...roots].sort();
-}
-
-function created(snapshot: VMSnapshot): number {
-	return new Date(snapshot.createdAt).getTime();
-}
-
-export function isNewer(candidate: VMSnapshot, than: VMSnapshot): boolean {
-	const a = created(candidate);
-	const b = created(than);
-	return a > b || (a === b && candidate.id > than.id);
-}
-
-function within(dataset: string, roots: string[]): boolean {
-	return roots.some((root) => dataset === root || dataset.startsWith(`${root}/`));
-}
-
-function parts(snapshot: VMSnapshot, zfs: SnapshotSummary[], fallback: string[]) {
-	const roots = snapshot.rootDatasets.length ? snapshot.rootDatasets : fallback;
-	return zfs.filter(
-		(entry) => entry.snapshot === snapshot.snapshotName && within(entry.dataset, roots)
-	);
-}
-
-export function sizeOf(
-	snapshot: VMSnapshot,
-	zfs: SnapshotSummary[],
-	fallback: string[]
-): number | null {
-	const found = parts(snapshot, zfs, fallback);
-	return found.length ? found.reduce((total, entry) => total + entry.used, 0) : null;
-}
-
-export type Loss = { snapshots: VMSnapshot[]; backups: number; others: number };
-
-export function lossOf(
-	target: VMSnapshot,
-	all: VMSnapshot[],
-	zfs: SnapshotSummary[] | null,
-	fallback: string[]
-): Loss {
-	const snapshots = all
-		.filter((entry) => isNewer(entry, target))
-		.sort((a, b) => (isNewer(a, b) ? -1 : 1));
-	if (!zfs) return { snapshots, backups: 0, others: 0 };
-	const recorded = new Set([target, ...snapshots].map((entry) => entry.snapshotName));
-	const marks = new Map(
-		parts(target, zfs, fallback).map((entry) => [entry.dataset, entry] as const)
-	);
-	const names = new Set<string>();
-	for (const entry of zfs) {
-		const mark = marks.get(entry.dataset);
-		if (!mark || recorded.has(entry.snapshot)) continue;
-		const later =
-			mark.createTxg > 0 && entry.createTxg > 0
-				? entry.createTxg > mark.createTxg
-				: entry.createdAt.getTime() > mark.createdAt.getTime();
-		if (later) names.add(entry.snapshot);
-	}
-	const backups = [...names].filter((name) => name.startsWith('bk_')).length;
-	return { snapshots, backups, others: names.size - backups };
 }
 
 const WARNINGS: [RegExp, string][] = [

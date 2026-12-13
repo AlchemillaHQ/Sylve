@@ -6,11 +6,13 @@ import { SEVEN_DAYS } from '$lib/utils.js';
 import type { APIResponse } from '$lib/types/common';
 import type { Jail } from '$lib/types/jail/jail';
 import { cachedFetch, isAPIResponse } from '$lib/utils/http';
+import { ui } from '$lib/stores/interface.svelte';
 
 export async function load({ params }) {
 	const cacheDuration = SEVEN_DAYS;
 	const ctId = Number(params.ctid);
 	const node = String(params.node);
+	if (ui.zen) return { zen: true as const, node, ctId };
 
 	const [jailResult, switches, networkObjects] = await Promise.all([
 		cachedFetch(
@@ -44,6 +46,7 @@ export async function load({ params }) {
 	const jail = (isAPIResponse(jailResult) ? null : jailResult) as Jail | null;
 
 	return {
+		zen: false as const,
 		node,
 		ctId: ctId,
 		jail,

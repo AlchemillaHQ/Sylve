@@ -14,8 +14,13 @@ under sponsorship from the FreeBSD Foundation.
 	import * as Tooltip from '$lib/components/ui/tooltip/index.js';
 	import { useBackupData } from '$lib/components/zen/Datacenter/Backups/data.svelte';
 	import JobList from '$lib/components/zen/Datacenter/Backups/Jobs/JobList.svelte';
-	import { nodeIdOf, runnersOf } from '$lib/components/zen/Datacenter/Backups/Jobs/jobs';
+	import {
+		nodeIdOf,
+		runnersOf,
+		type GuestScope
+	} from '$lib/components/zen/Datacenter/Backups/Jobs/jobs';
 	import type { Seeds } from '$lib/components/zen/Datacenter/Backups/shared';
+	import { vmBaseDataset } from '$lib/utils/vm/vm';
 	import { onMount, untrack } from 'svelte';
 	import { getVMPage } from '../context';
 
@@ -27,7 +32,13 @@ under sponsorship from the FreeBSD Foundation.
 
 	let localName = $derived(storage.localHostname || storage.hostname || 'This node');
 	let node = $derived(nodeIdOf(data, page.hostname));
-	let guest = $derived({ rid: page.rid, vm: page.vm, node });
+	let guest = $derived<GuestScope>({
+		kind: 'vm',
+		id: page.rid,
+		name: page.vm?.name ?? '',
+		path: page.vm ? vmBaseDataset(page.vm) : '',
+		node
+	});
 	let block = $derived(
 		data.canModify ? data.gate.reason : 'You don’t have permission to change backup jobs'
 	);

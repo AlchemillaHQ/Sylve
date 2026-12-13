@@ -42,7 +42,7 @@ under sponsorship from the FreeBSD Foundation.
 	import { formatBytesBinary, parseSizeInputToBytes } from '$lib/utils/bytes';
 	import { isAPIResponse, isRequestCancellation } from '$lib/utils/http';
 	import { generateSimpleLinuxFSTab, resolveJailRootPreview } from '$lib/utils/jail/jail';
-	import { isValidIPv4, isValidIPv6, isValidMACAddress } from '$lib/utils/string';
+	import { isValidMACAddress } from '$lib/utils/string';
 	import { onDestroy, onMount, untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { toast } from 'svelte-sonner';
@@ -50,8 +50,9 @@ under sponsorship from the FreeBSD Foundation.
 	import { typing } from '../../typing.svelte';
 	import FieldBlock from '../../VMs/Create/Field.svelte';
 	import Toggle from '../../VMs/Create/Toggle.svelte';
-	import { TYPES } from '../jails';
+	import { exactSize, TYPES } from '../jails';
 	import {
+		ADDRESS_MODES,
 		ALLOWED_OPTIONS,
 		BOOTSTRAP_PHASES,
 		baseChoices,
@@ -71,6 +72,7 @@ under sponsorship from the FreeBSD Foundation.
 		problems,
 		STEPS,
 		switchChoices,
+		typedAddress,
 		type AddressMode,
 		type Context,
 		type Draft,
@@ -382,24 +384,6 @@ under sponsorship from the FreeBSD Foundation.
 			});
 		}
 		onClose();
-	}
-
-	const ADDRESS_MODES: Record<4 | 6, { value: AddressMode; label: string; linux: boolean }[]> = {
-		4: [
-			{ value: 'auto', label: 'DHCP', linux: false },
-			{ value: 'static', label: 'Static', linux: true },
-			{ value: 'off', label: 'None', linux: true }
-		],
-		6: [
-			{ value: 'auto', label: 'SLAAC', linux: false },
-			{ value: 'static', label: 'Static', linux: true },
-			{ value: 'off', label: 'None', linux: true }
-		]
-	};
-
-	function typedAddress(family: 4 | 6, cidr: boolean) {
-		return (typed: string) =>
-			(family === 4 ? isValidIPv4(typed, cidr) : isValidIPv6(typed, cidr)) ? typed : '';
 	}
 
 	function reviewNetwork(): string {
@@ -1044,7 +1028,7 @@ under sponsorship from the FreeBSD Foundation.
 					onblur={() => {
 						touched.add('memory');
 						const bytes = parseSizeInputToBytes(draft.memory);
-						if (bytes) draft.memory = formatBytesBinary(bytes);
+						if (bytes) draft.memory = exactSize(bytes);
 					}}
 					aria-invalid={problem('memory') ? true : undefined}
 					aria-describedby={described('memory')}

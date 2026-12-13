@@ -9,39 +9,35 @@ under sponsorship from the FreeBSD Foundation.
 -->
 
 <script lang="ts">
-	import { rollbackVMSnapshot } from '$lib/api/vm/snapshots';
 	import * as AlertDialog from '$lib/components/ui/alert-dialog/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import type { VMSnapshot } from '$lib/types/vm/snapshots';
-	import { DomainState, type VM } from '$lib/types/vm/vm';
 	import { isAPIResponse } from '$lib/utils/http';
 	import { format } from 'date-fns';
 	import { onDestroy, untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
-	import { snapshotProblem, warningText, type Loss } from './snapshots';
+	import type { Loss, Snapshot, SnapshotGuest } from './snapshots';
 
 	let {
-		hostname,
-		vm,
+		guest,
 		snapshot,
 		loss,
 		onClose,
 		onDone
 	}: {
-		hostname: string;
-		vm: VM;
-		snapshot: VMSnapshot;
+		guest: SnapshotGuest;
+		snapshot: Snapshot;
 		loss: Loss;
 		onClose: () => void;
 		onDone: () => void;
 	} = $props();
 
 	const SHOWN = 4;
-	const owner = untrack(() => vm);
+	const owner = untrack(() => guest);
+	const name = owner.name ?? '';
 	const target = untrack(() => snapshot);
 	const lost = untrack(() => loss);
-	const running = owner.state === DomainState.DomainRunning;
-	const fallback = `${owner.name} couldn’t be rolled back.`;
+	const running = owner.running;
+	const fallback = `${name} couldn’t be rolled back.`;
 	const hidden = Math.max(0, lost.snapshots.length - SHOWN);
 	const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
 	const anything = lost.snapshots.length + lost.backups + lost.others > 0;
@@ -57,20 +53,20 @@ under sponsorship from the FreeBSD Foundation.
 		working = true;
 		failure = '';
 		try {
-			const result = await rollbackVMSnapshot(owner.rid, target.id, { hostname });
+			const result = await owner.rollback(target.id);
 			if (closed) return;
 			if (isAPIResponse(result)) {
-				failure = snapshotProblem(result, fallback).message;
+				failure = owner.problem(result, fallback).message;
 				return;
 			}
-			const notes = warningText(result.warnings);
+			const notes = owner.warnings(result.warnings);
 			if (notes) {
-				toast.warning(`${owner.name} rolled back to ${target.name}`, {
+				toast.warning(`${name} rolled back to ${target.name}`, {
 					position: 'bottom-center',
 					description: notes
 				});
 			} else {
-				toast.success(`${owner.name} rolled back to ${target.name}`, {
+				toast.success(`${name} rolled back to ${target.name}`, {
 					position: 'bottom-center'
 				});
 			}
@@ -114,8 +110,8 @@ under sponsorship from the FreeBSD Foundation.
 		</div>
 		<div class="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
 			<AlertDialog.Description class="w-full text-left leading-relaxed text-pretty break-words">
-				<span class="text-foreground text-sm font-semibold break-words">{owner.name}</span>’s disks
-				and settings go back to how they were on {format(new Date(target.createdAt), 'PPp')}.
+				<span class="text-foreground text-sm font-semibold break-words">{name}</span>’s {owner.contents}
+				go back to how they were on {format(new Date(target.createdAt), 'PPp')}.
 				{#if running}
 					It’s running, so it’s stopped first and started again afterwards.
 				{/if}
@@ -131,10 +127,10 @@ under sponsorship from the FreeBSD Foundation.
 							<li>{plural(hidden, 'more snapshot')}</li>
 						{/if}
 						{#if lost.backups > 0}
-							<li>{plural(lost.backups, 'backup snapshot')} of its disks</li>
+							<li>{plural(lost.backups, 'backup snapshot')} of its {owner.storage}</li>
 						{/if}
 						{#if lost.others > 0}
-							<li>{plural(lost.others, 'other ZFS snapshot')} of its disks</li>
+							<li>{plural(lost.others, 'other ZFS snapshot')} of its {owner.storage}</li>
 						{/if}
 					</ul>
 				</div>

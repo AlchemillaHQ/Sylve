@@ -511,7 +511,7 @@
 			}
 		} else if (pathName.startsWith(`/${node}/jail`)) {
 			const ctId = pathName.split('/')[3];
-			if (pathName === `/${node}/jail/${ctId}`) {
+			if (/^\d+$/.test(ctId ?? '') && pathName === `/${node}/jail/${ctId}`) {
 				useSafeGoto(`/${node}/jail/${ctId}/summary`, { replaceState: true });
 			}
 		} else if (pathName.startsWith(`/${node}/container/`)) {
