@@ -1,17 +1,23 @@
 <script lang="ts">
+	import { invalidateAll } from '$app/navigation';
 	import BackupJobsPage from '$lib/components/custom/DataCenter/Backups/Jobs/Page.svelte';
-	import type { BackupGuestScope } from '$lib/types/cluster/backups';
-	import type { BackupJobsPageData } from '$lib/utils/backup-jobs-page-state';
+	import Backups from '$lib/components/zen/VMs/VM/Backups/Backups.svelte';
+	import { ui } from '$lib/stores/interface.svelte';
+	import type { PageData } from './$types';
 
-	let {
-		data
-	}: {
-		data: BackupJobsPageData & {
-			guestScope: BackupGuestScope;
-		};
-	} = $props();
+	let { data }: { data: PageData } = $props();
+
+	$effect(() => {
+		if (ui.zen !== data.zen) void invalidateAll();
+	});
 </script>
 
-{#key `${data.guestScope.kind}:${data.guestScope.id}:${data.guestScope.hostname}`}
-	<BackupJobsPage {data} guestScope={data.guestScope} />
-{/key}
+{#if ui.zen === data.zen}
+	{#if data.zen}
+		<Backups cached={data.cached} />
+	{:else}
+		{#key `${data.guestScope.kind}:${data.guestScope.id}:${data.guestScope.hostname}`}
+			<BackupJobsPage {data} guestScope={data.guestScope} />
+		{/key}
+	{/if}
+{/if}

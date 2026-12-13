@@ -39,12 +39,16 @@ under sponsorship from the FreeBSD Foundation.
 		grant,
 		data,
 		nodes,
+		fixed,
+		preset,
 		onClose,
 		onDone
 	}: {
 		grant?: ACLGrant;
 		data: AccessData;
 		nodes: Record<string, string>;
+		fixed?: string;
+		preset?: Pick<ACLGrant, 'subjectType' | 'subject'>;
 		onClose: () => void;
 		onDone: () => void;
 	} = $props();
@@ -107,11 +111,12 @@ under sponsorship from the FreeBSD Foundation.
 
 	const id = $props.id();
 	const original = untrack(() => grant);
+	const given = untrack(() => preset);
 	const editing = original !== undefined;
-	const start = parse(original?.path ?? '/');
+	const start = parse(original?.path ?? untrack(() => fixed) ?? '/');
 
-	let subjectType = $state<'user' | 'group'>(original?.subjectType ?? 'user');
-	let subject = $state(original?.subject ?? '');
+	let subjectType = $state<'user' | 'group'>(original?.subjectType ?? given?.subjectType ?? 'user');
+	let subject = $state(original?.subject ?? given?.subject ?? '');
 	let kind = $state(start.kind);
 	let target = $state(start.target);
 	let role = $state(original?.role ?? '');
@@ -304,7 +309,11 @@ under sponsorship from the FreeBSD Foundation.
 <EditDialog
 	title={editing ? 'Edit Grant' : 'New Grant'}
 	icon="icon-[mdi--account-key]"
-	description={editing ? 'Change who gets which role where.' : 'Give a user or group a role.'}
+	description={fixed
+		? `${editing ? 'Change the role' : 'Give a user or group a role'} on ${place(fixed, nodes, resources)}.`
+		: editing
+			? 'Change who gets which role where.'
+			: 'Give a user or group a role.'}
 	size="sm:max-w-xl"
 	action={editing ? 'Save Changes' : 'Add Grant'}
 	busy={editing ? 'Saving…' : 'Adding…'}
@@ -366,68 +375,72 @@ under sponsorship from the FreeBSD Foundation.
 		</div>
 	</FieldBlock>
 
-	<FieldBlock
-		id="{id}-kind"
-		label="Where"
-		help="The place the role applies to. Nodes, VMs and jails are picked by name; pools and switches by the name they have on their node."
-		note={current.pick && !target.trim() ? `${current.prefix}…` : path}
-		error={shown('target')}
-	>
-		<div class="grid gap-2 {current.pick ? 'sm:grid-cols-2' : ''}">
-			<Select.Root
-				type="single"
-				value={kind}
-				onValueChange={(value) => {
-					kind = value;
-					target = '';
-					touched = false;
-				}}
-				disabled={saving}
-			>
-				<Select.Trigger id="{id}-kind" class="bg-background h-9 w-full dark:hover:bg-input/30">
-					<span class="truncate">{current.label}</span>
-				</Select.Trigger>
-				<Select.Content class="z-60">
-					{#each KINDS as entry (entry.value)}
-						<Select.Item value={entry.value} label={entry.label} />
-					{/each}
-				</Select.Content>
-			</Select.Root>
-			{#if current.pick === 'text'}
-				<Input
-					id="{id}-target"
-					value={target}
-					placeholder={current.placeholder}
-					autocomplete="off"
-					spellcheck={false}
+	{#if !fixed}
+		<FieldBlock
+			id="{id}-kind"
+			label="Where"
+			help="The place the role applies to. Nodes, VMs and jails are picked by name; pools and switches by the name they have on their node."
+			note={current.pick && !target.trim() ? `${current.prefix}…` : path}
+			error={shown('target')}
+		>
+			<div class="grid gap-2 {current.pick ? 'sm:grid-cols-2' : ''}">
+				<Select.Root
+					type="single"
+					value={kind}
+					onValueChange={(value) => {
+						kind = value;
+						target = '';
+						touched = false;
+					}}
 					disabled={saving}
-					aria-label="{current.noun} name"
-					oninput={(event) => (target = event.currentTarget.value)}
-					onblur={() => (touched = true)}
-					aria-invalid={shown('target') ? true : undefined}
-					aria-describedby={shown('target') ? `${id}-kind-error` : undefined}
-				/>
-			{:else if current.pick}
-				<Picker
-					id="{id}-target"
-					value={target}
-					options={targets}
-					placeholder="Choose a {current.noun}"
-					search="Search {current.noun === 'VM' ? 'VMs' : `${current.noun}s`}…"
-					empty={data.resources === null ? 'Loading…' : `No ${current.noun}s match.`}
-					disabled={saving}
-					invalid={Boolean(shown('target'))}
-					describedBy={shown('target') ? `${id}-kind-error` : undefined}
-					onChange={(value) => (target = value)}
-				/>
-			{/if}
-		</div>
-	</FieldBlock>
+				>
+					<Select.Trigger id="{id}-kind" class="bg-background h-9 w-full dark:hover:bg-input/30">
+						<span class="truncate">{current.label}</span>
+					</Select.Trigger>
+					<Select.Content class="z-60">
+						{#each KINDS as entry (entry.value)}
+							<Select.Item value={entry.value} label={entry.label} />
+						{/each}
+					</Select.Content>
+				</Select.Root>
+				{#if current.pick === 'text'}
+					<Input
+						id="{id}-target"
+						value={target}
+						placeholder={current.placeholder}
+						autocomplete="off"
+						spellcheck={false}
+						disabled={saving}
+						aria-label="{current.noun} name"
+						oninput={(event) => (target = event.currentTarget.value)}
+						onblur={() => (touched = true)}
+						aria-invalid={shown('target') ? true : undefined}
+						aria-describedby={shown('target') ? `${id}-kind-error` : undefined}
+					/>
+				{:else if current.pick}
+					<Picker
+						id="{id}-target"
+						value={target}
+						options={targets}
+						placeholder="Choose a {current.noun}"
+						search="Search {current.noun === 'VM' ? 'VMs' : `${current.noun}s`}…"
+						empty={data.resources === null ? 'Loading…' : `No ${current.noun}s match.`}
+						disabled={saving}
+						invalid={Boolean(shown('target'))}
+						describedBy={shown('target') ? `${id}-kind-error` : undefined}
+						onChange={(value) => (target = value)}
+					/>
+				{/if}
+			</div>
+		</FieldBlock>
+	{/if}
 
 	<FieldBlock
 		id="{id}-role"
 		label="Role"
-		help="What the role allows. Roles are set up on the Roles page."
+		help={fixed
+			? 'What the role allows here. It replaces any broader grant this user or group gets from above. Roles are set up on the Roles page.'
+			: 'What the role allows. Roles are set up on the Roles page.'}
 		error={shown('role')}
 	>
 		<Picker

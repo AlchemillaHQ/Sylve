@@ -320,6 +320,123 @@ export function memberOf(subject: string, users: User[], realms: AuthRealm[]): M
 	return { subject, name: subject.slice(0, subject.lastIndexOf('@')) || subject, source, user };
 }
 
+export const NO_ACCESS = 'NoAccess';
+
+export type Reach = {
+	key: string;
+	kind: 'user' | 'group';
+	subject: string;
+	name: string;
+	user: User | null;
+	superuser: boolean;
+	roles: string[];
+	blocked: boolean;
+	level: string;
+	groups: string[];
+	grants: ACLGrant[];
+};
+
+function levels(path: string): string[] {
+	const parts = path.split('/').filter(Boolean);
+	return ['/', ...parts.map((_, index) => `/${parts.slice(0, index + 1).join('/')}`)];
+}
+
+function reaches(grant: ACLGrant, level: string, path: string): boolean {
+	return grant.path === level && (level === path || grant.propagate);
+}
+
+export function reachOn(
+	path: string,
+	users: User[],
+	grants: ACLGrant[],
+	groups: ACLGroup[],
+	realms: AuthRealm[]
+): Reach[] {
+	const subjects = new Set([
+		'root@pam',
+		...users.map(subjectOf),
+		...grants.filter((grant) => grant.subjectType === 'user').map((grant) => grant.subject),
+		...groups.flatMap((group) => group.members)
+	]);
+	const rows: Reach[] = [];
+	for (const subject of subjects) {
+		const member = memberOf(subject, users, realms);
+		const base = {
+			key: `user:${subject}`,
+			kind: 'user' as const,
+			subject,
+			name: member.name,
+			user: member.user
+		};
+		if (subject === 'root@pam' || subject === 'admin@sylve') {
+			rows.push({
+				...base,
+				superuser: true,
+				roles: [],
+				blocked: false,
+				level: '/',
+				groups: [],
+				grants: []
+			});
+			continue;
+		}
+		const joined = groups
+			.filter((group) => group.members.includes(subject))
+			.map((group) => group.name);
+		let decided: { level: string; grants: ACLGrant[]; groups: string[] } | null = null;
+		for (const level of levels(path)) {
+			const own = grants.filter(
+				(grant) =>
+					grant.subjectType === 'user' && grant.subject === subject && reaches(grant, level, path)
+			);
+			const shared = grants.filter(
+				(grant) =>
+					grant.subjectType === 'group' &&
+					joined.includes(grant.subject) &&
+					reaches(grant, level, path)
+			);
+			if (own.length) decided = { level, grants: own, groups: [] };
+			else if (shared.length) {
+				decided = {
+					level,
+					grants: shared,
+					groups: [...new Set(shared.map((grant) => grant.subject))]
+				};
+			}
+		}
+		if (!decided) continue;
+		const roles = [...new Set(decided.grants.map((grant) => grant.role))];
+		const blocked = roles.includes(NO_ACCESS);
+		if (blocked && decided.level === '/') continue;
+		rows.push({ ...base, superuser: false, roles: blocked ? [] : roles, blocked, ...decided });
+	}
+	const empty = grants.filter(
+		(grant) =>
+			grant.subjectType === 'group' &&
+			grant.path === path &&
+			!groups.some((group) => group.name === grant.subject && group.members.length > 0)
+	);
+	for (const name of new Set(empty.map((grant) => grant.subject))) {
+		const own = empty.filter((grant) => grant.subject === name);
+		const roles = [...new Set(own.map((grant) => grant.role))];
+		const blocked = roles.includes(NO_ACCESS);
+		rows.push({
+			key: `group:${name}`,
+			kind: 'group',
+			subject: name,
+			name,
+			user: null,
+			superuser: false,
+			roles: blocked ? [] : roles,
+			blocked,
+			level: path,
+			groups: [name],
+			grants: own
+		});
+	}
+	return rows;
+}
+
 export function cutOff(
 	users: User[],
 	before: { grants: ACLGrant[]; groups: ACLGroup[] },
