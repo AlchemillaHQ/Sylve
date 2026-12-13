@@ -110,9 +110,9 @@ under sponsorship from the FreeBSD Foundation.
 		{ id: 'storage', label: 'Storage', built: true, need: null },
 		{ id: 'network', label: 'Network', built: true, need: null },
 		{ id: 'snapshots', label: 'Snapshots', built: true, need: null },
-		{ id: 'backups', label: 'Backups', built: false, need: ['Sys.Audit', '/'] },
+		{ id: 'backups', label: 'Backups', built: true, need: ['Sys.Audit', '/'] },
 		{ id: 'options', label: 'Options', built: true, need: null },
-		{ id: 'permissions', label: 'Permissions', built: false, need: ['Sys.Audit', '/access'] }
+		{ id: 'permissions', label: 'Permissions', built: true, need: ['Sys.Audit', '/access'] }
 	] as const;
 
 	const TAB_TEXT =
@@ -335,6 +335,10 @@ under sponsorship from the FreeBSD Foundation.
 		</Button>
 	{/if}
 {/snippet}
+
+<svelte:head>
+	<title>{TABS[activeIndex]?.label ?? 'Summary'} · {vm?.name || rid}</title>
+</svelte:head>
 
 <div class="@container px-4 pt-3 pb-4 md:px-5 md:pb-5">
 	<header class="mb-4 flex flex-wrap items-start justify-between gap-3">
