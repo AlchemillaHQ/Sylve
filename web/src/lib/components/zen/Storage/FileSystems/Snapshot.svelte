@@ -24,6 +24,7 @@ under sponsorship from the FreeBSD Foundation.
 	import { defaultSnapshotName, snapshotNameProblem } from './actions';
 	import DatasetPicker from './DatasetPicker.svelte';
 	import { isVolume, type PickedDataset } from './filesystems';
+	import { typing } from '../../typing.svelte';
 
 	let {
 		hostname,
@@ -56,7 +57,9 @@ under sponsorship from the FreeBSD Foundation.
 	let saveError = $state('');
 	let datasetProblem = $derived(chosen ? '' : 'Choose a file system or volume');
 	let problem = $derived(snapshotNameProblem(name, chosen?.name ?? ''));
-	let nameError = $derived(attempted || (touched && name.trim()) ? problem : '');
+	let nameError = $derived(
+		!typing(`${id}-name`) && (attempted || (touched && name.trim())) ? problem : ''
+	);
 
 	onDestroy(() => lifetime.abort());
 

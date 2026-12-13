@@ -36,6 +36,7 @@ under sponsorship from the FreeBSD Foundation.
 		type RecordDraft,
 		type RecordField
 	} from '../mdns';
+	import { typing } from '../../../typing.svelte';
 
 	let {
 		hostname,
@@ -93,6 +94,7 @@ under sponsorship from the FreeBSD Foundation.
 		const rejected = serverErrors[field];
 		if (rejected && rejected.value === fieldValue(field)) return rejected.message;
 		const issue = issues[field] ?? '';
+		if (typing(`${id}-${field}`)) return '';
 		if (attempted) return issue;
 		return touched[field] && issue !== 'Required' ? issue : '';
 	}

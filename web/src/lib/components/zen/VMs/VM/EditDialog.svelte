@@ -21,7 +21,9 @@ under sponsorship from the FreeBSD Foundation.
 		saving,
 		changed,
 		error = '',
+		detail = '',
 		locked = false,
+		destructive = false,
 		size = 'sm:max-w-lg',
 		action = 'Save Changes',
 		busy = 'Saving…',
@@ -35,7 +37,9 @@ under sponsorship from the FreeBSD Foundation.
 		saving: boolean;
 		changed: boolean;
 		error?: string;
+		detail?: string;
 		locked?: boolean;
+		destructive?: boolean;
 		size?: string;
 		action?: string;
 		busy?: string;
@@ -98,12 +102,23 @@ under sponsorship from the FreeBSD Foundation.
 				<div class="space-y-4 p-4">{@render children()}</div>
 			</ScrollArea>
 			{#if error}
-				<p class="text-destructive shrink-0 border-t px-4 py-3 text-sm break-words" role="alert">
-					{error}
-				</p>
+				<div class="shrink-0 space-y-2 border-t px-4 py-3" role="alert">
+					<p class="text-destructive text-sm break-words">{error}</p>
+					{#if detail}
+						<details class="text-muted-foreground text-xs">
+							<summary class="cursor-pointer select-none">Technical Details</summary>
+							<p class="mt-1 font-mono break-all">{detail}</p>
+						</details>
+					{/if}
+				</div>
 			{/if}
 			<div class="flex shrink-0 items-center justify-end gap-3 border-t p-4">
-				<Button type="submit" class="h-9 gap-2" disabled={saving || !changed}>
+				<Button
+					type="submit"
+					variant={destructive ? 'destructive' : 'default'}
+					class="h-9 gap-2"
+					disabled={saving || !changed}
+				>
 					{#if saving}
 						<span class="icon-[lucide--loader-circle] size-4 animate-spin" aria-hidden="true"
 						></span>

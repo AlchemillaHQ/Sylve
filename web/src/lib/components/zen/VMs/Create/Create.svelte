@@ -70,6 +70,7 @@ under sponsorship from the FreeBSD Foundation.
 	} from './create';
 	import FieldBlock from './Field.svelte';
 	import Toggle from './Toggle.svelte';
+	import { typing } from '../../typing.svelte';
 
 	let {
 		hostname,
@@ -172,6 +173,7 @@ under sponsorship from the FreeBSD Foundation.
 		const server = serverErrors[field];
 		if (server && server.value === fieldValue(field)) return server.message;
 		const issue = issues[field] ?? '';
+		if (typing(`${id}-${field}`)) return '';
 		if (attempted) return issue;
 		return touched.has(field) && issue !== 'Required' ? issue : '';
 	}
@@ -433,6 +435,7 @@ under sponsorship from the FreeBSD Foundation.
 				<div class="grid gap-1">
 					<span class="text-muted-foreground text-xs">{label}</span>
 					<Input
+						id="{id}-cpu-{key}"
 						value={draft[key]}
 						inputmode="numeric"
 						aria-label={label}

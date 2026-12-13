@@ -44,6 +44,7 @@ under sponsorship from the FreeBSD Foundation.
 		type SettingsField
 	} from '../dhcp';
 	import { isList, nodeResource } from '../resources.svelte';
+	import { typing } from '../../../typing.svelte';
 
 	let { data }: { data: DHCPData } = $props();
 
@@ -137,6 +138,7 @@ under sponsorship from the FreeBSD Foundation.
 		const server = serverErrors[field];
 		if (server && server.value === fieldValue(field)) return server.message;
 		const value = problems[field] ?? '';
+		if (typing(`${id}-${field}`)) return '';
 		if (attempted || field !== 'domain') return value;
 		return touched.domain ? value : '';
 	}

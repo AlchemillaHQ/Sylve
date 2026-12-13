@@ -19,6 +19,7 @@ under sponsorship from the FreeBSD Foundation.
 	import { untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { childPath, entryName, explorerErrorMessage, isFolder, nameProblem } from './explorer';
+	import { typing } from '../../typing.svelte';
 
 	let {
 		hostname,
@@ -52,7 +53,9 @@ under sponsorship from the FreeBSD Foundation.
 	let saveError = $state('');
 	let input = $state<HTMLInputElement | null>(null);
 	let problem = $derived(nameProblem(name, taken, current || undefined));
-	let error = $derived(attempted || (touched && name.trim()) ? problem : '');
+	let error = $derived(
+		!typing(`${id}-name`) && (attempted || (touched && name.trim())) ? problem : ''
+	);
 	let unchanged = $derived(kind === 'rename' && name.trim() === current);
 
 	function focusName(event: Event) {

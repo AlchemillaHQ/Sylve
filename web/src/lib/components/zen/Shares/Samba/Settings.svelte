@@ -52,6 +52,7 @@ under sponsorship from the FreeBSD Foundation.
 		workgroupProblem
 	} from './samba';
 	import StatusStrip from './StatusStrip.svelte';
+	import { typing } from '../../typing.svelte';
 
 	let {
 		data
@@ -211,6 +212,7 @@ under sponsorship from the FreeBSD Foundation.
 
 	function problem(key: keyof Draft): string {
 		const value = problems[key] ?? '';
+		if (typing(`${id}-${key}`)) return '';
 		if (attempted || key === 'interfaces') return value;
 		const current = draft?.[key];
 		return touched[key] && typeof current === 'string' && current.trim() ? value : '';

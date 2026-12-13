@@ -17,6 +17,7 @@ under sponsorship from the FreeBSD Foundation.
 	import FieldBlock from '../../Create/Field.svelte';
 	import EditDialog from '../EditDialog.svelte';
 	import { extraIssue, extraLines, optionProblem } from './options';
+	import { typing } from '../../../typing.svelte';
 
 	let {
 		hostname,
@@ -48,7 +49,7 @@ under sponsorship from the FreeBSD Foundation.
 
 	function problem(): string {
 		if (rejected?.value === text) return rejected.message;
-		return attempted || touched ? issue : '';
+		return !typing(`${id}-extra`) && (attempted || touched) ? issue : '';
 	}
 
 	async function submit() {

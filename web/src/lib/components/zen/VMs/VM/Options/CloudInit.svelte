@@ -23,6 +23,7 @@ under sponsorship from the FreeBSD Foundation.
 	import Toggle from '../../Create/Toggle.svelte';
 	import EditDialog from '../EditDialog.svelte';
 	import { hasCloudInit, optionProblem, type Field } from './options';
+	import { typing } from '../../../typing.svelte';
 
 	let {
 		hostname,
@@ -88,6 +89,7 @@ under sponsorship from the FreeBSD Foundation.
 	function problem(field: Key): string {
 		if (rejected?.field === field && rejected.value === draft[field]) return rejected.message;
 		const issue = issues[field] ?? '';
+		if (typing(`${id}-${field}`)) return '';
 		if (attempted) return issue;
 		return touched.has(field) && issue !== 'Required' ? issue : '';
 	}

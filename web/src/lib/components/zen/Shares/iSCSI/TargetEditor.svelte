@@ -52,6 +52,7 @@ under sponsorship from the FreeBSD Foundation.
 	import PortalAddressPicker from './PortalAddressPicker.svelte';
 	import SecretInput from './SecretInput.svelte';
 	import VolumePicker from './VolumePicker.svelte';
+	import { typing } from '../../typing.svelte';
 
 	let {
 		hostname,
@@ -296,6 +297,7 @@ under sponsorship from the FreeBSD Foundation.
 		const server = serverErrors[key];
 		if (server && server.value === fieldValue(key)) return server.message;
 		const value = problems[key] ?? '';
+		if (typing(`${id}-${key}`)) return '';
 		if (!value || attempted) return value;
 		if (key === 'portals' || key === 'luns') return touched[key] ? value : '';
 		return touched[key] && fieldValue(key).trim() ? value : '';
@@ -608,7 +610,10 @@ under sponsorship from the FreeBSD Foundation.
 		{:else}
 			<ul class="space-y-2" aria-label="Portals">
 				{#each draft.portals as portal, index (portal.key)}
-					{@const invalid = (attempted || touched.portals) && Boolean(portalProblem(portal))}
+					{@const invalid =
+						!typing(`${id}-portals-${portal.key}`) &&
+						(attempted || touched.portals) &&
+						Boolean(portalProblem(portal))}
 					<li class="grid grid-cols-[minmax(0,1fr)_6rem_auto] items-center gap-2">
 						<PortalAddressPicker
 							id="{id}-portal-{portal.key}"
@@ -624,6 +629,7 @@ under sponsorship from the FreeBSD Foundation.
 							}}
 						/>
 						<Input
+							id="{id}-portals-{portal.key}-port"
 							value={portal.port}
 							inputmode="numeric"
 							placeholder="3260"
@@ -691,12 +697,17 @@ under sponsorship from the FreeBSD Foundation.
 						class="grid grid-cols-[5rem_minmax(0,1fr)_auto] items-center gap-2 rounded-md border px-2 py-1.5"
 					>
 						<Input
+							id="{id}-luns-{lun.key}"
 							value={lun.lunNumber}
 							inputmode="numeric"
 							disabled={locked}
 							class="h-8 font-mono"
 							aria-label="LUN number for {lun.zvol}"
-							aria-invalid={(attempted || touched.luns) && lunNumberProblem(lun) ? true : undefined}
+							aria-invalid={!typing(`${id}-luns-${lun.key}`) &&
+							(attempted || touched.luns) &&
+							lunNumberProblem(lun)
+								? true
+								: undefined}
 							aria-describedby={problem('luns') ? `${id}-luns-error` : undefined}
 							oninput={(event) => (lun.lunNumber = event.currentTarget.value)}
 							onblur={() => (touched.luns = true)}

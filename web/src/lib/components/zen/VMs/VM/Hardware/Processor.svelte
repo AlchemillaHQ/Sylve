@@ -19,6 +19,7 @@ under sponsorship from the FreeBSD Foundation.
 	import FieldBlock from '../../Create/Field.svelte';
 	import EditDialog from '../EditDialog.svelte';
 	import { cpuProblem, pinKey, pinsOf, saved } from './hardware';
+	import { typing } from '../../../typing.svelte';
 
 	let {
 		hostname,
@@ -91,7 +92,7 @@ under sponsorship from the FreeBSD Foundation.
 	function problem(field: 'cpu' | 'pinning'): string {
 		if (rejected?.field === field && rejected.key === key) return rejected.message;
 		if (field === 'pinning') return pinningIssue;
-		return attempted || touched ? cpuIssue : '';
+		return !typing(`${id}-cpu`) && (attempted || touched) ? cpuIssue : '';
 	}
 
 	async function submit() {
@@ -155,6 +156,7 @@ under sponsorship from the FreeBSD Foundation.
 				<div class="grid gap-1">
 					<span class="text-muted-foreground text-xs">{label}</span>
 					<Input
+						id="{id}-cpu-{field}"
 						value={draft[field]}
 						inputmode="numeric"
 						aria-label={label}

@@ -50,6 +50,7 @@ under sponsorship from the FreeBSD Foundation.
 		type AccessMode,
 		type PrincipalOption
 	} from './samba';
+	import { typing } from '../../typing.svelte';
 
 	let {
 		hostname,
@@ -316,6 +317,7 @@ under sponsorship from the FreeBSD Foundation.
 
 	function problem(key: string): string {
 		const value = problems[key] ?? '';
+		if (typing(`${id}-${key}`)) return '';
 		if (attempted) return value;
 		if (key === 'dataset') return draft.dataset ? value : '';
 		const current = draft[key as keyof Draft];
