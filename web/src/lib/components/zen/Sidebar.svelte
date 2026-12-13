@@ -93,7 +93,7 @@ under sponsorship from the FreeBSD Foundation.
 				<Navigation
 					{items}
 					pathname={page.url.pathname}
-					label={datacenter ? 'Datacenter navigation' : 'Node navigation'}
+					label={datacenter ? 'Data Center navigation' : 'Node navigation'}
 				/>
 			</Sidebar.Group>
 		</ScrollArea>

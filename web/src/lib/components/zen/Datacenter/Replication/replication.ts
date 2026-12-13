@@ -1,0 +1,450 @@
+/**
+ * SPDX-License-Identifier: BSD-2-Clause
+ *
+ * Copyright (c) 2026 The FreeBSD Foundation.
+ *
+ * This software was developed by Hayzam Sherif <hayzam@alchemilla.io>
+ * of Alchemilla Ventures Pvt. Ltd. <hello@alchemilla.io>,
+ * under sponsorship from the FreeBSD Foundation.
+ */
+
+import type { ReplicationPolicyInput } from '$lib/api/cluster/replication';
+import type { ClusterNode, NodeResource } from '$lib/types/cluster/cluster';
+import type { ReplicationPolicy } from '$lib/types/cluster/replication';
+import type { APIResponse } from '$lib/types/common';
+import { CUSTOM, PRESETS, scheduleLabel } from '../Backups/Jobs/jobs';
+import { errorText } from '../Backups/shared';
+import type { Tone } from '../Backups/shared';
+import { reasonText } from './text';
+
+export type Guest = {
+	type: 'vm' | 'jail';
+	id: number;
+	name: string;
+	nodeId: string;
+	node: string;
+	filesystem: boolean;
+};
+
+export type Replica = {
+	nodeId: string;
+	node: string;
+	weight?: number;
+	tone: Tone | 'active';
+	label: string;
+	verifiedAt?: string;
+	readyUntil?: string;
+	progress?: string;
+	detail?: string;
+	state: 'active' | 'ready' | 'failed' | 'stale' | 'pending';
+};
+
+export type Protection = { label: string; tone: Tone; busy: boolean; detail: string };
+
+export const SCHEDULES = [{ value: '* * * * *', label: 'Every Minute' }, ...PRESETS];
+
+export function scheduleOf(cron: string): string {
+	return SCHEDULES.find((entry) => entry.value === cron.trim())?.value ?? CUSTOM;
+}
+
+export function scheduleText(cron: string): string {
+	return SCHEDULES.find((entry) => entry.value === cron.trim())?.label ?? scheduleLabel(cron);
+}
+
+export const FAILOVER_MODES = [
+	{
+		value: 'manual',
+		label: 'Manual Only',
+		description: 'Nothing moves on its own. An admin decides when and where to move the guest.'
+	},
+	{
+		value: 'auto_safe',
+		label: 'Automatic Safe Handoff',
+		description:
+			'Moves the guest automatically, but only while the active node can still be reached. If it can’t, wait for it or force recovery by hand.'
+	},
+	{
+		value: 'auto_force',
+		label: 'Automatic Force Recovery',
+		description:
+			'Recovers automatically even when a clean handoff isn’t possible. Fastest, but the newest writes may be lost.'
+	}
+] as const;
+
+export const SOURCE_MODES = [
+	{
+		value: 'follow_active',
+		label: 'Follow the Active Node',
+		description: 'After a move, the new active node becomes the source of replication.'
+	},
+	{
+		value: 'pinned_primary',
+		label: 'Keep a Preferred Primary',
+		description: 'One fixed node stays the source until you change it.'
+	}
+] as const;
+
+const PHASES: Record<string, string> = {
+	requested: 'Move Requested',
+	demoting: 'Stopping on Old Node',
+	catchup: 'Catching Up',
+	promoting: 'Starting on New Node'
+};
+
+const REASONS: Record<string, string> = {
+	cluster_requires_min_three_voters: 'Replication needs at least 3 voting cluster nodes',
+	policy_requires_min_one_target: 'Add at least one target node',
+	policy_requires_min_two_targets: 'Add at least one target node',
+	policy_requires_remote_target: 'Add a target other than the node the guest runs on',
+	transition_would_remove_remote_target: 'That move would leave no other node to replicate to',
+	quorum_lost: 'The cluster has no quorum',
+	backup_job_runner_rebind_pending: 'Backup jobs are still moving to the new active node',
+	backup_job_runner_rebind_repair_required: 'A backup job needs repair after the move'
+};
+
+export function nodeName(nodes: ClusterNode[], id: string): string {
+	const value = id.trim();
+	if (!value) return '—';
+	return nodes.find((node) => node.nodeUUID === value)?.hostname ?? value.slice(0, 8);
+}
+
+export function ownerOf(policy: ReplicationPolicy): string {
+	return (policy.activeNodeId || policy.sourceNodeId || '').trim();
+}
+
+export function moving(policy: ReplicationPolicy): boolean {
+	return !['none', 'completed', 'failed', ''].includes(policy.transitionState);
+}
+
+export function guests(resources: NodeResource[]): Guest[] {
+	return resources
+		.flatMap((node) => [
+			...(node.vms ?? []).map((vm) => ({
+				type: 'vm' as const,
+				id: vm.rid,
+				name: vm.name,
+				nodeId: node.nodeUUID,
+				node: node.hostname,
+				filesystem: Boolean(vm.hasEnabledFilesystemStorage)
+			})),
+			...(node.jails ?? []).map((jail) => ({
+				type: 'jail' as const,
+				id: jail.ctId,
+				name: jail.name,
+				nodeId: node.nodeUUID,
+				node: node.hostname,
+				filesystem: false
+			}))
+		])
+		.sort((a, b) => a.type.localeCompare(b.type) || a.id - b.id);
+}
+
+export function guestOf(policy: ReplicationPolicy, resources: NodeResource[]): Guest | undefined {
+	return guests(resources).find(
+		(guest) => guest.type === policy.guestType && guest.id === policy.guestId
+	);
+}
+
+export function guestKind(type: string): string {
+	return type === 'jail' ? 'Jail' : 'VM';
+}
+
+export function guestIcon(type: string): string {
+	return type === 'jail' ? 'icon-[hugeicons--prison]' : 'icon-[material-symbols--monitor-outline]';
+}
+
+function pendingLabel(reason: string): string {
+	const value = reason.trim().toLowerCase();
+	if (!value) return '';
+	if (value.endsWith('_in_progress')) return 'Syncing';
+	if (value.startsWith('awaiting_') && value.endsWith('_validation')) return 'Checking';
+	if (value.endsWith('_requires_validation')) return 'Needs Sync';
+	return '';
+}
+
+export function replicas(
+	policy: ReplicationPolicy,
+	nodes: ClusterNode[],
+	now = Date.now()
+): Replica[] {
+	const owner = ownerOf(policy);
+	const targets = [...policy.targets].sort((a, b) => b.weight - a.weight);
+	const list: Replica[] = [];
+	if (owner) {
+		list.push({
+			nodeId: owner,
+			node: nodeName(nodes, owner),
+			tone: 'active',
+			label: 'Active',
+			state: 'active'
+		});
+	}
+	for (const target of targets) {
+		const id = target.nodeId.trim();
+		if (!id || id === owner) continue;
+		const base = { nodeId: id, node: nodeName(nodes, id), weight: target.weight };
+		const verified = target.lastVerifiedAt?.trim() ?? '';
+		const until = target.readyUntil?.trim() ?? '';
+		const verifiedMs = Date.parse(verified);
+		const untilMs = Date.parse(until);
+		const progress =
+			target.requiredDatasetCount > 0
+				? `${target.completedDatasetCount} of ${target.requiredDatasetCount} ${target.requiredDatasetCount === 1 ? 'dataset' : 'datasets'}`
+				: undefined;
+		const details = { verifiedAt: verified || undefined, readyUntil: until || undefined, progress };
+		const error = target.lastError.trim();
+		const known = Boolean(
+			target.ready ||
+			target.generationId.trim() ||
+			verified ||
+			until ||
+			error ||
+			target.requiredDatasetCount > 0
+		);
+		const ready =
+			target.ready &&
+			target.generationId.trim() !== '' &&
+			target.ownerEpoch === policy.ownerEpoch &&
+			target.requiredDatasetCount > 0 &&
+			target.completedDatasetCount === target.requiredDatasetCount &&
+			Number.isFinite(verifiedMs) &&
+			Number.isFinite(untilMs) &&
+			untilMs > now;
+		const pending = pendingLabel(error);
+		if (pending) {
+			list.push({
+				...base,
+				...details,
+				tone: 'warning',
+				label: pending,
+				state: 'pending'
+			});
+		} else if (error) {
+			list.push({
+				...base,
+				...details,
+				tone: 'danger',
+				label: 'Error',
+				state: 'failed',
+				detail: reasonText(error)
+			});
+		} else if (ready) {
+			list.push({ ...base, ...details, tone: 'good', label: 'Ready', state: 'ready' });
+		} else if (known && (Number.isFinite(verifiedMs) || (target.ready && untilMs <= now))) {
+			list.push({ ...base, ...details, tone: 'warning', label: 'Out of Date', state: 'stale' });
+		} else {
+			list.push({ ...base, ...details, tone: 'muted', label: 'Waiting', state: 'pending' });
+		}
+	}
+	return list;
+}
+
+export function haReason(reasons: string[]): string {
+	const values = reasons.map((reason) => reason.trim().toLowerCase());
+	const known = values.find((reason) => REASONS[reason]);
+	return known ? REASONS[known] : 'Blocked by cluster requirements';
+}
+
+export function protection(policy: ReplicationPolicy, list: Replica[]): Protection {
+	if (moving(policy)) {
+		return {
+			label: PHASES[policy.transitionState] ?? 'Moving',
+			tone: 'warning',
+			busy: true,
+			detail: 'Moving the active guest'
+		};
+	}
+	if (!policy.enabled)
+		return { label: 'Off', tone: 'muted', busy: false, detail: 'The policy is disabled' };
+	if (!policy.haEligible) {
+		return { label: 'Blocked', tone: 'danger', busy: false, detail: haReason(policy.haReasons) };
+	}
+	const state = policy.protectionState.trim().toLowerCase();
+	if (state === 'deleting') {
+		return { label: 'Deleting', tone: 'warning', busy: true, detail: 'Cleaning up replicas' };
+	}
+	if (state === 'suspended') {
+		return { label: 'Suspended', tone: 'muted', busy: false, detail: 'Paused by the cluster' };
+	}
+	if (state === 'unprotected') {
+		return { label: 'Unprotected', tone: 'muted', busy: false, detail: 'No usable replica yet' };
+	}
+	const states = list.filter((entry) => entry.state !== 'active').map((entry) => entry.state);
+	const syncing = list.some((entry) => entry.state === 'pending' && entry.label === 'Syncing');
+	const status = policy.lastStatus.trim().toLowerCase();
+	const reason = policy.haReasons.length ? haReason(policy.haReasons) : '';
+	if (policy.haDegraded || states.some((entry) => entry === 'failed' || entry === 'stale')) {
+		const failed = list.filter((entry) => entry.state === 'failed' || entry.state === 'stale');
+		return {
+			label: 'Degraded',
+			tone: 'warning',
+			busy: false,
+			detail:
+				reason ||
+				(failed.length === 1
+					? failed[0].detail
+						? `${failed[0].node}: ${failed[0].detail}`
+						: `${failed[0].node} needs attention`
+					: failed.length
+						? `${failed.map((entry) => entry.node).join(', ')} need attention`
+						: 'Some replicas need attention')
+		};
+	}
+	if (syncing || status === 'running') {
+		return { label: 'Syncing', tone: 'warning', busy: true, detail: 'Copying the latest changes' };
+	}
+	if (status === 'blocked')
+		return { label: 'Blocked', tone: 'danger', busy: false, detail: reason || 'Blocked' };
+	if (status === 'failed') {
+		return {
+			label: 'Failed',
+			tone: 'danger',
+			busy: false,
+			detail: reasonText(policy.lastError) || 'The last sync failed'
+		};
+	}
+	if (state === 'degraded' || status === 'degraded') {
+		return {
+			label: 'Degraded',
+			tone: 'warning',
+			busy: false,
+			detail: reason || 'Some replicas need attention'
+		};
+	}
+	if (
+		state === 'initializing' ||
+		states.length === 0 ||
+		states.some((entry) => entry === 'pending')
+	) {
+		return {
+			label: 'Starting',
+			tone: 'muted',
+			busy: false,
+			detail: 'Waiting for the first full copy'
+		};
+	}
+	const ready = list.filter((entry) => entry.state === 'ready').length;
+	return {
+		label: 'Protected',
+		tone: 'good',
+		busy: false,
+		detail: ready === 1 ? '1 replica ready' : `${ready} replicas ready`
+	};
+}
+
+export function busyPolicy(policy: ReplicationPolicy): boolean {
+	return (
+		moving(policy) ||
+		policy.lastStatus === 'running' ||
+		policy.protectionState === 'deleting' ||
+		policy.targets.some((target) => target.lastError.trim().toLowerCase().endsWith('_in_progress'))
+	);
+}
+
+export function inputOf(
+	policy: ReplicationPolicy,
+	change: Partial<ReplicationPolicyInput> = {}
+): ReplicationPolicyInput {
+	return {
+		name: policy.name,
+		description: policy.description,
+		guestType: policy.guestType,
+		guestId: policy.guestId,
+		enabled: policy.enabled,
+		cronExpr: policy.cronExpr,
+		targets: policy.targets.map((target) => ({ nodeId: target.nodeId, weight: target.weight })),
+		failbackMode: policy.failbackMode,
+		failoverMode: policy.failoverMode,
+		sourceMode: policy.sourceMode,
+		sourceNodeId: policy.sourceNodeId,
+		crashRecovery: policy.crashRecovery,
+		crashRestartMax: policy.crashRestartMax,
+		poolHealthCheck: policy.poolHealthCheck,
+		poolCapacityPct: policy.poolCapacityPct,
+		...change
+	};
+}
+
+const MESSAGES: [string, string][] = [
+	['cluster_requires_min_three_voters', 'Replication needs at least 3 voting cluster nodes.'],
+	['policy_requires_min_one_target', 'Add at least one target node.'],
+	['policy_requires_min_two_targets', 'Add at least one target node.'],
+	['policy_requires_remote_target', 'Add a target other than the node the guest runs on.'],
+	[
+		'transition_would_remove_remote_target',
+		'That move would leave no other node to replicate to. Change the targets first.'
+	],
+	['quorum_lost', 'The cluster has no quorum. Bring enough nodes back online and try again.'],
+	[
+		'force_failover_requires_quorum',
+		'Force recovery needs cluster quorum. Bring enough nodes back online and try again.'
+	],
+	[
+		'transition_already_running',
+		'A move is already running for this policy. Wait for it to finish.'
+	],
+	[
+		'replication_policy_transition_in_progress',
+		'The guest is moving between nodes. Wait for that to finish.'
+	],
+	['transition_in_progress', 'The guest is moving between nodes. Wait for that to finish.'],
+	['already_running', 'A sync is already running for this policy.'],
+	[
+		'safe_failover_requires_online_owner',
+		'A safe move needs the active node online. Use Force Recovery only if it’s down.'
+	],
+	[
+		'confirm_data_loss_required',
+		'Force recovery needs you to accept that recent writes may be lost.'
+	],
+	['replication_target_not_configured_for_policy', 'That node isn’t one of this policy’s targets.'],
+	['replication_target_node_offline', 'That node is offline. Choose an online target.'],
+	['no_healthy_target_nodes', 'No healthy target node is available right now.'],
+	[
+		'no_complete_verified_generation',
+		'No target has a complete, verified copy yet. Wait for a sync to finish.'
+	],
+	['replication_target_same_as_owner', 'Choose a node other than the active one.'],
+	[
+		'replication_policy_delete_cleanup_incomplete',
+		'Cleanup didn’t finish, so the policy stays disabled. Try again when every node is online.'
+	],
+	['replication_policy_deleting', 'This policy is being deleted.'],
+	['replication_policy_not_found', 'This policy no longer exists.'],
+	['replication_policy_guest_identity_immutable', 'The guest of a policy can’t change.'],
+	['guest_already_protected_by_policy', 'Another policy already protects this guest.'],
+	['guest_not_found', 'That guest wasn’t found on any node.'],
+	[
+		'guest_owner_ambiguous',
+		'That guest exists on more than one node, so Sylve can’t tell which one to protect.'
+	],
+	[
+		'replication_vm_filesystem_storage_not_supported',
+		'VMs with filesystem storage can’t be replicated.'
+	],
+	[
+		'replication_vm_storage_eligibility',
+		'Sylve couldn’t check the VM’s storage. Make sure its node is online.'
+	],
+	['invalid_cron_expr', 'That schedule isn’t a valid cron expression.'],
+	['duplicate_target_node', 'Each node can be a target only once.'],
+	['target_node_not_found', 'One of the target nodes isn’t in the cluster.'],
+	['targets_required', 'Add at least one target node.'],
+	['source_node_required_for_pinned_mode', 'Choose the preferred primary node.'],
+	['source_node_not_found', 'The preferred primary node isn’t in the cluster.'],
+	['description_too_long', 'The description can be up to 1024 characters.'],
+	['name_required', 'Give the policy a name.'],
+	['runner_rebind', 'Backup jobs are still moving to the new active node. Try again shortly.'],
+	['not_leader', 'The cluster leader just changed. Try again in a few seconds.'],
+	['_disabled', 'Enable the policy first.'],
+	['timeout', 'The cluster didn’t answer in time. Check its health and try again.'],
+	['deadline exceeded', 'The cluster didn’t answer in time. Check its health and try again.']
+];
+
+export function replicationError(
+	response: Pick<APIResponse, 'message' | 'error'>,
+	fallback: string
+): string {
+	const text = errorText(response).toLowerCase();
+	return MESSAGES.find(([code]) => text.includes(code))?.[1] ?? fallback;
+}

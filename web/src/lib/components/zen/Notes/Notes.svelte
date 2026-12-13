@@ -10,7 +10,15 @@ under sponsorship from the FreeBSD Foundation.
 
 <script lang="ts">
 	import { storage } from '$lib';
+	import {
+		createNote as createClusterNote,
+		deleteNote as deleteClusterNote,
+		deleteNotes as deleteClusterNotes,
+		editNote as editClusterNote,
+		getNotes as getClusterNotes
+	} from '$lib/api/cluster/notes';
 	import { createNote, deleteNote, deleteNotes, getNotes, updateNote } from '$lib/api/info/notes';
+	import * as Breadcrumb from '$lib/components/ui/breadcrumb/index.js';
 	import * as AlertDialog from '$lib/components/ui/alert-dialog/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
@@ -45,20 +53,33 @@ under sponsorship from the FreeBSD Foundation.
 		hostname: string;
 		notes: Note[] | APIResponse;
 		fresh?: boolean;
+		datacenter?: boolean;
 	}
 
 	let { data }: { data: Data } = $props();
 	// svelte-ignore state_referenced_locally
 	const initial = data;
 	const id = $props.id();
+	const datacenter = initial.datacenter === true;
+	const cacheKey = datacenter ? 'cluster-notes' : 'notes';
+	const cacheHost = datacenter ? undefined : initial.hostname;
+	const FAILURES: Record<string, string> = {
+		cluster_leadership_changed: 'The cluster leader changed. Try again.',
+		cluster_consensus_unavailable: 'The cluster isn’t ready yet. Try again in a moment.',
+		node_leave_fenced: 'This node is leaving the cluster, so notes can’t change here.',
+		node_readdress_fenced: 'This node is changing its address, so notes can’t change here.',
+		note_not_found: 'This note no longer exists.'
+	};
 	let destroyed = false;
 	onDestroy(() => (destroyed = true));
 
 	const notes = resource(
 		() => initial.hostname,
 		async (hostname, _previous, { signal }) => {
-			const result = await getNotes({ hostname, signal, preserveErrors: true });
-			if (Array.isArray(result)) void updateCache('notes', result, hostname);
+			const result = datacenter
+				? await getClusterNotes()
+				: await getNotes({ hostname, signal, preserveErrors: true });
+			if (Array.isArray(result)) void updateCache(cacheKey, result, cacheHost);
 			return result;
 		},
 		{ initialValue: initial.notes, lazy: initial.fresh ?? false }
@@ -74,7 +95,7 @@ under sponsorship from the FreeBSD Foundation.
 
 	let rows = $derived(Array.isArray(notes.current) ? notes.current : []);
 	let loadFailed = $derived(isAPIResponse(notes.current));
-	let canModify = $derived(allowed('Sys.Modify', nodePath(initial.hostname)));
+	let canModify = $derived(allowed('Sys.Modify', datacenter ? '/' : nodePath(initial.hostname)));
 	let selection = $state<RowSelectionState>({});
 	let selectedNotes = $derived(rows.filter((note) => selection[String(note.id)]));
 
@@ -100,6 +121,14 @@ under sponsorship from the FreeBSD Foundation.
 		dialogOpen = true;
 	}
 
+	function failure(result: unknown, fallback: string): string {
+		if (!isAPIResponse(result)) return fallback;
+		const code = typeof result.message === 'string' ? result.message : '';
+		if (FAILURES[code]) return FAILURES[code];
+		handleAPIError(result);
+		return fallback;
+	}
+
 	function confirmDelete(target: Note[]) {
 		if (busy || !canModify || target.length === 0) return;
 		deleteTarget = [...target];
@@ -118,18 +147,22 @@ under sponsorship from the FreeBSD Foundation.
 
 		try {
 			const options = { hostname: initial.hostname, preserveErrors: true };
-			const result = editing
-				? await updateNote(noteId!, draft.title.trim(), draft.content, options)
-				: await createNote(draft.title.trim(), draft.content, options);
-			const succeeded = editing
-				? isAPIResponse(result) && result.status === 'success'
-				: !isAPIResponse(result) && result.id > 0;
+			const title = draft.title.trim();
+			const result = datacenter
+				? editing
+					? await editClusterNote(noteId!, title, draft.content)
+					: await createClusterNote(title, draft.content)
+				: editing
+					? await updateNote(noteId!, title, draft.content, options)
+					: await createNote(title, draft.content, options);
+			const succeeded = isAPIResponse(result)
+				? result.status === 'success'
+				: !editing && result.id > 0;
 			if (!succeeded) {
-				if (isAPIResponse(result)) handleAPIError(result);
-				saveError = 'Could not save the note. Please try again.';
+				saveError = failure(result, 'Could not save the note. Please try again.');
 				return;
 			}
-			await removeCache('notes', initial.hostname);
+			await removeCache(cacheKey, cacheHost);
 			if (destroyed) return;
 			dialogOpen = false;
 			toast.success(editing ? 'Note updated' : 'Note created', { position: 'bottom-center' });
@@ -150,14 +183,18 @@ under sponsorship from the FreeBSD Foundation.
 		const ids = deleteTarget.map((note) => note.id);
 		try {
 			const options = { hostname: initial.hostname, preserveErrors: true };
-			const result =
-				ids.length === 1 ? await deleteNote(ids[0], options) : await deleteNotes(ids, options);
+			const result = datacenter
+				? ids.length === 1
+					? await deleteClusterNote(ids[0])
+					: await deleteClusterNotes(ids)
+				: ids.length === 1
+					? await deleteNote(ids[0], options)
+					: await deleteNotes(ids, options);
 			if (!isAPIResponse(result) || result.status !== 'success') {
-				if (isAPIResponse(result)) handleAPIError(result);
-				deleteError = 'Could not delete the notes. Please try again.';
+				deleteError = failure(result, 'Could not delete the notes. Please try again.');
 				return;
 			}
-			await removeCache('notes', initial.hostname);
+			await removeCache(cacheKey, cacheHost);
 			if (destroyed) return;
 			selection = {};
 			deleteOpen = false;
@@ -295,6 +332,8 @@ under sponsorship from the FreeBSD Foundation.
 	{/if}
 {/snippet}
 
+<svelte:head><title>Notes · {datacenter ? 'Data Center' : initial.hostname}</title></svelte:head>
+
 <div class="@container px-4 pt-3 pb-4 md:px-5 md:pb-5">
 	<header class="mb-5 flex flex-wrap items-center justify-between gap-3">
 		<div class="flex min-w-0 items-center gap-3">
@@ -302,7 +341,23 @@ under sponsorship from the FreeBSD Foundation.
 				class="bg-zen-highlight text-zen-highlight-foreground flex size-9 shrink-0 items-center justify-center rounded-lg"
 				aria-hidden="true"><span class="icon-[lucide--sticky-note] size-5"></span></span
 			>
-			<h1 class="text-2xl font-semibold tracking-tight">Notes</h1>
+			{#if datacenter}
+				<Breadcrumb.Root class="min-w-0">
+					<Breadcrumb.List class="flex-nowrap items-baseline gap-2 sm:gap-2">
+						<Breadcrumb.Item>
+							<span class="text-lg font-medium tracking-tight sm:text-xl">Data Center</span>
+						</Breadcrumb.Item>
+						<Breadcrumb.Separator class="text-muted-foreground/60 self-center" />
+						<Breadcrumb.Item class="min-w-0">
+							<h1 class="truncate text-lg leading-7 tracking-tight sm:text-xl">
+								<Breadcrumb.Page class="font-semibold">Notes</Breadcrumb.Page>
+							</h1>
+						</Breadcrumb.Item>
+					</Breadcrumb.List>
+				</Breadcrumb.Root>
+			{:else}
+				<h1 class="text-2xl font-semibold tracking-tight">Notes</h1>
+			{/if}
 		</div>
 		<div class="flex items-center gap-2">
 			<Button
@@ -388,7 +443,9 @@ under sponsorship from the FreeBSD Foundation.
 						>
 					</Dialog.Title>
 					<Dialog.Description class="sr-only"
-						>Read or edit a Markdown note for this node.</Dialog.Description
+						>Read or edit a Markdown note {datacenter
+							? 'shared across the data center'
+							: 'for this node'}.</Dialog.Description
 					>
 				</Dialog.Header>
 				<Dialog.Close disabled={saving} class="shrink-0">

@@ -63,7 +63,19 @@ export const zenRoutes = [
 	'/[node]/vm/[rid]/network',
 	'/[node]/vm/[rid]/snapshots',
 	'/[node]/vm/[rid]/options',
-	'/datacenter/summary'
+	'/datacenter/summary',
+	'/datacenter/notes',
+	'/datacenter/cluster',
+	'/datacenter/backups/targets',
+	'/datacenter/backups/jobs',
+	'/datacenter/backups/events',
+	'/datacenter/permissions/users',
+	'/datacenter/permissions/groups',
+	'/datacenter/permissions/grants',
+	'/datacenter/permissions/roles',
+	'/datacenter/permissions/realms',
+	'/datacenter/replication/policies',
+	'/datacenter/replication/events'
 ];
 
 export const ui = {

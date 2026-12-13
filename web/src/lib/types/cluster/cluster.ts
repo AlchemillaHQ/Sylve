@@ -86,7 +86,12 @@ export const NodeResourceSchema = z.object({
 	hostname: z.string(),
 	jails: z.array(SimpleJailSchema).nullable().default([]),
 	jailTemplates: z.array(SimpleJailTemplateSchema).nullable().default([]),
-	vms: z.array(SimpleVmSchema).nullable().default([]),
+	vms: z
+		.array(
+			SimpleVmSchema.extend({ hasEnabledFilesystemStorage: z.boolean().optional().default(false) })
+		)
+		.nullable()
+		.default([]),
 	vmTemplates: z.array(SimpleVmTemplateSchema).nullable().default([]),
 	containers: z.array(SimpleContainerSchema).nullable().default([])
 });

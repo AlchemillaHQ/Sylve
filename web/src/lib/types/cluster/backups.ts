@@ -76,6 +76,12 @@ export const BackupEventSchema = z.object({
 	completedAt: z.string().nullable().optional()
 });
 
+export const BackupEventPageSchema = z.object({
+	last_page: z.number().int().default(1),
+	total: z.number().int().nonnegative().optional(),
+	data: z.array(BackupEventSchema).default([])
+});
+
 export const BackupEventProgressSchema = z.object({
 	event: BackupEventSchema,
 	progressDataset: z.string().optional().default(''),
@@ -124,6 +130,7 @@ export type BackupTargetNodeReadiness = z.infer<typeof BackupTargetNodeReadiness
 export type BackupTarget = z.infer<typeof BackupTargetSchema>;
 export type BackupJob = z.infer<typeof BackupJobSchema>;
 export type BackupEvent = z.infer<typeof BackupEventSchema>;
+export type BackupEventPage = z.infer<typeof BackupEventPageSchema>;
 export type BackupEventProgress = z.infer<typeof BackupEventProgressSchema>;
 export type SnapshotInfo = z.infer<typeof SnapshotInfoSchema>;
 export type SnapshotPage = z.infer<typeof SnapshotPageSchema>;

@@ -1,3 +1,7 @@
+import { backupSeeds } from '$lib/components/zen/Datacenter/Backups/shared';
+import { ui } from '$lib/stores/interface.svelte';
+
 export async function load() {
-	return {};
+	if (ui.zen) return { zen: true as const, cached: await backupSeeds() };
+	return { zen: false as const };
 }
