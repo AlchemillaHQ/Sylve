@@ -21,7 +21,7 @@ The top panel shows four live meters:
 - **Disk Usage** shows the percentage of managed storage currently occupied.
 - **Swap Usage** shows current swap consumption and available swap capacity.
 
-Treat these as a quick health check before placing a VM, Jail, or other workload on the node. The values update as Sylve receives new host metrics.
+Treat these as a quick health check before placing a VM, Jail, container, or other workload on the node. The values update as Sylve receives new host metrics.
 
 ## Host Details
 
@@ -45,6 +45,6 @@ Hover a chart to inspect a point in time. The compact strip beneath each chart i
 
 Use the curved-arrow icon in a chart header to restore the full range. Use the download icon beside it to save the current chart as an image when you need to investigate further or include the data in an incident record.
 
-## Recent Activity
+## Tasks
 
-The activity table at the bottom shows recent actions performed against the node, including their start and end times, user, action, and result. Use it to correlate a resource spike or configuration change with the operation that produced it.
+Active and recent lifecycle tasks are available from the **Tasks** control in the header. The badge shows the number of active tasks on the selected node; select it to open the list. Use it to correlate a resource spike or configuration change with the guest operation that produced it. See [Tasks](/guides/node/cli-console/tasks/) for task states and CLI equivalents.
