@@ -56,7 +56,7 @@ under sponsorship from the FreeBSD Foundation.
 					aria-hidden="true"
 				></span>
 				<span class="grid min-w-0 max-w-48 gap-0.5 text-left leading-tight">
-					<span class="truncate font-medium">{datacenter ? 'Datacenter' : node}</span>
+					<span class="truncate font-medium">{datacenter ? 'Data Center' : node}</span>
 					<span class="text-muted-foreground text-[11px] font-normal">
 						{#if datacenter}Global Scope{:else if clustered}Node · Cluster{:else}Node · Standalone{/if}
 					</span>
@@ -69,7 +69,7 @@ under sponsorship from the FreeBSD Foundation.
 		<DropdownMenu.Label class="text-muted-foreground text-xs font-normal">Scope</DropdownMenu.Label>
 		<DropdownMenu.Item class="cursor-pointer" onSelect={() => useSafeGoto('/datacenter/summary')}>
 			<span class="icon-[carbon--assembly-cluster] size-4" aria-hidden="true"></span>
-			<span>Datacenter</span>
+			<span>Data Center</span>
 			{#if datacenter}<span class="icon-[lucide--check] ml-auto size-4" aria-hidden="true"
 				></span>{/if}
 		</DropdownMenu.Item>

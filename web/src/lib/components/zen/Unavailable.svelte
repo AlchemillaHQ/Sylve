@@ -22,7 +22,7 @@ under sponsorship from the FreeBSD Foundation.
 	<div class="flex flex-wrap items-center justify-center gap-2">
 		<Button variant="outline" href={homePath()}>
 			<span class="icon-[lucide--layout-dashboard] size-4"></span>
-			Back to overview
+			Back to summary
 		</Button>
 		<Button onclick={() => setInterface('classic')}>
 			<span class="icon-[lucide--arrow-left-right] size-4"></span>

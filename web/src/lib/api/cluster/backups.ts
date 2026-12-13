@@ -1,9 +1,11 @@
 import {
+	BackupEventPageSchema,
 	BackupEventProgressSchema,
 	BackupJobSchema,
 	BackupTargetDatasetInfoSchema,
 	BackupTargetSchema,
 	SnapshotPageSchema,
+	type BackupEventPage,
 	type BackupEventProgress,
 	type BackupGuestFilter,
 	type BackupJob,
@@ -170,6 +172,39 @@ export async function getBackupEventProgress(
 		`/cluster/backups/events/${id}/progress${query ? `?${query}` : ''}`,
 		BackupEventProgressSchema,
 		'GET'
+	);
+}
+
+export type BackupEventPageQuery = {
+	nodeId: string;
+	page: number;
+	size: number;
+	sortField: string;
+	sortDir: 'asc' | 'desc';
+	jobId?: number;
+	statuses?: string[];
+	search?: string;
+};
+
+export async function listBackupEventsPage(
+	query: BackupEventPageQuery,
+	signal?: AbortSignal
+): Promise<BackupEventPage | APIResponse> {
+	const params = new URLSearchParams();
+	if (query.nodeId) params.set('nodeId', query.nodeId);
+	params.set('page', String(query.page));
+	params.set('size', String(query.size));
+	params.set('sort[0][field]', query.sortField);
+	params.set('sort[0][dir]', query.sortDir);
+	if (query.jobId) params.set('jobId', String(query.jobId));
+	if (query.statuses?.length) params.set('status', query.statuses.join(','));
+	if (query.search?.trim()) params.set('search', query.search.trim());
+	return await apiRequestResult(
+		`/cluster/backups/events/remote?${params.toString()}`,
+		BackupEventPageSchema,
+		'GET',
+		undefined,
+		{ signal }
 	);
 }
 

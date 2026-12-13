@@ -328,6 +328,8 @@ under sponsorship from the FreeBSD Foundation.
 	{/if}
 {/snippet}
 
+<svelte:head><title>Summary · {initial.hostname}</title></svelte:head>
+
 <div class="@container/overview px-4 pt-3 pb-4 md:px-5 md:pb-5">
 	<header class="flex flex-wrap items-center justify-between gap-3">
 		<div class="flex min-w-0 items-center gap-3">
@@ -337,7 +339,7 @@ under sponsorship from the FreeBSD Foundation.
 			>
 				<span class="icon-[lucide--layout-dashboard] size-5"></span>
 			</span>
-			<h1 class="text-2xl font-semibold tracking-tight">Overview</h1>
+			<h1 class="text-2xl font-semibold tracking-tight">Summary</h1>
 		</div>
 
 		<DropdownMenu.Root>
@@ -535,8 +537,10 @@ under sponsorship from the FreeBSD Foundation.
 			<Panel title="Workloads" icon="icon-[lucide--boxes]">
 				{#snippet aside()}
 					{#if workloads.length > 0}
-						<span class="text-foreground tabular-nums">{workloadsRunning}</span>
-						of {workloadsTotal} Running
+						<span
+							><span class="text-foreground tabular-nums">{workloadsRunning}</span> of {workloadsTotal}
+							Running</span
+						>
 					{/if}
 				{/snippet}
 				{#if workloads.length === 0}

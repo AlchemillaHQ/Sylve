@@ -34,8 +34,8 @@ export function getNodeNavigation(
 	const audit: Need = ['Sys.Audit', '/'];
 	return [
 		{
-			id: 'overview',
-			label: 'Overview',
+			id: 'summary',
+			label: 'Summary',
 			icon: 'icon-[lucide--layout-dashboard]',
 			href: `/${node}/summary`
 		},
@@ -489,51 +489,117 @@ export function getDatacenterNavigation(): NavigationItem[] {
 	const access: Need = ['Sys.Audit', '/access'];
 	return [
 		{
-			id: 'dc-overview',
-			label: 'Overview',
-			icon: 'icon-[basil--document-outline]',
+			id: 'dc-summary',
+			label: 'Summary',
+			icon: 'icon-[lucide--layout-dashboard]',
 			href: '/datacenter/summary'
 		},
-		preview('dc-cluster', 'Cluster', 'icon-[carbon--assembly-cluster]', audit),
 		{
-			id: 'dc-protection',
-			label: 'Data Protection',
+			id: 'dc-notes',
+			label: 'Notes',
+			icon: 'icon-[lucide--sticky-note]',
+			href: '/datacenter/notes',
+			need: audit
+		},
+		{
+			id: 'dc-cluster',
+			label: 'Cluster',
+			icon: 'icon-[carbon--assembly-cluster]',
+			href: '/datacenter/cluster',
+			need: audit
+		},
+		{
+			id: 'dc-backups',
+			label: 'Backups',
 			icon: 'icon-[mdi--backup-restore]',
 			need: audit,
 			children: [
 				{
-					id: 'dc-backups',
-					label: 'Backups',
-					icon: 'icon-[mdi--backup-restore]',
-					children: [
-						preview('dc-backup-targets', 'Targets', 'icon-[mdi--server-network]'),
-						preview('dc-backup-jobs', 'Jobs', 'icon-[mdi--calendar-sync]'),
-						preview('dc-backup-events', 'Events', 'icon-[mdi--history]')
-					]
+					id: 'dc-backup-targets',
+					label: 'Targets',
+					icon: 'icon-[mdi--server-network]',
+					href: '/datacenter/backups/targets',
+					need: audit
 				},
 				{
-					id: 'dc-replication',
-					label: 'Replication',
-					icon: 'icon-[carbon--ibm-data-replication]',
-					children: [
-						preview('dc-replication-policies', 'Policies', 'icon-[mdi--clipboard-list-outline]'),
-						preview('dc-replication-events', 'Events', 'icon-[mdi--history]')
-					]
+					id: 'dc-backup-jobs',
+					label: 'Jobs',
+					icon: 'icon-[mdi--calendar-sync]',
+					href: '/datacenter/backups/jobs',
+					need: audit
+				},
+				{
+					id: 'dc-backup-events',
+					label: 'Events',
+					icon: 'icon-[mdi--history]',
+					href: '/datacenter/backups/events',
+					need: audit
 				}
 			]
 		},
 		{
-			id: 'dc-access',
-			label: 'Access',
+			id: 'dc-permissions',
+			label: 'Permissions',
 			icon: 'icon-[mdi--shield-account]',
 			children: [
-				preview('dc-access-users', 'Users', 'icon-[mdi--account]', ['User.Modify', '/access']),
-				preview('dc-access-groups', 'Groups', 'icon-[mdi--account-multiple]', access),
-				preview('dc-access-grants', 'Grants', 'icon-[mdi--account-key]', access),
-				preview('dc-access-roles', 'Roles', 'icon-[mdi--card-account-details-outline]', access),
-				preview('dc-access-realms', 'Login Realms', 'icon-[mdi--login-variant]', access)
+				{
+					id: 'dc-permissions-users',
+					label: 'Users',
+					icon: 'icon-[mdi--account]',
+					href: '/datacenter/permissions/users',
+					need: ['User.Modify', '/access']
+				},
+				{
+					id: 'dc-permissions-groups',
+					label: 'Groups',
+					icon: 'icon-[mdi--account-multiple]',
+					href: '/datacenter/permissions/groups',
+					need: access
+				},
+				{
+					id: 'dc-permissions-grants',
+					label: 'Grants',
+					icon: 'icon-[mdi--account-key]',
+					href: '/datacenter/permissions/grants',
+					need: access
+				},
+				{
+					id: 'dc-permissions-roles',
+					label: 'Roles',
+					icon: 'icon-[mdi--card-account-details-outline]',
+					href: '/datacenter/permissions/roles',
+					need: access
+				},
+				{
+					id: 'dc-permissions-realms',
+					label: 'Realms',
+					icon: 'icon-[mdi--login-variant]',
+					href: '/datacenter/permissions/realms',
+					need: access
+				}
 			]
 		},
-		preview('dc-notes', 'Notes', 'icon-[mdi--notes]', audit)
+		{
+			id: 'dc-replication',
+			label: 'Replication',
+			icon: 'icon-[carbon--ibm-data-replication]',
+			need: audit,
+			children: [
+				{
+					id: 'dc-replication-policies',
+					label: 'Policies',
+					icon: 'icon-[mdi--clipboard-list-outline]',
+					href: '/datacenter/replication/policies',
+					need: audit
+				},
+				{
+					id: 'dc-replication-events',
+					label: 'Events',
+					icon: 'icon-[mdi--history]',
+					href: '/datacenter/replication/events',
+					need: audit
+				}
+			]
+		}
 	];
 }
