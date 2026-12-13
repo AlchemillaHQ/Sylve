@@ -9,28 +9,26 @@ under sponsorship from the FreeBSD Foundation.
 -->
 
 <script lang="ts">
-	import { createVMSnapshot } from '$lib/api/vm/snapshots';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Textarea } from '$lib/components/ui/textarea/index.js';
-	import type { VM } from '$lib/types/vm/vm';
 	import { isAPIResponse } from '$lib/utils/http';
 	import { onDestroy, untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { toast } from 'svelte-sonner';
-	import FieldBlock from '../../Create/Field.svelte';
-	import EditDialog from '../EditDialog.svelte';
-	import { snapshotProblem, type Field } from './snapshots';
-	import { typing } from '../../../typing.svelte';
+	import { typing } from '../typing.svelte';
+	import FieldBlock from '../VMs/Create/Field.svelte';
+	import EditDialog from '../VMs/VM/EditDialog.svelte';
+	import type { Field, SnapshotGuest } from './snapshots';
 
 	let {
-		hostname,
-		vm,
+		guest,
 		onClose,
 		onSaved
-	}: { hostname: string; vm: VM; onClose: () => void; onSaved: () => void } = $props();
+	}: { guest: SnapshotGuest; onClose: () => void; onSaved: () => void } = $props();
 
 	const id = $props.id();
-	const owner = untrack(() => vm);
+	const owner = untrack(() => guest);
+	const name = owner.name ?? '';
 	const encoder = new TextEncoder();
 
 	let draft = $state({ name: '', description: '' });
@@ -71,19 +69,17 @@ under sponsorship from the FreeBSD Foundation.
 		if (saving || Object.keys(issues).length > 0) return;
 		saving = true;
 		saveError = '';
-		const name = draft.name.trim();
+		const label = draft.name.trim();
 		try {
-			const result = await createVMSnapshot(owner.rid, name, draft.description.trim(), {
-				hostname
-			});
+			const result = await owner.take(label, draft.description.trim());
 			if (closed) return;
 			if (!isAPIResponse(result)) {
-				toast.success(`${name} taken`, { position: 'bottom-center' });
+				toast.success(`${label} taken`, { position: 'bottom-center' });
 				onSaved();
 				onClose();
 				return;
 			}
-			const issue = snapshotProblem(result, 'The snapshot couldn’t be taken.');
+			const issue = owner.problem(result, 'The snapshot couldn’t be taken.');
 			if (issue.field) {
 				rejected = { field: issue.field, message: issue.message, value: draft[issue.field] };
 			} else {
@@ -98,9 +94,9 @@ under sponsorship from the FreeBSD Foundation.
 </script>
 
 <EditDialog
-	title="Take Snapshot — {owner.name}"
+	title="Take Snapshot — {name}"
 	icon="icon-[lucide--camera]"
-	description="Take a snapshot of {owner.name}’s disks and settings."
+	description="Take a snapshot of {name}’s {owner.contents}."
 	action="Take Snapshot"
 	busy="Taking…"
 	{saving}
@@ -112,13 +108,13 @@ under sponsorship from the FreeBSD Foundation.
 	<FieldBlock
 		id="{id}-name"
 		label="Name"
-		help="How the snapshot is shown in Sylve. It captures the disks and settings as they are right now. A running guest isn’t paused, so it’s like pulling the power at that moment."
+		help="How the snapshot is shown in Sylve. {owner.takeNote}"
 		error={problem('name')}
 	>
 		<Input
 			id="{id}-name"
 			value={draft.name}
-			placeholder="Like Before Upgrade"
+			placeholder="Name"
 			disabled={saving}
 			autocomplete="off"
 			spellcheck={false}

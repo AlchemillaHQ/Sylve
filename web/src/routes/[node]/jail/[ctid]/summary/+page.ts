@@ -2,6 +2,7 @@ import { getCPUInfo } from '$lib/api/info/cpu.js';
 import { getRAMInfo } from '$lib/api/info/ram.js';
 import { getJailByCTID, getStatsBootstrap } from '$lib/api/jail/jail';
 import { getNodes } from '$lib/api/cluster/cluster';
+import { ui } from '$lib/stores/interface.svelte';
 import { hostDetail } from '$lib/stores/permissions.svelte';
 import type { ClusterNode } from '$lib/types/cluster/cluster';
 import { SEVEN_DAYS } from '$lib/utils.js';
@@ -14,6 +15,7 @@ export async function load({ params }) {
 	const cacheDuration = SEVEN_DAYS;
 	if (!Number.isSafeInteger(ctId) || ctId <= 0) error(404, 'Invalid jail CTID');
 	if (!node) error(400, 'Invalid node hostname');
+	if (ui.zen) return { zen: true as const, node, ctId };
 
 	const [jailResult, statsResult, ramInfo, cpuInfo, nodes] = await Promise.all([
 		cachedFetch(
@@ -64,6 +66,7 @@ export async function load({ params }) {
 	}
 
 	return {
+		zen: false as const,
 		node,
 		ctId,
 		jail: jailResult,

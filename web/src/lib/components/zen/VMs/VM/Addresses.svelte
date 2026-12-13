@@ -41,7 +41,7 @@ under sponsorship from the FreeBSD Foundation.
 					<span class="min-w-0 break-all">Addresses — {name}</span>
 				</Dialog.Title>
 				<Dialog.Description class="sr-only">
-					Addresses the guest agent reports for {name}.
+					Network addresses reported for {name}.
 				</Dialog.Description>
 			</Dialog.Header>
 			<Dialog.Close>

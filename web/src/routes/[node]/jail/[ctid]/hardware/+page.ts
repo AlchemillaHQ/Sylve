@@ -7,6 +7,7 @@ import type { Jail } from '$lib/types/jail/jail';
 import { ALWAYS_REFRESH, SEVEN_DAYS } from '$lib/utils.js';
 import { cachedFetch, isAPIResponse } from '$lib/utils/http';
 import { error } from '@sveltejs/kit';
+import { ui } from '$lib/stores/interface.svelte';
 
 export async function load({ params }) {
 	const cacheDuration = SEVEN_DAYS;
@@ -15,6 +16,7 @@ export async function load({ params }) {
 	if (!Number.isSafeInteger(ctId) || ctId <= 0) {
 		error(404, 'Invalid jail CTID');
 	}
+	if (ui.zen) return { zen: true as const, node, ctId };
 
 	const [jailResult, ramResult, cpuResult] = await Promise.all([
 		cachedFetch(
@@ -53,6 +55,7 @@ export async function load({ params }) {
 	const jail = (isAPIResponse(jailResult) ? null : jailResult) as Jail | null;
 
 	return {
+		zen: false as const,
 		node,
 		ctId,
 		jail,

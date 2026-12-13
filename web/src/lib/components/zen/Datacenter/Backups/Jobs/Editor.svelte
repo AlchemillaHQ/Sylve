@@ -47,7 +47,8 @@ under sponsorship from the FreeBSD Foundation.
 		sourcePath,
 		sourceText,
 		type Choice,
-		type Runner
+		type Runner,
+		type GuestScope
 	} from './jobs';
 	import Picker from './Picker.svelte';
 
@@ -68,7 +69,7 @@ under sponsorship from the FreeBSD Foundation.
 		jobs: BackupJob[];
 		runners: Runner[];
 		clustered: boolean;
-		guest?: { vm: VM; node: string } | null;
+		guest?: GuestScope | null;
 		onClose: () => void;
 		onDone: () => void;
 	} = $props();
@@ -82,7 +83,7 @@ under sponsorship from the FreeBSD Foundation.
 
 	let draft = $state({
 		name: original?.name ?? '',
-		mode: (original?.mode ?? (scope ? 'vm' : 'dataset')) as BackupJobMode,
+		mode: (original?.mode ?? scope?.kind ?? 'dataset') as BackupJobMode,
 		node: original?.runnerNodeId ?? scope?.node ?? firstRunner?.id ?? '',
 		source: '',
 		targetId: original ? String(original.targetId) : firstTarget ? String(firstTarget.id) : '',
@@ -91,7 +92,7 @@ under sponsorship from the FreeBSD Foundation.
 		keepLast: String(original?.pruneKeepLast ?? 7),
 		keepGenerations: String(original?.pruneKeepGenerations ?? 0),
 		pruneTarget: original?.pruneTarget ?? false,
-		recursive: original?.recursive ?? Boolean(scope),
+		recursive: original?.recursive ?? scope?.kind === 'vm',
 		stopFirst: original?.stopBeforeBackup ?? false,
 		enabled: original?.enabled ?? true
 	});
@@ -166,7 +167,7 @@ under sponsorship from the FreeBSD Foundation.
 	});
 
 	let path = $derived.by(() => {
-		if (scope) return vmBaseDataset(scope.vm);
+		if (scope) return scope.path;
 		if (!draft.source) return '';
 		if (draft.mode === 'dataset') return draft.source;
 		if (draft.mode === 'vm') {
@@ -194,7 +195,9 @@ under sponsorship from the FreeBSD Foundation.
 		source: original
 			? ''
 			: scope && !path
-				? 'This VM has no disk on a pool'
+				? scope.kind === 'vm'
+					? 'This VM has no disk on a pool'
+					: 'This jail has no root dataset'
 				: !scope && !draft.source
 					? 'Required'
 					: duplicate
@@ -417,7 +420,9 @@ under sponsorship from the FreeBSD Foundation.
 		<FieldBlock
 			id="{id}-fixed"
 			label="Source"
-			help="New jobs on this tab back up this VM from the node it’s on."
+			help="New jobs on this tab back up this {scope.kind === 'vm'
+				? 'VM'
+				: 'jail'} from the node it’s on."
 			error={sourceError}
 			labelFor={false}
 		>
@@ -425,9 +430,9 @@ under sponsorship from the FreeBSD Foundation.
 				class="grid gap-3 rounded-md border px-3 py-2.5 sm:grid-cols-2"
 				aria-labelledby="{id}-fixed-heading"
 			>
-				<Fact label="Virtual Machine">
-					{scope.vm.name}
-					<span class="text-muted-foreground font-mono text-xs">{scope.vm.rid}</span>
+				<Fact label={scope.kind === 'vm' ? 'Virtual Machine' : 'Jail'}>
+					{scope.name}
+					<span class="text-muted-foreground font-mono text-xs">{scope.id}</span>
 				</Fact>
 				{#if clustered}
 					<Fact

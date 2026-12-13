@@ -17,8 +17,6 @@ under sponsorship from the FreeBSD Foundation.
 	import type { DataTableFeatures } from '$lib/components/zen/DataTable/features';
 	import MenuAction from '$lib/components/zen/Storage/Disks/MenuAction.svelte';
 	import type { BackupJob } from '$lib/types/cluster/backups';
-	import type { VM } from '$lib/types/vm/vm';
-	import { vmBaseDataset } from '$lib/utils/vm/vm';
 	import { createColumnHelper, renderSnippet, type Row } from '@tanstack/svelte-table';
 	import { SvelteMap } from 'svelte/reactivity';
 	import { toast } from 'svelte-sonner';
@@ -38,7 +36,8 @@ under sponsorship from the FreeBSD Foundation.
 		retention,
 		runnersOf,
 		scheduleLabel,
-		sourceText
+		sourceText,
+		type GuestScope
 	} from './jobs';
 
 	let {
@@ -49,7 +48,7 @@ under sponsorship from the FreeBSD Foundation.
 	}: {
 		data: BackupData;
 		localName: string;
-		guest?: { rid: number; vm: VM | null; node: string } | null;
+		guest?: GuestScope | null;
 		creating?: boolean;
 	} = $props();
 
@@ -57,7 +56,7 @@ under sponsorship from the FreeBSD Foundation.
 
 	let jobs = $derived(
 		guest
-			? (data.jobs?.filter((job) => job.mode === 'vm' && guestId(job) === guest.rid) ?? null)
+			? (data.jobs?.filter((job) => job.mode === guest.kind && guestId(job) === guest.id) ?? null)
 			: data.jobs
 	);
 	let targets = $derived(data.targets);
@@ -72,6 +71,7 @@ under sponsorship from the FreeBSD Foundation.
 	);
 	let runners = $derived(runnersOf(data, localName));
 	let here = $derived(guest ? nodeName(guest.node) : '');
+	let noun = $derived(guest?.kind === 'jail' ? 'jail' : 'VM');
 	let repairHint = $derived(
 		guest
 			? 'Its runner needs repair. Edit it and save to repair it.'
@@ -177,11 +177,16 @@ under sponsorship from the FreeBSD Foundation.
 		if (!guest) return { error: '' };
 		const response = await updateBackupJob(
 			job.id,
-			jobInput(job, {
-				runnerNodeId: guest.node,
-				sourceDataset: (guest.vm && vmBaseDataset(guest.vm)) || job.sourceDataset,
-				recursive: true
-			})
+			jobInput(
+				job,
+				guest.kind === 'jail'
+					? { runnerNodeId: guest.node, jailRootDataset: guest.path || job.jailRootDataset }
+					: {
+							runnerNodeId: guest.node,
+							sourceDataset: guest.path || job.sourceDataset,
+							recursive: true
+						}
+			)
 		).catch(() => null);
 		if (response?.status === 'success') {
 			toast.success(`${job.name} now runs on ${here}`, { position: 'bottom-center' });
@@ -411,7 +416,7 @@ under sponsorship from the FreeBSD Foundation.
 		</span>
 		{#if moved(job)}
 			<span class="truncate text-xs text-amber-600 dark:text-amber-400">
-				The VM is on {here} now
+				The {noun} is on {here} now
 			</span>
 		{:else if target && !target.enabled}
 			<span class="truncate text-xs text-amber-600 dark:text-amber-400">Target disabled</span>
@@ -563,7 +568,7 @@ under sponsorship from the FreeBSD Foundation.
 		fullWidthSearch
 		compact={Boolean(guest)}
 		emptyMessage={guest
-			? 'This VM isn’t backed up by any job yet.'
+			? `This ${guest.kind === 'vm' ? 'VM' : 'jail'} isn’t backed up by any job yet.`
 			: 'There are no backup jobs yet.'}
 		{mobileRow}
 	/>
@@ -576,7 +581,7 @@ under sponsorship from the FreeBSD Foundation.
 		jobs={data.jobs ?? []}
 		{runners}
 		{clustered}
-		guest={guest?.vm && guest.node ? { vm: guest.vm, node: guest.node } : null}
+		guest={guest?.name && guest.node ? guest : null}
 		onClose={() => (creating = false)}
 		onDone={() => void data.loadJobs()}
 	/>
@@ -610,9 +615,9 @@ under sponsorship from the FreeBSD Foundation.
 			onClose={() => (dialog = null)}
 		>
 			<span class="block">
-				The VM now runs on <span class="text-foreground font-medium">{here}</span>, but this job
+				The {noun} now runs on <span class="text-foreground font-medium">{here}</span>, but this job
 				still runs on <span class="text-foreground font-medium">{nodeName(job.runnerNodeId)}</span>.
-				After the move, {here} takes its backups. Sylve checks that the VM really is on {here}
+				After the move, {here} takes its backups. Sylve checks that the {noun} really is on {here}
 				before saving.
 			</span>
 		</Confirm>

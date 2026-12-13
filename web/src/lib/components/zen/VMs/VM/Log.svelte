@@ -9,19 +9,24 @@ under sponsorship from the FreeBSD Foundation.
 -->
 
 <script lang="ts">
-	import { getVMLogs } from '$lib/api/vm/vm';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
+	import type { APIResponse } from '$lib/types/common';
 	import { asResult, isAPIResponse, isRequestCancellation } from '$lib/utils/http';
 	import { useInterval } from 'runed';
 	import { onDestroy, tick } from 'svelte';
 
 	let {
-		hostname,
-		rid,
 		name,
+		description,
+		read,
 		onClose
-	}: { hostname: string; rid: number; name: string; onClose: () => void } = $props();
+	}: {
+		name: string;
+		description: string;
+		read: (signal: AbortSignal) => Promise<{ logs: string } | APIResponse>;
+		onClose: () => void;
+	} = $props();
 
 	const lifetime = new AbortController();
 	let text = $state('');
@@ -32,7 +37,7 @@ under sponsorship from the FreeBSD Foundation.
 
 	async function load() {
 		try {
-			const result = await asResult(getVMLogs(rid, { hostname, signal: lifetime.signal }));
+			const result = await asResult(read(lifetime.signal));
 			if (lifetime.signal.aborted) return;
 			if (isAPIResponse(result)) {
 				failed = true;
@@ -79,7 +84,7 @@ under sponsorship from the FreeBSD Foundation.
 					<span class="min-w-0 break-all">Log — {name}</span>
 				</Dialog.Title>
 				<Dialog.Description class="text-muted-foreground text-xs">
-					The last 512 lines from bhyve, updated every few seconds.
+					{description}
 				</Dialog.Description>
 			</Dialog.Header>
 			<Dialog.Close>
@@ -104,7 +109,7 @@ under sponsorship from the FreeBSD Foundation.
 					}
 				}}
 				class="bg-muted/30 min-h-0 flex-1 overflow-auto p-4 font-mono text-xs leading-5 whitespace-pre-wrap break-all"
-				aria-label="VM log">{text || 'Loading…'}</pre>
+				aria-label="Log">{text || 'Loading…'}</pre>
 		{/if}
 	</Dialog.Content>
 </Dialog.Root>

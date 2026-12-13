@@ -90,6 +90,14 @@ export function nameIssue(raw: string): string {
 	return value.length < 2 ? 'Use at least 2 characters' : '';
 }
 
+export type GuestScope = {
+	kind: 'vm' | 'jail';
+	id: number;
+	name: string;
+	path: string;
+	node: string;
+};
+
 export function guestId(job: BackupJob): number {
 	return parseGuestFromDatasetPath(job.mode === 'jail' ? job.jailRootDataset : job.sourceDataset)
 		.id;

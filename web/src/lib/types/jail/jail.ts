@@ -222,6 +222,7 @@ export const JailTemplateInstantiationTaskResponseSchema = z.object({
 });
 
 export const JailSchema = SimpleJailSchema.extend({
+	hostname: z.string().optional().default(''),
 	description: z.string().nullable(),
 	startAtBoot: z.boolean(),
 	startOrder: z.number().int(),
@@ -241,10 +242,15 @@ export const JailSchema = SimpleJailSchema.extend({
 	metadataMeta: z.string(),
 	metadataEnv: z.string(),
 	cores: z.number(),
+	cpuSet: z
+		.array(z.number().int())
+		.nullish()
+		.transform((value) => value ?? []),
 	memory: z.number(),
 	startedAt: z.string().nullable(),
 	stoppedAt: z.string().nullable(),
-	resourceLimits: z.boolean()
+	resourceLimits: z.boolean(),
+	createdAt: z.string().optional().default('')
 });
 
 export const JailStateSchema = z.object({

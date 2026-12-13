@@ -223,7 +223,9 @@ export const ALLOWED_OPTIONS: { value: string; label: string }[] = [
 	{ value: 'allow.socket_af', label: 'Any Socket Family' },
 	{ value: 'allow.suser', label: 'Root Privileges' },
 	{ value: 'allow.sysvipc', label: 'System V IPC' },
-	{ value: 'allow.unprivileged_parent_tampering', label: 'Unprivileged Parent Tampering' }
+	{ value: 'allow.unprivileged_parent_tampering', label: 'Unprivileged Parent Tampering' },
+	{ value: 'allow.unprivileged_proc_debug', label: 'Unprivileged Debugging' },
+	{ value: 'allow.vmm', label: 'Run bhyve VMs' }
 ];
 
 export function baseChoices(downloads: Download[], bootstraps: BootstrapEntry[]): Choice[] {
@@ -278,14 +280,37 @@ export function switchChoices(
 	return choices;
 }
 
+export const ADDRESS_MODES: Record<4 | 6, { value: AddressMode; label: string; linux: boolean }[]> =
+	{
+		4: [
+			{ value: 'auto', label: 'DHCP', linux: false },
+			{ value: 'static', label: 'Static', linux: true },
+			{ value: 'off', label: 'None', linux: true }
+		],
+		6: [
+			{ value: 'auto', label: 'SLAAC', linux: false },
+			{ value: 'static', label: 'Static', linux: true },
+			{ value: 'off', label: 'None', linux: true }
+		]
+	};
+
+export function typedAddress(family: 4 | 6, cidr: boolean) {
+	return (typed: string) =>
+		(family === 4 ? isValidIPv4(typed, cidr) : isValidIPv6(typed, cidr)) ? typed : '';
+}
+
 export type Option = { value: string; label: string; detail?: string; icon?: string };
 
 function single(object: NetworkObject, test: (value: string) => boolean): boolean {
 	return object.entries?.length === 1 && test(object.entries[0].value);
 }
 
-export function objectOptions(objects: NetworkObject[], kind: Field): Option[] {
-	const free = (object: NetworkObject) => !object.isUsed;
+export function objectOptions(
+	objects: NetworkObject[],
+	kind: Field,
+	keep: ReadonlySet<number> = new Set()
+): Option[] {
+	const free = (object: NetworkObject) => !object.isUsed || keep.has(object.id);
 	const pick = (object: NetworkObject) => ({
 		value: `obj:${object.id}`,
 		label: object.name,

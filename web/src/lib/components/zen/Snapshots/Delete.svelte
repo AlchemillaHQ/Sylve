@@ -9,33 +9,28 @@ under sponsorship from the FreeBSD Foundation.
 -->
 
 <script lang="ts">
-	import { deleteVMSnapshot } from '$lib/api/vm/snapshots';
 	import * as AlertDialog from '$lib/components/ui/alert-dialog/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import type { VMSnapshot } from '$lib/types/vm/snapshots';
-	import type { VM } from '$lib/types/vm/vm';
 	import { formatBytesBinary } from '$lib/utils/bytes';
 	import { onDestroy, untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
-	import { snapshotProblem } from './snapshots';
+	import type { Snapshot, SnapshotGuest } from './snapshots';
 
 	let {
-		hostname,
-		vm,
+		guest,
 		snapshot,
 		size,
 		onClose,
 		onDone
 	}: {
-		hostname: string;
-		vm: VM;
-		snapshot: VMSnapshot;
+		guest: SnapshotGuest;
+		snapshot: Snapshot;
 		size: number | null;
 		onClose: () => void;
 		onDone: () => void;
 	} = $props();
 
-	const owner = untrack(() => vm);
+	const owner = untrack(() => guest);
 	const target = untrack(() => snapshot);
 	const freed = untrack(() => size);
 	const fallback = `${target.name} couldn’t be deleted.`;
@@ -51,7 +46,7 @@ under sponsorship from the FreeBSD Foundation.
 		working = true;
 		failure = '';
 		try {
-			const response = await deleteVMSnapshot(owner.rid, target.id, { hostname });
+			const response = await owner.remove(target.id);
 			if (closed) return;
 			if (response.status === 'success') {
 				toast.success(`${target.name} deleted`, { position: 'bottom-center' });
@@ -59,7 +54,7 @@ under sponsorship from the FreeBSD Foundation.
 				onClose();
 				return;
 			}
-			failure = snapshotProblem(response, fallback).message;
+			failure = owner.problem(response, fallback).message;
 		} catch {
 			if (!closed) failure = fallback;
 		} finally {
@@ -99,7 +94,7 @@ under sponsorship from the FreeBSD Foundation.
 		<div class="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
 			<AlertDialog.Description class="w-full text-left leading-relaxed text-pretty break-words">
 				You can’t roll back to it anymore.
-				<span class="text-foreground text-sm font-semibold break-words">{owner.name}</span>
+				<span class="text-foreground text-sm font-semibold break-words">{owner.name ?? ''}</span>
 				itself doesn’t change{#if freed}, and about {formatBytesBinary(freed)} is freed{/if}.
 			</AlertDialog.Description>
 			{#if failure}
