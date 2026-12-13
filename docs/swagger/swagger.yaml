@@ -10875,6 +10875,8 @@ definitions:
         type: array
       last_page:
         type: integer
+      total:
+        type: integer
     type: object
   github_com_alchemillahq_sylve_internal_services_zelta.BackupTargetDatasetInfo:
     properties:
@@ -16208,6 +16210,11 @@ paths:
       - description: Search source, target, status, or error
         in: query
         name: search
+        type: string
+      - description: 'Comma-separated statuses: queued, running, success, failed,
+          interrupted'
+        in: query
+        name: status
         type: string
       - description: Sort field
         in: query

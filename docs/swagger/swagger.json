@@ -3647,6 +3647,12 @@
                     },
                     {
                         "type": "string",
+                        "description": "Comma-separated statuses: queued, running, success, failed, interrupted",
+                        "name": "status",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
                         "description": "Sort field",
                         "name": "sort[0][field]",
                         "in": "query"
@@ -49944,6 +49950,9 @@
                     }
                 },
                 "last_page": {
+                    "type": "integer"
+                },
+                "total": {
                     "type": "integer"
                 }
             }

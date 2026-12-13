@@ -122,6 +122,9 @@ func TestBackupEventsRejectInvalidQueries(t *testing.T) {
 		"/cluster/backups/events/remote?sort%5B0%5D%5Bfield%5D=id&sort%5B0%5D%5Bdir%5D=sideways",
 		"/cluster/backups/events/remote?sort%5B0%5D%5Bdir%5D=asc",
 		"/cluster/backups/events/remote?page=9223372036854775807&size=100",
+		"/cluster/backups/events/remote?status=done",
+		"/cluster/backups/events/remote?status=",
+		"/cluster/backups/events/remote?status=failed,,running",
 	}
 
 	for _, path := range paths {
@@ -333,5 +336,75 @@ func TestBackupEventsRemoteHandler(t *testing.T) {
 	}
 	if len(resp.Data.Data) == 0 || resp.Data.Data[0].SourceDataset != "z-last" {
 		t.Fatalf("camelCase sort was not applied: %+v", resp.Data.Data)
+	}
+}
+
+func TestBackupEventsRemoteStatusFilterAndTotal(t *testing.T) {
+	db := newClusterHandlerTestDB(t, &clusterModels.BackupEvent{})
+	cS := cluster.NewClusterService(db, nil, nil).(*cluster.Service)
+	zS := &zelta.Service{DB: db}
+	r := newBackupEventsRouter(cS, zS)
+
+	events := []clusterModels.BackupEvent{
+		{ID: 1, Status: "success", Mode: "backup", SourceDataset: "tank/a"},
+		{ID: 2, Status: "success", Mode: "backup", SourceDataset: "tank/a"},
+		{ID: 3, Status: "success", Mode: "backup", SourceDataset: "tank/b"},
+		{ID: 4, Status: "failed", Mode: "backup", SourceDataset: "tank/a", Error: "tank/a unreachable"},
+		{ID: 5, Status: "failed", Mode: "backup", SourceDataset: "tank/b"},
+		{ID: 6, Status: "running", Mode: "backup", SourceDataset: "tank/c"},
+		{ID: 7, Status: "queued", Mode: "restore", SourceDataset: "tank/c"},
+	}
+	for i := range events {
+		if err := db.Create(&events[i]).Error; err != nil {
+			t.Fatalf("seed event %d: %v", events[i].ID, err)
+		}
+	}
+
+	page := func(path string) *zelta.BackupEventsResponse {
+		t.Helper()
+		rr := performJSONRequest(t, r, http.MethodGet, path, nil)
+		if rr.Code != http.StatusOK {
+			t.Fatalf("%s: expected 200, got %d: %s", path, rr.Code, rr.Body.String())
+		}
+		var resp handlerAPIResponse[*zelta.BackupEventsResponse]
+		if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
+			t.Fatalf("%s: invalid json: %v", path, err)
+		}
+		if resp.Data == nil {
+			t.Fatalf("%s: expected data", path)
+		}
+		return resp.Data
+	}
+	statuses := func(data *zelta.BackupEventsResponse) map[string]int {
+		counts := map[string]int{}
+		for _, event := range data.Data {
+			counts[event.Status]++
+		}
+		return counts
+	}
+
+	all := page("/cluster/backups/events/remote")
+	if all.Total != 7 || len(all.Data) != 7 || all.LastPage != 1 {
+		t.Fatalf("unfiltered: total=%d len=%d lastPage=%d, want 7/7/1", all.Total, len(all.Data), all.LastPage)
+	}
+
+	failed := page("/cluster/backups/events/remote?status=failed")
+	if failed.Total != 2 || statuses(failed)["failed"] != 2 || len(failed.Data) != 2 {
+		t.Fatalf("status=failed: total=%d statuses=%v", failed.Total, statuses(failed))
+	}
+
+	active := page("/cluster/backups/events/remote?status=running,%20QUEUED")
+	if active.Total != 2 || statuses(active)["running"] != 1 || statuses(active)["queued"] != 1 {
+		t.Fatalf("status=running,queued: total=%d statuses=%v", active.Total, statuses(active))
+	}
+
+	paged := page("/cluster/backups/events/remote?status=success&size=2")
+	if paged.Total != 3 || paged.LastPage != 2 || len(paged.Data) != 2 {
+		t.Fatalf("status=success size=2: total=%d lastPage=%d len=%d, want 3/2/2", paged.Total, paged.LastPage, len(paged.Data))
+	}
+
+	searched := page("/cluster/backups/events/remote?status=success&search=tank/a")
+	if searched.Total != 2 || statuses(searched)["success"] != 2 || len(searched.Data) != 2 {
+		t.Fatalf("status=success search=tank/a: total=%d statuses=%v, want only the 2 successes", searched.Total, statuses(searched))
 	}
 }
