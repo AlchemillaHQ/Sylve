@@ -447,6 +447,7 @@ export default defineConfig({
                                 'guides/one-shot-guides/rocky-linux-jail',
                                 'guides/one-shot-guides/kde-desktop-jail',
                                 'guides/one-shot-guides/simple-samba-share',
+                                'guides/one-shot-guides/zed-remote-dev',
                             ],
                         },
                         {
