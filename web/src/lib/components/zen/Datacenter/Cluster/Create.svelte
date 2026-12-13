@@ -87,7 +87,7 @@ under sponsorship from the FreeBSD Foundation.
 		<Input
 			id="{id}-ip"
 			value={ip}
-			placeholder="Like 10.0.0.10"
+			placeholder="Node IP"
 			class="font-mono"
 			autocomplete="off"
 			spellcheck={false}

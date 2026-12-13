@@ -496,7 +496,7 @@ under sponsorship from the FreeBSD Foundation.
 								<Input
 									id="{id}-leaseTime-amount"
 									value={draft.amount}
-									placeholder="12"
+									placeholder="Amount"
 									inputmode="numeric"
 									class="min-w-0 flex-1"
 									disabled={locked}

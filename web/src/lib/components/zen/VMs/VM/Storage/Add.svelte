@@ -573,7 +573,7 @@ under sponsorship from the FreeBSD Foundation.
 				help="The name the guest mounts, like mount -t 9p <tag> /mnt. It starts with a letter or digit and uses letters, digits, dots, hyphens and underscores."
 				error={problem('target')}
 			>
-				{@render text('target', 'Like shared', true)}
+				{@render text('target', 'Mount Tag', true)}
 			</FieldBlock>
 		{:else}
 			{@render emulationField(mode === 'media' ? MEDIA_EMULATIONS : DISK_EMULATIONS)}
@@ -608,10 +608,10 @@ under sponsorship from the FreeBSD Foundation.
 				label="Size"
 				help={mode === 'image'
 					? 'Leave it empty to use the image’s own size. A bigger size doesn’t grow the guest’s partitions.'
-					: 'Like 32 GiB. Disks can grow later but never shrink.'}
+					: 'How big the disk is, like 32 GiB. Disks can grow later but never shrink.'}
 				error={problem('size')}
 			>
-				{@render text('size', mode === 'image' ? 'Image Size' : 'Like 32 GiB')}
+				{@render text('size', mode === 'image' ? 'Image Size' : 'Size')}
 			</FieldBlock>
 			{@render bootField()}
 		</div>

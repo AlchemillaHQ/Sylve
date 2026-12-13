@@ -234,7 +234,7 @@ under sponsorship from the FreeBSD Foundation.
 				help="The name the guest mounts, like mount -t 9p <tag> /mnt. It starts with a letter or digit and uses letters, digits, dots, hyphens and underscores."
 				error={problem('target')}
 			>
-				{@render text('target', 'Like shared', true, adminOnly)}
+				{@render text('target', 'Mount Tag', true, adminOnly)}
 			</FieldBlock>
 		{:else}
 			<FieldBlock
@@ -283,7 +283,7 @@ under sponsorship from the FreeBSD Foundation.
 						: ''}"
 					error={problem('size')}
 				>
-					{@render text('size', 'Like 32 GiB')}
+					{@render text('size', 'Size')}
 				</FieldBlock>
 			{/if}
 			<FieldBlock

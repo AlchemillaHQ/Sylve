@@ -363,7 +363,7 @@ under sponsorship from the FreeBSD Foundation.
 									<Input
 										id="{id}-cron"
 										bind:value={draft.cron}
-										placeholder="0 3 * * *"
+										placeholder="Cron Expression"
 										autocomplete="off"
 										spellcheck={false}
 										disabled={saving}

@@ -118,7 +118,7 @@ under sponsorship from the FreeBSD Foundation.
 		<Input
 			id="{id}-memory"
 			value={memory}
-			placeholder="Like 2 GiB"
+			placeholder="Memory"
 			autocomplete="off"
 			spellcheck={false}
 			disabled={saving}

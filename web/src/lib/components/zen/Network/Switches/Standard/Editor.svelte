@@ -827,7 +827,7 @@ under sponsorship from the FreeBSD Foundation.
 					{@render header(
 						'policies',
 						'Port Modes',
-						'Access ports carry one VLAN untagged. Trunk ports carry tagged VLANs, plus an optional untagged native VLAN.'
+						'Access ports carry one VLAN untagged. Trunk ports carry tagged VLANs, plus an optional untagged native VLAN. List tagged VLANs with commas and ranges, like 20,30-32.'
 					)}
 					<ul class="space-y-2">
 						{#each draft.ports as port (port)}
@@ -884,7 +884,7 @@ under sponsorship from the FreeBSD Foundation.
 										<Input
 											id="{id}-policies-{port}-tagged"
 											value={policy.tagged}
-											placeholder="Tagged, Like 20,30-32"
+											placeholder="Tagged VLANs"
 											class="min-w-0 flex-1 font-mono"
 											disabled={locked}
 											aria-label="Tagged VLANs of {port}"

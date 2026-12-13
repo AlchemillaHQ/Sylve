@@ -330,7 +330,7 @@ under sponsorship from the FreeBSD Foundation.
 								'What kind of service it is, like _http._tcp for a website or _ipp._tcp for a printer. Devices browse for services by type.',
 								commonTypes
 							)}
-							{@render field('type', 'Like _http._tcp', { mono: true })}
+							{@render field('type', 'Service Type', { mono: true })}
 						</div>
 						<div class="min-w-0 space-y-2">
 							{@render header('port', 'Port', 'The port the service listens on.')}

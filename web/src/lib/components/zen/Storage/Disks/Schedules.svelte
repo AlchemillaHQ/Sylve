@@ -509,7 +509,7 @@ under sponsorship from the FreeBSD Foundation.
 						bind:value={draft.cronExpr}
 						disabled={saving}
 						required
-						placeholder="0 3 * * 0"
+						placeholder="Cron Expression"
 						autocomplete="off"
 						spellcheck={false}
 						aria-describedby="{id}-cron-help"

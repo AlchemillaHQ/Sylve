@@ -156,7 +156,7 @@ under sponsorship from the FreeBSD Foundation.
 			help="The address the cluster reaches this node on, IPv4 or IPv6 without a port. Cluster traffic uses ports 8180 and 8184."
 			error={problem('ip')}
 		>
-			{@render text('ip', 'Like 10.0.0.11')}
+			{@render text('ip', 'Node IP')}
 		</FieldBlock>
 		<FieldBlock
 			id="{id}-leaderIp"
@@ -164,7 +164,7 @@ under sponsorship from the FreeBSD Foundation.
 			help="The address shown with the join key, of the cluster node that generated it."
 			error={problem('leaderIp')}
 		>
-			{@render text('leaderIp', 'Like 10.0.0.10')}
+			{@render text('leaderIp', 'Cluster Node IP')}
 		</FieldBlock>
 	</div>
 	<FieldBlock

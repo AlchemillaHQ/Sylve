@@ -456,7 +456,7 @@ under sponsorship from the FreeBSD Foundation.
 		help="RAM for the guest, like 2 GiB or 512 MiB. At least 128 MiB."
 		error={problem('memory')}
 	>
-		{@render text('memory', 'memory', 'Like 2 GiB')}
+		{@render text('memory', 'memory', 'Memory')}
 	</FieldBlock>
 	<div class="min-w-0 space-y-1">
 		<CPUSelector
@@ -578,7 +578,7 @@ under sponsorship from the FreeBSD Foundation.
 				help="How big the disk is, like 16 GiB. At least 128 MiB."
 				error={problem('size')}
 			>
-				{@render text('size', 'size', 'Like 16 GiB')}
+				{@render text('size', 'size', 'Size')}
 			</FieldBlock>
 			<FieldBlock
 				id="{id}-diskEmulation"
