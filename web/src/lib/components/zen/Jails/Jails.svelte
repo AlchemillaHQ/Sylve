@@ -45,6 +45,9 @@ under sponsorship from the FreeBSD Foundation.
 		type JailsData,
 		type Live
 	} from './jails';
+	import MakeTemplate from './Templates/MakeTemplate.svelte';
+	import { jailTemplateTasks } from './Templates/tasks.svelte';
+	import { captureBlock } from './Templates/templates';
 
 	let { data }: { data: JailsData } = $props();
 
@@ -59,6 +62,7 @@ under sponsorship from the FreeBSD Foundation.
 	let loading = $state(false);
 	let now = $state(Date.now());
 	let removing = $state.raw<Jail | null>(null);
+	let templating = $state.raw<Jail | null>(null);
 	let creating = $state(0);
 	const acting = new SvelteSet<number>();
 	let generation = 0;
@@ -275,7 +279,7 @@ under sponsorship from the FreeBSD Foundation.
 				align="end"
 				class="w-56"
 				onCloseAutoFocus={(event) => {
-					if (removing) event.preventDefault();
+					if (removing || templating) event.preventDefault();
 				}}
 			>
 				<MenuAction
@@ -295,6 +299,13 @@ under sponsorship from the FreeBSD Foundation.
 					icon="icon-[lucide--rotate-ccw]"
 					blocked={waiting || powerBlock(state, 'restart', canPower)}
 					onSelect={() => void power(jail, 'restart')}
+				/>
+				<MenuAction
+					label="Make Template…"
+					icon="icon-[lucide--layout-template]"
+					blocked={waiting ||
+						captureBlock(jail, state, canAllocate, jailTemplateTasks.on(hostname))}
+					onSelect={() => (templating = jail)}
 				/>
 				<DropdownMenu.Separator />
 				<MenuAction
@@ -419,6 +430,19 @@ under sponsorship from the FreeBSD Foundation.
 			running={isRunning(live.get(target.ctId))}
 			onClose={() => (removing = null)}
 			onDone={() => void load(true)}
+		/>
+	{/key}
+{/if}
+
+{#if templating}
+	{@const target = templating}
+	{#key target.ctId}
+		<MakeTemplate
+			{hostname}
+			jails={[target]}
+			states={live}
+			jail={target}
+			onClose={() => (templating = null)}
 		/>
 	{/key}
 {/if}

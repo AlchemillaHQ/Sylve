@@ -44,6 +44,9 @@ under sponsorship from the FreeBSD Foundation.
 		sendPower,
 		type Live
 	} from '../jails';
+	import MakeTemplate from '../Templates/MakeTemplate.svelte';
+	import { jailTemplateTasks } from '../Templates/tasks.svelte';
+	import { captureBlock } from '../Templates/templates';
 	import { setJailPage } from './context';
 
 	let { children }: { children?: Snippet } = $props();
@@ -77,6 +80,7 @@ under sponsorship from the FreeBSD Foundation.
 	let toolbar = $state.raw<Snippet | null>(null);
 	let removing = $state(false);
 	let migrating = $state(false);
+	let templating = $state(false);
 	let generation = 0;
 
 	let status = $derived(jail ? jailStatus(jail, live ?? undefined, now) : null);
@@ -392,7 +396,7 @@ under sponsorship from the FreeBSD Foundation.
 						align="end"
 						class="w-56"
 						onCloseAutoFocus={(event) => {
-							if (removing || migrating) event.preventDefault();
+							if (removing || migrating || templating) event.preventDefault();
 						}}
 					>
 						<MenuAction
@@ -414,6 +418,18 @@ under sponsorship from the FreeBSD Foundation.
 									cluster.known ? cluster.enabled : null
 								)}
 							onSelect={() => (migrating = true)}
+						/>
+						<MenuAction
+							label="Make Template…"
+							icon="icon-[lucide--layout-template]"
+							blocked={waiting ||
+								captureBlock(
+									target,
+									live ?? undefined,
+									canAllocate,
+									jailTemplateTasks.on(hostname)
+								)}
+							onSelect={() => (templating = true)}
 						/>
 						<DropdownMenu.Separator />
 						<MenuAction
@@ -564,6 +580,16 @@ under sponsorship from the FreeBSD Foundation.
 		{running}
 		onClose={() => (removing = false)}
 		onDone={() => void goto(LIST)}
+	/>
+{/if}
+
+{#if jail && templating}
+	<MakeTemplate
+		{hostname}
+		jails={[jail]}
+		states={new Map(live ? [[ctId, live]] : [])}
+		{jail}
+		onClose={() => (templating = false)}
 	/>
 {/if}
 
