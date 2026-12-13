@@ -192,6 +192,7 @@ type Service struct {
 	// Production leaves them nil and uses gzfs directly.
 	localFilesystemDatasetLister      func(context.Context) ([]string, error)
 	localVolumeDatasetLister          func(context.Context) ([]string, error)
+	localReplicationPropertyReader    func(context.Context, ...string) (map[string]map[string]string, error)
 	localDatasetUnmounter             func(context.Context, string, bool) error
 	localDatasetMounter               func(context.Context, string) error
 	replicationSnapshotDatasetState   func(context.Context, string) (string, string, error)
