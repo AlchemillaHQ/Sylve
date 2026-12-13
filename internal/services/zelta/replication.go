@@ -7123,42 +7123,11 @@ func (s *Service) cleanupLocalReplicationDatasetsByProvenance(
 	if volumeErr != nil {
 		return volumeErr
 	}
-	candidates := make([]string, 0)
-	seen := make(map[string]struct{})
-	for _, candidate := range append(filesystems, volumes...) {
-		candidate = normalizeDatasetPath(candidate)
-		if candidate == "" || datasetWithinAnyRoot(candidate, protectedRoots) {
-			continue
-		}
-		value, propertyErr := readLocalReplicationProperty(ctx, candidate, replicationPropertyPolicyID)
-		if propertyErr != nil || value != strconv.FormatUint(uint64(policyID), 10) {
-			continue
-		}
-		role, roleErr := readLocalReplicationProperty(ctx, candidate, replicationPropertyRole)
-		if roleErr != nil || role != replicationRoleStandby {
-			continue
-		}
-		if _, exists := seen[candidate]; exists {
-			continue
-		}
-		seen[candidate] = struct{}{}
-		candidates = append(candidates, candidate)
+	properties, err := s.readLocalReplicationProperties(ctx, replicationPropertyPolicyID, replicationPropertyRole)
+	if err != nil {
+		return fmt.Errorf("read_replication_provenance_failed: %w", err)
 	}
-	sort.SliceStable(candidates, func(i, j int) bool {
-		leftDepth := strings.Count(candidates[i], "/")
-		rightDepth := strings.Count(candidates[j], "/")
-		if leftDepth == rightDepth {
-			return candidates[i] < candidates[j]
-		}
-		return leftDepth < rightDepth
-	})
-	selected := make([]string, 0, len(candidates))
-	for _, candidate := range candidates {
-		if datasetWithinAnyRoot(candidate, selected) {
-			continue
-		}
-		selected = append(selected, candidate)
-	}
+	selected := selectProvenanceDatasets(append(filesystems, volumes...), properties, policyID, protectedRoots)
 	for i := len(selected) - 1; i >= 0; i-- {
 		if err := s.destroyLocalDatasetIncludingDependentsWithRetry(ctx, selected[i], 20, 500*time.Millisecond); err != nil {
 			return fmt.Errorf("destroy_proven_replication_dataset_%s_failed: %w", selected[i], err)
@@ -8096,6 +8065,93 @@ func (s *Service) validateAlreadyRunningReplicationActivation(
 		}
 	}
 	return nil
+}
+
+func selectProvenanceDatasets(
+	datasets []string,
+	properties map[string]map[string]string,
+	policyID uint,
+	protectedRoots []string,
+) []string {
+	want := strconv.FormatUint(uint64(policyID), 10)
+	candidates := make([]string, 0)
+	seen := make(map[string]struct{})
+	for _, candidate := range datasets {
+		candidate = normalizeDatasetPath(candidate)
+		if candidate == "" || datasetWithinAnyRoot(candidate, protectedRoots) {
+			continue
+		}
+		values := properties[candidate]
+		if values[replicationPropertyPolicyID] != want || values[replicationPropertyRole] != replicationRoleStandby {
+			continue
+		}
+		if _, exists := seen[candidate]; exists {
+			continue
+		}
+		seen[candidate] = struct{}{}
+		candidates = append(candidates, candidate)
+	}
+	sort.SliceStable(candidates, func(i, j int) bool {
+		leftDepth := strings.Count(candidates[i], "/")
+		rightDepth := strings.Count(candidates[j], "/")
+		if leftDepth == rightDepth {
+			return candidates[i] < candidates[j]
+		}
+		return leftDepth < rightDepth
+	})
+	selected := make([]string, 0, len(candidates))
+	for _, candidate := range candidates {
+		if datasetWithinAnyRoot(candidate, selected) {
+			continue
+		}
+		selected = append(selected, candidate)
+	}
+	return selected
+}
+
+func (s *Service) readLocalReplicationProperties(
+	ctx context.Context,
+	properties ...string,
+) (map[string]map[string]string, error) {
+	if s != nil && s.localReplicationPropertyReader != nil {
+		return s.localReplicationPropertyReader(ctx, properties...)
+	}
+	output, err := utils.RunCommandWithContext(
+		ctx,
+		"zfs",
+		"get",
+		"-H",
+		"-o",
+		"name,property,value",
+		"-s",
+		"local",
+		"-t",
+		"filesystem,volume",
+		strings.Join(properties, ","),
+	)
+	if err != nil {
+		return nil, err
+	}
+	return parseLocalReplicationProperties(output), nil
+}
+
+func parseLocalReplicationProperties(output string) map[string]map[string]string {
+	result := make(map[string]map[string]string)
+	for _, line := range strings.Split(output, "\n") {
+		fields := strings.SplitN(line, "\t", 3)
+		if len(fields) != 3 {
+			continue
+		}
+		dataset := normalizeDatasetPath(fields[0])
+		if dataset == "" {
+			continue
+		}
+		if result[dataset] == nil {
+			result[dataset] = make(map[string]string)
+		}
+		result[dataset][strings.TrimSpace(fields[1])] = strings.TrimSpace(fields[2])
+	}
+	return result
 }
 
 func readLocalReplicationProperty(ctx context.Context, dataset string, property string) (string, error) {
