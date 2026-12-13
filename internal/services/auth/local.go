@@ -427,6 +427,7 @@ func (s *Service) editSharedUser(user *models.User, opts EditUserOpts, hashedPas
 	}
 	current.FullName = opts.FullName
 	current.Email = opts.Email
+	current.Locked = opts.Locked
 	if opts.ConfirmGuestActions != nil {
 		current.ConfirmGuestActions = *opts.ConfirmGuestActions
 	}
@@ -445,6 +446,7 @@ func (s *Service) editLocalUser(user *models.User, opts EditUserOpts, hashedPass
 		"username":  opts.Username,
 		"email":     opts.Email,
 		"admin":     *opts.Admin,
+		"locked":    opts.Locked,
 	}
 	if opts.ConfirmGuestActions != nil {
 		updates["confirm_guest_actions"] = *opts.ConfirmGuestActions
@@ -464,7 +466,8 @@ func (s *Service) editLocalUser(user *models.User, opts EditUserOpts, hashedPass
 			}
 		}
 	}
-	revokeSessions := opts.Username != user.Username || *opts.Admin != user.Admin || opts.Password != ""
+	revokeSessions := opts.Username != user.Username || *opts.Admin != user.Admin || opts.Password != "" ||
+		opts.Locked != user.Locked
 	if err := s.DB.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Model(&models.User{}).Where("id = ?", user.ID).Updates(updates).Error; err != nil {
 			return err
