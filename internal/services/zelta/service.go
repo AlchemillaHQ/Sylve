@@ -296,6 +296,7 @@ type BackupEventProgress struct {
 
 type BackupEventsResponse struct {
 	LastPage int                         `json:"last_page"`
+	Total    int64                       `json:"total"`
 	Data     []clusterModels.BackupEvent `json:"data"`
 }
 
@@ -1593,7 +1594,7 @@ func (s *Service) GetBackupEventProgress(ctx context.Context, id uint) (*BackupE
 	return out, nil
 }
 
-func (s *Service) ListLocalBackupEventsPaginated(page, size int, sortField, sortDir string, jobID uint, search string) (*BackupEventsResponse, error) {
+func (s *Service) ListLocalBackupEventsPaginated(page, size int, sortField, sortDir string, jobID uint, search string, statuses []string) (*BackupEventsResponse, error) {
 	if page < 1 {
 		page = 1
 	}
@@ -1608,6 +1609,9 @@ func (s *Service) ListLocalBackupEventsPaginated(page, size int, sortField, sort
 	if search != "" {
 		like := "%" + search + "%"
 		query = query.Where("source_dataset LIKE ? OR target_endpoint LIKE ? OR status LIKE ? OR error LIKE ?", like, like, like, like)
+	}
+	if len(statuses) > 0 {
+		query = query.Where("status IN ?", statuses)
 	}
 
 	var total int64
@@ -1648,6 +1652,7 @@ func (s *Service) ListLocalBackupEventsPaginated(page, size int, sortField, sort
 
 	return &BackupEventsResponse{
 		LastPage: lastPage,
+		Total:    total,
 		Data:     events,
 	}, nil
 }

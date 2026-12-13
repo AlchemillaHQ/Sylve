@@ -46,6 +46,7 @@ type backupEventPageQuery struct {
 	SortDir   string
 	JobID     uint
 	Search    string
+	Statuses  []string
 }
 
 func backupEventJobIDQuery(c *gin.Context) (uint, error) {
@@ -113,6 +114,18 @@ func parseBackupEventPageQuery(c *gin.Context) (backupEventPageQuery, error) {
 		return query, err
 	}
 	query.Search = c.Query("search")
+	if raw, present := c.GetQuery("status"); present {
+		allowedStatuses := map[string]bool{
+			"queued": true, "running": true, "success": true, "failed": true, "interrupted": true,
+		}
+		for _, part := range strings.Split(raw, ",") {
+			status := strings.ToLower(strings.TrimSpace(part))
+			if !allowedStatuses[status] {
+				return query, fmt.Errorf("unsupported status")
+			}
+			query.Statuses = append(query.Statuses, status)
+		}
+	}
 
 	rawField, fieldPresent := c.GetQuery("sort[0][field]")
 	rawDir, dirPresent := c.GetQuery("sort[0][dir]")
@@ -340,6 +353,7 @@ func BackupEventProgressByID(cS *clusterService.Service, zS *zelta.Service) gin.
 // @Param jobId query int false "Backup Job ID"
 // @Param nodeId query string false "Cluster node ID"
 // @Param search query string false "Search source, target, status, or error"
+// @Param status query string false "Comma-separated statuses: queued, running, success, failed, interrupted"
 // @Param sort[0][field] query string false "Sort field"
 // @Param sort[0][dir] query string false "Sort direction (asc or desc)"
 // @Success 200 {object} internal.APIResponse[zelta.BackupEventsResponse] "Success"
@@ -371,6 +385,7 @@ func BackupEventsRemote(cS *clusterService.Service, zS *zelta.Service) gin.Handl
 			query.SortDir,
 			query.JobID,
 			query.Search,
+			query.Statuses,
 		)
 		if err != nil {
 			writeBackupEventStorageError(c, "list_backup_events_failed", err)
