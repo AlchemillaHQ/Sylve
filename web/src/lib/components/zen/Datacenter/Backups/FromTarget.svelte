@@ -584,7 +584,7 @@ under sponsorship from the FreeBSD Foundation.
 						id="{id}-guest"
 						value={guest}
 						inputmode="numeric"
-						placeholder="Like 100"
+						placeholder={guestKind === 'vm' ? 'VM ID' : 'Jail ID'}
 						class="font-mono"
 						disabled={saving}
 						oninput={(event) => (guest = event.currentTarget.value)}
@@ -605,7 +605,7 @@ under sponsorship from the FreeBSD Foundation.
 				<Input
 					id="{id}-destination"
 					value={destination}
-					placeholder="Like tank/restored"
+					placeholder="Destination Dataset"
 					class="font-mono"
 					autocomplete="off"
 					spellcheck={false}

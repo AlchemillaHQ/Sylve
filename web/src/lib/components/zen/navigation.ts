@@ -20,21 +20,37 @@ export interface NavigationItem {
 	defaultOpen?: boolean;
 }
 
-export function isCurrent(item: NavigationItem, pathname: string): boolean {
-	return Boolean(item.href && (pathname === item.href || pathname.startsWith(`${item.href}/`)));
+function matches(href: string, pathname: string): boolean {
+	return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export function containsCurrent(item: NavigationItem, pathname: string): boolean {
+export function currentHref(items: NavigationItem[], pathname: string): string | null {
+	let best: string | null = null;
+	for (const item of items) {
+		if (item.href && matches(item.href, pathname) && item.href.length > (best?.length ?? -1)) {
+			best = item.href;
+		}
+		const nested = item.children ? currentHref(item.children, pathname) : null;
+		if (nested && nested.length > (best?.length ?? -1)) best = nested;
+	}
+	return best;
+}
+
+export function isCurrent(item: NavigationItem, current: string | null): boolean {
+	return Boolean(item.href && item.href === current);
+}
+
+export function containsCurrent(item: NavigationItem, current: string | null): boolean {
 	return (
-		isCurrent(item, pathname) ||
-		Boolean(item.children?.some((child) => containsCurrent(child, pathname)))
+		isCurrent(item, current) ||
+		Boolean(item.children?.some((child) => containsCurrent(child, current)))
 	);
 }
 
-export function activeAncestors(items: NavigationItem[], pathname: string): string[] {
+export function activeAncestors(items: NavigationItem[], current: string | null): string[] {
 	return items.flatMap((item) =>
-		item.children && containsCurrent(item, pathname)
-			? [item.id, ...activeAncestors(item.children, pathname)]
+		item.children && containsCurrent(item, current)
+			? [item.id, ...activeAncestors(item.children, current)]
 			: []
 	);
 }

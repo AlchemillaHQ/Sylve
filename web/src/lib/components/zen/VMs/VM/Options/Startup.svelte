@@ -165,7 +165,7 @@ under sponsorship from the FreeBSD Foundation.
 			<Input
 				id="{id}-startOrder"
 				value={draft.startOrder}
-				placeholder="Like 10"
+				placeholder="Start Order"
 				inputmode="numeric"
 				autocomplete="off"
 				disabled={saving || !draft.startAtBoot}
@@ -186,7 +186,7 @@ under sponsorship from the FreeBSD Foundation.
 				<Input
 					id="{id}-waitTime"
 					value={draft.waitTime}
-					placeholder="Like 30"
+					placeholder="Wait Time"
 					inputmode="numeric"
 					autocomplete="off"
 					class="pr-18"

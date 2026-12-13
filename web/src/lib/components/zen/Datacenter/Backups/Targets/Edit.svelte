@@ -104,7 +104,7 @@ under sponsorship from the FreeBSD Foundation.
 		<Input
 			id="{id}-name"
 			value={name}
-			placeholder="Like Offsite NAS"
+			placeholder="Name"
 			autocomplete="off"
 			spellcheck={false}
 			disabled={saving}

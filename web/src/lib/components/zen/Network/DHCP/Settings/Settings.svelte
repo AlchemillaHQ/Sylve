@@ -395,7 +395,7 @@ under sponsorship from the FreeBSD Foundation.
 					id="{id}-dnsServers"
 					value={draft.dnsServers}
 					label="Upstream DNS servers"
-					placeholder="1.1.1.1"
+					placeholder="Address"
 					problem={dnsServerProblem}
 					disabled={locked}
 					invalid={Boolean(problem('dnsServers'))}

@@ -324,7 +324,7 @@ under sponsorship from the FreeBSD Foundation.
 													id="{id}-size-{draft.key}"
 													class="pr-10"
 													bind:value={draft.size}
-													placeholder="e.g. 20G"
+													placeholder="Size"
 													autocomplete="off"
 													spellcheck={false}
 													disabled={saving}

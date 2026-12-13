@@ -141,7 +141,7 @@ under sponsorship from the FreeBSD Foundation.
 		'name',
 		'Name',
 		'Shown in backup jobs and restores. Each target needs its own name.',
-		'Like Offsite NAS',
+		'Name',
 		false
 	)}
 	<div class="grid gap-4 sm:grid-cols-[minmax(0,1fr)_10rem]">
@@ -149,15 +149,15 @@ under sponsorship from the FreeBSD Foundation.
 			'sshHost',
 			'SSH Host',
 			'The backup server, as user@host. The host can be a name, an IPv4 address or an IPv6 address.',
-			'Like root@backup.example.com'
+			'SSH Host'
 		)}
-		{@render text('sshPort', 'Port', 'The SSH port on the backup server. Usually 22.', 'Like 22')}
+		{@render text('sshPort', 'Port', 'The SSH port on the backup server. Usually 22.', 'Port')}
 	</div>
 	{@render text(
 		'backupRoot',
 		'Backup Root',
-		'The ZFS dataset on the backup server that holds every backup sent to this target.',
-		'Like tank/backups'
+		'The ZFS dataset on the backup server, like tank/backups, that holds every backup sent to this target.',
+		'Backup Root'
 	)}
 	{@const keyError = problem('sshKey')}
 	<FieldBlock

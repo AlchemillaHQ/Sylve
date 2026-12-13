@@ -337,7 +337,7 @@ under sponsorship from the FreeBSD Foundation.
 			id="{id}-{field}"
 			value={draft[field]}
 			inputmode="numeric"
-			placeholder="Like 7"
+			placeholder={label}
 			disabled={saving}
 			oninput={(event) => (draft[field] = event.currentTarget.value)}
 			onblur={() => touched.add(field)}
@@ -587,7 +587,7 @@ under sponsorship from the FreeBSD Foundation.
 					<Input
 						id="{id}-cron"
 						value={draft.cron}
-						placeholder="Like 0 3 * * *"
+						placeholder="Cron Expression"
 						class="font-mono"
 						autocomplete="off"
 						spellcheck={false}
@@ -691,7 +691,7 @@ under sponsorship from the FreeBSD Foundation.
 		<Input
 			id="{id}-name"
 			value={draft.name}
-			placeholder="Like Nightly Database"
+			placeholder="Name"
 			autocomplete="off"
 			spellcheck={false}
 			disabled={saving}

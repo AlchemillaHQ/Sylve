@@ -836,7 +836,7 @@ under sponsorship from the FreeBSD Foundation.
 						bind:value={draft.cronExpr}
 						disabled={formDisabled}
 						required
-						placeholder="0 3 1 * *"
+						placeholder="Cron Expression"
 						aria-describedby="{id}-cron-help"
 						aria-invalid={!validForm}
 					/>

@@ -14,7 +14,13 @@ under sponsorship from the FreeBSD Foundation.
 	import { ScrollArea } from '$lib/components/ui/scroll-area/index.js';
 	import * as Sidebar from '$lib/components/ui/sidebar/index.js';
 	import { PersistedState, watch } from 'runed';
-	import { activeAncestors, containsCurrent, isCurrent, type NavigationItem } from './navigation';
+	import {
+		activeAncestors,
+		containsCurrent,
+		currentHref,
+		isCurrent,
+		type NavigationItem
+	} from './navigation';
 
 	let {
 		items,
@@ -22,6 +28,7 @@ under sponsorship from the FreeBSD Foundation.
 		label = 'Node navigation'
 	}: { items: NavigationItem[]; pathname: string; label?: string } = $props();
 	const sidebar = Sidebar.useSidebar();
+	let match = $derived(currentHref(items, pathname));
 	const id = $props.id();
 	const expanded = new PersistedState<Record<string, boolean>>('sylve-zen-nav-expanded', {});
 	const buttonClass = 'h-9 gap-2.5 rounded-lg text-[13px]';
@@ -33,9 +40,7 @@ under sponsorship from the FreeBSD Foundation.
 	watch(
 		() => pathname,
 		() => {
-			const ancestors = Object.fromEntries(
-				activeAncestors(items, pathname).map((key) => [key, true])
-			);
+			const ancestors = Object.fromEntries(activeAncestors(items, match).map((key) => [key, true]));
 			expanded.current = { ...expanded.current, ...ancestors };
 			flyout = null;
 		}
@@ -64,8 +69,8 @@ under sponsorship from the FreeBSD Foundation.
 
 {#snippet branches(list: NavigationItem[], depth: number)}
 	{#each list as item (item.id)}
-		{@const current = isCurrent(item, pathname)}
-		{@const inBranch = containsCurrent(item, pathname)}
+		{@const current = isCurrent(item, match)}
+		{@const inBranch = containsCurrent(item, match)}
 		{@const open = expanded.current[item.id] ?? (inBranch || item.defaultOpen || false)}
 		<Sidebar.MenuItem data-nav-depth={depth}>
 			{#if item.children?.length}
