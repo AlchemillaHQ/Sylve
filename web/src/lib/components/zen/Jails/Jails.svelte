@@ -59,6 +59,7 @@ under sponsorship from the FreeBSD Foundation.
 	let fetched = $state.raw<Jail[] | APIResponse>(initial.jails);
 	let jails = $state.raw<Jail[]>(Array.isArray(initial.jails) ? initial.jails : []);
 	let live = $state.raw<Map<number, Live>>(new Map());
+	let checked = $state(false);
 	let loading = $state(false);
 	let now = $state(Date.now());
 	let removing = $state.raw<Jail | null>(null);
@@ -90,7 +91,10 @@ under sponsorship from the FreeBSD Foundation.
 			if (lifetime.signal.aborted || isRequestCancellation(error) || current !== generation) return;
 			fetched = { status: 'error', message: 'jails_unreachable', error: '' };
 		} finally {
-			if (!lifetime.signal.aborted && current === generation) loading = false;
+			if (!lifetime.signal.aborted && current === generation) {
+				loading = false;
+				checked = true;
+			}
 		}
 	}
 
@@ -194,10 +198,15 @@ under sponsorship from the FreeBSD Foundation.
 			</a>
 			<span class="text-muted-foreground shrink-0 font-mono text-xs">{jail.ctId}</span>
 		</span>
-		<span class="text-muted-foreground flex max-w-full min-w-0 items-center gap-2 text-xs">
-			{@render dot(status.tone)}
-			<span class="truncate" title={status.label}>{status.label}</span>
-		</span>
+		{#if checked}
+			<span class="text-muted-foreground flex max-w-full min-w-0 items-center gap-2 text-xs">
+				{@render dot(status.tone)}
+				<span class="truncate" title={status.label}>{status.label}</span>
+			</span>
+		{:else}
+			<span class="bg-muted my-0.5 block h-3 w-20 animate-pulse rounded" aria-hidden="true"></span>
+			<span class="sr-only">Checking its state…</span>
+		{/if}
 	</div>
 {/snippet}
 
@@ -259,7 +268,11 @@ under sponsorship from the FreeBSD Foundation.
 	{@const state = live.get(jail.ctId)}
 	{@const canPower = allowed('Guest.PowerMgmt', `/jail/${jail.ctId}`)}
 	{@const canAllocate = allowed('Guest.Allocate', `/jail/${jail.ctId}`)}
-	{@const waiting = acting.has(jail.ctId) ? 'Wait for the last request to finish' : ''}
+	{@const waiting = !checked
+		? 'Checking its state…'
+		: acting.has(jail.ctId)
+			? 'Wait for the last request to finish'
+			: ''}
 	<div class="flex justify-end">
 		<DropdownMenu.Root>
 			<DropdownMenu.Trigger>
