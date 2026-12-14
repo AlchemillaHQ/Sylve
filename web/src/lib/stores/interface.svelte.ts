@@ -86,6 +86,7 @@ export const zenRoutes = [
 	'/[node]/directory-services/kerberos/realms',
 	'/[node]/directory-services/kerberos/keytabs',
 	'/[node]/directory-services/kerberos/settings',
+	'/[node]/system/services',
 	'/[node]/vm/[rid]',
 	'/[node]/vm/[rid]/summary',
 	'/[node]/vm/[rid]/console',
