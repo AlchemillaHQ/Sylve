@@ -503,7 +503,13 @@ export function getNodeNavigation(
 					icon: 'icon-[mdi--shield-key]',
 					need: ['User.Modify', '/access'],
 					children: [
-						preview('system-auth-users', 'Users', 'icon-[mdi--account]', host),
+						{
+							id: 'system-auth-users',
+							label: 'Users',
+							icon: 'icon-[mdi--account]',
+							href: `/${node}/authentication/users/pam`,
+							need: host
+						},
 						preview('system-auth-groups', 'Unix Groups', 'icon-[mdi--account-group]', host)
 					]
 				},
