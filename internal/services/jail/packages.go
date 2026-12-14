@@ -112,7 +112,7 @@ func (s *Service) resolvePackageTarget(ctx context.Context, jail *jailModels.Jai
 	if err != nil {
 		return pkgmanager.Target{}, false, err
 	}
-	root, _, err := s.resolveFilesystemDatasetMountpoint(ctx, dataset, storage.GUID)
+	root, rootDataset, err := s.resolveFilesystemDatasetMountpoint(ctx, dataset, storage.GUID)
 	if err != nil {
 		return pkgmanager.Target{}, false, fmt.Errorf("jail_dataset_mountpoint_not_usable: %w", err)
 	}
@@ -120,7 +120,8 @@ func (s *Service) resolvePackageTarget(ctx context.Context, jail *jailModels.Jai
 	if err != nil {
 		return pkgmanager.Target{}, false, fmt.Errorf("jail_runtime_unavailable: %w", err)
 	}
-	target := pkgmanager.Target{Name: s.GetCTIDHash(jail.CTID), Root: root, Dataset: dataset, GUID: storage.GUID, Offline: true}
+	target := pkgmanager.Target{Name: s.GetCTIDHash(jail.CTID), Root: root, Dataset: dataset, GUID: storage.GUID, Offline: true,
+		ReadOnly: rootDataset.Properties["readonly"].Value == "on"}
 	for _, running := range targets {
 		if running.Name != target.Name {
 			if filepath.Clean(running.Root) == filepath.Clean(root) {
@@ -143,6 +144,13 @@ func (s *Service) resolvePackageTarget(ctx context.Context, jail *jailModels.Jai
 		return pkgmanager.Target{}, false, err
 	}
 	return target, safe && !target.Offline, nil
+}
+
+func writableTarget(target pkgmanager.Target) error {
+	if target.ReadOnly {
+		return fmt.Errorf("package_root_readonly")
+	}
+	return nil
 }
 
 func upgradableTarget(target pkgmanager.Target) error {
@@ -261,6 +269,7 @@ func (s *Service) readPackages(ctx context.Context, jail *jailModels.Jail, guid 
 		} else {
 			view.Offline = target.Offline
 			view.SharedSystem = target.SharedSystem
+			view.ReadOnly = target.ReadOnly
 			view.SnapshotSupported = safe
 			inventory, readErr := s.packages.client(target, nil).Inventory(readCtx)
 			if readErr != nil {
@@ -449,6 +458,9 @@ func (s *Service) StartPackageOperation(ctx context.Context, ctID uint, action s
 	}
 	target, _, err := s.packages.resolve(ctx, jail)
 	if err != nil {
+		return jailTypes.PackageJob{}, err
+	}
+	if err = writableTarget(target); err != nil {
 		return jailTypes.PackageJob{}, err
 	}
 	if action == "pkg-upgrade" {

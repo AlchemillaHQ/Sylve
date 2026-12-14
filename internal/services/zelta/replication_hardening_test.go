@@ -727,3 +727,66 @@ func TestSelfFenceLeavesANewPolicysGuestRunning(t *testing.T) {
 		t.Fatalf("a promotable policy without a lease wasn't fenced: %v", driver.fenced)
 	}
 }
+
+func TestSelfFenceUnfencesTheOwnersGuestOnceItsPolicyIsDeleted(t *testing.T) {
+	t.Setenv("SYLVE_DATA_PATH", t.TempDir())
+	db := newZeltaServiceTestDB(t,
+		&clusterModels.ReplicationPolicy{}, &clusterModels.ReplicationPolicyTarget{},
+		&clusterModels.ReplicationLease{}, &clusterModels.ReplicationGuestOperation{}, &vmModels.VM{},
+	)
+	policy := func(id uint, owner string, enabled bool) clusterModels.ReplicationPolicy {
+		return clusterModels.ReplicationPolicy{
+			ID: id, Name: "p", GuestType: clusterModels.ReplicationGuestTypeVM, GuestID: 9900 + id,
+			SourceNodeID: owner, ActiveNodeID: owner, OwnerEpoch: 1, Enabled: enabled,
+			ProtectionState: clusterModels.ReplicationProtectionStateInitializing,
+			Targets:         []clusterModels.ReplicationPolicyTarget{{NodeID: "node-c"}},
+		}
+	}
+	deleted, foreign, disabled, live := policy(81, "node-a", true), policy(82, "node-b", true),
+		policy(83, "node-a", false), policy(84, "node-a", true)
+	for _, kept := range []*clusterModels.ReplicationPolicy{&disabled, &live} {
+		if err := db.Create(kept).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := db.Model(&disabled).Update("enabled", false).Error; err != nil {
+		t.Fatal(err)
+	}
+
+	service := newTestZeltaService(db)
+	service.Cluster = newTestClusterService(db, "node-a")
+	service.replicationGuestDriverFactory = func(string) (replicationGuestDriver, error) {
+		return &recordingFenceGuestDriver{}, nil
+	}
+	service.replaceReplicationFenceCache(map[uint]replicationFenceObservation{
+		81: {Policy: deleted}, 82: {Policy: foreign}, 83: {Policy: disabled}, 84: {Policy: live},
+	})
+	var unfenced []uint
+	failure := errors.New("zfs busy")
+	service.replicationGuestUnfencer = func(_ context.Context, policy *clusterModels.ReplicationPolicy) error {
+		unfenced = append(unfenced, policy.ID)
+		return failure
+	}
+
+	err := service.selfFenceExpiredLeasesForLocalNode(t.Context(), "node-a")
+	if !errors.Is(err, failure) || len(unfenced) != 1 || unfenced[0] != 81 {
+		t.Fatalf("first pass unfenced %v, err %v", unfenced, err)
+	}
+	if _, kept := service.snapshotReplicationFenceCache()[81]; !kept {
+		t.Fatal("a failed unfence wasn't kept for a retry")
+	}
+
+	failure = nil
+	_ = service.selfFenceExpiredLeasesForLocalNode(t.Context(), "node-a")
+	if len(unfenced) != 2 || unfenced[1] != 81 {
+		t.Fatalf("the retry unfenced %v", unfenced)
+	}
+	if _, kept := service.snapshotReplicationFenceCache()[81]; kept {
+		t.Fatal("an unfenced deleted policy stayed observed")
+	}
+
+	_ = service.selfFenceExpiredLeasesForLocalNode(t.Context(), "node-a")
+	if len(unfenced) != 2 {
+		t.Fatalf("a finished unfence ran again: %v", unfenced)
+	}
+}

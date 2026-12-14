@@ -60,6 +60,7 @@ type PackageView struct {
 	Ready                bool                 `json:"ready"`
 	Offline              bool                 `json:"offline"`
 	SharedSystem         bool                 `json:"sharedSystem"`
+	ReadOnly             bool                 `json:"readOnly"`
 	Reason               string               `json:"reason"`
 	SnapshotSupported    bool                 `json:"snapshotSupported"`
 	InventoryAt          *time.Time           `json:"inventoryAt"`
