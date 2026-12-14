@@ -20,6 +20,7 @@ under sponsorship from the FreeBSD Foundation.
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import { ScrollArea } from '$lib/components/ui/scroll-area/index.js';
 	import * as Tooltip from '$lib/components/ui/tooltip/index.js';
+	import { allowed } from '$lib/stores/permissions.svelte';
 	import {
 		packageReason,
 		safeAdvisoryURL,
@@ -31,7 +32,10 @@ under sponsorship from the FreeBSD Foundation.
 	import { useInterval } from 'runed';
 	import { onMount, untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
+	import BlockedButton from '../../../Datacenter/Backups/BlockedButton.svelte';
 	import Toggle from '../../../VMs/Create/Toggle.svelte';
+	import { sendPower } from '../../jails';
+	import { getJailPage } from '../context';
 	import { isRunning, jobIcon, jobTitle, PHASES } from './packages';
 
 	let {
@@ -52,6 +56,7 @@ under sponsorship from the FreeBSD Foundation.
 
 	const controller = new AbortController();
 	const options = () => ({ hostname, signal: controller.signal });
+	const page = getJailPage();
 
 	let current = $state(untrack(() => taskId));
 	let job = $state.raw<PackageJob | null>(null);
@@ -68,6 +73,8 @@ under sponsorship from the FreeBSD Foundation.
 	let snapshotSupported = $state(false);
 	let ready = $state(false);
 	let readyReason = $state('Checking the jail…');
+	let offline = $state(false);
+	let starting = $state(false);
 	let unavailable = $state(false);
 	let now = $state(Date.now());
 	let notified = 0;
@@ -168,6 +175,7 @@ under sponsorship from the FreeBSD Foundation.
 				const view = (await onChanged()) ?? (await getJailPackages(ctId, options()));
 				if (controller.signal.aborted || requested !== current) return;
 				const usable = view && !isAPIResponse(view) ? view : null;
+				offline = Boolean(usable?.offline);
 				ready = Boolean(
 					usable?.ready && !usable.offline && !usable.sharedSystem && !usable.readOnly
 				);
@@ -180,7 +188,7 @@ under sponsorship from the FreeBSD Foundation.
 							'The jail couldn’t be checked.'
 						)
 					: usable.offline
-						? 'Start the jail to apply these changes. The preview hasn’t changed anything.'
+						? 'Start the jail to apply this preview'
 						: !usable.ready
 							? packageReason(usable.reason || 'package_operation_in_progress')
 							: usable.sharedSystem
@@ -207,6 +215,22 @@ under sponsorship from the FreeBSD Foundation.
 			if (!isRequestCancellation(cause)) error = 'This package job couldn’t be read.';
 		} finally {
 			loading = false;
+		}
+	}
+
+	async function startJail() {
+		const jail = page.jail;
+		if (!jail || starting) return;
+		starting = true;
+		try {
+			if (!(await sendPower(jail, 'start', hostname))) return;
+			void page.refresh();
+			for (let attempt = 0; attempt < 30 && offline && !controller.signal.aborted; attempt++) {
+				await new Promise((resolve) => setTimeout(resolve, 2000));
+				await refresh(true);
+			}
+		} finally {
+			if (!controller.signal.aborted) starting = false;
 		}
 	}
 
@@ -426,7 +450,9 @@ under sponsorship from the FreeBSD Foundation.
 							viewportProps={{ class: 'max-h-64 overscroll-contain' }}
 						>
 							<table class="w-full text-left text-xs">
-								<thead class="bg-muted/50 text-muted-foreground sticky top-0">
+								<thead
+									class="text-muted-foreground sticky top-0 z-10 [&_th]:bg-muted [&_th]:shadow-[inset_0_-1px_0_var(--border)]"
+								>
 									<tr>
 										<th class="px-3 py-2 font-medium">Package</th>
 										<th class="px-3 py-2 font-medium">Change</th>
@@ -479,6 +505,39 @@ under sponsorship from the FreeBSD Foundation.
 							<p class="text-destructive text-sm" role="alert">
 								This preview has expired. Create a new one to continue.
 							</p>
+						{:else if offline}
+							<div
+								class="flex flex-wrap items-center gap-3 rounded-md border px-3 py-2.5"
+								role="status"
+							>
+								<span
+									class="icon-[lucide--circle-pause] text-muted-foreground size-4 shrink-0"
+									aria-hidden="true"
+								></span>
+								<p class="min-w-0 flex-1 text-sm">
+									<span class="font-medium">{page.jail?.name ?? 'The jail'}</span> is stopped. Upgrades
+									run inside the jail, so start it to apply this preview. Previewing didn’t change anything.
+								</p>
+								{#if starting}
+									<Button variant="outline" class="h-9 gap-2" disabled>
+										<span
+											class="icon-[lucide--loader-circle] size-4 animate-spin"
+											aria-hidden="true"
+										></span>
+										Starting…
+									</Button>
+								{:else}
+									<BlockedButton
+										label="Start Jail"
+										icon="icon-[lucide--play]"
+										variant="outline"
+										reason={allowed('Guest.PowerMgmt', `/jail/${ctId}`)
+											? ''
+											: 'You can’t start this jail'}
+										onclick={() => void startJail()}
+									/>
+								{/if}
+							</div>
 						{:else if readyReason && !ready}
 							<p class="text-muted-foreground text-sm">{readyReason}</p>
 						{/if}
