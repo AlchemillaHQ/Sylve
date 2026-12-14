@@ -4,9 +4,11 @@ package container
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -143,6 +145,11 @@ func (s *Service) SaveRegistryCredential(ctx context.Context, req containerServi
 	if credential.Registry == "" || strings.ContainsAny(credential.Registry, " /") || credential.Username == "" || credential.Password == "" {
 		return credential, fmt.Errorf("invalid_registry_credential")
 	}
+	if req.Check {
+		if err := s.checkLogin(ctx, credential); err != nil {
+			return credential, err
+		}
+	}
 	err := s.DB.WithContext(ctx).Clauses(clause.OnConflict{
 		Columns:   []clause.Column{{Name: "registry"}},
 		DoUpdates: clause.AssignmentColumns([]string{"username", "password", "updated_at"}),
@@ -151,6 +158,44 @@ func (s *Service) SaveRegistryCredential(ctx context.Context, req containerServi
 		return credential, err
 	}
 	return credential, s.writeAuthFile(ctx)
+}
+
+func (s *Service) checkLogin(ctx context.Context, credential containerModels.RegistryCredential) error {
+	if s.checkLoginFn != nil {
+		return loginError(s.checkLoginFn(ctx, credential))
+	}
+	var basic models.BasicSettings
+	if err := s.DB.WithContext(ctx).First(&basic).Error; err != nil {
+		return err
+	}
+	if len(basic.Pools) == 0 {
+		return fmt.Errorf("registry_check_unavailable: no pool is set up for containers")
+	}
+	ctx, cancel := context.WithTimeout(ctx, loginCheckTimeout)
+	defer cancel()
+	body := map[string]string{"username": credential.Username, "password": credential.Password, "serveraddress": credential.Registry}
+	return loginError(s.api(ctx, basic.Pools[0], "login", http.MethodPost, podmanURL+"/auth", body, nil))
+}
+
+const loginCheckTimeout = 30 * time.Second
+
+var loginRefused = regexp.MustCompile(`(?i)unauthorized|forbidden|denied|invalid username|incorrect username`)
+
+func loginError(err error) error {
+	if err == nil {
+		return nil
+	}
+	message := strings.TrimSpace(strings.TrimPrefix(err.Error(), "podman_login_failed:"))
+	if errors.Is(err, context.DeadlineExceeded) {
+		return fmt.Errorf("registry_unreachable: no answer within %s", loginCheckTimeout)
+	}
+	if !strings.HasPrefix(message, "login attempt to ") {
+		return fmt.Errorf("registry_check_unavailable: %s", message)
+	}
+	if loginRefused.MatchString(message) {
+		return fmt.Errorf("registry_login_refused: %s", message)
+	}
+	return fmt.Errorf("registry_unreachable: %s", message)
 }
 
 func (s *Service) DeleteRegistryCredential(ctx context.Context, id uint) error {

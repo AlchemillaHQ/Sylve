@@ -172,7 +172,7 @@ export async function getRegistryCredentials(hostname?: string): Promise<Registr
 }
 
 export async function saveRegistryCredential(
-	data: { registry: string; username: string; password: string },
+	data: { registry: string; username: string; password: string; check?: boolean },
 	hostname?: string
 ): Promise<RegistryCredential | APIResponse> {
 	return await apiRequestResult(

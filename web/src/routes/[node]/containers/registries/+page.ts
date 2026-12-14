@@ -1,9 +1,11 @@
 import { getRegistryCredentials } from '$lib/api/container/resources';
+import { ui } from '$lib/stores/interface.svelte';
 import { SEVEN_DAYS } from '$lib/utils';
 import { cachedFetch } from '$lib/utils/http';
 
 export async function load({ params }) {
 	const node = params.node;
+	if (ui.zen) return { zen: true as const, node };
 	const credentials = await cachedFetch(
 		'container-registries',
 		() => getRegistryCredentials(node),
@@ -12,5 +14,5 @@ export async function load({ params }) {
 		node
 	);
 
-	return { node, credentials };
+	return { zen: false as const, node, credentials };
 }
