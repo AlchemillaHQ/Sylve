@@ -187,7 +187,7 @@ export async function getContainerLogs(
 
 export async function getStats(
 	ocId: number,
-	step: GFSStep,
+	step: GFSStep | 'minutely',
 	options?: NodeAPIDataRequestOptions
 ): Promise<ContainerStat[] | APIResponse> {
 	return await apiRequestResult(
