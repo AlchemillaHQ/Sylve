@@ -514,9 +514,13 @@ under sponsorship from the FreeBSD Foundation.
 									class="icon-[lucide--circle-pause] text-muted-foreground size-4 shrink-0"
 									aria-hidden="true"
 								></span>
-								<p class="min-w-0 flex-1 text-sm">
+								<p
+									class="min-w-0 flex-1 text-sm sm:truncate"
+									title="{page.jail?.name ??
+										'The jail'} is stopped. Upgrades run inside the jail, so start it to apply this preview."
+								>
 									<span class="font-medium">{page.jail?.name ?? 'The jail'}</span> is stopped. Upgrades
-									run inside the jail, so start it to apply this preview. Previewing didn’t change anything.
+									run inside the jail, so start it to apply this preview.
 								</p>
 								{#if starting}
 									<Button variant="outline" class="h-9 gap-2" disabled>
