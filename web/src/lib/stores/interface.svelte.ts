@@ -78,6 +78,7 @@ export const zenRoutes = [
 	'/[node]/container/[ocid]/options',
 	'/[node]/container/[ocid]/permissions',
 	'/[node]/containers/images',
+	'/[node]/containers/networks',
 	'/[node]/vm/[rid]',
 	'/[node]/vm/[rid]/summary',
 	'/[node]/vm/[rid]/console',

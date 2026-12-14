@@ -403,7 +403,13 @@ export function getNodeNavigation(
 					href: `/${node}/containers/images`,
 					need: host
 				},
-				preview('containers-networks', 'Networks', 'icon-[mdi--lan]', host),
+				{
+					id: 'containers-networks',
+					label: 'Networks',
+					icon: 'icon-[lucide--network]',
+					href: `/${node}/containers/networks`,
+					need: host
+				},
 				preview('containers-registries', 'Registries', 'icon-[mdi--key-chain-variant]', host)
 			]
 		},
