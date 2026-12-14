@@ -80,6 +80,7 @@ export const zenRoutes = [
 	'/[node]/containers/images',
 	'/[node]/containers/networks',
 	'/[node]/containers/registries',
+	'/[node]/services/certificates',
 	'/[node]/vm/[rid]',
 	'/[node]/vm/[rid]/summary',
 	'/[node]/vm/[rid]/console',

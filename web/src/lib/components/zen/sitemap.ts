@@ -425,7 +425,13 @@ export function getNodeNavigation(
 			icon: 'icon-[material-symbols--design-services-outline-rounded]',
 			need: host,
 			children: [
-				preview('services-certificates', 'Certificates', 'icon-[mdi--certificate-outline]'),
+				{
+					id: 'services-certificates',
+					label: 'Certificates',
+					icon: 'icon-[lucide--shield-check]',
+					href: `/${node}/services/certificates`,
+					need: host
+				},
 				preview('services-dynamic-dns', 'Dynamic DNS', 'icon-[mdi--dns]')
 			]
 		},
