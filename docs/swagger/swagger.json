@@ -7546,6 +7546,7 @@
                         "BearerAuth": []
                     }
                 ],
+                "description": "With background set, the node pulls the image on its own and the reply comes at once. List the pool's pulls to follow it.",
                 "consumes": [
                     "application/json"
                 ],
@@ -7572,6 +7573,87 @@
                         "schema": {
                             "$ref": "#/definitions/internal_handlers_container.PullImageRequest"
                         }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Pulled",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "202": {
+                        "description": "Pulling in the background",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_interfaces_services_container_ImagePull"
+                        }
+                    }
+                }
+            }
+        },
+        "/container/images/{pool}/pulls": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Pulls that are running, plus finished ones: successes for ten minutes, failures for a day or until dismissed.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Container"
+                ],
+                "summary": "List a pool's image pulls",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Pool",
+                        "name": "pool",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Success",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-array_github_com_alchemillahq_sylve_internal_interfaces_services_container_ImagePull"
+                        }
+                    }
+                }
+            }
+        },
+        "/container/images/{pool}/pulls/{id}": {
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Forgets a finished pull, or stops one that's still running.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Container"
+                ],
+                "summary": "Dismiss an image pull",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Pool",
+                        "name": "pool",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Pull ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
                     }
                 ],
                 "responses": {
@@ -34455,6 +34537,26 @@
                 }
             }
         },
+        "github_com_alchemillahq_sylve_internal.APIResponse-array_github_com_alchemillahq_sylve_internal_interfaces_services_container_ImagePull": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_interfaces_services_container.ImagePull"
+                    }
+                },
+                "error": {
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_alchemillahq_sylve_internal.APIResponse-array_github_com_alchemillahq_sylve_internal_interfaces_services_container_ListItem": {
             "type": "object",
             "properties": {
@@ -35943,6 +36045,23 @@
             "properties": {
                 "data": {
                     "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_interfaces_services_container.ImageInfo"
+                },
+                "error": {
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_interfaces_services_container_ImagePull": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_interfaces_services_container.ImagePull"
                 },
                 "error": {
                     "type": "string"
@@ -43114,6 +43233,12 @@
         "github_com_alchemillahq_sylve_internal_interfaces_services_container.Image": {
             "type": "object",
             "properties": {
+                "containers": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
                 "created": {
                     "type": "string"
                 },
@@ -43125,6 +43250,9 @@
                     "items": {
                         "type": "string"
                     }
+                },
+                "os": {
+                    "type": "string"
                 },
                 "previous": {
                     "type": "string"
@@ -43169,6 +43297,35 @@
                     "items": {
                         "type": "string"
                     }
+                }
+            }
+        },
+        "github_com_alchemillahq_sylve_internal_interfaces_services_container.ImagePull": {
+            "type": "object",
+            "properties": {
+                "error": {
+                    "type": "string"
+                },
+                "finishedAt": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "image": {
+                    "type": "string"
+                },
+                "os": {
+                    "type": "string"
+                },
+                "pool": {
+                    "type": "string"
+                },
+                "startedAt": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
                 }
             }
         },
@@ -51959,6 +52116,9 @@
                 "image"
             ],
             "properties": {
+                "background": {
+                    "type": "boolean"
+                },
                 "image": {
                     "type": "string"
                 },

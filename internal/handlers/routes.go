@@ -220,6 +220,8 @@ func RegisterRoutes(r *gin.Engine,
 			containers.DELETE("/networks/:id", containerHandlers.DeleteNetwork(containerService))
 			containers.GET("/images/:pool", containerHandlers.ListImages(containerService))
 			containers.POST("/images/:pool/pull", containerHandlers.PullImage(containerService))
+			containers.GET("/images/:pool/pulls", containerHandlers.ListImagePulls(containerService))
+			containers.DELETE("/images/:pool/pulls/:id", containerHandlers.DismissImagePull(containerService))
 			containers.POST("/images/:pool/prune", containerHandlers.PruneImages(containerService))
 			containers.DELETE("/images/:pool/:id", containerHandlers.RemoveImage(containerService))
 			containers.GET("/catalog", containerHandlers.ListCatalog(containerService))

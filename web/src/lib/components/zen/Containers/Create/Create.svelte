@@ -84,11 +84,13 @@ under sponsorship from the FreeBSD Foundation.
 	let {
 		hostname,
 		containers,
+		start,
 		onClose,
 		onCreated
 	}: {
 		hostname: string;
 		containers: Item[];
+		start?: { image: string; os: Draft['os']; pool: string; name: string };
 		onClose: () => void;
 		onCreated: () => void;
 	} = $props();
@@ -97,6 +99,7 @@ under sponsorship from the FreeBSD Foundation.
 	const lifetime = new AbortController();
 	const host = untrack(() => hostname);
 	const others = untrack(() => containers);
+	const seed = untrack(() => start);
 	const hostAdmin = allowed('Sys.Modify', nodePath(host));
 	const stacks = new Set(others.map((container) => container.stack).filter(Boolean));
 
@@ -111,7 +114,7 @@ under sponsorship from the FreeBSD Foundation.
 	let apps = $state.raw<CatalogApp[] | null>(null);
 	let catalogFailure = $state('');
 
-	let phase = $state<Phase>('pick');
+	let phase = $state<Phase>(seed ? 'wizard' : 'pick');
 	let opening = $state('');
 	let pickError = $state('');
 	let search = $state('');
@@ -123,7 +126,20 @@ under sponsorship from the FreeBSD Foundation.
 	let rendering = $state(false);
 	let appError = $state('');
 
-	let draft = $state<Draft>(initialDraft());
+	let draft = $state<Draft>(
+		seed
+			? {
+					...initialDraft(),
+					image: seed.image,
+					os: seed.os,
+					pool: seed.pool,
+					name: uniqueName(
+						seed.name,
+						new Set(others.map((container) => container.name.toLowerCase()))
+					)
+				}
+			: initialDraft()
+	);
 	let step = $state<Step>('basics');
 	const touched = new SvelteSet<Field>();
 	let attempted = $state(false);
@@ -208,7 +224,10 @@ under sponsorship from the FreeBSD Foundation.
 		draft.ocId = next > 0 ? String(next) : '';
 		stackForm.ocId = draft.ocId;
 		const usable = context.pools.filter((pool) => !pool.blocked);
-		if (usable.length === 1) {
+		if (seed) {
+			stackForm.pool = seed.pool;
+			void loadImages(seed.pool);
+		} else if (usable.length === 1) {
 			draft.pool = usable[0].name;
 			stackForm.pool = usable[0].name;
 			void loadImages(usable[0].name);

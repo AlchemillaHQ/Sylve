@@ -10,11 +10,13 @@
 
 import { APIResponseSchema, type APIResponse } from '$lib/types/common';
 import {
+	ContainerImagePullSchema,
 	ContainerImageSchema,
 	ContainerNetworkSchema,
 	RegistryCredentialSchema,
 	UsedPortSchema,
 	type ContainerImage,
+	type ContainerImagePull,
 	type ContainerNetwork,
 	type ContainerNetworkRequest,
 	type RegistryCredential,
@@ -89,6 +91,48 @@ export async function pullContainerImage(
 		APIResponseSchema,
 		'POST',
 		{ image, os },
+		{ hostname }
+	);
+}
+
+export async function startContainerImagePull(
+	pool: string,
+	image: string,
+	os: string,
+	hostname?: string
+): Promise<ContainerImagePull | APIResponse> {
+	return await apiRequestResult(
+		`/container/images/${encodeURIComponent(pool)}/pull`,
+		ContainerImagePullSchema,
+		'POST',
+		{ image, os, background: true },
+		{ hostname }
+	);
+}
+
+export async function getContainerImagePulls(
+	pool: string,
+	hostname?: string
+): Promise<ContainerImagePull[]> {
+	return await apiRequestData(
+		`/container/images/${encodeURIComponent(pool)}/pulls`,
+		z.array(ContainerImagePullSchema),
+		'GET',
+		undefined,
+		{ hostname }
+	);
+}
+
+export async function dismissContainerImagePull(
+	pool: string,
+	id: string,
+	hostname?: string
+): Promise<APIResponse> {
+	return await apiRequestResult(
+		`/container/images/${encodeURIComponent(pool)}/pulls/${encodeURIComponent(id)}`,
+		APIResponseSchema,
+		'DELETE',
+		undefined,
 		{ hostname }
 	);
 }

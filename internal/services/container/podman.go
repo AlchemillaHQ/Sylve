@@ -246,6 +246,7 @@ func (s *Service) ReleasePool(pool string) {
 	s.poolMu.Lock()
 	delete(s.pools, pool)
 	s.poolMu.Unlock()
+	s.forgetImages(pool)
 	s.serviceMu.Lock()
 	defer s.serviceMu.Unlock()
 	s.stopService(pool)

@@ -144,8 +144,21 @@ export const ContainerImageSchema = z.object({
 	id: z.string(),
 	names: list(z.string()),
 	previous: z.string().catch(''),
+	os: z.string().catch(''),
 	size: z.number(),
-	created: z.string()
+	created: z.string(),
+	containers: list(z.number().int())
+});
+
+export const ContainerImagePullSchema = z.object({
+	id: z.string(),
+	pool: z.string(),
+	image: z.string(),
+	os: z.string().catch(''),
+	status: z.enum(['running', 'success', 'failed']),
+	error: z.string().catch(''),
+	startedAt: z.string(),
+	finishedAt: z.string().nullish()
 });
 
 export const ContainerImageInfoSchema = z.object({
@@ -188,6 +201,7 @@ export type ContainerStat = z.infer<typeof ContainerStatSchema>;
 export type ContainerStatsBootstrap = z.infer<typeof ContainerStatsBootstrapSchema>;
 export type ContainerImage = z.infer<typeof ContainerImageSchema>;
 export type ContainerImageInfo = z.infer<typeof ContainerImageInfoSchema>;
+export type ContainerImagePull = z.infer<typeof ContainerImagePullSchema>;
 export type RegistryCredential = z.infer<typeof RegistryCredentialSchema>;
 export type UsedPort = z.infer<typeof UsedPortSchema>;
 export type ContainerAction = 'start' | 'stop' | 'restart' | 'kill' | 'upgrade' | 'upgrade-stack';
