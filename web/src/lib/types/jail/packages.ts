@@ -100,6 +100,7 @@ export const PackageViewSchema = z.object({
 	ready: z.boolean(),
 	offline: z.boolean(),
 	sharedSystem: z.boolean().default(false),
+	readOnly: z.boolean().default(false),
 	reason: z.string(),
 	snapshotSupported: z.boolean(),
 	inventoryAt: z.string().nullable(),
@@ -194,6 +195,8 @@ export function packageReason(reason = '', fallback?: string): string {
 		jail_dataset_identity_unavailable: 'The jail’s filesystem could not be verified',
 		package_root_unavailable: 'The jail’s filesystem is unavailable',
 		package_root_not_mounted: 'Jail filesystem is not mounted — recorded results',
+		package_root_readonly:
+			'The jail’s root dataset is read-only, so its packages can’t be audited or changed',
 		package_root_mount_changed: 'The jail’s mounted filesystem changed. Refresh and try again.',
 		package_mount_state_changed: 'The jail’s mounted filesystems changed. Refresh and try again.',
 		package_offline_repository_unsupported: 'Offline checks require HTTP(S) or local repositories',

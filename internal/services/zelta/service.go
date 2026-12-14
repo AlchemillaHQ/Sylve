@@ -197,6 +197,7 @@ type Service struct {
 	localDatasetMounter               func(context.Context, string) error
 	replicationSnapshotDatasetState   func(context.Context, string) (string, string, error)
 	replicationJailMountCleaner       func(context.Context, uint) error
+	replicationGuestUnfencer          func(context.Context, *clusterModels.ReplicationPolicy) error
 	replicationSnapshotMetadataReader func(context.Context, string, string, string) ([]byte, bool, error)
 
 	backupOperationEnqueue            func(context.Context, string, any) error

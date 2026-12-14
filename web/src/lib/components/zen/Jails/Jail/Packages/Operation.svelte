@@ -168,7 +168,9 @@ under sponsorship from the FreeBSD Foundation.
 				const view = (await onChanged()) ?? (await getJailPackages(ctId, options()));
 				if (controller.signal.aborted || requested !== current) return;
 				const usable = view && !isAPIResponse(view) ? view : null;
-				ready = Boolean(usable?.ready && !usable.offline && !usable.sharedSystem);
+				ready = Boolean(
+					usable?.ready && !usable.offline && !usable.sharedSystem && !usable.readOnly
+				);
 				snapshotSupported = ready && Boolean(usable?.snapshotSupported);
 				if (!snapshotSupported) snapshot = false;
 				else if (justFinished) snapshot = result.scope === 'system';
@@ -183,7 +185,9 @@ under sponsorship from the FreeBSD Foundation.
 							? packageReason(usable.reason || 'package_operation_in_progress')
 							: usable.sharedSystem
 								? packageReason('package_shared_system_mount_unsupported')
-								: '';
+								: usable.readOnly
+									? packageReason('package_root_readonly')
+									: '';
 			} else if (justFinished) {
 				await onChanged();
 			}

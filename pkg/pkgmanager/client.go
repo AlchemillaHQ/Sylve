@@ -37,6 +37,7 @@ type Target struct {
 	// SharedSystem is set when a foreign mount covers a system path: reads are
 	// fine through pkg -j, but an upgrade could write through it.
 	SharedSystem bool `json:"sharedSystem,omitempty"`
+	ReadOnly     bool `json:"readOnly,omitempty"`
 }
 
 func (t Target) validate() error {

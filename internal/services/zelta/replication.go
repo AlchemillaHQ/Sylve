@@ -8698,6 +8698,13 @@ func (s *Service) unfenceReplicationGuestDatasetsIfNeeded(ctx context.Context, p
 	return nil
 }
 
+func (s *Service) unfenceDeletedReplicationGuest(ctx context.Context, policy *clusterModels.ReplicationPolicy) error {
+	if s.replicationGuestUnfencer != nil {
+		return s.replicationGuestUnfencer(ctx, policy)
+	}
+	return s.unfenceReplicationGuestDatasetsIfNeeded(ctx, policy)
+}
+
 func (s *Service) retireStaleNonOwnerJailMetadata(ctx context.Context, ctID uint, localNodeID string, expectedOwner string) (bool, error) {
 	if ctID == 0 {
 		return false, nil
@@ -9978,6 +9985,26 @@ func (s *Service) selfFenceReplicationLeasesForLocalNode(
 		fenceErr = errors.Join(fenceErr, s.selfFenceReplicationPolicy(
 			ctx, &policy, localNodeID, expectedOwner, fenceReason, requireRegistration,
 		))
+	}
+
+	for id, previous := range previousObservations {
+		if _, observed := observations[id]; observed ||
+			strings.TrimSpace(replicationPolicyOwnerNode(&previous.Policy)) != localNodeID {
+			continue
+		}
+		var count int64
+		if err := s.DB.WithContext(ctx).Model(&clusterModels.ReplicationPolicy{}).Where("id = ?", id).Count(&count).Error; err != nil {
+			observations[id] = previous
+			fenceErr = errors.Join(fenceErr, fmt.Errorf("replication_deleted_policy_lookup_failed: %w", err))
+			continue
+		}
+		if count > 0 {
+			continue
+		}
+		if err := s.unfenceDeletedReplicationGuest(ctx, &previous.Policy); err != nil {
+			observations[id] = previous
+			fenceErr = errors.Join(fenceErr, fmt.Errorf("replication_deleted_policy_unfence_failed: %w", err))
+		}
 	}
 
 	// A successful policy enumeration is authoritative: remove cache entries

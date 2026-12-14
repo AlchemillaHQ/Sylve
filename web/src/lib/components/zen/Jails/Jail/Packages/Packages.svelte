@@ -71,9 +71,11 @@ under sponsorship from the FreeBSD Foundation.
 				? loadError
 				: !view.ready
 					? packageReason(view.reason || 'package_database_unavailable')
-					: busy
-						? 'Wait for the current package job to finish'
-						: ''
+					: view.readOnly
+						? packageReason('package_root_readonly')
+						: busy
+							? 'Wait for the current package job to finish'
+							: ''
 	);
 	let auditBlock = $derived(canAudit ? block : 'You can’t audit this jail');
 	let packages = $derived(view?.packages ?? []);

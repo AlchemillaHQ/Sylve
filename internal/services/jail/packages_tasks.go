@@ -95,6 +95,9 @@ func (s *Service) ExecutePackageTask(ctx context.Context, taskID uint) (runErr e
 	if err != nil {
 		return err
 	}
+	if err = writableTarget(target); err != nil {
+		return err
+	}
 	if op.Action == "pkg-upgrade" {
 		if err = upgradableTarget(target); err != nil {
 			return err

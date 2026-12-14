@@ -62,6 +62,7 @@ function initial(ctId: number, jailId: number, running: boolean): PackageView {
 		ready: true,
 		offline: !running,
 		sharedSystem: false,
+		readOnly: false,
 		reason: '',
 		snapshotSupported: running,
 		inventoryAt: currentTime(),

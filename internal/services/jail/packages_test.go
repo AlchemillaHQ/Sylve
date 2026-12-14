@@ -567,6 +567,29 @@ func TestPackageUpgradeRequiresWritableRunningJailAtAdmissionAndExecution(t *tes
 	}
 }
 
+func TestPackageOperationsRefuseAReadOnlyRootAtAdmissionAndExecution(t *testing.T) {
+	for _, readOnlyAfterQueue := range []bool{false, true} {
+		t.Run(fmt.Sprintf("after_queue_%v", readOnlyAfterQueue), func(t *testing.T) {
+			s, jail := newPackageTestService(t)
+			readOnly := !readOnlyAfterQueue
+			s.packages.resolve = func(context.Context, *jailModels.Jail) (pkgmanager.Target, bool, error) {
+				return pkgmanager.Target{Name: "fixture", Root: "/fixture", Dataset: "tank/jail", GUID: jail.Storages[0].GUID, Offline: true, ReadOnly: readOnly}, false, nil
+			}
+			job, err := s.StartPackageOperation(t.Context(), jail.CTID, "pkg-audit", jailTypes.PackageRequest{}, "user", "test")
+			if readOnlyAfterQueue {
+				if err != nil {
+					t.Fatal(err)
+				}
+				readOnly = true
+				err = s.ExecutePackageTask(t.Context(), job.TaskID)
+			}
+			if err == nil || err.Error() != "package_root_readonly" {
+				t.Fatalf("audit of a read-only root not refused: %v", err)
+			}
+		})
+	}
+}
+
 func TestPackageStartupReconcilesTerminalOperationWithoutReplay(t *testing.T) {
 	s, jail := newPackageTestService(t)
 	job, err := s.StartPackageOperation(t.Context(), jail.CTID, "pkg-audit", jailTypes.PackageRequest{}, "user", "tester")
