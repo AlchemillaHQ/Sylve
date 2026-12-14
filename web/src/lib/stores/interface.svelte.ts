@@ -89,6 +89,8 @@ export const zenRoutes = [
 	'/[node]/system/services',
 	'/[node]/authentication/users/pam',
 	'/[node]/authentication/groups',
+	'/[node]/system/notifications/transports',
+	'/[node]/system/notifications/rules',
 	'/[node]/vm/[rid]',
 	'/[node]/vm/[rid]/summary',
 	'/[node]/vm/[rid]/console',
