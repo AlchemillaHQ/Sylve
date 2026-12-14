@@ -81,6 +81,7 @@ export const zenRoutes = [
 	'/[node]/containers/networks',
 	'/[node]/containers/registries',
 	'/[node]/services/certificates',
+	'/[node]/services/dynamic-dns',
 	'/[node]/vm/[rid]',
 	'/[node]/vm/[rid]/summary',
 	'/[node]/vm/[rid]/console',
