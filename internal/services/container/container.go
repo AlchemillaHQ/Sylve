@@ -58,6 +58,15 @@ type Service struct {
 	states           map[string]containerServiceInterfaces.State
 	monitorOnce      sync.Once
 	metricsCache     metrics.Cache[metrics.Container]
+	pullMu           sync.Mutex
+	pulls            map[string]*imagePull
+	pullImageFn      func(ctx context.Context, pool, image, os string) error
+	imageMu          sync.Mutex
+	imageLocks       map[string]*sync.Mutex
+	images           map[string][]containerServiceInterfaces.Image
+	refreshing       map[string]bool
+	refreshAgain     map[string]bool
+	readImagesFn     func(ctx context.Context, pool string) ([]containerServiceInterfaces.Image, error)
 }
 
 func NewContainerService(db *gorm.DB, gzfs *gzfs.Client) (*Service, error) {
@@ -148,6 +157,7 @@ func (s *Service) Startup(ctx context.Context) error {
 	if err := s.DB.WithContext(ctx).First(&basic).Error; err != nil {
 		return err
 	}
+	go s.warmImages(basic.Pools)
 	for _, pool := range basic.Pools {
 		if downloads, err := s.downloads(ctx, pool); err == nil {
 			// podman needs the downloads folder itself for every exec, not only pulls.

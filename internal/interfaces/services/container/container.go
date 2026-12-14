@@ -164,11 +164,30 @@ type Detail struct {
 }
 
 type Image struct {
-	ID       string    `json:"id"`
-	Names    []string  `json:"names"`
-	Previous string    `json:"previous,omitempty"`
-	Size     int64     `json:"size"`
-	Created  time.Time `json:"created"`
+	ID         string    `json:"id"`
+	Names      []string  `json:"names"`
+	Previous   string    `json:"previous,omitempty"`
+	OS         string    `json:"os"`
+	Size       int64     `json:"size"`
+	Created    time.Time `json:"created"`
+	Containers []uint    `json:"containers"`
+}
+
+const (
+	ImagePullRunning = "running"
+	ImagePullSuccess = "success"
+	ImagePullFailed  = "failed"
+)
+
+type ImagePull struct {
+	ID         string     `json:"id"`
+	Pool       string     `json:"pool"`
+	Image      string     `json:"image"`
+	OS         string     `json:"os"`
+	Status     string     `json:"status"`
+	Error      string     `json:"error,omitempty"`
+	StartedAt  time.Time  `json:"startedAt"`
+	FinishedAt *time.Time `json:"finishedAt,omitempty"`
 }
 
 type CatalogApp struct {
@@ -278,6 +297,9 @@ type ContainerServiceInterface interface {
 	PullImage(ctx context.Context, pool, image, os string) error
 	RemoveImage(ctx context.Context, pool, id string) error
 	PruneImages(ctx context.Context, pool string) error
+	StartPull(ctx context.Context, pool, image, os string) (ImagePull, error)
+	Pulls(pool string) []ImagePull
+	DismissPull(pool, id string) error
 
 	Catalog(ctx context.Context) ([]CatalogApp, error)
 	CatalogTemplate(ctx context.Context, source, id string) (CatalogTemplate, error)

@@ -116,18 +116,21 @@ func ListImages(service containerServiceInterfaces.ContainerServiceInterface) gi
 }
 
 type PullImageRequest struct {
-	Image string `json:"image" binding:"required"`
-	OS    string `json:"os"`
+	Image      string `json:"image" binding:"required"`
+	OS         string `json:"os"`
+	Background bool   `json:"background"`
 }
 
 // @Summary Pull an image to a pool
+// @Description With background set, the node pulls the image on its own and the reply comes at once. List the pool's pulls to follow it.
 // @Tags Container
 // @Accept json
 // @Produce json
 // @Security BearerAuth
 // @Param pool path string true "Pool"
 // @Param request body PullImageRequest true "Image"
-// @Success 200 {object} internal.APIResponse[any] "Success"
+// @Success 200 {object} internal.APIResponse[any] "Pulled"
+// @Success 202 {object} internal.APIResponse[containerServiceInterfaces.ImagePull] "Pulling in the background"
 // @Router /container/images/{pool}/pull [post]
 func PullImage(service containerServiceInterfaces.ContainerServiceInterface) gin.HandlerFunc {
 	return func(c *gin.Context) {
@@ -136,11 +139,53 @@ func PullImage(service containerServiceInterfaces.ContainerServiceInterface) gin
 			fail(c, http.StatusBadRequest, "invalid_request_data", err)
 			return
 		}
+		if req.Background {
+			pull, err := service.StartPull(c.Request.Context(), c.Param("pool"), req.Image, req.OS)
+			if err != nil {
+				failService(c, "failed_to_pull_container_image", err)
+				return
+			}
+			respond(c, http.StatusAccepted, "container_image_pull_started", pull)
+			return
+		}
 		if err := service.PullImage(c.Request.Context(), c.Param("pool"), req.Image, req.OS); err != nil {
 			failService(c, "failed_to_pull_container_image", err)
 			return
 		}
 		respond(c, http.StatusOK, "container_image_pulled", nil)
+	}
+}
+
+// @Summary List a pool's image pulls
+// @Description Pulls that are running, plus finished ones: successes for ten minutes, failures for a day or until dismissed.
+// @Tags Container
+// @Produce json
+// @Security BearerAuth
+// @Param pool path string true "Pool"
+// @Success 200 {object} internal.APIResponse[[]containerServiceInterfaces.ImagePull] "Success"
+// @Router /container/images/{pool}/pulls [get]
+func ListImagePulls(service containerServiceInterfaces.ContainerServiceInterface) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		respond(c, http.StatusOK, "container_image_pulls_listed", service.Pulls(c.Param("pool")))
+	}
+}
+
+// @Summary Dismiss an image pull
+// @Description Forgets a finished pull, or stops one that's still running.
+// @Tags Container
+// @Produce json
+// @Security BearerAuth
+// @Param pool path string true "Pool"
+// @Param id path string true "Pull ID"
+// @Success 200 {object} internal.APIResponse[any] "Success"
+// @Router /container/images/{pool}/pulls/{id} [delete]
+func DismissImagePull(service containerServiceInterfaces.ContainerServiceInterface) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if err := service.DismissPull(c.Param("pool"), c.Param("id")); err != nil {
+			fail(c, http.StatusNotFound, "container_image_pull_not_found", err)
+			return
+		}
+		respond(c, http.StatusOK, "container_image_pull_dismissed", nil)
 	}
 }
 

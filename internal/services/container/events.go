@@ -27,40 +27,48 @@ func (s *Service) watchEvents(ctx context.Context) {
 		}
 		logs, _ := filepath.Glob(filepath.Join(runDir, "*", "libpod", "events", "events.log"))
 		for _, name := range logs {
+			pool := filepath.Base(filepath.Dir(filepath.Dir(filepath.Dir(name))))
 			offset, seen := offsets[name]
 			if !seen {
 				if info, err := os.Stat(name); err == nil {
 					offsets[name] = info.Size()
 				}
+				s.imagesChanged(pool)
 				continue
 			}
 			var changed map[uint]bool
-			offsets[name], changed = readEvents(name, offset)
+			var images bool
+			offsets[name], changed, images = readEvents(name, offset)
 			for ocid := range changed {
 				s.changed(ocid)
+			}
+			if images {
+				s.imagesChanged(pool)
 			}
 		}
 	}
 }
 
-// readEvents reads the events logged after offset, returning the new offset
-// and the containers whose state changed.
-func readEvents(name string, offset int64) (int64, map[uint]bool) {
+// readEvents reads the events logged after offset, returning the new offset,
+// the containers whose state changed, and whether the images or the
+// containers using them changed.
+func readEvents(name string, offset int64) (int64, map[uint]bool, bool) {
 	changed := map[uint]bool{}
+	images := false
 	file, err := os.Open(name)
 	if err != nil {
-		return offset, changed
+		return offset, changed, images
 	}
 	defer file.Close()
 	info, err := file.Stat()
 	if err != nil || info.Size() == offset {
-		return offset, changed
+		return offset, changed, images
 	}
 	if info.Size() < offset {
 		offset = 0
 	}
 	if _, err := file.Seek(offset, io.SeekStart); err != nil {
-		return offset, changed
+		return offset, changed, images
 	}
 
 	reader := bufio.NewReader(file)
@@ -75,7 +83,13 @@ func readEvents(name string, offset int64) (int64, map[uint]bool) {
 			Status     string            `json:"Status"`
 			Attributes map[string]string `json:"Attributes"`
 		}
-		if json.Unmarshal(line, &event) != nil || event.Type != "container" {
+		if json.Unmarshal(line, &event) != nil {
+			continue
+		}
+		if event.Type == "image" || (event.Type == "container" && (event.Status == "create" || event.Status == "remove")) {
+			images = true
+		}
+		if event.Type != "container" {
 			continue
 		}
 		switch event.Status {
@@ -85,5 +99,5 @@ func readEvents(name string, offset int64) (int64, map[uint]bool) {
 			}
 		}
 	}
-	return offset, changed
+	return offset, changed, images
 }

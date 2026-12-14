@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -32,30 +33,64 @@ func (s *Service) ListImages(ctx context.Context, pool string) ([]containerServi
 	if err := s.requireUsablePool(ctx, pool); err != nil {
 		return nil, err
 	}
+	return s.cachedImages(ctx, pool)
+}
+
+func (s *Service) readImages(ctx context.Context, pool string) ([]containerServiceInterfaces.Image, error) {
+	if s.readImagesFn != nil {
+		return s.readImagesFn(ctx, pool)
+	}
 	images := []containerServiceInterfaces.Image{}
 	exists, err := s.GZFS.ZFS.Get(ctx, pool+"/"+containerModels.ImagesDataset, false)
 	if err != nil || exists == nil {
 		return images, nil
 	}
-	var entries []struct {
-		ID      string   `json:"Id"`
-		Names   []string `json:"Names"`
-		History []string `json:"History"`
-		Size    int64    `json:"Size"`
-		Created int64    `json:"Created"`
-	}
+	var entries []podmanImage
 	if err := s.api(ctx, pool, "images", http.MethodGet, "/images/json", nil, &entries); err != nil {
 		return nil, err
 	}
+	var containers []podmanContainer
+	if err := s.api(ctx, pool, "ps", http.MethodGet, "/containers/json?all=true", nil, &containers); err != nil {
+		return nil, err
+	}
+	return imagesOf(entries, containers), nil
+}
+
+type podmanImage struct {
+	ID      string   `json:"Id"`
+	Names   []string `json:"Names"`
+	History []string `json:"History"`
+	OS      string   `json:"Os"`
+	Size    int64    `json:"Size"`
+	Created int64    `json:"Created"`
+}
+
+type podmanContainer struct {
+	ImageID string            `json:"ImageID"`
+	Labels  map[string]string `json:"Labels"`
+}
+
+func imagesOf(entries []podmanImage, containers []podmanContainer) []containerServiceInterfaces.Image {
+	users := map[string][]uint{}
+	for _, container := range containers {
+		if ocid, err := strconv.ParseUint(container.Labels[ocidLabel], 10, 64); err == nil {
+			users[container.ImageID] = append(users[container.ImageID], uint(ocid))
+		}
+	}
+	images := []containerServiceInterfaces.Image{}
 	for _, entry := range entries {
-		image := containerServiceInterfaces.Image{ID: entry.ID, Names: entry.Names, Size: entry.Size, Created: time.Unix(entry.Created, 0)}
+		image := containerServiceInterfaces.Image{ID: entry.ID, Names: entry.Names, OS: entry.OS, Size: entry.Size,
+			Created: time.Unix(entry.Created, 0), Containers: slices.Sorted(slices.Values(users[entry.ID]))}
+		if image.Containers == nil {
+			image.Containers = []uint{}
+		}
 		// A newer pull took the tag; podman remembers the name it had.
 		if len(entry.Names) == 0 && len(entry.History) > 0 {
 			image.Previous = entry.History[0]
 		}
 		images = append(images, image)
 	}
-	return images, nil
+	return images
 }
 
 func (s *Service) PullImage(ctx context.Context, pool, image, os string) error {
@@ -68,21 +103,33 @@ func (s *Service) PullImage(ctx context.Context, pool, image, os string) error {
 	if err := s.ensurePool(ctx, pool); err != nil {
 		return err
 	}
-	return s.pullImage(ctx, pool, image, os)
+	if err := s.pullImage(ctx, pool, image, os); err != nil {
+		return err
+	}
+	s.imagesUpdated(ctx, pool)
+	return nil
 }
 
 func (s *Service) RemoveImage(ctx context.Context, pool, id string) error {
 	if err := s.requireUsablePool(ctx, pool); err != nil {
 		return err
 	}
-	return s.api(ctx, pool, "rmi", http.MethodDelete, "/images/"+url.PathEscape(id), nil, nil)
+	if err := s.api(ctx, pool, "rmi", http.MethodDelete, "/images/"+url.PathEscape(id), nil, nil); err != nil {
+		return err
+	}
+	s.imagesUpdated(ctx, pool)
+	return nil
 }
 
 func (s *Service) PruneImages(ctx context.Context, pool string) error {
 	if err := s.requireUsablePool(ctx, pool); err != nil {
 		return err
 	}
-	return s.api(ctx, pool, "prune", http.MethodPost, "/images/prune?all=true", nil, nil)
+	if err := s.api(ctx, pool, "prune", http.MethodPost, "/images/prune?all=true", nil, nil); err != nil {
+		return err
+	}
+	s.imagesUpdated(ctx, pool)
+	return nil
 }
 
 func (s *Service) ListRegistryCredentials(ctx context.Context) ([]containerModels.RegistryCredential, error) {
