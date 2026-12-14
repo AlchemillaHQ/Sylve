@@ -189,17 +189,19 @@ export async function sendPower(
 	jail: Jail,
 	action: JailLifecycleAction,
 	hostname: string
-): Promise<void> {
+): Promise<boolean> {
 	const fallback = `${jail.name} couldn’t be ${FAILED[action]}.`;
 	try {
 		const result = await jailAction(jail.ctId, action, hostname);
 		if (isAPIResponse(result)) {
 			toast.error(jailError(result, fallback), { position: 'bottom-center' });
-		} else {
-			toast.success(`${STARTED[action]} ${jail.name}`, { position: 'bottom-center' });
+			return false;
 		}
+		toast.success(`${STARTED[action]} ${jail.name}`, { position: 'bottom-center' });
+		return true;
 	} catch (error) {
 		if (!isRequestCancellation(error)) toast.error(fallback, { position: 'bottom-center' });
+		return false;
 	}
 }
 
