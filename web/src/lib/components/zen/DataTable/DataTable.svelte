@@ -19,6 +19,7 @@ under sponsorship from the FreeBSD Foundation.
 		createTable,
 		FlexRender,
 		type ColumnDef,
+		type ExpandedState,
 		type FilterFn,
 		type Row,
 		type RowData,
@@ -35,6 +36,7 @@ under sponsorship from the FreeBSD Foundation.
 		getRowId: (row: TData) => string;
 		getRowLabel: (row: TData) => string;
 		getRowClass?: (row: TData) => string | undefined;
+		getSubRows?: (row: TData) => TData[] | undefined;
 		globalFilterFn?: FilterFn<DataTableFeatures, TData>;
 		initialSorting?: SortingState;
 		sorting?: SortingState;
@@ -71,6 +73,7 @@ under sponsorship from the FreeBSD Foundation.
 		getRowId,
 		getRowLabel,
 		getRowClass,
+		getSubRows,
 		globalFilterFn,
 		initialSorting = [],
 		sorting = $bindable([]),
@@ -102,6 +105,9 @@ under sponsorship from the FreeBSD Foundation.
 	}: Props = $props();
 	let grid = $derived(view === 'grid' && Boolean(gridItem));
 
+	let expanded = $state<ExpandedState>({});
+	let beforeSearch: ExpandedState | null = null;
+
 	// svelte-ignore state_referenced_locally
 	const table = createTable({
 		features,
@@ -114,6 +120,14 @@ under sponsorship from the FreeBSD Foundation.
 		get getRowId() {
 			return getRowId;
 		},
+		get getSubRows() {
+			return getSubRows;
+		},
+		get filterFromLeafRows() {
+			return Boolean(getSubRows);
+		},
+		autoResetExpanded: false,
+		paginateExpandedRows: false,
 		get enableRowSelection() {
 			const block = selectionBlock;
 			return selectable && block
@@ -143,10 +157,16 @@ under sponsorship from the FreeBSD Foundation.
 		state: {
 			get rowSelection() {
 				return selection;
+			},
+			get expanded() {
+				return expanded;
 			}
 		},
 		onRowSelectionChange: (updater) => {
 			selection = typeof updater === 'function' ? updater(selection) : updater;
+		},
+		onExpandedChange: (updater) => {
+			expanded = typeof updater === 'function' ? updater(expanded) : updater;
 		}
 	});
 
@@ -178,6 +198,13 @@ under sponsorship from the FreeBSD Foundation.
 			unfilteredHeight = element?.getBoundingClientRect().height;
 		}
 		if (!value) unfilteredHeight = undefined;
+		if (getSubRows && value && !query) {
+			beforeSearch = expanded;
+			expanded = true;
+		} else if (getSubRows && !value && query) {
+			expanded = beforeSearch ?? {};
+			beforeSearch = null;
+		}
 		table.setGlobalFilter(value);
 		if (serverRowCount === undefined) table.setPageIndex(0);
 	}

@@ -516,7 +516,7 @@
 			}
 		} else if (pathName.startsWith(`/${node}/container/`)) {
 			const ocId = pathName.split('/')[3];
-			if (pathName === `/${node}/container/${ocId}`) {
+			if (/^\d+$/.test(ocId ?? '') && pathName === `/${node}/container/${ocId}`) {
 				useSafeGoto(`/${node}/container/${ocId}/summary`, { replaceState: true });
 			}
 		}

@@ -68,6 +68,7 @@ export const zenRoutes = [
 	'/[node]/jail/[ctid]/backups',
 	'/[node]/jail/[ctid]/permissions',
 	'/[node]/jail/[ctid]/packages',
+	'/[node]/container',
 	'/[node]/vm/[rid]',
 	'/[node]/vm/[rid]/summary',
 	'/[node]/vm/[rid]/console',

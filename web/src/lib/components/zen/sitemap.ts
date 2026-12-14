@@ -390,7 +390,12 @@ export function getNodeNavigation(
 			label: 'Containers',
 			icon: 'icon-[lucide--container]',
 			children: [
-				preview('containers-instances', 'Instances', 'icon-[lucide--container]'),
+				{
+					id: 'containers-instances',
+					label: 'Instances',
+					icon: 'icon-[lucide--container]',
+					href: `/${node}/container`
+				},
 				preview('containers-images', 'Images', 'icon-[mdi--layers-triple-outline]', host),
 				preview('containers-networks', 'Networks', 'icon-[mdi--lan]', host),
 				preview('containers-registries', 'Registries', 'icon-[mdi--key-chain-variant]', host)
