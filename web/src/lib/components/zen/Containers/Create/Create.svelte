@@ -49,6 +49,8 @@ under sponsorship from the FreeBSD Foundation.
 	import Toggle from '../../VMs/Create/Toggle.svelte';
 	import type { Item } from '../containers';
 	import Advanced from '../Spec/Advanced.svelte';
+	import Command from '../Spec/Command.svelte';
+	import Environment from '../Spec/Environment.svelte';
 	import Image from '../Spec/Image.svelte';
 	import Network from '../Spec/Network.svelte';
 	import Resources from '../Spec/Resources.svelte';
@@ -769,6 +771,7 @@ under sponsorship from the FreeBSD Foundation.
 		{@render basics()}
 	{:else if step === 'image'}
 		<Image {id} bind:draft {images} disabled={saving} {problem} {touch} />
+		<Environment {id} bind:draft disabled={saving} {problem} {touch} />
 	{:else if step === 'network'}
 		<Network
 			{id}
@@ -796,6 +799,7 @@ under sponsorship from the FreeBSD Foundation.
 	{:else if step === 'resources'}
 		<Resources {id} bind:draft {member} {logicalCores} disabled={saving} {problem} {touch} />
 	{:else if step === 'advanced'}
+		<Command {id} bind:draft disabled={saving} {problem} {touch} />
 		<Advanced {id} bind:draft {hostAdmin} disabled={saving} {problem} {touch} />
 	{:else}
 		{@render review()}

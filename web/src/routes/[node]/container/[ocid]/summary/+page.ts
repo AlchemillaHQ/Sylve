@@ -4,8 +4,10 @@ import { getRAMInfo } from '$lib/api/info/ram.js';
 import { hostDetail } from '$lib/stores/permissions.svelte';
 import { SEVEN_DAYS } from '$lib/utils.js';
 import { cachedFetch, isAPIResponse } from '$lib/utils/http';
+import { ui } from '$lib/stores/interface.svelte';
 
 export async function load({ params }) {
+	if (ui.zen) return { zen: true as const };
 	const node = String(params.node);
 	const ocId = Number(params.ocid);
 	const [stats, ramInfo, cpuInfo] = await Promise.all([
@@ -36,5 +38,10 @@ export async function load({ params }) {
 		)
 	]);
 
-	return { stats: isAPIResponse(stats) ? null : stats, ramInfo, cpuInfo };
+	return {
+		zen: false as const,
+		stats: isAPIResponse(stats) ? null : stats,
+		ramInfo,
+		cpuInfo
+	};
 }

@@ -10,13 +10,12 @@ under sponsorship from the FreeBSD Foundation.
 
 <script lang="ts">
 	import { Input } from '$lib/components/ui/input/index.js';
-	import * as Select from '$lib/components/ui/select/index.js';
-	import type { ContainerRestart } from '$lib/types/container/container';
 	import { parseSizeInputToBytes } from '$lib/utils/bytes';
 	import { exactSize } from '../../Jails/jails';
 	import FieldBlock from '../../VMs/Create/Field.svelte';
 	import Toggle from '../../VMs/Create/Toggle.svelte';
-	import { RESTARTS, type Draft, type Field } from '../Create/create';
+	import type { Draft, Field } from '../Create/create';
+	import Restart from './Restart.svelte';
 
 	let {
 		id,
@@ -39,7 +38,7 @@ under sponsorship from the FreeBSD Foundation.
 
 {#snippet number(
 	field: Field,
-	key: 'cores' | 'startOrder' | 'restartRetries' | 'stopTimeout',
+	key: 'cores' | 'startOrder',
 	label: string,
 	help: string,
 	placeholder: string
@@ -131,41 +130,5 @@ under sponsorship from the FreeBSD Foundation.
 			'Order'
 		)}
 	{/if}
-	<FieldBlock
-		id="{id}-restart"
-		label="Restart Policy"
-		help="When the container is started again after its main process exits. Unless Stopped works like Always, except after you stop it yourself."
-	>
-		<Select.Root
-			type="single"
-			value={draft.restart}
-			onValueChange={(value) => (draft.restart = value as ContainerRestart)}
-			{disabled}
-		>
-			<Select.Trigger id="{id}-restart" class="bg-background h-9 w-full dark:hover:bg-input/30">
-				{RESTARTS.find((option) => option.value === draft.restart)?.label}
-			</Select.Trigger>
-			<Select.Content class="z-60">
-				{#each RESTARTS as option (option.value)}
-					<Select.Item value={option.value} label={option.label}>{option.label}</Select.Item>
-				{/each}
-			</Select.Content>
-		</Select.Root>
-	</FieldBlock>
-	{#if draft.restart === 'on-failure'}
-		{@render number(
-			'restartRetries',
-			'restartRetries',
-			'Restart Retries',
-			'How many times it’s restarted after failing. 0 means no limit.',
-			'Retries'
-		)}
-	{/if}
-	{@render number(
-		'stopTimeout',
-		'stopTimeout',
-		'Stop Timeout',
-		'Seconds to wait after asking the container to stop before killing it.',
-		'Seconds'
-	)}
+	<Restart {id} bind:draft {disabled} {problem} {touch} />
 </div>

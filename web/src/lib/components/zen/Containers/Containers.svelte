@@ -55,6 +55,7 @@ under sponsorship from the FreeBSD Foundation.
 		type Item,
 		type Live
 	} from './containers';
+	import { rememberContainers } from './Container/cache';
 	import Create from './Create/Create.svelte';
 	import Delete from './Delete.svelte';
 	import RenameStack from './RenameStack.svelte';
@@ -99,6 +100,7 @@ under sponsorship from the FreeBSD Foundation.
 		try {
 			const next = await asResult(getContainers(hostname, lifetime.signal));
 			if (lifetime.signal.aborted || current !== generation) return;
+			if (Array.isArray(next)) rememberContainers(hostname, next);
 			const states = Array.isArray(next) ? await liveStates(hostname, next, lifetime.signal) : null;
 			if (lifetime.signal.aborted || current !== generation) return;
 			fetched = next;

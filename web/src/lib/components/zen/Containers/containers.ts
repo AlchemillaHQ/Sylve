@@ -13,11 +13,16 @@ import { containerAction, getContainer, getContainers } from '$lib/api/container
 import { getActiveLifecycleTasks } from '$lib/api/task/lifecycle';
 import { confirmGuestAction } from '$lib/stores/guest-actions.svelte';
 import type { APIResponse } from '$lib/types/common';
-import type { ContainerAction, ContainerListItem } from '$lib/types/container/container';
+import type {
+	ContainerAction,
+	ContainerDetail,
+	ContainerListItem
+} from '$lib/types/container/container';
 import { describeContainerError } from '$lib/utils/container/errors';
 import { asResult, isAPIResponse, isRequestCancellation } from '$lib/utils/http';
 import { toast } from 'svelte-sonner';
 import { uptime, type Tone } from '../VMs/vms';
+import { rememberContainer } from './Container/cache';
 
 export type ContainersData = {
 	zen: true;
@@ -87,6 +92,7 @@ export async function liveStates(
 				live.memory = result.memoryUsage;
 				live.ips = result.runtime?.ips ?? [];
 				live.startedAt = result.runtime?.startedAt ?? '';
+				rememberContainer(hostname, result, live.pending);
 			})
 	);
 	return states;
@@ -195,6 +201,30 @@ export function updateBlock(container: Item, live: Live | undefined, canPower: b
 	const busy = busyBlock(container, live);
 	if (busy) return busy;
 	return container.updateDigest ? '' : 'It already runs the newest image';
+}
+
+export function editBlock(container: Item, live: Live | undefined, canEdit: boolean): string {
+	if (!canEdit) return 'You can’t change this container';
+	return busyBlock(container, live);
+}
+
+export function itemOf(detail: ContainerDetail): Item {
+	const state = detail.creationPending
+		? 'creating'
+		: detail.runtime?.state === 'running'
+			? 'running'
+			: 'stopped';
+	return { ...detail, state };
+}
+
+export function liveOf(detail: ContainerDetail, pending: string): Live {
+	return {
+		pending,
+		cpu: detail.cpuUsage,
+		memory: detail.memoryUsage,
+		ips: detail.runtime?.ips ?? [],
+		startedAt: detail.runtime?.startedAt ?? ''
+	};
 }
 
 export function deleteBlock(container: Item, live: Live | undefined, canAllocate: boolean): string {

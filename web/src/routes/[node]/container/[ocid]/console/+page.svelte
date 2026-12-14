@@ -1,21 +1,21 @@
 <script lang="ts">
-	import GuestConsole from '$lib/components/custom/Terminal/GuestConsole.svelte';
-	import { containerTitle, type ContainerContext } from '$lib/types/container/container';
-	import { getContext } from 'svelte';
+	import { invalidateAll } from '$app/navigation';
+	import Classic from '$lib/components/custom/Container/Console/Page.svelte';
+	import Console from '$lib/components/zen/Containers/Container/Console.svelte';
+	import { ui } from '$lib/stores/interface.svelte';
+	import type { PageData } from './$types';
 
-	let { data }: { data: { node: string; ocId: number; hash: string } } = $props();
+	let { data }: { data: PageData } = $props();
 
-	const container = getContext<ContainerContext>('container');
-	let runtime = $derived(container.current.runtime);
+	$effect(() => {
+		if (ui.zen !== data.zen) void invalidateAll();
+	});
 </script>
 
-<GuestConsole
-	kind="Container"
-	name={containerTitle(container.current)}
-	url={`/api/container/${data.ocId}/console`}
-	node={data.node}
-	hash={data.hash}
-	storageKey={`node-${data.node}-container-${data.ocId}-console`}
-	status={runtime?.state === 'running' ? 'running' : runtime ? 'stopped' : 'unknown'}
-	pending={!!container.pendingAction}
-/>
+{#if ui.zen === data.zen}
+	{#if data.zen}
+		<Console />
+	{:else}
+		<Classic {data} />
+	{/if}
+{/if}

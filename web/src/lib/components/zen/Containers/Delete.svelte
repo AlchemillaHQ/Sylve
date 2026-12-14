@@ -75,7 +75,6 @@ under sponsorship from the FreeBSD Foundation.
 				else {
 					const problem = describeContainerError(result);
 					failure = `${containerTitle(container)}: ${problem.title}${problem.detail ? ` (${problem.detail})` : ''}`;
-					onDone();
 					return;
 				}
 			}
