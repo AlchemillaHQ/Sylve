@@ -19,7 +19,7 @@ import (
 	directoryModels "github.com/alchemillahq/sylve/internal/db/models/directoryservices"
 )
 
-const controllerAttemptTimeout = 5 * time.Second
+const controllerAttemptTimeout = 20 * time.Second
 const maxControllers = 8
 
 type ADDiscoveryInput struct {

@@ -210,6 +210,59 @@ func TestQualifiedSearchEnumeratesTheConfiguredTrustedDomain(t *testing.T) {
 	}
 }
 
+func TestUnqualifiedSearchSkipsTrustedDomainsWinbindDoesNotKnow(t *testing.T) {
+	const notFound = "failed to call wbcDomainInfo: WBC_ERR_DOMAIN_NOT_FOUND\nCould not get domain info"
+	const offline = "failed to call wbcDomainInfo: WBC_ERR_WINBIND_NOT_AVAILABLE\nCould not get domain info"
+	for _, test := range []struct {
+		name, query, failing, info string
+		found                      bool
+	}{
+		{"unknown trust", "file", "GONE", notFound, true},
+		{"unreachable trust", "file", "GONE", offline, false},
+		{"qualified unknown trust", "GONE\\file", "GONE", notFound, false},
+		{"unknown primary", "file", "EXAMPLE", notFound, false},
+	} {
+		for _, kind := range []string{"user", "group"} {
+			t.Run(test.name+"/"+kind, func(t *testing.T) {
+				s := newTestService(t)
+				ad := saveTestAD(t, s, true)
+				ad.AllowTrustedDomains = true
+				ad.TrustedDomains = []directoryModels.IDMap{{Domain: "GONE", Backend: "rid", RangeLow: 2000000000, RangeHigh: 2099999999}}
+				if err := s.DB.Save(&ad).Error; err != nil {
+					t.Fatal(err)
+				}
+				typeID := "2"
+				if kind == "user" {
+					typeID = "1"
+				}
+				resolve := principalCommands(t, map[string]string{groupSID: "EXAMPLE\\File Readers " + typeID}, map[string]string{groupSID: "1002100"})
+				s.run = func(ctx context.Context, path string, args []string, input string, env []string) (string, error) {
+					if len(args) == 2 && (args[0] == "--domain-users" || args[0] == "--domain-groups") {
+						if strings.TrimPrefix(args[1], "--domain=") == test.failing {
+							return "Error looking up domain " + kind + "s", errors.New("exit status 1")
+						}
+						return "File Readers", nil
+					}
+					if domain, ok := strings.CutPrefix(args[0], "--domain-info="); ok {
+						if domain == test.failing {
+							return test.info, errors.New("exit status 1")
+						}
+						return "Name : " + domain, nil
+					}
+					return resolve(ctx, path, args, input, env)
+				}
+				rows, err := s.SearchPrincipals(context.Background(), test.query, kind)
+				if test.found && (err != nil || len(rows) != 1 || rows[0].SID != groupSID) {
+					t.Fatalf("an unknown trust broke the search: %+v %v", rows, err)
+				}
+				if !test.found && !errors.Is(err, ErrUnavailable) {
+					t.Fatalf("hid a directory failure: %+v %v", rows, err)
+				}
+			})
+		}
+	}
+}
+
 func TestSearchReportsUnixMappingFailures(t *testing.T) {
 	for _, test := range []struct {
 		name, id string
