@@ -510,7 +510,13 @@ export function getNodeNavigation(
 							href: `/${node}/authentication/users/pam`,
 							need: host
 						},
-						preview('system-auth-groups', 'Unix Groups', 'icon-[mdi--account-group]', host)
+						{
+							id: 'system-auth-groups',
+							label: 'Unix Groups',
+							icon: 'icon-[mdi--account-group]',
+							href: `/${node}/authentication/groups`,
+							need: host
+						}
 					]
 				},
 				{
