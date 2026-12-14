@@ -4,8 +4,10 @@ import {
 	getKerberosRealms,
 	getKerberosKeytabs
 } from '$lib/api/directory-services';
+import { ui } from '$lib/stores/interface.svelte';
 
 export async function load({ params }) {
+	if (ui.zen) return { zen: true as const, node: params.node };
 	try {
 		const [ad, status, realms, keytabs] = await Promise.all([
 			getActiveDirectory({ hostname: params.node }),
@@ -13,8 +15,24 @@ export async function load({ params }) {
 			getKerberosRealms({ hostname: params.node }),
 			getKerberosKeytabs({ hostname: params.node })
 		]);
-		return { node: params.node, ad, status, realms, keytabs, loadFailed: false };
+		return {
+			zen: false as const,
+			node: params.node,
+			ad,
+			status,
+			realms,
+			keytabs,
+			loadFailed: false
+		};
 	} catch {
-		return { node: params.node, ad: null, status: null, realms: [], keytabs: [], loadFailed: true };
+		return {
+			zen: false as const,
+			node: params.node,
+			ad: null,
+			status: null,
+			realms: [],
+			keytabs: [],
+			loadFailed: true
+		};
 	}
 }

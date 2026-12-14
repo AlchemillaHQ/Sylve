@@ -174,6 +174,38 @@ func TestSingleControllerHealthWarnsWithoutFailingMembership(t *testing.T) {
 	}
 }
 
+func TestHealthChecksAllowSlowControllers(t *testing.T) {
+	s := newTestService(t)
+	saveTestAD(t, s, true)
+	healthy := healthyCommands(t, s, "")
+	budgets := map[string]time.Duration{}
+	s.run = func(ctx context.Context, path string, args []string, input string, env []string) (string, error) {
+		check := strings.Join(args, " ")
+		if strings.Contains(check, "ads testjoin") {
+			check = "ads testjoin"
+		}
+		if check == "--ping-dc" || check == "--check-secret" || check == "ads testjoin" {
+			deadline, ok := ctx.Deadline()
+			if !ok {
+				t.Fatalf("%s has no deadline", check)
+			}
+			if _, seen := budgets[check]; !seen || time.Until(deadline) < budgets[check] {
+				budgets[check] = time.Until(deadline)
+			}
+		}
+		return healthy(ctx, path, args, input, env)
+	}
+	status, err := s.Status(context.Background(), true)
+	if err != nil || status.State != "HEALTHY" {
+		t.Fatalf("health check: %+v %v", status, err)
+	}
+	for _, check := range []string{"--ping-dc", "--check-secret", "ads testjoin"} {
+		if budget, seen := budgets[check]; !seen || budget <= 5*time.Second {
+			t.Fatalf("%s gets %v, which a remote DC can exceed", check, budget)
+		}
+	}
+}
+
 func TestControllerHealthFallsBackWhenPreferredCannotAuthenticate(t *testing.T) {
 	s := newTestService(t)
 	ad := saveTestAD(t, s, true)

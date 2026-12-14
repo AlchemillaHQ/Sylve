@@ -442,39 +442,38 @@ export function getNodeNavigation(
 			]
 		},
 		{
-			id: 'host-access',
-			label: 'Host Access',
-			icon: 'icon-[mdi--shield-key]',
+			id: 'directory',
+			label: 'Directory Services',
+			icon: 'icon-[carbon--directory-domain]',
+			need: host,
 			children: [
 				{
-					id: 'host-accounts',
-					label: 'Host Accounts',
-					icon: 'icon-[mdi--account]',
-					need: ['User.Modify', '/access'],
-					children: [
-						preview('host-users', 'Users', 'icon-[mdi--account]', host),
-						preview('host-groups', 'Unix Groups', 'icon-[mdi--account-group]', host)
-					]
+					id: 'directory-ad',
+					label: 'Active Directory',
+					icon: 'icon-[mdi--server-network]',
+					href: `/${node}/directory-services/active-directory`,
+					need: host
 				},
 				{
-					id: 'host-directory',
-					label: 'Directory Services',
-					icon: 'icon-[carbon--directory-domain]',
-					need: host,
+					id: 'directory-kerberos',
+					label: 'Kerberos',
+					icon: 'icon-[mdi--key-chain]',
 					children: [
-						preview('host-directory-ad', 'Active Directory', 'icon-[mdi--server-network]'),
-						{
-							id: 'host-kerberos',
-							label: 'Kerberos',
-							icon: 'icon-[mdi--key-chain]',
-							children: [
-								preview('host-kerberos-realms', 'Realms', 'icon-[mdi--earth]'),
-								preview('host-kerberos-keytabs', 'Keytabs', 'icon-[mdi--key-chain]'),
-								preview('host-kerberos-settings', 'Settings', 'icon-[mdi--cog-outline]')
-							]
-						}
+						preview('directory-kerberos-realms', 'Realms', 'icon-[mdi--earth]'),
+						preview('directory-kerberos-keytabs', 'Keytabs', 'icon-[mdi--key-chain]'),
+						preview('directory-kerberos-settings', 'Settings', 'icon-[mdi--cog-outline]')
 					]
 				}
+			]
+		},
+		{
+			id: 'host-accounts',
+			label: 'Host Accounts',
+			icon: 'icon-[mdi--account-multiple]',
+			need: ['User.Modify', '/access'],
+			children: [
+				preview('host-users', 'Users', 'icon-[mdi--account]', host),
+				preview('host-groups', 'Unix Groups', 'icon-[mdi--account-group]', host)
 			]
 		},
 		{

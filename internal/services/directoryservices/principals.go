@@ -206,6 +206,12 @@ func (s *Service) searchPrincipals(ctx context.Context, query, kind string) ([]d
 	filter = strings.ToLower(filter)
 	for i, domain := range domains {
 		out, err := s.command(ctx, "/usr/local/bin/wbinfo", []string{flag, "--domain=" + domain}, "", nil)
+		if err != nil && i > 0 {
+			_, infoErr := s.command(ctx, "/usr/local/bin/wbinfo", []string{"--domain-info=" + domain}, "", nil)
+			if infoErr != nil && strings.Contains(infoErr.Error(), "WBC_ERR_DOMAIN_NOT_FOUND") {
+				continue
+			}
+		}
 		if err != nil {
 			return nil, err
 		}
