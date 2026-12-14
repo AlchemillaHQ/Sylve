@@ -10,11 +10,13 @@
 
 import {
 	columnFilteringFeature,
+	createExpandedRowModel,
 	createFilteredRowModel,
 	createPaginatedRowModel,
 	createSortedRowModel,
 	filterFn_includesString,
 	globalFilteringFeature,
+	rowExpandingFeature,
 	rowPaginationFeature,
 	rowSelectionFeature,
 	rowSortingFeature,
@@ -27,9 +29,11 @@ import {
 export const features = tableFeatures({
 	columnFilteringFeature,
 	globalFilteringFeature,
+	rowExpandingFeature,
 	rowPaginationFeature,
 	rowSelectionFeature,
 	rowSortingFeature,
+	expandedRowModel: createExpandedRowModel(),
 	filteredRowModel: createFilteredRowModel(),
 	paginatedRowModel: createPaginatedRowModel(),
 	sortedRowModel: createSortedRowModel(),

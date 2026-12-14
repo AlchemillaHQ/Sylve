@@ -22,6 +22,7 @@ under sponsorship from the FreeBSD Foundation.
 		search,
 		empty,
 		custom,
+		exact = false,
 		disabled = false,
 		invalid = false,
 		describedBy,
@@ -34,6 +35,7 @@ under sponsorship from the FreeBSD Foundation.
 		search: string;
 		empty: string;
 		custom?: (typed: string) => string;
+		exact?: boolean;
 		disabled?: boolean;
 		invalid?: boolean;
 		describedBy?: string;
@@ -45,6 +47,7 @@ under sponsorship from the FreeBSD Foundation.
 	let current = $derived(options.find((option) => option.value === value));
 	let typed = $derived(custom ? custom(query.trim()) : '');
 	let matched = $derived.by(() => {
+		if (exact) return options.some((option) => option.value === typed);
 		const needle = query.trim().toLocaleLowerCase();
 		return options.some((option) =>
 			`${option.label} ${option.detail ?? ''} ${option.value}`.toLocaleLowerCase().includes(needle)
