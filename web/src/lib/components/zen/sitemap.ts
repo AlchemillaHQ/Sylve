@@ -525,8 +525,20 @@ export function getNodeNavigation(
 					icon: 'icon-[mdi--bell-ring-outline]',
 					need: audit,
 					children: [
-						preview('system-transports', 'Transports', 'icon-[mdi--swap-horizontal-bold]'),
-						preview('system-notification-rules', 'Rules', 'icon-[mdi--format-list-checks]')
+						{
+							id: 'system-transports',
+							label: 'Transports',
+							icon: 'icon-[mdi--swap-horizontal-bold]',
+							href: `/${node}/system/notifications/transports`,
+							need: audit
+						},
+						{
+							id: 'system-notification-rules',
+							label: 'Rules',
+							icon: 'icon-[mdi--format-list-checks]',
+							href: `/${node}/system/notifications/rules`,
+							need: audit
+						}
 					]
 				},
 				{
