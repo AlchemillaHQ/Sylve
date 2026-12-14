@@ -432,7 +432,13 @@ export function getNodeNavigation(
 					href: `/${node}/services/certificates`,
 					need: host
 				},
-				preview('services-dynamic-dns', 'Dynamic DNS', 'icon-[mdi--dns]')
+				{
+					id: 'services-dynamic-dns',
+					label: 'Dynamic DNS',
+					icon: 'icon-[lucide--globe]',
+					href: `/${node}/services/dynamic-dns`,
+					need: host
+				}
 			]
 		},
 		{
