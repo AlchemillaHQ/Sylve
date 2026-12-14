@@ -459,9 +459,27 @@ export function getNodeNavigation(
 					label: 'Kerberos',
 					icon: 'icon-[mdi--key-chain]',
 					children: [
-						preview('directory-kerberos-realms', 'Realms', 'icon-[mdi--earth]'),
-						preview('directory-kerberos-keytabs', 'Keytabs', 'icon-[mdi--key-chain]'),
-						preview('directory-kerberos-settings', 'Settings', 'icon-[mdi--cog-outline]')
+						{
+							id: 'directory-kerberos-realms',
+							label: 'Realms',
+							icon: 'icon-[mdi--earth]',
+							href: `/${node}/directory-services/kerberos/realms`,
+							need: host
+						},
+						{
+							id: 'directory-kerberos-keytabs',
+							label: 'Keytabs',
+							icon: 'icon-[mdi--key-chain]',
+							href: `/${node}/directory-services/kerberos/keytabs`,
+							need: host
+						},
+						{
+							id: 'directory-kerberos-settings',
+							label: 'Settings',
+							icon: 'icon-[mdi--cog-outline]',
+							href: `/${node}/directory-services/kerberos/settings`,
+							need: host
+						}
 					]
 				}
 			]
