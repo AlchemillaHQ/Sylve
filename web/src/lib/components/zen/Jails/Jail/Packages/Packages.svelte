@@ -530,14 +530,16 @@ under sponsorship from the FreeBSD Foundation.
 				{#if view?.checkError}
 					<span class="text-destructive">{packageReason(view.checkError)}</span>
 				{:else if view?.updatesChecked || view?.systemUpdatesChecked}
-					{[
+					{@const summary = [
 						view.updatesChecked ? count(appUpdates.length, 'App', 'Apps') : '',
-						view.pkgbase && view.systemUpdatesChecked
-							? count(systemUpdates.length, 'System Package', 'System Packages')
-							: ''
+						view.pkgbase && view.systemUpdatesChecked ? `${systemUpdates.length} System` : '',
+						view.checkedAt ? `Checked ${ago(view.checkedAt)}` : ''
 					]
 						.filter(Boolean)
-						.join(' · ')}{view.checkedAt ? ` · Checked ${ago(view.checkedAt)}` : ''}
+						.join(' · ')}
+					<span class="grid grid-cols-[minmax(0,1fr)]">
+						<span class="truncate" title={summary}>{summary}</span>
+					</span>
 				{:else if view}
 					Check which packages have newer versions
 				{/if}
