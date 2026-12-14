@@ -410,7 +410,13 @@ export function getNodeNavigation(
 					href: `/${node}/containers/networks`,
 					need: host
 				},
-				preview('containers-registries', 'Registries', 'icon-[mdi--key-chain-variant]', host)
+				{
+					id: 'containers-registries',
+					label: 'Registries',
+					icon: 'icon-[lucide--key-round]',
+					href: `/${node}/containers/registries`,
+					need: host
+				}
 			]
 		},
 		{

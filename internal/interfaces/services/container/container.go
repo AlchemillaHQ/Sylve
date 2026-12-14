@@ -118,6 +118,7 @@ type RegistryCredentialRequest struct {
 	Registry string `json:"registry" binding:"required"`
 	Username string `json:"username" binding:"required"`
 	Password string `json:"password" binding:"required"`
+	Check    bool   `json:"check"`
 }
 
 type State struct {

@@ -43536,6 +43536,9 @@
                 "username"
             ],
             "properties": {
+                "check": {
+                    "type": "boolean"
+                },
                 "password": {
                     "type": "string"
                 },

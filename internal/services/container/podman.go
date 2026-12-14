@@ -31,7 +31,8 @@ const (
 	runDir       = "/var/run/sylve/podman"
 	dnsnameDir   = "/run/containers/cni/dnsname"
 	commandPath  = "/sbin:/bin:/usr/sbin:/usr/bin:/usr/local/sbin:/usr/local/bin"
-	apiURL       = "http://podman/v5.0.0/libpod"
+	podmanURL    = "http://podman/v5.0.0"
+	apiURL       = podmanURL + "/libpod"
 )
 
 func (s *Service) path(elem ...string) string {
@@ -157,7 +158,11 @@ func newRequest(ctx context.Context, method, path string, body any) (*http.Reque
 		}
 		payload = bytes.NewReader(data)
 	}
-	request, err := http.NewRequestWithContext(ctx, method, apiURL+path, payload)
+	target := apiURL + path
+	if strings.HasPrefix(path, podmanURL) {
+		target = path
+	}
+	request, err := http.NewRequestWithContext(ctx, method, target, payload)
 	if err != nil {
 		return nil, err
 	}

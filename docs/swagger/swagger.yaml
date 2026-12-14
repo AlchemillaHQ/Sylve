@@ -6532,6 +6532,8 @@ definitions:
     type: object
   github_com_alchemillahq_sylve_internal_interfaces_services_container.RegistryCredentialRequest:
     properties:
+      check:
+        type: boolean
       password:
         type: string
       registry:
