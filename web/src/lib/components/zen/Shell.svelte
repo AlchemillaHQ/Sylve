@@ -34,7 +34,7 @@ under sponsorship from the FreeBSD Foundation.
 	<AppSidebar />
 	<div class="flex min-w-0 flex-1 flex-col">
 		<Topbar />
-		<main class="min-h-0 flex-1 overflow-y-auto">
+		<main class="relative min-h-0 flex-1 overflow-y-auto">
 			{@render children?.()}
 		</main>
 	</div>

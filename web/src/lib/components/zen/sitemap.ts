@@ -485,26 +485,28 @@ export function getNodeNavigation(
 			]
 		},
 		{
-			id: 'host-accounts',
-			label: 'Host Accounts',
-			icon: 'icon-[mdi--account-multiple]',
-			need: ['User.Modify', '/access'],
-			children: [
-				preview('host-users', 'Users', 'icon-[mdi--account]', host),
-				preview('host-groups', 'Unix Groups', 'icon-[mdi--account-group]', host)
-			]
-		},
-		{
 			id: 'system',
 			label: 'System',
 			icon: 'icon-[mdi--desktop-classic]',
 			need: host,
 			children: [
-				preview(
-					'system-services',
-					'Services',
-					'icon-[material-symbols--design-services-outline-rounded]'
-				),
+				{
+					id: 'system-services',
+					label: 'Services',
+					icon: 'icon-[material-symbols--design-services-outline-rounded]',
+					href: `/${node}/system/services`,
+					need: host
+				},
+				{
+					id: 'system-authentication',
+					label: 'Authentication',
+					icon: 'icon-[mdi--shield-key]',
+					need: ['User.Modify', '/access'],
+					children: [
+						preview('system-auth-users', 'Users', 'icon-[mdi--account]', host),
+						preview('system-auth-groups', 'Unix Groups', 'icon-[mdi--account-group]', host)
+					]
+				},
 				{
 					id: 'system-notifications',
 					label: 'Notifications',
