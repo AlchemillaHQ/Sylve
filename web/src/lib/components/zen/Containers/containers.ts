@@ -363,3 +363,34 @@ export async function sendAction(
 		return false;
 	}
 }
+
+export type UsedBy = { key: string; label: string; href: string | null; count: number };
+
+export function usedBy(list: Item[], hostname: string): UsedBy[] {
+	const users: UsedBy[] = [];
+	for (const container of list) {
+		if (container.stack) {
+			const key = `stack:${container.stack}`;
+			const stack = users.find((user) => user.key === key);
+			if (stack) stack.count++;
+			else
+				users.push({ key, label: container.stackTitle || container.stack, href: null, count: 1 });
+			continue;
+		}
+		users.push({
+			key: `container:${container.ocId}`,
+			label: container.title || container.name,
+			href: `/${hostname}/container/${container.ocId}/summary`,
+			count: 1
+		});
+	}
+	return users.sort((a, b) => a.label.localeCompare(b.label));
+}
+
+export function usedByReason(users: UsedBy[], noun: string): string {
+	const total = users.reduce((sum, user) => sum + user.count, 0);
+	if (!total) return '';
+	if (users.length === 1 && !users[0].href) return `The ${users[0].label} stack uses this ${noun}`;
+	if (total === 1) return `${users[0].label} uses this ${noun}`;
+	return `${total} containers use this ${noun}`;
+}
