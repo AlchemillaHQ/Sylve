@@ -47,6 +47,7 @@ func TestFirewallAdvancedSectionsRejectWhatPFWontLoadThere(t *testing.T) {
 		{"post_rules", `load anchor "x" from "/tmp/x"`, "advanced_section_reads_files", 1},
 		{"pre_traffic_anchor", `anchor "sylve/extra"`, "advanced_section_uses_reserved_anchor", 1},
 		{"pre_nat_decl", `rdr-anchor "cni-rdr/x"`, "advanced_section_uses_reserved_anchor", 1},
+		{"pre_nat_decl", `nat-anchor "netavark/x"`, "advanced_section_uses_reserved_anchor", 1},
 		{"pre_traffic_anchor", "pass in all\nanchor \"wrap\" {", "advanced_section_unbalanced_braces", 2},
 		{"post_traffic_anchor", "pass in all\n}", "advanced_section_unbalanced_braces", 2},
 		{"post_rules", `pass in all label "open`, "advanced_section_unterminated_quote", 1},

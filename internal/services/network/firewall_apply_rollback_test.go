@@ -266,10 +266,14 @@ func TestFirewallPodmanHooksPreserveRuntimeOwnedRulesAndTable(t *testing.T) {
 				t.Fatal("no PF candidate")
 			}
 			main := runtime.loads[0]
-			for _, hook := range []string{`table <cni-nat> persist`, `nat-anchor "cni-rdr/*"`, `rdr-anchor "cni-rdr/*"`} {
+			for _, hook := range []string{`table <cni-nat> persist`, `nat-anchor "cni-rdr/*"`, `rdr-anchor "cni-rdr/*"`,
+				`nat-anchor "netavark/*"`, `rdr-anchor "netavark/*"`, "\nanchor \"netavark/*\"\n"} {
 				if strings.Count(main, hook) != 1 || strings.Index(main, hook) > strings.Index(main, `anchor "sylve" {`) {
-					t.Fatal("CNI hook missing, duplicated or incorrectly ordered", hook)
+					t.Fatal("container network hook missing, duplicated or incorrectly ordered", hook)
 				}
+			}
+			if strings.Index(main, `rdr-anchor "netavark/*"`) > strings.Index(main, `rdr-anchor "cni-rdr/*"`) {
+				t.Fatal("stale CNI redirects must not win over netavark's after a backend switch")
 			}
 			if !fail {
 				nat, err := os.ReadFile(pfNatRulesPath)
@@ -284,7 +288,7 @@ func TestFirewallPodmanHooksPreserveRuntimeOwnedRulesAndTable(t *testing.T) {
 				t.Fatal("Sylve replaced runtime-owned NAT addresses")
 			}
 			for _, command := range runtime.commands {
-				if strings.Contains(command, "-a cni-rdr") || strings.Contains(command, "-t cni-nat") || strings.Contains(command, "-F ") {
+				if strings.Contains(command, "-a cni-rdr") || strings.Contains(command, "-a netavark") || strings.Contains(command, "-t cni-nat") || strings.Contains(command, "-F ") {
 					t.Fatal("Sylve modified runtime-owned rules, addresses or states", command)
 				}
 			}
@@ -327,7 +331,8 @@ func TestFirewallLetsTheHostReachPublishedPorts(t *testing.T) {
 			t.Fatal("unexpected filter_local", step, runtime.filterLocal, runtime.commands)
 		}
 		nat, err := os.ReadFile(pfNatRulesPath)
-		hairpin := strings.Contains(string(nat), "nat on sylc1 inet from 10.89.0.0/24 to 10.89.0.0/24 -> 10.89.0.1\n")
+		hairpin := strings.Contains(string(nat), "no nat on sylc1 inet from 10.89.0.1 to 10.89.0.0/24\n"+
+			"nat on sylc1 inet from 10.89.0.0/24 to 10.89.0.0/24 -> 10.89.0.1\n")
 		if err != nil || hairpin != (step.filterLocal == "1") || strings.Contains(string(nat), "lan0") {
 			t.Fatal("containers reach published ports through the host's address on NAT networks only", string(nat), err)
 		}

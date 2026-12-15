@@ -328,6 +328,9 @@ func (s *Service) reloadFirewallConfigOnDisk() error {
 			return err
 		}
 	}
+	if containers {
+		reloadNetavarkRules()
+	}
 	return nil
 }
 
@@ -2749,6 +2752,9 @@ func (s *Service) ApplyFirewallConfig() (applyErr error) {
 			return err
 		}
 	}
+	if containers {
+		reloadNetavarkRules()
+	}
 	s.resetFirewallCounterBaselines()
 	// Refresh rule numbers immediately for live log attribution after reload.
 	s.sampleFirewallCountersLocked()
@@ -2897,11 +2903,23 @@ func (s *Service) renderPodmanNAT() (string, error) {
 			logger.L.Warn().Str("network", network.Name).Msg("container_network_hairpin_skipped")
 			continue
 		}
+		fmt.Fprintf(&rules, "no nat on %s inet from %s to %s\n", network.Bridge, network.Gateway, subnet)
 		fmt.Fprintf(&rules, "nat on %s inet from %s to %s -> %s\n", network.Bridge, subnet, subnet, network.Gateway)
 	}
 
 	rules.WriteString("pass out quick on lo0 all no state\n")
 	return rules.String(), nil
+}
+
+var netavarkBinary = "/usr/local/libexec/podman/netavark"
+
+func reloadNetavarkRules() {
+	if _, err := os.Stat(netavarkBinary); err != nil {
+		return
+	}
+	if _, err := firewallRunCommand(netavarkBinary, "firewall-reload"); err != nil {
+		logger.L.Warn().Err(err).Msg("netavark_firewall_reload_failed")
+	}
 }
 
 func setPFFilterLocal(on bool) bool {
@@ -2946,6 +2964,8 @@ func buildPFMainConfig(preRules string, preNatDecl string, postNatDecl string, p
 	b.WriteString("nat-anchor \"sylve/nat-rules\" all\n")
 	b.WriteString("rdr-anchor \"sylve/nat-rules\" all\n")
 	b.WriteString("binat-anchor \"sylve/nat-rules\" all\n")
+	b.WriteString("nat-anchor \"netavark/*\"\n")
+	b.WriteString("rdr-anchor \"netavark/*\"\n")
 	b.WriteString("nat-anchor \"cni-rdr/*\"\n")
 	b.WriteString("rdr-anchor \"cni-rdr/*\"\n")
 
@@ -2966,6 +2986,7 @@ func buildPFMainConfig(preRules string, preNatDecl string, postNatDecl string, p
 	}
 
 	b.WriteString("anchor \"f2b/*\"\n")
+	b.WriteString("anchor \"netavark/*\"\n")
 	b.WriteString("anchor \"sylve\" {\n")
 	b.WriteString("anchor \"traffic-rules\" {\n")
 	b.WriteString(fmt.Sprintf("include %q\n", trafficPath))

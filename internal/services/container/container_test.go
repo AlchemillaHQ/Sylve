@@ -141,6 +141,77 @@ func TestConflistJoinsSwitchesWithoutTakingTheGateway(t *testing.T) {
 	}
 }
 
+func TestNetavarkNetworksMatchTheirConflists(t *testing.T) {
+	service := newTestService(t)
+	if networkBackend() != backendCNI {
+		t.Skip("netavark is installed on this host")
+	}
+	previous := netavarkBinary
+	netavarkBinary = filepath.Join(t.TempDir(), "netavark")
+	t.Cleanup(func() { netavarkBinary = previous })
+	if err := os.WriteFile(netavarkBinary, nil, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	switchID := uint(3)
+	for _, network := range []containerModels.Network{
+		{Name: "default", Bridge: "sylc1", Subnet: "10.89.0.0/24", Gateway: "10.89.0.1"},
+		{Name: "lan", SwitchID: &switchID, Bridge: "lan0", Subnet: "192.168.1.0/24", Gateway: "192.168.1.1", RangeStart: "192.168.1.200", RangeEnd: "192.168.1.250"},
+	} {
+		if err := service.writeNetwork(network); err != nil {
+			t.Fatal(err)
+		}
+		data, err := os.ReadFile(filepath.Join(service.DataDir, "netavark", "networks", network.PodmanName()+".json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got struct {
+			Name      string            `json:"name"`
+			ID        string            `json:"id"`
+			Driver    string            `json:"driver"`
+			Interface string            `json:"network_interface"`
+			DNS       bool              `json:"dns_enabled"`
+			Options   map[string]string `json:"options"`
+			Subnets   []struct {
+				Subnet, Gateway string
+				Leases          map[string]string `json:"lease_range"`
+			} `json:"subnets"`
+		}
+		if err := json.Unmarshal(data, &got); err != nil {
+			t.Fatal(err)
+		}
+		nat := network.SwitchID == nil
+		if got.Name != network.PodmanName() || len(got.ID) != 64 || got.Driver != "bridge" || got.Interface != network.Bridge || got.DNS != nat {
+			t.Fatal("unexpected network", string(data))
+		}
+		if len(got.Subnets) != 1 || got.Subnets[0].Subnet != network.Subnet || got.Subnets[0].Gateway != network.Gateway ||
+			got.Subnets[0].Leases["start_ip"] != network.RangeStart || got.Subnets[0].Leases["end_ip"] != network.RangeEnd {
+			t.Fatal("unexpected subnet", string(data))
+		}
+		if nat && got.Options["isolate"] != "false" || !nat && got.Options["mode"] != "unmanaged" {
+			t.Fatal("NAT networks reach each other as under CNI; switch networks join the switch's bridge", got.Options)
+		}
+		if _, err := os.Stat(service.conflistPath(network)); !os.IsNotExist(err) {
+			t.Fatal("netavark networks need no conflist", err)
+		}
+	}
+}
+
+func TestConfiguredBackendIsWhatThePoolLastRan(t *testing.T) {
+	service := newTestService(t)
+	if backend := service.configuredBackend("tank"); backend != "" {
+		t.Fatal("a pool never configured has no backend", backend)
+	}
+	for _, backend := range []string{backendCNI, backendNetavark} {
+		conf := fmt.Sprintf("[containers]\nlog_size_max = 10485760\n\n[network]\nnetwork_backend = %q\n", backend)
+		if err := writeFile(service.path("pools", "tank", "containers.conf"), conf, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if got := service.configuredBackend("tank"); got != backend {
+			t.Fatal("backend not read back", got, backend)
+		}
+	}
+}
+
 func TestNormalizeSpecDefaultsAndRejections(t *testing.T) {
 	service := newTestService(t)
 	ctx := t.Context()
