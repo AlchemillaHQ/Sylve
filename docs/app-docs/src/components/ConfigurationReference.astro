@@ -43,7 +43,11 @@
 
         <tr class="group"><th colspan="3"><code>uploads</code><span>Transfer limits</span></th></tr>
         <tr><th><span class="child">maxFileBytes</span></th><td><code>68719476736</code></td><td>Maximum accepted file size in bytes; this example is 64 GiB.</td></tr>
-        <tr><th><span class="child last">maxConcurrentTransfers</span></th><td><code>2</code></td><td>Maximum number of simultaneous upload transfers.</td></tr>
+        <tr><th><span class="child">maxConcurrentTransfers</span></th><td><code>2</code></td><td>Maximum number of simultaneous upload transfers.</td></tr>
+
+        <tr class="group"><th colspan="3"><code>metrics</code><span>Prometheus metrics</span></th></tr>
+        <tr><th><span class="child">enabled</span></th><td><code>false</code></td><td>Exposes <code>GET /metrics</code> on the management listener. Disabled returns HTTP 404.</td></tr>
+        <tr><th><span class="child last">token</span></th><td><code>""</code></td><td>Bearer token required when non-empty. Tokens must contain no whitespace.</td></tr>
       </tbody>
     </table>
   </div>

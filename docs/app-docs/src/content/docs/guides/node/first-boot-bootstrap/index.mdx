@@ -64,7 +64,9 @@ Bootstrap settings are **additive and monotonic**. Pools and services already st
 
 ### Services
 
-Service identifiers are case-sensitive: `virtualization`, `jails`, `dhcp-server`, `samba-server`, `wol-server`, `firewall`, `wireguard`, `iscsi`, and `mdns`. An unsupported identifier is a failed item. Requested services are de-duplicated against already enabled services and against each other. Normal service prechecks still apply (virtualization, jails, DHCP, Samba, WireGuard). If a dependency or precheck fails, the item is reported as a **warning**, the newly requested service is not enabled, and an already-enabled service is never removed.
+Service identifiers are case-sensitive: `virtualization`, `jails`, `containers`, `dhcp-server`, `samba-server`, `nfs`, `wol-server`, `firewall`, `wireguard`, `iscsi`, and `mdns`. An unsupported identifier is a failed item. Requested services are de-duplicated against already enabled services and against each other. Normal service prechecks still apply (virtualization, jails, containers, DHCP, Samba, WireGuard). If a precheck fails, the item is reported as a **warning**, the newly requested service is not enabled, and an already-enabled service is never removed.
+
+`containers` also requires `firewall` in the same document or already enabled. Without it, the `containers` item fails with `container_firewall_required`.
 
 ### Switches
 
