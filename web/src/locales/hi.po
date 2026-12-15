@@ -1768,6 +1768,7 @@ msgstr "रीसेट करें"
 #: src/lib/components/zen/Network/Firewall/NAT/Editor.svelte
 #: src/lib/components/zen/Network/Firewall/NAT/ReturnRoutes.svelte
 #: src/lib/components/zen/Network/Firewall/Reorder.svelte
+#: src/lib/components/zen/Network/Firewall/ResetConnections.svelte
 #: src/lib/components/zen/Network/Firewall/Traffic/Editor.svelte
 #: src/lib/components/zen/Network/Interfaces/Details.svelte
 #: src/lib/components/zen/Network/Interfaces/HostIPEditor.svelte
@@ -28709,6 +28710,7 @@ msgstr ""
 #: src/lib/components/zen/Network/Firewall/Delete.svelte
 #: src/lib/components/zen/Network/Firewall/Logs/Logs.svelte
 #: src/lib/components/zen/Network/Firewall/NAT/NAT.svelte
+#: src/lib/components/zen/Network/Firewall/ResetConnections.svelte
 #: src/lib/components/zen/Network/Firewall/Traffic/Traffic.svelte
 #: src/lib/components/zen/Network/GlobalConfig/GlobalConfig.svelte
 #: src/lib/components/zen/Network/Interfaces/Interfaces.svelte
@@ -29487,10 +29489,6 @@ msgstr ""
 
 #: src/lib/components/custom/Jail/Network/Form.svelte
 msgid "Has IP addresses"
-msgstr ""
-
-#: src/lib/components/custom/Jail/Network/Form.svelte
-msgid "Used for container NAT"
 msgstr ""
 
 #: src/lib/components/custom/Jail/Network/Form.svelte
@@ -38549,6 +38547,7 @@ msgid "Duplicate workloads and shared storage are fenced off"
 msgstr ""
 
 #: src/lib/components/zen/Datacenter/Cluster/ForceReset.svelte
+#: src/lib/components/zen/Network/Firewall/ResetConnections.svelte
 msgid "<0/> Resetting…"
 msgstr ""
 
@@ -53074,4 +53073,38 @@ msgstr ""
 #: src/routes/[node]/network/vpn/wireguard/clients/+page.svelte
 #: src/routes/[node]/network/vpn/wireguard/server/+page.svelte
 msgid "You do not have permission to read WireGuard on this node."
+msgstr ""
+
+#: src/lib/components/custom/Network/Firewall/ResetConnections.svelte
+#: src/lib/components/zen/Network/Firewall/ResetConnections.svelte
+msgid "Connections reset"
+msgstr ""
+
+#: src/lib/components/custom/Network/Firewall/ResetConnections.svelte
+#: src/lib/components/custom/Network/Firewall/ResetConnections.svelte
+#: src/lib/components/zen/Network/Firewall/ResetConnections.svelte
+#: src/lib/components/zen/Network/Firewall/ResetConnections.svelte
+#: src/lib/components/zen/Network/Firewall/ResetConnections.svelte
+msgid "Reset Connections"
+msgstr ""
+
+#: src/lib/components/custom/Network/Firewall/ResetConnections.svelte
+msgid "Reset Connections?"
+msgstr ""
+
+#: src/lib/components/custom/Network/Firewall/ResetConnections.svelte
+msgid "Resetting..."
+msgstr ""
+
+#: src/lib/components/zen/Network/Firewall/ResetConnections.svelte
+msgid "The connections couldn’t be reset."
+msgstr ""
+
+#: src/lib/components/zen/Network/Firewall/ResetConnections.svelte
+msgid "<0/> Reset Connections?"
+msgstr ""
+
+#. 0: RESET_CONNECTIONS_WARNING
+#: src/lib/components/zen/Network/Firewall/ResetConnections.svelte
+msgid "{0} This affects <0/>."
 msgstr ""

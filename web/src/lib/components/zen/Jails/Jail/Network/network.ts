@@ -92,7 +92,6 @@ export const HOST_INTERFACE_REASONS: Record<string, string> = {
 	host_interface_vlan_parent: 'Has VLAN interfaces',
 	host_interface_host_ip_configured: 'The host configures it',
 	host_interface_has_addresses: 'Has addresses',
-	host_interface_in_use_by_container_nat: 'Used for container NAT',
 	host_interface_in_use_by_static_route: 'Used by a static route',
 	host_interface_in_use_by_firewall: 'Used by firewall rules',
 	host_interface_in_use_by_dynamic_dns: 'Used by dynamic DNS',

@@ -21,7 +21,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/alchemillahq/sylve/internal/config"
 	"github.com/alchemillahq/sylve/internal/db/models"
 	containerModels "github.com/alchemillahq/sylve/internal/db/models/container"
 	networkModels "github.com/alchemillahq/sylve/internal/db/models/network"
@@ -2870,19 +2869,14 @@ func (s *Service) renderPodmanNAT() (string, error) {
 		return "", err
 	}
 	var interfaces []string
-	if config.ParsedConfig != nil {
-		interfaces = uniqueStrings(config.ParsedConfig.WANInterfaces)
+	output, err := firewallRunCommand("/sbin/route", "-n", "get", "default")
+	if err != nil {
+		logger.L.Warn().Err(err).Msg("container_nat_egress_unavailable")
 	}
-	if len(interfaces) == 0 {
-		output, err := firewallRunCommand("/sbin/route", "-n", "get", "default")
-		if err != nil {
-			logger.L.Warn().Err(err).Msg("container_nat_egress_unavailable")
-		}
-		for _, line := range strings.Split(output, "\n") {
-			fields := strings.Fields(line)
-			if len(fields) == 2 && fields[0] == "interface:" {
-				interfaces = append(interfaces, fields[1])
-			}
+	for _, line := range strings.Split(output, "\n") {
+		fields := strings.Fields(line)
+		if len(fields) == 2 && fields[0] == "interface:" {
+			interfaces = append(interfaces, fields[1])
 		}
 	}
 	var rules strings.Builder

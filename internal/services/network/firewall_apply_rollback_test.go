@@ -16,8 +16,6 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/alchemillahq/sylve/internal"
-	"github.com/alchemillahq/sylve/internal/config"
 	"github.com/alchemillahq/sylve/internal/db/models"
 	containerModels "github.com/alchemillahq/sylve/internal/db/models/container"
 	networkModels "github.com/alchemillahq/sylve/internal/db/models/network"
@@ -244,9 +242,12 @@ func TestFirewallPodmanHooksPreserveRuntimeOwnedRulesAndTable(t *testing.T) {
 	for _, fail := range []bool{false, true} {
 		t.Run(fmt.Sprint(fail), func(t *testing.T) {
 			service, runtime, _ := setupFirewallApplyTest(t, true)
-			previous := config.ParsedConfig
-			config.ParsedConfig = &internal.SylveConfig{WANInterfaces: []string{"em0", "em1"}}
-			t.Cleanup(func() { config.ParsedConfig = previous })
+			firewallRunCommand = func(command string, args ...string) (string, error) {
+				if command == "/sbin/route" && reflect.DeepEqual(args, []string{"-n", "get", "default"}) {
+					return "route to: default\n interface: em0\n", nil
+				}
+				return runtime.run(command, args...)
+			}
 			if err := service.DB.Model(&models.BasicSettings{}).Where("id = 1").Update("services", `["containers","firewall"]`).Error; err != nil {
 				t.Fatal(err)
 			}
@@ -277,7 +278,7 @@ func TestFirewallPodmanHooksPreserveRuntimeOwnedRulesAndTable(t *testing.T) {
 			}
 			if !fail {
 				nat, err := os.ReadFile(pfNatRulesPath)
-				if err != nil || !strings.Contains(string(nat), "nat on em0 inet from <cni-nat> to any -> (em0)") || !strings.Contains(string(nat), "nat on em1 inet from <cni-nat> to any -> (em1)") {
+				if err != nil || !strings.Contains(string(nat), "nat on em0 inet from <cni-nat> to any -> (em0)") {
 					t.Fatal("missing stock CNI outbound NAT integration", string(nat), err)
 				}
 				if index := strings.Index(string(nat), "198.51.100.5"); index < 0 || index > strings.Index(string(nat), "from <cni-nat>") {
@@ -298,9 +299,6 @@ func TestFirewallPodmanHooksPreserveRuntimeOwnedRulesAndTable(t *testing.T) {
 
 func TestFirewallLetsTheHostReachPublishedPorts(t *testing.T) {
 	service, runtime, _ := setupFirewallApplyTest(t, true)
-	previous := config.ParsedConfig
-	config.ParsedConfig = &internal.SylveConfig{WANInterfaces: []string{"em0"}}
-	t.Cleanup(func() { config.ParsedConfig = previous })
 	switchID := uint(1)
 	for _, network := range []containerModels.Network{
 		{Name: "default", Bridge: "sylc1", Subnet: "10.89.0.0/24", Gateway: "10.89.0.1"},
@@ -342,11 +340,8 @@ func TestFirewallLetsTheHostReachPublishedPorts(t *testing.T) {
 	}
 }
 
-func TestFirewallPodmanNATUsesDefaultRouteWithoutAConfiguredWAN(t *testing.T) {
+func TestFirewallPodmanNATUsesDefaultRoute(t *testing.T) {
 	service, runtime, _ := setupFirewallApplyTest(t, true)
-	previous := config.ParsedConfig
-	config.ParsedConfig = nil
-	t.Cleanup(func() { config.ParsedConfig = previous })
 	if err := service.DB.Model(&models.BasicSettings{}).Where("id = 1").Update("services", `["containers","firewall"]`).Error; err != nil {
 		t.Fatal(err)
 	}
@@ -363,9 +358,6 @@ func TestFirewallPodmanNATUsesDefaultRouteWithoutAConfiguredWAN(t *testing.T) {
 
 func TestFirewallPodmanNATWithoutEgressDoesNotFailApply(t *testing.T) {
 	service, _, _ := setupFirewallApplyTest(t, true)
-	previous := config.ParsedConfig
-	config.ParsedConfig = &internal.SylveConfig{WANInterfaces: []string{"", " "}}
-	t.Cleanup(func() { config.ParsedConfig = previous })
 	if err := service.DB.Model(&models.BasicSettings{}).Where("id = 1").Update("services", `["containers","firewall"]`).Error; err != nil {
 		t.Fatal(err)
 	}
