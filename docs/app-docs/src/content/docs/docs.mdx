@@ -7,12 +7,12 @@ import ArchitectureDiagram from '../../components/ArchitectureDiagram.astro';
 import DeliveryDiagram from '../../components/DeliveryDiagram.astro';
 import ComparisonTable from '../../components/ComparisonTable.astro';
 
-Sylve is an open-source control panel built on FreeBSD, bringing virtual machines, containers, storage and file-sharing, networking, firewalls, NAT, WireGuard, TLS, dynamic DNS, monitoring, notifications and system services into one place. The backend is written in **Go**, with a **SvelteKit** frontend.
+Sylve is an open-source control plane for FreeBSD. It manages virtual machines, containers, storage, file sharing, networking, firewalls, WireGuard, TLS, dynamic DNS, monitoring and notifications from one place, so you don't need a pile of shell scripts. The backend is written in **Go**, with a **SvelteKit** frontend.
 
-The goal is simple: manage your infrastructure without relying on a pile of shell scripts.
-To get started, download the FreeBSD + Sylve ISO and boot the installer. It sets up FreeBSD, Sylve and the required dependencies in one pass, so it is the recommended path for a new machine. If you already run a supported FreeBSD 15+ host that you administer, you can instead install Sylve with `pkg install sylve`; that path only adds Sylve to the existing system and leaves the base OS and its configuration your responsibility. Install the packages for the features you need, and configure the base OS yourself For more information, see the [getting started](/getting-started/) guide.
+To get started, [download the FreeBSD + Sylve ISO](https://github.com/AlchemillaHQ/Sylve/releases/download/tip/FreeBSD%2BSylve-15-STABLE-Installer-amd64.iso) and boot it. The installer sets up FreeBSD, Sylve and its dependencies in one pass. Already running FreeBSD 15 or newer? Advanced users can use `pkg install sylve` instead, but the package is updated less often than an ISO install. See [Getting Started](/getting-started/) for details.
+
 :::note
-Prefer the ISO installer for new hosts. `pkg install sylve` is supported on an existing FreeBSD installation, but it does not install optional feature packages, configure or validate the base system for you.
+Use the ISO for new hosts. `pkg install sylve` only adds Sylve: it doesn't install optional feature packages or configure the base system, so those are up to you.
 :::
 
 ### What Sylve Delivers
@@ -26,3 +26,7 @@ Prefer the ISO installer for new hosts. `pkg install sylve` is supported on an e
 ### Why Sylve? Why not Proxmox, TrueNAS, Cockpit, or others?
 
 <ComparisonTable />
+
+### The People Behind Sylve
+
+Sylve is built and maintained by [Alchemilla](https://alchemilla.io), a technology company founded in 2021 in Chennai, India. Our team includes FreeBSD src and ports committers, so we work on FreeBSD itself, not just on top of it. Sylve has also received funding from the [FreeBSD Foundation](https://freebsdfoundation.org).
