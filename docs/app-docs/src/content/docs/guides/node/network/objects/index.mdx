@@ -39,6 +39,12 @@ Example objects: `Example Jail` as Network(s) `10.30.40.1/24`, `Example Host` as
 
 FQDN and List objects resolve or download their data on creation. The **Refresh** column records success, the last refresh time, or an error. List sources must be HTTP(S) and cannot include credentials.
 
+## View usages
+
+The **Used by** column shows up to two named references as badges, with `+N` when more exist; hover the cell to see all names. Badges identify the reference type: VM, Jail, Switch, DHCP lease, Traffic rule, NAT rule, or Static route.
+
+Select a row with references and choose **View usages** to open the full list with each reference name and type.
+
 ## Edit, delete, and bulk delete
 
 Select one row to reveal **Edit** and **Delete**. Editing is the right way to change a value in one place, but changing the type of an in-use object is rejected. DHCP leases require exactly one Host, MAC, or DUID value; route objects also require one value.
