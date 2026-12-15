@@ -545,8 +545,15 @@ export function getNodeNavigation(
 					id: 'system-updates',
 					label: 'Updates',
 					icon: 'icon-[mdi--update]',
+					need: host,
 					children: [
-						preview('system-update-packages', 'Packages', 'icon-[mdi--package-variant]'),
+						{
+							id: 'system-update-packages',
+							label: 'Packages',
+							icon: 'icon-[mdi--package-variant]',
+							href: `/${node}/system/updates/packages`,
+							need: host
+						},
 						preview('system-update-sylve', 'Sylve', 'sylve'),
 						preview('system-update-audit', 'Audit', 'icon-[mdi--shield-search]'),
 						preview('system-update-history', 'History', 'icon-[mdi--history]')

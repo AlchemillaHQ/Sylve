@@ -60,7 +60,7 @@ under sponsorship from the FreeBSD Foundation.
 		columnWidths?: Record<string, string>;
 		columnClasses?: Record<string, string>;
 		toolbar?: Snippet;
-		toolbarRow?: boolean;
+		toolbarRow?: boolean | 'mobile';
 		mobileRow?: Snippet<[Row<DataTableFeatures, TData>]>;
 		view?: 'table' | 'grid';
 		gridItem?: Snippet<[Row<DataTableFeatures, TData>]>;
@@ -332,9 +332,11 @@ under sponsorship from the FreeBSD Foundation.
 		{/if}
 		{#if toolbar}
 			<div
-				class="ml-auto flex flex-wrap items-center justify-end gap-2 {toolbarRow
-					? 'w-full @4xl:w-auto'
-					: ''}"
+				class="ml-auto flex flex-wrap items-center justify-end gap-2 {toolbarRow === 'mobile'
+					? 'w-full @2xl:w-auto'
+					: toolbarRow
+						? 'w-full @4xl:w-auto'
+						: ''}"
 			>
 				{@render toolbar()}
 			</div>

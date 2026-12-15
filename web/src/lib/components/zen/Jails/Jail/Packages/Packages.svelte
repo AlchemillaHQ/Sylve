@@ -35,7 +35,6 @@ under sponsorship from the FreeBSD Foundation.
 	import { useInterval } from 'runed';
 	import { onDestroy, onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
-	import EditButton from '../../../VMs/VM/EditButton.svelte';
 	import { getJailPage } from '../context';
 	import Details from './Details.svelte';
 	import Operation from './Operation.svelte';
@@ -43,6 +42,7 @@ under sponsorship from the FreeBSD Foundation.
 	import Schedule from './Schedule.svelte';
 
 	type Filter = 'all' | 'vulnerable' | 'updates';
+	type Line = { text: string; alert?: boolean };
 
 	const page = getJailPage();
 	const { hostname, ctId } = page;
@@ -92,6 +92,52 @@ under sponsorship from the FreeBSD Foundation.
 			.map(([name]) => name)
 	);
 	let stale = $derived(Boolean(view?.auditStale || loadError));
+	let auditLine = $derived.by((): Line => {
+		if (!view) return { text: '' };
+		if (view.auditError) return { text: packageReason(view.auditError), alert: true };
+		if (!view.auditAt) return { text: 'Run an audit to check for known issues' };
+		const parts = [
+			vulnerable.length
+				? `${vulnerable.length === 1 ? 'Package' : 'Packages'} with known issues`
+				: 'No known issues',
+			`Audited ${ago(view.auditAt)}`,
+			view.auditStale ? 'May be out of date' : ''
+		];
+		return { text: parts.filter(Boolean).join(' · ') };
+	});
+	let updatesLine = $derived.by((): Line => {
+		if (!view) return { text: '' };
+		if (view.checkError) return { text: packageReason(view.checkError), alert: true };
+		if (!view.updatesChecked && !view.systemUpdatesChecked) {
+			return { text: 'Check which packages have newer versions' };
+		}
+		const parts = [
+			view.updatesChecked ? count(appUpdates.length, 'App', 'Apps') : '',
+			view.pkgbase && view.systemUpdatesChecked ? `${systemUpdates.length} System` : '',
+			view.checkedAt ? `Checked ${ago(view.checkedAt)}` : ''
+		];
+		return { text: parts.filter(Boolean).join(' · ') };
+	});
+	let scheduleLine = $derived.by((): Line => {
+		if (!view) return { text: '' };
+		const monitoring = view.monitoring;
+		if (monitoring.skipReason) {
+			return { text: `Last skipped: ${packageReason(monitoring.skipReason)}` };
+		}
+		if (monitoring.failureCount > 0) {
+			return {
+				text: `${count(monitoring.failureCount, 'failure', 'failures')} in a row`,
+				alert: true
+			};
+		}
+		if (!monitoring.enabled || !monitoring.nextAuditAt) {
+			return { text: 'Audits only run when you start them' };
+		}
+		const next = `Next ${ago(monitoring.nextAuditAt)}`;
+		return {
+			text: monitoring.lastSuccessAt ? `${next} · Last ${ago(monitoring.lastSuccessAt)}` : next
+		};
+	});
 
 	async function load(): Promise<PackageView | null> {
 		const mine = ++generation;
@@ -213,11 +259,11 @@ under sponsorship from the FreeBSD Foundation.
 						{...props}
 						variant="outline"
 						size="sm"
-						class="text-foreground h-7 cursor-help gap-1.5 opacity-50"
+						class="text-foreground h-7 cursor-help gap-1.5 px-2 opacity-50 @[17rem]:px-3"
 						aria-disabled="true"
 					>
 						<span class="{icon} size-3.5" aria-hidden="true"></span>
-						{label}
+						<span class="sr-only @[17rem]:not-sr-only">{label}</span>
 						<span class="sr-only">: {blocked}</span>
 					</Button>
 				{/snippet}
@@ -225,11 +271,25 @@ under sponsorship from the FreeBSD Foundation.
 			<Tooltip.Content side="top" class="max-w-64 text-left text-pretty">{blocked}</Tooltip.Content>
 		</Tooltip.Root>
 	{:else}
-		<Button variant="outline" size="sm" class="text-foreground h-7 gap-1.5" {onclick}>
+		<Button
+			variant="outline"
+			size="sm"
+			class="text-foreground h-7 gap-1.5 px-2 @[17rem]:px-3"
+			{onclick}
+		>
 			<span class="{icon} size-3.5" aria-hidden="true"></span>
-			{label}
+			<span class="sr-only @[17rem]:not-sr-only">{label}</span>
 		</Button>
 	{/if}
+{/snippet}
+
+{#snippet line(value: Line)}
+	<p
+		class="mt-1 truncate text-xs {value.alert ? 'text-destructive' : 'text-muted-foreground'}"
+		title={value.text || undefined}
+	>
+		{value.text}
+	</p>
 {/snippet}
 
 {#snippet upgradeMenu()}
@@ -394,7 +454,7 @@ under sponsorship from the FreeBSD Foundation.
 
 {#snippet filters()}
 	<div
-		class="bg-muted inline-flex h-9 items-center rounded-md p-0.5"
+		class="bg-muted flex h-9 w-full items-center rounded-md p-0.5 @2xl:inline-flex @2xl:w-auto"
 		role="radiogroup"
 		aria-label="Show"
 	>
@@ -403,7 +463,8 @@ under sponsorship from the FreeBSD Foundation.
 				type="button"
 				role="radio"
 				aria-checked={filter === value}
-				class="h-8 rounded px-3 text-sm transition-colors {filter === value
+				class="h-8 flex-1 rounded px-3 text-sm whitespace-nowrap transition-colors @2xl:flex-none {filter ===
+				value
 					? 'bg-background font-medium shadow-sm'
 					: 'text-muted-foreground hover:text-foreground'}"
 				onclick={() => (filter = value)}
@@ -467,7 +528,7 @@ under sponsorship from the FreeBSD Foundation.
 	{/if}
 
 	<div class="grid gap-4 @3xl:grid-cols-3">
-		<Panel title="Vulnerabilities" icon="icon-[lucide--shield-alert]">
+		<Panel title="Vulnerabilities" icon="icon-[lucide--shield-alert]" class="@container">
 			{#snippet aside()}
 				{@render toolButton(
 					'Audit Now',
@@ -491,22 +552,10 @@ under sponsorship from the FreeBSD Foundation.
 					{vulnerable.length ? vulnerable.length : 'None'}
 				</p>
 			{/if}
-			<p class="text-muted-foreground mt-1 text-xs">
-				{#if view?.auditError}
-					<span class="text-destructive">{packageReason(view.auditError)}</span>
-				{:else if view?.auditAt}
-					{vulnerable.length
-						? `${vulnerable.length === 1 ? 'Package' : 'Packages'} with known issues`
-						: 'No known issues'} · Audited {ago(view.auditAt)}{view.auditStale
-						? ' · May be out of date'
-						: ''}
-				{:else if view}
-					Run an audit to check for known issues
-				{/if}
-			</p>
+			{@render line(auditLine)}
 		</Panel>
 
-		<Panel title="Updates" icon="icon-[lucide--refresh-cw]">
+		<Panel title="Updates" icon="icon-[lucide--refresh-cw]" class="@container">
 			{#snippet aside()}
 				{@render toolButton(
 					'Check Now',
@@ -526,36 +575,17 @@ under sponsorship from the FreeBSD Foundation.
 					{updates.length || 'None'}
 				</p>
 			{/if}
-			<p class="text-muted-foreground mt-1 text-xs">
-				{#if view?.checkError}
-					<span class="text-destructive">{packageReason(view.checkError)}</span>
-				{:else if view?.updatesChecked || view?.systemUpdatesChecked}
-					{@const summary = [
-						view.updatesChecked ? count(appUpdates.length, 'App', 'Apps') : '',
-						view.pkgbase && view.systemUpdatesChecked ? `${systemUpdates.length} System` : '',
-						view.checkedAt ? `Checked ${ago(view.checkedAt)}` : ''
-					]
-						.filter(Boolean)
-						.join(' · ')}
-					<span class="grid grid-cols-[minmax(0,1fr)]">
-						<span class="truncate" title={summary}>{summary}</span>
-					</span>
-				{:else if view}
-					Check which packages have newer versions
-				{/if}
-			</p>
+			{@render line(updatesLine)}
 		</Panel>
 
-		<Panel title="Scheduled Audit" icon="icon-[lucide--calendar-clock]">
+		<Panel title="Scheduled Audit" icon="icon-[lucide--calendar-clock]" class="@container">
 			{#snippet aside()}
-				<EditButton
-					blocked={!view
-						? 'Loading…'
-						: canChange
-							? ''
-							: 'You can’t change this jail’s audit schedule'}
-					onclick={() => (scheduling = true)}
-				/>
+				{@render toolButton(
+					'Edit',
+					'icon-[lucide--pencil]',
+					!view ? 'Loading…' : canChange ? '' : 'You can’t change this jail’s audit schedule',
+					() => (scheduling = true)
+				)}
 			{/snippet}
 			{#if !view}
 				<span class="bg-muted block h-8 w-24 animate-pulse rounded-md" aria-hidden="true"></span>
@@ -567,22 +597,8 @@ under sponsorship from the FreeBSD Foundation.
 				>
 					{scheduleText(view.monitoring)}
 				</p>
-				<p class="text-muted-foreground mt-1 truncate text-xs">
-					{#if view.monitoring.skipReason}
-						Last skipped: {packageReason(view.monitoring.skipReason)}
-					{:else if view.monitoring.failureCount > 0}
-						<span class="text-destructive"
-							>{count(view.monitoring.failureCount, 'failure', 'failures')} in a row</span
-						>
-					{:else if view.monitoring.enabled && view.monitoring.nextAuditAt}
-						Next {ago(view.monitoring.nextAuditAt)}{view.monitoring.lastSuccessAt
-							? ` · Last ${ago(view.monitoring.lastSuccessAt)}`
-							: ''}
-					{:else}
-						Audits only run when you start them
-					{/if}
-				</p>
 			{/if}
+			{@render line(scheduleLine)}
 		</Panel>
 	</div>
 
@@ -606,7 +622,8 @@ under sponsorship from the FreeBSD Foundation.
 			: filter === 'updates'
 				? 'No package has an update.'
 				: 'No packages are installed.'}
-		{filters}
+		toolbar={filters}
+		toolbarRow="mobile"
 		{mobileRow}
 	/>
 </div>
