@@ -167,44 +167,54 @@ func (c *Client) inspectCandidates(ctx context.Context, plan Plan, repos []Repos
 		}
 		groups[repository] = append(groups[repository], candidate)
 	}
+	missing := make(map[string][]candidateArchive)
+	downloads := 0
 	for _, repository := range order {
 		candidates := groups[repository]
-		var missing []candidateArchive
 		for _, candidate := range candidates {
 			cached, err := c.cachedArchive(ctx, candidate)
 			if err != nil {
 				return err
 			}
 			if !cached {
-				missing = append(missing, candidate)
+				missing[repository] = append(missing[repository], candidate)
+				downloads++
 			}
 		}
-		if reused := len(candidates) - len(missing); reused > 0 && c.Log != nil {
+		if reused := len(candidates) - len(missing[repository]); reused > 0 && c.Log != nil {
 			_, _ = fmt.Fprintf(c.Log, "Reusing %d verified package archives from %s.\n", reused, repository)
 		}
-		for batch := range slices.Chunk(missing, 128) {
-			args := []string{"fetch", "-U", "-y", "-r", repository}
-			for _, candidate := range batch {
-				args = append(args, candidate.change.Name+"-"+candidate.change.To)
-			}
-			result, err := c.Run(ctx, args...)
-			if err != nil {
-				return err
-			}
-			if result.ExitCode != 0 {
-				return commandError(result)
-			}
-			for _, candidate := range batch {
-				verified, err := c.cachedArchive(ctx, candidate)
+	}
+	if downloads > 0 {
+		c.progress("downloading")
+		for _, repository := range order {
+			for batch := range slices.Chunk(missing[repository], 128) {
+				args := []string{"fetch", "-U", "-y", "-r", repository}
+				for _, candidate := range batch {
+					args = append(args, candidate.change.Name+"-"+candidate.change.To)
+				}
+				result, err := c.Run(ctx, args...)
 				if err != nil {
 					return err
 				}
-				if !verified {
-					return fmt.Errorf("package_archive_checksum_mismatch: %s", candidate.change.Name)
+				if result.ExitCode != 0 {
+					return commandError(result)
+				}
+				for _, candidate := range batch {
+					verified, err := c.cachedArchive(ctx, candidate)
+					if err != nil {
+						return err
+					}
+					if !verified {
+						return fmt.Errorf("package_archive_checksum_mismatch: %s", candidate.change.Name)
+					}
 				}
 			}
 		}
-		for _, candidate := range candidates {
+		c.progress("verifying")
+	}
+	for _, repository := range order {
+		for _, candidate := range groups[repository] {
 			if err := c.validateArchivePath(candidate.path); err != nil {
 				return err
 			}

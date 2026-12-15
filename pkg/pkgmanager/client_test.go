@@ -141,6 +141,34 @@ func TestConfirmedApplyOutlivesCancellationAndDrain(t *testing.T) {
 	}
 }
 
+func TestHoldDelaysDrainUntilReleased(t *testing.T) {
+	release, ok := Hold()
+	if !ok {
+		t.Fatal("hold refused")
+	}
+	drained := make(chan struct{})
+	go func() {
+		Drain(func() {})
+		close(drained)
+	}()
+	select {
+	case <-drained:
+		t.Fatal("drain did not wait for the hold")
+	case <-time.After(50 * time.Millisecond):
+	}
+	release()
+	release()
+	select {
+	case <-drained:
+	case <-time.After(5 * time.Second):
+		t.Fatal("drain stayed blocked after release")
+	}
+	t.Cleanup(installs.Unlock)
+	if _, ok := Hold(); ok {
+		t.Fatal("hold granted while draining")
+	}
+}
+
 func TestApplyConfirmsOnlyTheApprovedPlan(t *testing.T) {
 	plan := "The following 1 package(s) will be affected (of 1 checked):\n\nInstalled packages to be UPGRADED:\n\tapp: 1 -> 2 [ports]\n\nNumber of packages to be upgraded: 1\n"
 	approved, err := ParsePlan(plan)
@@ -156,6 +184,7 @@ func TestApplyConfirmsOnlyTheApprovedPlan(t *testing.T) {
 		{"second prompt", prompt + prompt, "y\nn", "additional_package_transaction_unsupported"},
 		{"other prompt", "printf 'Proceed with deinstalling packages? [y/N]: '\nread answer\necho $answer >> \"$0.answers\"\n", "n", "unexpected_package_prompt"},
 		{"oversized output", "/usr/bin/head -c 4194305 /dev/zero | /usr/bin/tr '\\0' x\n" + prompt, "n", "package_confirmation_output_too_large"},
+		{"commit refused", prompt, "n", "fixture_commit_refused"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			binary := filepath.Join(t.TempDir(), "pkg-fixture")
@@ -164,9 +193,21 @@ func TestApplyConfirmsOnlyTheApprovedPlan(t *testing.T) {
 			}
 			client := NewHostClient(nil)
 			client.Binary, client.HostSystem = binary, &HostInfo{Branch: "16.snap"}
+			commits, activity := 0, 0
+			client.Activity = func() { activity++ }
+			client.Commit = func() error {
+				commits++
+				if test.name == "commit refused" {
+					return errors.New("fixture_commit_refused")
+				}
+				return nil
+			}
 			err := client.Apply(t.Context(), []string{"upgrade"}, approved)
 			if test.want == "" && err != nil || test.want != "" && (err == nil || !strings.HasPrefix(err.Error(), test.want)) {
 				t.Fatalf("expected %q: %v", test.want, err)
+			}
+			if wantCommits := map[string]int{"approved": 1, "second prompt": 1, "commit refused": 1}[test.name]; commits != wantCommits || activity == 0 {
+				t.Fatalf("commit hook ran %d times, want %d; activity %d", commits, wantCommits, activity)
 			}
 			if answers, err := os.ReadFile(binary + ".answers"); err != nil || string(answers) != test.answers+"\n" {
 				t.Fatalf("answers %q: %v", answers, err)
@@ -366,6 +407,20 @@ func TestLogWriterRedactsSplitSecretsAndBoundsOutput(t *testing.T) {
 	}
 }
 
+func TestLogWriterKeepsTheEndWhenCapped(t *testing.T) {
+	var output bytes.Buffer
+	writer := NewLogWriter(&output)
+	for range 1024 {
+		_, _ = writer.Write([]byte(strings.Repeat("x", 16383) + "\n"))
+	}
+	_, _ = writer.Write([]byte("final error\n"))
+	writer.Flush()
+	text := output.String()
+	if !strings.HasSuffix(text, "final error\n") || !strings.Contains(text, " bytes omitted]\n") || len(text) > MaxLogBytes {
+		t.Fatalf("capped log lost its end: %d bytes, ends %q", len(text), text[max(0, len(text)-40):])
+	}
+}
+
 func TestConfigOverridesReplaceTargetLists(t *testing.T) {
 	if _, err := os.Stat(DefaultBinary); err != nil {
 		t.Skip("pkg-static is not installed")
@@ -462,7 +517,7 @@ func TestPackageCommandLogsOmitQueryDataButKeepDiagnostics(t *testing.T) {
 		{[]string{"search", "-U", "app"}, false},
 		{[]string{"-vv"}, false},
 		{[]string{"update"}, true},
-		{[]string{"audit", "--raw=json"}, true},
+		{[]string{"audit", "--raw=json"}, false},
 		{[]string{"upgrade", "-U", "-n", "app"}, true},
 		{[]string{"fetch", "-U", "app"}, true},
 	} {

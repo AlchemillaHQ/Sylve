@@ -9,7 +9,11 @@
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
 	import type { Column, Row } from '$lib/types/components/tree-table';
 	import { packageKindLabel, type JailPackage } from '$lib/types/jail/packages';
-	import type { HostUpdateContext } from '$lib/types/system/updates';
+	import {
+		hostUpdateReason,
+		hostUpdateSuperuserOnly,
+		type HostUpdateContext
+	} from '$lib/types/system/updates';
 	import { formatBytesBinary } from '$lib/utils/bytes';
 	import { escapeHTML } from '$lib/utils/string';
 	import { renderWithIcon } from '$lib/utils/table';
@@ -57,6 +61,23 @@
 		return '';
 	});
 	const selectionEligible = $derived(selected.length > 0 && !selectionError);
+	const detail = (reason: string) => reason.split(':').slice(1).join(':').trim();
+	const notices = $derived(
+		[
+			view?.checkError ? `The last check failed: ${hostUpdateReason(view.checkError)}` : '',
+			view?.updatesChecked && view.availableBlocked
+				? [hostUpdateReason(view.availableBlocked), detail(view.availableBlocked)]
+						.filter(Boolean)
+						.join(' Affected: ')
+				: '',
+			view?.updatesChecked && view.managerPending
+				? 'pkg has an update. Upgrading installs it first, then the other packages in the same run.'
+				: '',
+			view?.baseRepositoryFrom
+				? `Base packages were installed from ${view.baseRepositoryFrom}, which is no longer configured. Updates come from ${view.baseRepository}.`
+				: ''
+		].filter(Boolean)
+	);
 	watch(
 		() => `${vulnerableOnly}:${updatesOnly}`,
 		() => {
@@ -157,7 +178,7 @@
 						{...props}
 						size="sm"
 						class="h-6"
-						title="Package update actions"
+						title={updates.canChange ? 'Package update actions' : hostUpdateSuperuserOnly}
 					>
 						<SpanWithIcon icon="icon-[mdi--update]" size="h-4 w-4" gap="gap-2" title="Updates" />
 						<span class="icon-[mdi--chevron-down] h-4 w-4" aria-hidden="true"></span>
@@ -232,6 +253,9 @@
 			>
 		</div>
 	</div>
+	{#each notices as notice (notice)}<p class="border-b px-3 py-2 text-xs" role="status">
+			{notice}
+		</p>{/each}
 	<div class="flex h-full flex-col overflow-hidden">
 		{#key updates.node}<TreeTable
 				data={tableData}

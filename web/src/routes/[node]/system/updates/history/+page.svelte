@@ -30,11 +30,12 @@
 	);
 	function statusFormatter(cell: CellComponent) {
 		const status = String(cell.getValue());
-		return renderWithIcon(
-			status === 'success' ? 'mdi:check-circle-outline' : 'mdi:alert-circle-outline',
-			escapeHTML(status === 'success' ? 'Completed' : 'Failed'),
-			status === 'success' ? '' : 'text-destructive'
-		);
+		const [icon, label, tone] = {
+			success: ['mdi:check-circle-outline', 'Completed', ''],
+			cancelled: ['mdi:cancel', 'Stopped', 'text-muted-foreground'],
+			interrupted: ['mdi:alert-outline', 'Interrupted', 'text-destructive']
+		}[status] ?? ['mdi:alert-circle-outline', 'Failed', 'text-destructive'];
+		return renderWithIcon(icon, escapeHTML(label), tone);
 	}
 	const table = {
 		columns: [

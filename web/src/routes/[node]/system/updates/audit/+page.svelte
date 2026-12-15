@@ -6,7 +6,12 @@
 	import Button from '$lib/components/ui/button/button.svelte';
 	import type { Column, Row } from '$lib/types/components/tree-table';
 	import { safeAdvisoryURL } from '$lib/types/jail/packages';
-	import type { HostUpdateContext } from '$lib/types/system/updates';
+	import {
+		hostUpdateReason,
+		hostUpdateSuperuserOnly,
+		type HostUpdateContext
+	} from '$lib/types/system/updates';
+	import { convertDbTime } from '$lib/utils/time';
 	import { watch } from 'runed';
 	import { getContext } from 'svelte';
 	import type { CellComponent } from 'tabulator-tables';
@@ -70,6 +75,14 @@
 			: undefined
 	);
 	const advisoryURL = $derived(selected ? safeAdvisoryURL(selected.url) : null);
+	const notices = $derived(
+		[
+			view?.auditError ? `The last audit failed: ${hostUpdateReason(view.auditError)}` : '',
+			view?.auditStale && tableData.rows.length
+				? `These findings may be out of date. Last audit: ${view.auditAt ? convertDbTime(view.auditAt) : 'never'}.`
+				: ''
+		].filter(Boolean)
+	);
 </script>
 
 <div class="flex h-full w-full flex-col">
@@ -80,6 +93,7 @@
 			size="sm"
 			class="h-6"
 			disabled={!updates.enabled || !view?.ready}
+			title={updates.canChange ? undefined : hostUpdateSuperuserOnly}
 		>
 			<SpanWithIcon icon="icon-[mdi--shield-search]" size="h-4 w-4" gap="gap-2" title="Audit" />
 		</Button>
@@ -104,6 +118,9 @@
 		{/if}
 		<div class="ml-auto flex items-center gap-2"><Controls /></div>
 	</div>
+	{#each notices as notice (notice)}<p class="border-b px-3 py-2 text-xs" role="status">
+			{notice}
+		</p>{/each}
 	<div class="flex h-full flex-col overflow-hidden">
 		{#key updates.node}<TreeTable
 				data={tableData}

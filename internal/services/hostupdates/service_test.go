@@ -24,6 +24,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/alchemillahq/sylve/internal/db"
 	"github.com/alchemillahq/sylve/internal/db/models"
@@ -118,14 +119,20 @@ func TestAuditFindingsRetainedOnFailureAndNotificationsDeduplicated(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(state.Audit.Packages) != 1 || state.AuditAt == nil || state.FailureCount != 4 || !state.HealthFailed || strings.Contains(state.AuditError, "secret") {
-		t.Fatalf("lost last-good findings or secret redaction: %+v", state)
+	if len(state.Audit.Packages) != 1 || state.AuditAt == nil || state.AuditFailureCount != 4 || !state.AuditHealthFailed || state.FailureCount != 0 || state.HealthFailed || strings.Contains(state.AuditError, "secret") {
+		t.Fatalf("lost last-good findings, secret redaction or the separate audit counter: %+v", state)
 	}
 	if eventCount(t, s, "health") != 1 {
 		t.Fatal("persistent failures should emit one health event")
 	}
+	if err := s.recordHealth("check", nil); err != nil {
+		t.Fatal(err)
+	}
+	if eventCount(t, s, "health") != 1 {
+		t.Fatal("a successful update check recovered the vulnerability audit")
+	}
 	for range 2 {
-		if err := s.recordHealth("check", nil); err != nil {
+		if err := s.recordHealth("audit", nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -191,11 +198,11 @@ func TestSystemChecksKeepAuditAndSelfUpdateEligibilityIndependent(t *testing.T) 
 				t.Fatal(err)
 			}
 			s.execute(op, nil)
-			if err := s.DB.First(&op, op.ID).Error; err != nil || op.Status != "failed" || !strings.HasPrefix(op.Error, "package_audit_failed") || !audited || !refreshed || !solved {
-				t.Fatalf("system checks were blocked: audit=%v refresh=%v solve=%v op=%+v err=%v", audited, refreshed, solved, op, err)
+			if err := s.DB.First(&op, op.ID).Error; err != nil || op.Status != "success" || op.Error != "" || len(op.Warnings) != 1 || !strings.HasPrefix(op.Warnings[0], "package_audit_failed") || !audited || !refreshed || !solved {
+				t.Fatalf("a broken vulnerability feed failed the check: audit=%v refresh=%v solve=%v op=%+v err=%v", audited, refreshed, solved, op, err)
 			}
 			state, err := s.state()
-			if err != nil || state.CheckedAt == nil || state.CheckInventoryHash == "" || state.CheckError != "" || state.FailureCount != 1 || !strings.Contains(state.AuditError, "fixture feed unavailable") {
+			if err != nil || state.CheckedAt == nil || state.CheckInventoryHash == "" || state.CheckError != "" || state.FailureCount != 0 || state.AuditFailureCount != 1 || !strings.Contains(state.AuditError, "fixture feed unavailable") {
 				t.Fatalf("partial check results lost: %+v %v", state, err)
 			}
 		})
@@ -366,7 +373,7 @@ func TestUpdateAvailabilityAndInventorySerialization(t *testing.T) {
 	plan := pkgmanager.Plan{Changes: []pkgmanager.Change{{Name: "example", Action: "upgrade", From: "1", To: "2"}}}
 	plan.Seal()
 	for range 2 {
-		if err := s.storeAvailable(inventory, plan, 0); err != nil {
+		if err := s.storeAvailable(inventory, plan, "", 0); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -379,6 +386,42 @@ func TestUpdateAvailabilityAndInventorySerialization(t *testing.T) {
 	}
 	if eventCount(t, s, "available") != 1 {
 		t.Fatal("duplicate availability event")
+	}
+}
+
+func TestAvailableUpdatesNotifyFirstThenWeekly(t *testing.T) {
+	s := testService(t)
+	inventory := []pkgmanager.Package{{Name: "example", Version: "1", Origin: "test/example"}}
+	plan := pkgmanager.Plan{Changes: []pkgmanager.Change{{Name: "example", Action: "upgrade", From: "1", To: "2"}}}
+	plan.Seal()
+	store := func(plan pkgmanager.Plan) {
+		t.Helper()
+		if err := s.storeAvailable(inventory, plan, "", 0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	store(plan)
+	plan.Changes = append(plan.Changes, pkgmanager.Change{Name: "other", Action: "install", To: "1"})
+	plan.Seal()
+	store(plan)
+	if count := eventCount(t, s, "available"); count != 1 {
+		t.Fatalf("a changed list notified again within the week: %d", count)
+	}
+	if err := s.DB.Model(&models.HostUpdateState{ID: 1}).Update("available_notified_at", time.Now().UTC().Add(-8*24*time.Hour)).Error; err != nil {
+		t.Fatal(err)
+	}
+	store(plan)
+	if count := eventCount(t, s, "available"); count != 2 {
+		t.Fatalf("no weekly reminder: %d", count)
+	}
+	store(pkgmanager.Plan{Changes: []pkgmanager.Change{}})
+	store(plan)
+	if count := eventCount(t, s, "available"); count != 3 {
+		t.Fatalf("updates appearing again were not notified: %d", count)
+	}
+	var event models.HostUpdateEvent
+	if err := s.DB.Where("kind = ?", "system.updates.available.host").Order("created_at DESC").First(&event).Error; err != nil || !strings.HasPrefix(event.Body, "2 package changes are available") {
+		t.Fatalf("notification body: %+v %v", event, err)
 	}
 }
 
@@ -497,22 +540,21 @@ func TestApplyRequiresApprovalAndConsumesPlanOnce(t *testing.T) {
 	}
 }
 
-// hostCatalog names a repository with a catalog on this host, because
-// CatalogDigest always reads the host's /var/db/pkg/repos.
-func hostCatalog(t *testing.T) string {
+func fixtureCatalog(t *testing.T, repository string) string {
 	t.Helper()
-	catalogs, _ := filepath.Glob("/var/db/pkg/repos/*/db")
-	for _, catalog := range catalogs {
-		if name := filepath.Base(filepath.Dir(catalog)); pkgmanager.ValidName(name) {
-			return name
-		}
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, repository), 0755); err != nil {
+		t.Fatal(err)
 	}
-	t.Skip("no pkg repository catalog on this host")
-	return ""
+	if err := os.WriteFile(filepath.Join(root, repository, "db"), []byte("fixture catalog"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	return root
 }
 
 func TestPackageApplyRechecksApprovalBeforeInstalling(t *testing.T) {
-	repository := hostCatalog(t)
+	repository := "ports"
+	catalogs := fixtureCatalog(t, repository)
 	arch := runtime.GOARCH
 	if arch == "arm64" {
 		arch = "aarch64"
@@ -570,6 +612,7 @@ func TestPackageApplyRechecksApprovalBeforeInstalling(t *testing.T) {
 			s.client = func(log io.Writer) *pkgmanager.Client {
 				client := pkgmanager.NewHostClient(log)
 				client.Binary = filepath.Join(dir, "pkg-static")
+				client.CatalogRoot = catalogs
 				client.HostOSVersion = func() (uint32, error) { return 1500000, nil }
 				client.RunCommand = func(_ context.Context, args []string) (pkgmanager.Result, error) {
 					query, last, format := slices.Contains(args, "query"), args[len(args)-1], args[len(args)-2]
@@ -632,11 +675,15 @@ func TestPackageApplyRechecksApprovalBeforeInstalling(t *testing.T) {
 			if err := s.DB.Save(&approved).Error; err != nil {
 				t.Fatal(err)
 			}
+			s.jobID = op.ID
 			message, err := s.apply(t.Context(), &op, io.Discard)
 			_, statErr := os.Stat(installed)
 			var wantCommands []string
 			if test.boot != "" {
 				wantCommands = []string{"/sbin/bectl check", "/sbin/bectl create -r sylve-before-" + op.UUID[:8]}
+			}
+			if test.boot == "created" {
+				wantCommands = append(wantCommands, "/sbin/bectl list -H -c creation")
 			}
 			if !slices.Equal(commands, wantCommands) {
 				t.Fatalf("boot environment commands: %q", commands)
@@ -767,7 +814,7 @@ func TestReadOperationCancelStopsPackageCommand(t *testing.T) {
 	}
 	job = waitJob(t, s, job.ID)
 	state, _ := s.state()
-	if job.Status != "failed" || job.Error != "host_update_cancelled" || state.FailureCount != 0 {
+	if job.Status != "cancelled" || job.Phase != "cancelled" || job.Error != "host_update_cancelled" || state.FailureCount != 0 {
 		t.Fatalf("cancel not recorded as a user stop: %+v %+v", job, state)
 	}
 	if _, err = s.Cancel(t.Context(), job.ID); err == nil || code(err) != "host_update_not_cancellable" {
@@ -776,9 +823,48 @@ func TestReadOperationCancelStopsPackageCommand(t *testing.T) {
 }
 
 func TestRecoveryMarksUnfinishedOperationsInterrupted(t *testing.T) {
+	for _, test := range []struct {
+		action, phase, actor, want, result string
+		hashesKept                         bool
+		retry                              bool
+	}{
+		{action: "packages-apply", phase: "restarting", want: "host_update_interrupted", result: nothingInstalled, hashesKept: true},
+		{action: "packages-apply", phase: "downloading", want: "host_update_interrupted", result: nothingInstalled, hashesKept: true},
+		{action: "packages-apply", phase: "applying", want: "host_update_interrupted_during_install"},
+		{action: "packages-apply", phase: "upgrading_pkg", want: "host_update_interrupted_during_install"},
+		{action: "check", phase: "solving", actor: "host-update-monitor", want: "host_update_interrupted", hashesKept: true, retry: true},
+		{action: "audit", phase: "auditing", actor: "admin", want: "host_update_interrupted", hashesKept: true},
+	} {
+		t.Run(test.action+" "+test.phase, func(t *testing.T) {
+			s := testService(t)
+			future := time.Now().UTC().Add(12 * time.Hour)
+			if err := s.DB.Model(&models.HostUpdateState{ID: 1}).Updates(map[string]any{"check_inventory_hash": "kept", "next_check_at": future}).Error; err != nil {
+				t.Fatal(err)
+			}
+			one := uint(1)
+			op := models.HostUpdateOperation{UUID: uuid.NewString(), Active: &one, Action: test.action, Phase: test.phase, Status: "running", Actor: test.actor}
+			if err := s.DB.Create(&op).Error; err != nil {
+				t.Fatal(err)
+			}
+			if err := s.Recover(); err != nil {
+				t.Fatal(err)
+			}
+			job := waitJob(t, s, op.ID)
+			if job.Status != "interrupted" || code(errors.New(job.Error)) != test.want || job.Result != test.result || job.Active != nil {
+				t.Fatalf("unexpected recovery: %+v", job)
+			}
+			state, err := s.state()
+			if err != nil || (state.CheckInventoryHash == "kept") != test.hashesKept || state.NextCheckAt.Before(future) == !test.retry {
+				t.Fatalf("recovery state: %+v %v", state, err)
+			}
+		})
+	}
+}
+
+func TestRecoveryFinishesAnInstallWhoseFollowUpAuditWasCutOff(t *testing.T) {
 	s := testService(t)
 	one := uint(1)
-	op := models.HostUpdateOperation{UUID: uuid.NewString(), Active: &one, Action: "packages-apply", Phase: "restarting", Status: "running"}
+	op := models.HostUpdateOperation{UUID: uuid.NewString(), Active: &one, Action: "packages-apply", Phase: "auditing", Status: "running", Result: "Update complete."}
 	if err := s.DB.Create(&op).Error; err != nil {
 		t.Fatal(err)
 	}
@@ -786,12 +872,12 @@ func TestRecoveryMarksUnfinishedOperationsInterrupted(t *testing.T) {
 		t.Fatal(err)
 	}
 	job := waitJob(t, s, op.ID)
-	if job.Status != "failed" || !strings.Contains(job.Error, "host_update_interrupted") || job.Active != nil {
-		t.Fatalf("unexpected recovery: %+v", job)
+	if job.Status != "success" || !strings.HasPrefix(job.Result, "Update complete. The follow-up vulnerability audit didn't run") {
+		t.Fatalf("a finished install was reported as interrupted: %+v", job)
 	}
 }
 
-func TestMonitoringValidationAndActiveOperationFence(t *testing.T) {
+func TestMonitoringValidationAndScheduleChanges(t *testing.T) {
 	s := testService(t)
 	for _, input := range []Monitoring{{Enabled: true, IntervalHours: 1}, {Enabled: true, IntervalHours: 24, CronExpr: "invalid"}} {
 		if _, err := s.SetMonitoring(t.Context(), input); err == nil {
@@ -802,12 +888,24 @@ func TestMonitoringValidationAndActiveOperationFence(t *testing.T) {
 	if err != nil || state.Monitoring || state.NextCheckAt != nil || state.IntervalHours != 12 {
 		t.Fatalf("monitor disabled: %+v %v", state, err)
 	}
+	if state, err = s.SetMonitoring(t.Context(), Monitoring{Enabled: false, IntervalHours: 1}); err != nil || state.IntervalHours != 12 {
+		t.Fatalf("turning monitoring off rejected a leftover interval: %+v %v", state, err)
+	}
 	one := uint(1)
 	if err = s.DB.Create(&models.HostUpdateOperation{UUID: uuid.NewString(), Active: &one}).Error; err != nil {
 		t.Fatal(err)
 	}
-	if _, err = s.SetMonitoring(t.Context(), Monitoring{Enabled: true, IntervalHours: 24}); err == nil {
-		t.Fatal("monitor configuration raced active operation")
+	enabled, err := s.SetMonitoring(t.Context(), Monitoring{Enabled: true, IntervalHours: 24})
+	if err != nil || !enabled.Monitoring || enabled.NextCheckAt == nil {
+		t.Fatalf("monitoring could not be changed during a job: %+v %v", enabled, err)
+	}
+	later := time.Now().UTC().Add(3 * time.Hour)
+	if err = s.DB.Model(&models.HostUpdateState{ID: 1}).Update("next_check_at", later).Error; err != nil {
+		t.Fatal(err)
+	}
+	saved, err := s.SetMonitoring(t.Context(), Monitoring{Enabled: true, IntervalHours: 24})
+	if err != nil || !saved.NextCheckAt.Equal(later) {
+		t.Fatalf("saving an unchanged schedule moved the next check: %+v %v", saved, err)
 	}
 }
 
@@ -935,7 +1033,7 @@ func TestSylveReleaseReadsUseSavedChannelWithoutOperationsOrPackageWork(t *testi
 		t.Fatal(err)
 	}
 	for range 2 {
-		view, err := s.GetRelease(t.Context())
+		view, err := s.CheckRelease(t.Context())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -966,7 +1064,7 @@ func TestSylveReleaseReadsUseSavedChannelWithoutOperationsOrPackageWork(t *testi
 		t.Fatalf("update approval did not pin the saved channel and current executable: %+v", preview)
 	}
 	fail = true
-	if _, err := s.GetRelease(t.Context()); err == nil || code(err) != "release_fetch_failed" {
+	if _, err := s.CheckRelease(t.Context()); err == nil || code(err) != "release_fetch_failed" {
 		t.Fatalf("failed fetch was reported as success: %v", err)
 	}
 	failed, err := s.state()
@@ -975,7 +1073,7 @@ func TestSylveReleaseReadsUseSavedChannelWithoutOperationsOrPackageWork(t *testi
 	}
 	fail = false
 	current.Version, current.SHA256 = state.Release.Version, state.Release.SHA256
-	if _, err := s.GetRelease(t.Context()); err != nil {
+	if _, err := s.CheckRelease(t.Context()); err != nil {
 		t.Fatalf("already-current tagged release was treated as an error: %v", err)
 	}
 	state, err = s.state()
@@ -1008,8 +1106,21 @@ func TestStandaloneReleaseReadRejectsPackageOwnedInstallation(t *testing.T) {
 		t.Error("package-owned installation requested standalone release metadata")
 		return nil, errors.New("unexpected_release_request")
 	})
-	if _, err := s.GetRelease(t.Context()); err == nil || code(err) != "sylve_package_managed" {
+	if _, err := s.CheckRelease(t.Context()); err == nil || code(err) != "sylve_package_managed" {
 		t.Fatalf("package-owned installation used the release updater: %v", err)
+	}
+}
+
+func TestReadingTheReleaseNeverContactsGitHub(t *testing.T) {
+	s, requests := releaseReadService(t)
+	checked := time.Now().UTC()
+	stored := sylveupdate.Candidate{Channel: "rolling", Version: "0.3.2"}
+	if err := s.DB.Model(&models.HostUpdateState{ID: 1}).Select("Release", "ReleaseCheckedAt").Updates(&models.HostUpdateState{Release: &stored, ReleaseCheckedAt: &checked}).Error; err != nil {
+		t.Fatal(err)
+	}
+	view, err := s.GetRelease(t.Context())
+	if err != nil || requests.Load() != 0 || view.Release == nil || view.Release.Version != "0.3.2" || eventCount(t, s, "available") != 0 {
+		t.Fatalf("reading the release had side effects: %+v %d %v", view, requests.Load(), err)
 	}
 }
 
@@ -1030,6 +1141,9 @@ func TestManualPathReleaseChecksInspectMetadataWithoutEnablingUpdates(t *testing
 				t.Fatal(err)
 			}
 			if err := s.checkRelease(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := s.CheckRelease(t.Context()); err != nil {
 				t.Fatal(err)
 			}
 			view, err := s.GetRelease(t.Context())
@@ -1358,13 +1472,42 @@ func TestLogsReadFromOffsetWithinBounds(t *testing.T) {
 	if err = os.WriteFile(filepath.Join(dir, "output.log"), []byte("first\nsecond\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if text, next, err := s.Logs(t.Context(), op.ID, 6); err != nil || text != "second\n" || next != 13 {
-		t.Fatalf("log remainder: %q %d %v", text, next, err)
+	if chunk, err := s.Logs(t.Context(), op.ID, 6, 0); err != nil || chunk.Text != "second\n" || chunk.Start != 6 || chunk.Next != 13 {
+		t.Fatalf("log remainder: %+v %v", chunk, err)
 	}
 	for _, offset := range []int64{-1, 14} {
-		if _, _, err := s.Logs(t.Context(), op.ID, offset); err == nil || code(err) != "invalid_log_offset" {
+		if _, err := s.Logs(t.Context(), op.ID, offset, 0); err == nil || code(err) != "invalid_log_offset" {
 			t.Fatalf("offset %d accepted: %v", offset, err)
 		}
+	}
+	if chunk, err := s.Logs(t.Context(), op.ID, 0, 9); err != nil || chunk.Text != "second\n" || chunk.Start != 6 || chunk.Next != 13 {
+		t.Fatalf("log tail: %+v %v", chunk, err)
+	}
+	content := strings.Repeat("a", logChunkBytes-1) + "é tail\n"
+	if err = os.WriteFile(filepath.Join(dir, "output.log"), []byte(content), 0600); err != nil {
+		t.Fatal(err)
+	}
+	first, err := s.Logs(t.Context(), op.ID, 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := s.Logs(t.Context(), op.ID, first.Next, 0)
+	if err != nil || first.Start != 0 || !utf8.ValidString(first.Text) || !utf8.ValidString(second.Text) || first.Text+second.Text != content || second.Next != int64(len(content)) {
+		t.Fatalf("a chunk split a character: %d+%d bytes, next %d, end %d, %v", len(first.Text), len(second.Text), first.Next, second.Next, err)
+	}
+}
+
+func TestLogsOfAMissingDirectoryCreateNothing(t *testing.T) {
+	s := testService(t)
+	op := models.HostUpdateOperation{UUID: uuid.NewString(), Action: "check"}
+	if err := s.DB.Create(&op).Error; err != nil {
+		t.Fatal(err)
+	}
+	if chunk, err := s.Logs(t.Context(), op.ID, 0, 0); err != nil || chunk.Text != "" || chunk.Next != 0 {
+		t.Fatalf("missing log: %+v %v", chunk, err)
+	}
+	if _, err := os.Stat(filepath.Join(s.directory, op.UUID)); !os.IsNotExist(err) {
+		t.Fatalf("reading logs created a directory: %v", err)
 	}
 }
 

@@ -186,11 +186,12 @@ func TestIntegrationHostPkgbaseApproval(t *testing.T) {
 	if err = client.Refresh(t.Context(), repositories); err != nil {
 		t.Fatal(err)
 	}
-	manager, err := client.HostPreview(t.Context(), repositories, nil)
-	if err != nil || len(manager.Changes) != 1 || manager.Changes[0].Name != "pkg" || !slices.Equal(client.HostSelection, []string{"pkg"}) {
-		t.Fatalf("pkg-first preview: %+v %v\n%s", manager, err, &log)
+	combined, err := client.HostPreview(t.Context(), repositories, nil)
+	manager := client.HostManager
+	if err != nil || manager == nil || len(manager.Changes) != 1 || manager.Changes[0].Name != "pkg" || len(client.HostSelection) != 0 || len(combined.Changes) != 5 || !slices.ContainsFunc(combined.Changes, func(change Change) bool { return change.Name == "pkg" }) {
+		t.Fatalf("pkg-first preview: %+v %+v %v\n%s", combined, manager, err, &log)
 	}
-	if err = client.Apply(t.Context(), UpgradeArgs(repositories, client.HostSelection, false), manager); err != nil {
+	if err = client.Apply(t.Context(), UpgradeArgs(repositories, []string{"pkg"}, false), *manager); err != nil {
 		t.Fatalf("pkg-first application: %v\n%s", err, &log)
 	}
 	inventory, err = client.Inventory(t.Context())

@@ -18,6 +18,7 @@
 	import {
 		hostUpdateActionLabels,
 		hostUpdateReason,
+		hostUpdateSuperuserOnly,
 		type HostUpdateJob
 	} from '$lib/types/system/updates';
 	import { isAPIResponse, isRequestCancellation } from '$lib/utils/http';
@@ -30,12 +31,14 @@
 		open = $bindable(),
 		node,
 		jobId,
+		canChange,
 		bootEnvironmentSupported,
 		afterChange
 	}: {
 		open: boolean;
 		node: string;
 		jobId: number;
+		canChange: boolean;
 		bootEnvironmentSupported: boolean;
 		afterChange: () => Promise<void>;
 	} = $props();
@@ -50,11 +53,16 @@
 	let acknowledge = $state(false);
 	let bootEnvironment = $state(untrack(() => bootEnvironmentSupported));
 	let now = $state(Date.now());
+	let deadline = $state(0);
 	let offset = 0;
 	let logsComplete = false;
 	let unavailable = $state(false);
 	let reconnecting = $state(false);
+	let failures = 0;
+	let retryAt = 0;
 	let ownsRestart = false;
+	const logTail = 256 << 10;
+	const logChunk = 64 << 10;
 	// While an installation runs, these mean the node is unreachable, usually
 	// because Sylve is restarting, not that the operation failed.
 	const connectionFailures = ['Request failed', 'Invalid response format', 'node_unreachable'];
@@ -64,13 +72,24 @@
 	const installing = $derived(running && !!job?.action.endsWith('-apply'));
 	const restartsSylve = (plan: HostUpdateJob['plan']) =>
 		plan?.kind === 'sylve' || !!plan?.transaction.changes.some((change) => change.name === 'sylve');
-	const cancellable = $derived(running && !!job && !job.action.endsWith('-apply'));
-	const expired = $derived(!job?.plan || new Date(job.plan.expiresAt).getTime() <= now);
+	const cancellable = $derived(
+		running &&
+			!!job &&
+			(!job.action.endsWith('-apply') ||
+				['queued', 'verifying', 'snapshotting', 'downloading'].includes(job.phase))
+	);
+	const expired = $derived(!job?.plan || deadline <= now);
+	const minutesLeft = $derived(Math.max(1, Math.ceil((deadline - now) / 60_000)));
 	const preview = $derived(
 		job?.action.endsWith('-preview') && job.status === 'success' && !!job.plan
 	);
 	const sylveUpdate = $derived(job?.plan?.kind === 'sylve');
-	const failed = $derived(unavailable || job?.status === 'failed');
+	const failed = $derived(unavailable || job?.status === 'failed' || job?.status === 'interrupted');
+	const changedNothing = $derived(
+		job?.status === 'cancelled' ||
+			!!job?.result.startsWith('Nothing was installed') ||
+			!!job?.result.includes('The remaining packages were not installed')
+	);
 	watch(
 		() => failed,
 		(value) => {
@@ -100,13 +119,16 @@
 		auditing: 'Auditing packages',
 		refreshing_repositories: 'Refreshing repositories',
 		solving: 'Resolving updates',
-		verifying: 'Downloading and verifying packages',
+		verifying: 'Verifying packages',
 		snapshotting: 'Creating boot environment',
 		downloading: 'Downloading release',
 		checking_release: 'Checking release',
+		upgrading_pkg: 'Upgrading pkg',
 		applying: 'Preparing and applying update',
 		restarting: 'Restarting Sylve — waiting to reconnect',
 		completed: 'Completed',
+		cancelled: 'Stopped',
+		interrupted: 'Interrupted',
 		failed: 'Failed'
 	};
 
@@ -119,13 +141,22 @@
 			if (isAPIResponse(result)) {
 				reconnecting = installing && connectionFailures.includes(result.message ?? '');
 				error = reconnecting ? '' : hostUpdateReason(result.message);
-				unavailable = !job;
+				unavailable = !job && result.message === 'host_update_not_found';
+				failures++;
+				retryAt = Date.now() + (reconnecting ? 2000 : Math.min(2000 * 2 ** failures, 30_000));
 				return;
 			}
+			failures = 0;
+			retryAt = 0;
 			reconnecting = false;
 			const ranHere = !!job && ['queued', 'running'].includes(job.status);
 			job = result;
 			error = '';
+			if (result.plan)
+				deadline =
+					result.plan.expiresInSeconds != null
+						? Date.now() + result.plan.expiresInSeconds * 1000
+						: new Date(result.plan.expiresAt).getTime();
 			const finished = !['queued', 'running'].includes(result.status);
 			if (finished && ranHere) void afterChange();
 			// Finished without Sylve going down, so no restart is coming.
@@ -133,17 +164,21 @@
 				connection.plannedRestart = null;
 				ownsRestart = false;
 			}
-			if (logsComplete) return;
-			const chunk = await getHostUpdateLogs(currentId, offset, options());
-			if (controller.signal.aborted) return;
-			if (isAPIResponse(chunk)) {
-				reconnecting = installing && connectionFailures.includes(chunk.message ?? '');
-				if (!reconnecting) error = hostUpdateReason(chunk.message);
-				return;
+			for (let reads = 0; reads < 16 && !logsComplete; reads++) {
+				const from = offset;
+				const chunk = await getHostUpdateLogs(currentId, from, options(), from ? 0 : logTail);
+				if (controller.signal.aborted) return;
+				if (isAPIResponse(chunk)) {
+					reconnecting = installing && connectionFailures.includes(chunk.message ?? '');
+					if (!reconnecting) error = hostUpdateReason(chunk.message);
+					return;
+				}
+				if (!from && chunk.start > 0) logs = '… earlier output not shown …\n';
+				logs = (logs + chunk.text).slice(-(1 << 20));
+				offset = chunk.next;
+				logsComplete = finished && chunk.next === from;
+				if (chunk.next - from < logChunk) break;
 			}
-			logs = (logs + chunk.text).slice(-(1 << 20));
-			logsComplete = finished && chunk.next === offset;
-			offset = chunk.next;
 		} catch (cause) {
 			if (!isRequestCancellation(cause)) throw cause;
 		} finally {
@@ -162,6 +197,7 @@
 				!applying &&
 				!unavailable &&
 				(running || !logsComplete) &&
+				Date.now() >= retryAt &&
 				document.visibilityState === 'visible'
 			)
 				void refresh();
@@ -169,7 +205,7 @@
 	});
 	async function apply() {
 		const plan = job?.plan;
-		if (!plan || !acknowledge || expired || applying || loading || running) return;
+		if (!plan || !canChange || !acknowledge || expired || applying || loading || running) return;
 		applying = true;
 		// Restarting the node that serves this page drops the UI's connection: show
 		// the restart overlay, and reopen this operation after the automatic reload.
@@ -255,18 +291,28 @@
 							? 'icon-[mdi--loading] animate-spin'
 							: failed
 								? 'icon-[mdi--alert-circle-outline]'
-								: 'icon-[mdi--check-circle-outline]'}"
+								: job?.status === 'cancelled'
+									? 'icon-[mdi--cancel]'
+									: 'icon-[mdi--check-circle-outline]'}"
 					></span>
 					{#if preview}
 						{sylveUpdate ? 'Ready to update' : 'Preview ready'}
 					{:else if !job}
-						{unavailable ? 'Operation unavailable' : 'Loading operation…'}
+						{unavailable
+							? 'Operation unavailable'
+							: error
+								? 'Couldn’t load the operation. Retrying…'
+								: 'Loading operation…'}
 					{:else if reconnecting}
 						{restartsSylve(job.plan)
 							? 'Sylve is restarting. Reconnecting…'
 							: 'Connection interrupted. Reconnecting…'}
 					{:else if job.phase === 'verifying' && sylveUpdate}
 						Verifying release
+					{:else if job.phase === 'downloading' && !sylveUpdate}
+						Downloading packages
+					{:else if job.phase === 'auditing' && job.action.endsWith('-apply')}
+						Installed. Auditing packages
 					{:else}
 						{phases[job.phase] ?? job.phase}
 					{/if}
@@ -281,13 +327,23 @@
 					role="alert"
 				>
 					<p class="text-destructive">{hostUpdateReason(job.error)}</p>
-					{#if job.action === 'sylve-apply'}<p class="text-muted-foreground text-xs">
+					{#if !changedNothing && job.action === 'sylve-apply'}<p
+							class="text-muted-foreground text-xs"
+						>
 							The executable may have changed. Review the operation log before retrying. No
 							automatic rollback is performed.
-						</p>{:else if job.action.endsWith('-apply')}<p class="text-muted-foreground text-xs">
+						</p>{:else if !changedNothing && job.action.endsWith('-apply')}<p
+							class="text-muted-foreground text-xs"
+						>
 							Some packages may have changed. Review command output and installed state before
 							retrying. No automatic retry or downgrade is performed.
 						</p>{/if}
+				</div>{/if}
+			{#if job?.warnings.length}<div class="space-y-1 rounded-md border p-3" role="status">
+					<p class="font-medium">Finished with warnings</p>
+					{#each job.warnings as warning, index (index)}<p class="text-muted-foreground">
+							{hostUpdateReason(warning)}
+						</p>{/each}
 				</div>{/if}
 			{#if job?.result}<p class="text-muted-foreground whitespace-pre-wrap">{job.result}</p>{/if}
 			{#if job?.status === 'success' && job.action === 'check'}
@@ -296,11 +352,9 @@
 				</p>
 			{/if}
 			{#if job?.plan?.kind === 'packages'}
-				{#if job.plan.selection.length === 1 && ['pkg', 'pkg-devel'].includes(job.plan.selection[0])}<p
-						class="text-muted-foreground text-xs"
-					>
-						pkg must be upgraded on its own first. Upgrade it, then preview the remaining packages
-						again.
+				{#if job.plan.manager?.changes.length}<p class="text-muted-foreground text-xs">
+						pkg has an update. It's installed first, then the other packages in the same run. If the
+						new pkg proposes anything different, the run stops after pkg.
 					</p>{/if}
 				<section class="space-y-2">
 					<div class="h-64"><ModalTable rows={job.plan.transaction.changes} {columns} /></div>
@@ -333,10 +387,11 @@
 			{/if}
 			{#if preview}
 				<section class="space-y-4 border-t pt-4">
-					{#if sylveUpdate}<p class="text-muted-foreground text-xs">
-							Expires {job?.plan ? convertDbTime(job.plan.expiresAt) : ''}. Nothing has been
-							installed.
-						</p>
+					{#if !expired}<p class="text-muted-foreground text-xs">
+							This preview expires in {minutesLeft}
+							{minutesLeft === 1 ? 'minute' : 'minutes'}. Nothing has been installed.
+						</p>{/if}
+					{#if sylveUpdate}
 						<p class="text-muted-foreground text-xs leading-relaxed">
 							Sylve will restart to apply this update. Replication-protected guests may stop or fail
 							over. Back up configuration and data first; no automatic rollback is performed.
@@ -374,11 +429,17 @@
 				</details>{/if}
 		</div>
 		{#if cancellable}<Dialog.Footer class="border-t px-6 py-4">
-				<Button variant="outline" disabled={cancelling} onclick={cancel}
-					>{cancelling ? 'Stopping…' : 'Stop'}</Button
+				<Button
+					variant="outline"
+					disabled={cancelling || !canChange}
+					title={canChange ? undefined : hostUpdateSuperuserOnly}
+					onclick={cancel}>{cancelling ? 'Stopping…' : 'Stop'}</Button
 				>
 			</Dialog.Footer>{:else if preview}<Dialog.Footer class="border-t px-6 py-4">
-				<Button disabled={!acknowledge || expired || applying || loading} onclick={apply}
+				<Button
+					disabled={!canChange || !acknowledge || expired || applying || loading}
+					title={canChange ? undefined : hostUpdateSuperuserOnly}
+					onclick={apply}
 					>{applying ? 'Starting…' : sylveUpdate ? 'Update & restart' : 'Upgrade'}</Button
 				>
 			</Dialog.Footer>{/if}

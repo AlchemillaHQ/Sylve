@@ -16,10 +16,12 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/alchemillahq/sylve/internal/db"
 	"github.com/alchemillahq/sylve/internal/db/models"
@@ -39,7 +41,8 @@ type Request struct {
 
 type Job struct {
 	models.HostUpdateOperation
-	Plan *models.HostUpdatePlan `json:"plan"`
+	Plan     *models.HostUpdatePlan `json:"plan"`
+	Replayed bool                   `json:"replayed,omitempty"`
 }
 
 type View struct {
@@ -48,11 +51,60 @@ type View struct {
 	Pkgbase                  bool                  `json:"pkgbase"`
 	Reason                   string                `json:"reason"`
 	UpdatesChecked           bool                  `json:"updatesChecked"`
+	ManagerPending           bool                  `json:"managerPending"`
 	AuditStale               bool                  `json:"auditStale"`
+	RebootRequired           bool                  `json:"rebootRequired"`
+	RebootRequiredAt         *time.Time            `json:"rebootRequiredAt"`
+	BaseRepository           string                `json:"baseRepository"`
+	BaseRepositoryFrom       string                `json:"baseRepositoryFrom"`
 	BootEnvironmentSupported bool                  `json:"bootEnvironmentSupported"`
 	Sylve                    sylveupdate.Installed `json:"sylve"`
 	ReleaseAvailable         bool                  `json:"releaseAvailable"`
 	ActiveJob                *Job                  `json:"activeJob"`
+}
+
+type inspection struct {
+	stamp     string
+	at        time.Time
+	reason    string
+	inventory []pkgmanager.Package
+	host      pkgmanager.HostInfo
+	installed sylveupdate.Installed
+}
+
+var (
+	errCancelled          = errors.New("host_update_cancelled")
+	errInterrupted        = errors.New("host_update_interrupted: Sylve stopped before anything was installed")
+	errInterruptedInstall = errors.New("host_update_interrupted_during_install: inspect installed packages and the log before retrying; no automatic retry")
+	errStalled            = errors.New("host_update_stalled: no download or package progress for 15 minutes")
+	errorCodePattern      = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
+)
+
+type notInstalled struct{ error }
+
+func (e notInstalled) Unwrap() error { return e.error }
+
+func ErrorCode(err error) string {
+	switch {
+	case errors.Is(err, context.DeadlineExceeded):
+		return "host_update_timeout"
+	case errors.Is(err, errCancelled), errors.Is(err, context.Canceled):
+		return "host_update_cancelled"
+	case errors.Is(err, gorm.ErrRecordNotFound):
+		return "host_update_not_found"
+	}
+	if value := code(err); errorCodePattern.MatchString(value) {
+		return value
+	}
+	return "internal_error"
+}
+
+func errorText(err error) string {
+	text := pkgmanager.Redact(err.Error())
+	if value := ErrorCode(err); value != code(err) {
+		return value + ": " + text
+	}
+	return text
 }
 
 type Monitoring struct {
@@ -77,9 +129,19 @@ type Service struct {
 	restart          func()
 	mu               sync.Mutex
 	releaseMu        sync.Mutex
-	readMu           sync.Mutex
-	readID           uint
-	cancelRead       context.CancelCauseFunc
+	jobMu            sync.Mutex
+	jobID            uint
+	cancelJob        context.CancelCauseFunc
+	committed        bool
+	stopping         bool
+	viewMu           sync.Mutex
+	viewTTL          time.Duration
+	cached           *inspection
+	stamp            func() string
+	bootID           func() (string, error)
+	cacheDirectory   string
+	stallLimit       time.Duration
+	stallCheck       time.Duration
 	client           func(io.Writer) *pkgmanager.Client
 	probe            func() error
 	command          func(context.Context, string, ...string) (string, error)
@@ -123,6 +185,12 @@ func NewService(ctx context.Context, database, telemetry *gorm.DB, dataPath, ver
 		runningDigest:  digest,
 		standalonePath: "/usr/local/sbin/sylve",
 		restart:        restart,
+		viewTTL:        30 * time.Second,
+		stamp:          packageStamp,
+		bootID:         hostBootID,
+		cacheDirectory: "/var/cache/pkg",
+		stallLimit:     15 * time.Minute,
+		stallCheck:     30 * time.Second,
 		client:         pkgmanager.NewHostClient,
 		probe:          pkgmanager.ProbeHost,
 		releases:       sylveupdate.NewClient(),
@@ -213,6 +281,72 @@ func (s *Service) inspectInstalled(ctx context.Context) sylveupdate.Installed {
 	return installed
 }
 
+func packageStamp() string {
+	var stamp strings.Builder
+	for _, path := range []string{"/var/db/pkg/local.sqlite", "/var/db/pkg/local.sqlite-wal", "/etc/pkg", "/usr/local/etc/pkg/repos", "/usr/local/etc/pkg.conf"} {
+		if info, err := os.Stat(path); err == nil {
+			fmt.Fprintf(&stamp, "%s:%d:%d;", path, info.ModTime().UnixNano(), info.Size())
+		}
+	}
+	return stamp.String()
+}
+
+func (s *Service) snapshot(ctx context.Context) inspection {
+	stamp := ""
+	if s.stamp != nil {
+		stamp = s.stamp()
+	}
+	s.viewMu.Lock()
+	if s.cached != nil && s.viewTTL > 0 && s.cached.stamp == stamp && time.Since(s.cached.at) < s.viewTTL {
+		cached := *s.cached
+		s.viewMu.Unlock()
+		return cached
+	}
+	s.viewMu.Unlock()
+	result := inspection{stamp: stamp, at: time.Now(), installed: s.installed(ctx)}
+	if err := s.probe(); err != nil {
+		result.reason = ErrorCode(err)
+	} else {
+		client := s.client(nil)
+		inventory, err := client.Inventory(ctx)
+		if err != nil {
+			result.reason = ErrorCode(err)
+		} else {
+			result.inventory = inventory
+			if result.host, err = client.InspectHost(ctx, inventory); err != nil {
+				result.reason = ErrorCode(err)
+			}
+		}
+	}
+	if ctx.Err() == nil {
+		s.viewMu.Lock()
+		s.cached = &result
+		s.viewMu.Unlock()
+	}
+	return result
+}
+
+func (s *Service) lastInstalled() sylveupdate.Installed {
+	s.viewMu.Lock()
+	defer s.viewMu.Unlock()
+	if s.cached != nil {
+		return s.cached.installed
+	}
+	return sylveupdate.Installed{Mode: "unknown", Reason: "host_update_in_progress", Version: s.version, Commit: s.commit, BuiltAt: s.builtAt, SHA256: s.runningDigest, Path: s.executable}
+}
+
+func (s *Service) forget() {
+	s.viewMu.Lock()
+	s.cached = nil
+	s.viewMu.Unlock()
+}
+
+func managerPending(plan pkgmanager.Plan) bool {
+	return slices.ContainsFunc(plan.Changes, func(change pkgmanager.Change) bool {
+		return change.Action == "upgrade" && pkgmanager.Classify(change.Name, "") == pkgmanager.KindPackageManager
+	})
+}
+
 func (s *Service) Get(ctx context.Context) (View, error) {
 	state, err := s.state()
 	if err != nil {
@@ -221,8 +355,6 @@ func (s *Service) Get(ctx context.Context) (View, error) {
 	view := View{HostUpdateState: state, AuditStale: true, BootEnvironmentSupported: s.bootEnvironments}
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
-	view.Sylve = s.installed(ctx)
-	view.ReleaseAvailable = releaseAvailable(state, view.Sylve)
 	var active models.HostUpdateOperation
 	if err = s.DB.Where("active IS NOT NULL").Limit(1).Find(&active).Error; err != nil {
 		return view, err
@@ -235,25 +367,25 @@ func (s *Service) Get(ctx context.Context) (View, error) {
 		view.ActiveJob = &job
 		view.Reason = "host_update_in_progress"
 		view.Pkgbase = pkgmanager.HasPkgbase(state.Inventory)
-	} else if err = s.probe(); err != nil {
-		view.Reason = code(err)
+		view.Sylve = s.lastInstalled()
 	} else {
-		client := s.client(nil)
-		inventory, err := client.Inventory(ctx)
-		if err != nil {
-			view.Reason = code(err)
-		} else {
-			view.Inventory = inventory
-			view.Pkgbase = pkgmanager.HasPkgbase(inventory)
-			_, err = client.InspectHost(ctx, inventory)
-			if err != nil {
-				view.Reason = code(err)
-			} else {
-				view.Ready = true
-			}
+		found := s.snapshot(ctx)
+		view.Sylve = found.installed
+		view.Reason = found.reason
+		view.Ready = found.reason == ""
+		if found.inventory != nil {
+			view.Inventory = slices.Clone(found.inventory)
+			view.Pkgbase = pkgmanager.HasPkgbase(found.inventory)
+		}
+		view.BaseRepository, view.BaseRepositoryFrom = found.host.Repository, found.host.RecordedRepository
+	}
+	view.ReleaseAvailable = releaseAvailable(state, view.Sylve)
+	view.ManagerPending = managerPending(state.Available)
+	if state.RebootRequired && s.bootID != nil {
+		if boot, err := s.bootID(); err == nil && boot == state.RebootBootID {
+			view.RebootRequired, view.RebootRequiredAt = true, state.RebootRequiredAt
 		}
 	}
-	// While a job runs, the last stored results still describe the stored inventory.
 	current := view.Ready || view.ActiveJob != nil
 	hash := pkgmanager.InventoryDigest(view.Inventory)
 	now := time.Now().UTC()
@@ -301,6 +433,11 @@ func (s *Service) History(ctx context.Context, page, size int, sortField, sortDi
 	}
 	history := HistoryPage{LastPage: max(1, int((total+int64(size)-1)/int64(size))), Data: []models.HostUpdateOperation{}}
 	err := s.DB.WithContext(ctx).Where("active IS NULL").Order(column + " " + direction).Offset((page - 1) * size).Limit(size).Find(&history.Data).Error
+	for i := range history.Data {
+		if history.Data[i].Warnings == nil {
+			history.Data[i].Warnings = []string{}
+		}
+	}
 	return history, err
 }
 
@@ -323,32 +460,34 @@ func requireIdle(database *gorm.DB) error {
 func (s *Service) SetMonitoring(ctx context.Context, input Monitoring) (models.HostUpdateState, error) {
 	input.CronExpr = strings.Join(strings.Fields(input.CronExpr), " ")
 	now := time.Now().UTC()
-	scheduled, err := nextMonitoringRun(models.HostUpdateState{IntervalHours: input.IntervalHours, CronExpr: input.CronExpr}, now)
-	if err != nil {
-		return models.HostUpdateState{}, err
-	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if err := requireIdle(s.DB); err != nil {
-		return models.HostUpdateState{}, err
-	}
 	state, err := s.state()
 	if err != nil {
 		return state, err
 	}
-	var next *time.Time
-	if input.Enabled {
-		next = &now
-		if input.CronExpr != "" {
-			next = &scheduled
-		}
-	}
 	if input.CronExpr != "" {
 		input.IntervalHours = state.IntervalHours
 	}
-	updates := map[string]any{"monitoring": input.Enabled, "interval_hours": input.IntervalHours, "cron_expr": input.CronExpr, "next_check_at": next}
-	err = s.DB.WithContext(ctx).Model(&state).Updates(updates).Error
+	scheduled, err := nextMonitoringRun(models.HostUpdateState{IntervalHours: input.IntervalHours, CronExpr: input.CronExpr}, now)
+	if err != nil && (input.Enabled || input.CronExpr != "") {
+		return models.HostUpdateState{}, err
+	}
 	if err != nil {
+		input.IntervalHours = state.IntervalHours
+	}
+	updates := map[string]any{"monitoring": input.Enabled, "interval_hours": input.IntervalHours, "cron_expr": input.CronExpr}
+	changed := !state.Monitoring || state.NextCheckAt == nil || state.IntervalHours != input.IntervalHours || state.CronExpr != input.CronExpr
+	switch {
+	case !input.Enabled:
+		updates["next_check_at"] = nil
+	case !changed:
+	case input.CronExpr != "":
+		updates["next_check_at"], updates["schedule_anchor"] = scheduled, nil
+	default:
+		updates["next_check_at"], updates["schedule_anchor"] = now, now
+	}
+	if err = s.DB.WithContext(ctx).Model(&state).Updates(updates).Error; err != nil {
 		return state, err
 	}
 	return s.state()
@@ -391,7 +530,7 @@ func (s *Service) Start(ctx context.Context, action string, input Request, actor
 		}
 	}
 	applying := strings.HasSuffix(action, "-apply")
-	if !applying && input.PlanID != "" {
+	if (!applying && input.PlanID != "") || (applying && len(input.Packages) > 0) || (input.BootEnvironment && action != "packages-apply") {
 		return Job{}, fmt.Errorf("invalid_host_update_request")
 	}
 	if applying && !input.Acknowledge {
@@ -416,6 +555,7 @@ func (s *Service) Start(ctx context.Context, action string, input Request, actor
 			if err == nil && job.FinishedAt != nil {
 				err = db.FinalizeAsyncAuditOperation(s.Telemetry, ref, job.Status, job.Error, nil)
 			}
+			job.Replayed = true
 			return job, err
 		}
 		if time.Now().After(plan.ExpiresAt) {
@@ -441,6 +581,8 @@ func (s *Service) Start(ctx context.Context, action string, input Request, actor
 		PlanID:          input.PlanID,
 		Actor:           actor,
 		BootEnvironment: input.BootEnvironment,
+		Warnings:        []string{},
+		CreatedAt:       time.Now().UTC(),
 	}
 	err := s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := requireIdle(tx); err != nil {
@@ -468,7 +610,12 @@ func (s *Service) Start(ctx context.Context, action string, input Request, actor
 		return Job{}, err
 	}
 	go s.execute(op, input.Packages)
-	return Job{HostUpdateOperation: op}, nil
+	job := Job{HostUpdateOperation: op}
+	if applying {
+		plan.ExpiresIn = max(0, int(time.Until(plan.ExpiresAt).Seconds()))
+		job.Plan = &plan
+	}
+	return job, nil
 }
 
 func (s *Service) Job(ctx context.Context, id uint) (Job, error) {
@@ -476,14 +623,32 @@ func (s *Service) Job(ctx context.Context, id uint) (Job, error) {
 	if err := s.DB.WithContext(ctx).First(&job.HostUpdateOperation, id).Error; err != nil {
 		return job, err
 	}
+	if job.Warnings == nil {
+		job.Warnings = []string{}
+	}
 	if job.PlanID != "" {
 		var plan models.HostUpdatePlan
 		if err := s.DB.First(&plan, "id = ?", job.PlanID).Error; err != nil {
 			return job, err
 		}
+		plan.ExpiresIn = max(0, int(time.Until(plan.ExpiresAt).Seconds()))
 		job.Plan = &plan
 	}
 	return job, nil
+}
+
+func (s *Service) logPath(op models.HostUpdateOperation) (string, error) {
+	if _, err := uuid.Parse(op.UUID); err != nil {
+		return "", fmt.Errorf("invalid_update_operation")
+	}
+	dir := filepath.Join(s.directory, op.UUID)
+	if _, err := os.Lstat(dir); os.IsNotExist(err) {
+		return "", nil
+	}
+	if err := trustedDirectory(dir); err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, "output.log"), nil
 }
 
 func (s *Service) operationDirectory(op models.HostUpdateOperation) (string, error) {
@@ -500,35 +665,71 @@ func (s *Service) operationDirectory(op models.HostUpdateOperation) (string, err
 	return dir, nil
 }
 
-func (s *Service) Logs(ctx context.Context, id uint, offset int64) (string, int64, error) {
+const logChunkBytes = 64 << 10
+
+type LogChunk struct {
+	Text  string `json:"text"`
+	Start int64  `json:"start"`
+	Next  int64  `json:"next"`
+}
+
+func (s *Service) Logs(ctx context.Context, id uint, offset, tail int64) (LogChunk, error) {
+	chunk := LogChunk{Start: offset, Next: offset}
+	if offset < 0 || tail < 0 {
+		return chunk, fmt.Errorf("invalid_log_offset")
+	}
 	job, err := s.Job(ctx, id)
 	if err != nil {
-		return "", offset, err
+		return chunk, err
 	}
-	dir, err := s.operationDirectory(job.HostUpdateOperation)
-	if err != nil {
-		return "", offset, err
+	path, err := s.logPath(job.HostUpdateOperation)
+	if err != nil || path == "" {
+		return chunk, err
 	}
-	f, err := os.Open(filepath.Join(dir, "output.log"))
+	f, err := os.Open(path)
 	if os.IsNotExist(err) {
-		return "", offset, nil
+		return chunk, nil
 	}
 	if err != nil {
-		return "", offset, err
+		return chunk, err
 	}
 	defer f.Close()
 	info, err := f.Stat()
 	if err != nil {
-		return "", offset, err
+		return chunk, err
 	}
-	if offset < 0 || offset > info.Size() {
-		return "", offset, fmt.Errorf("invalid_log_offset")
+	if offset > info.Size() {
+		return chunk, fmt.Errorf("invalid_log_offset")
+	}
+	aligned := false
+	if tail > 0 && offset == 0 && info.Size() > tail {
+		offset, aligned = info.Size()-tail, true
 	}
 	if _, err = f.Seek(offset, io.SeekStart); err != nil {
-		return "", offset, err
+		return chunk, err
 	}
-	data, err := io.ReadAll(io.LimitReader(f, 64<<10))
-	return pkgmanager.Redact(string(data)), offset + int64(len(data)), err
+	data, err := io.ReadAll(io.LimitReader(f, logChunkBytes))
+	if err != nil {
+		return chunk, err
+	}
+	start := 0
+	if aligned {
+		if newline := strings.IndexByte(string(data), '\n'); newline >= 0 && newline+1 < len(data) {
+			start = newline + 1
+		}
+	}
+	end := len(data)
+	if offset+int64(end) < info.Size() {
+		for i := end - 1; i >= max(start, end-utf8.UTFMax); i-- {
+			if utf8.RuneStart(data[i]) {
+				if !utf8.FullRune(data[i:end]) {
+					end = i
+				}
+				break
+			}
+		}
+	}
+	return LogChunk{Text: pkgmanager.Redact(string(data[start:end])), Start: offset + int64(start), Next: offset + int64(end)}, nil
 }
 
 func (s *Service) phase(op *models.HostUpdateOperation, phase string) error {
@@ -538,11 +739,24 @@ func (s *Service) phase(op *models.HostUpdateOperation, phase string) error {
 
 const rebootNotice = " Host reboot recommended."
 
+func outcome(cause error) (string, string) {
+	switch {
+	case cause == nil:
+		return "success", "completed"
+	case errors.Is(cause, errCancelled):
+		return "cancelled", "cancelled"
+	case errors.Is(cause, errInterrupted), errors.Is(cause, errInterruptedInstall):
+		return "interrupted", "interrupted"
+	}
+	return "failed", "failed"
+}
+
 func (s *Service) finish(op models.HostUpdateOperation, cause error, message string) {
 	now := time.Now().UTC()
-	status, phase, failure := "success", "completed", ""
+	status, phase := outcome(cause)
+	failure := ""
 	if cause != nil {
-		status, phase, failure = "failed", "failed", pkgmanager.Redact(cause.Error())
+		failure = errorText(cause)
 	}
 	finalize := func(tx *gorm.DB) error {
 		updates := map[string]any{"active": nil, "status": status, "phase": phase, "error": failure, "finished_at": now}
@@ -553,16 +767,25 @@ func (s *Service) finish(op models.HostUpdateOperation, cause error, message str
 		if result.Error != nil {
 			return result.Error
 		}
-		if result.RowsAffected == 1 && strings.HasSuffix(op.Action, "-apply") {
-			severity, title := "info", "Host update completed"
-			if cause != nil {
-				severity, title = "warning", "Host update failed"
-			} else if strings.Contains(message, rebootNotice) {
-				severity, title = "warning", "Host update completed, reboot recommended"
-			}
-			return s.event(tx, "operation", title, strings.TrimSpace(message+" "+failure), severity, op.ID, "history")
+		if result.RowsAffected != 1 || !strings.HasSuffix(op.Action, "-apply") || status == "cancelled" {
+			return nil
 		}
-		return nil
+		severity, title := "info", "Host update completed"
+		switch {
+		case errors.Is(cause, errInterruptedInstall):
+			severity, title = "warning", "Host update interrupted"
+		case status == "interrupted":
+			title = "Host update interrupted"
+		case cause != nil && errors.As(cause, new(notInstalled)):
+			title = "Host update not installed"
+		case cause != nil && errors.As(cause, new(onlyManager)):
+			severity, title = "warning", "Host update stopped after upgrading pkg"
+		case cause != nil:
+			severity, title = "warning", "Host update failed"
+		case strings.Contains(message, rebootNotice):
+			severity, title = "warning", "Host update completed, reboot recommended"
+		}
+		return s.event(tx, "operation", title, strings.TrimSpace(message+" "+failure), severity, op.ID, "history")
 	}
 	// A failed write would leave the operation active and block every later one
 	// until Sylve restarts.
@@ -594,57 +817,81 @@ func (s *Service) execute(op models.HostUpdateOperation, selection []string) {
 	defer file.Close()
 	log := pkgmanager.NewLogWriter(file)
 	defer log.Flush()
+	ctx, cancel := context.WithCancelCause(s.context)
+	defer cancel(nil)
+	s.jobMu.Lock()
+	s.jobID, s.cancelJob, s.committed, s.stopping = op.ID, cancel, false, false
+	s.jobMu.Unlock()
+	defer func() {
+		s.jobMu.Lock()
+		if s.jobID == op.ID {
+			s.jobID, s.cancelJob = 0, nil
+		}
+		s.jobMu.Unlock()
+	}()
 	if strings.HasSuffix(op.Action, "-apply") {
-		message, err := s.apply(s.context, &op, log)
+		message, err := s.apply(ctx, &op, log)
+		err = s.stopped(ctx, op.ID, err)
 		if err != nil {
-			_, _ = fmt.Fprintln(log, pkgmanager.Redact(err.Error()))
+			_, _ = fmt.Fprintln(log, errorText(err))
 		} else if op.Phase == "restarting" {
 			log.Flush()
 			s.restart()
 			return
 		}
+		s.forget()
 		s.finish(op, err, message)
 		return
 	}
-	ctx, cancel := context.WithCancelCause(s.context)
-	defer cancel(nil)
-	s.readMu.Lock()
-	s.readID, s.cancelRead = op.ID, cancel
-	s.readMu.Unlock()
-	defer func() {
-		s.readMu.Lock()
-		if s.readID == op.ID {
-			s.readID, s.cancelRead = 0, nil
-		}
-		s.readMu.Unlock()
-	}()
 	ctx, stop := context.WithTimeout(ctx, 30*time.Minute)
 	defer stop()
-	err = s.readOperation(ctx, &op, selection, log)
-	if err != nil && errors.Is(context.Cause(ctx), errCancelled) {
-		err = errCancelled
-	}
+	err = s.stopped(ctx, op.ID, s.readOperation(ctx, &op, selection, log))
 	if err != nil {
-		_, _ = fmt.Fprintln(log, pkgmanager.Redact(err.Error()))
+		_, _ = fmt.Fprintln(log, errorText(err))
 	}
 	s.finish(op, err, "")
 }
 
-var errCancelled = errors.New("host_update_cancelled")
-
-// Only read operations can be cancelled; killing pkg mid-install could leave
-// the host half-upgraded.
-func (s *Service) Cancel(ctx context.Context, id uint) (Job, error) {
-	s.readMu.Lock()
-	cancel := s.cancelRead
-	if s.readID != id {
-		cancel = nil
+func (s *Service) stopped(ctx context.Context, id uint, err error) error {
+	if err == nil {
+		return nil
 	}
-	s.readMu.Unlock()
-	if cancel == nil {
+	s.jobMu.Lock()
+	committed := s.jobID == id && s.committed
+	s.jobMu.Unlock()
+	switch cause := context.Cause(ctx); {
+	case committed:
+		return err
+	case errors.Is(cause, errCancelled):
+		return errCancelled
+	case errors.Is(cause, errStalled):
+		return notInstalled{errStalled}
+	case s.context.Err() != nil:
+		return errInterrupted
+	}
+	return err
+}
+
+func (s *Service) confirm(id uint) error {
+	s.jobMu.Lock()
+	defer s.jobMu.Unlock()
+	if s.jobID != id || s.stopping {
+		return errCancelled
+	}
+	s.committed = true
+	return nil
+}
+
+func (s *Service) Cancel(ctx context.Context, id uint) (Job, error) {
+	s.jobMu.Lock()
+	cancel := s.cancelJob
+	if s.jobID != id || s.committed || s.stopping || cancel == nil {
+		s.jobMu.Unlock()
 		return Job{}, fmt.Errorf("host_update_not_cancellable")
 	}
+	s.stopping = true
 	cancel(errCancelled)
+	s.jobMu.Unlock()
 	return s.Job(ctx, id)
 }
 
@@ -657,7 +904,11 @@ func (s *Service) readOperation(ctx context.Context, op *models.HostUpdateOperat
 	case "sylve-preview":
 		return s.releasePreview(ctx, op, state)
 	case "check":
-		return errors.Join(s.monitor(ctx, op, state, log), s.checkRelease(ctx))
+		err := s.monitor(ctx, op, state, log)
+		if ctx.Err() == nil {
+			s.warn(op, s.checkRelease(ctx))
+		}
+		return err
 	case "audit":
 		return s.monitor(ctx, op, state, log)
 	}
@@ -697,8 +948,8 @@ func (s *Service) readOperation(ctx context.Context, op *models.HostUpdateOperat
 		return err
 	}
 	selection = client.HostSelection
-	if all {
-		if err = s.storeAvailable(inventory, plan, op.ID); err != nil {
+	if all && len(selection) == 0 {
+		if err = s.storeAvailable(inventory, plan, "", op.ID); err != nil {
 			return err
 		}
 	}
@@ -714,6 +965,7 @@ func (s *Service) readOperation(ctx context.Context, op *models.HostUpdateOperat
 		Kind:           "packages",
 		Selection:      selection,
 		Transaction:    plan,
+		Manager:        client.HostManager,
 		Host:           *client.HostSystem,
 		InventoryHash:  pkgmanager.InventoryDigest(inventory),
 		RepositoryHash: repoHash,
@@ -748,6 +1000,9 @@ func (s *Service) inspect(ctx context.Context, op *models.HostUpdateOperation, s
 	if err != nil {
 		return nil, nil, err
 	}
+	if info.RecordedRepository != "" && log != nil {
+		_, _ = fmt.Fprintf(log, "Base packages were installed from %s, which is no longer configured. Using %s, the only enabled repository that provides base for this branch.\n", info.RecordedRepository, info.Repository)
+	}
 	client.HostSystem = &info
 	client.SylveVersion = s.version
 	if s.installed(ctx).Mode != "package" {
@@ -756,36 +1011,50 @@ func (s *Service) inspect(ctx context.Context, op *models.HostUpdateOperation, s
 	return client, inventory, nil
 }
 
-// monitor runs a check or an audit. Inspection, audit and package failures are
-// stored in their own columns, so a failing vulnerability feed doesn't hide
-// available updates.
+func (s *Service) warn(op *models.HostUpdateOperation, err error) {
+	if err == nil || cancelled(err) {
+		return
+	}
+	op.Warnings = append(op.Warnings, errorText(err))
+	if updateErr := s.DB.Model(op).Select("Warnings").Updates(&models.HostUpdateOperation{Warnings: op.Warnings}).Error; updateErr != nil {
+		logger.L.Warn().Err(updateErr).Msg("host_update_warning_persistence_failed")
+	}
+}
+
+func (s *Service) health(part string, err error) {
+	if healthErr := s.recordHealth(part, err); healthErr != nil {
+		logger.L.Warn().Err(healthErr).Msg("host_update_health_persistence_failed")
+	}
+}
+
 func (s *Service) monitor(ctx context.Context, op *models.HostUpdateOperation, state models.HostUpdateState, log io.Writer) error {
 	client, inventory, err := s.inspect(ctx, op, state, log)
 	if err != nil {
-		column := "check_error"
+		column, part := "check_error", "check"
 		if op.Action == "audit" {
-			column = "audit_error"
+			column, part = "audit_error", "audit"
 		}
 		s.storeError(column, err)
 		if op.Action == "check" && code(err) == "host_updates_require_pkgbase" {
 			return nil
 		}
-	} else {
-		err = s.auditPackages(ctx, op, client, inventory)
-		s.storeError("audit_error", err)
-		if op.Action == "check" {
-			packageErr := s.checkPackages(ctx, op, client, inventory)
-			s.storeError("check_error", packageErr)
-			err = errors.Join(err, packageErr)
-		}
+		s.health(part, err)
+		return err
 	}
-	if healthErr := s.recordHealth(op.Action, err); healthErr != nil {
-		logger.L.Warn().Err(healthErr).Msg("host_update_health_persistence_failed")
+	auditErr := s.auditPackages(ctx, op, client, inventory, log)
+	s.storeError("audit_error", auditErr)
+	s.health("audit", auditErr)
+	if op.Action == "audit" {
+		return auditErr
 	}
-	return err
+	s.warn(op, auditErr)
+	packageErr := s.checkPackages(ctx, op, client, inventory)
+	s.storeError("check_error", packageErr)
+	s.health("check", packageErr)
+	return packageErr
 }
 
-func (s *Service) auditPackages(ctx context.Context, op *models.HostUpdateOperation, client *pkgmanager.Client, inventory []pkgmanager.Package) error {
+func (s *Service) auditPackages(ctx context.Context, op *models.HostUpdateOperation, client *pkgmanager.Client, inventory []pkgmanager.Package, log io.Writer) error {
 	if err := s.phase(op, "auditing"); err != nil {
 		return err
 	}
@@ -793,7 +1062,19 @@ func (s *Service) auditPackages(ctx context.Context, op *models.HostUpdateOperat
 	if err != nil {
 		return err
 	}
+	if log != nil {
+		_, _ = fmt.Fprintf(log, "Vulnerability audit: %d affected packages.\n", len(report.Packages))
+	}
 	return s.storeAudit(inventory, report, op.ID)
+}
+
+var blockingCodes = []string{
+	"host_base_transaction_unsupported",
+	"host_base_branch_changed",
+	"host_protected_package_change",
+	"host_base_package_locked",
+	"protected_or_locked_package_change",
+	"host_package_manager_upgrade_unsupported",
 }
 
 func (s *Service) checkPackages(ctx context.Context, op *models.HostUpdateOperation, client *pkgmanager.Client, inventory []pkgmanager.Package) error {
@@ -807,14 +1088,25 @@ func (s *Service) checkPackages(ctx context.Context, op *models.HostUpdateOperat
 	if err = s.phase(op, "solving"); err != nil {
 		return err
 	}
-	plan, err := client.HostPreview(ctx, repos, nil)
+	plan, err := client.HostCheck(ctx, repos)
 	if err != nil {
 		return err
 	}
-	if err = client.ValidateInstalled(plan, inventory); err != nil {
-		return err
+	blocked := client.ValidateHostPlan(plan)
+	if blocked == nil {
+		blocked = client.ValidateInstalled(plan, inventory)
 	}
-	return s.storeAvailable(inventory, plan, op.ID)
+	if blocked != nil && !slices.Contains(blockingCodes, code(blocked)) {
+		return blocked
+	}
+	reason := ""
+	if blocked != nil {
+		reason = errorText(blocked)
+		if client.Log != nil {
+			_, _ = fmt.Fprintf(client.Log, "These updates need the command line: %s\n", reason)
+		}
+	}
+	return s.storeAvailable(inventory, plan, reason, op.ID)
 }
 
 func (s *Service) refreshRepositories(ctx context.Context, op *models.HostUpdateOperation, client *pkgmanager.Client, inventory []pkgmanager.Package, repos []pkgmanager.Repository, repoHash string) error {

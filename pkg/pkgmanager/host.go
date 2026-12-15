@@ -23,12 +23,13 @@ import (
 )
 
 type HostInfo struct {
-	ABI             string `json:"abi"`
-	Branch          string `json:"branch"`
-	Repository      string `json:"repository"`
-	OSVersion       uint32 `json:"osVersion"`
-	KernelOSVersion uint32 `json:"kernelOSVersion"`
-	PackageManager  string `json:"packageManager"`
+	ABI                string `json:"abi"`
+	Branch             string `json:"branch"`
+	Repository         string `json:"repository"`
+	RecordedRepository string `json:"recordedRepository,omitempty"`
+	OSVersion          uint32 `json:"osVersion"`
+	KernelOSVersion    uint32 `json:"kernelOSVersion"`
+	PackageManager     string `json:"packageManager"`
 }
 
 func NewHostClient(log io.Writer) *Client {
@@ -121,14 +122,77 @@ func (c *Client) InspectHost(ctx context.Context, inventory []Package) (HostInfo
 	if err != nil || running/100000 != info.OSVersion/100000 {
 		return HostInfo{}, fmt.Errorf("host_kernel_major_mismatch")
 	}
-	repos, _, err := c.Repositories(ctx)
+	repos, _, err := c.repositoryList(ctx)
 	if err != nil {
 		return HostInfo{}, err
 	}
-	if !slices.ContainsFunc(repos, func(repo Repository) bool { return repo.Name == info.Repository }) {
-		return HostInfo{}, fmt.Errorf("host_base_repository_unavailable")
+	if !slices.ContainsFunc(repos, func(repo Repository) bool { return repo.Enabled && repo.Name == info.Repository }) {
+		repository, err := c.followBaseRepository(ctx, repos, info)
+		if err != nil {
+			return HostInfo{}, err
+		}
+		info.RecordedRepository, info.Repository = info.Repository, repository
 	}
 	return info, nil
+}
+
+func (c *Client) followBaseRepository(ctx context.Context, repos []Repository, info HostInfo) (string, error) {
+	var enabled, candidates []string
+	for _, repo := range repos {
+		if repo.Name == info.Repository {
+			return "", fmt.Errorf("host_base_repository_disabled: %s", repo.Name)
+		}
+		if !repo.Enabled || !ValidName(repo.Name) {
+			continue
+		}
+		enabled = append(enabled, repo.Name)
+		provides, known, err := c.providesBase(ctx, repo, info.Branch)
+		if err != nil {
+			return "", err
+		}
+		if provides || (!known && baseRepository(repo)) {
+			candidates = append(candidates, repo.Name)
+		}
+	}
+	if len(candidates) == 1 {
+		return candidates[0], nil
+	}
+	if len(enabled) == 0 {
+		enabled = []string{"none"}
+	}
+	return "", fmt.Errorf("host_base_repository_unavailable: base was installed from %s; enabled repositories: %s", info.Repository, strings.Join(enabled, ", "))
+}
+
+func (c *Client) providesBase(ctx context.Context, repo Repository, branch string) (bool, bool, error) {
+	present, err := c.CatalogsPresent([]Repository{repo})
+	if err != nil || !present {
+		return false, false, err
+	}
+	result, err := c.Run(ctx, "rquery", "-U", "-r", repo.Name, "%v", "FreeBSD-runtime")
+	if err != nil {
+		return false, false, err
+	}
+	version := strings.TrimSpace(result.Stdout)
+	if result.ExitCode != 0 || version == "" {
+		return false, true, nil
+	}
+	found, err := HostBranch(version)
+	return err == nil && found == branch, true, nil
+}
+
+func (c *Client) HostCheck(ctx context.Context, repos []Repository) (Plan, error) {
+	if c.HostSystem == nil || !c.Target.Host {
+		return Plan{}, fmt.Errorf("host_base_metadata_invalid")
+	}
+	c.HostSelection = nil
+	if c.Log != nil {
+		_, _ = fmt.Fprintln(c.Log, "Resolving host package upgrades.")
+	}
+	return c.Preview(ctx, repos, nil)
+}
+
+func (c *Client) ValidateHostPlan(plan Plan) error {
+	return c.validateHostChanges(plan)
 }
 
 func (c *Client) HostPreview(ctx context.Context, repos []Repository, names []string) (Plan, error) {
@@ -140,15 +204,11 @@ func (c *Client) HostPreview(ctx context.Context, repos []Repository, names []st
 			return Plan{}, fmt.Errorf("invalid_package_name")
 		}
 	}
+	c.HostSelection, c.HostManager = slices.Clone(names), nil
 	managerPlan, pending, err := c.ManagerPreview(ctx, repos, c.HostSystem.PackageManager)
 	if err != nil {
 		return Plan{}, err
 	}
-	if pending {
-		c.HostSelection = []string{c.HostSystem.PackageManager}
-		return managerPlan, c.validateHostChanges(managerPlan)
-	}
-	c.HostSelection = slices.Clone(names)
 	if c.Log != nil {
 		_, _ = fmt.Fprintln(c.Log, "Resolving host package upgrades.")
 	}
@@ -156,7 +216,38 @@ func (c *Client) HostPreview(ctx context.Context, repos []Repository, names []st
 	if err != nil {
 		return Plan{}, err
 	}
+	if pending {
+		if err = c.validateHostChanges(managerPlan); err != nil {
+			return plan, err
+		}
+		c.HostManager = &managerPlan
+		plan = WithChanges(plan, managerPlan)
+		if c.Log != nil {
+			_, _ = fmt.Fprintf(c.Log, "%s is upgraded first, then the remaining packages in the same run.\n", c.HostSystem.PackageManager)
+		}
+	}
 	return plan, c.validateHostChanges(plan)
+}
+
+func WithChanges(plan, extra Plan) Plan {
+	merged := plan
+	merged.Changes = slices.Clone(plan.Changes)
+	for _, change := range extra.Changes {
+		if !slices.ContainsFunc(merged.Changes, func(existing Change) bool { return existing.Name == change.Name }) {
+			merged.Changes = append(merged.Changes, change)
+		}
+	}
+	merged.Seal()
+	return merged
+}
+
+func WithoutChanges(plan, removed Plan) Plan {
+	rest := plan
+	rest.Changes = slices.DeleteFunc(slices.Clone(plan.Changes), func(change Change) bool {
+		return slices.ContainsFunc(removed.Changes, func(other Change) bool { return other.Name == change.Name })
+	})
+	rest.Seal()
+	return rest
 }
 
 func (c *Client) validateHostChanges(plan Plan) error {
@@ -186,6 +277,9 @@ func (c *Client) validateHostChanges(plan Plan) error {
 		}
 		if (change.Name == "pkg" || change.Name == "pkg-devel" || change.Name == "sylve") && (change.Action == "remove" || change.Action == "downgrade") {
 			return fmt.Errorf("host_protected_package_change: %s", change.Name)
+		}
+		if (change.Name == "pkg" || change.Name == "pkg-devel") && change.To != "" && !supportedPkgVersion(change.To) {
+			return fmt.Errorf("host_package_manager_upgrade_unsupported: %s %s", change.Name, change.To)
 		}
 	}
 	return nil

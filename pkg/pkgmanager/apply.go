@@ -27,6 +27,13 @@ func Drain(waiting func()) {
 	}
 }
 
+func Hold() (func(), bool) {
+	if !installs.TryRLock() {
+		return nil, false
+	}
+	return sync.OnceFunc(installs.RUnlock), true
+}
+
 func (c *Client) Apply(ctx context.Context, args []string, approved Plan) error {
 	if c.Target.Offline {
 		return fmt.Errorf("jail_not_running")
@@ -79,6 +86,9 @@ func (c *Client) Apply(ctx context.Context, args []string, approved Plan) error 
 	for {
 		n, readErr := terminal.Read(buffer)
 		if n > 0 {
+			if c.Activity != nil {
+				c.Activity()
+			}
 			chunk := string(buffer[:n])
 			if c.Log != nil {
 				_, _ = io.WriteString(c.Log, Redact(chunk))
@@ -117,6 +127,9 @@ func (c *Client) Apply(ctx context.Context, args []string, approved Plan) error 
 				mu.Lock()
 				if approvalError == nil {
 					approvalError = ctx.Err()
+				}
+				if approvalError == nil && c.Commit != nil {
+					approvalError = c.Commit()
 				}
 				if approvalError != nil {
 					_, _ = terminal.Write([]byte("n\n"))

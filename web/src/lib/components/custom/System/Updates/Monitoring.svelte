@@ -4,7 +4,11 @@
 	import Button from '$lib/components/ui/button/button.svelte';
 	import Combobox from '$lib/components/ui/custom-input/combobox.svelte';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
-	import { hostUpdateReason, type HostUpdates } from '$lib/types/system/updates';
+	import {
+		hostUpdateReason,
+		hostUpdateSuperuserOnly,
+		type HostUpdates
+	} from '$lib/types/system/updates';
 	import { isAPIResponse, isRequestCancellation } from '$lib/utils/http';
 	import { convertDbTime, cronToHuman } from '$lib/utils/time';
 	import { onDestroy, untrack } from 'svelte';
@@ -124,16 +128,26 @@
 					<dd class="text-right">{date(view.lastAttemptAt)}</dd>
 					<dt class="text-muted-foreground">Next check</dt>
 					<dd class="text-right">{view.monitoring ? date(view.nextCheckAt) : 'Not scheduled'}</dd>
-					{#if view.failureCount > 0}<dt class="text-muted-foreground">Consecutive failures</dt>
+					{#if view.failureCount > 0}<dt class="text-muted-foreground">Failed checks in a row</dt>
 						<dd class="text-right">{view.failureCount}</dd>{/if}
+					{#if view.auditFailureCount > 0}<dt class="text-muted-foreground">
+							Failed audits in a row
+						</dt>
+						<dd class="text-right">{view.auditFailureCount}</dd>{/if}
 				</dl>
 				{#if view.checkError}<p class="text-destructive text-xs">
-						{hostUpdateReason(view.checkError)}
+						Check: {hostUpdateReason(view.checkError)}
+					</p>{/if}
+				{#if view.auditError}<p class="text-destructive text-xs">
+						Audit: {hostUpdateReason(view.auditError)}
 					</p>{/if}
 			</section>
 		</div>
 		<Dialog.Footer class="border-t px-6 py-4"
-			><Button onclick={save} disabled={saving || !enabled || invalidFrequency}
+			><Button
+				onclick={save}
+				disabled={saving || !enabled || invalidFrequency}
+				title={enabled ? undefined : hostUpdateSuperuserOnly}
 				>{saving ? 'Saving...' : 'Save'}</Button
 			></Dialog.Footer
 		>

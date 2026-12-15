@@ -38,6 +38,22 @@ func releaseAvailable(state models.HostUpdateState, installed sylveupdate.Instal
 }
 
 func (s *Service) GetRelease(ctx context.Context) (ReleaseView, error) {
+	state, err := s.state()
+	if err != nil {
+		return ReleaseView{}, err
+	}
+	current := s.installed(ctx)
+	return ReleaseView{
+		Sylve:            current,
+		ReleaseChannel:   state.ReleaseChannel,
+		Release:          state.Release,
+		ReleaseCheckedAt: state.ReleaseCheckedAt,
+		ReleaseError:     state.ReleaseError,
+		ReleaseAvailable: releaseAvailable(state, current),
+	}, nil
+}
+
+func (s *Service) CheckRelease(ctx context.Context) (ReleaseView, error) {
 	ctx, cancel := context.WithTimeout(ctx, releaseReadTimeout)
 	defer cancel()
 	s.releaseMu.Lock()
@@ -92,7 +108,7 @@ func (s *Service) refreshRelease(ctx context.Context, state models.HostUpdateSta
 		}
 	}()
 	if current.Mode == "package" || (current.Reason == "sylve_standalone_path_required" && !metadataOnly) {
-		return s.DB.Model(&state).Select("Release", "ReleaseCheckedAt", "ReleaseError").Updates(&models.HostUpdateState{}).Error
+		return s.DB.Model(&state).Select("Release", "ReleaseCheckedAt", "ReleaseError", "ReleaseNotifiedAt").Updates(&models.HostUpdateState{}).Error
 	}
 	if current.Mode != "standalone" && !metadataOnly {
 		return errors.New(current.Reason)
@@ -105,7 +121,7 @@ func (s *Service) refreshRelease(ctx context.Context, state models.HostUpdateSta
 	if err != nil {
 		if code(err) == "sylve_downgrade_forbidden" {
 			now := time.Now().UTC()
-			return s.DB.Model(&state).Select("Release", "ReleaseCheckedAt", "ReleaseError").Updates(&models.HostUpdateState{ReleaseCheckedAt: &now}).Error
+			return s.DB.Model(&state).Select("Release", "ReleaseCheckedAt", "ReleaseError", "ReleaseNotifiedAt").Updates(&models.HostUpdateState{ReleaseCheckedAt: &now}).Error
 		}
 		return err
 	}
@@ -129,15 +145,20 @@ func (s *Service) refreshRelease(ctx context.Context, state models.HostUpdateSta
 		if err := tx.First(&previous, 1).Error; err != nil {
 			return err
 		}
-		previousDigest := ""
-		if previous.Release != nil {
-			previousDigest = previous.Release.SHA256
+		notified := previous.ReleaseNotifiedAt
+		eligible := !metadataOnly && releaseError == "" && eligibilityErr == nil
+		notify := eligible && remind(notified, now)
+		switch {
+		case notify:
+			notified = &now
+		case !eligible && !metadataOnly && releaseError == "":
+			notified = nil
 		}
-		if err := tx.Model(&previous).Select("Release", "ReleaseCheckedAt", "ReleaseError").Updates(&models.HostUpdateState{Release: &target, ReleaseCheckedAt: &now, ReleaseError: releaseError}).Error; err != nil {
+		if err := tx.Model(&previous).Select("Release", "ReleaseCheckedAt", "ReleaseError", "ReleaseNotifiedAt").Updates(&models.HostUpdateState{Release: &target, ReleaseCheckedAt: &now, ReleaseError: releaseError, ReleaseNotifiedAt: notified}).Error; err != nil {
 			return err
 		}
-		if !metadataOnly && releaseError == "" && eligibilityErr == nil && previousDigest != target.SHA256 {
-			return s.event(tx, "available", "Sylve update available", fmt.Sprintf("%s %s (%s) is available. Review the update before installation.", target.Channel, target.Version, target.Commit), "info", 0, "sylve")
+		if notify {
+			return s.event(tx, "available", "Sylve update available", fmt.Sprintf("%s %s (%s) is available. Review it before installing.", target.Channel, target.Version, target.Commit), "info", 0, "sylve")
 		}
 		return nil
 	})
