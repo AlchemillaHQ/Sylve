@@ -26,6 +26,7 @@ var (
 	ErrPassthroughDeviceNeedsImport  = errors.New("passthrough_device_requires_import")
 	ErrPassthroughDeviceNotAttached  = errors.New("passthrough_device_not_attached")
 	ErrPassthroughDeviceInUse        = errors.New("passthrough_device_in_use")
+	ErrPassthroughDeviceNotPrepared  = errors.New("passthrough_device_not_prepared")
 )
 
 func PassthroughErrorCode(err error) string {
@@ -44,6 +45,8 @@ func PassthroughErrorCode(err error) string {
 		return ErrPassthroughDeviceNotAttached.Error()
 	case errors.Is(err, ErrPassthroughDeviceInUse):
 		return ErrPassthroughDeviceInUse.Error()
+	case errors.Is(err, ErrPassthroughDeviceNotPrepared):
+		return ErrPassthroughDeviceNotPrepared.Error()
 	default:
 		return "passthrough_operation_failed"
 	}

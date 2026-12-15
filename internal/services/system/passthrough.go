@@ -537,6 +537,83 @@ func (s *Service) ReconcilePreparedPPTDevices() error {
 	return nil
 }
 
+func normalizedPPTID(id string) string {
+	parts, err := parsePPTAddress(id)
+	if err != nil {
+		return id
+	}
+	return fmt.Sprintf("%d/%d/%d", parts[0], parts[1], parts[2])
+}
+
+func (s *Service) GetPreparedPPTDevices() ([]string, error) {
+	loaderIDs, err := s.getLoaderPPTDevices()
+	if err != nil {
+		return nil, err
+	}
+
+	var managed []models.PassedThroughIDs
+	if err := s.DB.Where("domain = ?", 0).Find(&managed).Error; err != nil {
+		return nil, fmt.Errorf("loading PassedThroughIDs: %w", err)
+	}
+
+	skip := make(map[string]struct{}, len(managed)+len(loaderIDs))
+	for _, item := range managed {
+		skip[normalizedPPTID(item.DeviceID)] = struct{}{}
+	}
+
+	prepared := []string{}
+	for _, loaderID := range loaderIDs {
+		id := normalizedPPTID(loaderID)
+		if _, seen := skip[id]; seen {
+			continue
+		}
+		skip[id] = struct{}{}
+		prepared = append(prepared, id)
+	}
+
+	return prepared, nil
+}
+
+func (s *Service) CancelPreparedPPTDevice(id string) error {
+	s.achMutex.Lock()
+	defer s.achMutex.Unlock()
+
+	parts, err := parsePPTAddress(id)
+	if err != nil {
+		return err
+	}
+	id = fmt.Sprintf("%d/%d/%d", parts[0], parts[1], parts[2])
+
+	existing, err := s.getPPTDeviceByAddress(id)
+	if err != nil {
+		return err
+	}
+	if existing != nil {
+		return fmt.Errorf("%w: %s", ErrPassthroughDeviceAlreadyAdded, id)
+	}
+
+	s.syncMutex.Lock()
+	defer s.syncMutex.Unlock()
+
+	lines, perm, err := readLoaderConf()
+	if err != nil {
+		return err
+	}
+
+	ids := parsePPTIDsFromLoader(lines)
+	kept := make([]string, 0, len(ids))
+	for _, loaderID := range ids {
+		if normalizedPPTID(loaderID) != id {
+			kept = append(kept, loaderID)
+		}
+	}
+	if len(kept) == len(ids) {
+		return fmt.Errorf("%w: %s", ErrPassthroughDeviceNotPrepared, id)
+	}
+
+	return s.writeLoaderConf(rewriteLoaderPPTIDs(lines, kept), perm)
+}
+
 func (s *Service) GetPPTDevices() ([]models.PassedThroughIDs, error) {
 	var ids []models.PassedThroughIDs
 	if err := s.DB.Order("id ASC").Find(&ids).Error; err != nil {

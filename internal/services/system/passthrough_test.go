@@ -12,6 +12,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -215,6 +216,99 @@ func TestAddPPTDeviceRollsBackDatabaseAndDriverWhenLoaderWriteFails(t *testing.T
 	if !strings.Contains(joined, "set driver pci0:1:2:3 ppt") ||
 		!strings.Contains(joined, "set driver pci0:1:2:3 xhci") {
 		t.Fatalf("missing attach or restore command:\n%s", joined)
+	}
+}
+
+func TestGetPreparedPPTDevicesListsOnlyUnmanagedLoaderEntries(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "loader.conf")
+	if err := os.WriteFile(path, []byte("vmm_load=\"YES\"\npptdevs=\"0/2/0 01/0/0 3/0/1 1/0/0\"\n"), 0644); err != nil {
+		t.Fatalf("creating loader.conf fixture: %v", err)
+	}
+	setPassthroughTestDependencies(t, path, nil, nil)
+	db := testutil.NewSQLiteTestDB(t, &models.PassedThroughIDs{})
+	for _, record := range []models.PassedThroughIDs{
+		{Domain: 0, DeviceID: "0/2/0", OldDriver: "vgapci"},
+		{Domain: 1, DeviceID: "3/0/1", OldDriver: "em"},
+	} {
+		if err := db.Create(&record).Error; err != nil {
+			t.Fatalf("creating passthrough mapping: %v", err)
+		}
+	}
+
+	prepared, err := (&Service{DB: db}).GetPreparedPPTDevices()
+	if err != nil {
+		t.Fatalf("listing prepared devices: %v", err)
+	}
+	if !reflect.DeepEqual(prepared, []string{"1/0/0", "3/0/1"}) {
+		t.Fatalf("prepared = %q; want 1/0/0 and 3/0/1", prepared)
+	}
+
+	setPassthroughTestDependencies(t, filepath.Join(t.TempDir(), "loader.conf"), nil, nil)
+	empty, err := (&Service{DB: db}).GetPreparedPPTDevices()
+	if err != nil || empty == nil || len(empty) != 0 {
+		t.Fatalf("missing loader.conf: prepared = %#v, err = %v; want an empty list", empty, err)
+	}
+}
+
+func TestCancelPreparedPPTDeviceRemovesOnlyThatEntry(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "loader.conf")
+	if err := os.WriteFile(path, []byte("vmm_load=\"YES\"\npptdevs=\"0/2/0 01/0/0 3/0/1\"\n"), 0644); err != nil {
+		t.Fatalf("creating loader.conf fixture: %v", err)
+	}
+	setPassthroughTestDependencies(t, path, nil, func(command string, args ...string) (string, error) {
+		t.Fatalf("cancelling a prepared device ran %s %v", command, args)
+		return "", nil
+	})
+	db := testutil.NewSQLiteTestDB(t, &models.PassedThroughIDs{})
+	if err := db.Create(&models.PassedThroughIDs{Domain: 0, DeviceID: "0/2/0", OldDriver: "vgapci"}).Error; err != nil {
+		t.Fatalf("creating passthrough mapping: %v", err)
+	}
+
+	if err := (&Service{DB: db}).CancelPreparedPPTDevice("1/0/0"); err != nil {
+		t.Fatalf("cancelling prepared device: %v", err)
+	}
+
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("reading loader.conf: %v", err)
+	}
+	if want := "vmm_load=\"YES\"\npptdevs=\"0/2/0 3/0/1\"\n"; string(data) != want {
+		t.Fatalf("loader.conf = %q; want %q", data, want)
+	}
+}
+
+func TestCancelPreparedPPTDeviceRefusesManagedUnknownAndInvalidDevices(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "loader.conf")
+	original := "vmm_load=\"YES\"\npptdevs=\"0/2/0 3/0/1\"\n"
+	if err := os.WriteFile(path, []byte(original), 0644); err != nil {
+		t.Fatalf("creating loader.conf fixture: %v", err)
+	}
+	setPassthroughTestDependencies(t, path, nil, nil)
+	db := testutil.NewSQLiteTestDB(t, &models.PassedThroughIDs{})
+	if err := db.Create(&models.PassedThroughIDs{Domain: 0, DeviceID: "0/2/0", OldDriver: "vgapci"}).Error; err != nil {
+		t.Fatalf("creating passthrough mapping: %v", err)
+	}
+
+	cases := []struct {
+		id   string
+		want error
+	}{
+		{"0/2/0", ErrPassthroughDeviceAlreadyAdded},
+		{"5/0/0", ErrPassthroughDeviceNotPrepared},
+		{"not-an-address", ErrInvalidPassthroughDevice},
+	}
+	for _, test := range cases {
+		if err := (&Service{DB: db}).CancelPreparedPPTDevice(test.id); !errors.Is(err, test.want) {
+			t.Fatalf("%s: err = %v; want %v", test.id, err, test.want)
+		}
+	}
+
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("reading loader.conf: %v", err)
+	}
+	if string(data) != original {
+		t.Fatalf("refused cancellations changed loader.conf to %q", data)
 	}
 }
 

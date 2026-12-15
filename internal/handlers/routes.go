@@ -667,6 +667,8 @@ func RegisterRoutes(r *gin.Engine,
 		systemJSON.GET("/ppt-devices", systemHandlers.ListPPTDevices(systemService))
 		systemJSON.POST("/ppt-devices", systemHandlers.AddPPTDevice(systemService))
 		systemJSON.POST("/ppt-devices/prepare", systemHandlers.PreparePPTDevice(systemService))
+		systemJSON.GET("/ppt-devices/prepared", systemHandlers.ListPreparedPPTDevices(systemService))
+		systemJSON.DELETE("/ppt-devices/prepared", systemHandlers.CancelPreparedPPTDevice(systemService))
 		systemJSON.POST("/ppt-devices/import", systemHandlers.ImportPPTDevice(systemService))
 		systemJSON.DELETE("/ppt-devices/:id", systemHandlers.RemovePPTDevice(systemService))
 		systemJSON.GET("/basic-settings", systemHandlers.BasicSettings(systemService))

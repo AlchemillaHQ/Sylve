@@ -48,6 +48,12 @@ var (
 	removePPTDeviceOperation = func(service *system.Service, id uint) (bool, error) {
 		return service.RemovePPTDevice(id)
 	}
+	listPreparedPPTDevicesOperation = func(service *system.Service) ([]string, error) {
+		return service.GetPreparedPPTDevices()
+	}
+	cancelPreparedPPTDeviceOperation = func(service *system.Service, deviceID string) error {
+		return service.CancelPreparedPPTDevice(deviceID)
+	}
 )
 
 func bindPassthroughJSON(c *gin.Context, request *AddPassthroughDeviceRequest) bool {
@@ -80,7 +86,8 @@ func passthroughErrorStatus(err error) int {
 	case errors.Is(err, system.ErrInvalidPassthroughDevice),
 		errors.Is(err, system.ErrUnsupportedPassthroughDomain):
 		return http.StatusBadRequest
-	case errors.Is(err, system.ErrPassthroughDeviceNotFound):
+	case errors.Is(err, system.ErrPassthroughDeviceNotFound),
+		errors.Is(err, system.ErrPassthroughDeviceNotPrepared):
 		return http.StatusNotFound
 	case errors.Is(err, system.ErrPassthroughDeviceAlreadyAdded),
 		errors.Is(err, system.ErrPassthroughDeviceNeedsImport),
@@ -243,6 +250,68 @@ func PreparePPTDevice(systemService *system.Service) gin.HandlerFunc {
 		c.JSON(http.StatusOK, internal.APIResponse[any]{
 			Status:  "success",
 			Message: "device_prepared",
+			Error:   "",
+			Data:    nil,
+		})
+	}
+}
+
+// @Summary List prepared PCI passthrough devices
+// @Description List devices in loader.conf that switch to ppt at the next boot and are not managed yet
+// @Tags System
+// @Produce json
+// @Security BearerAuth
+// @Success 200 {object} internal.APIResponse[[]string] "Success"
+// @Failure 401 {object} internal.APIResponse[any] "Unauthorized"
+// @Failure 500 {object} internal.APIResponse[any] "Internal Server Error"
+// @Router /system/ppt-devices/prepared [get]
+func ListPreparedPPTDevices(systemService *system.Service) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		prepared, err := listPreparedPPTDevicesOperation(systemService)
+		if err != nil {
+			logger.L.Error().Err(err).Msg("list_prepared_passthrough_devices_failed")
+			c.JSON(http.StatusInternalServerError, internal.APIResponse[any]{
+				Status:  "error",
+				Message: "prepared_devices_list_failed",
+				Error:   "prepared_devices_list_failed",
+				Data:    nil,
+			})
+			return
+		}
+
+		c.JSON(http.StatusOK, internal.APIResponse[[]string]{
+			Status:  "success",
+			Message: "prepared_devices_list",
+			Error:   "",
+			Data:    prepared,
+		})
+	}
+}
+
+// @Summary Cancel prepared PCI passthrough
+// @Description Remove a prepared device from loader.conf so it stays with the host after the next boot
+// @Tags System
+// @Produce json
+// @Security BearerAuth
+// @Param deviceID query string true "PCI bus/device/function address"
+// @Success 200 {object} internal.APIResponse[any] "Success"
+// @Failure 400 {object} internal.APIResponse[any] "Bad Request"
+// @Failure 401 {object} internal.APIResponse[any] "Unauthorized"
+// @Failure 403 {object} internal.APIResponse[any] "Forbidden"
+// @Failure 404 {object} internal.APIResponse[any] "Not Prepared"
+// @Failure 409 {object} internal.APIResponse[any] "Managed By Sylve"
+// @Failure 500 {object} internal.APIResponse[any] "Internal Server Error"
+// @Router /system/ppt-devices/prepared [delete]
+func CancelPreparedPPTDevice(systemService *system.Service) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if err := cancelPreparedPPTDeviceOperation(systemService, c.Query("deviceID")); err != nil {
+			writePassthroughError(c, "device_prepare_cancel_failed", err)
+			return
+		}
+
+		c.JSON(http.StatusOK, internal.APIResponse[any]{
+			Status:  "success",
+			Message: "device_prepare_cancelled",
 			Error:   "",
 			Data:    nil,
 		})
