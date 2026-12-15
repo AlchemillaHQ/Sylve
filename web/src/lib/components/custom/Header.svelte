@@ -327,7 +327,7 @@
 
 						<DropdownMenu.Item class="cursor-pointer" onclick={() => setInterface('zen')}>
 							<span class="icon-[lucide--arrow-left-right] mr-2 h-4 w-4"></span>
-							<span>Zen interface</span>
+							<span>Zen Mode</span>
 						</DropdownMenu.Item>
 					</DropdownMenu.Group>
 
