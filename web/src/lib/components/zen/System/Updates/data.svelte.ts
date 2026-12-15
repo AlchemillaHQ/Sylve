@@ -12,11 +12,12 @@ import { page } from '$app/state';
 import { storage } from '$lib';
 import { getHostUpdateJob, getHostUpdates, startHostUpdate } from '$lib/api/system/updates';
 import { isSuperuser } from '$lib/stores/permissions.svelte';
-import type {
-	HostUpdateAction,
-	HostUpdateJob,
-	HostUpdateRequest,
-	HostUpdates
+import {
+	hostUpdateReason,
+	type HostUpdateAction,
+	type HostUpdateJob,
+	type HostUpdateRequest,
+	type HostUpdates
 } from '$lib/types/system/updates';
 import { isAPIResponse, isRequestCancellation } from '$lib/utils/http';
 import { useInterval, watch } from 'runed';
@@ -53,6 +54,12 @@ export class UpdatesData {
 					: ''
 	);
 	changeBlock = $derived(this.canChange ? this.block : SUPERUSER_ONLY);
+	packageBlock = $derived(
+		this.changeBlock ||
+			(this.view && !this.view.ready
+				? hostUpdateReason(this.view.reason || 'package_database_unavailable')
+				: '')
+	);
 
 	constructor(hostname: string) {
 		this.hostname = hostname;
