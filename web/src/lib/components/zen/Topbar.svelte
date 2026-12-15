@@ -29,6 +29,8 @@ under sponsorship from the FreeBSD Foundation.
 		resolveNodeHostname(page.url.pathname) || storage.hostname || storage.localHostname || ''
 	);
 	let datacenter = $derived(isDatacenterScope(page.url.pathname));
+	let languages = $state(false);
+	let picked = false;
 </script>
 
 <header class="bg-card flex h-14 shrink-0 items-center gap-2 border-b px-3 md:px-4">
@@ -59,8 +61,17 @@ under sponsorship from the FreeBSD Foundation.
 					</span>
 				</DropdownMenu.Item>
 
-				<DropdownMenu.Sub>
-					<DropdownMenu.SubTrigger class="cursor-pointer">
+				<DropdownMenu.Sub
+					bind:open={
+						() => languages,
+						(value) => {
+							if (value && !picked) return;
+							picked = false;
+							languages = value;
+						}
+					}
+				>
+					<DropdownMenu.SubTrigger class="cursor-pointer" onclick={() => (picked = true)}>
 						<span class="icon-[lucide--languages] size-4"></span>
 						<span>Language</span>
 					</DropdownMenu.SubTrigger>
@@ -82,7 +93,7 @@ under sponsorship from the FreeBSD Foundation.
 
 				<DropdownMenu.Item class="cursor-pointer" onclick={() => setInterface('classic')}>
 					<span class="icon-[lucide--arrow-left-right] size-4"></span>
-					<span>Classic interface</span>
+					<span>Commander Mode</span>
 				</DropdownMenu.Item>
 
 				{#if !isDemoMode}

@@ -102,6 +102,10 @@
 	--radius: 0.625rem;
 }
 
+html.throbbing {
+	overflow: hidden;
+}
+
 .zen:not(.dark) {
 	--card: oklch(0.99 0.002 90);
 	--border: oklch(0.915 0.004 90);

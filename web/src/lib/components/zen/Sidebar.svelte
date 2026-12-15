@@ -29,7 +29,7 @@ under sponsorship from the FreeBSD Foundation.
 		{ label: 'Documentation', icon: 'icon-[lucide--book-open]', href: 'https://sylve.io/docs' },
 		{ label: 'About', icon: 'icon-[lucide--heart]', onclick: () => (storage.openAbout = true) },
 		{
-			label: 'Classic interface',
+			label: 'Commander Mode',
 			icon: 'icon-[lucide--arrow-left-right]',
 			onclick: () => setInterface('classic')
 		}
@@ -105,7 +105,7 @@ under sponsorship from the FreeBSD Foundation.
 			class="grid grid-cols-3 gap-1 group-data-[collapsible=icon]:grid-cols-1"
 		>
 			{#each footer as item (item.label)}
-				<Tooltip.Root delayDuration={300}>
+				<Tooltip.Root delayDuration={300} ignoreNonKeyboardFocus>
 					<Tooltip.Trigger>
 						{#snippet child({ props })}
 							{#if item.href}
@@ -143,5 +143,5 @@ under sponsorship from the FreeBSD Foundation.
 		</nav>
 	</Sidebar.Footer>
 
-	<Sidebar.Rail />
+	<Sidebar.Rail class="hover:after:bg-transparent" />
 </Sidebar.Root>

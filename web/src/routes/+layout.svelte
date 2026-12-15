@@ -17,11 +17,11 @@
 	import { toast } from 'svelte-sonner';
 	import Login from '$lib/components/custom/Login.svelte';
 	import Throbber from '$lib/components/custom/Throbber.svelte';
+	import ThrobberOverlay from '$lib/components/custom/ThrobberOverlay.svelte';
 	import Shell from '$lib/components/skeleton/Shell.svelte';
 	import ZenShell from '$lib/components/zen/Shell.svelte';
 	import ZenThrobber from '$lib/components/zen/Throbber.svelte';
-	import Unavailable from '$lib/components/zen/Unavailable.svelte';
-	import { entering, homePath, ui, zenRoutes } from '$lib/stores/interface.svelte';
+	import { entering, homePath, ui } from '$lib/stores/interface.svelte';
 	import { Toaster } from '$lib/components/ui/sonner/index.js';
 	import { addTabulatorFilters } from '$lib/utils/table';
 	import { mode, ModeWatcher, setMode } from 'mode-watcher';
@@ -344,7 +344,7 @@
 	);
 
 	onNavigate((navigation) => {
-		if (showZenThrobber) return;
+		if (showZenThrobber || entering.classic) return;
 		if (!document.startViewTransition) return;
 		if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
@@ -378,6 +378,10 @@
 	<ZenThrobber />
 {/if}
 
+{#if entering.classic}
+	<ThrobberOverlay />
+{/if}
+
 <Tooltip.Provider>
 	{#if loading.throbber}
 		{#if !ui.zen}
@@ -408,11 +412,7 @@
 				{#if ui.zen}
 					<ZenShell>
 						<Index />
-						{#if !page.route.id || zenRoutes.includes(page.route.id)}
-							{@render children()}
-						{:else}
-							<Unavailable />
-						{/if}
+						{@render children()}
 					</ZenShell>
 				{:else}
 					<Shell>

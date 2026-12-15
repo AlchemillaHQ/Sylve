@@ -22,7 +22,6 @@ under sponsorship from the FreeBSD Foundation.
 	import * as Tabs from '$lib/components/ui/tabs/index.js';
 	import * as Tooltip from '$lib/components/ui/tooltip/index.js';
 	import MenuAction from '$lib/components/zen/Storage/Disks/MenuAction.svelte';
-	import { setInterface } from '$lib/stores/interface.svelte';
 	import { allowed } from '$lib/stores/permissions.svelte';
 	import type { ClusterNode } from '$lib/types/cluster/cluster';
 	import type { VM, VMDomain } from '$lib/types/vm/vm';
@@ -86,7 +85,6 @@ under sponsorship from the FreeBSD Foundation.
 	let acting = $state(false);
 	let now = $state(Date.now());
 	let nodes = $state.raw<ClusterNode[]>([]);
-	let coming = $state<string | null>(null);
 	let toolbar = $state.raw<Snippet | null>(null);
 	let removing = $state<'delete' | 'stale' | null>(null);
 	let reregistering = $state(false);
@@ -108,15 +106,15 @@ under sponsorship from the FreeBSD Foundation.
 	let current = $derived(page.route.id?.split('/').at(-1) ?? 'summary');
 
 	const TABS = [
-		{ id: 'summary', label: 'Summary', built: true, need: null },
-		{ id: 'console', label: 'Console', built: true, need: ['Guest.Console', `/vm/${rid}`] },
-		{ id: 'hardware', label: 'Hardware', built: true, need: null },
-		{ id: 'storage', label: 'Storage', built: true, need: null },
-		{ id: 'network', label: 'Network', built: true, need: null },
-		{ id: 'snapshots', label: 'Snapshots', built: true, need: null },
-		{ id: 'backups', label: 'Backups', built: true, need: ['Sys.Audit', '/'] },
-		{ id: 'options', label: 'Options', built: true, need: null },
-		{ id: 'permissions', label: 'Permissions', built: true, need: ['Sys.Audit', '/access'] }
+		{ id: 'summary', label: 'Summary', need: null },
+		{ id: 'console', label: 'Console', need: ['Guest.Console', `/vm/${rid}`] },
+		{ id: 'hardware', label: 'Hardware', need: null },
+		{ id: 'storage', label: 'Storage', need: null },
+		{ id: 'network', label: 'Network', need: null },
+		{ id: 'snapshots', label: 'Snapshots', need: null },
+		{ id: 'backups', label: 'Backups', need: ['Sys.Audit', '/'] },
+		{ id: 'options', label: 'Options', need: null },
+		{ id: 'permissions', label: 'Permissions', need: ['Sys.Audit', '/access'] }
 	] as const;
 
 	const TAB_TEXT =
@@ -128,8 +126,7 @@ under sponsorship from the FreeBSD Foundation.
 	let space = $state(Infinity);
 	let widths = $state.raw<number[]>([]);
 
-	let active = $derived(coming ?? current);
-	let activeIndex = $derived(TABS.findIndex((tab) => tab.id === active));
+	let activeIndex = $derived(TABS.findIndex((tab) => tab.id === current));
 	let shown = $derived.by(() => {
 		const count = TABS.length;
 		if (widths.length !== 2 * count + 1) return count;
@@ -269,20 +266,8 @@ under sponsorship from the FreeBSD Foundation.
 	function chooseTab(value: string) {
 		const tab = TABS.find((entry) => entry.id === value);
 		if (!tab) return;
-		if (!tab.built) {
-			coming = tab.id;
-			return;
-		}
-		coming = null;
 		// eslint-disable-next-line svelte/no-navigation-without-resolve
 		if (tab.id !== current) void goto(PATHS[tab.id]);
-	}
-
-	async function openClassic() {
-		const target = PATHS[coming ?? 'summary'];
-		await setInterface('classic');
-		// eslint-disable-next-line svelte/no-navigation-without-resolve
-		await goto(target);
 	}
 </script>
 
@@ -520,7 +505,7 @@ under sponsorship from the FreeBSD Foundation.
 			<div
 				class="bg-background dark:bg-muted text-muted-foreground inline-flex min-w-0 items-center rounded-lg border p-[3px] dark:border-none"
 			>
-				<Tabs.Root value={active} onValueChange={chooseTab} class="min-w-0 gap-0">
+				<Tabs.Root value={current} onValueChange={chooseTab} class="min-w-0 gap-0">
 					<Tabs.List
 						class="h-auto flex-nowrap rounded-none border-0 bg-transparent p-0 dark:bg-transparent"
 					>
@@ -571,7 +556,7 @@ under sponsorship from the FreeBSD Foundation.
 							{#each TABS.slice(shown) as tab (tab.id)}
 								<MenuAction
 									label={tab.label}
-									icon={tab.id === active ? 'icon-[lucide--check]' : ''}
+									icon={tab.id === current ? 'icon-[lucide--check]' : ''}
 									blocked={tab.need && !allowed(tab.need[0], tab.need[1])
 										? 'You don’t have access to this'
 										: ''}
@@ -582,7 +567,7 @@ under sponsorship from the FreeBSD Foundation.
 					</DropdownMenu.Root>
 				{/if}
 			</div>
-			{#if toolbar && !coming}
+			{#if toolbar}
 				<div bind:this={tools} class="ml-auto shrink-0">{@render toolbar()}</div>
 			{/if}
 		</div>
@@ -601,25 +586,9 @@ under sponsorship from the FreeBSD Foundation.
 				>
 			</div>
 		{/if}
-		{#key coming ?? current}
+		{#key current}
 			<div in:fade={{ duration: prefersReducedMotion.current ? 0 : 160 }}>
-				{#if coming}
-					{@const tab = TABS.find((entry) => entry.id === coming)}
-					<div
-						class="bg-card flex flex-col items-center gap-3 rounded-lg border px-6 py-12 text-center"
-						role="status"
-					>
-						<span
-							class="icon-[lucide--construction] text-muted-foreground size-8"
-							aria-hidden="true"
-						></span>
-						<p class="font-medium">{tab?.label} isn’t in Zen yet.</p>
-						<p class="text-muted-foreground text-sm">You can open it in the classic interface.</p>
-						<Button variant="outline" onclick={() => void openClassic()}>Open in Classic</Button>
-					</div>
-				{:else}
-					{@render children?.()}
-				{/if}
+				{@render children?.()}
 			</div>
 		{/key}
 	{/if}

@@ -36,9 +36,9 @@
 				}}
 			>
 				<span class="icon-[lucide--arrow-left-right] size-5"></span>
-				<span>Switch interface</span>
+				<span>Switch Mode</span>
 				<span class="ms-auto text-xs text-muted-foreground">
-					{#if ui.zen}Zen{:else}Classic{/if}
+					{#if ui.zen}Zen{:else}Commander{/if}
 				</span>
 			</Command.Item>
 

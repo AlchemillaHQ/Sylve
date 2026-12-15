@@ -11,6 +11,11 @@ under sponsorship from the FreeBSD Foundation.
 <script lang="ts">
 	import SylveIcon from '$lib/components/custom/SylveIcon.svelte';
 	import { fade } from 'svelte/transition';
+
+	$effect(() => {
+		document.documentElement.classList.add('throbbing');
+		return () => document.documentElement.classList.remove('throbbing');
+	});
 </script>
 
 <div
