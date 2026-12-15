@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - master
+      - docs
     paths:
       - "docs/app-docs/**"
   workflow_dispatch:
@@ -12,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: deploy-documentation
+  group: deploy-documentation-${{ github.ref_name }}
   cancel-in-progress: false
 
 jobs:
@@ -55,4 +56,4 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: docs/app-docs
-          command: deploy
+          command: deploy${{ github.ref_name == 'docs' && ' --env staging' || '' }}
