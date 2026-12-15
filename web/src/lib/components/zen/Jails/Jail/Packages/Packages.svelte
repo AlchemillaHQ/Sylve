@@ -14,8 +14,8 @@ under sponsorship from the FreeBSD Foundation.
 	import { getJailPackages, startPackageOperation } from '$lib/api/jail/packages';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
-	import * as Tooltip from '$lib/components/ui/tooltip/index.js';
 	import Panel from '$lib/components/zen/Dashboard/Panel.svelte';
+	import PanelButton from '$lib/components/zen/Dashboard/PanelButton.svelte';
 	import DataTable from '$lib/components/zen/DataTable/DataTable.svelte';
 	import type { DataTableFeatures } from '$lib/components/zen/DataTable/features';
 	import MenuAction from '$lib/components/zen/Storage/Disks/MenuAction.svelte';
@@ -249,39 +249,6 @@ under sponsorship from the FreeBSD Foundation.
 		})
 	]);
 </script>
-
-{#snippet toolButton(label: string, icon: string, blocked: string, onclick: () => void)}
-	{#if blocked}
-		<Tooltip.Root delayDuration={300}>
-			<Tooltip.Trigger>
-				{#snippet child({ props })}
-					<Button
-						{...props}
-						variant="outline"
-						size="sm"
-						class="text-foreground h-7 cursor-help gap-1.5 px-2 opacity-50 @[17rem]:px-3"
-						aria-disabled="true"
-					>
-						<span class="{icon} size-3.5" aria-hidden="true"></span>
-						<span class="sr-only @[17rem]:not-sr-only">{label}</span>
-						<span class="sr-only">: {blocked}</span>
-					</Button>
-				{/snippet}
-			</Tooltip.Trigger>
-			<Tooltip.Content side="top" class="max-w-64 text-left text-pretty">{blocked}</Tooltip.Content>
-		</Tooltip.Root>
-	{:else}
-		<Button
-			variant="outline"
-			size="sm"
-			class="text-foreground h-7 gap-1.5 px-2 @[17rem]:px-3"
-			{onclick}
-		>
-			<span class="{icon} size-3.5" aria-hidden="true"></span>
-			<span class="sr-only @[17rem]:not-sr-only">{label}</span>
-		</Button>
-	{/if}
-{/snippet}
 
 {#snippet line(value: Line)}
 	<p
@@ -530,12 +497,12 @@ under sponsorship from the FreeBSD Foundation.
 	<div class="grid gap-4 @3xl:grid-cols-3">
 		<Panel title="Vulnerabilities" icon="icon-[lucide--shield-alert]" class="@container">
 			{#snippet aside()}
-				{@render toolButton(
-					'Audit Now',
-					'icon-[lucide--scan-search]',
-					auditBlock,
-					() => void run('audit')
-				)}
+				<PanelButton
+					label="Audit Now"
+					icon="icon-[lucide--scan-search]"
+					blocked={auditBlock}
+					onclick={() => void run('audit')}
+				/>
 			{/snippet}
 			{#if !view}
 				<span class="bg-muted block h-8 w-24 animate-pulse rounded-md" aria-hidden="true"></span>
@@ -557,12 +524,12 @@ under sponsorship from the FreeBSD Foundation.
 
 		<Panel title="Updates" icon="icon-[lucide--refresh-cw]" class="@container">
 			{#snippet aside()}
-				{@render toolButton(
-					'Check Now',
-					'icon-[lucide--refresh-cw]',
-					auditBlock,
-					() => void run('check-updates')
-				)}
+				<PanelButton
+					label="Check Now"
+					icon="icon-[lucide--refresh-cw]"
+					blocked={auditBlock}
+					onclick={() => void run('check-updates')}
+				/>
 			{/snippet}
 			{#if !view}
 				<span class="bg-muted block h-8 w-24 animate-pulse rounded-md" aria-hidden="true"></span>
@@ -580,12 +547,16 @@ under sponsorship from the FreeBSD Foundation.
 
 		<Panel title="Scheduled Audit" icon="icon-[lucide--calendar-clock]" class="@container">
 			{#snippet aside()}
-				{@render toolButton(
-					'Edit',
-					'icon-[lucide--pencil]',
-					!view ? 'Loading…' : canChange ? '' : 'You can’t change this jail’s audit schedule',
-					() => (scheduling = true)
-				)}
+				<PanelButton
+					label="Edit"
+					icon="icon-[lucide--pencil]"
+					blocked={!view
+						? 'Loading…'
+						: canChange
+							? ''
+							: 'You can’t change this jail’s audit schedule'}
+					onclick={() => (scheduling = true)}
+				/>
 			{/snippet}
 			{#if !view}
 				<span class="bg-muted block h-8 w-24 animate-pulse rounded-md" aria-hidden="true"></span>

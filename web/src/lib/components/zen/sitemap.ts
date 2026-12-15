@@ -554,7 +554,13 @@ export function getNodeNavigation(
 							href: `/${node}/system/updates/packages`,
 							need: host
 						},
-						preview('system-update-sylve', 'Sylve', 'sylve'),
+						{
+							id: 'system-update-sylve',
+							label: 'Sylve',
+							icon: 'sylve',
+							href: `/${node}/system/updates/sylve`,
+							need: host
+						},
 						preview('system-update-audit', 'Audit', 'icon-[mdi--shield-search]'),
 						preview('system-update-history', 'History', 'icon-[mdi--history]')
 					]

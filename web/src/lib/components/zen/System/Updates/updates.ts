@@ -166,12 +166,19 @@ function touchesSystem(change: Change): boolean {
 	return change.name.startsWith('FreeBSD-') || /-kmod(-|$)/.test(change.name);
 }
 
-export function impactOf(plan: Plan | null | undefined): string[] {
+export function impactOf(plan: Plan | null | undefined, executable = ''): string[] {
 	if (!plan) return [];
 	const changes = plan.transaction.changes;
 	const impact: string[] = [];
-	if (plan.kind === 'sylve' || restartsSylve(plan)) {
-		impact.push('Sylve restarts, so this page disconnects for a moment.');
+	if (restartsSylve(plan)) {
+		impact.push(
+			'Sylve restarts, so this page disconnects for a moment. Replication-protected guests may stop or fail over.'
+		);
+	}
+	if (plan.kind === 'sylve') {
+		impact.push(
+			`There’s no automatic rollback. The current build is kept as ${executable || 'sylve'}.prev.`
+		);
 	}
 	if (changes.some(touchesSystem)) {
 		impact.push('Base system and kernel changes take effect after a reboot. Sylve doesn’t reboot.');
@@ -180,6 +187,27 @@ export function impactOf(plan: Plan | null | undefined): string[] {
 		impact.push('Some packages are removed or downgraded.');
 	}
 	return impact;
+}
+
+export const CHANNELS = [
+	{
+		value: 'rolling',
+		label: 'Rolling (Recommended)',
+		name: 'Rolling',
+		summary: 'Every commit on main',
+		description: 'Every commit on the main branch, as soon as it builds.'
+	},
+	{
+		value: 'tagged',
+		label: 'Tagged',
+		name: 'Tagged',
+		summary: 'Versioned releases only',
+		description: 'Versioned releases only. Updates come less often.'
+	}
+] as const;
+
+export function channelOf(value: string) {
+	return CHANNELS.find((entry) => entry.value === value) ?? CHANNELS[0];
 }
 
 export const NEVER = 'never';
