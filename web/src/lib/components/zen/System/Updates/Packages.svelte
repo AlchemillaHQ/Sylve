@@ -55,14 +55,7 @@ under sponsorship from the FreeBSD Foundation.
 	});
 
 	let view = $derived(data.view);
-	let changeBlock = $derived(
-		!data.canChange
-			? SUPERUSER_ONLY
-			: data.block ||
-					(view && !view.ready
-						? hostUpdateReason(view.reason || 'package_database_unavailable')
-						: '')
-	);
+	let changeBlock = $derived(data.packageBlock);
 	let packages = $derived(view?.packages ?? []);
 	let vulnerable = $derived(packages.filter((pkg) => pkg.advisories.length > 0));
 	let updates = $derived(packages.filter((pkg) => availableOf(pkg, view)));
@@ -509,6 +502,7 @@ under sponsorship from the FreeBSD Foundation.
 			bind:selection
 			selectionBlock={selectBlock}
 			searchPlaceholder="Search packages…"
+			fullWidthSearch
 			columnWidths={{ version: '12rem', status: '14rem', actions: '3.5rem' }}
 			columnClasses={{ actions: 'pr-3' }}
 			emptyMessage={filter === 'vulnerable'

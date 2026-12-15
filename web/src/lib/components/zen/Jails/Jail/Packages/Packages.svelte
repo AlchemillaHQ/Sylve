@@ -586,6 +586,7 @@ under sponsorship from the FreeBSD Foundation.
 		bind:selection
 		selectionBlock={selectBlock}
 		searchPlaceholder="Search packages…"
+		fullWidthSearch
 		columnWidths={{ version: '12rem', status: '14rem', actions: '3.5rem' }}
 		columnClasses={{ actions: 'pr-3' }}
 		emptyMessage={filter === 'vulnerable'
