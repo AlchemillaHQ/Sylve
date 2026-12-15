@@ -23,6 +23,10 @@ var setTunableOperation = func(systemService *system.Service, name, value string
 	return systemService.SetTunable(name, value)
 }
 
+var removeTunableOperation = func(systemService *system.Service, name string) error {
+	return systemService.RemoveTunable(name)
+}
+
 // @Summary List Sysctl Tunables
 // @Description List sysctl tunables with server-side pagination, sorting, search, and configured-only filtering
 // @Tags System
@@ -114,22 +118,23 @@ func tunableErrorStatus(err error) int {
 		errors.Is(err, system.ErrTunableNotWritable),
 		errors.Is(err, system.ErrInvalidTunableValue):
 		return http.StatusBadRequest
-	case errors.Is(err, system.ErrTunableNotFound):
+	case errors.Is(err, system.ErrTunableNotFound),
+		errors.Is(err, system.ErrTunableNotConfigured):
 		return http.StatusNotFound
 	default:
 		return http.StatusInternalServerError
 	}
 }
 
-func writeTunableError(c *gin.Context, name string, err error) {
+func writeTunableError(c *gin.Context, message, name string, err error) {
 	status := tunableErrorStatus(err)
 	if status == http.StatusInternalServerError {
-		logger.L.Error().Err(err).Str("tunable", name).Msg("set_tunable_failed")
+		logger.L.Error().Err(err).Str("tunable", name).Msg(message)
 	}
 
 	c.JSON(status, internal.APIResponse[any]{
 		Status:  "error",
-		Message: "set_tunable_failed",
+		Message: message,
 		Error:   system.TunableErrorCode(err),
 		Data:    map[string]string{"resource": name},
 	})
@@ -158,13 +163,43 @@ func SetTunable(systemService *system.Service) gin.HandlerFunc {
 		}
 
 		if err := setTunableOperation(systemService, req.Name, *req.Value); err != nil {
-			writeTunableError(c, req.Name, err)
+			writeTunableError(c, "set_tunable_failed", req.Name, err)
 			return
 		}
 
 		c.JSON(http.StatusOK, internal.APIResponse[any]{
 			Status:  "success",
 			Message: "tunable_set",
+			Error:   "",
+			Data:    nil,
+		})
+	}
+}
+
+// @Summary Stop Managing a Sysctl Tunable
+// @Description Stop re-applying a tunable set through Sylve on boot. Its current runtime value is left unchanged.
+// @Tags System
+// @Produce json
+// @Security BearerAuth
+// @Param name query string true "Tunable name"
+// @Success 200 {object} internal.APIResponse[any] "Success"
+// @Failure 400 {object} internal.APIResponse[any] "Bad Request"
+// @Failure 401 {object} internal.APIResponse[any] "Unauthorized"
+// @Failure 403 {object} internal.APIResponse[any] "Forbidden"
+// @Failure 404 {object} internal.APIResponse[any] "Not Found"
+// @Failure 500 {object} internal.APIResponse[any] "Internal Server Error"
+// @Router /system/tunables [delete]
+func RemoveTunable(systemService *system.Service) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		name := c.Query("name")
+		if err := removeTunableOperation(systemService, name); err != nil {
+			writeTunableError(c, "remove_tunable_failed", name, err)
+			return
+		}
+
+		c.JSON(http.StatusOK, internal.APIResponse[any]{
+			Status:  "success",
+			Message: "tunable_removed",
 			Error:   "",
 			Data:    nil,
 		})

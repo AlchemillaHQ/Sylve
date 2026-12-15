@@ -455,3 +455,122 @@ func TestReapplyStoredTunablesSkipsManagedBridgeMACIdentityOID(t *testing.T) {
 		t.Fatalf("reapplied tunables=%v, want only kern.alpha", applied)
 	}
 }
+
+func TestListTunablesPaginatedReportsTotalBeforePaging(t *testing.T) {
+	service := newTunablesTestService(t, []sysctl.Tunable{
+		{Name: "kern.alpha", Value: "1"},
+		{Name: "kern.beta", Value: "2"},
+		{Name: "kern.delta", Value: "3"},
+		{Name: "net.gamma", Value: "4"},
+	}, []models.SystemTunable{
+		{Name: "kern.beta", Value: "20"},
+	})
+
+	cases := []struct {
+		name       string
+		page       int
+		search     string
+		configured bool
+		wantTotal  int
+		wantRows   int
+	}{
+		{"everything", 1, "", false, 4, 2},
+		{"searched second page", 2, "kern", false, 3, 1},
+		{"set by sylve", 1, "", true, 1, 1},
+		{"no match", 1, "missing", false, 0, 0},
+	}
+	for _, test := range cases {
+		response, err := service.ListTunablesPaginated(test.page, 2, "name", "asc", test.search, test.configured)
+		if err != nil {
+			t.Fatalf("%s: listing failed: %v", test.name, err)
+		}
+		if response.Total != test.wantTotal || len(response.Data) != test.wantRows {
+			t.Fatalf("%s: total=%d rows=%d, want total=%d rows=%d", test.name, response.Total, len(response.Data), test.wantTotal, test.wantRows)
+		}
+	}
+}
+
+func TestRemoveTunableStopsReapplyingButKeepsRuntimeValue(t *testing.T) {
+	service := newTunablesTestService(t, []sysctl.Tunable{
+		{Name: "kern.alpha", Value: "runtime", Type: "string", Writable: true},
+		{Name: "kern.beta", Value: "other", Type: "string", Writable: true},
+	}, []models.SystemTunable{
+		{Name: "kern.alpha", Value: "stored"},
+		{Name: "kern.beta", Value: "kept"},
+	})
+	service.tunApply = func(name, value string) error {
+		t.Fatalf("removing must not change the runtime value, applied %s=%s", name, value)
+		return nil
+	}
+
+	if err := service.RemoveTunable(" kern.alpha "); err != nil {
+		t.Fatalf("remove tunable: %v", err)
+	}
+
+	var stored []models.SystemTunable
+	if err := service.DB.Order("name").Find(&stored).Error; err != nil {
+		t.Fatalf("read stored tunables: %v", err)
+	}
+	if len(stored) != 1 || stored[0].Name != "kern.beta" {
+		t.Fatalf("stored tunables=%+v, want only kern.beta", stored)
+	}
+
+	all, err := service.ListTunablesPaginated(1, 25, "name", "asc", "", false)
+	if err != nil {
+		t.Fatalf("list tunables: %v", err)
+	}
+	if all.Data[0].Name != "kern.alpha" || all.Data[0].Value != "runtime" {
+		t.Fatalf("removed tunable should show its runtime value, got %+v", all.Data[0])
+	}
+
+	var applied []string
+	service.tunApply = func(name, value string) error {
+		applied = append(applied, name+"="+value)
+		return nil
+	}
+	if err := service.ReapplyStoredTunables(); err != nil {
+		t.Fatalf("reapply stored tunables: %v", err)
+	}
+	if !reflect.DeepEqual(applied, []string{"kern.beta=kept"}) {
+		t.Fatalf("reapplied tunables=%v, want only kern.beta", applied)
+	}
+}
+
+func TestRemoveTunableRejectsMissingUnknownAndManagedNames(t *testing.T) {
+	service := newTunablesTestService(t, nil, []models.SystemTunable{
+		{Name: "kern.alpha", Value: "1"},
+		{Name: models.SystemTunableBridgeInheritMACOID, Value: "0"},
+		{Name: models.SystemTunableIPv6RFC6204W3OID, Value: "1"},
+	})
+
+	cases := []struct {
+		name  string
+		input string
+		want  error
+	}{
+		{"empty name", "  ", ErrTunableNameRequired},
+		{"not set by sylve", "kern.missing", ErrTunableNotConfigured},
+		{"bridge MAC identity", models.SystemTunableBridgeInheritMACOID, ErrTunableNotWritable},
+		{"IPv6 route owner", models.SystemTunableIPv6RFC6204W3OID, ErrTunableNotWritable},
+	}
+	for _, test := range cases {
+		if err := service.RemoveTunable(test.input); !errors.Is(err, test.want) {
+			t.Fatalf("%s: err=%v, want %v", test.name, err, test.want)
+		}
+	}
+
+	var count int64
+	if err := service.DB.Model(&models.SystemTunable{}).Count(&count).Error; err != nil {
+		t.Fatalf("count stored tunables: %v", err)
+	}
+	if count != 3 {
+		t.Fatalf("rejected removals changed stored tunables, %d left", count)
+	}
+
+	if err := service.DB.Migrator().DropTable(&models.SystemTunable{}); err != nil {
+		t.Fatalf("drop tunables table: %v", err)
+	}
+	if err := service.RemoveTunable("kern.alpha"); !errors.Is(err, ErrTunablePersistenceFailed) {
+		t.Fatalf("database failure: err=%v, want %v", err, ErrTunablePersistenceFailed)
+	}
+}
