@@ -26,9 +26,15 @@ export function basicSettingsOrFallback(
 }
 
 export async function updateUsablePools(pools: string[], hostname?: string): Promise<APIResponse> {
-	const response = await apiRequest('/system/basic-settings/pools', APIResponseSchema, 'PUT', pools, {
-		hostname
-	});
+	const response = await apiRequest(
+		'/system/basic-settings/pools',
+		APIResponseSchema,
+		'PUT',
+		pools,
+		{
+			hostname
+		}
+	);
 	if (response.status === 'success') await removeCache('pool-list', hostname);
 	return response;
 }

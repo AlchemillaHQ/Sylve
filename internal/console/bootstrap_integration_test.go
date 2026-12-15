@@ -46,15 +46,17 @@ type bootstrapIntegrationFixture struct {
 }
 
 type bootstrapIntegrationVM struct {
-	ID  uint `gorm:"primaryKey"`
-	RID uint
+	ID   uint `gorm:"primaryKey"`
+	RID  uint `gorm:"column:rid"`
+	Name string
 }
 
 func (bootstrapIntegrationVM) TableName() string { return "vms" }
 
 type bootstrapIntegrationJail struct {
 	ID   uint `gorm:"primaryKey"`
-	CTID uint
+	CTID uint `gorm:"column:ct_id"`
+	Name string
 }
 
 func (bootstrapIntegrationJail) TableName() string { return "jails" }
