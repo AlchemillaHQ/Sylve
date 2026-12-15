@@ -584,7 +584,13 @@ export function getNodeNavigation(
 					href: `/${node}/system/tunables`,
 					need: host
 				},
-				preview('system-passthrough', 'PCI Passthrough', 'icon-[eos-icons--hardware-circuit]')
+				{
+					id: 'system-passthrough',
+					label: 'PCI Passthrough',
+					icon: 'icon-[eos-icons--hardware-circuit]',
+					href: `/${node}/system/device-passthrough`,
+					need: host
+				}
 			]
 		},
 		{
