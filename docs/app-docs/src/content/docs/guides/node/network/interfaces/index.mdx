@@ -25,6 +25,7 @@ Each row is one interface discovered on the node. The list is refreshed while th
 | **Metric** | The interface routing metric reported by FreeBSD. |
 | **MTU** | The maximum transmission unit reported by FreeBSD. |
 | **Status** | Link/media status when the interface has media information. `Active` means the reported status is `active`; a dash means that media status is not applicable or not available. |
+| **Host IP** | Whether Sylve manages the interface's addresses, MTU, metric, and IPv6 mode. A dash means no Host IP configuration; otherwise it shows **Managed**, an **Interface missing** warning, or the reported conflict. |
 
 ### Interface kinds you will encounter
 
@@ -59,6 +60,23 @@ The modal presents the following values when the host reports them:
 | IPv4 addresses | For each address: address and CIDR prefix, original netmask, and broadcast address. |
 | IPv6 addresses | For each address: address and prefix, scope ID, auto-configuration, detached and deprecated state, plus preferred and valid lifetimes. |
 | Media options | When available: link status, media type and subtype, mode, and options such as duplex. It is commonly meaningful for a physical NIC and absent for loopback or virtual interfaces. |
+
+## Manage Host IP
+
+Host IP controls the addresses, MTU, metric, and IPv6 mode Sylve applies to an eligible physical or VLAN interface. Viewing requires `Sys.Audit`, changing requires `Sys.Modify`, and changes must be made from the node itself.
+
+Bridges, guest interfaces, loopback, VPN interfaces, aggregates, switch ports, bridge members, and interfaces used by a jail are **not** eligible; a VLAN interface also needs an eligible parent.
+
+Select an interface and choose **Host IP** in the toolbar:
+
+- **Addresses** — static host addresses in CIDR form. When several IPv4 addresses share a subnet, the first owns the connected route and the others become `/32` aliases; the crown control changes the owner. Overlapping subnets show a warning.
+- **MTU** — optional. Leave empty to keep the current MTU or restore the recorded baseline. It must be at least 1280 while IPv6 is enabled.
+- **Metric** — optional route metric. Leave empty to keep it unmanaged or restore the baseline.
+- **IPv6** — **Leave as found**, **On**, or **Off**. Turning IPv6 off requires removing static IPv6 addresses first.
+
+Select **Save**. The change applies immediately but stays pending for 60 seconds: select **Confirm** to keep it or **Revert now** to undo it; otherwise Sylve rolls it back automatically, restoring access if the new settings cut your connection.
+
+**Reapply** reapplies saved settings, and **Remove Host IP** removes the configuration through the same confirmation flow. The toolbar shows **Pending Host IP (N)** while operations await confirmation. A missing interface keeps its configuration so you can remove it.
 
 ## Additional interface data
 
