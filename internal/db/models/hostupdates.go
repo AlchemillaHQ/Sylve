@@ -49,6 +49,7 @@ type HostUpdateState struct {
 	Release                 *sylveupdate.Candidate `gorm:"serializer:json;type:json" json:"release"`
 	ReleaseCheckedAt        *time.Time             `json:"releaseCheckedAt"`
 	ReleaseError            string                 `json:"releaseError"`
+	ReleaseUserland         string                 `json:"releaseUserland"`
 	ReleaseNotifiedAt       *time.Time             `json:"-"`
 	CreatedAt               time.Time              `json:"-"`
 	UpdatedAt               time.Time              `json:"-"`

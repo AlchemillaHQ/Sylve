@@ -72,6 +72,41 @@ func releaseReadService(t *testing.T) (*Service, *atomic.Int32) {
 	return s, requests
 }
 
+func TestIncompatibleReleaseRecordsHostUserland(t *testing.T) {
+	s, _ := releaseReadService(t)
+	current := sylveupdate.Installed{Mode: "standalone", Version: s.version, Commit: s.commit, BuiltAt: s.builtAt, SHA256: s.runningDigest, Path: s.executable}
+	s.installed = func(context.Context) sylveupdate.Installed { return current }
+	userland := "15.0-RELEASE-p4"
+	s.command = func(context.Context, string, ...string) (string, error) { return userland, nil }
+	if _, err := s.SetReleaseChannel(t.Context(), "tagged"); err != nil {
+		t.Fatal(err)
+	}
+
+	view, err := s.CheckRelease(t.Context())
+	if err != nil || view.ReleaseError != "sylve_release_requires_newer_freebsd" || view.ReleaseUserland != userland || view.ReleaseAvailable {
+		t.Fatalf("release built for a newer FreeBSD did not record the host userland: %+v %v", view, err)
+	}
+	read, err := s.GetRelease(t.Context())
+	if err != nil || read.ReleaseError != view.ReleaseError || read.ReleaseUserland != userland {
+		t.Fatalf("release read lost the host userland: %+v %v", read, err)
+	}
+	state, err := s.state()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if raw, err := json.Marshal(View{HostUpdateState: state}); err != nil || !strings.Contains(string(raw), `"releaseUserland":"15.0-RELEASE-p4"`) {
+		t.Fatalf("host update view did not expose the host userland: %s %v", raw, err)
+	}
+
+	userland = "15.1-RELEASE"
+	if view, err = s.CheckRelease(t.Context()); err != nil || view.ReleaseError != "" || view.ReleaseUserland != userland || !view.ReleaseAvailable {
+		t.Fatalf("upgraded host was not offered the release: %+v %v", view, err)
+	}
+	if state, err = s.SetReleaseChannel(t.Context(), "rolling"); err != nil || state.ReleaseUserland != "" {
+		t.Fatalf("changing channel kept the previous check's host userland: %+v %v", state, err)
+	}
+}
+
 func TestCanceledReleaseReadIsNotRecordedAsFailure(t *testing.T) {
 	s, _ := releaseReadService(t)
 	ctx, cancel := context.WithCancel(t.Context())

@@ -29,6 +29,7 @@ type ReleaseView struct {
 	Release          *sylveupdate.Candidate `json:"release"`
 	ReleaseCheckedAt *time.Time             `json:"releaseCheckedAt"`
 	ReleaseError     string                 `json:"releaseError"`
+	ReleaseUserland  string                 `json:"releaseUserland"`
 	ReleaseAvailable bool                   `json:"releaseAvailable"`
 }
 
@@ -49,6 +50,7 @@ func (s *Service) GetRelease(ctx context.Context) (ReleaseView, error) {
 		Release:          state.Release,
 		ReleaseCheckedAt: state.ReleaseCheckedAt,
 		ReleaseError:     state.ReleaseError,
+		ReleaseUserland:  state.ReleaseUserland,
 		ReleaseAvailable: releaseAvailable(state, current),
 	}, nil
 }
@@ -82,6 +84,7 @@ func (s *Service) CheckRelease(ctx context.Context) (ReleaseView, error) {
 		Release:          state.Release,
 		ReleaseCheckedAt: state.ReleaseCheckedAt,
 		ReleaseError:     state.ReleaseError,
+		ReleaseUserland:  state.ReleaseUserland,
 		ReleaseAvailable: releaseAvailable(state, current),
 	}, nil
 }
@@ -108,7 +111,7 @@ func (s *Service) refreshRelease(ctx context.Context, state models.HostUpdateSta
 		}
 	}()
 	if current.Mode == "package" || (current.Reason == "sylve_standalone_path_required" && !metadataOnly) {
-		return s.DB.Model(&state).Select("Release", "ReleaseCheckedAt", "ReleaseError", "ReleaseNotifiedAt").Updates(&models.HostUpdateState{}).Error
+		return s.DB.Model(&state).Select("Release", "ReleaseCheckedAt", "ReleaseError", "ReleaseUserland", "ReleaseNotifiedAt").Updates(&models.HostUpdateState{}).Error
 	}
 	if current.Mode != "standalone" && !metadataOnly {
 		return errors.New(current.Reason)
@@ -121,14 +124,14 @@ func (s *Service) refreshRelease(ctx context.Context, state models.HostUpdateSta
 	if err != nil {
 		if code(err) == "sylve_downgrade_forbidden" {
 			now := time.Now().UTC()
-			return s.DB.Model(&state).Select("Release", "ReleaseCheckedAt", "ReleaseError", "ReleaseNotifiedAt").Updates(&models.HostUpdateState{ReleaseCheckedAt: &now}).Error
+			return s.DB.Model(&state).Select("Release", "ReleaseCheckedAt", "ReleaseError", "ReleaseUserland", "ReleaseNotifiedAt").Updates(&models.HostUpdateState{ReleaseCheckedAt: &now}).Error
 		}
 		return err
 	}
-	releaseError := ""
+	releaseError, userland := "", ""
 	var eligibilityErr error
 	if !metadataOnly {
-		userland, err := s.command(ctx, "/bin/freebsd-version", "-u")
+		userland, err = s.command(ctx, "/bin/freebsd-version", "-u")
 		if err != nil {
 			return err
 		}
@@ -154,7 +157,7 @@ func (s *Service) refreshRelease(ctx context.Context, state models.HostUpdateSta
 		case !eligible && !metadataOnly && releaseError == "":
 			notified = nil
 		}
-		if err := tx.Model(&previous).Select("Release", "ReleaseCheckedAt", "ReleaseError", "ReleaseNotifiedAt").Updates(&models.HostUpdateState{Release: &target, ReleaseCheckedAt: &now, ReleaseError: releaseError, ReleaseNotifiedAt: notified}).Error; err != nil {
+		if err := tx.Model(&previous).Select("Release", "ReleaseCheckedAt", "ReleaseError", "ReleaseUserland", "ReleaseNotifiedAt").Updates(&models.HostUpdateState{Release: &target, ReleaseCheckedAt: &now, ReleaseError: releaseError, ReleaseUserland: userland, ReleaseNotifiedAt: notified}).Error; err != nil {
 			return err
 		}
 		if notify {

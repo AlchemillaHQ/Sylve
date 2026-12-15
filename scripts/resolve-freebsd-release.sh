@@ -28,22 +28,22 @@ if ! printf '%s\n' "${REQUESTED_VERSION}" | grep -Eq '^[0-9]+$'; then
 	exit 1
 fi
 
-latest_version="$({
+oldest_version="$({
 	curl -fsSL --retry 3 --retry-delay 2 --retry-connrefused "${RELEASES_URL}"
 } | sed -n "s/.*href=\"\(${REQUESTED_VERSION}\.[0-9][0-9]*-RELEASE\)\/.*/\1/p" | awk -F '[.-]' '
-	!found || $2 > latest_minor {
+	!found || $2 < oldest_minor {
 		found = 1
-		latest_minor = $2
-		latest = $0
+		oldest_minor = $2
+		oldest = $0
 	}
 	END {
-		if (found) print latest
+		if (found) print oldest
 	}
 ')"
 
-if [ -z "${latest_version}" ]; then
+if [ -z "${oldest_version}" ]; then
 	echo "No FreeBSD ${REQUESTED_VERSION}.x release found at ${RELEASES_URL}" >&2
 	exit 1
 fi
 
-printf '%s\n' "${latest_version}"
+printf '%s\n' "${oldest_version}"

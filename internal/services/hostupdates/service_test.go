@@ -467,7 +467,7 @@ func TestReleaseCheckSkipsUnsupportedInstallationWithoutStaleFindings(t *testing
 		t.Fatal(err)
 	}
 	state.Release = &sylveupdate.Candidate{Version: "0.3.2", SHA256: strings.Repeat("b", 64)}
-	state.ReleaseCheckedAt, state.ReleaseError = &previous, "previous_release_failure"
+	state.ReleaseCheckedAt, state.ReleaseError, state.ReleaseUserland = &previous, "previous_release_failure", "15.0-RELEASE"
 	if err = s.DB.Save(&state).Error; err != nil {
 		t.Fatal(err)
 	}
@@ -478,7 +478,7 @@ func TestReleaseCheckSkipsUnsupportedInstallationWithoutStaleFindings(t *testing
 		t.Fatalf("self-update eligibility failed the host check: %v", err)
 	}
 	state, err = s.state()
-	if err != nil || state.Release != nil || state.ReleaseCheckedAt != nil || state.ReleaseError != "" {
+	if err != nil || state.Release != nil || state.ReleaseCheckedAt != nil || state.ReleaseError != "" || state.ReleaseUserland != "" {
 		t.Fatalf("ineligible self-update retained stale release findings: %+v %v", state, err)
 	}
 	if eventCount(t, s, "available") != 0 || eventCount(t, s, "health") != 0 {
@@ -1077,7 +1077,7 @@ func TestSylveReleaseReadsUseSavedChannelWithoutOperationsOrPackageWork(t *testi
 		t.Fatalf("already-current tagged release was treated as an error: %v", err)
 	}
 	state, err = s.state()
-	if err != nil || state.ReleaseError != "" || releaseAvailable(state, current) {
+	if err != nil || state.ReleaseError != "" || state.ReleaseUserland != "" || releaseAvailable(state, current) {
 		t.Fatalf("already-current release was still available: %+v %v", state, err)
 	}
 }

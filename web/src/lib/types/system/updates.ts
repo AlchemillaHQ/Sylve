@@ -88,6 +88,7 @@ export const HostUpdatesSchema = HostUpdateMonitoringSchema.extend({
 	release: ReleaseCandidateSchema.nullable(),
 	releaseCheckedAt: z.string().nullable(),
 	releaseError: z.string(),
+	releaseUserland: z.string().default(''),
 	releaseAvailable: z.boolean(),
 	ready: z.boolean(),
 	pkgbase: z.boolean(),
@@ -112,6 +113,7 @@ export const SylveReleaseSchema = HostUpdatesSchema.pick({
 	release: true,
 	releaseCheckedAt: true,
 	releaseError: true,
+	releaseUserland: true,
 	releaseAvailable: true
 });
 export type HostUpdates = z.infer<typeof HostUpdatesSchema>;
@@ -300,4 +302,13 @@ export function hostUpdateReason(reason = ''): string {
 			(packageReason(code, '') ||
 				`The request could not be completed (${code || 'unknown error'}).`)
 	);
+}
+
+export function sylveReleaseReason(reason: string, builtFor = '', userland = ''): string {
+	const required = /^\d+\.\d+/.exec(builtFor)?.[0];
+	if (reason !== 'sylve_release_requires_newer_freebsd' || !required) {
+		return hostUpdateReason(reason);
+	}
+	const needs = `This build needs FreeBSD ${required} or newer.`;
+	return userland ? `${needs} This host runs ${userland}.` : needs;
 }
