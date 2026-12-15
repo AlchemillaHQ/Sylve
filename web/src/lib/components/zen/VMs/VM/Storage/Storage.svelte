@@ -71,8 +71,8 @@ under sponsorship from the FreeBSD Foundation.
 			poolBlock() ||
 			(images?.some((image) => image.kind === 'disk')
 				? ''
-				: 'Download a disk image in Utilities › Downloader first'),
-		media: block || (images?.length ? '' : 'Download an ISO in Utilities › Downloader first'),
+				: 'Download a disk image in Tools › Downloader first'),
+		media: block || (images?.length ? '' : 'Download an ISO in Tools › Downloader first'),
 		folder: block || (hostAdmin ? '' : 'Only host administrators can share folders'),
 		import: block || (hostAdmin ? '' : 'Only host administrators can import storage')
 	});

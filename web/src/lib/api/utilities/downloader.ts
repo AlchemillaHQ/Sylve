@@ -8,7 +8,6 @@ import {
 	DownloaderUploadAbortSchema,
 	DownloaderUploadCompletionSchema,
 	SignedDownloadURLResultSchema,
-	UTypeGroupedDownloadSchema,
 	type Download,
 	type DownloadDeleteResult,
 	type DownloadStartResult,
@@ -17,8 +16,7 @@ import {
 	type DownloaderUploadAbort,
 	type DownloaderUploadCompletion,
 	type DetectFilenameResult,
-	type SignedDownloadURLResult,
-	type UTypeGroupedDownload
+	type SignedDownloadURLResult
 } from '$lib/types/utilities/downloader';
 import { apiRequest } from '$lib/utils/http';
 import type { NodeAPIRequestOptions } from '$lib/utils/http';
@@ -44,18 +42,6 @@ export async function getDownloadStorageChoices(
 			...options,
 			preserveErrors: true
 		}
-	);
-}
-
-export async function getDownloadsByUTypeResult(
-	options?: NodeAPIRequestOptions
-): Promise<UTypeGroupedDownload[] | APIResponse> {
-	return await apiRequest(
-		'/utilities/downloads/utype',
-		UTypeGroupedDownloadSchema.array(),
-		'GET',
-		undefined,
-		{ ...options, preserveErrors: true }
 	);
 }
 

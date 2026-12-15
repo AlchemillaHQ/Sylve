@@ -575,13 +575,6 @@ export function handleDemoAdminRequest<T = unknown>(
 		}) as DemoAdminResponse<T>;
 	}
 
-	if (path === '/utilities/downloads/utype' && method === 'GET') {
-		return success(
-			state.downloads
-				.filter((download) => download.uType !== '')
-				.map((download) => ({ uuid: download.uuid, label: download.name, uType: download.uType }))
-		) as DemoAdminResponse<T>;
-	}
 	if (path === '/utilities/downloads' && method === 'GET') {
 		return success(state.downloads) as DemoAdminResponse<T>;
 	}

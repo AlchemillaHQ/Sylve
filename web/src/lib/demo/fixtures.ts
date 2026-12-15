@@ -2514,15 +2514,6 @@ export async function handleDemoRequest<T = unknown>(
 	if (path === '/system/ppt-devices' && method === 'GET') {
 		return success(demoPPTDevices) as DemoClientResponse<T>;
 	}
-	if (path === '/utilities/downloads/utype' && method === 'GET') {
-		return success(
-			demoDownloads.map((download) => ({
-				uuid: download.uuid,
-				label: download.name,
-				uType: download.uType
-			}))
-		) as DemoClientResponse<T>;
-	}
 	if (path === '/utilities/downloads' && method === 'GET') {
 		return success(demoDownloads) as DemoClientResponse<T>;
 	}

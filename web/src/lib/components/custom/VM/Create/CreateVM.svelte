@@ -3,13 +3,13 @@
 	import { storage } from '$lib';
 	import { getSwitches } from '$lib/api/network/switch';
 	import { getPCIDevices, getPPTDevices } from '$lib/api/system/pci';
-	import { getDownloadsByUTypeResult } from '$lib/api/utilities/downloader';
+	import { getDownloadsResult } from '$lib/api/utilities/downloader';
 	import { getSimpleVMs, newVM } from '$lib/api/vm/vm';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import * as Tabs from '$lib/components/ui/tabs/index.js';
 	import type { PCIDevice, PPTDevice } from '$lib/types/system/pci';
-	import type { UTypeGroupedDownload } from '$lib/types/utilities/downloader';
+	import type { Download } from '$lib/types/utilities/downloader';
 	import { buildPassablePCI } from '$lib/utils/system/pci';
 	import { generatePassword } from '$lib/utils/string';
 	import {
@@ -176,19 +176,19 @@
 		{ initialValue: [] }
 	);
 
-	const lastGoodDownloadsByNode: Record<string, UTypeGroupedDownload[]> = Object.create(null);
-	const downloadsByUtype = resource(
+	const lastGoodDownloadsByNode: Record<string, Download[]> = Object.create(null);
+	const downloads = resource(
 		() => modal.node || '__default__',
 		async (node, _previousNode, { signal }) => {
 			const hostname = node === '__default__' ? undefined : node;
 			try {
-				const result = await getDownloadsByUTypeResult({ hostname, signal });
+				const result = await getDownloadsResult({ hostname, signal });
 				if (isAPIResponse(result)) {
 					handleAPIError(result);
 					return lastGoodDownloadsByNode[node] ?? [];
 				}
 				lastGoodDownloadsByNode[node] = result;
-				await updateCache('downloads-by-utype', result, hostname);
+				await updateCache('download-list', result, hostname);
 				return result;
 			} catch (error) {
 				if (isRequestCancellation(error)) return lastGoodDownloadsByNode[node] ?? [];
@@ -296,7 +296,7 @@
 			networkSwitches.refetch();
 			pciDevices.refetch();
 			pptDevices.refetch();
-			downloadsByUtype.refetch();
+			downloads.refetch();
 			vms.refetch();
 			clusterNodes.refetch();
 			nextGuestID.refetch();
@@ -395,7 +395,7 @@
 
 		const data: CreateData = $state.snapshot(modal);
 		const maxVCPUs = isDemoMode ? 1 : (selectedNodeCPUInfo?.maxVCPUs ?? 0);
-		if (!isValidCreateData(data, downloadsByUtype.current || [], maxVCPUs)) return;
+		if (!isValidCreateData(data, downloads.current || [], maxVCPUs)) return;
 
 		loading = true;
 		try {
@@ -528,7 +528,7 @@
 								{:else if value === 'storage'}
 									<div in:fade={{ duration: 200 }}>
 										<Storage
-											downloads={downloadsByUtype.current}
+											downloads={downloads.current}
 											pools={basicSettings.current.pools}
 											bind:type={modal.storage.type}
 											bind:pool={modal.storage.pool}

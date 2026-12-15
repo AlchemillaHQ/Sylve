@@ -11,10 +11,11 @@
 import type { Architecture } from '$lib/types/info/cpu';
 import type { NetworkObject } from '$lib/types/network/object';
 import { SLIRP_SWITCH_NAME, type SwitchList } from '$lib/types/network/switch';
-import type { UTypeGroupedDownload } from '$lib/types/utilities/downloader';
+import type { Download } from '$lib/types/utilities/downloader';
 import type { CPUPin, CreateVMRequest, VM, VMBootRom } from '$lib/types/vm/vm';
 import { parseSizeInputToBytes } from '$lib/utils/bytes';
 import { generatePassword, isValidIPv4, isValidIPv6 } from '$lib/utils/string';
+import { getInstallMedia } from '$lib/utils/utilities/downloader';
 
 export type Step = 'basics' | 'hardware' | 'storage' | 'network' | 'console' | 'extras';
 
@@ -194,23 +195,13 @@ export function bootRomChoices(architecture: Architecture | undefined) {
 
 export type Choice = { value: string; label: string; detail: string; blocked: string };
 
-export function mediaChoices(downloads: UTypeGroupedDownload[], cloudInit: boolean): Choice[] {
-	return downloads
-		.filter((download) =>
-			cloudInit
-				? download.uType === 'cloud-init'
-				: download.uType === 'cloud-init' ||
-					(download.uType === 'uncategorized' && /\.(iso|img|raw)$/i.test(download.label))
-		)
-		.map((download) => {
-			const [source, file] = download.label.split('@@@');
-			return {
-				value: download.uuid,
-				label: file || source,
-				detail: download.uType === 'cloud-init' ? 'Cloud image' : file ? source : '',
-				blocked: ''
-			};
-		});
+export function mediaChoices(downloads: Download[], cloudInit: boolean): Choice[] {
+	return getInstallMedia(downloads, cloudInit).map((media) => ({
+		value: media.value,
+		label: media.name,
+		detail: media.name !== media.file ? media.file : media.cloud ? 'Cloud image' : '',
+		blocked: media.blocked
+	}));
 }
 
 export function switchChoices(
@@ -332,6 +323,14 @@ export function problems(draft: Draft, context: Context): Partial<Record<Field, 
 	if (draft.cloudInit && !draft.media) issues.media = 'Pick a cloud image for Cloud-Init';
 	else if (draft.cloudInit && !context.cloudImages.has(draft.media)) {
 		issues.media = 'Cloud-Init needs a cloud image';
+	} else if (
+		draft.media &&
+		!context.media.some((choice) => choice.value === draft.media && !choice.blocked)
+	) {
+		issues.media =
+			!draft.cloudInit && context.cloudImages.has(draft.media)
+				? 'This cloud image needs Cloud-Init'
+				: 'This image isn’t available';
 	}
 
 	const counts = [draft.sockets, draft.cores, draft.threads].map((value) =>

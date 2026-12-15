@@ -612,7 +612,13 @@ export function getNodeNavigation(
 					href: `/${node}/terminal`,
 					need: ['Sys.Console', hostPath]
 				},
-				preview('tools-downloader', 'Downloader', 'icon-[material-symbols--download]', audit),
+				{
+					id: 'tools-downloader',
+					label: 'Downloader',
+					icon: 'icon-[material-symbols--download]',
+					href: `/${node}/utilities/downloader`,
+					need: audit
+				},
 				preview(
 					'tools-cloud-init',
 					'Cloud Init Templates',
