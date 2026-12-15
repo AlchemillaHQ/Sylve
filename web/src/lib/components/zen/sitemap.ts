@@ -568,7 +568,13 @@ export function getNodeNavigation(
 							href: `/${node}/system/updates/audit`,
 							need: host
 						},
-						preview('system-update-history', 'History', 'icon-[mdi--history]')
+						{
+							id: 'system-update-history',
+							label: 'History',
+							icon: 'icon-[mdi--history]',
+							href: `/${node}/system/updates/history`,
+							need: host
+						}
 					]
 				},
 				preview('system-tunables', 'Tunables', 'icon-[mdi--tune-variant]'),

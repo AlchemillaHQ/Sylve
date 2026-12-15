@@ -36,6 +36,7 @@ under sponsorship from the FreeBSD Foundation.
 	import Toggle from '../../VMs/Create/Toggle.svelte';
 	import Fact from '../../VMs/VM/Fact.svelte';
 	import {
+		actorLabel,
 		codeOf,
 		impactOf,
 		isRunning,
@@ -513,9 +514,7 @@ under sponsorship from the FreeBSD Foundation.
 					{jobTitle(job?.action)}
 				</Dialog.Title>
 				<Dialog.Description class="text-muted-foreground text-xs">
-					Job {current}{job
-						? ` · ${job.actor === 'host-update-monitor' ? 'Scheduled' : job.actor}`
-						: ''}{job?.finishedAt
+					Job {current}{job ? ` · ${actorLabel(job.actor)}` : ''}{job?.finishedAt
 						? ` · Finished ${when(job.finishedAt)}`
 						: job
 							? ` · Started ${when(job.createdAt)}`
