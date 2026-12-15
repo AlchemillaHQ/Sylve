@@ -544,10 +544,13 @@ func MergeMaps(maps ...map[string]string) map[string]string {
 	return merged
 }
 
-func IsValidYAML(data string) bool {
+func ValidateYAML(data string) error {
 	var out interface{}
-	err := yaml.Unmarshal([]byte(data), &out)
-	return err == nil
+	return yaml.Unmarshal([]byte(data), &out)
+}
+
+func IsValidYAML(data string) bool {
+	return ValidateYAML(data) == nil
 }
 
 func IsValidZFSPoolName(name string) bool {

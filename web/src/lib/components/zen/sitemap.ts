@@ -11,10 +11,6 @@
 import type { Need } from '$lib/stores/permissions.svelte';
 import type { NavigationItem } from './navigation';
 
-function preview(id: string, label: string, icon: string, need?: Need): NavigationItem {
-	return { id, label, icon, need };
-}
-
 export function isDatacenterScope(pathname: string): boolean {
 	return pathname === '/datacenter' || pathname.startsWith('/datacenter/');
 }
@@ -619,12 +615,13 @@ export function getNodeNavigation(
 					href: `/${node}/utilities/downloader`,
 					need: audit
 				},
-				preview(
-					'tools-cloud-init',
-					'Cloud Init Templates',
-					'icon-[mdi--cloud-upload-outline]',
-					audit
-				)
+				{
+					id: 'tools-cloud-init',
+					label: 'Cloud Init Templates',
+					icon: 'icon-[mdi--cloud-upload-outline]',
+					href: `/${node}/utilities/cloud-init`,
+					need: audit
+				}
 			]
 		}
 	];

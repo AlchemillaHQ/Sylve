@@ -92,6 +92,81 @@ func TestCloudInitTemplateLifecycleUsesCompleteDocuments(t *testing.T) {
 	}
 }
 
+func TestCloudInitTemplateRejectsInvalidYAMLPerField(t *testing.T) {
+	database := testutil.NewSQLiteTestDB(t, &utilitiesModels.CloudInitTemplate{})
+	service := &Service{DB: database}
+	validUser := "#cloud-config\nhostname: one"
+	validMeta := "instance-id: one"
+
+	cases := []struct {
+		name    string
+		user    string
+		meta    string
+		network string
+		want    utilitiesServiceInterfaces.CloudInitTemplateYAMLProblem
+	}{
+		{
+			name: "user", user: "#cloud-config\nhostname: a: b", meta: validMeta,
+			want: utilitiesServiceInterfaces.CloudInitTemplateYAMLProblem{
+				Field: "user", Line: 2, Problem: "mapping values are not allowed in this context",
+			},
+		},
+		{
+			name: "meta", user: validUser, meta: "instance-id: one\nlocal-hostname: a: b",
+			want: utilitiesServiceInterfaces.CloudInitTemplateYAMLProblem{
+				Field: "meta", Line: 2, Problem: "mapping values are not allowed in this context",
+			},
+		},
+		{
+			name: "network", user: validUser, meta: validMeta, network: "version: 2\nethernets: [unclosed",
+			want: utilitiesServiceInterfaces.CloudInitTemplateYAMLProblem{
+				Field: "networkConfig", Line: 1, Problem: "did not find expected ',' or ']'",
+			},
+		},
+		{
+			name: "duplicate key", user: "a: 1\na: 2", meta: validMeta,
+			want: utilitiesServiceInterfaces.CloudInitTemplateYAMLProblem{
+				Field: "user", Line: 2, Problem: `mapping key "a" already defined at line 1`,
+			},
+		},
+		{
+			name: "no line", user: "\tindented: tab", meta: validMeta,
+			want: utilitiesServiceInterfaces.CloudInitTemplateYAMLProblem{
+				Field: "user", Problem: "found character that cannot start any token",
+			},
+		},
+	}
+	for _, tc := range cases {
+		network := tc.network
+		_, err := service.AddTemplate(cloudInitTemplateRequest("Template "+tc.name, tc.user, tc.meta, &network))
+		var yamlError *CloudInitTemplateYAMLError
+		if !errors.Is(err, ErrCloudInitTemplateYAML) || !errors.As(err, &yamlError) {
+			t.Fatalf("%s: error=%v", tc.name, err)
+		}
+		if yamlError.Problem != tc.want {
+			t.Fatalf("%s: problem=%+v want=%+v", tc.name, yamlError.Problem, tc.want)
+		}
+	}
+	if templates, err := service.ListTemplates(); err != nil || len(templates) != 0 {
+		t.Fatalf("invalid templates were stored: templates=%+v err=%v", templates, err)
+	}
+
+	emptyNetwork := ""
+	created, err := service.AddTemplate(cloudInitTemplateRequest("Valid", validUser, validMeta, &emptyNetwork))
+	if err != nil {
+		t.Fatalf("valid template: %v", err)
+	}
+	broken := "version: 2\nethernets: [unclosed"
+	_, err = service.EditTemplate(created.ID, cloudInitTemplateRequest("Renamed", validUser, validMeta, &broken))
+	if !errors.Is(err, ErrCloudInitTemplateYAML) {
+		t.Fatalf("invalid replacement error=%v", err)
+	}
+	templates, err := service.ListTemplates()
+	if err != nil || len(templates) != 1 || templates[0].Name != "Valid" || templates[0].NetworkConfig != "" {
+		t.Fatalf("invalid replacement changed the template: templates=%+v err=%v", templates, err)
+	}
+}
+
 func TestCloudInitTemplateValidationAndEmptyList(t *testing.T) {
 	database := testutil.NewSQLiteTestDB(t, &utilitiesModels.CloudInitTemplate{})
 	service := &Service{DB: database}

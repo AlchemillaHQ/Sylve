@@ -38,6 +38,8 @@ func cloudInitTemplateMutationError(err error, fallback string) (int, string) {
 		return http.StatusNotFound, "cloud_init_template_not_found"
 	case errors.Is(err, utilities.ErrCloudInitTemplateConflict):
 		return http.StatusConflict, "cloud_init_template_name_conflict"
+	case errors.Is(err, utilities.ErrCloudInitTemplateYAML):
+		return http.StatusUnprocessableEntity, "invalid_cloud_init_template_yaml"
 	default:
 		return http.StatusInternalServerError, fallback
 	}
@@ -49,6 +51,20 @@ func writeCloudInitTemplateError(c *gin.Context, status int, message string) {
 		Message: message,
 		Error:   message,
 		Data:    nil,
+	})
+}
+
+func writeCloudInitTemplateMutationError(c *gin.Context, err error, status int, message string) {
+	var yamlError *utilities.CloudInitTemplateYAMLError
+	if !errors.As(err, &yamlError) {
+		writeCloudInitTemplateError(c, status, message)
+		return
+	}
+	c.JSON(status, internal.APIResponse[utilitiesServiceInterfaces.CloudInitTemplateYAMLProblem]{
+		Status:  "error",
+		Message: message,
+		Error:   message,
+		Data:    yamlError.Problem,
 	})
 }
 
@@ -80,7 +96,7 @@ func ListCloudInitTemplates(utilitiesService *utilities.Service) gin.HandlerFunc
 }
 
 // @Summary Create Cloud-Init Template
-// @Description Create a Cloud-Init template with a case-insensitively unique name; networkConfig must be present and may be empty
+// @Description Create a Cloud-Init template with a case-insensitively unique name; user, meta and networkConfig must be valid YAML, and networkConfig must be present and may be empty
 // @Tags Utilities
 // @Accept json
 // @Produce json
@@ -93,6 +109,7 @@ func ListCloudInitTemplates(utilitiesService *utilities.Service) gin.HandlerFunc
 // @Failure 403 {object} internal.APIResponse[any] "Administrator access required"
 // @Failure 409 {object} internal.APIResponse[any] "Template name already exists"
 // @Failure 413 {object} internal.APIResponse[any] "Request body too large"
+// @Failure 422 {object} internal.APIResponse[utilitiesServiceInterfaces.CloudInitTemplateYAMLProblem] "A field is not valid YAML"
 // @Failure 500 {object} internal.APIResponse[any] "Internal Server Error"
 // @Router /utilities/cloud-init/templates [post]
 func AddCloudInitTemplate(utilitiesService *utilities.Service) gin.HandlerFunc {
@@ -110,7 +127,7 @@ func AddCloudInitTemplate(utilitiesService *utilities.Service) gin.HandlerFunc {
 			if status == http.StatusInternalServerError {
 				logger.L.Error().Err(err).Msg("Failed to create Cloud-Init template")
 			}
-			writeCloudInitTemplateError(c, status, message)
+			writeCloudInitTemplateMutationError(c, err, status, message)
 			return
 		}
 
@@ -125,7 +142,7 @@ func AddCloudInitTemplate(utilitiesService *utilities.Service) gin.HandlerFunc {
 }
 
 // @Summary Replace Cloud-Init Template
-// @Description Completely replace a Cloud-Init template; networkConfig must be present and may be explicitly empty
+// @Description Completely replace a Cloud-Init template; user, meta and networkConfig must be valid YAML, and networkConfig must be present and may be explicitly empty
 // @Tags Utilities
 // @Accept json
 // @Produce json
@@ -139,6 +156,7 @@ func AddCloudInitTemplate(utilitiesService *utilities.Service) gin.HandlerFunc {
 // @Failure 404 {object} internal.APIResponse[any] "Template not found"
 // @Failure 409 {object} internal.APIResponse[any] "Template name already exists"
 // @Failure 413 {object} internal.APIResponse[any] "Request body too large"
+// @Failure 422 {object} internal.APIResponse[utilitiesServiceInterfaces.CloudInitTemplateYAMLProblem] "A field is not valid YAML"
 // @Failure 500 {object} internal.APIResponse[any] "Internal Server Error"
 // @Router /utilities/cloud-init/templates/{templateId} [put]
 func EditCloudInitTemplate(utilitiesService *utilities.Service) gin.HandlerFunc {
@@ -162,7 +180,7 @@ func EditCloudInitTemplate(utilitiesService *utilities.Service) gin.HandlerFunc 
 			if status == http.StatusInternalServerError {
 				logger.L.Error().Err(err).Uint("template_id", id).Msg("Failed to replace Cloud-Init template")
 			}
-			writeCloudInitTemplateError(c, status, message)
+			writeCloudInitTemplateMutationError(c, err, status, message)
 			return
 		}
 

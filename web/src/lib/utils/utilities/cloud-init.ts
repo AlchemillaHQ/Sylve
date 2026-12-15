@@ -63,7 +63,7 @@ export function generateTableData(data: CloudInitTemplate[]): { rows: Row[]; col
 
 type TemplateResult = { user: string; meta: string; networkConfig: string };
 
-const templates: Record<string, TemplateResult> = {
+const examples = (): Record<string, TemplateResult> => ({
 	Simple: {
 		user: `#cloud-config
 hostname: demo-vm
@@ -194,8 +194,8 @@ local-hostname: sylve-docker-vm
 `,
 		networkConfig: ``
 	}
-};
+});
 
 export function generateTemplate(type: string): TemplateResult {
-	return templates[type] ?? { user: '', meta: '', networkConfig: '' };
+	return examples()[type] ?? { user: '', meta: '', networkConfig: '' };
 }

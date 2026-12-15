@@ -22,6 +22,13 @@ export const CloudInitTemplateIdentitySchema = CloudInitTemplateSchema.pick({
 	name: true
 });
 
+export const CloudInitTemplateYAMLProblemSchema = z.object({
+	field: z.enum(['user', 'meta', 'networkConfig']),
+	line: z.number().int().nonnegative().optional(),
+	problem: z.string()
+});
+
 export type CloudInitTemplate = z.infer<typeof CloudInitTemplateSchema>;
+export type CloudInitTemplateYAMLProblem = z.infer<typeof CloudInitTemplateYAMLProblemSchema>;
 export type CloudInitTemplateInput = z.infer<typeof CloudInitTemplateInputSchema>;
 export type CloudInitTemplateIdentity = z.infer<typeof CloudInitTemplateIdentitySchema>;

@@ -26202,7 +26202,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Create a Cloud-Init template with a case-insensitively unique name; networkConfig must be present and may be empty",
+                "description": "Create a Cloud-Init template with a case-insensitively unique name; user, meta and networkConfig must be valid YAML, and networkConfig must be present and may be empty",
                 "consumes": [
                     "application/json"
                 ],
@@ -26267,6 +26267,12 @@
                             "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
                         }
                     },
+                    "422": {
+                        "description": "A field is not valid YAML",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_interfaces_services_utilities_CloudInitTemplateYAMLProblem"
+                        }
+                    },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
@@ -26283,7 +26289,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Completely replace a Cloud-Init template; networkConfig must be present and may be explicitly empty",
+                "description": "Completely replace a Cloud-Init template; user, meta and networkConfig must be valid YAML, and networkConfig must be present and may be explicitly empty",
                 "consumes": [
                     "application/json"
                 ],
@@ -26354,6 +26360,12 @@
                         "description": "Request body too large",
                         "schema": {
                             "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "422": {
+                        "description": "A field is not valid YAML",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_interfaces_services_utilities_CloudInitTemplateYAMLProblem"
                         }
                     },
                     "500": {
@@ -36742,6 +36754,23 @@
             "properties": {
                 "data": {
                     "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_interfaces_services_utilities.CloudInitTemplateIdentity"
+                },
+                "error": {
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_interfaces_services_utilities_CloudInitTemplateYAMLProblem": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_interfaces_services_utilities.CloudInitTemplateYAMLProblem"
                 },
                 "error": {
                     "type": "string"
@@ -47260,6 +47289,25 @@
                     "type": "string"
                 },
                 "user": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_alchemillahq_sylve_internal_interfaces_services_utilities.CloudInitTemplateYAMLProblem": {
+            "type": "object",
+            "properties": {
+                "field": {
+                    "type": "string",
+                    "enum": [
+                        "user",
+                        "meta",
+                        "networkConfig"
+                    ]
+                },
+                "line": {
+                    "type": "integer"
+                },
+                "problem": {
                     "type": "string"
                 }
             }
