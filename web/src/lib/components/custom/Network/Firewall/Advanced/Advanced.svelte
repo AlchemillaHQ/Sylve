@@ -14,6 +14,7 @@
 	import { cn } from '$lib/utils';
 	import { toast } from 'svelte-sonner';
 	import SpanWithIcon from '$lib/components/custom/SpanWithIcon.svelte';
+	import ResetConnections from '$lib/components/custom/Network/Firewall/ResetConnections.svelte';
 
 	interface Data {
 		advancedSettings: FirewallAdvancedSettings | APIResponse;
@@ -321,6 +322,9 @@
 					Global PF rules injected at specific positions in
 					<code class="bg-muted rounded px-1 py-0.5 font-mono text-xs">/etc/pf.conf</code>.
 				</p>
+			</div>
+			<div class="ml-auto">
+				<ResetConnections />
 			</div>
 		</div>
 		<div

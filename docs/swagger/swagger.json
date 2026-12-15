@@ -18069,6 +18069,55 @@
                 }
             }
         },
+        "/network/firewall/states/reset": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Drop every connection PF is tracking. Saving rules only reloads them, and PF keeps passing traffic for connections it already tracks; after a reset, clients reconnect and are checked against the current rules. Open sessions such as SSH drop, and this request's own connection is closed after the response",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Network"
+                ],
+                "summary": "Reset Firewall Connections",
+                "responses": {
+                    "200": {
+                        "description": "Success",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_interfaces_services_network_FirewallStatesResetResult"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict: firewall_not_enabled",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    }
+                }
+            }
+        },
         "/network/firewall/traffic": {
             "get": {
                 "security": [
@@ -36631,6 +36680,23 @@
                 }
             }
         },
+        "github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_interfaces_services_network_FirewallStatesResetResult": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_interfaces_services_network.FirewallStatesResetResult"
+                },
+                "error": {
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_interfaces_services_network_GlobalConfigState": {
             "type": "object",
             "properties": {
@@ -46307,6 +46373,14 @@
                 "priority": {
                     "type": "integer",
                     "maximum": 1024
+                }
+            }
+        },
+        "github_com_alchemillahq_sylve_internal_interfaces_services_network.FirewallStatesResetResult": {
+            "type": "object",
+            "properties": {
+                "cleared": {
+                    "type": "integer"
                 }
             }
         },

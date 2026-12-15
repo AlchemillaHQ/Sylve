@@ -62,6 +62,12 @@ func SetPFDevicePathForTest(path string) func() {
 	return func() { pfDevicePath = previous }
 }
 
+func SetFirewallCommandForTest(run func(string, ...string) (string, error)) func() {
+	previous := firewallRunCommand
+	firewallRunCommand = run
+	return func() { firewallRunCommand = previous }
+}
+
 var pfValidationLinePattern = regexp.MustCompile(`^(.+?):([0-9]+):\s*(.+)$`)
 
 var pfObjectEntryFilePattern = regexp.MustCompile(`^sylve_obj_[0-9]+_inet6?$`)

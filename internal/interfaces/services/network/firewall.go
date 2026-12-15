@@ -102,6 +102,10 @@ type FirewallAdvancedTokenRequest struct {
 	Token string `json:"token" binding:"required,max=64"`
 }
 
+type FirewallStatesResetResult struct {
+	Cleared int `json:"cleared"`
+}
+
 type FirewallReorderRequest struct {
 	ID       uint `json:"id" binding:"required,gt=0"`
 	Priority int  `json:"priority" binding:"required,gt=0,lte=1024"`

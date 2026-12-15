@@ -129,6 +129,10 @@ export const FirewallAdvancedPendingSchema = z.object({
 	expiresAt: z.string()
 });
 
+export const FirewallStatesResetSchema = z.object({
+	cleared: z.number().int().nonnegative()
+});
+
 export const FirewallTrafficRuleCounterSchema = z.object({
 	id: z.number().int(),
 	packets: z.number().int().nonnegative(),

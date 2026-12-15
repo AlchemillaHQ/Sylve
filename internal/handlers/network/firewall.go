@@ -504,6 +504,50 @@ func isFirewallLiveHitAction(action string) bool {
 	}
 }
 
+// @Summary Reset Firewall Connections
+// @Description Drop every connection PF is tracking. Saving rules only reloads them, and PF keeps passing traffic for connections it already tracks; after a reset, clients reconnect and are checked against the current rules. Open sessions such as SSH drop, and this request's own connection is closed after the response
+// @Tags Network
+// @Produce json
+// @Security BearerAuth
+// @Failure 401 {object} internal.APIResponse[any] "Unauthorized"
+// @Success 200 {object} internal.APIResponse[networkServiceInterfaces.FirewallStatesResetResult] "Success"
+// @Failure 403 {object} internal.APIResponse[any] "Forbidden"
+// @Failure 409 {object} internal.APIResponse[any] "Conflict: firewall_not_enabled"
+// @Failure 500 {object} internal.APIResponse[any] "Internal Server Error"
+// @Router /network/firewall/states/reset [post]
+func ResetFirewallStates(svc *network.Service) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		cleared, err := svc.ResetFirewallStates()
+		if errors.Is(err, network.ErrFirewallNotEnabled) {
+			c.JSON(http.StatusConflict, internal.APIResponse[any]{
+				Status:  "error",
+				Message: "failed_to_reset_firewall_states",
+				Error:   "firewall_not_enabled",
+				Data:    nil,
+			})
+			return
+		}
+		if err != nil {
+			logger.L.Error().Err(err).Msg("failed_to_reset_firewall_states")
+			c.JSON(http.StatusInternalServerError, internal.APIResponse[any]{
+				Status:  "error",
+				Message: "failed_to_reset_firewall_states",
+				Error:   "firewall_states_reset_failed",
+				Data:    nil,
+			})
+			return
+		}
+
+		c.Header("Connection", "close")
+		c.JSON(http.StatusOK, internal.APIResponse[networkServiceInterfaces.FirewallStatesResetResult]{
+			Status:  "success",
+			Message: "firewall_states_reset",
+			Error:   "",
+			Data:    networkServiceInterfaces.FirewallStatesResetResult{Cleared: cleared},
+		})
+	}
+}
+
 // @Summary List Live Firewall Logs
 // @Description List live firewall rule hits after a cursor. Cursor 0 starts at the current stream position without replaying retained history, unless recent is set: then it returns the latest retained hits that match. Hits from rules in the Advanced text have ruleType advanced and ruleId 0.
 // @Tags Network
