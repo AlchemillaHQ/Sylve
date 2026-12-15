@@ -4,6 +4,7 @@ import {
 	HostUpdatesSchema,
 	HostUpdateJobSchema,
 	HostUpdateMonitoringSchema,
+	HostUpdateOperationSchema,
 	SylveReleaseSchema,
 	type HostUpdateAction,
 	type HostUpdateRequest
@@ -11,6 +12,18 @@ import {
 
 export const getHostUpdates = (options: NodeAPIRequestOptions = {}) =>
 	apiRequestResult('/system/updates', HostUpdatesSchema, 'GET', undefined, options);
+export const getHostUpdateHistory = (
+	page: number,
+	size: number,
+	options: NodeAPIRequestOptions = {}
+) =>
+	apiRequestResult(
+		`/system/updates/history?page=${page}&size=${size}&sort[0][field]=id&sort[0][dir]=desc`,
+		z.object({ last_page: z.number(), data: z.array(HostUpdateOperationSchema) }),
+		'GET',
+		undefined,
+		options
+	);
 export const getSylveRelease = (options: NodeAPIRequestOptions = {}) =>
 	apiRequestResult('/system/updates/sylve/release', SylveReleaseSchema, 'GET', undefined, options);
 export const checkSylveRelease = (options: NodeAPIRequestOptions = {}) =>

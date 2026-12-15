@@ -116,6 +116,7 @@ export const SylveReleaseSchema = HostUpdatesSchema.pick({
 });
 export type HostUpdates = z.infer<typeof HostUpdatesSchema>;
 export type HostUpdateJob = z.infer<typeof HostUpdateJobSchema>;
+export type HostUpdateOperation = z.infer<typeof HostUpdateOperationSchema>;
 export type HostUpdateAction =
 	| 'check'
 	| 'audit'

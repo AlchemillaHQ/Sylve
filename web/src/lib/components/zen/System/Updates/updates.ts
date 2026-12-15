@@ -98,7 +98,12 @@ export function jobTitle(action: string | undefined): string {
 export function jobIcon(action: string | undefined): string {
 	if (action === 'audit') return 'icon-[lucide--scan-search]';
 	if (action === 'check') return 'icon-[lucide--refresh-cw]';
+	if (action?.startsWith('sylve-')) return 'icon-[lucide--download]';
 	return 'icon-[lucide--package-check]';
+}
+
+export function actorLabel(actor: string): string {
+	return actor === 'host-update-monitor' ? 'Scheduled' : actor || 'Unknown';
 }
 
 const PHASES: Record<string, string> = {
