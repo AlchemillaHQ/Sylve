@@ -58,12 +58,21 @@ After it is registered, **WAN** is available in the network selection for jails 
 
 No bridge port, IP address, route, DHCP setting, VLAN setting, firewall rule, or media/offload setting is derived from the Manual Switch record. Manage those in `rc.conf`, an `rc.d` script, or your own configuration system.
 
+ 
+## Table and usage
+
+The Manual Switches table shows the name, host bridge, VLAN filtering state, and default access VLAN when present. Sylve reads VLAN filtering from the bridge (**Filtered**, **Not Filtered**, or **Unknown**) and does not change it. The Zen view also shows live bridge **Members** and **Used By** references.
+
+Select an unused switch and choose **Edit** to point it at another unused bridge; the editor keeps the name fixed because permissions and references use it. Changes are refused while anything uses the switch.
+
 ## Operational constraints
 
-- A Manual Switch name may contain letters, numbers, underscores, and hyphens. Names are unique across both Manual and Standard Switches.
+- A Manual Switch name may contain letters, numbers, underscores, and hyphens, and `SLIRP` is reserved. Names are unique across both Manual and Standard Switches.
 - A bridge may be registered only once, and it cannot also back a Standard Switch.
-- Sylve verifies that the selected interface exists and is a FreeBSD bridge when it is imported. If the bridge is renamed or removed later, repair the host configuration first and then update the registration.
-- Deletion only removes Sylve's registration; it never destroys the FreeBSD bridge. To prevent orphaned networking, Sylve refuses deletion while a VM, jail, DHCP configuration, or DHCP range still references the switch.
+- Sylve verifies that the selected interface exists and is a FreeBSD bridge when it is created or edited. If the bridge is renamed or removed later, restore the host bridge or point the registration at another unused bridge.
+- Bridge changes and deletion are refused while a VM, jail, container network, DHCP configuration, route, firewall rule, Dynamic DNS, mDNS, Samba, or WireGuard reference uses the switch.
+- Deletion only removes Sylve's registration; it never destroys the FreeBSD bridge.
+ 
 
 :::tip
 Treat the Manual Switch record as a pointer to host configuration. Keep the bridge name stable, manage its lifecycle outside Sylve, and use the [Interfaces](/guides/node/network/interfaces/) page to verify that it is present and active before starting workloads that depend on it.

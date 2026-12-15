@@ -4,7 +4,10 @@ description: Create and manage a FreeBSD bridge with Sylve.
 ---
 
 import objects from "./standard-switch-network-objects.png";
-import createSwitch from "./standard-switch-create.png";
+import general from "./general.png";
+import portsVlans from "./vlans.png";
+import ipv4 from "./ipv4.png";
+import ipv6 from "./ipv6.png";
 import switchTable from "./table.webp";
 
 A Standard Switch is a FreeBSD bridge that Sylve creates and manages. Use one when you want Sylve; not `rc.conf` or another configuration system; to own the bridge, its selected physical ports, host addresses, VLAN handling, and lifecycle.
@@ -44,11 +47,11 @@ Use a **Network** object for the address _on the bridge_, expressed in CIDR nota
 
 Network objects may contain multiple host CIDRs, provided every entry belongs to the selected IP family. Sylve assigns all entries. For example, an IPv6 Network object can contain both `fd12:6767::10/64` (ULA) and `2001:db8:6767::10/64` (documentation GUA prefix; replace it with your routed prefix).
 
-Use **IPv4 Addresses** and **IPv6 Addresses** to select multiple Network objects, enter manual CIDRs, or mix both in the same field. Type each CIDR and press Enter; select an existing entry again to remove it. Object selections remain references: editing an object updates the switches that use it, and an object cannot be deleted while it is used. Sylve saves and reapplies the complete address list at startup, including on a configured Host VLAN interface. Each family supports up to 64 distinct addresses. DHCP and SLAAC remain alternatives to static addressing for their respective families.
+Use **Addresses** in the **IPv4** and **IPv6** tabs to select multiple Network objects, enter manual CIDRs, or mix both in the same field. Use **Add Address** and **Add Object** to add entries, and each entry's remove button to remove it. Object selections remain references: editing an object updates the switches that use it, and an object cannot be deleted while it is used. Sylve saves and reapplies the complete address list at startup, including on a configured Host VLAN interface. Each family supports up to 64 distinct addresses. DHCP and SLAAC remain alternatives to static addressing for their respective families.
 
 Each family still has one gateway and default-route setting; additional addresses do not need separate gateways. The first CIDR remains the primary address for the existing route configuration. Duplicate addresses with the same prefix length are assigned only once; assigning the same address with different prefix lengths is rejected.
 
-The UI requires an explicit bridge MAC source. A bridge with physical ports can inherit the MAC of one selected port. A portless bridge uses a single-entry **MAC** object. The address must be a valid non-zero unicast MAC. A locally administered address whose first octet is `02`, such as the example above, is appropriate when it is unique on your network.
+On create, the tabbed editor defaults **Bridge MAC Address** to **Automatic**: Sylve uses the first selected port's MAC, or generates a single-entry **MAC** object when there are no ports. You can choose a port's MAC or a MAC object instead; the classic layout requires that explicit choice. The address must be a valid non-zero unicast MAC. A locally administered address whose first octet is `02`, such as the example above, is appropriate when it is unique on your network.
 
 A portless switch created by bootstrap already has a persisted MAC object selected. Keep that object when attaching a NIC to preserve the switch's identity.
 
@@ -56,36 +59,87 @@ A portless switch created by bootstrap already has a persisted MAC object select
 
 Open **Network → Switches → Standard** and select **New**. The modal creates the bridge and applies its configuration. This example creates an isolated `LAN` bridge with object-backed IPv4 and IPv6 addressing and no physical ports.
 
-<img
-  src={createSwitch.src}
-  alt="Create Standard Switch dialog for a portless LAN bridge using IPv4 and IPv6 objects, an explicit MAC object, and disabled bridge offloads"
-/>
+The editor is organized into four tabs: **General**, **Ports & VLANs**, **IPv4**, and **IPv6**.
 
-### Fields
+### General
 
 | Field                   | Meaning                                                                                                                                                                               |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Name**                | A unique Sylve switch name. Sylve derives a bridge name from it; do not rely on that generated bridge name as a user-facing identifier.                                               |
+| **Name**                | A unique Sylve switch name using letters, numbers, `_`, and `-`; `SLIRP` is reserved. Sylve derives a bridge name from it; do not rely on that generated bridge name as a user-facing identifier. The name cannot be changed after creation because permissions are granted on it. |
 | **MTU**                 | The bridge MTU. Leave the default unless every link in the path is configured for a different value.                                                                                  |
-| **VLAN**                | Optional VLAN tag applied when Sylve creates member interfaces for the selected ports.                                                                                                |
-| **IPv4 / IPv6 Addresses** | Select multiple Network objects or enter CIDRs directly. All same-family entries from each selected object are assigned.                                                            |
-| **IPv4 / IPv6 Gateway** | The next-hop router, selected from a Host object or typed directly. A gateway requires the corresponding network/address.                                                             |
-| **Ports**               | Interfaces that Sylve will attach to the bridge. **Sylve clears all IPv4 and IPv6 addresses from each selected port before attachment.** Configure the address on the bridge instead. |
-| **Bridge MAC source**   | Select **Use port MAC** and one of the switch ports, or select **Use MAC object** and a single-entry MAC object. The form displays the effective MAC before saving.                   |
+| **Bridge MAC source**   | On create, **Automatic** uses the first selected port's MAC, or a generated single-entry MAC object when there are no ports. Select **From a Port** and one of the switch ports, or **MAC Object** and a single-entry MAC object. The selected port's MAC or MAC object value is shown before saving. The classic form labels these **Use port MAC** and **Use MAC object** and requires selecting one explicitly. |
+| **Private**             | Prevents traffic between guests attached to the same switch while retaining communication with physical interfaces attached to it. Changing this on an existing switch requires its VMs to be stopped.                                                                                                                             |
+| **Disable Bridge Offloads** | Disables bridge-sensitive TOE, TX checksum, TSO, LRO, and MEXTPG capabilities on selected ports before bridge attachment. This is enabled by default and recommended: it avoids link flaps while VM `tap` and jail `epair` ports come and go. Turning it off stops enforcement; it does not re-enable capabilities already disabled. The tabbed editor labels this **Disable Port Offloads**. |
 
-The bridge MAC is persistent configuration, not a cosmetic label. Keeping it stable avoids the bridge changing identity when ports are reordered, link state changes, or a portless switch is recreated. If you use **Use port MAC**, the source must remain one of the switch's selected ports. Use a MAC object when the identity must remain independent of physical hardware.
+The bridge MAC is persistent configuration, not a cosmetic label. Keeping it stable avoids the bridge changing identity when ports are reordered, link state changes, or a portless switch is recreated. If you use **Use port MAC**, the source must remain one of the switch's selected ports. Use a MAC object when the identity must remain independent of physical hardware. An existing switch always uses a concrete port or MAC object source.
 
-### Checkboxes
+<img
+  src={general.src}
+  alt="Create Standard Switch editor on the General tab with name, MTU, bridge MAC address, private isolation, and port offloads"
+/>
 
-| Checkbox                    | Effect                                                                                                                                                                                                                                                                                                                                 |
-| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Private**                 | Prevents traffic between guests attached to the same switch while retaining communication with physical interfaces attached to it.                                                                                                                                                                                                     |
-| **DHCP**                    | Makes the **bridge a DHCP client** for IPv4. Sylve requests an IPv4 address from an external DHCP server and clears static IPv4 network/gateway selections. It does not start a DHCP server. Whether DHCP may supply the node's default route is controlled separately.                                                                |
-| **SLAAC**                   | Makes the **bridge an IPv6 SLAAC client**. Sylve solicits and accepts router advertisements for address configuration and clears static IPv6 selections. It does not provide router advertisements or act as a DHCPv6 server. Whether the router enters FreeBSD's Default Router List is controlled separately.                        |
-| **Disable IPv6**            | Disables IPv6 on the bridge and turns off SLAAC. Use only when IPv6 truly must not be present.                                                                                                                                                                                                                                         |
-| **Disable Bridge Offloads** | Disables bridge-sensitive TOE, TX checksum, TSO, LRO, and MEXTPG capabilities on selected ports before bridge attachment. This is enabled by default and recommended: it avoids link flaps while VM `tap` and jail `epair` ports come and go. Turning it off stops enforcement; it does not re-enable capabilities already disabled.   |
+### Ports & VLANs
+
+| Field                   | Meaning                                                                                                                                                                               |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Ports**               | Physical, VLAN, or aggregate interfaces that Sylve will attach to the bridge. Interfaces already attached to another bridge, used by another switch on the same or an untagged VLAN, used directly by a jail, holding a Host IP or a pending Host IP change, or WireGuard interfaces are unavailable; a host VLAN interface cannot be a port. **Sylve clears all IPv4 and IPv6 addresses from each selected port before attachment.** Configure the address on the bridge instead. |
+| **VLANs**               | Choose **None** for untagged ports, **Tag Ports** to apply one VLAN tag, or **VLAN Filtering** for per-port VLAN handling. See [VLAN handling](#vlan-handling). The classic form exposes **Tag Ports** as **VLAN child** and enables filtering with the **VLAN filtering** checkbox. |
+
+#### VLAN handling
+
+A switch carries untagged traffic, **Tag Ports**, or per-port **VLAN Filtering**.
+
+- **Tag Ports** (classic: **VLAN child**) applies one tag from 1 to 4094 to every selected port through VLAN interfaces such as `em0.10`.
+- **VLAN Filtering** gives each port an **Access** policy with one untagged VLAN, or a **Trunk** policy with one or more tagged VLANs and an optional native untagged VLAN. Tagged VLANs accept comma-separated lists and ranges such as `20,30-32`; the native VLAN cannot also be tagged.
+
+With filtering enabled:
+
+- **Guest VLAN** (classic: **Default access VLAN**) — the untagged VLAN inherited by new unconfigured members, including VM TAPs. VM interfaces on a filtered switch use this VLAN; leave it empty to refuse VM attachments. Jail networks select their own access or trunk VLAN policy.
+- **Host VLAN** — the VLAN for the bridge's own IPv4 and IPv6 addresses. A filtered switch needs one for host addressing, and the uplink must admit it. Leave it empty for layer 2 only; host IPv4 and IPv6 configuration is unavailable until a Host VLAN is set.
+- **Port Modes** — each selected port's access or trunk policy.
+
+Changing filtering on or off requires detaching the switch's VMs and jails first; changing the default access VLAN requires its VMs to be stopped. A filtered switch cannot also use a VLAN child, and a switch's host VLAN interface cannot be a port.
+
+<img
+  src={portsVlans.src}
+  alt="Create Standard Switch editor on the Ports & VLANs tab with selected ports, VLAN mode, and filtering options"
+/>
+
+### IPv4
+
+The **IPv4** tab chooses a **Host IPv4** mode: **None**, **Static**, or **DHCP**.
+
+| Field                   | Meaning                                                                                                                                                                               |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Addresses**           | Select multiple Network objects or enter CIDRs directly. All same-family entries from each selected object are assigned.                                                            |
+| **Gateway**             | The next-hop router, selected from a Host object or typed directly. A gateway requires the corresponding network/address.                                                             |
+| **DHCP**                | Makes the **bridge a DHCP client** for IPv4. Sylve requests an IPv4 address from an external DHCP server and clears static IPv4 network/gateway selections. It does not start a DHCP server. Whether DHCP may supply the node's default route is controlled separately.                                                                |
 | **IPv4 Default Route**      | Makes this switch the node's IPv4 default-route owner. With static addressing, Sylve installs the configured IPv4 gateway. With DHCP, the label becomes **Use DHCP Default Route** and Sylve accepts DHCP router information; non-owner DHCP switches still obtain addresses but suppress the DHCP router and classless-route options. |
-| **IPv6 Default Route**      | Makes this switch the node's IPv6 default-route owner. With static addressing, Sylve installs the configured IPv6 gateway. With SLAAC, the label becomes **Use RA Default Route** and Sylve permits advertised routers to enter FreeBSD's Default Router List; non-owners still configure SLAAC addresses.                             |
+
+<img
+  src={ipv4.src}
+  alt="Create Standard Switch editor on the IPv4 tab with host IPv4 mode, static addresses, gateway, and default-route option"
+/>
+
+
+### IPv6
+
+The **IPv6** tab chooses a **Host IPv6** mode: **Off**, **Link-Local**, **Static**, or **SLAAC**.
+
+| Field                   | Meaning                                                                                                                                                                               |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Addresses**           | Select multiple Network objects or enter CIDRs directly. All same-family entries from each selected object are assigned.                                                            |
+| **Gateway**             | The next-hop router, selected from a Host object or typed directly. A gateway requires the corresponding network/address.                                                             |
+| **Off**                 | Disables IPv6 on the bridge and turns off SLAAC. Use only when IPv6 truly must not be present. The classic form labels this **Disable IPv6**.                                                                                                                                                                                                                                         |
+| **Link-Local**          | Keeps IPv6 enabled with only a link-local `fe80::` address. |
+| **SLAAC**               | Makes the **bridge an IPv6 SLAAC client**. Sylve solicits and accepts router advertisements for address configuration and clears static IPv6 selections. It does not provide router advertisements or act as a DHCPv6 server. Whether the router enters FreeBSD's Default Router List is controlled separately.                        |
+| **IPv6 Default Route**      | Makes this switch the node's IPv6 default-route owner. With static addressing, Sylve installs the configured IPv6 gateway. With SLAAC, the label becomes **Use the Router's Default Route** (classic: **Use RA Default Route**) and Sylve permits advertised routers to enter FreeBSD's Default Router List; non-owners still configure SLAAC addresses.                             |
+
+<img
+  src={ipv6.src}
+  alt="Create Standard Switch editor on the IPv6 tab with host IPv6 mode, static addresses, gateway, and default-route option"
+/>
+
 
 :::note
 DHCP and SLAAC here are host-side client modes for the bridge. To serve leases or DNS to guests, configure the separate **DHCP & DNS** features after creating the switch.
@@ -123,6 +177,14 @@ After creation the switch appears in the table with its ports, MTU, VLAN, and as
 :::caution
 Do not use a Standard Switch to adopt an existing bridge managed by `rc.conf` or custom scripts. Use a [Manual Switch](/guides/node/network/switches/manual/) for that case; two systems must not manage the same bridge or physical port.
 :::
+
+## Usage, edit, and delete
+
+The Zen table lists each switch's ports, host addresses, VLAN summary, and **Used By** references, and marks the switch when you are connected through it.
+
+Select **Edit** to change a switch. Its name is fixed, and the same field validation and `rc.conf` conflict confirmation apply.
+
+Deletion is refused while a VM, jail, container network, DHCP configuration, route, firewall rule, Dynamic DNS, mDNS, Samba, or WireGuard reference uses the switch, or while its bridge contains unmanaged live members. Deleting removes the bridge and its host addresses, releases the ports without restoring the addresses they had before joining, and removes a generated MAC object when nothing else uses it. If you are connected through the switch, deleting it drops your connection.
 
 ## Startup recovery and explicit re-apply
 
