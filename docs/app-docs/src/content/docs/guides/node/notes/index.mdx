@@ -5,7 +5,7 @@ description: Create, review, update, and remove operational notes for the active
 
 **Notes** is a lightweight record attached to the active node. Use it for information that should remain close to the host: maintenance context, recovery instructions, ownership, unusual configuration choices, or a handoff for another operator.
 
-Each note has a **name** for scanning the table and a free-form **content** field for the detail.
+Each note has a **name** for scanning the table and Markdown **content** that is rendered when you view it; headings, lists, links, and short procedures all work.
 
 ## Create a Note
 
@@ -17,7 +17,7 @@ Choose names that describe the subject rather than the action, such as `Planned 
 
 ## Read and Select Notes
 
-Select a single row to reveal **View**, **Edit**, and **Delete**. **View** is useful for reading a longer note without putting it into edit mode.
+Select a single row to reveal **View**, **Edit**, and **Delete**. **View** renders the note's Markdown so you can read a longer note without going into edit mode; **Edit** shows the source text.
 
 ![A selected node note with available actions](./notes-assets/note-actions.webp)
 
