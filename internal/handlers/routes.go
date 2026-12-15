@@ -560,6 +560,7 @@ func RegisterRoutes(r *gin.Engine,
 			nat.DELETE("/:id", networkHandlers.DeleteFirewallNATRule(networkService))
 		}
 		network.GET("/firewall/logs/live", networkHandlers.ListFirewallLiveHits(networkService))
+		network.POST("/firewall/states/reset", networkHandlers.ResetFirewallStates(networkService))
 
 		advanced := network.Group("/firewall/advanced")
 		{

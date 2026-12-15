@@ -2873,6 +2873,9 @@ export function handleDemoNetworkRequest<T = unknown>(
 				}))
 		) as DemoNetworkResponse<T>;
 	}
+	if (path === '/network/firewall/states/reset' && method === 'POST') {
+		return success({ cleared: 0 }, 'firewall_states_reset') as DemoNetworkResponse<T>;
+	}
 	if (path === '/network/firewall/traffic/reorder' && method === 'PUT') {
 		if (Array.isArray(config.data)) {
 			for (const item of config.data as Array<Record<string, unknown>>) {

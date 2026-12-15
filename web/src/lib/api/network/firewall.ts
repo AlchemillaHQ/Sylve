@@ -5,6 +5,7 @@ import {
 	FirewallLiveHitsResponseSchema,
 	FirewallNATRuleCounterSchema,
 	FirewallNATRuleSchema,
+	FirewallStatesResetSchema,
 	FirewallTrafficRuleCounterSchema,
 	FirewallTrafficRuleSchema,
 	RenderedConfigSchema,
@@ -401,6 +402,18 @@ export async function revertFirewallAdvancedChange(
 		APIResponseSchema,
 		'POST',
 		{ token },
+		options
+	);
+}
+
+export async function resetFirewallStates(
+	options?: NodeAPIDataRequestOptions
+): Promise<z.infer<typeof FirewallStatesResetSchema> | APIResponse> {
+	return await apiRequest(
+		'/network/firewall/states/reset',
+		FirewallStatesResetSchema,
+		'POST',
+		undefined,
 		options
 	);
 }

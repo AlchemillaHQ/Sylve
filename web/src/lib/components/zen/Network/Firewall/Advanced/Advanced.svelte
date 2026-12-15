@@ -34,6 +34,7 @@ under sponsorship from the FreeBSD Foundation.
 	import { toast } from 'svelte-sonner';
 	import ServiceNotice from '../../../Shares/iSCSI/ServiceNotice.svelte';
 	import { nodeResource } from '../../DHCP/resources.svelte';
+	import ResetConnections from '../ResetConnections.svelte';
 	import { validationDetail } from '../rules';
 	import {
 		draftFrom,
@@ -254,6 +255,9 @@ under sponsorship from the FreeBSD Foundation.
 			</Breadcrumb.Root>
 		</div>
 		<div class="flex items-center gap-2">
+			{#if canModify && serviceOn}
+				<ResetConnections {hostname} />
+			{/if}
 			<Button
 				variant="outline"
 				class="h-9 gap-2"
