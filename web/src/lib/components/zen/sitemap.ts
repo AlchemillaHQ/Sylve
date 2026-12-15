@@ -577,7 +577,13 @@ export function getNodeNavigation(
 						}
 					]
 				},
-				preview('system-tunables', 'Tunables', 'icon-[mdi--tune-variant]'),
+				{
+					id: 'system-tunables',
+					label: 'Tunables',
+					icon: 'icon-[mdi--tune-variant]',
+					href: `/${node}/system/tunables`,
+					need: host
+				},
 				preview('system-passthrough', 'PCI Passthrough', 'icon-[eos-icons--hardware-circuit]')
 			]
 		},

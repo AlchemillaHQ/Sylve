@@ -13,6 +13,7 @@ import "errors"
 var (
 	ErrTunableNameRequired      = errors.New("tunable_name_required")
 	ErrTunableNotFound          = errors.New("tunable_not_found")
+	ErrTunableNotConfigured     = errors.New("tunable_not_configured")
 	ErrTunableNotWritable       = errors.New("tunable_not_writable")
 	ErrInvalidTunableValue      = errors.New("invalid_tunable_value")
 	ErrTunableLookupFailed      = errors.New("tunable_lookup_failed")
@@ -26,6 +27,8 @@ func TunableErrorCode(err error) string {
 		return ErrTunableNameRequired.Error()
 	case errors.Is(err, ErrTunableNotFound):
 		return ErrTunableNotFound.Error()
+	case errors.Is(err, ErrTunableNotConfigured):
+		return ErrTunableNotConfigured.Error()
 	case errors.Is(err, ErrTunableNotWritable):
 		return ErrTunableNotWritable.Error()
 	case errors.Is(err, ErrInvalidTunableValue):

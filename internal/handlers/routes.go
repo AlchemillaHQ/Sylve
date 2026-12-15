@@ -674,6 +674,7 @@ func RegisterRoutes(r *gin.Engine,
 		systemJSON.PATCH("/basic-settings/services/:service", systemHandlers.SetServiceState(systemService, networkService, iscsiService))
 		systemJSON.GET("/tunables/remote", systemHandlers.TunablesRemote(systemService))
 		systemJSON.PUT("/tunables", systemHandlers.SetTunable(systemService))
+		systemJSON.DELETE("/tunables", systemHandlers.RemoveTunable(systemService))
 		hostUpdates := systemJSON.Group("/updates")
 		systemHandlers.RegisterHostUpdateRoutes(hostUpdates, systemService.HostUpdates)
 	}

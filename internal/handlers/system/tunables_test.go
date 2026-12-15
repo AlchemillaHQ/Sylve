@@ -147,6 +147,54 @@ func TestSetTunableMapsStableErrorStatuses(t *testing.T) {
 	}
 }
 
+func TestRemoveTunableReadsNameFromQueryAndMapsErrors(t *testing.T) {
+	original := removeTunableOperation
+	t.Cleanup(func() {
+		removeTunableOperation = original
+	})
+
+	tests := []struct {
+		name        string
+		path        string
+		err         error
+		wantStatus  int
+		wantName    string
+		wantCode    string
+		wantMessage string
+	}{
+		{"removed", "/system/tunables?name=dev.em.0.%25desc", nil, http.StatusOK, "dev.em.0.%desc", "", "tunable_removed"},
+		{"missing name", "/system/tunables", system.ErrTunableNameRequired, http.StatusBadRequest, "", "tunable_name_required", "remove_tunable_failed"},
+		{"managed", "/system/tunables?name=net.link.bridge.inherit_mac", system.ErrTunableNotWritable, http.StatusBadRequest, "net.link.bridge.inherit_mac", "tunable_not_writable", "remove_tunable_failed"},
+		{"not set by sylve", "/system/tunables?name=kern.alpha", system.ErrTunableNotConfigured, http.StatusNotFound, "kern.alpha", "tunable_not_configured", "remove_tunable_failed"},
+		{"persistence failure", "/system/tunables?name=kern.alpha", system.ErrTunablePersistenceFailed, http.StatusInternalServerError, "kern.alpha", "tunable_persistence_failed", "remove_tunable_failed"},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			got := "not-called"
+			removeTunableOperation = func(_ *system.Service, name string) error {
+				got = name
+				return test.err
+			}
+
+			gin.SetMode(gin.TestMode)
+			router := gin.New()
+			router.DELETE("/system/tunables", RemoveTunable(&system.Service{}))
+			response := testutil.PerformJSONRequest(t, router, http.MethodDelete, test.path, nil)
+			if response.Code != test.wantStatus {
+				t.Fatalf("status = %d; want %d; body = %s", response.Code, test.wantStatus, response.Body.String())
+			}
+			if got != test.wantName {
+				t.Fatalf("name = %q; want %q", got, test.wantName)
+			}
+			body := testutil.DecodeJSONResponse[internal.APIResponse[any]](t, response)
+			if body.Error != test.wantCode || body.Message != test.wantMessage {
+				t.Fatalf("error = %q, message = %q; want %q, %q", body.Error, body.Message, test.wantCode, test.wantMessage)
+			}
+		})
+	}
+}
+
 func TestTunablesRemoteRejectsInvalidConfiguredOnlyWithoutLeakingParserDetails(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	router := gin.New()

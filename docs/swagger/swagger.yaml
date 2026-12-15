@@ -10902,6 +10902,8 @@ definitions:
         type: array
       last_page:
         type: integer
+      total:
+        type: integer
     type: object
   github_com_alchemillahq_sylve_internal_services_zelta.BackupEventProgress:
     properties:
@@ -30514,6 +30516,47 @@ paths:
       tags:
       - System
   /system/tunables:
+    delete:
+      description: Stop re-applying a tunable set through Sylve on boot. Its current
+        runtime value is left unchanged.
+      parameters:
+      - description: Tunable name
+        in: query
+        name: name
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Stop Managing a Sysctl Tunable
+      tags:
+      - System
     put:
       consumes:
       - application/json

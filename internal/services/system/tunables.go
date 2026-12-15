@@ -36,6 +36,7 @@ func managedStandardSwitchTunable(name string) (string, bool) {
 
 type TunablesResponse struct {
 	LastPage int              `json:"last_page"`
+	Total    int              `json:"total"`
 	Data     []sysctl.Tunable `json:"data"`
 }
 
@@ -190,6 +191,7 @@ func (s *Service) ListTunablesPaginated(page, size int, sortField, sortDir, sear
 
 	return &TunablesResponse{
 		LastPage: lastPage,
+		Total:    total,
 		Data:     filtered[offset:end],
 	}, nil
 }
@@ -296,6 +298,29 @@ func (s *Service) SetTunable(name, value string) error {
 	}
 
 	s.invalidateTunablesCache()
+
+	return nil
+}
+
+func (s *Service) RemoveTunable(name string) error {
+	s.tunMutationMutex.Lock()
+	defer s.tunMutationMutex.Unlock()
+
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return ErrTunableNameRequired
+	}
+	if owner, managed := managedStandardSwitchTunable(name); managed {
+		return fmt.Errorf("%w: %s is managed by %s", ErrTunableNotWritable, name, owner)
+	}
+
+	result := s.DB.Where("name = ?", name).Delete(&models.SystemTunable{})
+	if result.Error != nil {
+		return fmt.Errorf("%w: %s: %v", ErrTunablePersistenceFailed, name, result.Error)
+	}
+	if result.RowsAffected == 0 {
+		return fmt.Errorf("%w: %s", ErrTunableNotConfigured, name)
+	}
 
 	return nil
 }

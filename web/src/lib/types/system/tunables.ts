@@ -7,4 +7,10 @@ export const TunableSchema = z.object({
 	writable: z.boolean()
 });
 
+export const TunablesPageSchema = z.object({
+	last_page: z.number(),
+	total: z.number().optional(),
+	data: z.array(TunableSchema)
+});
+
 export type Tunable = z.infer<typeof TunableSchema>;
