@@ -310,3 +310,45 @@ export function getISOs(downloads: Download[], includeImg: boolean = false): Dow
 
 	return options;
 }
+
+export interface InstallMedia {
+	value: string;
+	name: string;
+	file: string;
+	cloud: boolean;
+	blocked: string;
+}
+
+function withoutCompression(name: string): string {
+	const normalizedName = name.toLowerCase();
+	const extension = compressedExtensions.find((entry) => normalizedName.endsWith(entry));
+	return extension ? name.slice(0, -extension.length) : name;
+}
+
+export function getInstallMedia(downloads: Download[], cloudInit: boolean): InstallMedia[] {
+	const byUUID = new Map((downloads || []).map((download) => [download.uuid, download]));
+	const media: InstallMedia[] = [];
+
+	for (const option of getISOs(downloads, true)) {
+		const download = byUUID.get(option.value);
+		if (!download || download.uType === 'base-rootfs') continue;
+		const cloud = download.uType === 'cloud-init';
+		if (cloudInit && !cloud) continue;
+		if (
+			!cloudInit &&
+			option.kind === 'disk' &&
+			!/\.(img|raw)$/i.test(withoutCompression(option.label))
+		) {
+			continue;
+		}
+		media.push({
+			value: option.value,
+			name: download.name.trim() || option.label,
+			file: option.label,
+			cloud,
+			blocked: option.disabled ? option.description || 'It can’t be used yet' : ''
+		});
+	}
+
+	return media;
+}

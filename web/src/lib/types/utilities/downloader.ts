@@ -33,12 +33,6 @@ export const DownloadSchema = z.object({
 	updatedAt: z.string()
 });
 
-export const UTypeGroupedDownloadSchema = z.object({
-	uuid: z.string(),
-	label: z.string(),
-	uType: DownloadUTypeSchema
-});
-
 export const DownloadStartResultSchema = z.object({
 	id: z.number().int().positive(),
 	status: z.literal('pending')
@@ -112,6 +106,5 @@ export type DownloadStartResult = z.infer<typeof DownloadStartResultSchema>;
 export type DownloadDeleteResult = z.infer<typeof DownloadDeleteResultSchema>;
 export type SignedDownloadURLResult = z.infer<typeof SignedDownloadURLResultSchema>;
 export type DetectFilenameResult = z.infer<typeof DetectFilenameResultSchema>;
-export type UTypeGroupedDownload = z.infer<typeof UTypeGroupedDownloadSchema>;
 export type DownloaderUploadCompletion = z.infer<typeof DownloaderUploadCompletionSchema>;
 export type DownloaderUploadAbort = z.infer<typeof DownloaderUploadAbortSchema>;

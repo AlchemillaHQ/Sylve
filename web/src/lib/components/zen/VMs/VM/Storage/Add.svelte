@@ -487,7 +487,7 @@ under sponsorship from the FreeBSD Foundation.
 				choices={imageChoices}
 				placeholder="Choose a Downloaded Image"
 				search="Search downloads…"
-				empty="No usable images. Download one in Utilities › Downloader first."
+				empty="No usable images. Download one in Tools › Downloader first."
 				icon="icon-[lucide--disc-3]"
 				disabled={saving}
 				invalid={Boolean(problem('image'))}

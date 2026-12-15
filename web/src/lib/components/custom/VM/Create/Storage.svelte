@@ -4,17 +4,18 @@
 	import { Label } from '$lib/components/ui/label/index.js';
 	import * as RadioGroup from '$lib/components/ui/radio-group/index.js';
 	import { ScrollArea } from '$lib/components/ui/scroll-area/index.js';
-	import { type UTypeGroupedDownload } from '$lib/types/utilities/downloader';
+	import { type Download } from '$lib/types/utilities/downloader';
 	import { generateComboboxOptions } from '$lib/utils/input';
 	import {
 		formatBytesBinary,
 		normalizeSizeInputExact,
 		parseSizeInputToBytes
 	} from '$lib/utils/bytes';
+	import { getInstallMedia } from '$lib/utils/utilities/downloader';
 	import { watch } from 'runed';
 
 	interface Props {
-		downloads: UTypeGroupedDownload[];
+		downloads: Download[];
 		pools: string[];
 		type: string;
 		pool: string;
@@ -50,32 +51,15 @@
 		}
 	}
 
-	let isos = $derived.by(() => {
-		const options: { label: string; value: string }[] = [];
-
-		if (cloudInit.enabled) {
-			for (const download of downloads) {
-				if (download.uType === 'cloud-init') {
-					options.push({ label: download.label.replace('@@@', ' → '), value: download.uuid });
-				}
-			}
-		} else {
-			for (const download of downloads) {
-				if (
-					download.uType === 'cloud-init' ||
-					(download.uType === 'uncategorized' &&
-						(download.label.endsWith('.iso') ||
-							download.label.endsWith('.img') ||
-							download.label.endsWith('.raw')))
-				) {
-					options.push({ label: download.label.replace('@@@', ' → '), value: download.uuid });
-				}
-			}
-		}
-
-		options.push({ label: 'None', value: 'none' });
-		return options;
-	});
+	let isos = $derived([
+		...getInstallMedia(downloads, cloudInit.enabled).map((media) => ({
+			label: media.name === media.file ? media.name : `${media.name} → ${media.file}`,
+			value: media.value,
+			disabled: Boolean(media.blocked),
+			description: media.blocked || undefined
+		})),
+		{ label: 'None', value: 'none' }
+	]);
 	// @wc-ignore
 	const emulationOptions = [
 		{ label: 'VirtIO', value: 'virtio-blk' },

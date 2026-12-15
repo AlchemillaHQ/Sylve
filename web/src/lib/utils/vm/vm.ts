@@ -2,7 +2,8 @@ import type { CreateData, VM, VMLifecycleAction, VMLifecycleBadgeStyle } from '$
 import type { APIResponse } from '$lib/types/common';
 import { toast } from 'svelte-sonner';
 import { isValidIPv4, isValidIPv6, isValidVMName } from '../string';
-import type { UTypeGroupedDownload } from '$lib/types/utilities/downloader';
+import type { Download } from '$lib/types/utilities/downloader';
+import { getInstallMedia } from '$lib/utils/utilities/downloader';
 import { type ClusterNode } from '$lib/types/cluster/cluster';
 import { kvStorage } from '$lib/types/db';
 import { removeCache } from '$lib/utils/http';
@@ -25,7 +26,7 @@ export function handleCSMWrapCPUError(response: Pick<APIResponse, 'message' | 'e
 
 export function isValidCreateData(
 	modal: CreateData,
-	utypeDownloads: UTypeGroupedDownload[],
+	downloads: Download[],
 	maxVCPUs: number
 ): boolean {
 	const toastConfig: Record<string, unknown> = {
@@ -72,6 +73,17 @@ export function isValidCreateData(
 
 	if (modal.storage.iso === '') {
 		toast.error(`Select 'none' if you don't want an installation media`, toastConfig);
+		return false;
+	}
+
+	if (
+		!modal.advanced.cloudInit.enabled &&
+		modal.storage.iso.toLowerCase() !== 'none' &&
+		!getInstallMedia(downloads, false).some(
+			(media) => media.value === modal.storage.iso && !media.blocked
+		)
+	) {
+		toast.error('Selected installation media cannot be used without Cloud-Init', toastConfig);
 		return false;
 	}
 
@@ -158,7 +170,7 @@ export function isValidCreateData(
 			return false;
 		}
 
-		const initImage = utypeDownloads.find(
+		const initImage = downloads.find(
 			(download) => download.uType === 'cloud-init' && download.uuid === modal.storage.iso
 		);
 		if (!initImage) {

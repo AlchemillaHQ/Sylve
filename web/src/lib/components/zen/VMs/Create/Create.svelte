@@ -16,7 +16,7 @@ under sponsorship from the FreeBSD Foundation.
 	import { getPCIDevices, getPPTDevices } from '$lib/api/system/pci';
 	import { getBasicSettings } from '$lib/api/system/settings';
 	import { getTemplates } from '$lib/api/utilities/cloud-init';
-	import { getDownloadsByUTypeResult } from '$lib/api/utilities/downloader';
+	import { getDownloadsResult } from '$lib/api/utilities/downloader';
 	import { createVM } from '$lib/api/vm/vm';
 	import { getPoolsResult } from '$lib/api/zfs/pool';
 	import CPUSelector from '$lib/components/custom/VM/Extra/CPUSelector.svelte';
@@ -34,7 +34,7 @@ under sponsorship from the FreeBSD Foundation.
 	import type { NetworkObject } from '$lib/types/network/object';
 	import { isSwitchList, type SwitchList } from '$lib/types/network/switch';
 	import type { CloudInitTemplate } from '$lib/types/utilities/cloud-init';
-	import type { UTypeGroupedDownload } from '$lib/types/utilities/downloader';
+	import type { Download } from '$lib/types/utilities/downloader';
 	import type { VM } from '$lib/types/vm/vm';
 	import { formatBytesBinary } from '$lib/utils/bytes';
 	import { asResult, isAPIResponse, isRequestCancellation } from '$lib/utils/http';
@@ -89,7 +89,7 @@ under sponsorship from the FreeBSD Foundation.
 	let info = $state.raw<BasicInfo | null>(null);
 	let poolNames = $state.raw<string[]>([]);
 	let poolFree = $state.raw(new Map<string, number>());
-	let downloads = $state.raw<UTypeGroupedDownload[]>([]);
+	let downloads = $state.raw<Download[]>([]);
 	let switches = $state.raw<SwitchList | null>(null);
 	let objects = $state.raw<NetworkObject[]>([]);
 	let passable = $state.raw<PassablePCIDevice[]>([]);
@@ -137,7 +137,7 @@ under sponsorship from the FreeBSD Foundation.
 			await Promise.all([
 				asResult(getBasicInfoResult({ hostname: host, signal })),
 				asResult(getBasicSettings(host)),
-				asResult(getDownloadsByUTypeResult({ hostname: host, signal })),
+				asResult(getDownloadsResult({ hostname: host, signal })),
 				asResult(getSwitches(host, signal)),
 				hostDetail(host, () => asResult(getNetworkObjects(host)), []),
 				hostDetail(host, () => asResult(getPoolsResult(false, { hostname: host, signal })), []),

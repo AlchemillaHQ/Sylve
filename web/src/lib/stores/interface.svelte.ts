@@ -97,6 +97,7 @@ export const zenRoutes = [
 	'/[node]/system/updates/history',
 	'/[node]/system/tunables',
 	'/[node]/system/device-passthrough',
+	'/[node]/utilities/downloader',
 	'/[node]/vm/[rid]',
 	'/[node]/vm/[rid]/summary',
 	'/[node]/vm/[rid]/console',
