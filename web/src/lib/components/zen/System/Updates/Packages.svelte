@@ -10,85 +10,59 @@ under sponsorship from the FreeBSD Foundation.
 
 <script lang="ts">
 	import { page as route } from '$app/state';
-	import { storage } from '$lib';
-	import { getHostUpdateJob, getHostUpdates, startHostUpdate } from '$lib/api/system/updates';
 	import * as Breadcrumb from '$lib/components/ui/breadcrumb/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
-	import * as Tooltip from '$lib/components/ui/tooltip/index.js';
 	import Panel from '$lib/components/zen/Dashboard/Panel.svelte';
+	import PanelButton from '$lib/components/zen/Dashboard/PanelButton.svelte';
 	import DataTable from '$lib/components/zen/DataTable/DataTable.svelte';
 	import type { DataTableFeatures } from '$lib/components/zen/DataTable/features';
 	import MenuAction from '$lib/components/zen/Storage/Disks/MenuAction.svelte';
-	import { isSuperuser } from '$lib/stores/permissions.svelte';
 	import { packageKindLabel, type JailPackage } from '$lib/types/jail/packages';
 	import {
 		hostUpdateReason,
 		type HostUpdateAction,
-		type HostUpdateJob,
-		type HostUpdateRequest,
-		type HostUpdates
+		type HostUpdateRequest
 	} from '$lib/types/system/updates';
-	import { isAPIResponse, isRequestCancellation } from '$lib/utils/http';
 	import { createColumnHelper, renderSnippet, type Row } from '@tanstack/svelte-table';
 	import type { RowSelectionState } from '@tanstack/table-core';
-	import { useInterval, watch } from 'runed';
-	import { onDestroy, untrack } from 'svelte';
-	import { toast } from 'svelte-sonner';
+	import { untrack } from 'svelte';
+	import { useUpdatesData } from './data.svelte';
 	import Details from './Details.svelte';
 	import Operation from './Operation.svelte';
 	import Schedule from './Schedule.svelte';
-	import {
-		ago,
-		availableOf,
-		isRunning,
-		isSystem,
-		jobTitle,
-		phaseLabel,
-		reasonOf,
-		recallUpdates,
-		rememberUpdates,
-		scheduleText,
-		selectBlock,
-		SUPERUSER_ONLY
-	} from './updates';
+	import Status from './Status.svelte';
+	import { ago, availableOf, isSystem, scheduleText, selectBlock, SUPERUSER_ONLY } from './updates';
 
 	type Filter = 'all' | 'vulnerable' | 'updates';
 	type Line = { text: string; alert?: boolean };
 
 	let { hostname }: { hostname: string } = $props();
 
-	const host = untrack(() => hostname);
-	const lifetime = new AbortController();
-
-	let view = $state.raw<HostUpdates | null>(recallUpdates(host));
-	let polled = $state.raw<HostUpdateJob | null>(null);
-	let loadError = $state('');
-	let loading = $state(false);
-	let starting = $state(false);
 	let filter = $state<Filter>('all');
 	let selection = $state<RowSelectionState>({});
-	let task = $state(0);
 	let details = $state.raw<JailPackage | null>(null);
 	let scheduling = $state(false);
-	let generation = 0;
 
-	let canChange = $derived(isSuperuser());
-	let active = $derived(
-		view?.activeJob ? (polled?.id === view.activeJob.id ? polled : view.activeJob) : null
+	const { data, first } = useUpdatesData(
+		untrack(() => hostname),
+		() => scheduling || Boolean(details)
 	);
-	let block = $derived(
-		!view
-			? loadError || 'Loading…'
-			: loadError
-				? loadError
-				: starting || view.activeJob
-					? 'Wait for the current update job to finish'
-					: !view.ready
+	void first.then(() => {
+		if (!data.task && data.view && route.url.searchParams.get('dialog') === 'monitoring') {
+			scheduling = true;
+		}
+	});
+
+	let view = $derived(data.view);
+	let changeBlock = $derived(
+		!data.canChange
+			? SUPERUSER_ONLY
+			: data.block ||
+					(view && !view.ready
 						? hostUpdateReason(view.reason || 'package_database_unavailable')
-						: ''
+						: '')
 	);
-	let changeBlock = $derived(canChange ? block : SUPERUSER_ONLY);
 	let packages = $derived(view?.packages ?? []);
 	let vulnerable = $derived(packages.filter((pkg) => pkg.advisories.length > 0));
 	let updates = $derived(packages.filter((pkg) => availableOf(pkg, view)));
@@ -102,7 +76,7 @@ under sponsorship from the FreeBSD Foundation.
 			.map(([name]) => name)
 			.filter((name) => packages.some((pkg) => pkg.name === name && !selectBlock(pkg)))
 	);
-	let stale = $derived(Boolean(view?.auditStale || loadError));
+	let stale = $derived(Boolean(view?.auditStale || data.loadError));
 	let blocked = $derived.by(() => {
 		if (!view?.updatesChecked || !view.availableBlocked) return '';
 		const affected = view.availableBlocked.split(':').slice(1).join(':').trim();
@@ -163,97 +137,9 @@ under sponsorship from the FreeBSD Foundation.
 		return { text: view.lastAttemptAt ? `${next} · Last ${ago(view.lastAttemptAt)}` : next };
 	});
 
-	async function load(): Promise<HostUpdates | null> {
-		const mine = ++generation;
-		loading = true;
-		try {
-			const result = await getHostUpdates({ hostname: host, signal: lifetime.signal });
-			if (lifetime.signal.aborted || mine !== generation) return null;
-			if (isAPIResponse(result)) {
-				loadError = reasonOf(result.message, 'The update status isn’t available.');
-				return null;
-			}
-			view = result;
-			polled = null;
-			loadError = '';
-			rememberUpdates(host, result);
-			return result;
-		} catch (error) {
-			if (!lifetime.signal.aborted && !isRequestCancellation(error) && mine === generation) {
-				loadError = 'The update status isn’t available.';
-			}
-			return null;
-		} finally {
-			if (!lifetime.signal.aborted && mine === generation) loading = false;
-		}
-	}
-
-	void load().then((result) => {
-		const params = route.url.searchParams;
-		const job = params.get('job');
-		const id = job === 'active' ? ((result ?? view)?.activeJob?.id ?? 0) : Number(job);
-		if (Number.isSafeInteger(id) && id > 0) task = id;
-		else if (params.get('dialog') === 'monitoring' && view) scheduling = true;
-	});
-
-	onDestroy(() => lifetime.abort());
-
-	function quiet() {
-		if (storage.visible && !task && !scheduling && !details && !starting && !loading) void load();
-	}
-
-	useInterval(60_000, { callback: quiet });
-	watch(
-		() => storage.visible,
-		(visible) => {
-			if (visible) quiet();
-		},
-		{ lazy: true }
-	);
-	useInterval(3000, {
-		callback: async () => {
-			const current = view?.activeJob;
-			if (!current || task || loading || !storage.visible) return;
-			const result = await getHostUpdateJob(current.id, {
-				hostname: host,
-				signal: lifetime.signal
-			}).catch(() => null);
-			if (lifetime.signal.aborted || !result || isAPIResponse(result)) return;
-			if (view?.activeJob?.id !== current.id) return;
-			polled = result;
-			if (!isRunning(result)) void load();
-		}
-	});
-
 	async function run(action: HostUpdateAction, request: HostUpdateRequest = {}) {
-		if (changeBlock || starting) return;
-		starting = true;
-		try {
-			const result = await startHostUpdate(action, request, {
-				hostname: host,
-				signal: lifetime.signal
-			});
-			if (lifetime.signal.aborted) return;
-			if (isAPIResponse(result)) {
-				toast.error(reasonOf(result.message, 'The update job couldn’t be started.'), {
-					position: 'bottom-center'
-				});
-				if (result.message === 'host_update_in_progress') {
-					const fresh = await load();
-					if (fresh?.activeJob) task = fresh.activeJob.id;
-				}
-				return;
-			}
-			task = result.id;
-			if (action === 'packages-preview') selection = {};
-			void load();
-		} catch (error) {
-			if (!lifetime.signal.aborted && !isRequestCancellation(error)) {
-				toast.error('The update job couldn’t be started.', { position: 'bottom-center' });
-			}
-		} finally {
-			if (!lifetime.signal.aborted) starting = false;
-		}
+		if (changeBlock) return;
+		if ((await data.run(action, request)) && action === 'packages-preview') selection = {};
 	}
 
 	function count(value: number, one: string, many: string): string {
@@ -287,39 +173,6 @@ under sponsorship from the FreeBSD Foundation.
 		})
 	]);
 </script>
-
-{#snippet toolButton(label: string, icon: string, reason: string, onclick: () => void)}
-	{#if reason}
-		<Tooltip.Root delayDuration={300}>
-			<Tooltip.Trigger>
-				{#snippet child({ props })}
-					<Button
-						{...props}
-						variant="outline"
-						size="sm"
-						class="text-foreground h-7 cursor-help gap-1.5 px-2 opacity-50 @[17rem]:px-3"
-						aria-disabled="true"
-					>
-						<span class="{icon} size-3.5" aria-hidden="true"></span>
-						<span class="sr-only @[17rem]:not-sr-only">{label}</span>
-						<span class="sr-only">: {reason}</span>
-					</Button>
-				{/snippet}
-			</Tooltip.Trigger>
-			<Tooltip.Content side="top" class="max-w-64 text-left text-pretty">{reason}</Tooltip.Content>
-		</Tooltip.Root>
-	{:else}
-		<Button
-			variant="outline"
-			size="sm"
-			class="text-foreground h-7 gap-1.5 px-2 @[17rem]:px-3"
-			{onclick}
-		>
-			<span class="{icon} size-3.5" aria-hidden="true"></span>
-			<span class="sr-only @[17rem]:not-sr-only">{label}</span>
-		</Button>
-	{/if}
-{/snippet}
 
 {#snippet line(value: Line)}
 	<p
@@ -523,13 +376,13 @@ under sponsorship from the FreeBSD Foundation.
 				variant="outline"
 				size="icon"
 				class="size-9"
-				disabled={loading}
-				onclick={() => void load()}
+				disabled={data.loading}
+				onclick={() => void data.load()}
 				aria-label="Refresh packages"
 			>
 				<span
 					class="icon-[lucide--refresh-cw] size-4"
-					class:animate-spin={loading}
+					class:animate-spin={data.loading}
 					aria-hidden="true"
 				></span>
 			</Button>
@@ -537,40 +390,7 @@ under sponsorship from the FreeBSD Foundation.
 	</header>
 
 	<div class="grid gap-4">
-		{#if loadError}
-			<div
-				class="bg-card flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3 text-sm"
-				role="alert"
-			>
-				<span
-					class="icon-[lucide--triangle-alert] size-4 shrink-0 text-amber-600 dark:text-amber-400"
-					aria-hidden="true"
-				></span>
-				<p class="min-w-0 flex-1">
-					{view ? 'The update status couldn’t be refreshed.' : loadError}
-				</p>
-				<Button variant="outline" size="sm" disabled={loading} onclick={() => void load()}>
-					Try Again
-				</Button>
-			</div>
-		{/if}
-
-		{#if active}
-			<button
-				type="button"
-				class="bg-card hover:bg-muted/40 flex w-full items-center gap-3 rounded-lg border px-4 py-3 text-left text-sm transition-colors"
-				onclick={() => active && (task = active.id)}
-			>
-				<span class="icon-[lucide--loader-circle] size-4 shrink-0 animate-spin" aria-hidden="true"
-				></span>
-				<span class="min-w-0 flex-1 truncate">
-					<span class="font-medium">{jobTitle(active.action)}</span>
-					<span class="text-muted-foreground"> · {phaseLabel(active)}…</span>
-				</span>
-				<span class="text-zen-highlight-foreground shrink-0 text-xs font-medium">View Progress</span
-				>
-			</button>
-		{/if}
+		<Status {data} />
 
 		{#if view?.rebootRequired}
 			{@render notice(
@@ -604,12 +424,12 @@ under sponsorship from the FreeBSD Foundation.
 		<div class="grid gap-4 @3xl:grid-cols-3">
 			<Panel title="Updates" icon="icon-[lucide--refresh-cw]" class="@container">
 				{#snippet aside()}
-					{@render toolButton(
-						'Check Now',
-						'icon-[lucide--refresh-cw]',
-						changeBlock,
-						() => void run('check')
-					)}
+					<PanelButton
+						label="Check Now"
+						icon="icon-[lucide--refresh-cw]"
+						blocked={changeBlock}
+						onclick={() => void run('check')}
+					/>
 				{/snippet}
 				{#if !view}
 					<span class="bg-muted block h-8 w-24 animate-pulse rounded-md" aria-hidden="true"></span>
@@ -627,12 +447,12 @@ under sponsorship from the FreeBSD Foundation.
 
 			<Panel title="Vulnerabilities" icon="icon-[lucide--shield-alert]" class="@container">
 				{#snippet aside()}
-					{@render toolButton(
-						'Audit Now',
-						'icon-[lucide--scan-search]',
-						changeBlock,
-						() => void run('audit')
-					)}
+					<PanelButton
+						label="Audit Now"
+						icon="icon-[lucide--scan-search]"
+						blocked={changeBlock}
+						onclick={() => void run('audit')}
+					/>
 				{/snippet}
 				{#if !view}
 					<span class="bg-muted block h-8 w-24 animate-pulse rounded-md" aria-hidden="true"></span>
@@ -654,12 +474,12 @@ under sponsorship from the FreeBSD Foundation.
 
 			<Panel title="Scheduled Checks" icon="icon-[lucide--calendar-clock]" class="@container">
 				{#snippet aside()}
-					{@render toolButton(
-						'Edit',
-						'icon-[lucide--pencil]',
-						!view ? 'Loading…' : canChange ? '' : SUPERUSER_ONLY,
-						() => (scheduling = true)
-					)}
+					<PanelButton
+						label="Edit"
+						icon="icon-[lucide--pencil]"
+						blocked={!view ? 'Loading…' : data.canChange ? '' : SUPERUSER_ONLY}
+						onclick={() => (scheduling = true)}
+					/>
 				{/snippet}
 				{#if !view}
 					<span class="bg-muted block h-8 w-24 animate-pulse rounded-md" aria-hidden="true"></span>
@@ -684,7 +504,7 @@ under sponsorship from the FreeBSD Foundation.
 			initialSorting={[{ id: 'name', desc: false }]}
 			initialPageSize={50}
 			pageSizeOptions={[25, 50, 100]}
-			loading={!view && !loadError}
+			loading={!view && !data.loadError}
 			selectable
 			bind:selection
 			selectionBlock={selectBlock}
@@ -722,24 +542,24 @@ under sponsorship from the FreeBSD Foundation.
 
 {#if scheduling && view}
 	<Schedule
-		hostname={host}
+		hostname={data.hostname}
 		{view}
 		onClose={() => (scheduling = false)}
-		onSaved={() => void load()}
+		onSaved={() => void data.load()}
 	/>
 {/if}
 
-{#key task}
-	{#if task > 0}
+{#key data.task}
+	{#if data.task > 0}
 		<Operation
-			hostname={host}
-			jobId={task}
-			{canChange}
+			hostname={data.hostname}
+			jobId={data.task}
+			canChange={data.canChange}
 			bootEnvironmentSupported={view?.bootEnvironmentSupported ?? false}
-			onChanged={load}
+			onChanged={data.load}
 			onClose={() => {
-				task = 0;
-				void load();
+				data.task = 0;
+				void data.load();
 			}}
 		/>
 	{/if}

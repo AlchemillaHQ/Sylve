@@ -58,6 +58,7 @@ under sponsorship from the FreeBSD Foundation.
 		jobId,
 		canChange,
 		bootEnvironmentSupported,
+		executable = '',
 		onChanged,
 		onClose
 	}: {
@@ -65,6 +66,7 @@ under sponsorship from the FreeBSD Foundation.
 		jobId: number;
 		canChange: boolean;
 		bootEnvironmentSupported: boolean;
+		executable?: string;
 		onChanged: () => Promise<HostUpdates | null>;
 		onClose: () => void;
 	} = $props();
@@ -144,7 +146,7 @@ under sponsorship from the FreeBSD Foundation.
 	);
 	let expired = $derived(!plan || deadline <= now);
 	let minutesLeft = $derived(Math.max(1, Math.ceil((deadline - now) / 60_000)));
-	let impact = $derived(impactOf(plan));
+	let impact = $derived(impactOf(plan, executable));
 	let needsAck = $derived(impact.length > 0);
 	let again = $derived(
 		!running &&
