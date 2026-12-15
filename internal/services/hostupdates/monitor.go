@@ -10,13 +10,13 @@ package hostupdates
 
 import (
 	"context"
-	"crypto/sha256"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/alchemillahq/sylve/internal/db/models"
@@ -107,21 +107,63 @@ func (s *Service) storeAudit(inventory []pkgmanager.Package, report pkgmanager.A
 	})
 }
 
-func (s *Service) storeAvailable(inventory []pkgmanager.Package, plan pkgmanager.Plan, operationID uint) error {
+const reminderInterval = 7 * 24 * time.Hour
+
+func remind(notified *time.Time, now time.Time) bool {
+	return notified == nil || now.Sub(*notified) >= reminderInterval
+}
+
+func changes(count int) string {
+	if count == 1 {
+		return "1 package change is"
+	}
+	return fmt.Sprintf("%d package changes are", count)
+}
+
+func blockedSummary(reason string) string {
+	value, detail, _ := strings.Cut(reason, ":")
+	text := map[string]string{
+		"host_base_transaction_unsupported":        "they remove or downgrade a base package",
+		"host_base_branch_changed":                 "they move base to another release branch",
+		"host_protected_package_change":            "they remove or downgrade pkg, Sylve or a base package",
+		"host_base_package_locked":                 "a base package is locked",
+		"protected_or_locked_package_change":       "they change a locked package",
+		"host_package_manager_upgrade_unsupported": "they install a pkg version this Sylve doesn't support",
+	}[value]
+	if text == "" {
+		return reason
+	}
+	if detail = strings.TrimSpace(detail); detail != "" {
+		text += " (" + detail + ")"
+	}
+	return text
+}
+
+func (s *Service) storeAvailable(inventory []pkgmanager.Package, plan pkgmanager.Plan, blocked string, operationID uint) error {
 	now := time.Now().UTC()
 	return s.DB.Transaction(func(tx *gorm.DB) error {
 		var state models.HostUpdateState
 		if err := tx.First(&state, 1).Error; err != nil {
 			return err
 		}
-		oldDigest := state.Available.Digest
-		if err := tx.Model(&state).Select("Inventory", "InventoryAt", "Available", "CheckedAt", "CheckInventoryHash", "CheckError").Updates(&models.HostUpdateState{Inventory: inventory, InventoryAt: &now, Available: plan, CheckedAt: &now, CheckInventoryHash: pkgmanager.InventoryDigest(inventory)}).Error; err != nil {
+		notified := state.AvailableNotifiedAt
+		notify := len(plan.Changes) > 0 && remind(notified, now)
+		if len(plan.Changes) == 0 {
+			notified = nil
+		} else if notify {
+			notified = &now
+		}
+		if err := tx.Model(&state).Select("Inventory", "InventoryAt", "Available", "AvailableBlocked", "AvailableNotifiedAt", "CheckedAt", "CheckInventoryHash", "CheckError").Updates(&models.HostUpdateState{Inventory: inventory, InventoryAt: &now, Available: plan, AvailableBlocked: blocked, AvailableNotifiedAt: notified, CheckedAt: &now, CheckInventoryHash: pkgmanager.InventoryDigest(inventory)}).Error; err != nil {
 			return err
 		}
-		if len(plan.Changes) > 0 && oldDigest != plan.Digest {
-			return s.event(tx, "available", "Host package updates available", fmt.Sprintf("%d package actions are available. Review the complete transaction before installation; base/kernel updates can require a reboot.", len(plan.Changes)), "info", operationID, "packages")
+		if !notify {
+			return nil
 		}
-		return nil
+		body := changes(len(plan.Changes)) + " available. Review them before installing; base and kernel updates can need a reboot."
+		if blocked != "" {
+			body = changes(len(plan.Changes)) + " available, but Sylve can't install them because " + blockedSummary(blocked) + ". Upgrade them with pkg on the command line."
+		}
+		return s.event(tx, "available", "Host package updates available", body, "info", operationID, "packages")
 	})
 }
 
@@ -135,33 +177,65 @@ func (s *Service) storeError(column string, err error) {
 	}
 }
 
-// recordHealth counts consecutive failed checks and audits, and raises one event
-// when monitoring becomes unavailable and one when a check succeeds again.
-func (s *Service) recordHealth(action string, failure error) error {
-	if cancelled(failure) || (failure == nil && action != "check") {
+type healthPart struct {
+	count, failed          string
+	down, up               string
+	downBody, upBody, page string
+}
+
+var healthParts = map[string]healthPart{
+	"check": {
+		count: "failure_count", failed: "health_failed",
+		down: "Host update monitoring unavailable", up: "Host update monitoring recovered",
+		downBody: "Three or more update checks in a row failed. The last successful results are kept, but they may be out of date. ",
+		upBody:   "Update checks are working again. Review the latest results.",
+		page:     "history",
+	},
+	"audit": {
+		count: "audit_failure_count", failed: "audit_health_failed",
+		down: "Vulnerability audit unavailable", up: "Vulnerability audit recovered",
+		downBody: "Three or more vulnerability audits in a row failed. The last successful findings are kept, but they may be out of date. ",
+		upBody:   "Vulnerability audits are working again. Review the latest findings.",
+		page:     "audit",
+	},
+}
+
+func (s *Service) recordHealth(part string, failure error) error {
+	if cancelled(failure) {
 		return nil
+	}
+	health, ok := healthParts[part]
+	if !ok {
+		return fmt.Errorf("invalid_host_update_request")
 	}
 	return s.DB.Transaction(func(tx *gorm.DB) error {
 		var state models.HostUpdateState
 		if err := tx.First(&state, 1).Error; err != nil {
 			return err
 		}
+		count, failed := state.FailureCount, state.HealthFailed
+		if part == "audit" {
+			count, failed = state.AuditFailureCount, state.AuditHealthFailed
+		}
 		if failure == nil {
-			if state.HealthFailed {
-				if err := s.event(tx, "health", "Host update monitoring recovered", "Scheduled checks are available again. Review the latest findings and available updates.", "info", 0, "history"); err != nil {
+			if failed {
+				if err := s.event(tx, "health", health.up, health.upBody, "info", 0, health.page); err != nil {
 					return err
 				}
 			}
-			return tx.Model(&state).Updates(map[string]any{"failure_count": 0, "health_failed": false}).Error
+			if count == 0 && !failed {
+				return nil
+			}
+			return tx.Model(&state).Updates(map[string]any{health.count: 0, health.failed: false}).Error
 		}
-		state.FailureCount++
-		if state.FailureCount >= 3 && !state.HealthFailed {
-			if err := s.event(tx, "health", "Host update monitoring unavailable", "Three or more consecutive checks failed. Last-successful findings are retained, not a clean result. "+pkgmanager.Redact(failure.Error()), "warning", 0, "history"); err != nil {
+		count++
+		if count >= 3 && !failed {
+			if err := s.event(tx, "health", health.down, health.downBody+errorText(failure), "warning", 0, health.page); err != nil {
 				return err
 			}
-			state.HealthFailed = true
+			failed = true
 		}
-		return tx.Model(&state).Updates(map[string]any{"failure_count": state.FailureCount, "health_failed": state.HealthFailed}).Error
+		return tx.Model(&state).Updates(map[string]any{health.count: count, health.failed: failed}).Error
 	})
 }
 
@@ -187,6 +261,13 @@ func (s *Service) StartMonitor() {
 	}
 }
 
+func nextIntervalRun(anchor time.Time, interval time.Duration, now time.Time) time.Time {
+	if anchor.After(now) {
+		return anchor
+	}
+	return anchor.Add((now.Sub(anchor)/interval + 1) * interval)
+}
+
 func (s *Service) schedule() error {
 	state, err := s.state()
 	if err != nil {
@@ -196,18 +277,33 @@ func (s *Service) schedule() error {
 	if !state.Monitoring || (state.NextCheckAt != nil && state.NextCheckAt.After(now)) {
 		return nil
 	}
-	hostname, _ := os.Hostname()
-	next, err := nextMonitoringRun(state, now)
-	if err != nil {
+	due := s.DB.Model(&state).Where("monitoring = ? AND (next_check_at IS NULL OR next_check_at <= ?)", true, now)
+	var open models.HostUpdatePlan
+	if err = s.DB.Where("kind = ? AND applied_operation_id IS NULL AND expires_at > ?", "packages", now).Order("expires_at DESC").Limit(1).Find(&open).Error; err != nil {
 		return err
 	}
-	if state.CronExpr == "" {
-		sum := sha256.Sum256([]byte(hostname))
-		next = next.Add(time.Duration(sum[0]) * time.Second)
+	if open.ID != "" {
+		return due.Update("next_check_at", open.ExpiresAt.UTC().Add(time.Minute)).Error
 	}
-	claim := s.DB.Model(&state).Where("monitoring = ? AND (next_check_at IS NULL OR next_check_at <= ?)", true, now).
-		Where("interval_hours = ? AND COALESCE(cron_expr, '') = ?", state.IntervalHours, state.CronExpr).
-		Updates(map[string]any{"next_check_at": next, "last_attempt_at": now})
+	updates := map[string]any{"last_attempt_at": now}
+	var next time.Time
+	if state.CronExpr == "" {
+		if !slices.Contains([]int{6, 12, 24}, state.IntervalHours) {
+			return fmt.Errorf("invalid_update_interval")
+		}
+		anchor := now
+		if state.ScheduleAnchor != nil {
+			anchor = state.ScheduleAnchor.UTC()
+		} else if state.NextCheckAt != nil {
+			anchor = state.NextCheckAt.UTC()
+		}
+		next = nextIntervalRun(anchor, time.Duration(state.IntervalHours)*time.Hour, now)
+		updates["schedule_anchor"] = anchor
+	} else if next, err = utils.NextCronTime(state.CronExpr, now); err != nil {
+		return fmt.Errorf("invalid_update_cron")
+	}
+	updates["next_check_at"] = next
+	claim := due.Where("interval_hours = ? AND COALESCE(cron_expr, '') = ?", state.IntervalHours, state.CronExpr).Updates(updates)
 	if claim.Error != nil {
 		return claim.Error
 	}
@@ -216,11 +312,8 @@ func (s *Service) schedule() error {
 	}
 	_, err = s.Start(s.context, "check", Request{}, "host-update-monitor")
 	if err != nil && code(err) == "host_update_in_progress" {
-		if state.CronExpr == "" {
-			return s.DB.Model(&state).
-				Where("monitoring = ? AND next_check_at = ?", true, next).
-				Where("interval_hours = ? AND COALESCE(cron_expr, '') = ?", state.IntervalHours, state.CronExpr).
-				Update("next_check_at", now.Add(15*time.Minute)).Error
+		if retry := now.Add(15 * time.Minute); retry.Before(next) {
+			return s.DB.Model(&state).Where("monitoring = ? AND next_check_at = ?", true, next).Update("next_check_at", retry).Error
 		}
 		return nil
 	}

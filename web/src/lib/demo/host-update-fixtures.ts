@@ -48,6 +48,8 @@ function initial(node: string): DemoState {
 		inventoryAt: now(),
 		checkedAt: null,
 		available: emptyPlan(),
+		availableBlocked: '',
+		managerPending: false,
 		checkError: '',
 		audit: { packages: [], databaseAt: null },
 		auditAt: null,
@@ -58,6 +60,11 @@ function initial(node: string): DemoState {
 		nextCheckAt: new Date(Date.now() + 86400000).toISOString(),
 		lastAttemptAt: null,
 		failureCount: 0,
+		auditFailureCount: 0,
+		rebootRequired: false,
+		rebootRequiredAt: null,
+		baseRepository: supported ? 'FreeBSD-base' : '',
+		baseRepositoryFrom: '',
 		releaseChannel: 'rolling',
 		release: null,
 		releaseCheckedAt: null,
@@ -235,13 +242,13 @@ export function demoHostUpdates(
 			data: view.history.slice((page - 1) * size, page * size)
 		});
 	}
-	if (path === 'sylve/release' && method === 'GET') {
+	if (path === 'sylve/release' && method === 'GET') return success(SylveReleaseSchema.parse(view));
+	if (path === 'sylve/release/check' && method === 'POST') {
 		if (view.sylve.mode !== 'standalone') return failure(view.sylve.reason);
 		checkRelease(view);
 		return success(SylveReleaseSchema.parse(view));
 	}
 	if (path === 'monitoring' && method === 'PUT') {
-		if (view.activeJob) return failure('host_update_in_progress');
 		view.monitoring = body.enabled === true;
 		view.cronExpr = typeof body.cronExpr === 'string' ? body.cronExpr.trim() : '';
 		if (!view.cronExpr) view.intervalHours = Number(body.intervalHours);
@@ -349,6 +356,7 @@ export function demoHostUpdates(
 		plan,
 		actor: 'demo-admin',
 		error: '',
+		warnings: [],
 		result: '',
 		createdAt: now(),
 		finishedAt: null

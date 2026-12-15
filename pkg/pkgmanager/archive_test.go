@@ -244,6 +244,8 @@ func TestCandidateDownloadsAreBatchedAndStillInspected(t *testing.T) {
 					return Result{}, nil
 				}
 			}}
+			var phases []string
+			client.Progress = func(phase string) { phases = append(phases, phase) }
 			err := client.VerifyCandidates(t.Context(), plan, repos)
 			if (err != nil) != (failure != "") {
 				t.Fatalf("unexpected verification result: %v", err)
@@ -251,6 +253,9 @@ func TestCandidateDownloadsAreBatchedAndStillInspected(t *testing.T) {
 			if failure == "" {
 				if len(queried) != 3 || len(batches) != 2 || !slices.Equal(batches[0][5:], []string{"app-a-2", "app-b-2"}) || !slices.Equal(batches[1][5:], []string{"app-c-2"}) || batches[0][4] != "ports" || batches[1][4] != "other" {
 					t.Fatalf("unscoped fetch or incomplete inspection: %v %v", batches, queried)
+				}
+				if !slices.Equal(phases, []string{"downloading", "verifying"}) {
+					t.Fatalf("download phases: %v", phases)
 				}
 			} else if failure == "duplicate path" && len(batches) != 0 {
 				t.Fatal("downloaded before validating all archive paths")

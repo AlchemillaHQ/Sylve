@@ -3,6 +3,7 @@
 	import { getHostUpdateJob, getHostUpdates, startHostUpdate } from '$lib/api/system/updates';
 	import Monitoring from '$lib/components/custom/System/Updates/Monitoring.svelte';
 	import Operation from '$lib/components/custom/System/Updates/Operation.svelte';
+	import { isSuperuser } from '$lib/stores/permissions.svelte';
 	import {
 		hostUpdateReason,
 		type HostUpdateAction,
@@ -11,8 +12,9 @@
 		type HostUpdates
 	} from '$lib/types/system/updates';
 	import { isAPIResponse } from '$lib/utils/http';
+	import { convertDbTime } from '$lib/utils/time';
 	import { resource, useInterval, watch } from 'runed';
-	import { setContext, untrack, type Snippet } from 'svelte';
+	import { onMount, setContext, untrack, type Snippet } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import type { LayoutData } from './$types';
 
@@ -46,7 +48,8 @@
 	let operationOpen = $state(false);
 	let monitoringOpen = $state(false);
 	let jobId = $state(0);
-	const enabled = $derived(!!view && !requestError && !submitting && !view.activeJob);
+	const canChange = $derived(isSuperuser());
+	const enabled = $derived(canChange && !!view && !requestError && !submitting && !view.activeJob);
 	const requestedId = $derived(
 		page.url.searchParams.get('job') === 'active'
 			? (view?.activeJob?.id ?? 0)
@@ -70,6 +73,11 @@
 			if (target !== node) return;
 			if (isAPIResponse(result)) {
 				toast.error(hostUpdateReason(result.message), { position: 'bottom-center' });
+				if (result.message === 'host_update_in_progress') {
+					await refresh();
+					const active = target === node ? view?.activeJob : null;
+					if (active) openOperation(active.id);
+				}
 				return;
 			}
 			openOperation(result.id);
@@ -94,6 +102,9 @@
 		},
 		get enabled() {
 			return enabled;
+		},
+		get canChange() {
+			return canChange;
 		},
 		refresh,
 		run,
@@ -133,11 +144,31 @@
 			if (!isAPIResponse(job) && !['queued', 'running'].includes(job.status)) void refresh();
 		}
 	});
+	function quietRefresh() {
+		if (
+			document.visibilityState === 'visible' &&
+			!operationOpen &&
+			!monitoringOpen &&
+			!submitting &&
+			!inventory.loading
+		)
+			void refresh();
+	}
+	useInterval(60_000, { callback: quietRefresh });
+	onMount(() => {
+		document.addEventListener('visibilitychange', quietRefresh);
+		return () => document.removeEventListener('visibilitychange', quietRefresh);
+	});
 </script>
 
 <div class="flex h-full w-full flex-col">
 	{#if requestError}<p class="text-destructive border-b px-3 py-2 text-xs" role="alert">
 			{requestError}
+		</p>{/if}
+	{#if view?.rebootRequired}<p class="border-b px-3 py-2 text-xs" role="status">
+			Reboot this host to finish the update installed {view.rebootRequiredAt
+				? convertDbTime(view.rebootRequiredAt)
+				: 'earlier'}. The running kernel and libraries are still the old ones.
 		</p>{/if}
 	{#if view?.reason && view.reason !== 'host_update_in_progress' && !page.url.pathname.endsWith('/system/updates/sylve')}<p
 			class="border-b px-3 py-2 text-xs"
@@ -153,13 +184,14 @@
 			bind:open={monitoringOpen}
 			{node}
 			{view}
-			{enabled}
+			enabled={canChange}
 			afterChange={refresh}
 		/>{/if}
 	{#key jobId}{#if operationOpen && jobId > 0}<Operation
 				bind:open={operationOpen}
 				{node}
 				{jobId}
+				{canChange}
 				bootEnvironmentSupported={view?.bootEnvironmentSupported ?? false}
 				afterChange={refresh}
 			/>{/if}{/key}

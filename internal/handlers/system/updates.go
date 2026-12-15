@@ -22,16 +22,16 @@ import (
 	"github.com/alchemillahq/sylve/pkg/pkgmanager"
 	"github.com/alchemillahq/sylve/pkg/utils"
 	"github.com/gin-gonic/gin"
-	"gorm.io/gorm"
 )
 
 type hostUpdateService interface {
 	Get(context.Context) (hostupdates.View, error)
 	History(context.Context, int, int, string, string) (hostupdates.HistoryPage, error)
 	GetRelease(context.Context) (hostupdates.ReleaseView, error)
+	CheckRelease(context.Context) (hostupdates.ReleaseView, error)
 	Start(context.Context, string, hostupdates.Request, string) (hostupdates.Job, error)
 	Job(context.Context, uint) (hostupdates.Job, error)
-	Logs(context.Context, uint, int64) (string, int64, error)
+	Logs(context.Context, uint, int64, int64) (hostupdates.LogChunk, error)
 	Cancel(context.Context, uint) (hostupdates.Job, error)
 	SetMonitoring(context.Context, hostupdates.Monitoring) (models.HostUpdateState, error)
 	SetReleaseChannel(context.Context, string) (models.HostUpdateState, error)
@@ -41,6 +41,7 @@ func RegisterHostUpdateRoutes(group *gin.RouterGroup, service *hostupdates.Servi
 	group.GET("", GetHostUpdates(service))
 	group.GET("/history", GetHostUpdateHistory(service))
 	group.GET("/sylve/release", GetSylveRelease(service))
+	group.POST("/sylve/release/check", CheckSylveRelease(service))
 	group.POST("/actions/:action", StartHostUpdate(service))
 	group.GET("/jobs/:id", GetHostUpdateJob(service, false))
 	group.GET("/jobs/:id/logs", GetHostUpdateJob(service, true))
@@ -54,22 +55,33 @@ func updateResponse(c *gin.Context, value any, err error, status int) {
 		c.JSON(status, internal.APIResponse[any]{Status: "success", Message: "host_updates", Data: value})
 		return
 	}
-	code, _, _ := strings.Cut(err.Error(), ":")
-	code = strings.TrimSpace(code)
+	code := hostupdates.ErrorCode(err)
 	status = http.StatusInternalServerError
 	switch {
-	case errors.Is(err, context.DeadlineExceeded):
+	case code == "host_update_timeout":
 		status = http.StatusGatewayTimeout
 	case strings.HasPrefix(code, "pkg_"):
 		status = http.StatusServiceUnavailable
-	case errors.Is(err, gorm.ErrRecordNotFound) || strings.HasSuffix(code, "_not_found"):
+	case strings.HasSuffix(code, "_not_found"):
 		status = http.StatusNotFound
-	case strings.HasPrefix(code, "invalid") || code == "too_many_packages":
+	case strings.HasPrefix(code, "invalid") || code == "too_many_packages" || code == "host_update_acknowledgement_required":
 		status = http.StatusBadRequest
 	case strings.HasPrefix(code, "host_") || strings.HasPrefix(code, "sylve_") || strings.HasPrefix(code, "release_") || strings.HasPrefix(code, "package_") || strings.HasPrefix(code, "standalone_") || strings.HasPrefix(code, "boot_environment_"):
 		status = http.StatusConflict
 	}
-	c.JSON(status, internal.APIResponse[any]{Status: "error", Message: code, Error: pkgmanager.Redact(err.Error())})
+	text := pkgmanager.Redact(err.Error())
+	if value, _, _ := strings.Cut(text, ":"); strings.TrimSpace(value) != code {
+		text = code + ": " + text
+	}
+	c.JSON(status, internal.APIResponse[any]{Status: "error", Message: code, Error: text})
+}
+
+func jobID(c *gin.Context) (uint, error) {
+	id, err := utils.ParamUint(c, "id")
+	if err != nil {
+		return 0, errors.New("invalid_job_id")
+	}
+	return id, nil
 }
 
 func GetHostUpdates(service hostUpdateService) gin.HandlerFunc {
@@ -96,6 +108,14 @@ func GetSylveRelease(service hostUpdateService) gin.HandlerFunc {
 	}
 }
 
+func CheckSylveRelease(service hostUpdateService) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		c.Header("Cache-Control", "private, no-store")
+		value, err := service.CheckRelease(c.Request.Context())
+		updateResponse(c, value, err, http.StatusOK)
+	}
+}
+
 func StartHostUpdate(service hostUpdateService) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		var request hostupdates.Request
@@ -112,7 +132,7 @@ func StartHostUpdate(service hostUpdateService) gin.HandlerFunc {
 		if err == nil {
 			c.Set("AuditAsyncJobID", job.ID)
 			c.Set("AuditAsyncJobType", "host_update")
-			c.Header("Location", fmt.Sprintf("/api/system/updates/jobs/%d", job.ID))
+			c.Header("Location", fmt.Sprintf("../jobs/%d", job.ID))
 		}
 		updateResponse(c, job, err, http.StatusAccepted)
 	}
@@ -120,19 +140,20 @@ func StartHostUpdate(service hostUpdateService) gin.HandlerFunc {
 
 func GetHostUpdateJob(service hostUpdateService, logs bool) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		id, err := utils.ParamUint(c, "id")
+		id, err := jobID(c)
 		if err != nil {
 			updateResponse(c, nil, err, 0)
 			return
 		}
 		if logs {
 			offset, err := strconv.ParseInt(c.DefaultQuery("offset", "0"), 10, 64)
-			if err != nil || offset < 0 {
+			tail, tailErr := strconv.ParseInt(c.DefaultQuery("tail", "0"), 10, 64)
+			if err != nil || tailErr != nil || offset < 0 || tail < 0 {
 				updateResponse(c, nil, errors.New("invalid_log_offset"), 0)
 				return
 			}
-			text, next, err := service.Logs(c.Request.Context(), id, offset)
-			updateResponse(c, map[string]any{"text": text, "next": next}, err, http.StatusOK)
+			chunk, err := service.Logs(c.Request.Context(), id, offset, tail)
+			updateResponse(c, chunk, err, http.StatusOK)
 			return
 		}
 		job, err := service.Job(c.Request.Context(), id)
@@ -142,7 +163,7 @@ func GetHostUpdateJob(service hostUpdateService, logs bool) gin.HandlerFunc {
 
 func CancelHostUpdate(service hostUpdateService) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		id, err := utils.ParamUint(c, "id")
+		id, err := jobID(c)
 		if err != nil {
 			updateResponse(c, nil, err, 0)
 			return

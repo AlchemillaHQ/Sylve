@@ -22,6 +22,8 @@ type HostUpdateState struct {
 	CheckedAt               *time.Time             `json:"checkedAt"`
 	CheckInventoryHash      string                 `json:"-"`
 	Available               pkgmanager.Plan        `gorm:"serializer:json;type:json" json:"available"`
+	AvailableBlocked        string                 `json:"availableBlocked"`
+	AvailableNotifiedAt     *time.Time             `json:"-"`
 	CheckError              string                 `json:"checkError"`
 	RepositoriesRefreshedAt *time.Time             `json:"-"`
 	RepositoryHash          string                 `json:"-"`
@@ -34,13 +36,20 @@ type HostUpdateState struct {
 	IntervalHours           int                    `json:"intervalHours"`
 	CronExpr                string                 `json:"cronExpr"`
 	NextCheckAt             *time.Time             `json:"nextCheckAt"`
+	ScheduleAnchor          *time.Time             `json:"-"`
 	LastAttemptAt           *time.Time             `json:"lastAttemptAt"`
 	FailureCount            int                    `json:"failureCount"`
 	HealthFailed            bool                   `json:"-"`
+	AuditFailureCount       int                    `json:"auditFailureCount"`
+	AuditHealthFailed       bool                   `json:"-"`
+	RebootRequired          bool                   `json:"-"`
+	RebootRequiredAt        *time.Time             `json:"-"`
+	RebootBootID            string                 `json:"-"`
 	ReleaseChannel          string                 `json:"releaseChannel"`
 	Release                 *sylveupdate.Candidate `gorm:"serializer:json;type:json" json:"release"`
 	ReleaseCheckedAt        *time.Time             `json:"releaseCheckedAt"`
 	ReleaseError            string                 `json:"releaseError"`
+	ReleaseNotifiedAt       *time.Time             `json:"-"`
 	CreatedAt               time.Time              `json:"-"`
 	UpdatedAt               time.Time              `json:"-"`
 }
@@ -50,6 +59,7 @@ type HostUpdatePlan struct {
 	Kind               string                 `json:"kind"`
 	Selection          []string               `gorm:"serializer:json;type:json" json:"selection"`
 	Transaction        pkgmanager.Plan        `gorm:"serializer:json;type:json" json:"transaction"`
+	Manager            *pkgmanager.Plan       `gorm:"serializer:json;type:json" json:"manager"`
 	Host               pkgmanager.HostInfo    `gorm:"serializer:json;type:json" json:"host"`
 	Release            *sylveupdate.Candidate `gorm:"serializer:json;type:json" json:"release"`
 	InventoryHash      string                 `json:"-"`
@@ -57,6 +67,7 @@ type HostUpdatePlan struct {
 	CatalogHash        string                 `json:"-"`
 	ExecutableHash     string                 `json:"-"`
 	ExpiresAt          time.Time              `json:"expiresAt"`
+	ExpiresIn          int                    `gorm:"-" json:"expiresInSeconds"`
 	AppliedOperationID *uint                  `json:"-"`
 	CreatedAt          time.Time              `json:"-"`
 }
@@ -73,6 +84,7 @@ type HostUpdateOperation struct {
 	RestartDigest   string     `json:"-"`
 	Actor           string     `json:"actor"`
 	Error           string     `json:"error"`
+	Warnings        []string   `gorm:"serializer:json;type:json" json:"warnings"`
 	Result          string     `json:"result"`
 	CreatedAt       time.Time  `json:"createdAt"`
 	FinishedAt      *time.Time `json:"finishedAt"`

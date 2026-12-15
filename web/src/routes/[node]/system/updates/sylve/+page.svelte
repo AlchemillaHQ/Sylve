@@ -1,13 +1,17 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { getSylveRelease, setSylveReleaseChannel } from '$lib/api/system/updates';
+	import { checkSylveRelease, setSylveReleaseChannel } from '$lib/api/system/updates';
 	import SimpleSelect from '$lib/components/custom/SimpleSelect.svelte';
 	import SylveIcon from '$lib/components/custom/SylveIcon.svelte';
 	import Controls from '$lib/components/custom/System/Updates/Controls.svelte';
 	import Button from '$lib/components/ui/button/button.svelte';
 	import * as Card from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
-	import { hostUpdateReason, type HostUpdateContext } from '$lib/types/system/updates';
+	import {
+		hostUpdateReason,
+		hostUpdateSuperuserOnly,
+		type HostUpdateContext
+	} from '$lib/types/system/updates';
 	import { isAPIResponse, isRequestCancellation } from '$lib/utils/http';
 	import { convertDbTime } from '$lib/utils/time';
 	import { watch } from 'runed';
@@ -37,7 +41,7 @@
 		checking = true;
 		checkError = '';
 		try {
-			const result = await getSylveRelease({ hostname: target, signal: controller.signal });
+			const result = await checkSylveRelease({ hostname: target, signal: controller.signal });
 			if (controller.signal.aborted || target !== updates.node) return;
 			if (isAPIResponse(result)) {
 				checkError = result.message || 'release_fetch_failed';
@@ -146,7 +150,11 @@
 					size="sm"
 					class="ml-auto shrink-0"
 					onclick={() => void check()}
-					disabled={checking || savingChannel || channel !== view.releaseChannel}
+					disabled={!updates.canChange ||
+						checking ||
+						savingChannel ||
+						channel !== view.releaseChannel}
+					title={updates.canChange ? undefined : hostUpdateSuperuserOnly}
 					variant="outline"
 					><span
 						class="mr-1 h-4 w-4 {checking
@@ -217,7 +225,9 @@
 							<Button
 								size="sm"
 								onclick={() => updates.run('sylve-preview')}
-								disabled={busy || previewOnly}>Update &amp; restart</Button
+								disabled={busy || previewOnly}
+								title={updates.canChange ? undefined : hostUpdateSuperuserOnly}
+								>Update &amp; restart</Button
 							>
 						</div>
 					{:else if checking && !view?.releaseCheckedAt}

@@ -10,20 +10,27 @@ package hostupdates
 
 import (
 	"context"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
 	"github.com/alchemillahq/sylve/internal/db"
 	"github.com/alchemillahq/sylve/internal/db/models"
 	infoModels "github.com/alchemillahq/sylve/internal/db/models/info"
+	"github.com/alchemillahq/sylve/internal/logger"
 	"github.com/alchemillahq/sylve/pkg/pkgmanager"
 	"github.com/alchemillahq/sylve/pkg/sylveupdate"
+	"golang.org/x/sys/unix"
 	"gorm.io/gorm"
 )
 
@@ -31,6 +38,160 @@ type applyResult struct {
 	reboot          bool
 	bootEnvironment string
 	executableHash  string
+	installing      bool
+	commits         int
+	managerDone     bool
+	release         func()
+}
+
+type onlyManager struct{ error }
+
+func (e onlyManager) Unwrap() error { return e.error }
+
+type watchdog struct {
+	ctx  context.Context
+	last atomic.Int64
+	stop func()
+}
+
+func (w *watchdog) touch() {
+	w.last.Store(time.Now().UnixNano())
+}
+
+func (s *Service) watch(parent context.Context, id uint, log io.Writer) *watchdog {
+	ctx, cancel := context.WithCancelCause(parent)
+	w := &watchdog{ctx: ctx}
+	w.touch()
+	done := make(chan struct{})
+	w.stop = sync.OnceFunc(func() {
+		close(done)
+		cancel(nil)
+	})
+	if s.stallCheck <= 0 || s.stallLimit <= 0 {
+		return w
+	}
+	go func() {
+		ticker := time.NewTicker(s.stallCheck)
+		defer ticker.Stop()
+		size, warned := s.cacheBytes(), false
+		for {
+			select {
+			case <-done:
+				return
+			case <-ticker.C:
+			}
+			if current := s.cacheBytes(); current != size {
+				size = current
+				w.touch()
+			}
+			if time.Since(time.Unix(0, w.last.Load())) < s.stallLimit {
+				warned = false
+				continue
+			}
+			s.jobMu.Lock()
+			committed := s.jobID == id && s.committed
+			if !committed {
+				s.stopping = true
+				cancel(errStalled)
+			}
+			s.jobMu.Unlock()
+			if !committed {
+				return
+			}
+			if !warned {
+				_, _ = fmt.Fprintf(log, "pkg hasn't made progress for %s. A package script may be waiting for input; Sylve won't stop pkg while it installs.\n", s.stallLimit)
+				warned = true
+			}
+		}
+	}()
+	return w
+}
+
+func (s *Service) cacheBytes() int64 {
+	var total int64
+	if s.cacheDirectory == "" {
+		return 0
+	}
+	_ = filepath.WalkDir(s.cacheDirectory, func(_ string, entry fs.DirEntry, err error) error {
+		if err == nil && entry.Type().IsRegular() {
+			if info, err := entry.Info(); err == nil {
+				total += info.Size()
+			}
+		}
+		return nil
+	})
+	return total
+}
+
+func hostBootID() (string, error) {
+	if id, err := unix.SysctlRaw("kern.boot_id"); err == nil && len(id) > 0 {
+		return hex.EncodeToString(id), nil
+	}
+	boot, err := unix.SysctlTimeval("kern.boottime")
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("boottime:%d", boot.Sec), nil
+}
+
+func (s *Service) requireReboot() {
+	if s.bootID == nil {
+		return
+	}
+	boot, err := s.bootID()
+	if err != nil {
+		logger.L.Warn().Err(err).Msg("host_update_boot_id_unavailable")
+		return
+	}
+	updates := map[string]any{"reboot_required": true, "reboot_required_at": time.Now().UTC(), "reboot_boot_id": boot}
+	if err = s.DB.Model(&models.HostUpdateState{ID: 1}).Updates(updates).Error; err != nil {
+		logger.L.Warn().Err(err).Msg("host_update_reboot_persistence_failed")
+	}
+}
+
+func (s *Service) testRun(ctx context.Context, binary string, release sylveupdate.Candidate) error {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	output, err := s.command(ctx, binary, "--version", "--json")
+	if err != nil {
+		return fmt.Errorf("release_binary_failed_to_start: %w", err)
+	}
+	var identity struct {
+		Version string `json:"version"`
+		Commit  string `json:"commit"`
+		BuiltAt string `json:"builtAt"`
+	}
+	if err = json.Unmarshal([]byte(output), &identity); err != nil {
+		return fmt.Errorf("release_binary_failed_to_start: unexpected version output")
+	}
+	built, builtErr := sylveupdate.ParseBuildTime(identity.BuiltAt)
+	target, targetErr := sylveupdate.ParseBuildTime(release.BuiltAt)
+	if identity.Version != release.Version || identity.Commit != release.Commit || builtErr != nil || targetErr != nil || !built.Equal(target) {
+		return fmt.Errorf("release_binary_identity_mismatch")
+	}
+	return nil
+}
+
+func (s *Service) pruneBootEnvironments(ctx context.Context, log io.Writer) {
+	output, err := s.command(ctx, "/sbin/bectl", "list", "-H", "-c", "creation")
+	if err != nil {
+		_, _ = fmt.Fprintf(log, "Couldn't list boot environments to remove old ones: %s\n", errorText(err))
+		return
+	}
+	var names []string
+	for _, line := range strings.Split(output, "\n") {
+		fields := strings.Split(line, "\t")
+		if len(fields) >= 2 && strings.HasPrefix(fields[0], "sylve-before-") && fields[1] == "-" {
+			names = append(names, fields[0])
+		}
+	}
+	for _, name := range names[:max(0, len(names)-3)] {
+		if _, err = s.command(ctx, "/sbin/bectl", "destroy", "-o", name); err != nil {
+			_, _ = fmt.Fprintf(log, "Couldn't remove old boot environment %s: %s\n", name, errorText(err))
+			continue
+		}
+		_, _ = fmt.Fprintf(log, "Removed old boot environment %s.\n", name)
+	}
 }
 
 func trustedExecutable(path string) error {
@@ -125,28 +286,35 @@ func trustedDirectory(path string) error {
 	return nil
 }
 
+const nothingInstalled = "Nothing was installed."
+
 func (s *Service) apply(ctx context.Context, op *models.HostUpdateOperation, log io.Writer) (string, error) {
 	var plan models.HostUpdatePlan
 	if err := s.DB.First(&plan, "id = ? AND applied_operation_id = ?", op.PlanID, op.ID).Error; err != nil {
-		return "", err
+		return nothingInstalled, notInstalled{err}
 	}
 	if time.Now().After(plan.ExpiresAt) {
-		return "", fmt.Errorf("host_update_plan_stale")
+		return nothingInstalled, notInstalled{fmt.Errorf("host_update_plan_stale")}
 	}
 	state, err := s.state()
 	if err != nil {
-		return "", err
+		return nothingInstalled, notInstalled{err}
 	}
 	preflight, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	installed := s.installed(preflight)
 	cancel()
 	if installed.SHA256 != plan.ExecutableHash || installed.Reason == "sylve_executable_changed_restart_required" {
-		return "", fmt.Errorf("host_update_plan_stale")
+		return nothingInstalled, notInstalled{fmt.Errorf("host_update_plan_stale")}
 	}
 	if err = s.phase(op, "verifying"); err != nil {
-		return "", err
+		return nothingInstalled, notInstalled{err}
 	}
 	var result applyResult
+	defer func() {
+		if result.release != nil {
+			result.release()
+		}
+	}()
 	switch plan.Kind {
 	case "sylve":
 		err = s.applyRelease(ctx, op, plan, installed, &result, log)
@@ -155,7 +323,17 @@ func (s *Service) apply(ctx context.Context, op *models.HostUpdateOperation, log
 	default:
 		err = fmt.Errorf("invalid_host_update_request")
 	}
+	if err != nil && !result.installing {
+		return nothingInstalled, notInstalled{err}
+	}
+	stopped := err != nil && result.managerDone && result.commits == 1
+	if result.reboot && !stopped {
+		s.requireReboot()
+	}
 	err = errors.Join(err, s.DB.Model(&state).Updates(map[string]any{"check_inventory_hash": "", "audit_inventory_hash": ""}).Error)
+	if stopped {
+		return plan.Host.PackageManager + " was upgraded. The remaining packages were not installed; preview them again.", onlyManager{err}
+	}
 	if err != nil {
 		return "Some packages or the executable may have changed. Inspect the log and installed state before retrying; no automatic rollback was performed.", err
 	}
@@ -180,19 +358,40 @@ func (s *Service) apply(ctx context.Context, op *models.HostUpdateOperation, log
 		op.Phase, op.RestartDigest, op.Result = "restarting", result.executableHash, message
 		return "", s.DB.Model(op).Select("Phase", "RestartDigest", "Result").Updates(op).Error
 	}
+	if plan.Kind == "packages" {
+		op.Phase, op.Result = "auditing", message
+		if err = s.DB.Model(op).Select("Phase", "Result").Updates(op).Error; err != nil {
+			logger.L.Warn().Err(err).Msg("host_update_outcome_persistence_failed")
+		}
+		result.release()
+		result.release = nil
+	}
 	return s.completeApply(ctx, *op, plan, message)
 }
 
 func (s *Service) applyPackages(ctx context.Context, op *models.HostUpdateOperation, approved models.HostUpdatePlan, installed sylveupdate.Installed, result *applyResult, log io.Writer) error {
-	applyCtx := ctx
-	ctx, cancel := context.WithTimeout(ctx, 30*time.Minute)
-	defer cancel()
+	watch := s.watch(ctx, op.ID, log)
+	defer watch.stop()
+	ctx = watch.ctx
 	if err := s.probe(); err != nil {
 		return err
 	}
 	client := s.client(log)
 	client.HostSystem = &approved.Host
 	client.SylveVersion = installed.Version
+	client.Activity = watch.touch
+	client.Progress = func(phase string) {
+		watch.touch()
+		_ = s.phase(op, phase)
+	}
+	client.Commit = func() error {
+		if err := s.confirm(op.ID); err != nil {
+			return err
+		}
+		result.installing = true
+		result.commits++
+		return nil
+	}
 	if installed.Mode != "package" {
 		client.PreserveExecutable = installed.Path
 	}
@@ -231,6 +430,23 @@ func (s *Service) applyPackages(ctx context.Context, op *models.HostUpdateOperat
 	if err = client.VerifyInstalled(ctx, plan, inventory); err != nil {
 		return err
 	}
+	if op.BootEnvironment {
+		if err = s.phase(op, "snapshotting"); err != nil {
+			return err
+		}
+		if _, err = s.command(ctx, "/sbin/bectl", "check"); err != nil {
+			return fmt.Errorf("boot_environment_unavailable")
+		}
+		name := fmt.Sprintf("sylve-before-%s", op.UUID[:8])
+		if _, err = s.command(ctx, "/sbin/bectl", "create", "-r", name); err != nil {
+			return fmt.Errorf("boot_environment_creation_failed: %w", err)
+		}
+		result.bootEnvironment = name
+		_, _ = fmt.Fprintf(log, "Pre-update boot environment: %s. This does not back up separate data datasets or EFI partitions.\n", name)
+		if err = s.phase(op, "verifying"); err != nil {
+			return err
+		}
+	}
 	if err = client.VerifyCandidates(ctx, plan, repos); err != nil {
 		return err
 	}
@@ -246,29 +462,43 @@ func (s *Service) applyPackages(ctx context.Context, op *models.HostUpdateOperat
 			needsReboot = true
 		}
 	}
-	if op.BootEnvironment {
-		if err = s.phase(op, "snapshotting"); err != nil {
+	release, ok := pkgmanager.Hold()
+	if !ok {
+		return fmt.Errorf("sylve_shutting_down")
+	}
+	result.release = release
+	afterCtx, cancelAfter := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Minute)
+	defer cancelAfter()
+	rest := plan
+	if approved.Manager != nil {
+		if err = s.phase(op, "upgrading_pkg"); err != nil {
 			return err
 		}
-		if _, err = s.command(ctx, "/sbin/bectl", "check"); err != nil {
-			return fmt.Errorf("boot_environment_unavailable")
+		if err = client.Apply(ctx, pkgmanager.UpgradeArgs(repos, []string{approved.Host.PackageManager}, false), *approved.Manager); err != nil {
+			return err
 		}
-		name := fmt.Sprintf("sylve-before-%s", op.UUID[:8])
-		if _, err = s.command(ctx, "/sbin/bectl", "create", "-r", name); err != nil {
-			return fmt.Errorf("boot_environment_creation_failed: %w", err)
+		upgraded, err := client.Inventory(afterCtx)
+		if err != nil {
+			return err
 		}
-		result.bootEnvironment = name
-		_, _ = fmt.Fprintf(log, "Pre-update boot environment: %s. This does not back up separate data datasets or EFI partitions.\n", name)
+		if err = pkgmanager.ValidateHostResult(*approved.Manager, upgraded); err != nil {
+			return err
+		}
+		result.managerDone = true
+		_, _ = fmt.Fprintf(log, "%s was upgraded. Checking the remaining packages with the new %s.\n", approved.Host.PackageManager, approved.Host.PackageManager)
+		if rest, err = s.remaining(ctx, client, approved, plan, upgraded, repos); err != nil {
+			return err
+		}
 	}
-	result.reboot = needsReboot
-	if err = s.phase(op, "applying"); err != nil {
-		return err
+	if len(rest.Changes) > 0 {
+		if err = s.phase(op, "applying"); err != nil {
+			return err
+		}
+		result.reboot = needsReboot
+		if err = client.Apply(ctx, pkgmanager.UpgradeArgs(repos, approved.Selection, false), rest); err != nil {
+			return err
+		}
 	}
-	if err = client.Apply(applyCtx, pkgmanager.UpgradeArgs(repos, approved.Selection, false), approved.Transaction); err != nil {
-		return err
-	}
-	afterCtx, cancelAfter := context.WithTimeout(context.WithoutCancel(applyCtx), 2*time.Minute)
-	defer cancelAfter()
 	after, err := client.Inventory(afterCtx)
 	if err != nil {
 		return err
@@ -276,12 +506,47 @@ func (s *Service) applyPackages(ctx context.Context, op *models.HostUpdateOperat
 	if err = pkgmanager.ValidateHostResult(plan, after); err != nil {
 		return err
 	}
+	if result.bootEnvironment != "" {
+		s.pruneBootEnvironments(afterCtx, log)
+	}
 	result.executableHash, err = sylveupdate.FileDigest(installed.Path)
 	if err != nil {
 		return err
 	}
 	_, _ = fmt.Fprintln(log, "Review package messages and .pkgnew/.pkgsave files. Restart affected services as necessary. No host reboot or bootcode installation was performed.")
 	return nil
+}
+
+func (s *Service) remaining(ctx context.Context, client *pkgmanager.Client, approved models.HostUpdatePlan, plan pkgmanager.Plan, inventory []pkgmanager.Package, repos []pkgmanager.Repository) (pkgmanager.Plan, error) {
+	changed := fmt.Errorf("host_update_plan_changed_after_pkg")
+	if err := s.probe(); err != nil {
+		return pkgmanager.Plan{}, err
+	}
+	info, err := client.InspectHost(ctx, inventory)
+	if err != nil {
+		return pkgmanager.Plan{}, err
+	}
+	if info != approved.Host {
+		return pkgmanager.Plan{}, changed
+	}
+	expected := pkgmanager.WithoutChanges(plan, *approved.Manager)
+	again, err := client.HostPreview(ctx, repos, approved.Selection)
+	if err != nil {
+		return pkgmanager.Plan{}, err
+	}
+	if client.HostManager != nil || again.Digest != expected.Digest {
+		return pkgmanager.Plan{}, changed
+	}
+	if len(again.Changes) == 0 {
+		return again, nil
+	}
+	if err = client.VerifyInstalled(ctx, again, inventory); err != nil {
+		return pkgmanager.Plan{}, err
+	}
+	if err = client.VerifyCandidates(ctx, again, repos); err != nil {
+		return pkgmanager.Plan{}, err
+	}
+	return again, nil
 }
 
 func (s *Service) applyRelease(ctx context.Context, op *models.HostUpdateOperation, plan models.HostUpdatePlan, installed sylveupdate.Installed, result *applyResult, log io.Writer) error {
@@ -337,10 +602,16 @@ func (s *Service) applyRelease(ctx context.Context, op *models.HostUpdateOperati
 	if err = os.Chmod(staged, 0555); err != nil {
 		return err
 	}
+	if err = s.testRun(ctx, staged, *plan.Release); err != nil {
+		return err
+	}
 	if err = ctx.Err(); err != nil {
 		return err
 	}
 	if err = s.phase(op, "applying"); err != nil {
+		return err
+	}
+	if err = s.confirm(op.ID); err != nil {
 		return err
 	}
 	previous := installed.Path + ".prev"
@@ -353,6 +624,7 @@ func (s *Service) applyRelease(ctx context.Context, op *models.HostUpdateOperati
 	if err = os.Rename(staged, installed.Path); err != nil {
 		return err
 	}
+	result.installing = true
 	dir, err := os.Open(filepath.Dir(installed.Path))
 	if err != nil {
 		return err
@@ -454,16 +726,29 @@ func (s *Service) Recover() error {
 		return err
 	}
 	for _, op := range operations {
-		if op.Phase == "restarting" && op.RestartDigest != "" {
+		switch {
+		case op.Phase == "restarting" && op.RestartDigest != "":
 			go s.completeRestart(op)
-			continue
-		}
-		if strings.HasSuffix(op.Action, "-apply") {
+		case op.Phase == "auditing" && strings.HasSuffix(op.Action, "-apply"):
+			s.finish(op, nil, strings.TrimSpace(op.Result+" The follow-up vulnerability audit didn't run because Sylve restarted."))
+		case (op.Phase == "applying" || op.Phase == "upgrading_pkg") && strings.HasSuffix(op.Action, "-apply"):
 			if err := s.DB.Model(&models.HostUpdateState{}).Where("id = 1").Updates(map[string]any{"check_inventory_hash": "", "audit_inventory_hash": ""}).Error; err != nil {
 				return err
 			}
+			s.finish(op, errInterruptedInstall, "")
+		default:
+			if op.Action == "check" && op.Actor == "host-update-monitor" {
+				retry := time.Now().UTC().Add(5 * time.Minute)
+				if err := s.DB.Model(&models.HostUpdateState{}).Where("id = 1 AND monitoring = ?", true).Update("next_check_at", retry).Error; err != nil {
+					return err
+				}
+			}
+			message := ""
+			if strings.HasSuffix(op.Action, "-apply") {
+				message = nothingInstalled
+			}
+			s.finish(op, errInterrupted, message)
 		}
-		s.finish(op, fmt.Errorf("host_update_interrupted: inspect installed state and logs before requesting a fresh check or preview; no automatic retry"), "")
 	}
 	return nil
 }

@@ -3,6 +3,7 @@
 package pkgmanager
 
 import (
+	"fmt"
 	"io"
 	"os"
 	"strings"
@@ -11,12 +12,16 @@ import (
 )
 
 const MaxLogBytes = 8 << 20
+const logTailBytes = 1 << 20
 
 type LogWriter struct {
 	mu      sync.Mutex
 	output  io.Writer
 	pending string
 	written int
+	tail    []string
+	held    int
+	omitted int
 }
 
 func NewLogWriter(output io.Writer) *LogWriter {
@@ -52,26 +57,30 @@ func (w *LogWriter) Write(data []byte) (int, error) {
 	return len(data), nil
 }
 func (w *LogWriter) line(line string) {
-	if w.written >= MaxLogBytes {
-		return
-	}
 	line = strings.Map(func(r rune) rune {
 		if unicode.IsControl(r) && r != '\n' && r != '\t' {
 			return -1
 		}
 		return r
 	}, Redact(line))
-	if len(line) > MaxLogBytes-w.written {
-		line = "[log limit reached]\n"
-		if len(line) > MaxLogBytes-w.written {
-			line = line[:MaxLogBytes-w.written]
-		}
-		w.written = MaxLogBytes
-	} else {
+	if len(w.tail) == 0 && w.written+len(line) <= MaxLogBytes-logTailBytes {
 		w.written += len(line)
+		_, _ = io.WriteString(w.output, line)
+		return
 	}
-	_, _ = io.WriteString(w.output, line)
+	w.tail = append(w.tail, line)
+	w.held += len(line)
+	for w.held > logTailBytes {
+		w.drop()
+	}
 }
+
+func (w *LogWriter) drop() {
+	w.held -= len(w.tail[0])
+	w.omitted += len(w.tail[0])
+	w.tail = w.tail[1:]
+}
+
 func (w *LogWriter) Flush() {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -79,4 +88,25 @@ func (w *LogWriter) Flush() {
 		w.line(w.pending)
 		w.pending = ""
 	}
+	if len(w.tail) == 0 && w.omitted == 0 {
+		return
+	}
+	room := MaxLogBytes - w.written
+	notice := func() string {
+		if w.omitted == 0 {
+			return ""
+		}
+		return fmt.Sprintf("[log limit reached: %d bytes omitted]\n", w.omitted)
+	}
+	for len(w.tail) > 0 && len(notice())+w.held > room {
+		w.drop()
+	}
+	if text := notice(); len(text)+w.held <= room {
+		_, _ = io.WriteString(w.output, text)
+		for _, line := range w.tail {
+			_, _ = io.WriteString(w.output, line)
+		}
+		w.written += len(text) + w.held
+	}
+	w.tail, w.held, w.omitted = nil, 0, 0
 }

@@ -22,6 +22,7 @@ import (
 	"os"
 	"runtime"
 	"runtime/debug"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -79,7 +80,7 @@ func TestCanceledReleaseReadIsNotRecordedAsFailure(t *testing.T) {
 		cancel()
 		return nil, request.Context().Err()
 	})
-	if _, err := s.GetRelease(ctx); !errors.Is(err, context.Canceled) {
+	if _, err := s.CheckRelease(ctx); !errors.Is(err, context.Canceled) {
 		t.Fatalf("canceled read did not stop: %v", err)
 	}
 	state, err := s.state()
@@ -118,15 +119,24 @@ func fakeSylveBuild(t *testing.T, commit, builtAt string) []byte {
 	return data
 }
 
-func TestSylveApplyInstallsReleaseAndKeepsPreviousBinary(t *testing.T) {
+func releaseApplyService(t *testing.T, version string) (*Service, models.HostUpdateOperation, sylveupdate.Candidate) {
+	t.Helper()
 	s := testService(t)
 	s.standalonePath = s.executable
 	s.ownership = func(context.Context, *pkgmanager.Client, string) (bool, string, error) {
 		return false, "", nil
 	}
-	s.command = func(context.Context, string, ...string) (string, error) { return "15.1-RELEASE", nil }
 	s.restart = func() {}
 	commit, builtAt := strings.Repeat("b", 40), "2026-10-24T12:00:00Z"
+	s.command = func(_ context.Context, _ string, args ...string) (string, error) {
+		if slices.Contains(args, "--version") {
+			if version == "" {
+				return "", errors.New("exec format error")
+			}
+			return `{"version":"` + version + `","commit":"` + commit + `","builtAt":"` + builtAt + `"}`, nil
+		}
+		return "15.1-RELEASE", nil
+	}
 	build := fakeSylveBuild(t, commit, builtAt)
 	sum := sha256.Sum256(build)
 	target := sylveupdate.Candidate{Channel: "rolling", Tag: "tip", Version: "0.3.2", Commit: commit, SHA256: hex.EncodeToString(sum[:]), AssetID: 1, Size: int64(len(build)), URL: "https://github.com/AlchemillaHQ/Sylve/releases/download/tip/sylve-" + runtime.GOARCH, FreeBSD: "15.1-RELEASE", BuiltAt: builtAt}
@@ -144,6 +154,31 @@ func TestSylveApplyInstallsReleaseAndKeepsPreviousBinary(t *testing.T) {
 	if err := s.DB.Create(&plan).Error; err != nil {
 		t.Fatal(err)
 	}
+	s.jobID = op.ID
+	return s, op, target
+}
+
+func TestSylveApplyRefusesABuildThatDoesNotRun(t *testing.T) {
+	for _, version := range []string{"", "0.3.9"} {
+		t.Run("version "+version, func(t *testing.T) {
+			s, op, _ := releaseApplyService(t, version)
+			message, err := s.apply(t.Context(), &op, io.Discard)
+			want := map[string]string{"": "release_binary_failed_to_start", "0.3.9": "release_binary_identity_mismatch"}[version]
+			if err == nil || code(err) != want || message != nothingInstalled || !errors.As(err, new(notInstalled)) {
+				t.Fatalf("a broken build was not refused: %q %v", message, err)
+			}
+			if digest, err := sylveupdate.FileDigest(s.executable); err != nil || digest != s.runningDigest {
+				t.Fatalf("the running executable was replaced: %s %v", digest, err)
+			}
+			if _, err := os.Stat(s.executable + ".prev"); !os.IsNotExist(err) {
+				t.Fatalf("a rollback copy was made for an update that never happened: %v", err)
+			}
+		})
+	}
+}
+
+func TestSylveApplyInstallsReleaseAndKeepsPreviousBinary(t *testing.T) {
+	s, op, target := releaseApplyService(t, "0.3.2")
 	if _, err := s.apply(t.Context(), &op, io.Discard); err != nil {
 		t.Fatal(err)
 	}

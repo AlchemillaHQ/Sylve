@@ -180,6 +180,11 @@ var routeRules = map[string]routeRule{
 	"POST /api/system/file-explorer/rename":             superuser,
 	"POST /api/system/file-explorer/upload":             superuser,
 	"DELETE /api/system/file-explorer/upload":           superuser,
+	"POST /api/system/updates/actions/:action":          superuser,
+	"POST /api/system/updates/jobs/:id/cancel":          superuser,
+	"POST /api/system/updates/sylve/release/check":      superuser,
+	"PUT /api/system/updates/monitoring":                superuser,
+	"PUT /api/system/updates/sylve/channel":             superuser,
 
 	"GET /api/auth/users":                          inHandler,
 	"GET /api/auth/grants":                         need(pathAccess, authSvc.SysAudit),

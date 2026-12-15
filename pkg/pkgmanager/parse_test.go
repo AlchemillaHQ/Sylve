@@ -121,6 +121,11 @@ func TestRedact(t *testing.T) {
 		"SSH://user@example.org/repo":                                         "SSH://[redacted]@example.org/repo",
 		"https://example.org/repo?token=secret&branch=stable&API_KEY=other":   "https://example.org/repo?token=[redacted]&branch=stable&API_KEY=[redacted]",
 		"mail admin@example.org about https://example.org/repo?branch=stable": "mail admin@example.org about https://example.org/repo?branch=stable",
+		"https://user:se/cret@repo.example/base":                              "https://[redacted]@repo.example/base",
+		"HTTP_PROXY=socks5://user:secret@proxy:1080":                          "HTTP_PROXY=socks5://[redacted]@proxy:1080",
+		"Proxy-Authorization: Basic dXNlcjpzZWNyZXQ=":                         "Proxy-Authorization: [redacted]",
+		"authorization:Bearer abc def":                                        "authorization:[redacted]",
+		"https://repo.example/base?sig=abc&Signature=xyz&X-Amz-Credential=AK": "https://repo.example/base?sig=[redacted]&Signature=[redacted]&X-Amz-Credential=[redacted]",
 	} {
 		if got := Redact(input); got != want {
 			t.Fatalf("%q: %q", input, got)

@@ -60,7 +60,9 @@ func TestAuthorizeWithGrants(t *testing.T) {
 	service := &authSvc.Service{DB: db}
 	alice := models.User{Username: "alice", Source: "local"}
 	root := models.User{Username: "root", Source: "pam"}
-	for _, record := range []any{&alice, &root, &models.Migrations{Name: "rbac_admin_grants"},
+	operator := models.User{Username: "operator", Source: "local"}
+	for _, record := range []any{&alice, &root, &operator, &models.Migrations{Name: "rbac_admin_grants"},
+		&clusterModels.ACLGrant{Path: "/", SubjectType: clusterModels.ACLSubjectUser, Subject: "operator@sylve", Role: authSvc.RoleAdministrator, Propagate: true},
 		&clusterModels.ACLGrant{Path: "/vm/100", SubjectType: clusterModels.ACLSubjectUser, Subject: "alice@sylve", Role: "GuestUser", Propagate: true},
 		&clusterModels.ACLGrant{Path: "/vm/200", SubjectType: clusterModels.ACLSubjectGroup, Subject: "ops", Role: "GuestUser", Propagate: true},
 		&clusterModels.ACLGroup{Name: "ops", Members: []string{"alice@sylve"}},
@@ -95,6 +97,14 @@ func TestAuthorizeWithGrants(t *testing.T) {
 		{"host terminal", session(alice), http.MethodGet, "/api/info/terminal", "/api/info/terminal", http.StatusForbidden},
 		{"superuser-only route", session(alice), http.MethodPost, "/api/cluster", "/api/cluster", http.StatusForbidden},
 		{"superuser", session(root), http.MethodPost, "/api/cluster", "/api/cluster", http.StatusOK},
+		{"administrator reads host updates", session(operator), http.MethodGet, "/api/system/updates", "/api/system/updates", http.StatusOK},
+		{"administrator reads update logs", session(operator), http.MethodGet, "/api/system/updates/jobs/:id/logs", "/api/system/updates/jobs/1/logs", http.StatusOK},
+		{"administrator starts host updates", session(operator), http.MethodPost, "/api/system/updates/actions/:action", "/api/system/updates/actions/check", http.StatusForbidden},
+		{"administrator stops host updates", session(operator), http.MethodPost, "/api/system/updates/jobs/:id/cancel", "/api/system/updates/jobs/1/cancel", http.StatusForbidden},
+		{"administrator checks for Sylve releases", session(operator), http.MethodPost, "/api/system/updates/sylve/release/check", "/api/system/updates/sylve/release/check", http.StatusForbidden},
+		{"administrator changes update monitoring", session(operator), http.MethodPut, "/api/system/updates/monitoring", "/api/system/updates/monitoring", http.StatusForbidden},
+		{"administrator changes the release channel", session(operator), http.MethodPut, "/api/system/updates/sylve/channel", "/api/system/updates/sylve/channel", http.StatusForbidden},
+		{"superuser starts host updates", session(root), http.MethodPost, "/api/system/updates/actions/:action", "/api/system/updates/actions/packages-apply", http.StatusOK},
 		{"forwarded with the realm", forwarded(authSvc.RealmSylve), http.MethodGet, "/api/vm/:rid", "/api/vm/100", http.StatusOK},
 		{"forwarded from another realm", forwarded(authSvc.RealmPAM), http.MethodGet, "/api/vm/:rid", "/api/vm/100", http.StatusForbidden},
 		{"forwarded group member", forwarded(authSvc.RealmSylve), http.MethodGet, "/api/vm/:rid", "/api/vm/200", http.StatusOK},

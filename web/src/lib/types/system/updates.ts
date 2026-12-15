@@ -32,11 +32,13 @@ export const HostUpdatePlanSchema = z.object({
 	id: z.string(),
 	kind: z.enum(['packages', 'sylve']),
 	expiresAt: z.string(),
+	expiresInSeconds: z.number().nullish(),
 	selection: z
 		.array(z.string())
 		.nullish()
 		.transform((value) => value ?? []),
 	transaction: HostTransactionSchema,
+	manager: HostTransactionSchema.nullish(),
 	release: ReleaseCandidateSchema.nullable()
 });
 export const HostUpdateOperationSchema = z.object({
@@ -47,6 +49,10 @@ export const HostUpdateOperationSchema = z.object({
 	planId: z.string(),
 	actor: z.string(),
 	error: z.string(),
+	warnings: z
+		.array(z.string())
+		.nullish()
+		.transform((value) => value ?? []),
 	result: z.string(),
 	createdAt: z.string(),
 	finishedAt: z.string().nullable()
@@ -65,6 +71,8 @@ export const HostUpdatesSchema = HostUpdateMonitoringSchema.extend({
 	inventoryAt: z.string().nullable(),
 	checkedAt: z.string().nullable(),
 	available: HostTransactionSchema,
+	availableBlocked: z.string().default(''),
+	managerPending: z.boolean().default(false),
 	checkError: z.string(),
 	audit: PackageAuditSchema,
 	auditAt: z.string().nullable(),
@@ -72,6 +80,11 @@ export const HostUpdatesSchema = HostUpdateMonitoringSchema.extend({
 	nextCheckAt: z.string().nullable(),
 	lastAttemptAt: z.string().nullable(),
 	failureCount: z.number(),
+	auditFailureCount: z.number().default(0),
+	rebootRequired: z.boolean().default(false),
+	rebootRequiredAt: z.string().nullish(),
+	baseRepository: z.string().default(''),
+	baseRepositoryFrom: z.string().default(''),
 	release: ReleaseCandidateSchema.nullable(),
 	releaseCheckedAt: z.string().nullable(),
 	releaseError: z.string(),
@@ -117,12 +130,15 @@ export interface HostUpdateRequest {
 	bootEnvironment?: boolean;
 }
 
+export const hostUpdateSuperuserOnly = 'Only root or admin can change host updates.';
+
 export interface HostUpdateContext {
 	readonly node: string;
 	readonly view: HostUpdates | null;
 	readonly error: string;
 	readonly loading: boolean;
 	readonly enabled: boolean;
+	readonly canChange: boolean;
 	refresh: () => Promise<void>;
 	run: (action: HostUpdateAction, request?: HostUpdateRequest) => Promise<void>;
 	openOperation: (id: number) => void;
@@ -151,8 +167,22 @@ export function hostUpdateReason(reason = ''): string {
 			'Package metadata could not be verified. Try again, or repair the package database.',
 		host_package_manager_ambiguous:
 			'Both pkg and pkg-devel are installed. Remove one before using host updates.',
-		host_update_interrupted:
-			'Sylve restarted during this operation. Inspect installed packages and the log before retrying.',
+		host_update_interrupted: 'Sylve stopped during this operation. Nothing was installed.',
+		host_update_interrupted_during_install:
+			'Sylve stopped while packages were being installed. Inspect installed packages and the log before retrying.',
+		host_update_stalled:
+			'The download or package step made no progress for 15 minutes, so it was stopped. Nothing was installed.',
+		host_update_plan_changed_after_pkg:
+			'pkg was upgraded, but the new pkg proposes different changes for the remaining packages. Preview again to review them.',
+		host_update_timeout: 'The host took too long to respond. Try again.',
+		host_update_not_found: 'This operation is no longer available.',
+		internal_error: 'Sylve hit an internal error. Check the log and try again.',
+		host_base_repository_disabled:
+			'The repository the base system was installed from is disabled. Enable it, then check again.',
+		host_package_manager_upgrade_unsupported:
+			'This update installs a pkg version this Sylve can’t use yet. Update Sylve first, or upgrade pkg on the command line.',
+		release_binary_failed_to_start:
+			'The downloaded Sylve build didn’t start on this host. Nothing was installed.',
 		host_update_result_mismatch:
 			'Installed packages do not match the approved changes. Inspect the log and the installed state.',
 		host_update_plan_not_found: 'This preview is no longer available. Request a new preview.',
@@ -177,6 +207,7 @@ export function hostUpdateReason(reason = ''): string {
 		invalid_update_action: invalidRequest,
 		invalid_host_update_request: invalidRequest,
 		invalid_update_operation: invalidRequest,
+		invalid_job_id: invalidRequest,
 		host_update_request_too_large: invalidRequest,
 		'context deadline exceeded': 'The host took too long to respond. Try again.',
 		'record not found': 'This operation is no longer available.',
@@ -205,11 +236,11 @@ export function hostUpdateReason(reason = ''): string {
 		host_base_selection_requires_all:
 			'Base and kernel updates require a complete host update preview, including kernel modules.',
 		host_base_repository_unavailable:
-			'The repository used by the installed base system is not enabled.',
+			'The repository the base system was installed from isn’t configured, and no single enabled repository replaces it.',
 		host_base_repository_changed:
 			'Base packages must come from the installed base system repository.',
 		host_base_transaction_unsupported:
-			'Removing or downgrading base packages requires manual maintenance.',
+			'These updates remove or downgrade base packages. Upgrade them with pkg on the command line.',
 		host_base_package_locked:
 			'A base or kernel-module package is locked. Resolve the lock manually before updating the base system; Sylve will not unlock it or install a partial base update.',
 		host_package_requires_newer_release:

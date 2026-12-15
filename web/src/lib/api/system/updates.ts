@@ -13,6 +13,14 @@ export const getHostUpdates = (options: NodeAPIRequestOptions = {}) =>
 	apiRequestResult('/system/updates', HostUpdatesSchema, 'GET', undefined, options);
 export const getSylveRelease = (options: NodeAPIRequestOptions = {}) =>
 	apiRequestResult('/system/updates/sylve/release', SylveReleaseSchema, 'GET', undefined, options);
+export const checkSylveRelease = (options: NodeAPIRequestOptions = {}) =>
+	apiRequestResult(
+		'/system/updates/sylve/release/check',
+		SylveReleaseSchema,
+		'POST',
+		undefined,
+		options
+	);
 export const startHostUpdate = (
 	action: HostUpdateAction,
 	request: HostUpdateRequest = {},
@@ -38,11 +46,12 @@ export const cancelHostUpdate = (id: number, options: NodeAPIRequestOptions = {}
 export const getHostUpdateLogs = (
 	id: number,
 	offset: number,
-	options: NodeAPIRequestOptions = {}
+	options: NodeAPIRequestOptions = {},
+	tail = 0
 ) =>
 	apiRequestResult(
-		`/system/updates/jobs/${id}/logs?offset=${offset}`,
-		z.object({ text: z.string(), next: z.number() }),
+		`/system/updates/jobs/${id}/logs?offset=${offset}&tail=${tail}`,
+		z.object({ text: z.string(), start: z.number().default(offset), next: z.number() }),
 		'GET',
 		undefined,
 		options

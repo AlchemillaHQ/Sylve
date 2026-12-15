@@ -91,20 +91,49 @@ func TestHostPreservesStandaloneExecutable(t *testing.T) {
 	}
 }
 
-func TestHostPackageManagerPreviewIsSeparate(t *testing.T) {
-	c := NewHostClient(nil)
-	c.HostSystem = &HostInfo{Branch: "16.snap", PackageManager: "pkg"}
-	var commands [][]string
-	c.RunCommand = func(_ context.Context, args []string) (Result, error) {
-		commands = append(commands, args)
-		if args[len(args)-1] != "pkg" {
-			t.Fatal("full preview ran before package-manager upgrade")
-		}
-		return Result{Stdout: "The following 1 package(s) will be affected (of 1 checked):\n\nInstalled packages to be UPGRADED:\n\tpkg: 2.8.4 -> 2.8.5 [ports]\n\nNumber of packages to be upgraded: 1\n"}, nil
-	}
-	plan, err := c.HostPreview(t.Context(), []Repository{{Name: "ports", Enabled: true}}, nil)
-	if err != nil || len(plan.Changes) != 1 || len(commands) != 1 || !slices.Equal(c.HostSelection, []string{"pkg"}) {
-		t.Fatalf("preview: %+v %v %v", plan, c.HostSelection, err)
+func TestHostPreviewListsEverythingWhenPkgGoesFirst(t *testing.T) {
+	const pkgOnly = "The following 1 package(s) will be affected (of 1 checked):\n\nInstalled packages to be UPGRADED:\n\tpkg: 2.8.4 -> 2.8.5 [ports]\n\nNumber of packages to be upgraded: 1\n"
+	for _, test := range []struct {
+		name     string
+		names    []string
+		solved   string
+		want     []string
+		selected []string
+	}{
+		{name: "everything", solved: "The following 2 package(s) will be affected (of 3 checked):\n\nInstalled packages to be UPGRADED:\n\tapp: 1 -> 2 [ports]\n\tpkg: 2.8.4 -> 2.8.5 [ports]\n\nNumber of packages to be upgraded: 2\n", want: []string{"app", "pkg"}},
+		{name: "a selection", names: []string{"app"}, solved: "The following 1 package(s) will be affected (of 3 checked):\n\nInstalled packages to be UPGRADED:\n\tapp: 1 -> 2 [ports]\n\nNumber of packages to be upgraded: 1\n", want: []string{"app", "pkg"}, selected: []string{"app"}},
+		{name: "pkg up to date", solved: "The following 1 package(s) will be affected (of 3 checked):\n\nInstalled packages to be UPGRADED:\n\tapp: 1 -> 2 [ports]\n\nNumber of packages to be upgraded: 1\n", want: []string{"app"}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			c := NewHostClient(nil)
+			c.HostSystem = &HostInfo{Branch: "16.snap", PackageManager: "pkg"}
+			c.RunCommand = func(_ context.Context, args []string) (Result, error) {
+				if args[len(args)-1] == "pkg" {
+					if test.name == "pkg up to date" {
+						return Result{Stdout: "Your packages are up to date.\n"}, nil
+					}
+					return Result{Stdout: pkgOnly}, nil
+				}
+				return Result{Stdout: test.solved}, nil
+			}
+			plan, err := c.HostPreview(t.Context(), []Repository{{Name: "ports", Enabled: true}}, test.names)
+			var names []string
+			for _, change := range plan.Changes {
+				names = append(names, change.Name)
+			}
+			if err != nil || !slices.Equal(names, test.want) || !slices.Equal(c.HostSelection, test.selected) {
+				t.Fatalf("preview: %v %v %v", names, c.HostSelection, err)
+			}
+			if (c.HostManager != nil) == (test.name == "pkg up to date") {
+				t.Fatalf("pkg-first transaction: %+v", c.HostManager)
+			}
+			if c.HostManager != nil && (len(c.HostManager.Changes) != 1 || c.HostManager.Changes[0].Name != "pkg") {
+				t.Fatalf("pkg-first transaction: %+v", c.HostManager)
+			}
+			if rest := WithoutChanges(plan, Plan{Changes: []Change{{Name: "pkg"}}}); len(rest.Changes) != 1 || rest.Changes[0].Name != "app" || rest.Digest == plan.Digest && c.HostManager != nil {
+				t.Fatalf("remaining transaction: %+v", rest)
+			}
+		})
 	}
 }
 
@@ -227,17 +256,29 @@ func TestInspectHostRequiresConsistentPkgbase(t *testing.T) {
 		arch = "aarch64"
 	}
 	abi := "FreeBSD:16:" + arch
+	repository := func(name, url, enabled string) string {
+		return "  " + name + ": {\n    url: \"pkg+https://pkg.freebsd.org/" + abi + "/" + url + "\",\n    enabled: " + enabled + "\n  }\n"
+	}
+	standard := repository("base", "base_latest", "yes") + repository("ports", "latest", "yes")
+	renamed := func(p []Package) { p[0].Repository = "FreeBSD-base-old" }
 	for _, test := range []struct {
 		name      string
 		inventory func([]Package)
+		repos     string
+		catalogs  map[string]string
 		unowned   bool
 		running   uint32
 		want      string
+		follows   string
 	}{
 		{name: "snapshot with registered kernel"},
 		{name: "mixed branches", inventory: func(p []Package) { p[1].Version = "16.0" }, want: "host_base_branch_mixed"},
 		{name: "uname outside pkgbase", unowned: true, want: "host_updates_require_pkgbase"},
-		{name: "runtime repository not configured", inventory: func(p []Package) { p[0].Repository = "FreeBSD-base-old" }, want: "host_base_repository_unavailable"},
+		{name: "runtime repository renamed", inventory: renamed, follows: "base"},
+		{name: "runtime repository disabled", repos: repository("base", "base_latest", "no") + repository("ports", "latest", "yes"), want: "host_base_repository_disabled"},
+		{name: "renamed with two base candidates", inventory: renamed, repos: standard + repository("FreeBSD-base-weekly", "base_weekly", "yes"), want: "host_base_repository_unavailable"},
+		{name: "renamed to a custom repository with a catalog", inventory: renamed, repos: repository("custom", "custom", "yes") + repository("ports", "latest", "yes"), catalogs: map[string]string{"custom": "16.snap20261019120000", "ports": ""}, follows: "custom"},
+		{name: "renamed to a catalog on another branch", inventory: renamed, repos: repository("custom", "custom", "yes"), catalogs: map[string]string{"custom": "15.1p1"}, want: "host_base_repository_unavailable"},
 		{name: "running kernel from another major", running: 1500068, want: "host_kernel_major_mismatch"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -255,7 +296,20 @@ func TestInspectHostRequiresConsistentPkgbase(t *testing.T) {
 			if test.running != 0 {
 				running = test.running
 			}
+			repos := standard
+			if test.repos != "" {
+				repos = test.repos
+			}
 			c := NewHostClient(nil)
+			c.CatalogRoot = t.TempDir()
+			for name := range test.catalogs {
+				if err := os.MkdirAll(filepath.Join(c.CatalogRoot, name), 0755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(c.CatalogRoot, name, "db"), []byte("catalog"), 0644); err != nil {
+					t.Fatal(err)
+				}
+			}
 			c.HostOSVersion = func() (uint32, error) { return running, nil }
 			c.RunCommand = func(_ context.Context, args []string) (Result, error) {
 				if slices.Contains(args, "which") {
@@ -265,7 +319,14 @@ func TestInspectHostRequiresConsistentPkgbase(t *testing.T) {
 					return Result{Stdout: "base/FreeBSD-runtime\n"}, nil
 				}
 				if slices.Contains(args, "-vv") {
-					return Result{Stdout: "Repositories:\n  base: {\n    url: \"pkg+https://pkg.freebsd.org/" + abi + "/base_latest\",\n    enabled: yes\n  }\n  ports: {\n    url: \"pkg+https://pkg.freebsd.org/" + abi + "/latest\",\n    enabled: yes\n  }"}, nil
+					return Result{Stdout: "Repositories:\n" + repos}, nil
+				}
+				if slices.Contains(args, "rquery") {
+					version, ok := test.catalogs[args[slices.Index(args, "-r")+1]]
+					if !ok || version == "" {
+						return Result{ExitCode: 1}, nil
+					}
+					return Result{Stdout: version + "\n"}, nil
 				}
 				if slices.Contains(args, "query") {
 					name := args[len(args)-1]
@@ -279,13 +340,22 @@ func TestInspectHostRequiresConsistentPkgbase(t *testing.T) {
 			}
 			info, err := c.InspectHost(t.Context(), inventory)
 			if test.want != "" {
-				if err == nil || err.Error() != test.want {
+				if code, _, _ := strings.Cut(fmt.Sprint(err), ":"); err == nil || code != test.want {
 					t.Fatalf("expected %s, got %+v: %v", test.want, info, err)
+				}
+				if test.want == "host_base_repository_unavailable" && !strings.Contains(err.Error(), "FreeBSD-base-old") {
+					t.Fatalf("error does not name the recorded repository: %v", err)
 				}
 				return
 			}
 			if err != nil || info.Branch != "16.snap" || info.ABI != abi || info.KernelOSVersion != 1600002 || info.PackageManager != "pkg" {
 				t.Fatalf("snapshot inspection: %+v %v", info, err)
+			}
+			if test.follows != "" && (info.Repository != test.follows || info.RecordedRepository != "FreeBSD-base-old") {
+				t.Fatalf("rename was not followed: %+v", info)
+			}
+			if test.follows == "" && (info.Repository != "base" || info.RecordedRepository != "") {
+				t.Fatalf("recorded repository changed: %+v", info)
 			}
 		})
 	}
@@ -314,7 +384,7 @@ func TestHostCandidateArchivesMatchTheRunningBase(t *testing.T) {
 		{name: "base archive from another major", changes: []Change{base}, metadata: map[string]string{"FreeBSD-runtime": "base/FreeBSD-runtime\tFreeBSD:15:amd64\t/\tFreeBSD_version\t1600000"}, want: "host_base_branch_changed"},
 		{name: "sylve epoch downgrade", changes: []Change{{Action: "upgrade", Name: "sylve", From: "0.3.1", To: "0.3.0,1", Repository: "ports"}}, metadata: map[string]string{"sylve": "sysutils/sylve" + ports + "1501000"}, want: "sylve_downgrade_forbidden"},
 		{name: "standalone sylve", changes: []Change{sylve}, metadata: map[string]string{"sylve": "sysutils/sylve" + ports + "1501000"}, preserve: "/usr/local/bin/sylve", want: "standalone_sylve_package_conflict"},
-		{name: "pkg 3", changes: []Change{{Action: "upgrade", Name: "pkg", From: "2.8.4", To: "3.0.0", Repository: "ports"}}, metadata: map[string]string{"pkg": "ports-mgmt/pkg" + ports + "1501000"}, want: "pkg_version_unsupported"},
+		{name: "pkg 3", changes: []Change{{Action: "upgrade", Name: "pkg", From: "2.8.4", To: "3.0.0", Repository: "ports"}}, metadata: map[string]string{"pkg": "ports-mgmt/pkg" + ports + "1501000"}, want: "host_package_manager_upgrade_unsupported: pkg 3.0.0"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			// file:// repositories are read in place, so nothing is fetched into the host's /var/cache/pkg.

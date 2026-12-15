@@ -81,7 +81,25 @@ type Client struct {
 	SylveVersion       string
 	PreserveExecutable string
 	HostSelection      []string
+	HostManager        *Plan
 	HostRebootRequired bool
+	Commit             func() error
+	Activity           func()
+	Progress           func(string)
+	CatalogRoot        string
+}
+
+type activityWriter func()
+
+func (w activityWriter) Write(data []byte) (int, error) {
+	w()
+	return len(data), nil
+}
+
+func (c *Client) progress(phase string) {
+	if c.Progress != nil {
+		c.Progress(phase)
+	}
 }
 
 type Repository struct {
@@ -191,6 +209,9 @@ func (c *Client) Run(ctx context.Context, args ...string) (result Result, err er
 	if err != nil {
 		return Result{}, err
 	}
+	if c.Activity != nil {
+		defer c.Activity()
+	}
 	streaming := false
 	defer func() {
 		if c.Log == nil || streaming {
@@ -200,9 +221,9 @@ func (c *Client) Run(ctx context.Context, args ...string) (result Result, err er
 		includeOutput := err != nil || result.ExitCode != 0
 		if len(args) > 0 {
 			switch args[0] {
-			case "audit", "update", "upgrade", "fetch":
+			case "update", "upgrade", "fetch":
 				includeOutput = true
-			case "-vv":
+			case "audit", "-vv":
 				includeOutput = false
 			}
 		}
@@ -236,8 +257,12 @@ func (c *Client) Run(ctx context.Context, args ...string) (result Result, err er
 	if len(args) > 0 && args[0] == "fetch" && c.Log != nil {
 		log := NewLogWriter(c.Log)
 		defer log.Flush()
-		cmd.Stdout = io.MultiWriter(stdout, log)
-		cmd.Stderr = io.MultiWriter(stderr, log)
+		var progress io.Writer = log
+		if c.Activity != nil {
+			progress = io.MultiWriter(log, activityWriter(c.Activity))
+		}
+		cmd.Stdout = io.MultiWriter(stdout, progress)
+		cmd.Stderr = io.MultiWriter(stderr, progress)
 		streaming = true
 	}
 	err = cmd.Run()
@@ -266,11 +291,14 @@ func commandError(result Result) error {
 	return fmt.Errorf("package_command_failed: exit=%d %s", result.ExitCode, text)
 }
 
-var credentials = regexp.MustCompile(`(?i)(https?|pkg\+https?|ssh)://[^/\s@]+@`)
-var secretQuery = regexp.MustCompile(`(?i)([?&](?:access_token|token|apikey|api_key|key|password|secret)=)[^&\s]+`)
+var credentials = regexp.MustCompile(`(?i)\b([a-z][a-z0-9+.-]*)://[^\s@]+@`)
+var secretQuery = regexp.MustCompile(`(?i)([?&](?:access_token|token|apikey|api_key|key|password|passwd|pass|secret|auth|credential|sig|signature|x-amz-signature|x-amz-credential|x-amz-security-token|x-goog-signature|x-goog-credential)=)[^&\s]+`)
+var authorization = regexp.MustCompile(`(?i)\b((?:proxy-)?authorization\s*:\s*)[^\r\n]+`)
 
 func Redact(text string) string {
-	return secretQuery.ReplaceAllString(credentials.ReplaceAllString(text, "$1://[redacted]@"), "${1}[redacted]")
+	text = credentials.ReplaceAllString(text, "$1://[redacted]@")
+	text = secretQuery.ReplaceAllString(text, "${1}[redacted]")
+	return authorization.ReplaceAllString(text, "${1}[redacted]")
 }
 
 func Probe(binary string) error {
@@ -336,9 +364,6 @@ func (c *Client) Audit(ctx context.Context, inventory []Package, fetch bool) (Au
 		output = output[index:]
 	}
 	report, err := ParseAudit(output, result.ExitCode, inventory)
-	if strings.TrimSpace(result.Stderr) != "" {
-		err = fmt.Errorf("audit_diagnostics_present")
-	}
 	if err != nil {
 		diagnostic := strings.TrimSpace(result.Stderr)
 		if diagnostic == "" {
@@ -386,7 +411,7 @@ func (c *Client) CatalogDigest(ctx context.Context, repos []Repository) (string,
 	}
 	sort.Strings(names)
 	hash := sha256.New()
-	directory, err := c.openJailDirectory("var", "db", "pkg", "repos")
+	directory, err := c.openCatalogDirectory()
 	if err != nil {
 		return "", err
 	}
@@ -431,7 +456,7 @@ func (c *Client) CatalogsPresent(repos []Repository) (bool, error) {
 		if !ValidName(repo.Name) {
 			return false, fmt.Errorf("invalid_package_repository")
 		}
-		directory, err := c.openJailDirectory("var", "db", "pkg", "repos", repo.Name)
+		directory, err := c.openCatalogDirectory(repo.Name)
 		if os.IsNotExist(err) {
 			return false, nil
 		}
@@ -454,11 +479,22 @@ func (c *Client) CatalogsPresent(repos []Repository) (bool, error) {
 	return len(repos) > 0, nil
 }
 
+func (c *Client) openCatalogDirectory(parts ...string) (*os.File, error) {
+	if c.CatalogRoot == "" {
+		return c.openJailDirectory(append([]string{"var", "db", "pkg", "repos"}, parts...)...)
+	}
+	return openDirectory(c.CatalogRoot, parts...)
+}
+
 func (c *Client) openJailDirectory(parts ...string) (*os.File, error) {
 	if err := c.Target.validate(); err != nil {
 		return nil, err
 	}
-	fd, err := unix.Open(filepath.Clean(c.Target.Root), unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW, 0)
+	return openDirectory(c.Target.Root, parts...)
+}
+
+func openDirectory(root string, parts ...string) (*os.File, error) {
+	fd, err := unix.Open(filepath.Clean(root), unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW, 0)
 	if err != nil {
 		return nil, err
 	}
@@ -475,7 +511,7 @@ func (c *Client) openJailDirectory(parts ...string) (*os.File, error) {
 
 var repoStart = regexp.MustCompile(`^\s*([A-Za-z0-9_.-]+):\s*\{`)
 
-func (c *Client) Repositories(ctx context.Context) ([]Repository, string, error) {
+func (c *Client) repositoryList(ctx context.Context) ([]Repository, string, error) {
 	result, err := c.Run(ctx, "-vv")
 	if err != nil {
 		return nil, "", err
@@ -514,6 +550,14 @@ func (c *Client) Repositories(ctx context.Context) ([]Repository, string, error)
 			current.Enabled = strings.HasPrefix(value, "yes") || strings.HasPrefix(value, "true")
 		}
 	}
+	return repos, digest(result.Stdout), nil
+}
+
+func (c *Client) Repositories(ctx context.Context) ([]Repository, string, error) {
+	repos, repoHash, err := c.repositoryList(ctx)
+	if err != nil {
+		return nil, "", err
+	}
 	scope, err := NormalizeScope(c.Scope)
 	if err != nil {
 		return nil, "", err
@@ -535,7 +579,7 @@ func (c *Client) Repositories(ctx context.Context) ([]Repository, string, error)
 	}
 	if scope == ScopeSystem && len(selected) == 0 && c.System != nil {
 		for _, repo := range repos {
-			if repo.Enabled && (strings.HasPrefix(repo.Name, "FreeBSD-base") || strings.Contains(strings.ToLower(repo.URL), "/base_")) {
+			if repo.Enabled && baseRepository(repo) {
 				selected = append(selected, repo)
 			}
 		}
@@ -562,7 +606,11 @@ func (c *Client) Repositories(ctx context.Context) ([]Repository, string, error)
 			}
 		}
 	}
-	return selected, digest(result.Stdout), nil
+	return selected, repoHash, nil
+}
+
+func baseRepository(repo Repository) bool {
+	return strings.HasPrefix(repo.Name, "FreeBSD-base") || strings.Contains(strings.ToLower(repo.URL), "/base_")
 }
 
 func RepositoryArgs(repos []Repository) []string {
