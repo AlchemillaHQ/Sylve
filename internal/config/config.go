@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"net"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -105,6 +106,22 @@ func GetPAMService() string {
 	}
 
 	return "login"
+}
+
+func TrustedProxies() []string {
+	proxies := []string{"127.0.0.0/8", "::1"}
+	if ParsedConfig == nil {
+		return proxies
+	}
+
+	for _, proxy := range ParsedConfig.TrustedProxies {
+		proxy = strings.TrimSpace(proxy)
+		if _, _, err := net.ParseCIDR(proxy); err == nil || net.ParseIP(proxy) != nil {
+			proxies = append(proxies, proxy)
+		}
+	}
+
+	return proxies
 }
 
 func IsRunningInJail() bool {

@@ -14,13 +14,11 @@ import (
 	"errors"
 
 	"github.com/alchemillahq/sylve/internal/config"
-	"github.com/msteinert/pam"
+	"github.com/msteinert/pam/v2"
 )
 
-var pamStartFunc = pam.StartFunc
-
-func (s *Service) AuthenticatePAM(username, password string) (bool, error) {
-	t, err := pamStartFunc(config.GetPAMService(), username, func(s pam.Style, msg string) (string, error) {
+var pamAuthenticate = func(service, username, password string) error {
+	t, err := pam.StartFunc(service, username, func(s pam.Style, msg string) (string, error) {
 		switch s {
 		case pam.PromptEchoOff:
 			return password, nil
@@ -36,13 +34,18 @@ func (s *Service) AuthenticatePAM(username, password string) (bool, error) {
 	})
 
 	if err != nil {
-		return false, err
+		return err
+	}
+	defer t.End()
+
+	return t.Authenticate(0)
+}
+
+func (s *Service) AuthenticatePAM(username, password string) (bool, error) {
+	err := pamAuthenticate(config.GetPAMService(), username, password)
+	if errors.Is(err, pam.ErrAuth) || errors.Is(err, pam.ErrUserUnknown) {
+		return false, nil
 	}
 
-	err = t.Authenticate(0)
-	if err != nil {
-		return false, err
-	}
-
-	return true, nil
+	return err == nil, err
 }

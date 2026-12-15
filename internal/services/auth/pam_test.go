@@ -18,13 +18,13 @@ import (
 	"github.com/alchemillahq/sylve/internal/config"
 	"github.com/alchemillahq/sylve/internal/db/models"
 	"github.com/alchemillahq/sylve/pkg/system"
-	"github.com/msteinert/pam"
+	"github.com/msteinert/pam/v2"
 )
 
 func TestAuthenticatePAMUsesConfiguredService(t *testing.T) {
-	originalStart, originalConfig := pamStartFunc, config.ParsedConfig
+	originalAuthenticate, originalConfig := pamAuthenticate, config.ParsedConfig
 	t.Cleanup(func() {
-		pamStartFunc, config.ParsedConfig = originalStart, originalConfig
+		pamAuthenticate, config.ParsedConfig = originalAuthenticate, originalConfig
 	})
 
 	tests := []struct {
@@ -45,12 +45,12 @@ func TestAuthenticatePAMUsesConfiguredService(t *testing.T) {
 			config.ParsedConfig = test.config
 			startErr := errors.New("PAM start failed")
 			calls := 0
-			pamStartFunc = func(service, _ string, _ func(pam.Style, string) (string, error)) (*pam.Transaction, error) {
+			pamAuthenticate = func(service, _, _ string) error {
 				calls++
 				if service != test.service {
 					t.Fatalf("PAM service = %q, want %q", service, test.service)
 				}
-				return nil, startErr
+				return startErr
 			}
 
 			valid, err := (&Service{}).AuthenticatePAM("alice", "test-password")
@@ -61,6 +61,28 @@ func TestAuthenticatePAMUsesConfiguredService(t *testing.T) {
 				t.Fatalf("PAM start called %d times, want one attempt without fallback", calls)
 			}
 		})
+	}
+}
+
+func TestAuthenticatePAMRejectsWrongCredentialsWithoutAnError(t *testing.T) {
+	original := pamAuthenticate
+	t.Cleanup(func() { pamAuthenticate = original })
+
+	for _, test := range []struct {
+		pamErr  error
+		valid   bool
+		wantErr bool
+	}{
+		{nil, true, false},
+		{pam.ErrAuth, false, false},
+		{pam.ErrUserUnknown, false, false},
+		{pam.ErrAuthinfoUnavail, false, true},
+	} {
+		pamAuthenticate = func(string, string, string) error { return test.pamErr }
+		valid, err := (&Service{}).AuthenticatePAM("alice", "secret")
+		if valid != test.valid || (err != nil) != test.wantErr {
+			t.Errorf("PAM result %v: AuthenticatePAM = (%t, %v)", test.pamErr, valid, err)
+		}
 	}
 }
 

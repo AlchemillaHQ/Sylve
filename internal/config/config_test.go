@@ -203,6 +203,21 @@ func TestWriteConfigPreservesPAMService(t *testing.T) {
 	}
 }
 
+func TestTrustedProxiesAlwaysIncludeLoopback(t *testing.T) {
+	previous := ParsedConfig
+	t.Cleanup(func() { ParsedConfig = previous })
+
+	ParsedConfig = nil
+	if got := strings.Join(TrustedProxies(), ","); got != "127.0.0.0/8,::1" {
+		t.Fatalf("without config: %s", got)
+	}
+
+	ParsedConfig = &internal.SylveConfig{TrustedProxies: []string{" 10.0.0.0/8 ", "192.0.2.10", "proxy.lan", ""}}
+	if got := strings.Join(TrustedProxies(), ","); got != "127.0.0.0/8,::1,10.0.0.0/8,192.0.2.10" {
+		t.Fatalf("with config: %s", got)
+	}
+}
+
 func TestGetUploadsConfigUsesDefaults(t *testing.T) {
 	previous := ParsedConfig
 	ParsedConfig = nil

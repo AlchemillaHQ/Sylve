@@ -515,7 +515,7 @@ func TestOIDCSessionsFollowLockAndRealm(t *testing.T) {
 	}
 	_, _, err = h.login(t, map[string]any{"sub": "sub-alice", "preferred_username": "alice"}, map[string]any{"groups": []string{"infra"}})
 	wantLoginError(t, err, "account_locked")
-	if _, _, err := h.svc.CreateJWT("alice@company", "anything", "sylve", false); err == nil {
+	if _, _, err := h.svc.CreateJWT("alice@company", "anything", "sylve", false, ""); err == nil {
 		t.Fatal("password login worked for a realm user")
 	}
 	if user := h.user(t, "alice@company"); IsPasskeyRegistrationEligible(user) {

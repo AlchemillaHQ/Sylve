@@ -14,6 +14,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -21,11 +22,13 @@ import (
 	"github.com/alchemillahq/sylve/internal/config"
 	"github.com/alchemillahq/sylve/internal/db/models"
 	"github.com/alchemillahq/sylve/internal/handlers/middleware"
+	"github.com/alchemillahq/sylve/internal/logger"
 	authService "github.com/alchemillahq/sylve/internal/services/auth"
 	"github.com/alchemillahq/sylve/internal/testutil"
 	"github.com/alchemillahq/sylve/pkg/utils"
 	"github.com/gin-gonic/gin"
 	"github.com/gin-gonic/gin/binding"
+	"github.com/rs/zerolog"
 )
 
 func TestAuthRequestsUsernameMinimum(t *testing.T) {
@@ -311,6 +314,45 @@ func TestLoginHandlerRejectsOversizedBody(t *testing.T) {
 	}
 	if response.Header().Get("Cache-Control") != "no-store" {
 		t.Fatalf("Cache-Control=%q want=no-store", response.Header().Get("Cache-Control"))
+	}
+}
+
+func TestLoginHandlerLogsForwardedClientOnlyFromTrustedProxies(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	previousConfig, previousLogger := config.ParsedConfig, logger.L
+	t.Cleanup(func() { config.ParsedConfig, logger.L = previousConfig, previousLogger })
+	config.ParsedConfig = &internal.SylveConfig{TrustedProxies: []string{"10.10.30.0/24"}}
+	var logs bytes.Buffer
+	logger.L = zerolog.New(&logs)
+
+	router := gin.New()
+	if err := router.SetTrustedProxies(config.TrustedProxies()); err != nil {
+		t.Fatal(err)
+	}
+	db := testutil.NewSQLiteTestDB(t, &models.User{})
+	router.POST("/api/auth/login", LoginHandler(&authService.Service{DB: db}))
+
+	for _, test := range []struct{ name, peer, forwardedFor, want string }{
+		{"direct client", "198.51.100.1:40000", "203.0.113.9", "198.51.100.1"},
+		{"loopback proxy", "127.0.0.1:40000", "203.0.113.9", "203.0.113.9"},
+		{"configured proxy", "10.10.30.5:40000", "192.0.2.1, 203.0.113.10", "203.0.113.10"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			logs.Reset()
+			request := httptest.NewRequest(http.MethodPost, "/api/auth/login", strings.NewReader(`{"username":"nobody","password":"wrong-secret","authType":"sylve"}`))
+			request.Header.Set("Content-Type", "application/json")
+			request.Header.Set("X-Forwarded-For", test.forwardedFor)
+			request.RemoteAddr = test.peer
+			response := httptest.NewRecorder()
+			router.ServeHTTP(response, request)
+
+			if response.Code != http.StatusUnauthorized {
+				t.Fatalf("status=%d body=%s", response.Code, response.Body.String())
+			}
+			if want := `"remote_ip":"` + test.want + `"`; !strings.Contains(logs.String(), want) {
+				t.Fatalf("want %s in %s", want, logs.String())
+			}
+		})
 	}
 }
 

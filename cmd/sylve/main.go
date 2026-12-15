@@ -466,6 +466,9 @@ func daemonAction(ctx context.Context, c *cli.Command) error {
 	gin.DefaultErrorWriter = io.Discard
 
 	r := gin.Default()
+	if err := r.SetTrustedProxies(config.TrustedProxies()); err != nil {
+		logger.L.Fatal().Err(err).Msg("failed_to_set_trusted_proxies")
+	}
 	r.Use(gzip.Gzip(
 		gzip.BestSpeed,
 		gzip.WithExcludedPaths([]string{

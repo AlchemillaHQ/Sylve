@@ -560,7 +560,7 @@ func TestImportPamUserMirrorsIdentityWithoutUnixMutation(t *testing.T) {
 			if err := service.DB.Create(&models.SystemSecrets{Name: "JWTSecret", Data: "test-jwt-secret"}).Error; err != nil {
 				t.Fatalf("seed JWT secret: %v", err)
 			}
-			userID, token, err := service.CreateJWT(username, sylvePassword, "sylve", false)
+			userID, token, err := service.CreateJWT(username, sylvePassword, "sylve", false, "")
 			if err != nil {
 				t.Fatalf("login with imported username: %v", err)
 			}

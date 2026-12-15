@@ -140,11 +140,11 @@ func TestPoolScrubScheduleRequiresAnAdminSession(t *testing.T) {
 	if err := database.Create(&users).Error; err != nil {
 		t.Fatal(err)
 	}
-	_, token, err := service.CreateJWT("admin", "correct horse battery staple", "sylve", false)
+	_, token, err := service.CreateJWT("admin", "correct horse battery staple", "sylve", false, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := service.CreateJWT("user", "correct horse battery staple", "sylve", false); err == nil {
+	if _, _, err := service.CreateJWT("user", "correct horse battery staple", "sylve", false, ""); err == nil {
 		t.Fatal("non-admin got a session")
 	}
 	router := gin.New()

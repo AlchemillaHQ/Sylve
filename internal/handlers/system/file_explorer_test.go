@@ -232,7 +232,7 @@ func TestFileExplorerDownloadRequiresAuthenticatedCurrentAdmin(t *testing.T) {
 		t.Fatalf("seed admin: %v", err)
 	}
 	auth := authService.NewAuthService(database).(*authService.Service)
-	_, token, err := auth.CreateJWT(user.Username, "correct horse battery staple", "sylve", false)
+	_, token, err := auth.CreateJWT(user.Username, "correct horse battery staple", "sylve", false, "")
 	if err != nil {
 		t.Fatalf("create admin token: %v", err)
 	}

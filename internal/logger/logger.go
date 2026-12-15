@@ -27,8 +27,10 @@ var (
 	logCache sync.Map
 )
 
+const TimeFormat = "2006/01/02 15:04:05"
+
 func InitLogger(environment internal.Environment, dataDir string, level int8) {
-	zerolog.TimeFieldFormat = "2006/01/02 15:04:05"
+	zerolog.TimeFieldFormat = TimeFormat
 
 	switch level {
 	case 0:

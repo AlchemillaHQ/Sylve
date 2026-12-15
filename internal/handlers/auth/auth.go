@@ -222,7 +222,7 @@ func LoginHandler(authService *auth.Service) gin.HandlerFunc {
 			return
 		}
 
-		userId, token, err := authService.CreateJWT(r.Username, r.Password, r.AuthType, r.Remember)
+		userId, token, err := authService.CreateJWT(r.Username, r.Password, r.AuthType, r.Remember, c.ClientIP())
 
 		if err != nil {
 			writeLoginServiceError(c, err)

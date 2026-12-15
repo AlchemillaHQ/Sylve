@@ -69,7 +69,7 @@ func TestEnsureAuthenticatedTrustBoundary(t *testing.T) {
 		return authSvc.ClusterIssuerMembership{Suffrage: "voter"}, nil
 	})
 	peers := cluster.NewClusterService(database, nil, nil).(*cluster.Service)
-	_, localToken, err := service.CreateJWT(user.Username, "correct horse battery staple", "sylve", false)
+	_, localToken, err := service.CreateJWT(user.Username, "correct horse battery staple", "sylve", false, "")
 	if err != nil {
 		t.Fatal(err)
 	}

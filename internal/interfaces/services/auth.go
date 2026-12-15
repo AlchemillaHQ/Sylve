@@ -81,7 +81,7 @@ type EditUserOpts struct {
 
 type AuthServiceInterface interface {
 	GetJWTSecret() (string, error)
-	CreateJWT(username, password, authType string, remember bool) (uint, string, error)
+	CreateJWT(username, password, authType string, remember bool, remoteIP string) (uint, string, error)
 	CreateScopedJWT(userID uint, username, authType, scope string, expiresInSeconds int64) (string, error)
 	RevokeJWT(token string) error
 	VerifyTokenInDb(token string) bool

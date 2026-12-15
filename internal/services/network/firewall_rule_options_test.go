@@ -144,6 +144,17 @@ func TestFirewallCombinedTrafficStreamUsesMainMacroContextAndPreservesWrapperOrd
 	}
 }
 
+func TestFirewallMainConfigEvaluatesFail2banBansBeforeTrafficRules(t *testing.T) {
+	text := buildPFMainConfig("", "", "", "pass in quick from 10.0.0.1", "", "", "", "/tmp/nat-rules.conf", "/tmp/traffic-rules.conf")
+	f2b := strings.Index(text, "anchor \"f2b/*\"\n")
+	if f2b < 0 || strings.Count(text, `anchor "f2b/*"`) != 1 {
+		t.Fatalf("fail2ban anchor missing or duplicated:\n%s", text)
+	}
+	if strings.Index(text, "pass in quick from 10.0.0.1") > f2b || f2b > strings.Index(text, "anchor \"sylve\" {") {
+		t.Fatalf("fail2ban anchor must follow the pre traffic anchor and precede the sylve anchor:\n%s", text)
+	}
+}
+
 func TestFirewallCreatePreservesExplicitDisabledFlag(t *testing.T) {
 	svc, db := newNetworkServiceForTest(t, &models.BasicSettings{}, &networkModels.FirewallTrafficRule{}, &networkModels.FirewallNATRule{}, &networkModels.FirewallAdvancedSettings{})
 	if err := db.Create(&models.BasicSettings{}).Error; err != nil {

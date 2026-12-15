@@ -28,7 +28,7 @@ func TestLoginFollowsGrantsOnceAdminsAreMigrated(t *testing.T) {
 	createLoginTestUser(t, service, "carol", "pw", false)
 	createLoginTestUser(t, service, "admin", "pw", true)
 	login := func(username string) (string, error) {
-		_, token, err := service.CreateJWT(username, "pw", "sylve", false)
+		_, token, err := service.CreateJWT(username, "pw", "sylve", false, "")
 		return token, err
 	}
 

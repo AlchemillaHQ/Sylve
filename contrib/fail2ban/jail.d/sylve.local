@@ -1,0 +1,16 @@
+# Copy to /usr/local/etc/fail2ban/jail.d/ and set logpath and port to match
+# Sylve's config.json.
+
+[sylve]
+enabled   = true
+filter    = sylve
+# <dataPath>/logs.json
+logpath   = /var/db/sylve/logs.json
+# "port" and "httpPort"; a ban only blocks these
+port      = 8181,8182
+banaction = pf
+maxretry  = 5
+findtime  = 10m
+bantime   = 1h
+# Never ban these, e.g. your management network:
+# ignoreip = 127.0.0.1/8 ::1 192.0.2.0/24

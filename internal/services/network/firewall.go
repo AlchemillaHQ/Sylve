@@ -2959,6 +2959,7 @@ func buildPFMainConfig(preRules string, preNatDecl string, postNatDecl string, p
 		b.WriteString("\n# --- sylve: end pre traffic anchor ---\n\n")
 	}
 
+	b.WriteString("anchor \"f2b/*\"\n")
 	b.WriteString("anchor \"sylve\" {\n")
 	b.WriteString("anchor \"traffic-rules\" {\n")
 	b.WriteString(fmt.Sprintf("include %q\n", trafficPath))

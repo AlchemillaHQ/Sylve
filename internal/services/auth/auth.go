@@ -298,7 +298,7 @@ func (s *Service) verifySylvePassword(user *models.User, password string) (bool,
 	return usable, "host_account_unusable", err
 }
 
-func (s *Service) CreateJWT(username, password, authType string, remember bool) (uint, string, error) {
+func (s *Service) CreateJWT(username, password, authType string, remember bool, remoteIP string) (uint, string, error) {
 	username = strings.TrimSpace(username)
 
 	// Rate-limit check
@@ -314,7 +314,7 @@ func (s *Service) CreateJWT(username, password, authType string, remember bool) 
 	if exists && now.Before(attempt.blockedUntil) {
 		attemptSnapshot := *attempt
 		s.loginMu.Unlock()
-		s.logLoginFailure(username, authType, "rate_limited", attemptSnapshot, nil)
+		s.logLoginFailure(remoteIP, username, authType, "rate_limited", attemptSnapshot, nil)
 		return 0, "", &LoginRateLimitError{RetryAfter: time.Until(attemptSnapshot.blockedUntil)}
 	}
 	s.loginMu.Unlock()
@@ -325,37 +325,37 @@ func (s *Service) CreateJWT(username, password, authType string, remember bool) 
 		if err := s.DB.Where("username = ? AND source <> ?", username, clusterModels.UserSourceOIDC).First(&user).Error; err != nil {
 			attempt := s.recordFailedLogin(username)
 			if errors.Is(err, gorm.ErrRecordNotFound) {
-				s.logLoginFailure(username, authType, "user_not_found", attempt, nil)
+				s.logLoginFailure(remoteIP, username, authType, "user_not_found", attempt, nil)
 			} else {
-				s.logLoginFailure(username, authType, "database_lookup_failed", attempt, err)
+				s.logLoginFailure(remoteIP, username, authType, "database_lookup_failed", attempt, err)
 			}
 			return 0, "", fmt.Errorf("invalid_credentials")
 		}
 
 		if valid, reason, err := s.verifySylvePassword(&user, password); err != nil || !valid {
 			attempt := s.recordFailedLogin(username)
-			s.logLoginFailure(username, authType, reason, attempt, err)
+			s.logLoginFailure(remoteIP, username, authType, reason, attempt, err)
 			return 0, "", fmt.Errorf("invalid_credentials")
 		}
 
 		if user.Locked {
-			s.logLoginFailure(username, authType, "account_locked", loginAttempt{}, nil)
+			s.logLoginFailure(remoteIP, username, authType, "account_locked", loginAttempt{}, nil)
 			return 0, "", fmt.Errorf("account_locked")
 		}
 
 		if user.DisablePassword {
-			s.logLoginFailure(username, authType, "password_auth_disabled", loginAttempt{}, nil)
+			s.logLoginFailure(remoteIP, username, authType, "password_auth_disabled", loginAttempt{}, nil)
 			return 0, "", fmt.Errorf("password_auth_disabled")
 		}
 
 		if reason, err := s.loginRefusal(&user); err != nil {
 			attempt := s.recordFailedLogin(username)
-			s.logLoginFailure(username, authType, reason, attempt, nil)
+			s.logLoginFailure(remoteIP, username, authType, reason, attempt, nil)
 			return 0, "", err
 		}
 	} else if authType == "pam" {
 		if !config.IsPAMEnabled() {
-			s.logLoginFailure(username, authType, "pam_disabled", loginAttempt{}, nil)
+			s.logLoginFailure(remoteIP, username, authType, "pam_disabled", loginAttempt{}, nil)
 			return 0, "", fmt.Errorf("pam_auth_disabled")
 		}
 
@@ -363,44 +363,44 @@ func (s *Service) CreateJWT(username, password, authType string, remember bool) 
 
 		if err != nil {
 			attempt := s.recordFailedLogin(username)
-			s.logLoginFailure(username, authType, "pam_error", attempt, err)
+			s.logLoginFailure(remoteIP, username, authType, "pam_error", attempt, err)
 			return 0, "", fmt.Errorf("pam_auth_error")
 		}
 
 		if !valid {
 			attempt := s.recordFailedLogin(username)
-			s.logLoginFailure(username, authType, "credentials_rejected", attempt, nil)
+			s.logLoginFailure(remoteIP, username, authType, "credentials_rejected", attempt, nil)
 			return 0, "", fmt.Errorf("invalid_credentials")
 		}
 
 		if err := s.DB.Where("username = ? AND source <> ?", username, clusterModels.UserSourceOIDC).First(&user).Error; err != nil {
 			attempt := s.recordFailedLogin(username)
 			if errors.Is(err, gorm.ErrRecordNotFound) {
-				s.logLoginFailure(username, authType, "user_not_registered", attempt, nil)
+				s.logLoginFailure(remoteIP, username, authType, "user_not_registered", attempt, nil)
 			} else {
-				s.logLoginFailure(username, authType, "database_lookup_failed", attempt, err)
+				s.logLoginFailure(remoteIP, username, authType, "database_lookup_failed", attempt, err)
 			}
 			return 0, "", fmt.Errorf("user_not_registered_in_sylve")
 		}
 
 		if user.Locked {
-			s.logLoginFailure(username, authType, "account_locked", loginAttempt{}, nil)
+			s.logLoginFailure(remoteIP, username, authType, "account_locked", loginAttempt{}, nil)
 			return 0, "", fmt.Errorf("account_locked")
 		}
 
 		if reason, err := s.loginRefusal(&user); err != nil {
 			attempt := s.recordFailedLogin(username)
-			s.logLoginFailure(username, authType, reason, attempt, nil)
+			s.logLoginFailure(remoteIP, username, authType, reason, attempt, nil)
 			return 0, "", err
 		}
 	} else {
-		s.logLoginFailure(username, authType, "invalid_auth_type", loginAttempt{}, nil)
+		s.logLoginFailure(remoteIP, username, authType, "invalid_auth_type", loginAttempt{}, nil)
 		return 0, "", fmt.Errorf("invalid_auth_type")
 	}
 
 	token, err := s.issueJWT(user, authType, remember)
 	if err != nil {
-		s.logLoginFailure(username, authType, "jwt_issue_failed", loginAttempt{}, err)
+		s.logLoginFailure(remoteIP, username, authType, "jwt_issue_failed", loginAttempt{}, err)
 		return 0, "", err
 	}
 
@@ -410,6 +410,7 @@ func (s *Service) CreateJWT(username, password, authType string, remember bool) 
 	s.loginMu.Unlock()
 
 	logger.L.Info().
+		Str("remote_ip", remoteIP).
 		Str("username", username).
 		Str("auth_type", authType).
 		Uint("user_id", user.ID).
@@ -455,13 +456,14 @@ func (s *Service) pruneLoginAttempts(now time.Time) {
 	}
 }
 
-func (s *Service) logLoginFailure(username, authType, reason string, attempt loginAttempt, err error) {
+func (s *Service) logLoginFailure(remoteIP, username, authType, reason string, attempt loginAttempt, err error) {
 	event := logger.L.Warn()
 	if err != nil {
 		event = logger.L.Error().Err(err)
 	}
 
 	event = event.
+		Str("remote_ip", remoteIP).
 		Str("username", username).
 		Str("auth_type", authType).
 		Str("reason", reason)

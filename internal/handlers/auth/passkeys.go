@@ -64,23 +64,13 @@ func isTrustedForwardingSource(c *gin.Context) bool {
 		return false
 	}
 
-	if ip.IsLoopback() {
-		return true
-	}
-
-	if config.ParsedConfig != nil {
-		for _, proxy := range config.ParsedConfig.TrustedProxies {
-			trimmed := strings.TrimSpace(proxy)
-			if trimmed == "" {
-				continue
-			}
-			if _, cidr, err := net.ParseCIDR(trimmed); err == nil {
-				if cidr.Contains(ip) {
-					return true
-				}
-			} else if parsed := net.ParseIP(trimmed); parsed != nil && parsed.Equal(ip) {
+	for _, proxy := range config.TrustedProxies() {
+		if _, cidr, err := net.ParseCIDR(proxy); err == nil {
+			if cidr.Contains(ip) {
 				return true
 			}
+		} else if parsed := net.ParseIP(proxy); parsed != nil && parsed.Equal(ip) {
+			return true
 		}
 	}
 

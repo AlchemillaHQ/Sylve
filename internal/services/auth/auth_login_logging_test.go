@@ -118,12 +118,13 @@ func TestCreateJWTLogsLocalFailureReasons(t *testing.T) {
 				storedHash = user.Password
 			}
 
-			_, _, err := service.CreateJWT(test.username, test.password, test.authType, false)
+			_, _, err := service.CreateJWT(test.username, test.password, test.authType, false, "203.0.113.7")
 			if err == nil || err.Error() != test.expectedError {
 				t.Fatalf("expected %s, got: %v", test.expectedError, err)
 			}
 
 			output := logs.String()
+			requireLogField(t, output, "remote_ip", "203.0.113.7")
 			requireLogField(t, output, "reason", test.expectedReason)
 			requireLogField(t, output, "username", test.username)
 			requireLogField(t, output, "auth_type", test.authType)
@@ -143,9 +144,9 @@ func TestCreateJWTLogsRateLimitState(t *testing.T) {
 	createLoginTestUser(t, service, "admin", "stored-secret", true)
 
 	for i := 0; i < maxLoginAttempts; i++ {
-		_, _, _ = service.CreateJWT("admin", "wrong-secret", "sylve", false)
+		_, _, _ = service.CreateJWT("admin", "wrong-secret", "sylve", false, "")
 	}
-	_, _, err := service.CreateJWT("admin", "wrong-secret", "sylve", false)
+	_, _, err := service.CreateJWT("admin", "wrong-secret", "sylve", false, "")
 	var rateLimitErr *LoginRateLimitError
 	if err == nil || !errors.As(err, &rateLimitErr) {
 		t.Fatalf("expected rate-limit error, got: %v", err)
@@ -173,7 +174,7 @@ func TestCreateJWTLogsSuccessWithoutSecrets(t *testing.T) {
 		t.Fatalf("failed_to_create_jwt_secret: %v", err)
 	}
 
-	userID, token, err := service.CreateJWT("admin", password, "sylve", true)
+	userID, token, err := service.CreateJWT("admin", password, "sylve", true, "2001:db8::7")
 	if err != nil {
 		t.Fatalf("expected successful login, got: %v", err)
 	}
@@ -185,6 +186,7 @@ func TestCreateJWTLogsSuccessWithoutSecrets(t *testing.T) {
 	if !strings.Contains(output, `"message":"authentication_succeeded"`) {
 		t.Fatalf("expected success log, got: %s", output)
 	}
+	requireLogField(t, output, "remote_ip", "2001:db8::7")
 	if strings.Contains(output, password) || strings.Contains(output, user.Password) || strings.Contains(output, token) {
 		t.Fatalf("authentication secret was written to logs: %s", output)
 	}
@@ -195,7 +197,7 @@ func TestCreateJWTLogsTokenIssueFailure(t *testing.T) {
 	service := newAuthTestService(t)
 	createLoginTestUser(t, service, "admin", "matching-secret", true)
 
-	_, _, err := service.CreateJWT("admin", "matching-secret", "sylve", false)
+	_, _, err := service.CreateJWT("admin", "matching-secret", "sylve", false, "")
 	if err == nil || err.Error() != "jwt_secret_not_found" {
 		t.Fatalf("expected jwt_secret_not_found, got: %v", err)
 	}
@@ -217,7 +219,7 @@ func TestCreateJWTLogsPAMDisabled(t *testing.T) {
 		config.ParsedConfig = previousConfig
 	})
 
-	_, _, err := service.CreateJWT("root", "pam-secret", "pam", false)
+	_, _, err := service.CreateJWT("root", "pam-secret", "pam", false, "")
 	if err == nil || err.Error() != "pam_auth_disabled" {
 		t.Fatalf("expected pam_auth_disabled, got: %v", err)
 	}
@@ -275,7 +277,7 @@ func TestCreateJWTRejectsIneligibleLocalAdministrators(t *testing.T) {
 				t.Fatalf("update test user: %v", err)
 			}
 
-			_, _, err := service.CreateJWT("admin", "matching-secret", "sylve", false)
+			_, _, err := service.CreateJWT("admin", "matching-secret", "sylve", false, "")
 			if err == nil || err.Error() != test.wantError {
 				t.Fatalf("expected %s, got: %v", test.wantError, err)
 			}

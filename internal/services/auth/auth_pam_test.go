@@ -215,7 +215,7 @@ func TestCreateJWTPAMAuthDisabled(t *testing.T) {
 		config.ParsedConfig = originalConfig
 	})
 
-	_, _, err := svc.CreateJWT("root", "password", "pam", false)
+	_, _, err := svc.CreateJWT("root", "password", "pam", false, "")
 	if err == nil {
 		t.Fatalf("expected_error_got_nil")
 	}
