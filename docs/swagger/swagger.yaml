@@ -35098,6 +35098,7 @@ paths:
         - used
         - referenced
         - creation
+        - pool
         in: query
         name: sort[0][field]
         type: string

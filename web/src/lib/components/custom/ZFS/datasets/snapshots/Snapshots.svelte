@@ -125,11 +125,6 @@
 	let table = $derived({
 		columns: [
 			{
-				field: 'id',
-				title: 'ID',
-				visible: false
-			},
-			{
 				field: 'name',
 				title: 'Name',
 				formatter: (cell: CellComponent) => {

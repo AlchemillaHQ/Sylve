@@ -857,7 +857,7 @@ func FlashVolume(zfsService *zfs.Service) gin.HandlerFunc {
 // @Param size query int false "Page size" default(25)
 // @Param search query string false "Search dataset names"
 // @Param nameFilter query string false "Comma-separated filters to exclude. bk_j, svms_, sjs_, ha_ and _template match Sylve snapshot kinds by snapshot name; other values exclude names containing them"
-// @Param sort[0][field] query string false "Sort field" Enums(name,used,referenced,creation)
+// @Param sort[0][field] query string false "Sort field" Enums(name,used,referenced,creation,pool)
 // @Param sort[0][dir] query string false "Sort direction" Enums(asc,desc)
 // @Success 200 {object} internal.APIResponse[zfsServiceInterfaces.PaginatedDatasetsResponse] "Success"
 // @Failure 400 {object} internal.APIResponse[any] "Bad Request"
@@ -885,21 +885,14 @@ func GetPaginatedDatasets(zfsService *zfs.Service) gin.HandlerFunc {
 			}
 		}
 
-		var allowedSortFields = map[string]struct{}{
-			"name":       {},
-			"used":       {},
-			"referenced": {},
-			"creation":   {},
-		}
-
 		if len(request.Sort) > 0 {
 			s := request.Sort[0]
 
-			if _, ok := allowedSortFields[s.Field]; !ok {
+			if !zfs.IsDatasetSortField(s.Field) {
 				c.JSON(http.StatusBadRequest, internal.APIResponse[any]{
 					Status:  "error",
 					Message: "invalid_sort_field",
-					Error:   "sort field must be one of: name, used, referenced, creation",
+					Error:   "sort field must be one of: " + strings.Join(zfs.DatasetSortFields(), ", "),
 					Data:    nil,
 				})
 				return

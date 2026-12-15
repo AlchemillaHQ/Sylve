@@ -586,40 +586,47 @@ func (s *Service) cachedDatasetName(ctx context.Context, guid string) string {
 	return name
 }
 
-func applySort(datasets []*gzfs.Dataset, field, dir string) {
-	if field == "" {
-		return
+var datasetSorters = map[string]func(a, b *gzfs.Dataset) bool{
+	"name":       func(a, b *gzfs.Dataset) bool { return a.Name < b.Name },
+	"used":       func(a, b *gzfs.Dataset) bool { return a.Used < b.Used },
+	"referenced": func(a, b *gzfs.Dataset) bool { return a.Referenced < b.Referenced },
+	"creation":   func(a, b *gzfs.Dataset) bool { return datasetCreation(a) < datasetCreation(b) },
+	"pool": func(a, b *gzfs.Dataset) bool {
+		if a.Pool != b.Pool {
+			return a.Pool < b.Pool
+		}
+		return a.Name < b.Name
+	},
+}
+
+func IsDatasetSortField(field string) bool {
+	_, ok := datasetSorters[field]
+	return ok
+}
+
+func DatasetSortFields() []string {
+	fields := make([]string, 0, len(datasetSorters))
+	for field := range datasetSorters {
+		fields = append(fields, field)
 	}
+	sort.Strings(fields)
+	return fields
+}
 
-	less := func(i, j int) bool { return false }
-
-	switch field {
-	case "name":
-		less = func(i, j int) bool {
-			return datasets[i].Name < datasets[j].Name
-		}
-	case "used":
-		less = func(i, j int) bool {
-			return datasets[i].Used < datasets[j].Used
-		}
-	case "referenced":
-		less = func(i, j int) bool {
-			return datasets[i].Referenced < datasets[j].Referenced
-		}
-	case "creation":
-		less = func(i, j int) bool {
-			return datasetCreation(datasets[i]) < datasetCreation(datasets[j])
-		}
-	default:
+func applySort(datasets []*gzfs.Dataset, field, dir string) {
+	less, ok := datasetSorters[field]
+	if !ok {
 		return
 	}
 
 	if dir == "desc" {
 		sort.SliceStable(datasets, func(i, j int) bool {
-			return less(j, i)
+			return less(datasets[j], datasets[i])
 		})
 	} else {
-		sort.SliceStable(datasets, less)
+		sort.SliceStable(datasets, func(i, j int) bool {
+			return less(datasets[i], datasets[j])
+		})
 	}
 }
 

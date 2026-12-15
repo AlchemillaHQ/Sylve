@@ -184,3 +184,48 @@ func TestApplySortByCreation(t *testing.T) {
 		t.Fatalf("unknown field reordered rows: %v", got)
 	}
 }
+
+func TestApplySortByPool(t *testing.T) {
+	build := func() []*gzfs.Dataset {
+		return []*gzfs.Dataset{
+			{Name: "a/x@1", Pool: "zpool"},
+			{Name: "c/y@1", Pool: "apool"},
+			{Name: "b/y@1", Pool: "apool"},
+			{Name: "d/z@1", Pool: "mpool"},
+		}
+	}
+	names := func(datasets []*gzfs.Dataset) []string {
+		out := []string{}
+		for _, dataset := range datasets {
+			out = append(out, dataset.Name)
+		}
+		return out
+	}
+
+	ascending := build()
+	applySort(ascending, "pool", "asc")
+	if got, want := names(ascending), []string{"b/y@1", "c/y@1", "d/z@1", "a/x@1"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("ascending = %v, want %v", got, want)
+	}
+	descending := build()
+	applySort(descending, "pool", "desc")
+	if got, want := names(descending), []string{"a/x@1", "d/z@1", "c/y@1", "b/y@1"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("descending = %v, want %v", got, want)
+	}
+}
+
+func TestDatasetSortFields(t *testing.T) {
+	if got, want := DatasetSortFields(), []string{"creation", "name", "pool", "referenced", "used"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("DatasetSortFields() = %v, want %v", got, want)
+	}
+	for _, field := range []string{"pool", "name", "creation"} {
+		if !IsDatasetSortField(field) {
+			t.Errorf("IsDatasetSortField(%q) = false", field)
+		}
+	}
+	for _, field := range []string{"", "id", "Pool", "bogus"} {
+		if IsDatasetSortField(field) {
+			t.Errorf("IsDatasetSortField(%q) = true", field)
+		}
+	}
+}

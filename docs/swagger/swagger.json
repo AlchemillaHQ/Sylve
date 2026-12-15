@@ -32217,7 +32217,8 @@
                             "name",
                             "used",
                             "referenced",
-                            "creation"
+                            "creation",
+                            "pool"
                         ],
                         "type": "string",
                         "description": "Sort field",
