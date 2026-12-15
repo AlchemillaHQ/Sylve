@@ -40,6 +40,7 @@
         },
         "httpsnippet": {
             "form-data": "4.0.6"
-        }
+        },
+        "css-what": "^8.1.0"
     }
 }
