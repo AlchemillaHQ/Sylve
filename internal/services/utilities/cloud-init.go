@@ -11,11 +11,14 @@ package utilities
 import (
 	"errors"
 	"fmt"
+	"regexp"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
 	utilitiesModels "github.com/alchemillahq/sylve/internal/db/models/utilities"
 	utilitiesServiceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services/utilities"
+	"github.com/alchemillahq/sylve/pkg/utils"
 	"gorm.io/gorm"
 )
 
@@ -23,7 +26,32 @@ var (
 	ErrCloudInitTemplateInvalid  = errors.New("invalid_cloud_init_template")
 	ErrCloudInitTemplateNotFound = errors.New("cloud_init_template_not_found")
 	ErrCloudInitTemplateConflict = errors.New("cloud_init_template_conflict")
+	ErrCloudInitTemplateYAML     = errors.New("invalid_cloud_init_template_yaml")
 )
+
+var cloudInitYAMLLine = regexp.MustCompile(`line (\d+): (.+)`)
+
+type CloudInitTemplateYAMLError struct {
+	Problem utilitiesServiceInterfaces.CloudInitTemplateYAMLProblem
+}
+
+func (e *CloudInitTemplateYAMLError) Error() string {
+	return fmt.Sprintf("%s: %s: %s", ErrCloudInitTemplateYAML, e.Problem.Field, e.Problem.Problem)
+}
+
+func (e *CloudInitTemplateYAMLError) Unwrap() error {
+	return ErrCloudInitTemplateYAML
+}
+
+func cloudInitTemplateYAMLError(field string, err error) *CloudInitTemplateYAMLError {
+	text := strings.TrimPrefix(strings.TrimSpace(err.Error()), "yaml: ")
+	problem := utilitiesServiceInterfaces.CloudInitTemplateYAMLProblem{Field: field, Problem: text}
+	if match := cloudInitYAMLLine.FindStringSubmatch(text); match != nil {
+		problem.Line, _ = strconv.Atoi(match[1])
+		problem.Problem = strings.TrimSpace(match[2])
+	}
+	return &CloudInitTemplateYAMLError{Problem: problem}
+}
 
 func normalizeCloudInitTemplateRequest(
 	req utilitiesServiceInterfaces.CloudInitTemplateRequest,
@@ -37,6 +65,15 @@ func normalizeCloudInitTemplateRequest(
 	}
 	if req.NetworkConfig == nil {
 		return req, ErrCloudInitTemplateInvalid
+	}
+	for _, part := range []struct{ field, value string }{
+		{"user", req.User},
+		{"meta", req.Meta},
+		{"networkConfig", *req.NetworkConfig},
+	} {
+		if err := utils.ValidateYAML(part.value); err != nil {
+			return req, cloudInitTemplateYAMLError(part.field, err)
+		}
 	}
 	return req, nil
 }

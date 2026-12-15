@@ -551,3 +551,16 @@ func TestGenerateRandomMAC(t *testing.T) {
 		}
 	}
 }
+
+func TestValidateYAML(t *testing.T) {
+	for _, document := range []string{"", "#cloud-config", "instance-id: one\nlocal-hostname: vm"} {
+		if err := ValidateYAML(document); err != nil || !IsValidYAML(document) {
+			t.Errorf("ValidateYAML(%q) = %v, IsValidYAML = %v", document, err, IsValidYAML(document))
+		}
+	}
+	for _, document := range []string{"hostname: a: b", "a: 1\na: 2", "\tkey: value"} {
+		if err := ValidateYAML(document); err == nil || IsValidYAML(document) {
+			t.Errorf("ValidateYAML(%q) = %v, IsValidYAML = %v", document, err, IsValidYAML(document))
+		}
+	}
+}

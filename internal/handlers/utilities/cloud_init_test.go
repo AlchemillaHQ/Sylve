@@ -89,6 +89,56 @@ func TestCloudInitTemplateHandlerReturnsTypedCreationAndStableErrors(t *testing.
 	}
 }
 
+func TestCloudInitTemplateHandlerReportsInvalidYAMLField(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	router := newCloudInitTemplateHandlerRouter(t, utilities.MaxRequestBodyBytes)
+
+	for _, request := range []struct{ method, path string }{
+		{http.MethodPost, "/utilities/cloud-init/templates"},
+		{http.MethodPut, "/utilities/cloud-init/templates/1"},
+	} {
+		response := performCloudInitTemplateRequest(
+			router,
+			request.method,
+			request.path,
+			`{"name":"Template","user":"#cloud-config","meta":"instance-id: one\nlocal-hostname: a: b","networkConfig":""}`,
+		)
+		if response.Code != http.StatusUnprocessableEntity {
+			t.Fatalf("%s status=%d body=%s", request.method, response.Code, response.Body.String())
+		}
+		var payload struct {
+			Error string `json:"error"`
+			Data  struct {
+				Field   string `json:"field"`
+				Line    int    `json:"line"`
+				Problem string `json:"problem"`
+			} `json:"data"`
+		}
+		if err := json.Unmarshal(response.Body.Bytes(), &payload); err != nil {
+			t.Fatal(err)
+		}
+		if payload.Error != "invalid_cloud_init_template_yaml" ||
+			payload.Data.Field != "meta" ||
+			payload.Data.Line != 2 ||
+			payload.Data.Problem != "mapping values are not allowed in this context" {
+			t.Fatalf("%s payload=%+v", request.method, payload)
+		}
+	}
+
+	valid := performCloudInitTemplateRequest(
+		router,
+		http.MethodPost,
+		"/utilities/cloud-init/templates",
+		`{"name":"Template","user":"#cloud-config","meta":"instance-id: one","networkConfig":""}`,
+	)
+	if valid.Code != http.StatusCreated {
+		t.Fatalf("valid create status=%d body=%s", valid.Code, valid.Body.String())
+	}
+	if strings.Contains(valid.Body.String(), `"field"`) {
+		t.Fatalf("success body carried a YAML problem: %s", valid.Body.String())
+	}
+}
+
 func TestCloudInitTemplateHandlerRejectsOversizedBody(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	router := newCloudInitTemplateHandlerRouter(t, 128)

@@ -2,7 +2,11 @@
 	import Button from '$lib/components/ui/button/button.svelte';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import SpanWithIcon from '$lib/components/custom/SpanWithIcon.svelte';
-	import type { CloudInitTemplate, CloudInitTemplateInput } from '$lib/types/utilities/cloud-init';
+	import {
+		CloudInitTemplateYAMLProblemSchema,
+		type CloudInitTemplate,
+		type CloudInitTemplateInput
+	} from '$lib/types/utilities/cloud-init';
 	import CustomValueInput from '$lib/components/ui/custom-input/value.svelte';
 	import { cloudInitPlaceholders, generateTemplate } from '$lib/utils/utilities/cloud-init';
 	import SimpleSelect from '../../SimpleSelect.svelte';
@@ -73,6 +77,17 @@
 					? await updateTemplate(template.id, payload, { hostname: node })
 					: await createTemplate(payload, { hostname: node });
 			if (isAPIResponse(result)) {
+				const yaml = CloudInitTemplateYAMLProblemSchema.safeParse(result.data);
+				if (yaml.success) {
+					const label = { user: 'User Data', meta: 'Meta Data', networkConfig: 'Network Config' }[
+						yaml.data.field
+					];
+					const line = yaml.data.line ? ` (line ${yaml.data.line})` : '';
+					toast.error(`${label} is not valid YAML${line}: ${yaml.data.problem}`, {
+						position: 'bottom-center'
+					});
+					return;
+				}
 				handleAPIError(result);
 				return;
 			}

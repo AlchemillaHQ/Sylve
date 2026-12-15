@@ -19,3 +19,9 @@ type CloudInitTemplateIdentity struct {
 	ID   uint   `json:"id"`
 	Name string `json:"name"`
 }
+
+type CloudInitTemplateYAMLProblem struct {
+	Field   string `json:"field" enums:"user,meta,networkConfig"`
+	Line    int    `json:"line,omitempty"`
+	Problem string `json:"problem"`
+}
