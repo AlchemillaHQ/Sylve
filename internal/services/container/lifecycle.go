@@ -389,6 +389,10 @@ func (s *Service) remove(ctx context.Context, record containerModels.Container) 
 
 func (s *Service) stop(ctx context.Context, record containerModels.Container, timeout uint) error {
 	err := s.api(ctx, record.Pool, "stop", http.MethodPost, fmt.Sprintf("/containers/%s/stop?timeout=%d", record.RuntimeName(), timeout), nil, nil)
+	return s.reap(ctx, record, err)
+}
+
+func (s *Service) reap(ctx context.Context, record containerModels.Container, err error) error {
 	if exec.CommandContext(ctx, "/bin/pkill", "-KILL", "-j", record.RuntimeID).Run() != nil {
 		return err
 	}

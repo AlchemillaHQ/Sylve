@@ -51,7 +51,6 @@ under sponsorship from the FreeBSD Foundation.
 		createdTime,
 		defaultCategories,
 		indexByName,
-		isVisibleSnapshot,
 		pickableDatasets,
 		rollbackBlock,
 		sameNamedInside,
@@ -136,13 +135,14 @@ under sponsorship from the FreeBSD Foundation.
 	let index = $derived(indexByName(snapshots.current));
 	let system = $derived(systemMountpoints(datasets.current));
 	let isScheduled = $derived(scheduledMatcher(jobs.current));
-	let visible = $derived(snapshots.current.filter(isVisibleSnapshot));
-	let pools = $derived([...new Set(visible.map((snapshot) => snapshot.pool))].sort());
+	let pools = $derived([...new Set(snapshots.current.map((snapshot) => snapshot.pool))].sort());
 	let selectedPool = $derived(
 		pool.current === 'all' || pools.includes(pool.current) ? pool.current : 'all'
 	);
 	let poolSnapshots = $derived(
-		selectedPool === 'all' ? visible : visible.filter((snapshot) => snapshot.pool === selectedPool)
+		selectedPool === 'all'
+			? snapshots.current
+			: snapshots.current.filter((snapshot) => snapshot.pool === selectedPool)
 	);
 	let categoryOf = $derived(
 		new Map(

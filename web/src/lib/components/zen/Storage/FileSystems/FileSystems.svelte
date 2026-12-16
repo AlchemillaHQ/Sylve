@@ -84,9 +84,8 @@ under sponsorship from the FreeBSD Foundation.
 	);
 
 	let failed = $derived(initialFailure || Boolean(datasets.error));
-	let rows = $derived(
-		fileSystemRows(datasets.current.filter((dataset) => !isSylveDataset(dataset.name)))
-	);
+	let rows = $derived(fileSystemRows(datasets.current));
+	let parents = $derived(rows.filter((row) => !isSylveDataset(row.dataset.name)));
 	let pools = $derived([...new Set(datasets.current.map((dataset) => dataset.pool))].sort());
 	let selectedId = $state('');
 	let selected = $derived(selectedId ? rows.find((row) => rowId(row) === selectedId) : undefined);
@@ -114,6 +113,7 @@ under sponsorship from the FreeBSD Foundation.
 	}
 
 	function newChildBlock(row: FileSystemRow): string {
+		if (isSylveDataset(row.dataset.name)) return 'Sylve manages this file system.';
 		return isKeyUnavailable(row.dataset) ? 'Its encryption key is not loaded' : '';
 	}
 
@@ -658,7 +658,7 @@ under sponsorship from the FreeBSD Foundation.
 			hostname={initial.hostname}
 			row={editing}
 			parent={editor.parent}
-			parents={rows}
+			parents={editing ? rows : parents}
 			{names}
 			onClose={() => (editor = null)}
 			onSaved={(created) => {

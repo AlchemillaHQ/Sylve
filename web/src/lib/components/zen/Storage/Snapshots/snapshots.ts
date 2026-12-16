@@ -44,10 +44,6 @@ export function sylveSnapshotKind(snapshot: Pick<SnapshotSummary, 'snapshot'>): 
 	return sylveKinds.find(([prefix]) => name.startsWith(prefix))?.[1] ?? null;
 }
 
-export function isVisibleSnapshot(snapshot: SnapshotSummary): boolean {
-	return !isSylveDataset(snapshot.dataset);
-}
-
 export function createdTime(snapshot: SnapshotSummary): number {
 	const time = snapshot.createdAt.getTime();
 	return Number.isFinite(time) && snapshot.createdAt.getUTCFullYear() > 1970 ? time : 0;
@@ -92,7 +88,8 @@ export function snapshotCategory(
 	if (kind === 'Backup') return 'backup';
 	if (kind === 'Replication') return 'replication';
 	if (kind) return 'other';
-	return isScheduled(snapshot) ? 'scheduled' : 'yours';
+	if (isScheduled(snapshot)) return 'scheduled';
+	return isSylveDataset(snapshot.dataset) ? 'other' : 'yours';
 }
 
 export type SnapshotIndex = Map<string, SnapshotSummary[]>;
@@ -162,7 +159,7 @@ const kindReasons: Record<string, string> = {
 export function snapshotSylveUse(snapshot: SnapshotSummary): string {
 	const kind = sylveSnapshotKind(snapshot);
 	if (kind) return kindReasons[kind];
-	if (!isVisibleSnapshot(snapshot))
+	if (isSylveDataset(snapshot.dataset))
 		return 'Sylve manages the file system this snapshot belongs to.';
 	return '';
 }
@@ -188,7 +185,8 @@ export function rollbackBlock(
 	all: SnapshotSummary[],
 	system: Map<string, string>
 ): string {
-	if (!isVisibleSnapshot(target)) return 'Sylve manages the file system this snapshot belongs to.';
+	if (isSylveDataset(target.dataset))
+		return 'Sylve manages the file system this snapshot belongs to.';
 	const mountpoint = system.get(target.dataset);
 	if (mountpoint)
 		return `Its mount point ${mountpoint} belongs to the operating system. Use a boot environment to restore it.`;

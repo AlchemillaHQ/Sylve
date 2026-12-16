@@ -624,32 +624,113 @@ func TestVMStartValidationRejectsUnfilteredSwitchRuntimeModeDrift(t *testing.T) 
 	}
 }
 
-func TestCreateVMXMLFilteredPrivateSwitchKeepsPlainBridgeInterface(t *testing.T) {
-	db := newVMNetworkMutationTestDB(t)
-	vm, sw := seedVMNetworkMutationBase(t, db, 101, "xml-vm")
-	defaultVLAN := 88
-	sw.VLANFiltering = true
-	sw.DefaultAccessVLAN = &defaultVLAN
-	sw.Private = true
-	if err := db.Save(&sw).Error; err != nil {
-		t.Fatalf("failed to update filtered switch: %v", err)
-	}
-	vm.Networks = []vmModels.Network{{
-		VMID: vm.ID, SwitchID: sw.ID, SwitchType: "standard", Emulation: "virtio", Enable: true,
-	}}
+func TestVMStartValidationRequiresLibvirtPortIsolationForPrivateSwitch(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		private bool
+		version uint64
+		wantErr string
+	}{
+		{name: "private switch on libvirt 12.8", private: true, version: 12_008_000, wantErr: "private_switch_requires_libvirt: requires >= 12.9.0, found 12.8.0"},
+		{name: "private switch on libvirt 12.9", private: true, version: 12_009_000},
+		{name: "shared switch on libvirt 12.8", private: false, version: 12_008_000},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			db := newVMNetworkMutationTestDB(t)
+			vm, sw := seedVMNetworkMutationBase(t, db, 105, "private-start-vm")
+			sw.Private = tc.private
+			if err := db.Save(&sw).Error; err != nil {
+				t.Fatalf("update switch: %v", err)
+			}
+			seedVMNetworkAttachment(t, db, vm.ID, sw, nil, true)
 
-	xmlText, err := (&Service{DB: db}).CreateVmXML(vm, t.TempDir())
-	if err != nil {
-		t.Fatalf("failed to create VM XML: %v", err)
+			originalInspect := inspectVMBridgeVLAN
+			inspectVMBridgeVLAN = func(string) (bridgevlan.BridgeState, error) {
+				return bridgevlan.BridgeState{}, nil
+			}
+			t.Cleanup(func() { inspectVMBridgeVLAN = originalInspect })
+
+			versionQueried := false
+			service := &Service{DB: db, libvirtVersionFn: func() (uint64, error) {
+				versionQueried = true
+				return tc.version, nil
+			}}
+			err := service.validateVMNetworksForStart(vm.ID)
+			if versionQueried != tc.private {
+				t.Fatalf("libvirt version queried = %t, want %t", versionQueried, tc.private)
+			}
+			if tc.wantErr == "" {
+				if err != nil {
+					t.Fatalf("start validation failed: %v", err)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+				t.Fatalf("start validation error = %v, want %q", err, tc.wantErr)
+			}
+		})
 	}
-	if !strings.Contains(xmlText, `source bridge="`+sw.BridgeName+`"`) {
-		t.Fatalf("generated XML did not reference filtered bridge: %s", xmlText)
-	}
-	if strings.Contains(xmlText, "<vlan") {
-		t.Fatalf("generated unsupported Libvirt VLAN XML: %s", xmlText)
-	}
-	if strings.Contains(xmlText, "isolated") || strings.Contains(xmlText, "<port") {
-		t.Fatalf("generated unsupported bridge port isolation XML: %s", xmlText)
+}
+
+func TestCreateVMXMLIsolatesPrivateSwitchPortOnlyOnLibvirtWithSupport(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		private      bool
+		version      uint64
+		versionErr   error
+		wantIsolated bool
+		wantErr      string
+	}{
+		{name: "private switch on libvirt 12.9", private: true, version: 12_009_000, wantIsolated: true},
+		{name: "private switch on libvirt 12.8", private: true, version: 12_008_000},
+		{name: "shared switch", private: false, version: 12_009_000},
+		{
+			name: "private switch with unknown libvirt version", private: true,
+			versionErr: errors.New("libvirt down"), wantErr: "failed_to_check_libvirt_port_isolation_support",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			db := newVMNetworkMutationTestDB(t)
+			vm, sw := seedVMNetworkMutationBase(t, db, 101, "xml-vm")
+			defaultVLAN := 88
+			sw.VLANFiltering = true
+			sw.DefaultAccessVLAN = &defaultVLAN
+			sw.Private = tc.private
+			if err := db.Save(&sw).Error; err != nil {
+				t.Fatalf("failed to update filtered switch: %v", err)
+			}
+			vm.Networks = []vmModels.Network{{
+				VMID: vm.ID, SwitchID: sw.ID, SwitchType: "standard", Emulation: "virtio", Enable: true,
+			}}
+
+			versionQueried := false
+			service := &Service{DB: db, libvirtVersionFn: func() (uint64, error) {
+				versionQueried = true
+				return tc.version, tc.versionErr
+			}}
+			xmlText, err := service.CreateVmXML(vm, t.TempDir())
+			if versionQueried != tc.private {
+				t.Fatalf("libvirt version queried = %t, want %t", versionQueried, tc.private)
+			}
+			if tc.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+					t.Fatalf("CreateVmXML error = %v, want %q", err, tc.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("failed to create VM XML: %v", err)
+			}
+			if !strings.Contains(xmlText, `source bridge="`+sw.BridgeName+`"`) {
+				t.Fatalf("generated XML did not reference filtered bridge: %s", xmlText)
+			}
+			if strings.Contains(xmlText, "<vlan") {
+				t.Fatalf("generated unsupported Libvirt VLAN XML: %s", xmlText)
+			}
+			if got := strings.Contains(xmlText, `<port isolated="yes">`); got != tc.wantIsolated {
+				t.Fatalf("isolated port in XML = %t, want %t: %s", got, tc.wantIsolated, xmlText)
+			}
+		})
 	}
 }
 

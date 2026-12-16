@@ -16,24 +16,40 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
 
 	containerModels "github.com/alchemillahq/sylve/internal/db/models/container"
+	"github.com/alchemillahq/sylve/internal/logger"
 	storagezfs "github.com/alchemillahq/sylve/pkg/storage/zfs"
 	"github.com/alchemillahq/sylve/pkg/utils"
 )
 
 const (
-	podmanBinary = "/usr/local/bin/podman"
-	cniPlugins   = "/usr/local/libexec/cni"
-	runDir       = "/var/run/sylve/podman"
-	dnsnameDir   = "/run/containers/cni/dnsname"
-	commandPath  = "/sbin:/bin:/usr/sbin:/usr/bin:/usr/local/sbin:/usr/local/bin"
-	podmanURL    = "http://podman/v5.0.0"
-	apiURL       = podmanURL + "/libpod"
+	podmanBinary   = "/usr/local/bin/podman"
+	cniPlugins     = "/usr/local/libexec/cni"
+	aardvarkBinary = "/usr/local/bin/aardvark-dns"
+	runDir         = "/var/run/sylve/podman"
+	dnsnameDir     = "/run/containers/cni/dnsname"
+	commandPath    = "/sbin:/bin:/usr/sbin:/usr/bin:/usr/local/sbin:/usr/local/bin"
+	podmanURL      = "http://podman/v5.0.0"
+	apiURL         = podmanURL + "/libpod"
+
+	backendCNI      = "cni"
+	backendNetavark = "netavark"
+	dnsBindPort     = 5300
 )
+
+var netavarkBinary = "/usr/local/libexec/podman/netavark"
+
+func networkBackend() string {
+	if _, err := os.Stat(netavarkBinary); err == nil {
+		return backendNetavark
+	}
+	return backendCNI
+}
 
 func (s *Service) path(elem ...string) string {
 	return filepath.Join(append([]string{s.DataDir}, elem...)...)
@@ -293,9 +309,10 @@ func serviceSocket(pool string) string {
 }
 
 func (s *Service) ensurePool(ctx context.Context, pool string) error {
+	backend := networkBackend()
 	s.poolMu.Lock()
 	defer s.poolMu.Unlock()
-	if s.pools[pool] {
+	if s.pools[pool] == backend {
 		return nil
 	}
 
@@ -319,19 +336,22 @@ func (s *Service) ensurePool(ctx context.Context, pool string) error {
 	}
 
 	poolRun := filepath.Join(runDir, pool)
+	network := fmt.Sprintf("network_backend = %q\nnetwork_config_dir = %q\ncni_plugin_dirs = [%q, %q]\n",
+		backendCNI, s.path("cni", "net.d"), s.path("cni", "plugins"), cniPlugins)
+	if backend == backendNetavark {
+		network = fmt.Sprintf("network_backend = %q\nnetwork_config_dir = %q\ndns_bind_port = %d\n",
+			backendNetavark, s.path("netavark", "networks"), dnsBindPort)
+	}
 	containersConf := fmt.Sprintf(`[containers]
 log_size_max = 10485760
 
 [network]
-network_backend = "cni"
-network_config_dir = %q
-cni_plugin_dirs = [%q, %q]
-
+%s
 [engine]
 runtime = "ocijail"
 tmp_dir = %q
 image_copy_tmp_dir = %q
-`, s.path("cni", "net.d"), s.path("cni", "plugins"), cniPlugins, filepath.Join(poolRun, "libpod"), downloads)
+`, network, filepath.Join(poolRun, "libpod"), downloads)
 	storageConf := fmt.Sprintf(`[storage]
 driver = "zfs"
 graphroot = %q
@@ -341,6 +361,7 @@ runroot = %q
 fsname = %q
 `, graphRoot, filepath.Join(poolRun, "runroot"), images.Name)
 
+	previous := s.configuredBackend(pool)
 	files := map[string]string{
 		s.path("pools", pool, "containers.conf"): containersConf,
 		s.path("pools", pool, "storage.conf"):    storageConf,
@@ -353,11 +374,67 @@ fsname = %q
 	if err := os.MkdirAll(poolRun, 0o700); err != nil {
 		return err
 	}
-	if s.pools == nil {
-		s.pools = map[string]bool{}
+	if err := s.writeNetworks(ctx); err != nil {
+		return err
 	}
-	s.pools[pool] = true
+	if previous != "" && previous != backend {
+		logger.L.Info().Str("pool", pool).Str("from", previous).Str("to", backend).Msg("container_network_backend_changed")
+		s.serviceMu.Lock()
+		s.stopService(pool)
+		s.serviceMu.Unlock()
+		s.moveContainers(context.WithoutCancel(ctx), pool)
+	}
+	if s.pools == nil {
+		s.pools = map[string]string{}
+	}
+	s.pools[pool] = backend
 	return nil
+}
+
+func (s *Service) configuredBackend(pool string) string {
+	data, err := os.ReadFile(s.path("pools", pool, "containers.conf"))
+	if err != nil {
+		return ""
+	}
+	for _, backend := range []string{backendCNI, backendNetavark} {
+		if strings.Contains(string(data), fmt.Sprintf("network_backend = %q", backend)) {
+			return backend
+		}
+	}
+	return ""
+}
+
+func (s *Service) moveContainers(ctx context.Context, pool string) {
+	var records []containerModels.Container
+	if err := s.DB.WithContext(ctx).Where("pool = ? AND network_id IS NOT NULL AND creation_pending = ?", pool, false).
+		Find(&records).Error; err != nil {
+		logger.L.Error().Err(err).Str("pool", pool).Msg("container_network_backend_move_failed")
+		return
+	}
+	output, err := s.podman(ctx, pool, nil, "ps", "--format", "{{.Names}}")
+	if err != nil {
+		logger.L.Error().Err(err).Str("pool", pool).Msg("container_network_backend_move_failed")
+		return
+	}
+	running := strings.Fields(output)
+	var moving []containerModels.Container
+	for _, record := range records {
+		if slices.Contains(running, record.RuntimeName()) {
+			moving = append(moving, record)
+		}
+	}
+	for _, record := range moving {
+		_, err := s.podman(ctx, pool, nil, "stop", "--time", fmt.Sprint(record.StopTimeout), record.RuntimeName())
+		if err = s.reap(ctx, record, err); err != nil {
+			logger.L.Warn().Err(err).Uint("oc_id", record.OCID).Msg("container_network_backend_move_stop")
+		}
+	}
+	for _, record := range moving {
+		if _, err := s.podman(ctx, pool, nil, "start", record.RuntimeName()); err != nil {
+			logger.L.Error().Err(err).Uint("oc_id", record.OCID).Msg("container_network_backend_move_start_failed")
+		}
+		s.changed(record.OCID)
+	}
 }
 
 func (s *Service) writeShared(ctx context.Context) error {

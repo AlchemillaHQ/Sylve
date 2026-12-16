@@ -71,7 +71,6 @@ type SylveConfig struct {
 	Port           int             `json:"port"`
 	HTTPPort       int             `json:"httpPort"`
 	LogLevel       int8            `json:"logLevel"`
-	WANInterfaces  []string        `json:"wanInterfaces"`
 	Admin          BaseConfigAdmin `json:"admin"`
 	DataPath       string          `json:"dataPath"`
 	TLS            *TLSConfig      `json:"tlsConfig,omitempty"`

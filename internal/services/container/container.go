@@ -51,7 +51,7 @@ type Service struct {
 	changedMu        sync.Mutex
 	changing         map[uint]bool
 	poolMu           sync.Mutex
-	pools            map[string]bool
+	pools            map[string]string // network backend each pool's podman is configured for
 	serviceMu        sync.Mutex
 	services         map[string]*podmanService
 	stateMu          sync.Mutex
@@ -119,9 +119,13 @@ func (s *Service) enabled(ctx context.Context) (bool, error) {
 }
 
 func (s *Service) Reconcile(ctx context.Context) error {
-	for _, binary := range []string{podmanBinary, "/usr/local/bin/ocijail", "/usr/local/bin/conmon", cniPlugins + "/bridge", cniPlugins + "/dnsname"} {
+	packages, network := "podman cni-dnsname", []string{cniPlugins + "/bridge", cniPlugins + "/dnsname"}
+	if networkBackend() == backendNetavark {
+		packages, network = "podman netavark aardvark-dns", []string{netavarkBinary, aardvarkBinary}
+	}
+	for _, binary := range append([]string{podmanBinary, "/usr/local/bin/ocijail", "/usr/local/bin/conmon"}, network...) {
 		if _, err := os.Stat(binary); err != nil {
-			return fmt.Errorf("podman_not_installed: missing %s (pkg install podman cni-dnsname)", binary)
+			return fmt.Errorf("podman_not_installed: missing %s (pkg install %s)", binary, packages)
 		}
 	}
 	if s.PrepareHost != nil {
@@ -132,16 +136,7 @@ func (s *Service) Reconcile(ctx context.Context) error {
 	if err := s.writeShared(ctx); err != nil {
 		return err
 	}
-	var networks []containerModels.Network
-	if err := s.DB.WithContext(ctx).Find(&networks).Error; err != nil {
-		return err
-	}
-	for _, network := range networks {
-		if err := s.writeConflist(network); err != nil {
-			return err
-		}
-	}
-	return nil
+	return s.writeNetworks(ctx)
 }
 
 func (s *Service) Startup(ctx context.Context) error {

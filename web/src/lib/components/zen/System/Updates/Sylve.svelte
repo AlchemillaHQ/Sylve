@@ -17,7 +17,7 @@ under sponsorship from the FreeBSD Foundation.
 	import * as Tooltip from '$lib/components/ui/tooltip/index.js';
 	import Panel from '$lib/components/zen/Dashboard/Panel.svelte';
 	import PanelButton from '$lib/components/zen/Dashboard/PanelButton.svelte';
-	import { hostUpdateReason } from '$lib/types/system/updates';
+	import { hostUpdateReason, sylveReleaseReason } from '$lib/types/system/updates';
 	import { formatBytesBinary } from '$lib/utils/bytes';
 	import { isAPIResponse, isRequestCancellation } from '$lib/utils/http';
 	import { format } from 'date-fns';
@@ -27,7 +27,7 @@ under sponsorship from the FreeBSD Foundation.
 	import { useUpdatesData } from './data.svelte';
 	import Operation from './Operation.svelte';
 	import Status from './Status.svelte';
-	import { ago, channelOf, reasonOf, SUPERUSER_ONLY } from './updates';
+	import { ago, channelOf, SUPERUSER_ONLY, unreachable } from './updates';
 
 	type Line = { text: string; alert?: boolean };
 
@@ -104,7 +104,9 @@ under sponsorship from the FreeBSD Foundation.
 		if (packaged) return { text: 'Sylve updates with the host packages' };
 		if (!checkable) return { text: modeBlock, alert: true };
 		if (releaseError) {
-			const reason = reasonOf(releaseError, 'Sylve couldn’t be reached.');
+			const reason = unreachable(releaseError)
+				? 'Sylve couldn’t be reached.'
+				: sylveReleaseReason(releaseError, release?.freebsd, view.releaseUserland);
 			return {
 				text: releaseError.startsWith('sylve_') ? reason : `Check failed: ${reason}`,
 				alert: true

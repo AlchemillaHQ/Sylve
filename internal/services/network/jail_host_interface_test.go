@@ -14,8 +14,6 @@ import (
 	"net"
 	"testing"
 
-	"github.com/alchemillahq/sylve/internal"
-	"github.com/alchemillahq/sylve/internal/config"
 	jailModels "github.com/alchemillahq/sylve/internal/db/models/jail"
 	networkModels "github.com/alchemillahq/sylve/internal/db/models/network"
 	networkAttachment "github.com/alchemillahq/sylve/internal/network/attachment"
@@ -49,10 +47,6 @@ func TestJailHostInterfaceTargetsEligibilityRules(t *testing.T) {
 	}).Error; err != nil {
 		t.Fatalf("seed static route: %v", err)
 	}
-	originalConfig := config.ParsedConfig
-	config.ParsedConfig = &internal.SylveConfig{WANInterfaces: []string{"em7"}}
-	t.Cleanup(func() { config.ParsedConfig = originalConfig })
-
 	ether := "02:00:00:00:00:01"
 	stubHostInterfaceL3Interfaces(t, []*iface.Interface{
 		{Name: "ixl0", Ether: ether},
@@ -67,7 +61,6 @@ func TestJailHostInterfaceTargetsEligibilityRules(t *testing.T) {
 		{Name: "em4", Ether: ether, IPv6: []iface.IPv6{{IP: net.ParseIP("fe80::1")}}},
 		{Name: "em5", Ether: ether},
 		{Name: "em6", Ether: ether},
-		{Name: "em7", Ether: ether},
 		{Name: "em8", Ether: ether, IPv6: []iface.IPv6{{IP: net.ParseIP("2001:db8::8")}}},
 		{Name: "aaaep_net1a", Ether: ether, Groups: []string{"epair", "sylve"}},
 		{Name: "lo0", Groups: []string{"lo"}},
@@ -97,7 +90,6 @@ func TestJailHostInterfaceTargetsEligibilityRules(t *testing.T) {
 		"em4":         "",
 		"em5":         "host_interface_host_ip_configured",
 		"em6":         "host_interface_in_use_by_static_route",
-		"em7":         "host_interface_in_use_by_container_nat",
 		"em8":         "host_interface_has_addresses",
 		"aaaep_net1a": "host_interface_unsupported_type",
 		"lo0":         "host_interface_unsupported_type",

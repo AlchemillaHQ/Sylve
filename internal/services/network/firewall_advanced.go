@@ -152,7 +152,7 @@ func checkFirewallAdvancedSection(section firewallAdvancedSection, text string) 
 			keyword := words[0].text
 			if strings.HasSuffix(keyword, "anchor") && len(words) > 1 {
 				name := strings.ToLower(strings.TrimLeft(words[1].text, "/"))
-				if strings.HasPrefix(name, "sylve") || strings.HasPrefix(name, "cni-rdr") {
+				if strings.HasPrefix(name, "sylve") || strings.HasPrefix(name, "cni-rdr") || strings.HasPrefix(name, "netavark") {
 					return fail("advanced_section_uses_reserved_anchor")
 				}
 			}

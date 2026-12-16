@@ -24,7 +24,13 @@ under sponsorship from the FreeBSD Foundation.
 	import { watch } from 'runed';
 	import { onDestroy, untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
-	import { isEncrypted, isKeyUnavailable, isPoolRoot, type FileSystemRow } from './filesystems';
+	import {
+		isEncrypted,
+		isKeyUnavailable,
+		isPoolRoot,
+		isSylveDataset,
+		type FileSystemRow
+	} from './filesystems';
 	import {
 		INHERIT,
 		advancedTunables,
@@ -71,6 +77,7 @@ under sponsorship from the FreeBSD Foundation.
 	const lifetime = new AbortController();
 	const target = untrack(() => row?.dataset);
 	const mode = target ? 'edit' : 'new';
+	const managed = !!target && isSylveDataset(target.name);
 	const initial: Draft = untrack(() =>
 		target
 			? editDraft(target)
@@ -258,7 +265,7 @@ under sponsorship from the FreeBSD Foundation.
 			{placeholder}
 			autocomplete="off"
 			spellcheck={false}
-			disabled={saving}
+			disabled={saving || (key === 'mountpoint' && managed)}
 			class={key === 'mountpoint' ? 'font-mono text-sm' : undefined}
 			onblur={() => (touched[key] = true)}
 			aria-invalid={error ? true : undefined}
@@ -496,7 +503,9 @@ under sponsorship from the FreeBSD Foundation.
 							mountPlaceholder,
 							mode === 'new'
 								? 'Where the file system appears on this node. Leave it empty to place it under the parent’s mount point. Use none to keep it unmounted, or legacy to mount it outside ZFS.'
-								: 'Where the file system appears on this node. Use none to keep it unmounted, or legacy to mount it outside ZFS.'
+								: managed
+									? 'Sylve manages this file system’s mount point.'
+									: 'Where the file system appears on this node. Use none to keep it unmounted, or legacy to mount it outside ZFS.'
 						)}
 						{#if mode === 'new'}
 							{@render select(

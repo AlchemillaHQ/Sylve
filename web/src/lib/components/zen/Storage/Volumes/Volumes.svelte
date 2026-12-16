@@ -45,8 +45,8 @@ under sponsorship from the FreeBSD Foundation.
 		sharedBlock,
 		isSparse,
 		parentChoices,
+		sortedByName,
 		userLabel,
-		visibleDatasets,
 		volumeSize,
 		volumeUsers,
 		type VolumeUser,
@@ -105,7 +105,7 @@ under sponsorship from the FreeBSD Foundation.
 	const pool = new PersistedState(`sylve-zen-volumes-pool:${initial.hostname}`, 'all');
 
 	let failed = $derived(initialFailure || Boolean(datasets.error));
-	let volumes = $derived(visibleDatasets(datasets.current));
+	let volumes = $derived(sortedByName(datasets.current));
 	let users = $derived(volumeUsers(targets.current));
 	let pools = $derived([...new Set(volumes.map((volume) => volume.pool))].sort());
 	let selectedPool = $derived(
@@ -571,7 +571,7 @@ under sponsorship from the FreeBSD Foundation.
 			hostname={initial.hostname}
 			volume={editing}
 			parent={defaultParent()}
-			{parents}
+			parents={editing ? fileSystems.current : parents}
 			{names}
 			users={editing ? usersOf(editing) : []}
 			onClose={() => (editor = null)}

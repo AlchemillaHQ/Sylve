@@ -10,6 +10,7 @@
 	import {
 		hostUpdateReason,
 		hostUpdateSuperuserOnly,
+		sylveReleaseReason,
 		type HostUpdateContext
 	} from '$lib/types/system/updates';
 	import { isAPIResponse, isRequestCancellation } from '$lib/utils/http';
@@ -190,7 +191,9 @@
 									? 'Update incompatible'
 									: 'Check unavailable'}
 							</p>
-							<p class="text-destructive">{hostUpdateReason(releaseError)}</p>
+							<p class="text-destructive">
+								{sylveReleaseReason(releaseError, view.release?.freebsd, view.releaseUserland)}
+							</p>
 						</div>
 					{:else if (view?.releaseAvailable || previewOnly) && view?.release}
 						<div class="space-y-4 border-t pt-4 text-sm">

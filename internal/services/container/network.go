@@ -4,6 +4,7 @@ package container
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -92,7 +93,7 @@ func (s *Service) CreateNetwork(ctx context.Context, req containerServiceInterfa
 				return err
 			}
 		}
-		return s.writeConflist(network)
+		return s.writeNetwork(network)
 	})
 	if err == nil && network.SwitchID == nil {
 		s.applyFirewall()
@@ -168,6 +169,59 @@ func (s *Service) freeSubnet(ctx context.Context) (string, error) {
 	return "", fmt.Errorf("no_free_subnet: specify one")
 }
 
+func (s *Service) writeNetworks(ctx context.Context) error {
+	var networks []containerModels.Network
+	if err := s.DB.WithContext(ctx).Find(&networks).Error; err != nil {
+		return err
+	}
+	for _, network := range networks {
+		if err := s.writeNetwork(network); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *Service) writeNetwork(network containerModels.Network) error {
+	if networkBackend() == backendNetavark {
+		return s.writeNetavarkNetwork(network)
+	}
+	return s.writeConflist(network)
+}
+
+func (s *Service) writeNetavarkNetwork(network containerModels.Network) error {
+	subnet := map[string]any{"subnet": network.Subnet, "gateway": network.Gateway}
+	if network.RangeStart != "" || network.RangeEnd != "" {
+		leases := map[string]string{}
+		if network.RangeStart != "" {
+			leases["start_ip"] = network.RangeStart
+		}
+		if network.RangeEnd != "" {
+			leases["end_ip"] = network.RangeEnd
+		}
+		subnet["lease_range"] = leases
+	}
+	nat := network.SwitchID == nil
+	options := map[string]string{"isolate": "false"}
+	if !nat {
+		options = map[string]string{"mode": "unmanaged"}
+	}
+	data, err := json.MarshalIndent(map[string]any{
+		"name": network.PodmanName(), "id": fmt.Sprintf("%x", sha256.Sum256([]byte(network.PodmanName()))),
+		"driver": "bridge", "network_interface": network.Bridge, "created": network.CreatedAt,
+		"subnets": []any{subnet}, "dns_enabled": nat, "options": options,
+		"ipam_options": map[string]string{"driver": "host-local"},
+	}, "", "  ")
+	if err != nil {
+		return err
+	}
+	return writeFile(s.netavarkNetworkPath(network), string(data)+"\n", 0o600)
+}
+
+func (s *Service) netavarkNetworkPath(network containerModels.Network) string {
+	return s.path("netavark", "networks", network.PodmanName()+".json")
+}
+
 func (s *Service) writeConflist(network containerModels.Network) error {
 	ipRange := map[string]string{"subnet": network.Subnet, "gateway": network.Gateway}
 	if network.RangeStart != "" {
@@ -219,8 +273,10 @@ func (s *Service) DeleteNetwork(ctx context.Context, id uint) error {
 	if err := s.DB.WithContext(ctx).Delete(&network).Error; err != nil {
 		return err
 	}
-	if err := os.Remove(s.conflistPath(network)); err != nil && !os.IsNotExist(err) {
-		return err
+	for _, path := range []string{s.conflistPath(network), s.netavarkNetworkPath(network)} {
+		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+			return err
+		}
 	}
 	if network.SwitchID == nil {
 		_ = exec.CommandContext(ctx, "/sbin/ifconfig", network.Bridge, "destroy").Run()

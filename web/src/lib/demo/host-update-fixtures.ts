@@ -69,6 +69,7 @@ function initial(node: string): DemoState {
 		release: null,
 		releaseCheckedAt: null,
 		releaseError: '',
+		releaseUserland: '',
 		releaseAvailable: false,
 		ready: supported,
 		pkgbase: supported,

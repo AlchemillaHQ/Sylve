@@ -111,10 +111,11 @@ func (s *Service) CheckDHCPServer() error {
 }
 
 func (s *Service) CheckContainers() error {
-	for _, p := range []string{"podman", "cni-dnsname"} {
-		if !pkg.IsPackageInstalled(p) {
-			return fmt.Errorf("containers_required_package_%s_not_installed", p)
-		}
+	if !pkg.IsPackageInstalled("podman") {
+		return fmt.Errorf("containers_required_package_podman_not_installed")
+	}
+	if !pkg.IsPackageInstalled("netavark") && !pkg.IsPackageInstalled("cni-dnsname") {
+		return fmt.Errorf("containers_required_package_cni-dnsname_not_installed")
 	}
 
 	return nil

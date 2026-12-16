@@ -509,7 +509,7 @@ func (s *Service) SetReleaseChannel(ctx context.Context, channel string) (models
 		return state, err
 	}
 	err = s.DB.WithContext(ctx).Model(&state).Updates(map[string]any{
-		"release_channel": channel, "release": nil, "release_checked_at": nil, "release_error": "",
+		"release_channel": channel, "release": nil, "release_checked_at": nil, "release_error": "", "release_userland": "",
 	}).Error
 	if err != nil {
 		return state, err

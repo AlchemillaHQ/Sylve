@@ -1768,6 +1768,7 @@ msgstr "Reset"
 #: src/lib/components/zen/Network/Firewall/NAT/Editor.svelte
 #: src/lib/components/zen/Network/Firewall/NAT/ReturnRoutes.svelte
 #: src/lib/components/zen/Network/Firewall/Reorder.svelte
+#: src/lib/components/zen/Network/Firewall/ResetConnections.svelte
 #: src/lib/components/zen/Network/Firewall/Traffic/Editor.svelte
 #: src/lib/components/zen/Network/Interfaces/Details.svelte
 #: src/lib/components/zen/Network/Interfaces/HostIPEditor.svelte
@@ -28713,6 +28714,7 @@ msgstr "Datasets couldn’t be loaded."
 #: src/lib/components/zen/Network/Firewall/Delete.svelte
 #: src/lib/components/zen/Network/Firewall/Logs/Logs.svelte
 #: src/lib/components/zen/Network/Firewall/NAT/NAT.svelte
+#: src/lib/components/zen/Network/Firewall/ResetConnections.svelte
 #: src/lib/components/zen/Network/Firewall/Traffic/Traffic.svelte
 #: src/lib/components/zen/Network/GlobalConfig/GlobalConfig.svelte
 #: src/lib/components/zen/Network/Interfaces/Interfaces.svelte
@@ -29492,10 +29494,6 @@ msgstr "Has Host IP configuration"
 #: src/lib/components/custom/Jail/Network/Form.svelte
 msgid "Has IP addresses"
 msgstr "Has IP addresses"
-
-#: src/lib/components/custom/Jail/Network/Form.svelte
-msgid "Used for container NAT"
-msgstr "Used for container NAT"
 
 #: src/lib/components/custom/Jail/Network/Form.svelte
 msgid "Used by a static route"
@@ -38553,6 +38551,7 @@ msgid "Duplicate workloads and shared storage are fenced off"
 msgstr "Duplicate workloads and shared storage are fenced off"
 
 #: src/lib/components/zen/Datacenter/Cluster/ForceReset.svelte
+#: src/lib/components/zen/Network/Firewall/ResetConnections.svelte
 msgid "<0/> Resetting…"
 msgstr "<0/> Resetting…"
 
@@ -53079,3 +53078,45 @@ msgstr "WireGuard Requires Host Access"
 #: src/routes/[node]/network/vpn/wireguard/server/+page.svelte
 msgid "You do not have permission to read WireGuard on this node."
 msgstr "You do not have permission to read WireGuard on this node."
+
+#: src/lib/components/custom/Network/Firewall/ResetConnections.svelte
+#: src/lib/components/zen/Network/Firewall/ResetConnections.svelte
+msgid "Connections reset"
+msgstr "Connections reset"
+
+#: src/lib/components/custom/Network/Firewall/ResetConnections.svelte
+#: src/lib/components/custom/Network/Firewall/ResetConnections.svelte
+#: src/lib/components/zen/Network/Firewall/ResetConnections.svelte
+#: src/lib/components/zen/Network/Firewall/ResetConnections.svelte
+#: src/lib/components/zen/Network/Firewall/ResetConnections.svelte
+msgid "Reset Connections"
+msgstr "Reset Connections"
+
+#: src/lib/components/custom/Network/Firewall/ResetConnections.svelte
+msgid "Reset Connections?"
+msgstr "Reset Connections?"
+
+#: src/lib/components/custom/Network/Firewall/ResetConnections.svelte
+msgid "Resetting..."
+msgstr "Resetting..."
+
+#: src/lib/components/zen/Network/Firewall/ResetConnections.svelte
+msgid "The connections couldn’t be reset."
+msgstr "The connections couldn’t be reset."
+
+#: src/lib/components/zen/Network/Firewall/ResetConnections.svelte
+msgid "<0/> Reset Connections?"
+msgstr "<0/> Reset Connections?"
+
+#. 0: RESET_CONNECTIONS_WARNING
+#: src/lib/components/zen/Network/Firewall/ResetConnections.svelte
+msgid "{0} This affects <0/>."
+msgstr "{0} This affects <0/>."
+
+#: src/lib/components/zen/Storage/FileSystems/Editor.svelte
+msgid "Sylve manages this file system’s mount point."
+msgstr "Sylve manages this file system’s mount point."
+
+#: src/lib/components/zen/Storage/FileSystems/FileSystems.svelte
+msgid "Sylve manages this file system."
+msgstr "Sylve manages this file system."

@@ -9,7 +9,7 @@
  */
 
 import type { Dataset } from '$lib/types/zfs/dataset';
-import { isPoolRoot, type FileSystemRow } from './filesystems';
+import { isPoolRoot, isSylveDataset, type FileSystemRow } from './filesystems';
 
 const systemMountpoints = ['/', '/etc', '/home', '/root', '/tmp'];
 const systemMountpointTrees = ['/boot', '/usr', '/var'];
@@ -51,6 +51,7 @@ export function systemDeletionReasons(
 export function deleteBlock(row: FileSystemRow, system?: Map<string, string>): string {
 	if (isPoolRoot(row.dataset))
 		return 'Pool root file systems can’t be deleted. Delete the pool instead.';
+	if (isSylveDataset(row.dataset.name)) return 'Sylve manages this file system.';
 	return system?.get(row.dataset.name) ?? '';
 }
 

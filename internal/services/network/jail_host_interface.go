@@ -14,7 +14,6 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/alchemillahq/sylve/internal/config"
 	jailModels "github.com/alchemillahq/sylve/internal/db/models/jail"
 	networkModels "github.com/alchemillahq/sylve/internal/db/models/network"
 	networkServiceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services/network"
@@ -72,11 +71,6 @@ func (s *Service) JailHostInterfaceTargets() ([]networkServiceInterfaces.JailHos
 	if err := s.DB.Model(&networkModels.HostInterfaceL3{}).Pluck("interface", &hostIPInterfaces).Error; err != nil {
 		return nil, fmt.Errorf("failed_to_list_host_interface_l3: %w", err)
 	}
-	var wanInterfaces []string
-	if config.ParsedConfig != nil {
-		wanInterfaces = config.ParsedConfig.WANInterfaces
-	}
-
 	targets := make([]networkServiceInterfaces.JailHostInterfaceTarget, 0, len(liveByName))
 	for name, obj := range liveByName {
 		reason := jailHostInterfaceIneligibility(obj)
@@ -92,8 +86,6 @@ func (s *Service) JailHostInterfaceTargets() ([]networkServiceInterfaces.JailHos
 			reason = "host_interface_host_ip_configured"
 		case jailHostInterfaceHasAddresses(obj):
 			reason = "host_interface_has_addresses"
-		case slices.Contains(wanInterfaces, name):
-			reason = "host_interface_in_use_by_container_nat"
 		default:
 			usage, err := s.interfaceExternalUsage(name)
 			if err != nil {

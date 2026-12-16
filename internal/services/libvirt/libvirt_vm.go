@@ -285,6 +285,12 @@ func (s *Service) CreateVmXML(vm vmModels.VM, vmPath string) (string, error) {
 				if resolved.Type != networkAttachment.SwitchTypeSlirp {
 					iface.Type = "bridge"
 					iface.Source = &libvirtServiceInterfaces.BridgeSource{Bridge: resolved.Bridge}
+					if resolved.Private {
+						iface.Port, err = s.isolatedBridgePort()
+						if err != nil {
+							return "", err
+						}
+					}
 				}
 				interfaces = append(interfaces, iface)
 			}
