@@ -167,6 +167,11 @@ func (s *Service) validateVMNetworksForStart(vmID uint) error {
 		if err := validateEffectiveVMNetworkSwitchCompatibility(sw); err != nil {
 			return fmt.Errorf("failed_to_validate_network_switch_%d_for_start: %w", network.ID, err)
 		}
+		if sw.Private {
+			if err := s.requireIsolatedBridgePorts(); err != nil {
+				return fmt.Errorf("failed_to_validate_network_switch_%d_for_start: %w", network.ID, err)
+			}
+		}
 	}
 
 	return nil

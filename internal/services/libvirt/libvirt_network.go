@@ -314,6 +314,15 @@ func (s *Service) syncVMNetworksWithDB(ctx context.Context, db *gorm.DB, rid uin
 		}
 		modelElement := iface.CreateElement("model")
 		modelElement.CreateAttr("type", emulation)
+		if sw.Private {
+			port, err := s.isolatedBridgePort()
+			if err != nil {
+				return err
+			}
+			if port != nil {
+				iface.CreateElement("port").CreateAttr("isolated", port.Isolated)
+			}
+		}
 	}
 	if err := addressCSMWrapDocumentDevices(doc); err != nil {
 		return err
