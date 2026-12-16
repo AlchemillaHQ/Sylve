@@ -15,6 +15,7 @@ under sponsorship from the FreeBSD Foundation.
 	import Fact from '../../VMs/VM/Fact.svelte';
 	import { editBlock, isRunning } from '../containers';
 	import { RESTARTS } from '../Create/create';
+	import AutoSnapshot from './AutoSnapshot.svelte';
 	import { getContainerPage } from './context';
 	import type { Section } from './edit';
 	import General from './General.svelte';
@@ -25,7 +26,7 @@ under sponsorship from the FreeBSD Foundation.
 	const { hostname, ocId } = page;
 	const path = `/container/${ocId}`;
 
-	let editing = $state<Section | 'general' | 'startup' | null>(null);
+	let editing = $state<Section | 'general' | 'startup' | 'snapshots' | null>(null);
 
 	let container = $derived(page.container);
 	let item = $derived(page.item);
@@ -199,6 +200,23 @@ under sponsorship from the FreeBSD Foundation.
 			</dl>
 		</Panel>
 
+		<Panel title="Snapshots" icon="icon-[lucide--camera]" class="@3xl:col-span-2" divided>
+			{#snippet aside()}
+				<EditButton
+					blocked={block('Guest.Config.Options')}
+					onclick={() => (editing = 'snapshots')}
+				/>
+			{/snippet}
+			<dl class="grid grid-cols-2 gap-x-6 gap-y-4">
+				<Fact
+					label="Before Image Updates"
+					value={container.autoSnapshot ? 'Taken · Last 3 Kept' : 'Not Taken'}
+					muted={!container.autoSnapshot}
+				/>
+				<Fact label="Covers" value={container.stack ? 'The Whole Stack' : 'This Container'} />
+			</dl>
+		</Panel>
+
 		<Panel title="Advanced" icon="icon-[lucide--shield-check]" class="@3xl:col-span-2" divided>
 			{#snippet aside()}
 				<EditButton
@@ -238,6 +256,13 @@ under sponsorship from the FreeBSD Foundation.
 		/>
 	{:else if editing === 'startup'}
 		<Startup
+			{hostname}
+			{container}
+			onClose={() => (editing = null)}
+			onSaved={() => void page.refresh()}
+		/>
+	{:else if editing === 'snapshots'}
+		<AutoSnapshot
 			{hostname}
 			{container}
 			onClose={() => (editing = null)}

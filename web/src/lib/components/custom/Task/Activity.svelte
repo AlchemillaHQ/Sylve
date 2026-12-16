@@ -333,6 +333,8 @@
 		if (task.action === 'convert') return 'Create Template';
 		if (task.action === 'upgrade') return 'Update Image';
 		if (task.action === 'upgrade-stack') return 'Update Stack';
+		if (task.action === 'snapshot') return 'Take Snapshot';
+		if (task.action === 'rollback') return 'Roll Back Snapshot';
 		if (task.action === 'create' && task.guestType.endsWith('-template')) {
 			return 'Create from Template';
 		}
@@ -358,6 +360,12 @@
 				return 'icon-[mdi--content-copy]';
 			case 'migrate':
 				return 'icon-[mdi--swap-horizontal]';
+			case 'snapshot':
+				return 'icon-[mdi--camera-outline]';
+			case 'rollback':
+				return 'icon-[mdi--history]';
+			case 'delete-snapshot':
+				return 'icon-[mdi--delete-outline]';
 			default:
 				return 'icon-[mdi--cog-outline]';
 		}

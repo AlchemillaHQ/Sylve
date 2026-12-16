@@ -8377,6 +8377,166 @@
                 }
             }
         },
+        "/container/{ocid}/snapshots": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "List the snapshots a container is in; a stack's snapshots hold all its containers",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Container"
+                ],
+                "summary": "List container snapshots",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Container ID",
+                        "name": "ocid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Success",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-array_github_com_alchemillahq_sylve_internal_db_models_container_Snapshot"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Queue a snapshot of a container's volumes and settings, with its whole stack if it's in one",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Container"
+                ],
+                "summary": "Take a container snapshot",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Container ID",
+                        "name": "ocid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Snapshot",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_interfaces_services_container.SnapshotRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "Accepted",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-internal_handlers_container_TaskResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/container/{ocid}/snapshots/{snapshotId}": {
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Queue deletion of a container snapshot",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Container"
+                ],
+                "summary": "Delete a container snapshot",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Container ID",
+                        "name": "ocid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Snapshot ID",
+                        "name": "snapshotId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "Accepted",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-internal_handlers_container_TaskResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/container/{ocid}/snapshots/{snapshotId}/rollback": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Queue a rollback of a container, or its whole stack, to a snapshot; newer snapshots are destroyed",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Container"
+                ],
+                "summary": "Roll a container back to a snapshot",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Container ID",
+                        "name": "ocid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Snapshot ID",
+                        "name": "snapshotId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "Accepted",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-internal_handlers_container_TaskResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/container/{ocid}/stats": {
             "get": {
                 "security": [
@@ -34186,6 +34346,26 @@
                 }
             }
         },
+        "github_com_alchemillahq_sylve_internal.APIResponse-array_github_com_alchemillahq_sylve_internal_db_models_container_Snapshot": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_db_models_container.Snapshot"
+                    }
+                },
+                "error": {
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_alchemillahq_sylve_internal.APIResponse-array_github_com_alchemillahq_sylve_internal_db_models_container_Stats": {
             "type": "object",
             "properties": {
@@ -39520,6 +39700,90 @@
                 }
             }
         },
+        "github_com_alchemillahq_sylve_internal_db_models_container.Skipped": {
+            "type": "object",
+            "properties": {
+                "by": {
+                    "type": "string"
+                },
+                "ocId": {
+                    "type": "integer"
+                },
+                "reason": {
+                    "type": "string"
+                },
+                "source": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_alchemillahq_sylve_internal_db_models_container.Snapshot": {
+            "type": "object",
+            "properties": {
+                "auto": {
+                    "type": "boolean"
+                },
+                "createdAt": {
+                    "type": "string"
+                },
+                "datasets": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "description": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "images": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_db_models_container.SnapshotImage"
+                    }
+                },
+                "members": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "name": {
+                    "type": "string"
+                },
+                "ocId": {
+                    "type": "integer"
+                },
+                "skipped": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_db_models_container.Skipped"
+                    }
+                },
+                "snapshotName": {
+                    "type": "string"
+                },
+                "stack": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_alchemillahq_sylve_internal_db_models_container.SnapshotImage": {
+            "type": "object",
+            "properties": {
+                "digest": {
+                    "type": "string"
+                },
+                "image": {
+                    "type": "string"
+                },
+                "ocId": {
+                    "type": "integer"
+                }
+            }
+        },
         "github_com_alchemillahq_sylve_internal_db_models_container.Stats": {
             "type": "object",
             "properties": {
@@ -43366,6 +43630,9 @@
                         "type": "string"
                     }
                 },
+                "autoSnapshot": {
+                    "type": "boolean"
+                },
                 "catalogApp": {
                     "type": "string"
                 },
@@ -43415,6 +43682,9 @@
                     "type": "integer"
                 },
                 "image": {
+                    "type": "string"
+                },
+                "imageDigest": {
                     "type": "string"
                 },
                 "ip": {
@@ -43621,6 +43891,9 @@
                         "type": "string"
                     }
                 },
+                "autoSnapshot": {
+                    "type": "boolean"
+                },
                 "catalogApp": {
                     "type": "string"
                 },
@@ -43667,6 +43940,9 @@
                     "type": "integer"
                 },
                 "image": {
+                    "type": "string"
+                },
+                "imageDigest": {
                     "type": "string"
                 },
                 "ip": {
@@ -43791,6 +44067,9 @@
         "github_com_alchemillahq_sylve_internal_interfaces_services_container.OptionsRequest": {
             "type": "object",
             "properties": {
+                "autoSnapshot": {
+                    "type": "boolean"
+                },
                 "cores": {
                     "type": "integer"
                 },
@@ -43856,6 +44135,22 @@
                 },
                 "update": {
                     "type": "boolean"
+                }
+            }
+        },
+        "github_com_alchemillahq_sylve_internal_interfaces_services_container.SnapshotRequest": {
+            "type": "object",
+            "required": [
+                "name"
+            ],
+            "properties": {
+                "description": {
+                    "type": "string",
+                    "maxLength": 4096
+                },
+                "name": {
+                    "type": "string",
+                    "maxLength": 128
                 }
             }
         },

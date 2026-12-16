@@ -96,6 +96,7 @@ under sponsorship from the FreeBSD Foundation.
 				You can’t roll back to it anymore.
 				<span class="text-foreground text-sm font-semibold break-words">{owner.name ?? ''}</span>
 				itself doesn’t change{#if freed}, and about {formatBytesBinary(freed)} is freed{/if}.
+				{owner.deleteNote ?? ''}
 			</AlertDialog.Description>
 			{#if failure}
 				<p class="text-destructive text-sm break-words" role="alert">{failure}</p>

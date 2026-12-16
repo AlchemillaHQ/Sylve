@@ -335,6 +335,11 @@ var routeRules = map[string]routeRule{
 	"POST /api/container/:ocid/actions/:action": container(authSvc.GuestPowerMgmt),
 	"GET /api/container/:ocid/console":          container(authSvc.GuestConsole),
 	"DELETE /api/container/:ocid":               container(authSvc.GuestAllocate),
+
+	"GET /api/container/:ocid/snapshots":                       container(authSvc.GuestAudit),
+	"POST /api/container/:ocid/snapshots":                      container(authSvc.GuestSnapshot),
+	"DELETE /api/container/:ocid/snapshots/:snapshotId":        container(authSvc.GuestSnapshot),
+	"POST /api/container/:ocid/snapshots/:snapshotId/rollback": container(authSvc.GuestSnapshotRollback),
 }
 
 // Host configuration: reads need Sys.Audit and changes Sys.Modify. A route in neither this list

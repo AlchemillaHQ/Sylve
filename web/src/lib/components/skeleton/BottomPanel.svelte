@@ -856,6 +856,12 @@
 			if (verb === 'DELETE') return `Container - Delete - ${identity}`;
 			return null;
 		}
+		match = path.match(/^\/api\/container\/(\d+)\/snapshots(?:\/\d+(\/rollback)?)?$/);
+		if (match && verb !== 'GET') {
+			const identity = containerIdentityLabel(Number(match[1]));
+			if (match[2]) return `Container Snapshot - Rollback - ${identity}`;
+			return `Container Snapshot - ${verb === 'DELETE' ? 'Delete' : 'Create'} - ${identity}`;
+		}
 		if (verb === 'POST' && (path === '/api/container' || path === '/api/container/stack')) {
 			const result = auditObject(response);
 			const ocId = Number(result?.guestId ?? auditObject(result?.data)?.ocId);

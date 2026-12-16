@@ -81,6 +81,7 @@ export const ContainerSchema = z.object({
 	shmSize: z.string().catch(''),
 	startAtBoot: z.boolean(),
 	startOrder: z.number().int(),
+	autoSnapshot: z.boolean().catch(true),
 	webPort: z.number().int().catch(0),
 	webHttps: z.boolean().catch(false),
 	catalogApp: z.string().catch(''),
@@ -127,6 +128,36 @@ export const ContainerDetailSchema = ContainerSchema.extend({
 export const ContainerTaskSchema = z.object({
 	taskId: z.number().int().positive(),
 	ocId: z.number().int().positive()
+});
+
+export const ContainerSnapshotSchema = z.object({
+	id: z.number().int(),
+	ocId: z.number().int(),
+	stack: z.string().catch(''),
+	members: z
+		.array(z.number().int())
+		.nullish()
+		.transform((value) => value ?? []),
+	name: z.string(),
+	description: z.string().catch(''),
+	snapshotName: z.string(),
+	datasets: z
+		.array(z.string())
+		.nullish()
+		.transform((value) => value ?? []),
+	skipped: z
+		.array(
+			z.object({
+				ocId: z.number().int(),
+				source: z.string(),
+				reason: z.string(),
+				by: z.string().optional()
+			})
+		)
+		.nullish()
+		.transform((value) => value ?? []),
+	auto: z.boolean().catch(false),
+	createdAt: z.string()
 });
 
 export const ContainerStatSchema = z.object({
@@ -198,6 +229,7 @@ export type ContainerListItem = z.infer<typeof ContainerListItemSchema>;
 export type SimpleContainer = z.infer<typeof SimpleContainerSchema>;
 export type ContainerDetail = z.infer<typeof ContainerDetailSchema>;
 export type ContainerTask = z.infer<typeof ContainerTaskSchema>;
+export type ContainerSnapshot = z.infer<typeof ContainerSnapshotSchema>;
 export type ContainerStat = z.infer<typeof ContainerStatSchema>;
 export type ContainerStatsBootstrap = z.infer<typeof ContainerStatsBootstrapSchema>;
 export type ContainerImage = z.infer<typeof ContainerImageSchema>;
@@ -208,7 +240,12 @@ export type UsedPort = z.infer<typeof UsedPortSchema>;
 export type ContainerAction = 'start' | 'stop' | 'restart' | 'kill' | 'upgrade' | 'upgrade-stack';
 
 export const containerActionLabel = (action: string): string =>
-	({ upgrade: 'Update Image', 'upgrade-stack': 'Update Stack' })[action] ??
+	({
+		upgrade: 'Update Image',
+		'upgrade-stack': 'Update Stack',
+		snapshot: 'Take Snapshot',
+		rollback: 'Roll Back'
+	})[action] ??
 	action
 		.split('-')
 		.map((word) => word.charAt(0).toUpperCase() + word.slice(1))
@@ -277,6 +314,7 @@ export interface ContainerOptions {
 	memory?: number;
 	startAtBoot?: boolean;
 	startOrder?: number;
+	autoSnapshot?: boolean;
 }
 
 export interface ContainerNetworkRequest {

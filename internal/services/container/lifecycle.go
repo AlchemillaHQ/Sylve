@@ -16,6 +16,7 @@ import (
 	"path"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"time"
 
 	clusterModels "github.com/alchemillahq/sylve/internal/db/models/cluster"
@@ -27,10 +28,27 @@ import (
 	"github.com/dustin/go-humanize"
 )
 
-var Actions = []string{"create", "create-stack", "start", "stop", "restart", "kill", "update", "upgrade", "upgrade-stack", "delete"}
+var Actions = []string{"create", "create-stack", "start", "stop", "restart", "kill", "update", "upgrade", "upgrade-stack", "delete",
+	"snapshot", "rollback", "delete-snapshot"}
 
 func (s *Service) ValidateTask(ctx context.Context, ocid uint, action, payload string) error {
 	switch action {
+	case "snapshot":
+		var req containerServiceInterfaces.SnapshotRequest
+		if err := json.Unmarshal([]byte(payload), &req); err != nil {
+			return fmt.Errorf("invalid_container_snapshot_payload")
+		}
+		if err := validateSnapshotRequest(&req); err != nil {
+			return err
+		}
+	case "rollback", "delete-snapshot":
+		var req containerServiceInterfaces.SnapshotIDRequest
+		if err := json.Unmarshal([]byte(payload), &req); err != nil || req.SnapshotID == 0 {
+			return fmt.Errorf("invalid_container_snapshot_payload")
+		}
+		if _, err := s.snapshotOf(ctx, ocid, req.SnapshotID); err != nil {
+			return err
+		}
 	case "create":
 		var req containerServiceInterfaces.CreateRequest
 		if err := json.Unmarshal([]byte(payload), &req); err != nil || req.OCID != ocid {
@@ -77,7 +95,33 @@ func progress(ctx context.Context, message string) {
 
 func (s *Service) ExecuteTask(ctx context.Context, ocid uint, action, payload string, report func(string)) error {
 	ctx = context.WithValue(ctx, progressKey{}, report)
+	lock := s.guestLock(ocid)
+	lock.Lock()
+	defer lock.Unlock()
 	switch action {
+	case "snapshot":
+		var req containerServiceInterfaces.SnapshotRequest
+		if err := json.Unmarshal([]byte(payload), &req); err != nil {
+			return fmt.Errorf("invalid_container_snapshot_payload: %w", err)
+		}
+		if err := validateSnapshotRequest(&req); err != nil {
+			return err
+		}
+		_, err := s.takeSnapshot(ctx, ocid, req.Name, req.Description, false)
+		return err
+	case "rollback", "delete-snapshot":
+		var req containerServiceInterfaces.SnapshotIDRequest
+		if err := json.Unmarshal([]byte(payload), &req); err != nil {
+			return fmt.Errorf("invalid_container_snapshot_payload: %w", err)
+		}
+		if action == "rollback" {
+			return s.rollbackSnapshot(ctx, ocid, req.SnapshotID)
+		}
+		snapshot, err := s.snapshotOf(ctx, ocid, req.SnapshotID)
+		if err != nil {
+			return err
+		}
+		return s.deleteSnapshot(ctx, snapshot)
 	case "create":
 		var req containerServiceInterfaces.CreateRequest
 		if err := json.Unmarshal([]byte(payload), &req); err != nil {
@@ -343,11 +387,42 @@ func directorySize(dir string) uint64 {
 	return size
 }
 
+func digestRef(image, digest string) string {
+	name, _, _ := strings.Cut(image, "@")
+	if i := strings.LastIndex(name, ":"); i > strings.LastIndex(name, "/") {
+		name = name[:i]
+	}
+	return name + "@" + digest
+}
+
+func (s *Service) imageRef(ctx context.Context, record containerModels.Container) (string, error) {
+	if record.ImageDigest == "" {
+		return record.Image, nil
+	}
+	if image, err := s.inspectImage(ctx, record.Pool, record.Image); err == nil && image.Digest == record.ImageDigest {
+		return record.Image, nil
+	}
+	ref := digestRef(record.Image, record.ImageDigest)
+	if _, err := s.inspectImage(ctx, record.Pool, ref); err == nil {
+		return ref, nil
+	}
+	if err := s.pullImage(ctx, record.Pool, ref, record.OS); err != nil {
+		return "", fmt.Errorf("container_image_unavailable: %s: %w", ref, err)
+	}
+	return ref, nil
+}
+
 func (s *Service) createRuntime(ctx context.Context, record containerModels.Container, sources []string) (string, error) {
+	image, err := s.imageRef(ctx, record)
+	if err != nil {
+		return "", err
+	}
+	spec := newCreateSpec(record, sources)
+	spec.Image = image
 	var created struct {
 		ID string `json:"Id"`
 	}
-	err := s.api(ctx, record.Pool, "create", http.MethodPost, "/containers/create", newCreateSpec(record, sources), &created)
+	err = s.api(ctx, record.Pool, "create", http.MethodPost, "/containers/create", spec, &created)
 	return created.ID, err
 }
 
@@ -440,7 +515,9 @@ func (s *Service) Update(ctx context.Context, ocid uint, spec containerServiceIn
 	if err := s.ensurePool(ctx, updated.Pool); err != nil {
 		return err
 	}
-	if err := s.ensureImage(ctx, &updated, spec.PullImage); err != nil {
+	if !spec.PullImage && previous.ImageDigest != "" && updated.Image == previous.Image && (updated.OS == "" || updated.OS == previous.OS) {
+		updated.OS, updated.ImageDigest = previous.OS, previous.ImageDigest
+	} else if err := s.ensureImage(ctx, &updated, spec.PullImage); err != nil {
 		return err
 	}
 	sources, createdVolumes, err := s.resolveMounts(ctx, &updated)
@@ -534,6 +611,7 @@ func (s *Service) delete(ctx context.Context, ocid uint, deleteVolumes, folders 
 		return err
 	}
 	removeLimits(ctx, record.RuntimeID)
+	s.forgetSnapshots(ctx, ocid)
 	s.metadataMu.Lock()
 	err = s.deleteDataset(ctx, record, deleteVolumes)
 	if err == nil {

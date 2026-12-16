@@ -26,21 +26,14 @@ import (
 )
 
 type Sources struct {
-	Members  []uint    `json:"members"`
-	Datasets []Source  `json:"datasets"`
-	Skipped  []Skipped `json:"skipped"`
+	Members  []uint                    `json:"members"`
+	Datasets []Source                  `json:"datasets"`
+	Skipped  []containerModels.Skipped `json:"skipped"`
 }
 
 type Source struct {
 	Name      string `json:"name"`
 	Recursive bool   `json:"recursive"`
-}
-
-type Skipped struct {
-	OCID   uint   `json:"ocId"`
-	Source string `json:"source"`
-	Reason string `json:"reason"`
-	By     string `json:"by,omitempty"`
 }
 
 const (
@@ -54,11 +47,9 @@ func (s *Service) sources(ctx context.Context, ocid uint) (Sources, error) {
 	if err != nil {
 		return result, err
 	}
-	members := []containerModels.Container{record}
-	if record.Stack != "" {
-		if err := s.DB.WithContext(ctx).Where("stack = ?", record.Stack).Order("oc_id").Find(&members).Error; err != nil {
-			return result, err
-		}
+	members, err := s.members(ctx, record)
+	if err != nil {
+		return result, err
 	}
 	for _, member := range members {
 		result.Members = append(result.Members, member.OCID)
@@ -74,7 +65,7 @@ func (s *Service) sources(ctx context.Context, ocid uint) (Sources, error) {
 		for _, mount := range member.Mounts {
 			switch mount.Type {
 			case containerModels.MountPath:
-				result.Skipped = append(result.Skipped, Skipped{OCID: member.OCID, Source: mount.Source, Reason: SkippedPath})
+				result.Skipped = append(result.Skipped, containerModels.Skipped{OCID: member.OCID, Source: mount.Source, Reason: SkippedPath})
 				continue
 			case containerModels.MountDataset:
 			default:
@@ -93,7 +84,7 @@ func (s *Service) sources(ctx context.Context, ocid uint) (Sources, error) {
 				return result, err
 			}
 			if by != "" {
-				result.Skipped = append(result.Skipped, Skipped{OCID: member.OCID, Source: mount.Source, Reason: SkippedShared, By: by})
+				result.Skipped = append(result.Skipped, containerModels.Skipped{OCID: member.OCID, Source: mount.Source, Reason: SkippedShared, By: by})
 				continue
 			}
 			result.Datasets = append(result.Datasets, Source{Name: mount.Source})

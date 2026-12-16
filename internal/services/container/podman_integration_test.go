@@ -194,6 +194,87 @@ func TestIntegrationContainerLifecycleRealPodman(t *testing.T) {
 		t.Fatal("limits did not follow the recreated container")
 	}
 
+	runningImage := func() string {
+		t.Helper()
+		record, err := service.record(ctx, 9101)
+		if err != nil {
+			t.Fatal(err)
+		}
+		inspected, err := service.inspect(ctx, record)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return inspected.Image
+	}
+	original := runningImage()
+	before, err := service.takeSnapshot(ctx, 9101, "Before", "", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const newer = "docker.io/library/alpine:3.21"
+	spec = containerServiceInterfaces.SpecOf(updated.Container)
+	spec.Image, spec.Env = newer, []containerModels.EnvVar{{Name: "TOKEN", Value: "newer"}}
+	if err := service.Update(ctx, 9101, spec); err != nil {
+		t.Fatal(err)
+	}
+	waitRunning(9101)
+	execOutput(9101, "sh", "-c", "echo changed > /data/file")
+	later, err := service.takeSnapshot(ctx, 9101, "Later", "", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.podman(ctx, pool, nil, "tag", newer, integrationImage); err != nil {
+		t.Fatal(err)
+	}
+	if err := service.rollbackSnapshot(ctx, 9101, before.ID); err != nil {
+		t.Fatal(err)
+	}
+	waitRunning(9101)
+	if got := execOutput(9101, "sh", "-c", "echo $TOKEN; cat /data/file"); got != "updated\nkept" {
+		t.Fatal("a rollback must bring back the volumes and the settings", got)
+	}
+	if image := runningImage(); image != original {
+		t.Fatal("a rollback must run the snapshot's image even though its tag moved", image, original)
+	}
+	if _, err := service.snapshotOf(ctx, 9101, later.ID); err == nil {
+		t.Fatal("rolling back deletes the newer snapshots")
+	}
+	rolled, _ := service.Get(ctx, 9101)
+	spec = containerServiceInterfaces.SpecOf(rolled.Container)
+	spec.Env = append(spec.Env, containerModels.EnvVar{Name: "EDITED", Value: "yes"})
+	if err := service.Update(ctx, 9101, spec); err != nil {
+		t.Fatal(err)
+	}
+	waitRunning(9101)
+	if image := runningImage(); image != original {
+		t.Fatal("an edit must keep the image the container runs", image)
+	}
+	newerImage, err := service.inspectImage(ctx, pool, newer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	protected := containerModels.Snapshot{OCID: 9101, Members: []uint{9101}, Name: "kept", SnapshotName: "scs_kept_1",
+		Images: []containerModels.SnapshotImage{{OCID: 9101, Image: newer, Digest: newerImage.Digest}}}
+	if err := service.DB.Create(&protected).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := service.PruneImages(ctx, pool); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.inspectImage(ctx, pool, newer); err != nil {
+		t.Fatal("prune must keep the images snapshots need", err)
+	}
+	if err := service.DB.Delete(&protected).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := service.PruneImages(ctx, pool); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.inspectImage(ctx, pool, newer); err == nil {
+		t.Fatal("prune must remove the images nothing needs")
+	}
+	updated, _ = service.Get(ctx, 9101)
+
 	bridge, err := exec.Command("ifconfig", "bridge", "create").Output()
 	if err != nil {
 		t.Fatal(err)

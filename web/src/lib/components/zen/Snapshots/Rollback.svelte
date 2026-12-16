@@ -112,7 +112,9 @@ under sponsorship from the FreeBSD Foundation.
 			<AlertDialog.Description class="w-full text-left leading-relaxed text-pretty break-words">
 				<span class="text-foreground text-sm font-semibold break-words">{name}</span>’s {owner.contents}
 				go back to how they were on {format(new Date(target.createdAt), 'PPp')}.
-				{#if running}
+				{#if owner.rollbackNote}
+					{owner.rollbackNote}
+				{:else if running}
 					It’s running, so it’s stopped first and started again afterwards.
 				{/if}
 			</AlertDialog.Description>

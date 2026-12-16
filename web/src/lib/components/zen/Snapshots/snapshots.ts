@@ -19,6 +19,7 @@ export type Snapshot = {
 	snapshotName: string;
 	createdAt: string;
 	roots: string[];
+	origin?: string;
 };
 
 export type Field = 'name' | 'description';
@@ -33,6 +34,10 @@ export type SnapshotGuest = {
 	readonly contents: string;
 	readonly storage: string;
 	readonly takeNote: string;
+	readonly notice?: string;
+	readonly takeLabel?: string;
+	readonly rollbackNote?: string;
+	readonly deleteNote?: string;
 	readonly blocks: { take: string; rollback: string; remove: string };
 	list(signal: AbortSignal): Promise<Snapshot[] | APIResponse>;
 	take(name: string, description: string): Promise<unknown>;

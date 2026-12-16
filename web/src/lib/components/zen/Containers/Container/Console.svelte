@@ -25,7 +25,8 @@ under sponsorship from the FreeBSD Foundation.
 		'create-stack',
 		'update',
 		'upgrade',
-		'upgrade-stack'
+		'upgrade-stack',
+		'rollback'
 	];
 
 	const page = getContainerPage();
@@ -43,7 +44,9 @@ under sponsorship from the FreeBSD Foundation.
 		if (!item || !live || available) return null;
 		const off = 'icon-[lucide--power-off]';
 		if (
-			['start', 'restart', 'create', 'create-stack', 'update', 'upgrade'].includes(live.pending) ||
+			['start', 'restart', 'create', 'create-stack', 'update', 'upgrade', 'rollback'].includes(
+				live.pending
+			) ||
 			item.state === 'creating'
 		) {
 			return {

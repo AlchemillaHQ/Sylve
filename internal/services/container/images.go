@@ -59,12 +59,24 @@ func (s *Service) readImages(ctx context.Context, pool string) ([]containerServi
 }
 
 type podmanImage struct {
-	ID      string   `json:"Id"`
-	Names   []string `json:"Names"`
-	History []string `json:"History"`
-	OS      string   `json:"Os"`
-	Size    int64    `json:"Size"`
-	Created int64    `json:"Created"`
+	ID          string   `json:"Id"`
+	Names       []string `json:"Names"`
+	History     []string `json:"History"`
+	OS          string   `json:"Os"`
+	Size        int64    `json:"Size"`
+	Created     int64    `json:"Created"`
+	Digest      string   `json:"Digest"`
+	RepoDigests []string `json:"RepoDigests"`
+}
+
+func (image podmanImage) hasDigest(digests map[string]bool) bool {
+	if digests[image.Digest] {
+		return true
+	}
+	return slices.ContainsFunc(image.RepoDigests, func(named string) bool {
+		_, digest, _ := strings.Cut(named, "@")
+		return digests[digest]
+	})
 }
 
 type podmanContainer struct {
@@ -127,10 +139,48 @@ func (s *Service) PruneImages(ctx context.Context, pool string) error {
 	if err := s.requireUsablePool(ctx, pool); err != nil {
 		return err
 	}
-	if err := s.api(ctx, pool, "prune", http.MethodPost, "/images/prune?all=true", nil, nil); err != nil {
+	kept, err := s.snapshotDigests(ctx)
+	if err != nil {
+		return err
+	}
+	if len(kept) == 0 {
+		err = s.api(ctx, pool, "prune", http.MethodPost, "/images/prune?all=true", nil, nil)
+	} else {
+		err = s.pruneExcept(ctx, pool, kept)
+	}
+	if err != nil {
 		return err
 	}
 	s.imagesUpdated(ctx, pool)
+	return nil
+}
+
+func (s *Service) pruneExcept(ctx context.Context, pool string, kept map[string]bool) error {
+	var images []podmanImage
+	if err := s.api(ctx, pool, "images", http.MethodGet, "/images/json", nil, &images); err != nil {
+		return err
+	}
+	var containers []podmanContainer
+	if err := s.api(ctx, pool, "ps", http.MethodGet, "/containers/json?all=true", nil, &containers); err != nil {
+		return err
+	}
+	used := map[string]bool{}
+	for _, container := range containers {
+		used[container.ImageID] = true
+	}
+	images = slices.DeleteFunc(images, func(image podmanImage) bool { return used[image.ID] || image.hasDigest(kept) })
+	for len(images) > 0 {
+		left := slices.DeleteFunc(slices.Clone(images), func(image podmanImage) bool {
+			if len(image.Names) > 1 {
+				_ = s.api(ctx, pool, "untag", http.MethodPost, "/images/"+url.PathEscape(image.ID)+"/untag", nil, nil)
+			}
+			return s.api(ctx, pool, "rmi", http.MethodDelete, "/images/"+url.PathEscape(image.ID), nil, nil) == nil
+		})
+		if len(left) == len(images) {
+			break
+		}
+		images = left
+	}
 	return nil
 }
 

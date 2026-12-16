@@ -93,12 +93,22 @@ type DeleteRequest struct {
 }
 
 type OptionsRequest struct {
-	Title       *string `json:"title"`
-	Description *string `json:"description"`
-	Cores       *uint   `json:"cores"`
-	Memory      *uint64 `json:"memory"`
-	StartAtBoot *bool   `json:"startAtBoot"`
-	StartOrder  *int    `json:"startOrder"`
+	Title        *string `json:"title"`
+	Description  *string `json:"description"`
+	Cores        *uint   `json:"cores"`
+	Memory       *uint64 `json:"memory"`
+	StartAtBoot  *bool   `json:"startAtBoot"`
+	StartOrder   *int    `json:"startOrder"`
+	AutoSnapshot *bool   `json:"autoSnapshot"`
+}
+
+type SnapshotRequest struct {
+	Name        string `json:"name" binding:"required,max=128"`
+	Description string `json:"description" binding:"max=4096"`
+}
+
+type SnapshotIDRequest struct {
+	SnapshotID uint `json:"snapshotId"`
 }
 
 type StackTitleRequest struct {
@@ -284,6 +294,7 @@ type ContainerServiceInterface interface {
 	Command(ctx context.Context, ocid uint, args ...string) (*exec.Cmd, error)
 	Console(ctx context.Context, ocid uint, shell string, rows, cols uint16) (Console, error)
 	UpdateOptions(ctx context.Context, ocid uint, req OptionsRequest) error
+	ListSnapshots(ctx context.Context, ocid uint) ([]containerModels.Snapshot, error)
 	RenameStack(ctx context.Context, stack, title string) error
 	CheckImageUpdates(ctx context.Context) error
 

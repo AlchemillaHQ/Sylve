@@ -128,7 +128,7 @@ func allowContainerUpdate(c *gin.Context, authService *auth.Service, service con
 
 func allowOptionsUpdate(c *gin.Context, authService *auth.Service, ocid uint, req containerServiceInterfaces.OptionsRequest) bool {
 	var privileges []string
-	if req.Title != nil || req.Description != nil || req.StartAtBoot != nil || req.StartOrder != nil {
+	if req.Title != nil || req.Description != nil || req.StartAtBoot != nil || req.StartOrder != nil || req.AutoSnapshot != nil {
 		privileges = append(privileges, auth.GuestConfigOptions)
 	}
 	if req.Cores != nil {

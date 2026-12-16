@@ -161,7 +161,7 @@ func TestSourcesLeaveOutPathsAndDatasetsSharedWithOthers(t *testing.T) {
 	}
 	want := Sources{Members: []uint{7},
 		Datasets: []Source{{Name: "tank/sylve/containers/7", Recursive: true}, {Name: "tank/pg"}},
-		Skipped: []Skipped{
+		Skipped: []containerModels.Skipped{
 			{OCID: 7, Source: "/srv/media", Reason: SkippedPath},
 			{OCID: 7, Source: "tank/borrowed", Reason: SkippedShared, By: "container:9"},
 			{OCID: 7, Source: "tank/jaildata", Reason: SkippedShared, By: "jail:105"},

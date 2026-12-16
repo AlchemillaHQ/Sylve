@@ -65,6 +65,7 @@ under sponsorship from the FreeBSD Foundation.
 		hardware: resolve('/[node]/container/[ocid]/hardware', params),
 		network: resolve('/[node]/container/[ocid]/network', params),
 		storage: resolve('/[node]/container/[ocid]/storage', params),
+		snapshots: resolve('/[node]/container/[ocid]/snapshots', params),
 		options: resolve('/[node]/container/[ocid]/options', params),
 		permissions: resolve('/[node]/container/[ocid]/permissions', params)
 	};
@@ -100,6 +101,7 @@ under sponsorship from the FreeBSD Foundation.
 		{ id: 'hardware', label: 'Hardware', need: null },
 		{ id: 'network', label: 'Network', need: null },
 		{ id: 'storage', label: 'Storage', need: null },
+		{ id: 'snapshots', label: 'Snapshots', need: null },
 		{ id: 'options', label: 'Options', need: null },
 		{ id: 'permissions', label: 'Permissions', need: ['Sys.Audit', '/access'] }
 	] as const;

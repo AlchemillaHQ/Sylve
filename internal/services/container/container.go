@@ -59,6 +59,8 @@ type Service struct {
 	monitorOnce      sync.Once
 	metricsCache     metrics.Cache[metrics.Container]
 	metadataMu       sync.Mutex
+	guestMu          sync.Mutex
+	guestLocks       map[uint]*sync.Mutex
 	pullMu           sync.Mutex
 	pulls            map[string]*imagePull
 	pullImageFn      func(ctx context.Context, pool, image, os string) error
@@ -535,6 +537,9 @@ func (s *Service) UpdateOptions(ctx context.Context, ocid uint, req containerSer
 	}
 	if req.StartOrder != nil {
 		updates["start_order"] = *req.StartOrder
+	}
+	if req.AutoSnapshot != nil {
+		updates["auto_snapshot"] = *req.AutoSnapshot
 	}
 	if len(updates) == 0 {
 		return nil

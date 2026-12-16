@@ -80,6 +80,7 @@ type Container struct {
 	ShmSize        string            `json:"shmSize"`
 	StartAtBoot    bool              `json:"startAtBoot"`
 	StartOrder     int               `json:"startOrder"`
+	AutoSnapshot   bool              `json:"autoSnapshot" gorm:"not null;default:true"`
 
 	WebPort    uint16 `json:"webPort"`
 	WebHTTPS   bool   `json:"webHttps"`
@@ -164,6 +165,36 @@ func (s Stats) GetID() uint { return s.ID }
 
 func (s Stats) GetCreatedAt() time.Time { return s.CreatedAt }
 
+type Skipped struct {
+	OCID   uint   `json:"ocId"`
+	Source string `json:"source"`
+	Reason string `json:"reason"`
+	By     string `json:"by,omitempty"`
+}
+
+type SnapshotImage struct {
+	OCID   uint   `json:"ocId"`
+	Image  string `json:"image"`
+	Digest string `json:"digest"`
+}
+
+type Snapshot struct {
+	ID           uint            `json:"id" gorm:"primaryKey"`
+	OCID         uint            `json:"ocId" gorm:"index;not null"`
+	Stack        string          `json:"stack"`
+	Members      []uint          `json:"members" gorm:"serializer:json"`
+	Name         string          `json:"name" gorm:"not null"`
+	Description  string          `json:"description"`
+	SnapshotName string          `json:"snapshotName" gorm:"uniqueIndex;not null"`
+	Datasets     []string        `json:"datasets" gorm:"serializer:json"`
+	Skipped      []Skipped       `json:"skipped" gorm:"serializer:json"`
+	Images       []SnapshotImage `json:"images" gorm:"serializer:json"`
+	Auto         bool            `json:"auto"`
+	CreatedAt    time.Time       `json:"createdAt"`
+}
+
+func (Snapshot) TableName() string { return "container_snapshots" }
+
 func Migrate(db *gorm.DB) error {
-	return db.AutoMigrate(&Network{}, &Container{}, &RegistryCredential{}, &Stats{})
+	return db.AutoMigrate(&Network{}, &Container{}, &RegistryCredential{}, &Stats{}, &Snapshot{})
 }

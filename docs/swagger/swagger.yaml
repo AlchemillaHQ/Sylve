@@ -192,6 +192,19 @@ definitions:
       status:
         type: string
     type: object
+  github_com_alchemillahq_sylve_internal.APIResponse-array_github_com_alchemillahq_sylve_internal_db_models_container_Snapshot:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/github_com_alchemillahq_sylve_internal_db_models_container.Snapshot'
+        type: array
+      error:
+        type: string
+      message:
+        type: string
+      status:
+        type: string
+    type: object
   github_com_alchemillahq_sylve_internal.APIResponse-array_github_com_alchemillahq_sylve_internal_db_models_container_Stats:
     properties:
       data:
@@ -3683,6 +3696,61 @@ definitions:
       username:
         type: string
     type: object
+  github_com_alchemillahq_sylve_internal_db_models_container.Skipped:
+    properties:
+      by:
+        type: string
+      ocId:
+        type: integer
+      reason:
+        type: string
+      source:
+        type: string
+    type: object
+  github_com_alchemillahq_sylve_internal_db_models_container.Snapshot:
+    properties:
+      auto:
+        type: boolean
+      createdAt:
+        type: string
+      datasets:
+        items:
+          type: string
+        type: array
+      description:
+        type: string
+      id:
+        type: integer
+      images:
+        items:
+          $ref: '#/definitions/github_com_alchemillahq_sylve_internal_db_models_container.SnapshotImage'
+        type: array
+      members:
+        items:
+          type: integer
+        type: array
+      name:
+        type: string
+      ocId:
+        type: integer
+      skipped:
+        items:
+          $ref: '#/definitions/github_com_alchemillahq_sylve_internal_db_models_container.Skipped'
+        type: array
+      snapshotName:
+        type: string
+      stack:
+        type: string
+    type: object
+  github_com_alchemillahq_sylve_internal_db_models_container.SnapshotImage:
+    properties:
+      digest:
+        type: string
+      image:
+        type: string
+      ocId:
+        type: integer
+    type: object
   github_com_alchemillahq_sylve_internal_db_models_container.Stats:
     properties:
       containerId:
@@ -6266,6 +6334,8 @@ definitions:
         additionalProperties:
           type: string
         type: object
+      autoSnapshot:
+        type: boolean
       catalogApp:
         type: string
       command:
@@ -6299,6 +6369,8 @@ definitions:
       id:
         type: integer
       image:
+        type: string
+      imageDigest:
         type: string
       ip:
         type: string
@@ -6437,6 +6509,8 @@ definitions:
         additionalProperties:
           type: string
         type: object
+      autoSnapshot:
+        type: boolean
       catalogApp:
         type: string
       command:
@@ -6468,6 +6542,8 @@ definitions:
       id:
         type: integer
       image:
+        type: string
+      imageDigest:
         type: string
       ip:
         type: string
@@ -6552,6 +6628,8 @@ definitions:
     type: object
   github_com_alchemillahq_sylve_internal_interfaces_services_container.OptionsRequest:
     properties:
+      autoSnapshot:
+        type: boolean
       cores:
         type: integer
       description:
@@ -6596,6 +6674,17 @@ definitions:
         type: string
       update:
         type: boolean
+    type: object
+  github_com_alchemillahq_sylve_internal_interfaces_services_container.SnapshotRequest:
+    properties:
+      description:
+        maxLength: 4096
+        type: string
+      name:
+        maxLength: 128
+        type: string
+    required:
+    - name
     type: object
   github_com_alchemillahq_sylve_internal_interfaces_services_container.Spec:
     properties:
@@ -18789,6 +18878,110 @@ paths:
       security:
       - BearerAuth: []
       summary: Update container options
+      tags:
+      - Container
+  /container/{ocid}/snapshots:
+    get:
+      description: List the snapshots a container is in; a stack's snapshots hold
+        all its containers
+      parameters:
+      - description: Container ID
+        in: path
+        name: ocid
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-array_github_com_alchemillahq_sylve_internal_db_models_container_Snapshot'
+      security:
+      - BearerAuth: []
+      summary: List container snapshots
+      tags:
+      - Container
+    post:
+      consumes:
+      - application/json
+      description: Queue a snapshot of a container's volumes and settings, with its
+        whole stack if it's in one
+      parameters:
+      - description: Container ID
+        in: path
+        name: ocid
+        required: true
+        type: integer
+      - description: Snapshot
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_alchemillahq_sylve_internal_interfaces_services_container.SnapshotRequest'
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-internal_handlers_container_TaskResponse'
+      security:
+      - BearerAuth: []
+      summary: Take a container snapshot
+      tags:
+      - Container
+  /container/{ocid}/snapshots/{snapshotId}:
+    delete:
+      description: Queue deletion of a container snapshot
+      parameters:
+      - description: Container ID
+        in: path
+        name: ocid
+        required: true
+        type: integer
+      - description: Snapshot ID
+        in: path
+        name: snapshotId
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-internal_handlers_container_TaskResponse'
+      security:
+      - BearerAuth: []
+      summary: Delete a container snapshot
+      tags:
+      - Container
+  /container/{ocid}/snapshots/{snapshotId}/rollback:
+    post:
+      description: Queue a rollback of a container, or its whole stack, to a snapshot;
+        newer snapshots are destroyed
+      parameters:
+      - description: Container ID
+        in: path
+        name: ocid
+        required: true
+        type: integer
+      - description: Snapshot ID
+        in: path
+        name: snapshotId
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-internal_handlers_container_TaskResponse'
+      security:
+      - BearerAuth: []
+      summary: Roll a container back to a snapshot
       tags:
       - Container
   /container/{ocid}/stats:

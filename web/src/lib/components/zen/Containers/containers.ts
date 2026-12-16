@@ -138,7 +138,10 @@ const PENDING: Record<string, { label: string; verb: string }> = {
 	update: { label: 'Applying Changes…', verb: 'applying its changes' },
 	upgrade: { label: 'Updating…', verb: 'updating' },
 	'upgrade-stack': { label: 'Updating Stack…', verb: 'updating its stack' },
-	delete: { label: 'Deleting…', verb: 'being deleted' }
+	delete: { label: 'Deleting…', verb: 'being deleted' },
+	snapshot: { label: 'Taking Snapshot…', verb: 'taking a snapshot' },
+	rollback: { label: 'Rolling Back…', verb: 'rolling back' },
+	'delete-snapshot': { label: 'Deleting Snapshot…', verb: 'deleting a snapshot' }
 };
 
 export function isRunning(container: Item): boolean {
