@@ -58,6 +58,7 @@ type Service struct {
 	states           map[string]containerServiceInterfaces.State
 	monitorOnce      sync.Once
 	metricsCache     metrics.Cache[metrics.Container]
+	metadataMu       sync.Mutex
 	pullMu           sync.Mutex
 	pulls            map[string]*imagePull
 	pullImageFn      func(ctx context.Context, pool, image, os string) error
@@ -171,12 +172,14 @@ func (s *Service) Startup(ctx context.Context) error {
 		return err
 	}
 	interrupted := map[string]bool{}
+	var created []uint
 	for _, record := range records {
 		if !record.CreationPending {
 			if err := applyLimits(ctx, record); err != nil {
 				logger.L.Warn().Err(err).Uint("oc_id", record.OCID).Msg("container_limits_not_applied")
 			}
 			s.endConsole(ctx, record, "")
+			created = append(created, record.OCID)
 			continue
 		}
 		_ = s.remove(ctx, record)
@@ -203,6 +206,7 @@ func (s *Service) Startup(ctx context.Context) error {
 		}
 		logger.L.Warn().Str("stack", stack).Msg("removed_interrupted_container_stack")
 	}
+	go s.adoptMetadata(ctx, created)
 	return nil
 }
 
@@ -539,6 +543,7 @@ func (s *Service) UpdateOptions(ctx context.Context, ocid uint, req containerSer
 		return err
 	}
 	s.changed(ocid)
+	s.refreshMetadata(ctx, ocid)
 	return nil
 }
 

@@ -225,6 +225,7 @@ func (s *Service) RenameStack(ctx context.Context, stack, title string) error {
 	}
 	for _, ocid := range ocids {
 		s.changed(ocid)
+		s.refreshMetadata(ctx, ocid)
 	}
 	return nil
 }

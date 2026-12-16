@@ -88,6 +88,7 @@ export const ContainerSchema = z.object({
 	stackTitle: z.string().catch(''),
 	service: z.string().catch(''),
 	updateDigest: z.string().catch(''),
+	imageDigest: z.string().catch(''),
 	runtimeId: z.string(),
 	creationPending: z.boolean()
 });

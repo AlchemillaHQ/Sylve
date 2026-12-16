@@ -22,6 +22,7 @@ import (
 	"github.com/alchemillahq/sylve/internal/services/startup"
 	"github.com/alchemillahq/sylve/internal/testutil"
 	"github.com/alchemillahq/sylve/internal/testutil/zfstest"
+	storagezfs "github.com/alchemillahq/sylve/pkg/storage/zfs"
 	"github.com/alchemillahq/sylve/pkg/utils/sysctl"
 )
 
@@ -113,6 +114,25 @@ func TestIntegrationContainerLifecycleRealPodman(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = service.Delete(context.Background(), 9101, true) })
 	waitRunning(9101)
+	metadataOf := func(ocid uint) containerModels.Container {
+		t.Helper()
+		dataset, err := client.ZFS.Get(ctx, containerModels.VolumesDataset(pool, ocid), false)
+		if err != nil {
+			t.Fatal("every container has a dataset of its own:", ocid, err)
+		}
+		root, err := storagezfs.FilesystemMountpoint(dataset)
+		if err != nil {
+			t.Fatal(err)
+		}
+		metadata, err := readMetadata(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return metadata.Container
+	}
+	if written := metadataOf(9101); !strings.HasPrefix(written.ImageDigest, "sha256:") || written.Env[0].Value != "not-on-the-command-line" {
+		t.Fatal("container.json must describe the container and pin its image", written)
+	}
 	listed := func(ocid uint) string {
 		t.Helper()
 		items, err := service.List(ctx)
@@ -166,6 +186,9 @@ func TestIntegrationContainerLifecycleRealPodman(t *testing.T) {
 	if got := execOutput(9101, "sh", "-c", "echo $TOKEN; cat /data/file"); got != "updated\nkept" {
 		t.Fatal("update lost state", got)
 	}
+	if written := metadataOf(9101); written.Env[0].Value != "updated" {
+		t.Fatal("an update must rewrite container.json", written.Env)
+	}
 	updated, _ := service.Get(ctx, 9101)
 	if strings.Contains(rules(detail.RuntimeID), "deny") || racct && !strings.Contains(rules(updated.RuntimeID), "memoryuse:deny") {
 		t.Fatal("limits did not follow the recreated container")
@@ -200,6 +223,21 @@ func TestIntegrationContainerLifecycleRealPodman(t *testing.T) {
 	}
 	if output, _ := exec.Command("ifconfig", bridgeName).Output(); strings.Contains(string(output), "192.0.2.1") {
 		t.Fatal("switch bridge must not take the gateway address")
+	}
+	if written := metadataOf(9102); written.IP != "192.0.2.120" || written.Network == nil || written.Network.Name != "itest" {
+		t.Fatal("a container without volumes still keeps its container.json", written)
+	}
+	if bare, err := client.ZFS.Get(ctx, containerModels.VolumesDataset(pool, 9102), false); err != nil || bare.Destroy(ctx, true, false) != nil {
+		t.Fatal("could not destroy the bare dataset", err)
+	}
+	if err := service.DB.Model(&containerModels.Container{}).Where("oc_id = ?", 9102).Update("image_digest", "").Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := service.adopt(ctx, 9102); err != nil {
+		t.Fatal(err)
+	}
+	if adopted, _ := service.record(ctx, 9102); !strings.HasPrefix(adopted.ImageDigest, "sha256:") || metadataOf(9102).ImageDigest != adopted.ImageDigest {
+		t.Fatal("adopting must find the running image's digest and write container.json", adopted.ImageDigest)
 	}
 
 	installBuiltinCatalog(t, service.DataDir)
@@ -432,6 +470,9 @@ func TestIntegrationContainerLifecycleRealPodman(t *testing.T) {
 		if err := service.Delete(ctx, ocid, ocid == 9103); err != nil {
 			t.Fatal(err)
 		}
+	}
+	if dataset, _ := client.ZFS.Get(ctx, containerModels.VolumesDataset(pool, 9102), false); dataset != nil {
+		t.Fatal("a dataset holding only metadata must go with its container")
 	}
 	if err := service.Delete(ctx, 9101, true); err != nil {
 		t.Fatal(err)

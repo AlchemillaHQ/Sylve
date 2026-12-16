@@ -53,14 +53,15 @@ type Container struct {
 	Description string `json:"description"`
 	Pool        string `json:"pool" gorm:"not null"`
 
-	Image      string   `json:"image" gorm:"not null"`
-	OS         string   `json:"os" gorm:"not null"`
-	Command    []string `json:"command" gorm:"serializer:json"`
-	Entrypoint []string `json:"entrypoint" gorm:"serializer:json"`
-	WorkDir    string   `json:"workDir"`
-	User       string   `json:"user"`
-	Hostname   string   `json:"hostname"`
-	Env        []EnvVar `json:"env" gorm:"serializer:json"`
+	Image       string   `json:"image" gorm:"not null"`
+	ImageDigest string   `json:"imageDigest"`
+	OS          string   `json:"os" gorm:"not null"`
+	Command     []string `json:"command" gorm:"serializer:json"`
+	Entrypoint  []string `json:"entrypoint" gorm:"serializer:json"`
+	WorkDir     string   `json:"workDir"`
+	User        string   `json:"user"`
+	Hostname    string   `json:"hostname"`
+	Env         []EnvVar `json:"env" gorm:"serializer:json"`
 
 	NetworkID *uint    `json:"networkId"`
 	Network   *Network `json:"network,omitempty" gorm:"foreignKey:NetworkID"`

@@ -169,8 +169,15 @@ func (s *Service) Create(ctx context.Context, req containerServiceInterfaces.Cre
 	if err = s.ensureImage(ctx, &record, spec.PullImage); err != nil {
 		return err
 	}
+	madeRoot, err := s.ensureDataset(ctx, data)
+	if madeRoot {
+		createdVolumes = append(createdVolumes, data)
+	}
+	if err != nil {
+		return err
+	}
 	sources, created, err := s.resolveMounts(ctx, &record)
-	createdVolumes = created
+	createdVolumes = append(createdVolumes, created...)
 	if err != nil {
 		return err
 	}
@@ -192,6 +199,7 @@ func (s *Service) Create(ctx context.Context, req containerServiceInterfaces.Cre
 		reservation = nil
 	}
 	s.changed(record.OCID)
+	s.refreshMetadata(ctx, record.OCID)
 	if req.Stack == "" {
 		if keepErr := writeKeptSecrets(s.dataDirs(ctx, data), req.Secrets); keepErr != nil {
 			logger.L.Warn().Err(keepErr).Uint("ocid", record.OCID).Msg("container_secrets_not_kept")
@@ -204,24 +212,28 @@ func (s *Service) Create(ctx context.Context, req containerServiceInterfaces.Cre
 	return err
 }
 
+type imageInspect struct {
+	OS     string `json:"Os"`
+	Digest string `json:"Digest"`
+}
+
+func (s *Service) inspectImage(ctx context.Context, pool, image string) (imageInspect, error) {
+	var inspected imageInspect
+	err := s.api(ctx, pool, "image", http.MethodGet, "/images/"+url.PathEscape(image)+"/json", nil, &inspected)
+	return inspected, err
+}
+
 func (s *Service) ensureImage(ctx context.Context, record *containerModels.Container, always bool) error {
-	inspect := func() (string, error) {
-		var image struct {
-			OS string `json:"Os"`
-		}
-		err := s.api(ctx, record.Pool, "image", http.MethodGet, "/images/"+url.PathEscape(record.Image)+"/json", nil, &image)
-		return image.OS, err
-	}
-	system, err := inspect()
-	if always || err != nil || (record.OS != "" && system != record.OS) {
+	image, err := s.inspectImage(ctx, record.Pool, record.Image)
+	if always || err != nil || (record.OS != "" && image.OS != record.OS) {
 		if err = s.pullImage(ctx, record.Pool, record.Image, record.OS); err != nil {
 			return err
 		}
-		if system, err = inspect(); err != nil {
+		if image, err = s.inspectImage(ctx, record.Pool, record.Image); err != nil {
 			return err
 		}
 	}
-	record.OS = system
+	record.OS, record.ImageDigest = image.OS, image.Digest
 	return nil
 }
 
@@ -466,10 +478,35 @@ func (s *Service) Update(ctx context.Context, ocid uint, spec containerServiceIn
 		return err
 	}
 	s.changed(ocid)
+	s.refreshMetadata(ctx, ocid)
 	if running {
 		err = s.start(ctx, updated)
 	}
 	return err
+}
+
+func (s *Service) deleteDataset(ctx context.Context, record containerModels.Container, volumes bool) error {
+	name := containerModels.VolumesDataset(record.Pool, record.OCID)
+	if !volumes {
+		datasets, err := s.GZFS.ZFS.List(ctx, true, name)
+		if err == nil && len(datasets) == 1 {
+			err = datasets[0].Destroy(ctx, false, false)
+		}
+		if err != nil && !storagezfs.DatasetDoesNotExist(err) {
+			logger.L.Warn().Err(err).Uint("oc_id", record.OCID).Msg("container_dataset_not_removed")
+		}
+		return nil
+	}
+	dataset, err := s.GZFS.ZFS.Get(ctx, name, false)
+	if err != nil && !storagezfs.DatasetDoesNotExist(err) {
+		return err
+	}
+	if dataset != nil {
+		if err := dataset.Destroy(ctx, true, false); err != nil {
+			return fmt.Errorf("failed_to_delete_container_volumes: %w", err)
+		}
+	}
+	return nil
 }
 
 func (s *Service) Delete(ctx context.Context, ocid uint, deleteVolumes bool) error {
@@ -497,18 +534,13 @@ func (s *Service) delete(ctx context.Context, ocid uint, deleteVolumes, folders 
 		return err
 	}
 	removeLimits(ctx, record.RuntimeID)
-	if deleteVolumes {
-		dataset, err := s.GZFS.ZFS.Get(ctx, containerModels.VolumesDataset(record.Pool, ocid), false)
-		if err != nil && !storagezfs.DatasetDoesNotExist(err) {
-			return err
-		}
-		if dataset != nil {
-			if err := dataset.Destroy(ctx, true, false); err != nil {
-				return fmt.Errorf("failed_to_delete_container_volumes: %w", err)
-			}
-		}
+	s.metadataMu.Lock()
+	err = s.deleteDataset(ctx, record, deleteVolumes)
+	if err == nil {
+		err = s.DB.WithContext(ctx).Delete(&record).Error
 	}
-	if err := s.DB.WithContext(ctx).Delete(&record).Error; err != nil {
+	s.metadataMu.Unlock()
+	if err != nil {
 		return err
 	}
 	s.changed(ocid)
