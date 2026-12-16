@@ -16,7 +16,7 @@ const mobile = browser && window.matchMedia('(max-width: 767px), (pointer: coars
 
 export const ui = {
 	get zen() {
-		return (storage.interface ?? (mobile ? 'zen' : 'classic')) === 'zen';
+		return (storage.interface ?? (mobile || __SYLVE_DEMO__ ? 'zen' : 'classic')) === 'zen';
 	}
 };
 

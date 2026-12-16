@@ -58,7 +58,7 @@
 	initializeDemoRuntime();
 	let DemoHostRuntimeComponent = $state<Component<{ hostname?: string }> | null>(null);
 
-	let initialized = $state<boolean | null>(isDemoMode ? true : null);
+	let initialized = $state<boolean | null>(null);
 	let rebooted = $state<boolean>(isDemoMode);
 
 	let loading = $state({
@@ -83,7 +83,7 @@
 	}
 
 	onMount(async () => {
-		loadLocale((storage.language || 'en') as Locales);
+		const localeReady = loadLocale((storage.language || 'en') as Locales);
 		addTabulatorFilters();
 
 		if (isDemoMode) {
@@ -91,6 +91,10 @@
 				(module) => (DemoHostRuntimeComponent = module.default)
 			);
 			window.addEventListener('message', handleDemoMessage);
+			// Render after the catalog loads: translated labels used as {#each}
+			// keys collide before it does and production builds throw
+			// each_key_duplicate.
+			await localeReady;
 			initialized = true;
 			rebooted = true;
 
