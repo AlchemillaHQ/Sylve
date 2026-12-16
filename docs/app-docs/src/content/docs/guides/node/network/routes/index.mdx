@@ -47,6 +47,10 @@ The route shown in the Oracle environment is an IPv6 default route. It sends all
 | **Scope Interface** | `WAN`                      | The required zone for this link-local gateway; it identifies the link on which the gateway exists.                           |
 | **Enabled**         | Enabled                    | Whether Sylve installs and maintains the route. Disabled routes remain recorded but are not applied.                         |
 
+## Return route suggestions
+
+For a policy-routed SNAT or BINAT rule whose egress is a WireGuard client using its own routing table, choose **Add Return Route** from the NAT row menu (classic: **Route Helper** in the toolbar). Sylve examines the rule's source and egress path, then opens **New Return Route** with the destination, FIB, and next hop prefilled. If multiple suggestions are available, choose one first. Review the prefilled fields before saving: the suggestion is a starting point, not an automatic route change.
+
 ## Choosing destination and next hop
 
 Use **Network** for a subnet or default route; for example `192.168.50.0/24`, `2001:db8:50::/64`, or `::/0`. Use **Host** for one destination such as `192.168.50.10` or `2001:db8::10`; host routes must not include CIDR notation.
