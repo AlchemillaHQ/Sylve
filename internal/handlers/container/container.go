@@ -14,6 +14,7 @@ import (
 
 	"github.com/alchemillahq/sylve/internal"
 	"github.com/alchemillahq/sylve/internal/db"
+	clusterModels "github.com/alchemillahq/sylve/internal/db/models/cluster"
 	taskModels "github.com/alchemillahq/sylve/internal/db/models/task"
 	jailHandlers "github.com/alchemillahq/sylve/internal/handlers/jail"
 	"github.com/alchemillahq/sylve/internal/handlers/middleware"
@@ -91,6 +92,9 @@ func queueTask(c *gin.Context, lifecycleService lifecycleRequester, ocid uint, a
 		return
 	case errors.Is(err, container.ErrNotFound):
 		fail(c, http.StatusNotFound, "container_not_found", err)
+		return
+	case errors.Is(err, clusterModels.ErrGuestDeleteRequiresBackupJobsRemoved):
+		fail(c, http.StatusConflict, "container_"+action+"_rejected", err)
 		return
 	case err != nil:
 		fail(c, http.StatusBadRequest, "container_"+action+"_rejected", err)

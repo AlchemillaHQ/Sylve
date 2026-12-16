@@ -238,6 +238,7 @@ func RegisterRoutes(r *gin.Engine,
 			containers.PATCH("/:ocid/options", containerHandlers.UpdateContainerOptions(containerService, authService))
 			containers.POST("/:ocid/actions/:action", containerHandlers.ContainerAction(lifecycleService))
 			containers.GET("/:ocid/snapshots", containerHandlers.ListContainerSnapshots(containerService))
+			containers.GET("/:ocid/backup-sources", containerHandlers.ContainerBackupSources(containerService))
 			containers.POST("/:ocid/snapshots", containerHandlers.CreateContainerSnapshot(lifecycleService))
 			containers.POST("/:ocid/snapshots/:snapshotId/rollback", containerHandlers.RollbackContainerSnapshot(lifecycleService))
 			containers.DELETE("/:ocid/snapshots/:snapshotId", containerHandlers.DeleteContainerSnapshot(lifecycleService))

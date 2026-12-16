@@ -107,6 +107,7 @@
 	const kindIcons: Record<BackupGuestKind, string> = {
 		jail: 'hugeicons:prison',
 		vm: 'material-symbols:monitor-outline-rounded',
+		container: 'lucide:container',
 		dataset: 'mdi:database-outline'
 	};
 
@@ -168,11 +169,19 @@
 	function eventGuest(event: BackupEvent): { icon: string; label: string } {
 		const job = eventJob(event);
 		const local = parseEndpoint(eventEnds(event).local).dataset;
-		const match = local.match(/(?:^|\/)(jails|virtual-machines)\/(\d+)(?:$|\/)/);
+		const match = local.match(/(?:^|\/)(jails|virtual-machines|containers)\/(\d+)(?:$|\/)/);
 		const kind: BackupGuestKind =
-			job?.mode ?? (match ? (match[1] === 'jails' ? 'jail' : 'vm') : 'dataset');
+			job?.mode ??
+			(match
+				? match[1] === 'jails'
+					? 'jail'
+					: match[1] === 'containers'
+						? 'container'
+						: 'vm'
+				: 'dataset');
 		if (kind !== 'dataset' && match) {
-			const name = job?.friendlySrc || (kind === 'jail' ? 'Jail' : 'VM');
+			const name =
+				job?.friendlySrc || (kind === 'jail' ? 'Jail' : kind === 'container' ? 'Container' : 'VM');
 			return { icon: kindIcons[kind], label: `${name} · ${match[2]}` };
 		}
 		return { icon: kindIcons.dataset, label: job?.friendlySrc || job?.sourceDataset || local };

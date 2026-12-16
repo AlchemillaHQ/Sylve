@@ -32,6 +32,7 @@ type BackupJobReq struct {
 	PruneKeepGenerations int    `json:"pruneKeepGenerations"`
 	PruneTarget          bool   `json:"pruneTarget"`
 	StopBeforeBackup     bool   `json:"stopBeforeBackup"`
+	IncludeImages        bool   `json:"includeImages"`
 	Recursive            bool   `json:"recursive"`
 	Encrypted            *bool  `json:"encrypted,omitempty"`
 	CronExpr             string `json:"cronExpr"`

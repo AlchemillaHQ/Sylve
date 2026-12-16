@@ -43,8 +43,9 @@ type Service struct {
 	GZFS    *gzfs.Client
 	DataDir string
 
-	PrepareHost   func(context.Context) error
-	ApplyFirewall func() error
+	PrepareHost        func(context.Context) error
+	ApplyFirewall      func() error
+	BackupLabelChanged func(ocid uint, label string) error
 
 	identity         clusterServiceInterfaces.GuestIdentityCoordinator
 	leftPanelRefresh func(reason string)
@@ -544,11 +545,15 @@ func (s *Service) UpdateOptions(ctx context.Context, ocid uint, req containerSer
 	if len(updates) == 0 {
 		return nil
 	}
+	label := backupLabel(record)
 	if err := s.DB.WithContext(ctx).Model(&record).Updates(updates).Error; err != nil {
 		return err
 	}
 	s.changed(ocid)
 	s.refreshMetadata(ctx, ocid)
+	if req.Title != nil {
+		go s.syncBackupLabels(map[uint]string{ocid: label})
+	}
 	return nil
 }
 

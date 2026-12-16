@@ -38,6 +38,9 @@ type backupTargetRestoreOperationRequest struct {
 	Snapshot           string `json:"snapshot"`
 	DestinationDataset string `json:"destinationDataset"`
 	RestoreNetwork     bool   `json:"restoreNetwork"`
+	ContainerCopy      bool   `json:"containerCopy,omitempty"`
+	ContainerStack     string `json:"containerStack,omitempty"`
+	ContainerSubnet    string `json:"containerSubnet,omitempty"`
 }
 
 func normalizeRestoreFromTargetOperationRequest(
@@ -60,6 +63,9 @@ func normalizeRestoreFromTargetOperationRequest(
 		Snapshot:           snapshot,
 		DestinationDataset: destinationDataset,
 		RestoreNetwork:     true,
+		ContainerCopy:      payload.ContainerCopy,
+		ContainerStack:     strings.TrimSpace(payload.ContainerStack),
+		ContainerSubnet:    strings.TrimSpace(payload.ContainerSubnet),
 	}
 	if payload.RestoreNetwork != nil {
 		request.RestoreNetwork = *payload.RestoreNetwork
@@ -68,6 +74,7 @@ func normalizeRestoreFromTargetOperationRequest(
 	payload.RemoteDataset = request.RemoteDataset
 	payload.Snapshot = request.Snapshot
 	payload.DestinationDataset = request.DestinationDataset
+	payload.ContainerStack, payload.ContainerSubnet = request.ContainerStack, request.ContainerSubnet
 	restoreNetwork := request.RestoreNetwork
 	payload.RestoreNetwork = &restoreNetwork
 	return request, payload, nil

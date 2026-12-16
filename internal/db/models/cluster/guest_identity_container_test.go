@@ -44,7 +44,7 @@ func TestContainerIdentityDoesNotEnableProtectionOrOwnershipMigration(t *testing
 	}); err == nil {
 		t.Fatal("container entered ownership migration")
 	}
-	if err := RequireGuestDeletionDetachedTxn(fsm.DB, GuestIdentityKindContainer, 701); err == nil {
-		t.Fatal("VM/jail protection helper admitted containers")
+	if ValidReplicationGuestType(GuestIdentityKindContainer) {
+		t.Fatal("containers must not be a replication guest type yet")
 	}
 }

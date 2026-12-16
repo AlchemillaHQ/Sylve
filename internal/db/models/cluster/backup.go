@@ -19,9 +19,10 @@ import (
 )
 
 const (
-	BackupJobModeDataset = "dataset"
-	BackupJobModeJail    = "jail"
-	BackupJobModeVM      = "vm"
+	BackupJobModeDataset   = "dataset"
+	BackupJobModeJail      = "jail"
+	BackupJobModeVM        = "vm"
+	BackupJobModeContainer = "container"
 )
 
 // BackupTarget represents a remote ZFS host reachable via SSH for Zelta replication.
@@ -128,6 +129,7 @@ type BackupJob struct {
 	PruneKeepGenerations   int                              `gorm:"column:prune_keep_generations;default:0" json:"pruneKeepGenerations"`
 	PruneTarget            bool                             `gorm:"column:prune_target;default:false" json:"pruneTarget"`
 	StopBeforeBackup       bool                             `gorm:"column:stop_before_backup;default:false" json:"stopBeforeBackup"`
+	IncludeImages          bool                             `gorm:"column:include_images;default:false" json:"includeImages"`
 	Recursive              bool                             `gorm:"column:recursive;default:false" json:"recursive"`
 	Encrypted              bool                             `gorm:"column:encrypted;default:false" json:"encrypted"`
 	CronExpr               string                           `gorm:"not null" json:"cronExpr"`
@@ -199,6 +201,7 @@ func upsertBackupJob(db *gorm.DB, job *BackupJob) error {
 			"prune_keep_generations",
 			"prune_target",
 			"stop_before_backup",
+			"include_images",
 			"recursive",
 			"cron_expr",
 			"enabled",
@@ -232,6 +235,7 @@ func ApplyBackupJobUpdateTxn(db *gorm.DB, job *BackupJob) error {
 		"prune_keep_generations": job.PruneKeepGenerations,
 		"prune_target":           job.PruneTarget,
 		"stop_before_backup":     job.StopBeforeBackup,
+		"include_images":         job.IncludeImages,
 		"recursive":              job.Recursive,
 		"encrypted":              job.Encrypted,
 		"cron_expr":              job.CronExpr,

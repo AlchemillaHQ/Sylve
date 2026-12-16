@@ -337,6 +337,7 @@ var routeRules = map[string]routeRule{
 	"DELETE /api/container/:ocid":               container(authSvc.GuestAllocate),
 
 	"GET /api/container/:ocid/snapshots":                       container(authSvc.GuestAudit),
+	"GET /api/container/:ocid/backup-sources":                  container(authSvc.GuestAudit),
 	"POST /api/container/:ocid/snapshots":                      container(authSvc.GuestSnapshot),
 	"DELETE /api/container/:ocid/snapshots/:snapshotId":        container(authSvc.GuestSnapshot),
 	"POST /api/container/:ocid/snapshots/:snapshotId/rollback": container(authSvc.GuestSnapshotRollback),

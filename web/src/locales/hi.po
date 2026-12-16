@@ -152,6 +152,8 @@ msgstr "हार्डवेयर"
 msgid "Network"
 msgstr "नेटवर्क"
 
+#: src/lib/components/zen/Containers/Container/Container.svelte
+#: src/lib/components/zen/Containers/Container/Options.svelte
 #: src/lib/components/zen/Jails/Jail/Jail.svelte
 #: src/lib/components/zen/Storage/Snapshots/Schedules.svelte
 #: src/lib/components/zen/Storage/Snapshots/Snapshots.svelte
@@ -473,6 +475,7 @@ msgstr "क्लस्टर"
 
 #: src/lib/components/custom/DataCenter/Layout.svelte
 #: src/lib/components/custom/ZFS/datasets/snapshots/Snapshots.svelte
+#: src/lib/components/zen/Containers/Container/Container.svelte
 #: src/lib/components/zen/Datacenter/Backups/Events/Events.svelte
 #: src/lib/components/zen/Datacenter/Backups/Jobs/Jobs.svelte
 #: src/lib/components/zen/Datacenter/Backups/Targets/Targets.svelte
@@ -688,6 +691,7 @@ msgstr "जेल - विवरण अपडेट करें"
 #: src/lib/components/skeleton/BottomPanel.svelte
 #: src/lib/components/skeleton/TreeViewCluster.svelte
 #: src/lib/components/zen/Datacenter/Backups/Events/Event.svelte
+#: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
 #: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
 #: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
 #: src/lib/components/zen/Jails/Templates/MakeTemplate.svelte
@@ -1216,6 +1220,8 @@ msgstr "नोट बनाने में विफल"
 #: src/lib/components/custom/Container/Options/Page.svelte
 #: src/lib/components/custom/Container/Options/Page.svelte
 #: src/lib/components/custom/Container/Options/Page.svelte
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
 #: src/lib/components/custom/Container/Spec.svelte
 #: src/lib/components/custom/DataCenter/Backups/Jobs/Form.svelte
 #: src/lib/components/custom/DataCenter/Backups/Jobs/Page.svelte
@@ -1383,6 +1389,7 @@ msgstr "नाम"
 
 #: src/lib/components/custom/Authentication/Passkeys.svelte
 #: src/lib/components/custom/Container/Images/Page.svelte
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
 #: src/lib/components/custom/DataCenter/Notes.svelte
 #: src/lib/components/custom/Jail/Snapshots/Page.svelte
 #: src/lib/components/custom/Jail/Template/View.svelte
@@ -1438,6 +1445,8 @@ msgstr "देखें"
 #: src/lib/components/custom/Container/Layout.svelte
 #: src/lib/components/custom/Container/Networks/Page.svelte
 #: src/lib/components/custom/Container/Registries/Page.svelte
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
 #: src/lib/components/custom/DataCenter/Backups/Jobs/Page.svelte
 #: src/lib/components/custom/DataCenter/Backups/Targets/Page.svelte
 #: src/lib/components/custom/DataCenter/Notes.svelte
@@ -1478,6 +1487,7 @@ msgstr "देखें"
 #: src/lib/components/custom/ZFS/datasets/volumes/Volumes.svelte
 #: src/lib/components/custom/ZFS/pools/Pools.svelte
 #: src/lib/components/custom/iSCSI/Initiators.svelte
+#: src/lib/components/skeleton/BottomPanel.svelte
 #: src/lib/components/skeleton/BottomPanel.svelte
 #: src/lib/components/skeleton/BottomPanel.svelte
 #: src/lib/components/skeleton/BottomPanel.svelte
@@ -1638,6 +1648,7 @@ msgstr "एक साथ हटाएं"
 #: src/lib/components/custom/Authentication/UsersPage.svelte
 #: src/lib/components/custom/Container/Networks/Page.svelte
 #: src/lib/components/custom/Container/Registries/Page.svelte
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
 #: src/lib/components/custom/Container/Storage/Page.svelte
 #: src/lib/components/custom/DataCenter/Backups/Jobs/Page.svelte
 #: src/lib/components/custom/DataCenter/Backups/Targets/Page.svelte
@@ -2391,6 +2402,7 @@ msgstr "पासवर्ड दर्ज करें या जनरेट �
 #: src/lib/components/custom/ZFS/pools/Create.svelte
 #: src/lib/components/custom/iSCSI/Initiators.svelte
 #: src/lib/components/custom/iSCSI/Targets.svelte
+#: src/lib/components/skeleton/BottomPanel.svelte
 #: src/lib/components/skeleton/BottomPanel.svelte
 #: src/lib/components/skeleton/BottomPanel.svelte
 #: src/lib/components/skeleton/BottomPanel.svelte
@@ -3350,6 +3362,8 @@ msgstr "मॉडल"
 
 #: src/lib/components/custom/Container/Create.svelte
 #: src/lib/components/custom/Container/GuestInformation.svelte
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
 #: src/lib/components/custom/Container/Summary/Page.svelte
 #: src/lib/components/custom/DataCenter/Backups/Targets/Form.svelte
 #: src/lib/components/custom/DataCenter/Backups/Targets/Page.svelte
@@ -5405,6 +5419,7 @@ msgid "Yes"
 msgstr "हाँ"
 
 #: src/lib/components/custom/Container/Options/Page.svelte
+#: src/lib/components/custom/Container/Options/Page.svelte
 #: src/lib/components/custom/DataCenter/Permissions/Grants.svelte
 #: src/lib/components/custom/DataCenter/Permissions/Realms.svelte
 #: src/lib/components/custom/DataCenter/Replication/Policies.svelte
@@ -5783,8 +5798,6 @@ msgstr "पोस्टग्रेस"
 
 #: src/lib/components/custom/DataCenter/Backups/Jobs/OOBRestore.svelte
 #: src/lib/components/custom/Jail/Create/Basic.svelte
-#: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
-#: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
 msgid "Jail ID"
 msgstr "जेल आईडी"
 
@@ -7808,11 +7821,13 @@ msgstr "नेटवर्क हटाने में विफल"
 msgid "Network deleted"
 msgstr "नेटवर्क हटा दिया गया"
 
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
 #: src/lib/components/custom/Jail/Snapshots/Page.svelte
 #: src/lib/components/custom/VM/Snapshots/Page.svelte
 msgid "ZFS Snapshot Name"
 msgstr "ZFS स्नैपशॉट नाम"
 
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
 #: src/lib/components/custom/Jail/Snapshots/Page.svelte
 #: src/lib/components/custom/VM/Snapshots/Page.svelte
 msgid "Snapshot name is required"
@@ -7839,6 +7854,7 @@ msgstr "स्नैपशॉट बनाने में विफल"
 msgid "Failed to rollback snapshot"
 msgstr "स्नैपशॉट रोलबैक करने में विफल"
 
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
 #: src/lib/components/custom/Jail/Snapshots/Page.svelte
 #: src/lib/components/custom/VM/Snapshots/Page.svelte
 msgid "Snapshot deleted"
@@ -7851,6 +7867,8 @@ msgstr "स्नैपशॉट हटाया गया"
 msgid "Failed to delete snapshot"
 msgstr "स्नैपशॉट हटाने में विफल"
 
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
 #: src/lib/components/custom/DirectoryServices/Recovery.svelte
 #: src/lib/components/custom/Jail/Snapshots/Page.svelte
 #: src/lib/components/custom/Jail/Snapshots/Page.svelte
@@ -7871,6 +7889,7 @@ msgstr "नया जेल स्नैपशॉट"
 msgid "Clean Slate"
 msgstr "क्लीन स्लेट"
 
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
 #: src/lib/components/custom/Jail/Snapshots/Page.svelte
 #: src/lib/components/custom/VM/Snapshots/Page.svelte
 msgid "Optional note about why this snapshot was taken"
@@ -7893,6 +7912,8 @@ msgstr "बनाया जा रहा है..."
 msgid "Create Snapshot"
 msgstr "स्नैपशॉट बनाएं"
 
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
+#: src/lib/components/custom/Container/Summary/Page.svelte
 #: src/lib/components/custom/Jail/Snapshots/Page.svelte
 #: src/lib/components/custom/VM/Snapshots/Page.svelte
 msgid "Rolling Back"
@@ -12851,6 +12872,7 @@ msgstr ""
 
 #: src/lib/components/custom/Authentication/PamUserForm.svelte
 #: src/lib/components/custom/Authentication/PamUserForm.svelte
+#: src/lib/components/zen/Containers/Container/Backups/Backups.svelte
 #: src/lib/components/zen/Containers/Container/Console.svelte
 #: src/lib/components/zen/Containers/Container/Options.svelte
 #: src/lib/components/zen/Containers/Images/Images.svelte
@@ -13906,10 +13928,6 @@ msgstr ""
 
 #: src/lib/components/custom/DataCenter/Backups/Jobs/Form.svelte
 msgid "Select a dataset to view encryption information"
-msgstr ""
-
-#: src/lib/components/custom/DataCenter/Backups/Jobs/Form.svelte
-msgid "This option is only applicable for jail and VM backups"
 msgstr ""
 
 #: src/lib/components/custom/DataCenter/Backups/Jobs/Form.svelte
@@ -15820,6 +15838,7 @@ msgstr ""
 msgid "Unprotected"
 msgstr ""
 
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
 #: src/lib/components/custom/Container/Summary/Page.svelte
 #: src/lib/components/custom/DataCenter/Replication/Policies.svelte
 #: src/lib/components/custom/Jail/Snapshots/Page.svelte
@@ -20293,6 +20312,7 @@ msgstr ""
 #: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
 #: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
 #: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
+#: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
 #: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
 #: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
 #: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
@@ -20904,6 +20924,7 @@ msgstr ""
 #: src/lib/components/custom/DataCenter/Backups/Jobs/Restore.svelte
 #: src/lib/components/custom/ThrobberOverlay.svelte
 #: src/lib/components/zen/Containers/Container/Container.svelte
+#: src/lib/components/zen/Containers/Container/Snapshots/Snapshots.svelte
 #: src/lib/components/zen/Jails/Jail/Jail.svelte
 #: src/lib/components/zen/Jails/Jail/Snapshots/Snapshots.svelte
 #: src/lib/components/zen/Jails/Jail/Snapshots/Snapshots.svelte
@@ -25705,6 +25726,7 @@ msgid "NFS needs attention{0}"
 msgstr ""
 
 #: src/routes/[node]/container/[ocid]/+layout.ts
+#: src/routes/[node]/container/[ocid]/backups/+page.ts
 msgid "Invalid container ID"
 msgstr ""
 
@@ -25759,10 +25781,17 @@ msgstr ""
 
 #: src/lib/components/custom/Container/Console/Page.svelte
 #: src/lib/components/custom/Container/GuestInformation.svelte
+#: src/lib/components/custom/DataCenter/Backups/Events/Page.svelte
+#: src/lib/components/custom/DataCenter/Backups/Jobs/Form.svelte
+#: src/lib/components/custom/DataCenter/Backups/Jobs/OOBRestore.svelte
+#: src/lib/components/custom/DataCenter/Backups/Jobs/Restore.svelte
 #: src/lib/components/custom/Task/Activity.svelte
 #: src/lib/components/skeleton/BottomPanel.svelte
 #: src/lib/components/zen/Containers/Container/Network.svelte
 #: src/lib/components/zen/Containers/Spec/Network.svelte
+#: src/lib/components/zen/Datacenter/Backups/Events/Event.svelte
+#: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
 msgid "Container"
 msgstr ""
 
@@ -25940,9 +25969,11 @@ msgstr ""
 
 #: src/lib/components/custom/Container/Catalog.svelte
 #: src/lib/components/custom/Container/GuestInformation.svelte
+#: src/lib/components/custom/DataCenter/Backups/Jobs/Form.svelte
 #: src/lib/components/zen/Containers/Container/Summary.svelte
 #: src/lib/components/zen/Containers/Create/Catalog.svelte
 #: src/lib/components/zen/Containers/Networks/Networks.svelte
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
 msgid "Stack"
 msgstr ""
 
@@ -26019,7 +26050,9 @@ msgid "Choose a pool and the first container ID"
 msgstr ""
 
 #. 0: plan.stack
+#. 0: source.name || source.id
 #: src/lib/components/custom/Container/Create.svelte
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Restore.svelte
 msgid "Stack {0}"
 msgstr ""
 
@@ -26045,6 +26078,7 @@ msgid "Edit a container to change its image, ports, environment, storage or reso
 msgstr ""
 
 #: src/lib/components/custom/Container/Create.svelte
+#: src/lib/components/custom/DataCenter/Backups/Jobs/OOBRestore.svelte
 msgid "Container ID"
 msgstr ""
 
@@ -26847,8 +26881,11 @@ msgid "Holds {0}. Leave empty for a ZFS dataset per folder under the stack; a ho
 msgstr ""
 
 #: src/lib/components/custom/Container/Catalog.svelte
+#: src/lib/components/custom/DataCenter/Backups/Jobs/OOBRestore.svelte
 #: src/lib/components/zen/Containers/Create/AppSettings.svelte
 #: src/lib/components/zen/Containers/RenameStack.svelte
+#: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
+#: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
 msgid "Stack Name"
 msgstr ""
 
@@ -27291,6 +27328,7 @@ msgstr ""
 #: src/lib/components/custom/DataCenter/Layout.svelte
 #: src/lib/components/custom/DataCenter/Layout.svelte
 #: src/lib/components/zen/Containers/Container/Container.svelte
+#: src/lib/components/zen/Containers/Container/Container.svelte
 #: src/lib/components/zen/Jails/Jail/Jail.svelte
 #: src/lib/components/zen/Jails/Jail/Jail.svelte
 #: src/lib/components/zen/Jails/Jail/Jail.svelte
@@ -27692,15 +27730,19 @@ msgstr ""
 msgid "Network.Use"
 msgstr ""
 
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
 #: src/lib/components/custom/Jail/Snapshots/Page.svelte
 #: src/lib/components/custom/VM/Snapshots/Page.svelte
+#: src/lib/components/zen/Containers/Container/Snapshots/Snapshots.svelte
 #: src/lib/components/zen/Jails/Jail/Snapshots/Snapshots.svelte
 #: src/lib/components/zen/VMs/VM/Snapshots/Snapshots.svelte
 msgid "Guest.Snapshot"
 msgstr ""
 
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
 #: src/lib/components/custom/Jail/Snapshots/Page.svelte
 #: src/lib/components/custom/VM/Snapshots/Page.svelte
+#: src/lib/components/zen/Containers/Container/Snapshots/Snapshots.svelte
 #: src/lib/components/zen/Jails/Jail/Snapshots/Snapshots.svelte
 #: src/lib/components/zen/VMs/VM/Snapshots/Snapshots.svelte
 msgid "Guest.Snapshot.Rollback"
@@ -28666,6 +28708,7 @@ msgstr ""
 msgid "Datasets couldn’t be loaded."
 msgstr ""
 
+#: src/lib/components/zen/Containers/Container/Backups/Backups.svelte
 #: src/lib/components/zen/Containers/Container/Container.svelte
 #: src/lib/components/zen/Containers/Containers.svelte
 #: src/lib/components/zen/Containers/Create/Catalog.svelte
@@ -33420,6 +33463,10 @@ msgstr ""
 msgid "<0/>View Details"
 msgstr ""
 
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
+#: src/lib/components/custom/Task/Activity.svelte
+#: src/lib/components/zen/Snapshots/Snapshots.svelte
+#: src/lib/components/zen/Snapshots/Snapshots.svelte
 #: src/lib/components/zen/Snapshots/Take.svelte
 #: src/lib/components/zen/Storage/FileSystems/FileSystems.svelte
 #: src/lib/components/zen/Storage/FileSystems/Snapshot.svelte
@@ -35785,10 +35832,6 @@ msgstr ""
 msgid ", and about {0} is freed"
 msgstr ""
 
-#: src/lib/components/zen/Snapshots/Delete.svelte
-msgid "You can’t roll back to it anymore. <0/> itself doesn’t change<1/>."
-msgstr ""
-
 #. 0: target.name
 #: src/lib/components/zen/Snapshots/Rollback.svelte
 msgid "Roll back to {0}?"
@@ -35836,14 +35879,6 @@ msgid "The snapshots couldn’t be loaded."
 msgstr ""
 
 #: src/lib/components/zen/Snapshots/Snapshots.svelte
-msgid "<0/> Take Snapshot <1/>"
-msgstr ""
-
-#: src/lib/components/zen/Snapshots/Snapshots.svelte
-msgid "<0/> Take Snapshot"
-msgstr ""
-
-#: src/lib/components/zen/Snapshots/Snapshots.svelte
 msgid "No snapshots yet."
 msgstr ""
 
@@ -35867,6 +35902,7 @@ msgstr ""
 msgid "Take a snapshot of {0}’s {1}."
 msgstr ""
 
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
 #: src/lib/components/zen/Snapshots/Take.svelte
 msgid "Taking…"
 msgstr ""
@@ -36372,6 +36408,7 @@ msgstr ""
 msgid "Renaming {0} to {1}…"
 msgstr ""
 
+#: src/lib/components/zen/Containers/Container/AutoSnapshot.svelte
 #: src/lib/components/zen/Containers/Container/General.svelte
 #: src/lib/components/zen/Containers/Container/Startup.svelte
 #: src/lib/components/zen/Directory/ActiveDirectory/ActiveDirectory.svelte
@@ -36380,6 +36417,7 @@ msgstr ""
 msgid "Saved"
 msgstr ""
 
+#: src/lib/components/zen/Containers/Container/AutoSnapshot.svelte
 #: src/lib/components/zen/Containers/Container/General.svelte
 #: src/lib/components/zen/Containers/Container/SpecDialog.svelte
 #: src/lib/components/zen/Containers/Container/Startup.svelte
@@ -36520,6 +36558,7 @@ msgstr ""
 msgid "None. The container is only reachable from the node and its network."
 msgstr ""
 
+#: src/lib/components/zen/Containers/Container/Options.svelte
 #: src/lib/components/zen/Containers/Container/Options.svelte
 #: src/lib/components/zen/Containers/Container/Options.svelte
 #: src/lib/components/zen/Containers/Container/Options.svelte
@@ -38085,10 +38124,6 @@ msgid "Choose a target"
 msgstr ""
 
 #: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
-msgid "Everything backed up to this target, including backups whose job was deleted. VMs and jails come back as new guests."
-msgstr ""
-
-#: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
 msgid "Choose a backup"
 msgstr ""
 
@@ -38239,10 +38274,6 @@ msgid "Restore From Target"
 msgstr ""
 
 #: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
-msgid "Restore any backup on a target into a dataset or as a new guest."
-msgstr ""
-
-#: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
 msgid "Restore To"
 msgstr ""
 
@@ -38368,6 +38399,7 @@ msgstr ""
 msgid "Only superusers can change the cluster"
 msgstr ""
 
+#: src/lib/components/zen/Containers/Container/Backups/Backups.svelte
 #: src/lib/components/zen/Datacenter/Backups/Events/Events.svelte
 #: src/lib/components/zen/Datacenter/Backups/Jobs/Jobs.svelte
 #: src/lib/components/zen/Datacenter/Backups/Targets/Targets.svelte
@@ -45515,7 +45547,7 @@ msgstr ""
 msgid "Runs On"
 msgstr ""
 
-#. 0: scope.kind === 'vm' ? 'VM' \\: 'jail'
+#. 0: scopeNoun(scope)
 #: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
 msgid "New jobs on this tab back up this {0} from the node it’s on."
 msgstr ""
@@ -45527,14 +45559,6 @@ msgstr ""
 
 #: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
 msgid "What to back up"
-msgstr ""
-
-#: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
-msgid "The node that takes and sends the backups. VMs and jails can only be backed up from the node they’re on. Only voting members can run backups."
-msgstr ""
-
-#: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
-msgid "A file system or volume on this node. Datasets Sylve manages for VMs and jails aren’t listed; choose VM or Jail for those."
 msgstr ""
 
 #: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
@@ -45616,23 +45640,11 @@ msgid "Stop Guest First"
 msgstr ""
 
 #: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
-msgid "Stop the VM or jail while its snapshot is taken, then start it again. The copy is consistent, at the cost of a short outage."
-msgstr ""
-
-#: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
-msgid "Only for VM and jail backups"
-msgstr ""
-
-#: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
 msgid "Only enabled jobs run on their schedule. You can still run a disabled job by hand."
 msgstr ""
 
 #: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
 msgid "Change the schedule, retention and options of this backup job."
-msgstr ""
-
-#: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
-msgid "Back up a dataset, VM or jail to a backup target on a schedule."
 msgstr ""
 
 #: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
@@ -45647,6 +45659,7 @@ msgstr ""
 msgid "Retention and Options"
 msgstr ""
 
+#: src/lib/components/zen/Containers/Container/Backups/Backups.svelte
 #: src/lib/components/zen/Datacenter/Backups/Jobs/JobList.svelte
 #: src/lib/components/zen/Datacenter/Backups/Jobs/Jobs.svelte
 #: src/lib/components/zen/Jails/Jail/Backups/Backups.svelte
@@ -45749,7 +45762,7 @@ msgstr ""
 msgid "Search names, sources, nodes or targets…"
 msgstr ""
 
-#. 0: guest.kind === 'vm' ? 'VM' \\: 'jail'
+#. 0: noun
 #: src/lib/components/zen/Datacenter/Backups/Jobs/JobList.svelte
 msgid "This {0} isn’t backed up by any job yet."
 msgstr ""
@@ -45822,6 +45835,7 @@ msgstr ""
 msgid "Refresh jobs"
 msgstr ""
 
+#: src/lib/components/zen/Containers/Container/Backups/Backups.svelte
 #: src/lib/components/zen/Datacenter/Backups/Jobs/Jobs.svelte
 #: src/lib/components/zen/Jails/Jail/Backups/Backups.svelte
 #: src/lib/components/zen/VMs/VM/Backups/Backups.svelte
@@ -48561,6 +48575,7 @@ msgstr ""
 msgid "Things the jail’s root user may do that jails can’t by default. Changes apply the next time the jail starts."
 msgstr ""
 
+#: src/lib/components/zen/Containers/Container/Backups/Backups.svelte
 #: src/lib/components/zen/Jails/Jail/Backups/Backups.svelte
 #: src/lib/components/zen/VMs/VM/Backups/Backups.svelte
 msgid "Add or enable a backup target in Data Center › Backups › Targets first"
@@ -48570,11 +48585,13 @@ msgstr ""
 msgid "Checking which node the jail is on…"
 msgstr ""
 
+#: src/lib/components/zen/Containers/Container/Backups/Backups.svelte
 #: src/lib/components/zen/Jails/Jail/Backups/Backups.svelte
 #: src/lib/components/zen/VMs/VM/Backups/Backups.svelte
 msgid "<0/> New Backup Job <1/>"
 msgstr ""
 
+#: src/lib/components/zen/Containers/Container/Backups/Backups.svelte
 #: src/lib/components/zen/Jails/Jail/Backups/Backups.svelte
 #: src/lib/components/zen/VMs/VM/Backups/Backups.svelte
 msgid "<0/> New Backup Job"
@@ -53115,4 +53132,498 @@ msgstr ""
 
 #: src/lib/components/zen/Storage/FileSystems/FileSystems.svelte
 msgid "Sylve manages this file system."
+msgstr ""
+
+#. 0: identity
+#: src/lib/components/skeleton/BottomPanel.svelte
+msgid "Container Snapshot - Rollback - {0}"
+msgstr ""
+
+#. 0: verb === 'DELETE' ? 'Delete' \\: 'Create'; 1: identity
+#: src/lib/components/skeleton/BottomPanel.svelte
+msgid "Container Snapshot - {0} - {1}"
+msgstr ""
+
+#: src/lib/components/custom/Task/Activity.svelte
+msgid "Roll Back Snapshot"
+msgstr ""
+
+#. 0: owner.deleteNote ?? ''
+#: src/lib/components/zen/Snapshots/Delete.svelte
+msgid "You can’t roll back to it anymore. <0/> itself doesn’t change<1/>. {0}"
+msgstr ""
+
+#: src/lib/components/custom/Container/Options/Page.svelte
+#: src/lib/components/custom/Container/Options/Page.svelte
+#: src/lib/components/zen/Containers/Container/AutoSnapshot.svelte
+msgid "Snapshot Before Image Updates"
+msgstr ""
+
+#: src/lib/components/custom/Container/Options/Page.svelte
+msgid "Yes (keeps the last 3)"
+msgstr ""
+
+#: src/lib/components/custom/Container/Options/Page.svelte
+msgid "Take a snapshot before updating the image"
+msgstr ""
+
+#: src/lib/components/custom/Container/Options/Page.svelte
+msgid "Covers the whole stack if the container is in one. The last 3 automatic snapshots are kept."
+msgstr ""
+
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
+msgid "Taken From"
+msgstr ""
+
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
+msgid "Snapshot taken"
+msgstr ""
+
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
+msgid "Rolled back"
+msgstr ""
+
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
+msgid "Rolled back, but it couldn’t be started again"
+msgstr ""
+
+#. 0: stack
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
+msgid "New Stack Snapshot — {0}"
+msgstr ""
+
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
+msgid "New Container Snapshot"
+msgstr ""
+
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
+msgid "Before upgrade"
+msgstr ""
+
+#. 0: all; 1: stack
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
+msgid "It captures the volumes and settings of {0} in {1},"
+msgstr ""
+
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
+msgid "It captures the container's volumes and settings,"
+msgstr ""
+
+#. 0: stack ? `It captures the volumes and settings of ${all} in ${stack},` \\: "It captures the container's volumes and settings,"
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
+msgid "{0} not host directories or datasets other guests use. Running containers aren't paused."
+msgstr ""
+
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
+msgid "If it's running, it's stopped, its volumes and settings go back to the snapshot, and it's started again."
+msgstr ""
+
+#. 0: stack ? `${escapeHTML(stack)} ` \\: ''; 1: escapeHTML(selected.name); 2: stack ? `${all.charAt(0).toUpperCase()}${all.slice(1)} go back together\\: running ones are stopped, their volumes and settings go back to the snapshot, and they're started again.` \\: "If it's running, it's stopped, its volumes and settings go back to the snapshot, and it's started again."
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
+msgid "Roll back {0}to <b>{1}</b>? {2} Every newer snapshot of these datasets is destroyed, including ones not listed here."
+msgstr ""
+
+#. 0: all; 1: escapeHTML(stack)
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
+msgid "It's removed for {0} in {1} and"
+msgstr ""
+
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
+msgid "This"
+msgstr ""
+
+#. 0: escapeHTML(selected.name); 1: stack ? `It's removed for ${all} in ${escapeHTML(stack)} and` \\: 'This'
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
+msgid "Delete snapshot <b>{0}</b>? {1} can't be undone."
+msgstr ""
+
+#: src/lib/components/custom/Container/Summary/Page.svelte
+msgid "Taking Snapshot"
+msgstr ""
+
+#: src/lib/components/custom/Container/Summary/Page.svelte
+msgid "Deleting Snapshot"
+msgstr ""
+
+#: src/lib/components/zen/Containers/Container/AutoSnapshot.svelte
+msgid "Edit Snapshots"
+msgstr ""
+
+#: src/lib/components/zen/Containers/Container/AutoSnapshot.svelte
+msgid "Change whether a snapshot is taken before the image is updated."
+msgstr ""
+
+#: src/lib/components/zen/Containers/Container/AutoSnapshot.svelte
+msgid "Take a snapshot of the whole stack before Update Image runs. The last 3 are kept."
+msgstr ""
+
+#: src/lib/components/zen/Containers/Container/AutoSnapshot.svelte
+msgid "Take a snapshot before Update Image runs. The last 3 are kept."
+msgstr ""
+
+#: src/lib/components/zen/Containers/Container/Options.svelte
+msgid "Before Image Updates"
+msgstr ""
+
+#: src/lib/components/zen/Containers/Container/Options.svelte
+msgid "Taken · Last 3 Kept"
+msgstr ""
+
+#: src/lib/components/zen/Containers/Container/Options.svelte
+msgid "Not Taken"
+msgstr ""
+
+#: src/lib/components/zen/Containers/Container/Options.svelte
+msgid "Covers"
+msgstr ""
+
+#: src/lib/components/zen/Containers/Container/Options.svelte
+msgid "The Whole Stack"
+msgstr ""
+
+#: src/lib/components/zen/Containers/Container/Options.svelte
+msgid "This Container"
+msgstr ""
+
+#. 0: used.get(Number(guest))
+#: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
+msgid "In use on {0}; restore it as a copy"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
+msgid "Use letters, digits and dashes"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
+msgid "Use CIDR notation, like 10.89.5.0/24"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
+msgid "Everything backed up to this target, including backups whose job was deleted. VMs, jails and containers come back as new guests."
+msgstr ""
+
+#. 0: entry.members
+#: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
+msgid "Stack · {0} containers"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
+msgid "The pool the containers, their volumes and the stack’s folders are restored to."
+msgstr ""
+
+#. 0: group?.stack ? '\; the stack’s other containers get the next free ones' \\: ''
+#: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
+msgid "The copy gets this ID{0}. It can’t be in use anywhere in the cluster."
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
+msgid "Restored with the IDs it had; none of them can be in use anywhere in the cluster."
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
+msgid "Restore as a Copy"
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Backups/Jobs/OOBRestore.svelte
+#: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
+msgid "Restore next to the original with new IDs and names. The copy is created stopped, without published ports or fixed addresses, and a stack gets a network of its own."
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
+msgid "Its ID is in use, so it can only come back as a copy"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
+msgid "The copy’s stack and network are named after it. Its containers are named after it too."
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
+msgid "Network Subnet"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
+msgid "The subnet of the copy’s own network. Leave it empty to use a free one."
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
+msgid "Free one"
+msgstr ""
+
+#. 0: nodeName(at); 1: stackName.trim() || '…'
+#. 0: nodeName(at); 1: group.stack
+#: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
+#: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
+msgid "Restored on {0} as the stack {1}"
+msgstr ""
+
+#. 0: nodeName(at); 1: guest.trim() || '…'
+#: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
+msgid "Restored on {0} as container {1}"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
+msgid "It’s created stopped, without published ports or fixed addresses. Start it once you’ve checked it."
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
+msgid "It’s created stopped, with the names, addresses and ports it had."
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
+msgid "Folders on the host and datasets the backup left out aren’t restored; they must exist on this node."
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
+msgid "Restore any backup on a target into a dataset, as a new guest, or as a copy of containers."
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Backups/Jobs/Form.svelte
+#: src/lib/components/custom/DataCenter/Backups/Jobs/Form.svelte
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
+msgid "Container or Stack"
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Backups/Jobs/Form.svelte
+msgid "Select a container or stack"
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Backups/Jobs/Form.svelte
+msgid "Loading containers..."
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Backups/Jobs/Form.svelte
+msgid "No containers available"
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Backups/Jobs/Form.svelte
+msgid "Select container or stack"
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Backups/Jobs/Form.svelte
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
+msgid "Container backups always include every volume"
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Backups/Jobs/Form.svelte
+msgid "This option is only applicable for jail, VM and container backups"
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Backups/Jobs/Form.svelte
+msgid "Include images"
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Backups/Jobs/Form.svelte
+msgid "Save each container's image in the backup, so it can be restored without its registry"
+msgstr ""
+
+#. 0: selectedContainer?.stack ? 'Stack' \\: 'Container'; 1: selectedContainer?.stack ? `, with all ${stackMembers(selectedContainer).length} of its containers` \\: ''
+#: src/lib/components/custom/DataCenter/Backups/Jobs/Form.svelte
+msgid "{0} <0/> will be backed up{1}"
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Backups/Jobs/Form.svelte
+msgid "Included"
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Backups/Jobs/Form.svelte
+msgid "Pulled again on restore"
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Backups/Jobs/Form.svelte
+msgid "Images: <0/>"
+msgstr ""
+
+#. 0: id; 1: owner.hostname
+#: src/lib/components/custom/DataCenter/Backups/Jobs/OOBRestore.svelte
+msgid "ID {0} is in use on {1}; restore it as a copy"
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Backups/Jobs/OOBRestore.svelte
+msgid "Without a copy, the container keeps its own ID"
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Backups/Jobs/OOBRestore.svelte
+msgid "The stack name may only use letters, digits and dashes"
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Backups/Jobs/OOBRestore.svelte
+msgid "Use CIDR notation for the subnet, like 10.89.5.0/24"
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Backups/Jobs/OOBRestore.svelte
+msgid "Restore as a copy"
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Backups/Jobs/OOBRestore.svelte
+msgid "Network Subnet (Optional)"
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Backups/Jobs/OOBRestore.svelte
+msgid "A free one if empty"
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Backups/Jobs/OOBRestore.svelte
+msgid "The copy gets new IDs and names, no published ports or fixed addresses, and is created stopped."
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Backups/Jobs/OOBRestore.svelte
+msgid "The container, or its whole stack, comes back with its own IDs and names, which must not be in use anywhere in the cluster. It is created stopped."
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Backups/Jobs/OOBRestore.svelte
+msgid "Folders on the host and datasets the backup left out are not restored and must exist on the restore node."
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Backups/Jobs/Restore.svelte
+msgid "The container, or its whole stack, is stopped; its volumes and settings are replaced with the selected restore point; the containers that were running are started again"
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Backups/Jobs/Restore.svelte
+msgid "Snapshots taken after the restore point are permanently removed"
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Backups/Jobs/Restore.svelte
+msgid "Folders on the host and datasets the backup left out are not changed and must still exist"
+msgstr ""
+
+#. 0: count === 1 ? '1 container' \\: `${count} containers`
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
+msgid "Stack · {0}"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
+msgid "This container has no dataset yet"
+msgstr ""
+
+#. 0: count === 2 ? 'both containers' \\: `all ${count} containers`; 1: stack
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
+msgid "Backs up {0} in {1}."
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
+msgid "Left out of the backup:"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
+msgid "The node that takes and sends the backups. VMs, jails and containers can only be backed up from the node they’re on. Only voting members can run backups."
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
+msgid "A file system or volume on this node. Datasets Sylve manages for VMs, jails and containers aren’t listed; choose one of those types instead."
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
+msgid "The container’s volumes and settings. A stack is backed up whole, with its folders."
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
+msgid "Choose a container or stack"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
+msgid "No containers on this node."
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
+msgid "Stop the VM, jail or containers while the snapshot is taken, then start them again. The copy is consistent, at the cost of a short outage."
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
+msgid "Only for VM, jail and container backups"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
+msgid "Include Images"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
+msgid "Save each container’s image in the backup, so it can be restored without its registry, as for images built on this node. Each image takes extra space once, until it changes."
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
+msgid "Only for container backups"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
+msgid "Back up a dataset, VM, jail or container to a backup target on a schedule."
+msgstr ""
+
+#: src/lib/components/zen/Containers/Container/Backups/Backups.svelte
+msgid "Checking which node the container is on…"
+msgstr ""
+
+#. 0: item.stackTitle || item.stack
+#: src/lib/components/zen/Containers/Container/Backups/Backups.svelte
+msgid "Jobs here back up the whole stack {0}, with all its containers."
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Restore.svelte
+msgid "This backup point can’t be restored: it has no record of what it holds."
+msgstr ""
+
+#. 0: members
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Restore.svelte
+msgid "All {0} containers are"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Restore.svelte
+msgid "Both containers are"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Restore.svelte
+msgid "It’s"
+msgstr ""
+
+#. 0: members > 2 ? `All ${members} containers are` \\: members === 2 ? 'Both containers are' \\: 'It’s'; 1: pointDate( point )
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Restore.svelte
+msgid "{0} stopped, their volumes and settings go back to how they were on {1}, and the ones that were running are started again."
+msgstr ""
+
+#. 0: target
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Restore.svelte
+msgid "Snapshots taken after it are deleted. The backups on {0} stay as they are."
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Restore.svelte
+msgid "Folders on the host and datasets the backup left out aren’t changed; they must still exist."
+msgstr ""
+
+#. 0: member.title
+#: src/lib/components/zen/Containers/Container/Snapshots/Snapshots.svelte
+msgid "Taken from {0}"
+msgstr ""
+
+#. 0: all
+#: src/lib/components/zen/Containers/Container/Snapshots/Snapshots.svelte
+msgid "It captures the volumes and settings of {0} as they are right now."
+msgstr ""
+
+#: src/lib/components/zen/Containers/Container/Snapshots/Snapshots.svelte
+msgid "It captures the volumes and settings as they are right now."
+msgstr ""
+
+#. 0: all; 1: stack
+#: src/lib/components/zen/Containers/Container/Snapshots/Snapshots.svelte
+msgid "Snapshots cover {0} in {1}."
+msgstr ""
+
+#: src/lib/components/zen/Containers/Container/Snapshots/Snapshots.svelte
+msgid "Take Stack Snapshot"
+msgstr ""
+
+#. 0: all
+#: src/lib/components/zen/Containers/Container/Snapshots/Snapshots.svelte
+msgid "It’s removed for {0} in the stack."
+msgstr ""
+
+#: src/lib/components/zen/Containers/Container/Snapshots/Snapshots.svelte
+msgid "You can’t take snapshots of this container"
+msgstr ""
+
+#: src/lib/components/zen/Containers/Container/Snapshots/Snapshots.svelte
+msgid "You can’t roll this container back"
+msgstr ""
+
+#: src/lib/components/zen/Containers/Container/Snapshots/Snapshots.svelte
+msgid "You can’t delete snapshots of this container"
 msgstr ""

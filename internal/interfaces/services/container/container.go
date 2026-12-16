@@ -4,6 +4,7 @@ package containerServiceInterfaces
 
 import (
 	"context"
+	"errors"
 	"io"
 	"os/exec"
 	"time"
@@ -276,6 +277,49 @@ type CatalogRenderRequest struct {
 	// Stack names a stack app's install in place of the app's ID, so it can be
 	// installed more than once.
 	Stack string `json:"stack"`
+}
+
+type BackupSources struct {
+	Stack    string                    `json:"stack"`
+	Members  []uint                    `json:"members"`
+	Datasets []string                  `json:"datasets"`
+	Skipped  []containerModels.Skipped `json:"skipped"`
+}
+
+type RestoreMember struct {
+	OCID   uint
+	Source uint
+	Pool   string
+	Root   string
+}
+
+type RestoreCopy struct {
+	Stack  string `json:"stack,omitempty"`
+	Subnet string `json:"subnet,omitempty"`
+}
+
+type RestoreRequest struct {
+	Members []RestoreMember
+	New     bool
+	Copy    *RestoreCopy
+}
+
+var ErrRestoredNotStarted = errors.New("container_not_started_after_restore")
+
+type Restore interface {
+	Members() []uint
+	Stop(ctx context.Context) error
+	Apply(ctx context.Context) ([]string, error)
+	Abort(ctx context.Context) error
+}
+
+type BackupService interface {
+	BackupSources(ctx context.Context, ocid uint) (BackupSources, error)
+	PrepareBackup(ctx context.Context, ocid uint, images bool) error
+	StopForBackup(ctx context.Context, ocid uint) (func(context.Context) error, error)
+	CheckBackupSnapshot(ctx context.Context, members []uint, snapshot string) error
+	FreeOCIDs(ctx context.Context, from uint, count int) ([]uint, error)
+	PrepareRestore(ctx context.Context, req RestoreRequest) (Restore, error)
 }
 
 // Console is an interactive shell in a container.

@@ -74,6 +74,10 @@ func (s *Service) ValidateTask(ctx context.Context, ocid uint, action, payload s
 		if _, _, err := s.normalizeSpec(ctx, spec); err != nil {
 			return err
 		}
+	case "delete":
+		if err := s.requireNoBackupJobs(ctx, ocid); err != nil {
+			return err
+		}
 	}
 	record, err := s.record(ctx, ocid)
 	if err != nil {
@@ -257,6 +261,7 @@ func (s *Service) Create(ctx context.Context, req containerServiceInterfaces.Cre
 }
 
 type imageInspect struct {
+	ID     string `json:"Id"`
 	OS     string `json:"Os"`
 	Digest string `json:"Digest"`
 }
@@ -387,12 +392,16 @@ func directorySize(dir string) uint64 {
 	return size
 }
 
-func digestRef(image, digest string) string {
+func imageRepo(image string) string {
 	name, _, _ := strings.Cut(image, "@")
 	if i := strings.LastIndex(name, ":"); i > strings.LastIndex(name, "/") {
 		name = name[:i]
 	}
-	return name + "@" + digest
+	return name
+}
+
+func digestRef(image, digest string) string {
+	return imageRepo(image) + "@" + digest
 }
 
 func (s *Service) imageRef(ctx context.Context, record containerModels.Container) (string, error) {
@@ -556,6 +565,9 @@ func (s *Service) Update(ctx context.Context, ocid uint, spec containerServiceIn
 	}
 	s.changed(ocid)
 	s.refreshMetadata(ctx, ocid)
+	if label := backupLabel(previous); label != backupLabel(updated) {
+		go s.syncBackupLabels(map[uint]string{ocid: label})
+	}
 	if running {
 		err = s.start(ctx, updated)
 	}
@@ -587,6 +599,9 @@ func (s *Service) deleteDataset(ctx context.Context, record containerModels.Cont
 }
 
 func (s *Service) Delete(ctx context.Context, ocid uint, deleteVolumes bool) error {
+	if err := s.requireNoBackupJobs(ctx, ocid); err != nil {
+		return err
+	}
 	return s.delete(ctx, ocid, deleteVolumes, deleteVolumes)
 }
 

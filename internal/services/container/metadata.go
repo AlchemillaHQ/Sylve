@@ -29,14 +29,15 @@ const (
 )
 
 type Metadata struct {
-	Version   int                       `json:"version"`
-	Container containerModels.Container `json:"container"`
+	Version   int                        `json:"version"`
+	Container containerModels.Container  `json:"container"`
+	Snapshots []containerModels.Snapshot `json:"snapshots,omitempty"`
 }
 
-func marshalMetadata(record containerModels.Container) ([]byte, error) {
+func marshalMetadata(record containerModels.Container, snapshots ...containerModels.Snapshot) ([]byte, error) {
 	record.ID, record.RuntimeID, record.CreationPending = 0, "", false
 	record.UpdateDigest, record.UpdatedAt = "", time.Time{}
-	return json.MarshalIndent(Metadata{Version: metadataVersion, Container: record}, "", "  ")
+	return json.MarshalIndent(Metadata{Version: metadataVersion, Container: record, Snapshots: snapshots}, "", "  ")
 }
 
 func (s *Service) writeMetadata(ctx context.Context, ocid uint) error {
@@ -60,14 +61,38 @@ func (s *Service) writeMetadata(ctx context.Context, ocid uint) error {
 	if err != nil {
 		return err
 	}
-	data, err := marshalMetadata(record)
+	var snapshots []containerModels.Snapshot
+	if err := withMember(s.DB.WithContext(ctx), ocid).Order("created_at, id").Find(&snapshots).Error; err != nil {
+		return err
+	}
+	data, err := marshalMetadata(record, snapshots...)
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Join(root, filepath.Dir(metadataFile)), 0o700); err != nil {
+	dir, err := os.OpenRoot(root)
+	if err != nil {
 		return err
 	}
-	return utils.WriteFileIfChanged(filepath.Join(root, metadataFile), data, 0o600)
+	defer dir.Close()
+	if err := dir.MkdirAll(filepath.Dir(metadataFile), 0o700); err != nil {
+		return err
+	}
+	return utils.WriteIfChanged(filepath.Join(root, metadataFile), data,
+		func() (os.FileInfo, error) { return dir.Stat(metadataFile) },
+		func() ([]byte, error) { return dir.ReadFile(metadataFile) },
+		func() error { return writeRootFile(dir, metadataFile, data) })
+}
+
+func writeRootFile(dir *os.Root, name string, data []byte) error {
+	temporary := filepath.Join(filepath.Dir(name), "."+filepath.Base(name)+".tmp")
+	if err := dir.WriteFile(temporary, data, 0o600); err != nil {
+		return err
+	}
+	if err := dir.Rename(temporary, name); err != nil {
+		_ = dir.Remove(temporary)
+		return err
+	}
+	return nil
 }
 
 func (s *Service) refreshMetadata(ctx context.Context, ocid uint) {

@@ -34,6 +34,7 @@ const containerSections: GuestSection[] = [
 	'network',
 	'storage',
 	'snapshots',
+	'backups',
 	'options',
 	'permissions'
 ];

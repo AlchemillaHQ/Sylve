@@ -15,7 +15,7 @@ import { jobError } from './Jobs/jobs';
 import { errorText } from './shared';
 import { rootIssue } from './Targets/targets';
 
-export type Kind = 'dataset' | 'vm' | 'jail';
+export type Kind = 'dataset' | 'vm' | 'jail' | 'container';
 
 export type Group = {
 	dataset: string;
@@ -26,15 +26,64 @@ export type Group = {
 	jobId: number;
 	label: string;
 	icon: string;
+	stack: string;
+	members: number;
 };
 
 const ICONS: Record<Kind, string> = {
 	dataset: 'icon-[eos-icons--file-system]',
 	vm: 'icon-[material-symbols--monitor-outline]',
-	jail: 'icon-[hugeicons--prison]'
+	jail: 'icon-[hugeicons--prison]',
+	container: 'icon-[lucide--container]'
 };
 
-const ORDER: Record<Kind, number> = { dataset: 0, vm: 1, jail: 2 };
+const ORDER: Record<Kind, number> = { dataset: 0, vm: 1, jail: 2, container: 3 };
+
+const STACK_ROOT = /(?:^|\/)sylve\/stacks\/([^/]+)\/(?:j-[0-9a-z]+|job-[0-9]+)(?:\/|$)/i;
+
+function groupKey(item: BackupTargetDatasetInfo): string {
+	const base = item.baseSuffix || item.suffix || item.name;
+	return item.kind === 'container' || STACK_ROOT.test(base) ? `container:${jobIdOf(base)}` : base;
+}
+
+function containerGroup(
+	items: BackupTargetDatasetInfo[],
+	jobs: BackupJob[],
+	jobId: number
+): Group | null {
+	const members = items.filter((item) => item.kind === 'container');
+	const job = jobs.find((entry) => entry.id === jobId);
+	const anchor =
+		members.find((item) => job && item.name.includes(`/${job.sourceDataset}/`)) ??
+		members.slice().sort((a, b) => (a.containerOcId ?? 0) - (b.containerOcId ?? 0))[0];
+	if (!anchor) return null;
+	const stack =
+		items
+			.map(
+				(item) =>
+					item.containerStack ||
+					((item.baseSuffix || item.suffix || item.name).match(STACK_ROOT)?.[1] ?? '')
+			)
+			.find(Boolean) ?? '';
+	const ocIds = new Set(members.map((item) => item.containerOcId ?? 0));
+	const friendly = job?.friendlySrc.trim() ?? '';
+	const guest = anchor.containerOcId ?? 0;
+	const counts = members
+		.filter((item) => item.snapshotCountKnown)
+		.map((item) => item.snapshotCount);
+	return {
+		dataset: anchor.name,
+		kind: 'container',
+		guest,
+		count: counts.length === members.length && counts.length ? Math.max(...counts) : null,
+		encrypted: items.some((item) => item.encrypted),
+		jobId,
+		label: friendly || stack || 'Container',
+		icon: ocIds.size > 1 ? 'icon-[lucide--layers]' : ICONS.container,
+		stack,
+		members: ocIds.size
+	};
+}
 
 export function jobIdOf(base: string): number {
 	const label = base.match(/(?:^|\/)(job-[0-9]+|j-[0-9a-z]+)(?:\/|$)/i)?.[1]?.toLowerCase() ?? '';
@@ -49,11 +98,16 @@ export function jobIdOf(base: string): number {
 export function groups(datasets: BackupTargetDatasetInfo[], jobs: BackupJob[]): Group[] {
 	const byBase = new Map<string, BackupTargetDatasetInfo[]>();
 	for (const item of datasets) {
-		const key = item.baseSuffix || item.suffix || item.name;
+		const key = groupKey(item);
 		byBase.set(key, [...(byBase.get(key) ?? []), item]);
 	}
 	const out: Group[] = [];
 	for (const [base, items] of byBase) {
+		if (base.startsWith('container:')) {
+			const group = containerGroup(items, jobs, Number(base.slice('container:'.length)));
+			if (group) out.push(group);
+			continue;
+		}
 		const representative = pickRepresentativeDataset(items);
 		if (!representative) continue;
 		const kind: Kind = items.some((item) => item.kind === 'jail')
@@ -93,7 +147,9 @@ export function groups(datasets: BackupTargetDatasetInfo[], jobs: BackupJob[]): 
 			encrypted: items.some((item) => item.encrypted),
 			jobId,
 			label,
-			icon: ICONS[kind]
+			icon: ICONS[kind],
+			stack: '',
+			members: 0
 		});
 	}
 	return out.sort((a, b) => ORDER[a.kind] - ORDER[b.kind] || a.label.localeCompare(b.label));
@@ -101,7 +157,9 @@ export function groups(datasets: BackupTargetDatasetInfo[], jobs: BackupJob[]): 
 
 export function sourcePool(dataset: string): string {
 	return (
-		dataset.match(/(?:^|\/)([^/]+)\/sylve\/(?:jails|virtual-machines)\/\d+(?:$|\/)/)?.[1] ?? ''
+		dataset.match(
+			/(?:^|\/)([^/]+)\/sylve\/(?:jails|virtual-machines|containers)\/\d+(?:$|\/)/
+		)?.[1] ?? ''
 	);
 }
 
@@ -138,6 +196,9 @@ const REASONS: [RegExp, string][] = [
 		'Datasets under pool/sylve are managed by Sylve. Pick another destination.'
 	],
 	[/restore_guest_destination_invalid/, 'The ID or pool isn’t valid for this restore'],
+	[/container_restore_stack_exists/, 'A stack with that name already exists'],
+	[/invalid_stack/, 'The stack name isn’t valid'],
+	[/restore_container_copy_required/, 'Its IDs are in use. Restore it as a copy.'],
 	[
 		/restore_destination_already_running|restore_destination_reserved/,
 		'A restore to this destination is already queued or running'

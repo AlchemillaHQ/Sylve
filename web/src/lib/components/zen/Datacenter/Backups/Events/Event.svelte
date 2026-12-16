@@ -163,7 +163,15 @@ under sponsorship from the FreeBSD Foundation.
 					<p class="text-destructive break-words" role="alert">{failure}</p>
 				{/if}
 				<dl class="grid gap-3 rounded-md border px-3 py-2.5 sm:grid-cols-2">
-					<Fact label={source.kind === 'jail' ? 'Jail' : source.kind === 'vm' ? 'VM' : 'Dataset'}>
+					<Fact
+						label={source.kind === 'jail'
+							? 'Jail'
+							: source.kind === 'vm'
+								? 'VM'
+								: source.kind === 'container'
+									? 'Container'
+									: 'Dataset'}
+					>
 						{#if source.name}
 							{source.name}
 							<span class="text-muted-foreground font-mono text-xs">{source.id}</span>

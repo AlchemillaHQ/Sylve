@@ -173,6 +173,17 @@ func TestInferRestoreDatasetKind(t *testing.T) {
 		t.Fatalf("jail with suffix: kind=%q id=%d", kind, id)
 	}
 
+	kind, id = inferRestoreDatasetKind("tank/sylve/containers/9/j-a/active")
+	if kind != clusterModels.BackupJobModeContainer || id != 9 {
+		t.Fatalf("container: kind=%q id=%d", kind, id)
+	}
+
+	for _, other := range []string{"tank/sylve/containers/images", "tank/sylve/stacks/web/j-a/active"} {
+		if kind, _ = inferRestoreDatasetKind(other); kind != clusterModels.BackupJobModeDataset {
+			t.Fatalf("%s: expected dataset, got %q", other, kind)
+		}
+	}
+
 	kind, id = inferRestoreDatasetKind("tank/data/db")
 	if kind != clusterModels.BackupJobModeDataset {
 		t.Fatalf("generic: expected dataset, got %q", kind)

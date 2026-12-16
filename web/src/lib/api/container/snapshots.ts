@@ -11,8 +11,10 @@
 import { getLifecycleTask } from '$lib/api/task/lifecycle';
 import type { APIResponse } from '$lib/types/common';
 import {
+	ContainerBackupSourcesSchema,
 	ContainerSnapshotSchema,
 	ContainerTaskSchema,
+	type ContainerBackupSources,
 	type ContainerSnapshot,
 	type ContainerTask
 } from '$lib/types/container/container';
@@ -58,6 +60,19 @@ export async function listContainerSnapshots(
 	return await apiRequest(
 		`/container/${ocId}/snapshots`,
 		z.array(ContainerSnapshotSchema),
+		'GET',
+		undefined,
+		{ ...options, preserveErrors: true }
+	);
+}
+
+export async function getContainerBackupSources(
+	ocId: number,
+	options: NodeAPIRequestOptions = {}
+): Promise<ContainerBackupSources | APIResponse> {
+	return await apiRequest(
+		`/container/${ocId}/backup-sources`,
+		ContainerBackupSourcesSchema,
 		'GET',
 		undefined,
 		{ ...options, preserveErrors: true }

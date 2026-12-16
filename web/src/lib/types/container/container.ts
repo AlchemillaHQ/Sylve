@@ -130,6 +130,18 @@ export const ContainerTaskSchema = z.object({
 	ocId: z.number().int().positive()
 });
 
+const ContainerSkippedSchema = z
+	.array(
+		z.object({
+			ocId: z.number().int(),
+			source: z.string(),
+			reason: z.string(),
+			by: z.string().optional()
+		})
+	)
+	.nullish()
+	.transform((value) => value ?? []);
+
 export const ContainerSnapshotSchema = z.object({
 	id: z.number().int(),
 	ocId: z.number().int(),
@@ -145,19 +157,22 @@ export const ContainerSnapshotSchema = z.object({
 		.array(z.string())
 		.nullish()
 		.transform((value) => value ?? []),
-	skipped: z
-		.array(
-			z.object({
-				ocId: z.number().int(),
-				source: z.string(),
-				reason: z.string(),
-				by: z.string().optional()
-			})
-		)
-		.nullish()
-		.transform((value) => value ?? []),
+	skipped: ContainerSkippedSchema,
 	auto: z.boolean().catch(false),
 	createdAt: z.string()
+});
+
+export const ContainerBackupSourcesSchema = z.object({
+	stack: z.string().optional().default(''),
+	members: z
+		.array(z.number().int())
+		.nullish()
+		.transform((value) => value ?? []),
+	datasets: z
+		.array(z.string())
+		.nullish()
+		.transform((value) => value ?? []),
+	skipped: ContainerSkippedSchema
 });
 
 export const ContainerStatSchema = z.object({
@@ -230,6 +245,7 @@ export type SimpleContainer = z.infer<typeof SimpleContainerSchema>;
 export type ContainerDetail = z.infer<typeof ContainerDetailSchema>;
 export type ContainerTask = z.infer<typeof ContainerTaskSchema>;
 export type ContainerSnapshot = z.infer<typeof ContainerSnapshotSchema>;
+export type ContainerBackupSources = z.infer<typeof ContainerBackupSourcesSchema>;
 export type ContainerStat = z.infer<typeof ContainerStatSchema>;
 export type ContainerStatsBootstrap = z.infer<typeof ContainerStatsBootstrapSchema>;
 export type ContainerImage = z.infer<typeof ContainerImageSchema>;

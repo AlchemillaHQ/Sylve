@@ -368,6 +368,13 @@ func validateBackupJobRunnerRebindConfiguration(db *gorm.DB, job *clusterModels.
 		if !job.Recursive {
 			return permanentBackupJobRebindFailure("vm_backup_requires_recursive")
 		}
+	case clusterModels.BackupJobModeContainer:
+		if clusterModels.ContainerBackupRootID(job.SourceDataset) == 0 {
+			return permanentBackupJobRebindFailure("source_dataset_required")
+		}
+		if !job.Recursive {
+			return permanentBackupJobRebindFailure("container_backup_requires_recursive")
+		}
 	default:
 		return permanentBackupJobRebindFailure("invalid_backup_job_mode")
 	}

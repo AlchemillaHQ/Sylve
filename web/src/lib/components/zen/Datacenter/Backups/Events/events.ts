@@ -74,8 +74,16 @@ export function subject(
 	job: BackupJob | undefined
 ): { kind: string; icon: string; name: string; id: string } {
 	const local = endpoint(ends(event).local).dataset;
-	const match = local.match(/(?:^|\/)(jails|virtual-machines)\/(\d+)(?:$|\/)/);
-	const kind = job?.mode ?? (match ? (match[1] === 'jails' ? 'jail' : 'vm') : 'dataset');
+	const match = local.match(/(?:^|\/)(jails|virtual-machines|containers)\/(\d+)(?:$|\/)/);
+	const kind =
+		job?.mode ??
+		(match
+			? match[1] === 'jails'
+				? 'jail'
+				: match[1] === 'containers'
+					? 'container'
+					: 'vm'
+			: 'dataset');
 	const icon = (MODES.find((mode) => mode.value === kind) ?? MODES[0]).icon;
 	if (kind !== 'dataset' && match) {
 		const friendly = job?.friendlySrc.trim() ?? '';
@@ -84,7 +92,9 @@ export function subject(
 				? friendly
 				: kind === 'vm'
 					? 'VM'
-					: 'Jail';
+					: kind === 'container'
+						? 'Container'
+						: 'Jail';
 		return { kind, icon, name, id: match[2] };
 	}
 	return { kind: 'dataset', icon, name: '', id: job?.sourceDataset || local || '—' };

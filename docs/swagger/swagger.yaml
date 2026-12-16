@@ -1537,6 +1537,17 @@ definitions:
       status:
         type: string
     type: object
+  ? github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_interfaces_services_container_BackupSources
+  : properties:
+      data:
+        $ref: '#/definitions/github_com_alchemillahq_sylve_internal_interfaces_services_container.BackupSources'
+      error:
+        type: string
+      message:
+        type: string
+      status:
+        type: string
+    type: object
   ? github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_interfaces_services_container_CatalogPlan
   : properties:
       data:
@@ -3247,6 +3258,8 @@ definitions:
         type: string
       id:
         type: integer
+      includeImages:
+        type: boolean
       jailRootDataset:
         description: for mode=jail
         type: string
@@ -5912,6 +5925,8 @@ definitions:
         type: boolean
       encrypted:
         type: boolean
+      includeImages:
+        type: boolean
       jailRootDataset:
         type: string
       mode:
@@ -6076,6 +6091,23 @@ definitions:
         type: integer
     required:
     - nodeId
+    type: object
+  github_com_alchemillahq_sylve_internal_interfaces_services_container.BackupSources:
+    properties:
+      datasets:
+        items:
+          type: string
+        type: array
+      members:
+        items:
+          type: integer
+        type: array
+      skipped:
+        items:
+          $ref: '#/definitions/github_com_alchemillahq_sylve_internal_db_models_container.Skipped'
+        type: array
+      stack:
+        type: string
     type: object
   github_com_alchemillahq_sylve_internal_interfaces_services_container.CatalogApp:
     properties:
@@ -11077,6 +11109,10 @@ definitions:
     properties:
       baseSuffix:
         type: string
+      containerOcId:
+        type: integer
+      containerStack:
+        type: string
       encrypted:
         type: boolean
       jailCtId:
@@ -12394,6 +12430,12 @@ definitions:
     type: object
   internal_handlers_cluster.RestoreBackupTargetRequest:
     properties:
+      containerCopy:
+        type: boolean
+      containerStack:
+        type: string
+      containerSubnet:
+        type: string
       destinationDataset:
         type: string
       encryptionKey:
@@ -16475,7 +16517,7 @@ paths:
         in: query
         name: targetId
         type: integer
-      - description: Guest type (vm or jail)
+      - description: Guest type (vm, jail or container)
         in: query
         name: guestType
         type: string
@@ -18781,6 +18823,32 @@ paths:
       security:
       - BearerAuth: []
       summary: Queue a container lifecycle action
+      tags:
+      - Container
+  /container/{ocid}/backup-sources:
+    get:
+      description: The containers and datasets a backup of this container includes
+        (its whole stack if it's in one), and the mounts it leaves out
+      parameters:
+      - description: Container ID
+        in: path
+        name: ocid
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_interfaces_services_container_BackupSources'
+        "404":
+          description: Container not found
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: List what a container backup covers
       tags:
       - Container
   /container/{ocid}/console:

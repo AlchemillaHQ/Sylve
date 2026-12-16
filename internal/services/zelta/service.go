@@ -29,6 +29,7 @@ import (
 	jailModels "github.com/alchemillahq/sylve/internal/db/models/jail"
 	vmModels "github.com/alchemillahq/sylve/internal/db/models/vm"
 	"github.com/alchemillahq/sylve/internal/downloadstorage"
+	containerServiceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services/container"
 	jailServiceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services/jail"
 	libvirtServiceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services/libvirt"
 	networkServiceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services/network"
@@ -133,6 +134,7 @@ type Service struct {
 	TelemetryDB  *gorm.DB
 	Cluster      *cluster.Service
 	Jail         jailServiceInterfaces.JailServiceInterface
+	Container    containerServiceInterfaces.BackupService
 	Network      networkServiceInterfaces.NetworkServiceInterface
 	VM           libvirtServiceInterfaces.LibvirtServiceInterface
 	GZFS         *gzfs.Client
@@ -585,6 +587,7 @@ func (s *Service) syncTargetBackupJobMetadata(
 	job *clusterModels.BackupJob,
 	sourceDataset string,
 	destSuffix string,
+	extra ...string,
 ) error {
 	if job == nil {
 		return nil
@@ -617,19 +620,23 @@ func (s *Service) syncTargetBackupJobMetadata(
 	}
 	sourceDataset = parsedSource.String()
 
-	props := []string{
+	props := append([]string{
 		fmt.Sprintf("sylve:backup_job_id=%d", job.ID),
 		fmt.Sprintf("sylve:backup_mode=%s", strings.TrimSpace(job.Mode)),
 		fmt.Sprintf("sylve:backup_source=%s", sourceDataset),
-	}
+	}, extra...)
 	props, err = canonicalZFSPropertyAssignments(props)
 	if err != nil {
 		return err
 	}
+	names := make([]string, len(props))
+	for i, prop := range props {
+		names[i], _, _ = strings.Cut(prop, "=")
+	}
 	// A zfs set waits for a transaction group even when it changes nothing.
 	current, err := s.runTargetSSH(
 		ctx, target, "zfs", "get", "-H", "-p", "-s", "local", "-o", "property,value",
-		"sylve:backup_job_id,sylve:backup_mode,sylve:backup_source", remoteDataset,
+		strings.Join(names, ","), remoteDataset,
 	)
 	if err == nil {
 		var have []string
@@ -1006,6 +1013,10 @@ func jobLineageTail(destSuffix string) string {
 	}
 
 	return ""
+}
+
+func containerDestSuffixForSource(configuredSuffix, source string) string {
+	return jailDestSuffixForSource(configuredSuffix, source)
 }
 
 func jailDestSuffixForSource(configuredSuffix, jailSourceDataset string) string {
@@ -1885,7 +1896,7 @@ func workloadOperationKey(guestType string, guestID uint) string {
 	if guestType == clusterModels.BackupJobModeDataset {
 		return fmt.Sprintf("dataset:%s", strconv.FormatUint(uint64(guestID), 16))
 	}
-	if guestType != clusterModels.BackupJobModeVM && guestType != clusterModels.BackupJobModeJail {
+	if !clusterModels.ValidGuestIdentityKind(guestType) {
 		return ""
 	}
 	return fmt.Sprintf("%s:%d", guestType, guestID)

@@ -429,7 +429,7 @@ func ValidReplicationGuestType(v string) bool {
 
 func normalizeReplicationGuestOperationIdentity(guestType string, guestID uint) (string, error) {
 	guestType = strings.ToLower(strings.TrimSpace(guestType))
-	if !ValidReplicationGuestType(guestType) {
+	if !ValidGuestIdentityKind(guestType) {
 		return "", fmt.Errorf("invalid_replication_guest_type")
 	}
 	if guestID == 0 {

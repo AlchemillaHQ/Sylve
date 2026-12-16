@@ -50,6 +50,9 @@ type RestoreBackupTargetRequest struct {
 	EncryptionKey         string `json:"encryptionKey"`
 	EncryptionKeyFormat   string `json:"encryptionKeyFormat"`
 	RememberEncryptionKey bool   `json:"rememberEncryptionKey"`
+	ContainerCopy         bool   `json:"containerCopy"`
+	ContainerStack        string `json:"containerStack"`
+	ContainerSubnet       string `json:"containerSubnet"`
 }
 
 func writeBackupTargetMutationError(c *gin.Context, operation string, err error) {
@@ -895,6 +898,9 @@ func RestoreBackupTargetDataset(cS *cluster.Service, zS *zelta.Service) gin.Hand
 				"encryptionKey":         req.EncryptionKey,
 				"encryptionKeyFormat":   req.EncryptionKeyFormat,
 				"rememberEncryptionKey": req.RememberEncryptionKey,
+				"containerCopy":         req.ContainerCopy,
+				"containerStack":        req.ContainerStack,
+				"containerSubnet":       req.ContainerSubnet,
 			})
 			if err != nil {
 				c.JSON(http.StatusInternalServerError, internal.APIResponse[any]{
@@ -917,7 +923,7 @@ func RestoreBackupTargetDataset(cS *cluster.Service, zS *zelta.Service) gin.Hand
 			return
 		}
 
-		if err := zS.EnqueueRestoreFromTarget(
+		if err := zS.EnqueueRestoreFromTargetWithOptions(
 			c.Request.Context(),
 			uint(id64),
 			req.RemoteDataset,
@@ -926,6 +932,9 @@ func RestoreBackupTargetDataset(cS *cluster.Service, zS *zelta.Service) gin.Hand
 			restoreNetwork,
 			operationID,
 			passphrase,
+			zelta.RestoreFromTargetOptions{
+				ContainerCopy: req.ContainerCopy, ContainerStack: req.ContainerStack, ContainerSubnet: req.ContainerSubnet,
+			},
 		); err != nil {
 			if writeBackupTargetHostKeyError(c, err) {
 				return

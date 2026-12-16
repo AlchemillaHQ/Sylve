@@ -22,14 +22,15 @@ type backupScope struct {
 	destSuffix    string
 }
 
-func (s *Service) backupRunScopes(job *clusterModels.BackupJob, sourceDataset, destSuffix string, vmSourceDatasets []string) []backupScope {
-	if job != nil && job.Mode == clusterModels.BackupJobModeVM {
-		scopes := make([]backupScope, 0, len(vmSourceDatasets))
-		for _, vmSource := range vmSourceDatasets {
-			scopes = append(scopes, backupScope{
-				sourceDataset: vmSource,
-				destSuffix:    vmDestSuffixForSource(job.DestSuffix, vmSource),
-			})
+func (s *Service) backupRunScopes(job *clusterModels.BackupJob, sourceDataset, destSuffix string, guestSources []string) []backupScope {
+	if job != nil && (job.Mode == clusterModels.BackupJobModeVM || job.Mode == clusterModels.BackupJobModeContainer) {
+		scopes := make([]backupScope, 0, len(guestSources))
+		for _, source := range guestSources {
+			suffix := vmDestSuffixForSource(job.DestSuffix, source)
+			if job.Mode == clusterModels.BackupJobModeContainer {
+				suffix = containerDestSuffixForSource(job.DestSuffix, source)
+			}
+			scopes = append(scopes, backupScope{sourceDataset: source, destSuffix: suffix})
 		}
 		return scopes
 	}

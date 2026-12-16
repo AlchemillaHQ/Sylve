@@ -54,9 +54,11 @@
 	const kindIcons: Record<BackupGuestKind, string> = {
 		jail: 'icon-[hugeicons--prison]',
 		vm: 'icon-[material-symbols--monitor-outline-rounded]',
+		container: 'icon-[lucide--container]',
 		dataset: 'icon-[mdi--database-outline]'
 	};
-	const kindOrder: Record<BackupGuestKind, number> = { jail: 0, vm: 1, dataset: 2 };
+	const kindOrder: Record<BackupGuestKind, number> = { jail: 0, vm: 1, container: 2, dataset: 3 };
+	const stackRoot = /(?:^|\/)sylve\/stacks\/([^/]+)\/(?:j-[0-9a-z]+|job-[0-9]+)(?:\/|$)/i;
 
 	let loadingDatasets = $state(false);
 	let loadingSnapshots = $state(false);
@@ -79,6 +81,9 @@
 	let loadingPools = $state(false);
 	let poolLoadRevision = 0;
 	let restoreNetwork = $state(true);
+	let containerCopy = $state(false);
+	let copyStack = $state('');
+	let copySubnet = $state('');
 	let encryptionKey = $state('');
 	let rememberEncryptionKey = $state(false);
 	let restoreOperationId = $state('');
@@ -124,7 +129,8 @@
 		job: BackupJob | undefined
 	): string {
 		if (kind !== 'dataset' && guestId > 0) {
-			return `${job?.friendlySrc || (kind === 'jail' ? 'Jail' : 'VM')} · ${guestId}`;
+			const fallback = kind === 'jail' ? 'Jail' : kind === 'container' ? 'Container' : 'VM';
+			return `${job?.friendlySrc || fallback} · ${guestId}`;
 		}
 		return (
 			job?.friendlySrc ||
@@ -166,7 +172,7 @@
 			{
 				baseSuffix: string;
 				datasets: BackupTargetDatasetInfo[];
-				kind: 'dataset' | 'jail' | 'vm';
+				kind: BackupGuestKind;
 				jailCtId: number;
 				vmRid: number;
 				totalSnapshots: number;
@@ -176,11 +182,15 @@
 		>();
 
 		for (const item of datasets) {
-			const key = item.baseSuffix || item.suffix || item.name;
+			const base = item.baseSuffix || item.suffix || item.name;
+			const key =
+				item.kind === 'container' || stackRoot.test(base)
+					? `container:${jobIdFromLabel(extractJobLabel(base))}`
+					: base;
 			const existing = grouped.get(key);
 			if (!existing) {
 				grouped.set(key, {
-					baseSuffix: key,
+					baseSuffix: base,
 					datasets: [item],
 					kind: item.kind || 'dataset',
 					jailCtId: item.jailCtId || 0,
@@ -199,31 +209,59 @@
 			if (!existing.jailCtId && item.jailCtId) existing.jailCtId = item.jailCtId;
 			if (existing.kind !== 'vm' && item.kind === 'vm') existing.kind = 'vm';
 			if (!existing.vmRid && item.vmRid) existing.vmRid = item.vmRid;
+			if (item.kind === 'container') existing.kind = 'container';
 		}
 
 		const out: RestoreTargetDatasetGroup[] = [];
 		for (const entry of grouped.values()) {
-			const representative = pickRepresentativeDataset(entry.datasets);
+			const containers = entry.datasets
+				.filter((item) => item.kind === 'container')
+				.sort((a, b) => (a.containerOcId ?? 0) - (b.containerOcId ?? 0));
+			const representative =
+				entry.kind === 'container' ? containers[0] : pickRepresentativeDataset(entry.datasets);
 			if (!representative) continue;
 
-			const jobLabel = extractJobLabel(entry.baseSuffix);
+			const jobLabel = extractJobLabel(representative.baseSuffix || entry.baseSuffix);
 			const jobId = jobIdFromLabel(jobLabel);
 			const job = jobs.find((candidate) => candidate.id === jobId);
-			const guestId = entry.kind === 'jail' ? entry.jailCtId : entry.vmRid;
+			const anchor =
+				entry.kind === 'container'
+					? (containers.find((item) => job && item.name.includes(`/${job.sourceDataset}/`)) ??
+						representative)
+					: representative;
+			const guestId =
+				entry.kind === 'jail'
+					? entry.jailCtId
+					: entry.kind === 'container'
+						? (anchor.containerOcId ?? 0)
+						: entry.vmRid;
 
 			const totalSnapshots =
-				entry.kind === 'vm'
+				entry.kind === 'vm' || entry.kind === 'container'
 					? Math.max(...entry.datasets.map((d) => d.snapshotCount || 0), 0)
 					: entry.totalSnapshots;
+			const stack =
+				entry.datasets
+					.map(
+						(item) =>
+							item.containerStack ||
+							((item.baseSuffix || item.suffix || item.name).match(stackRoot)?.[1] ?? '')
+					)
+					.find(Boolean) ?? '';
 
 			out.push({
-				baseSuffix: entry.baseSuffix,
-				label: restoreTargetDatasetLabel(entry.kind, guestId, entry.baseSuffix, job),
+				baseSuffix: anchor.baseSuffix || entry.baseSuffix,
+				label:
+					stack && !job
+						? `${stack} (stack)`
+						: restoreTargetDatasetLabel(entry.kind, guestId, entry.baseSuffix, job),
 				jobLabel,
-				representativeDataset: representative.name,
+				representativeDataset: anchor.name,
 				kind: entry.kind,
 				jailCtId: entry.jailCtId,
 				vmRid: entry.vmRid,
+				containerOcId: entry.kind === 'container' ? guestId : 0,
+				stack,
 				totalSnapshots,
 				snapshotCountKnown: entry.snapshotCountKnown,
 				encrypted: entry.encrypted
@@ -257,13 +295,25 @@
 	let restoreTargetSupportsNetworkRestore = $derived(
 		selectedRestoreTargetDatasetKind === 'jail' || selectedRestoreTargetDatasetKind === 'vm'
 	);
-	let guestIdLabel = $derived(selectedRestoreTargetDatasetKind === 'vm' ? 'VM ID' : 'Jail ID');
+	let restoreTargetIsGuest = $derived(selectedRestoreTargetDatasetKind !== 'dataset');
+	let restoreTargetIsContainer = $derived(selectedRestoreTargetDatasetKind === 'container');
+	let guestIdLabel = $derived(
+		selectedRestoreTargetDatasetKind === 'vm'
+			? 'VM ID'
+			: restoreTargetIsContainer
+				? 'Container ID'
+				: 'Jail ID'
+	);
 	let poolOptions = $derived(restorePools.map((pool) => ({ value: pool, label: pool })));
 
-	// A guest always comes back at <pool>/sylve/<kind>/<id>, as a new guest.
 	let restoreDestination = $derived.by(() => {
-		if (!restoreTargetSupportsNetworkRestore) return destinationDataset.trim();
-		const namespace = selectedRestoreTargetDatasetKind === 'vm' ? 'virtual-machines' : 'jails';
+		if (!restoreTargetIsGuest) return destinationDataset.trim();
+		const namespace =
+			selectedRestoreTargetDatasetKind === 'vm'
+				? 'virtual-machines'
+				: restoreTargetIsContainer
+					? 'containers'
+					: 'jails';
 		return `${destinationPool}/sylve/${namespace}/${String(destinationGuestId ?? '').trim()}`;
 	});
 
@@ -301,7 +351,8 @@
 		snapshots.find((entry) => (entry.name || entry.shortName) === snapshot) || null
 	);
 	let legacyVMRestoreBlocked = $derived(
-		selectedRestoreTargetDatasetKind === 'vm' && !!selectedSnapshotInfo?.legacy
+		(selectedRestoreTargetDatasetKind === 'vm' || restoreTargetIsContainer) &&
+			!!selectedSnapshotInfo?.legacy
 	);
 	let restoreDisabledTitle = $derived(
 		runningJobStatusUnavailable
@@ -356,6 +407,9 @@
 		restorePools = [];
 		loadingPools = false;
 		restoreNetwork = true;
+		containerCopy = false;
+		copyStack = '';
+		copySubnet = '';
 		encryptionKey = '';
 		rememberEncryptionKey = false;
 		restoreOperationId = '';
@@ -408,15 +462,20 @@
 	// A guest's backup path carries the pool it came from: .../<pool>/sylve/jails/<id>/...
 	function guestSourcePool(): string {
 		return (
-			dataset.match(/(?:^|\/)([^/]+)\/sylve\/(?:jails|virtual-machines)\/\d+(?:$|\/)/)?.[1] || ''
+			dataset.match(
+				/(?:^|\/)([^/]+)\/sylve\/(?:jails|virtual-machines|containers)\/\d+(?:$|\/)/
+			)?.[1] || ''
 		);
 	}
 
 	// The backup's own ID while it's free, otherwise the next free one.
 	function prefillGuestDestination() {
 		const group = selectedRestoreTargetDatasetGroup;
-		const sourceId = group?.jailCtId || group?.vmRid || 0;
+		const sourceId = group?.jailCtId || group?.vmRid || group?.containerOcId || 0;
 		destinationGuestId = sourceId > 0 && !guestIdInUse(sourceId) ? sourceId : getNextGuestId(nodes);
+		containerCopy = group?.kind === 'container' && sourceId > 0 && !!guestIdInUse(sourceId);
+		copyStack = group?.stack ? `${group.stack}-restore` : '';
+		copySubnet = '';
 		destinationPool = '';
 		pickDestinationPool(guestSourcePool());
 	}
@@ -435,6 +494,9 @@
 		destinationPool = '';
 		destinationGuestId = '';
 		restoreNetwork = true;
+		containerCopy = false;
+		copyStack = '';
+		copySubnet = '';
 		encryptionKey = '';
 		rememberEncryptionKey = false;
 		restoreOperationId = '';
@@ -541,7 +603,7 @@
 		snapshots = [];
 
 		destinationDataset = '';
-		if (selectedGroup?.kind === 'jail' || selectedGroup?.kind === 'vm') prefillGuestDestination();
+		if (selectedGroup && selectedGroup.kind !== 'dataset') prefillGuestDestination();
 
 		try {
 			const snapshotPage = await listBackupTargetDatasetSnapshots(parsedTargetId, selectedDataset);
@@ -694,13 +756,32 @@
 	}
 
 	function destinationProblem(): string {
-		if (restoreTargetSupportsNetworkRestore) {
+		if (restoreTargetIsGuest) {
 			const rawId = String(destinationGuestId ?? '').trim();
 			if (!/^\d+$/.test(rawId)) return `${guestIdLabel} must be a number`;
 			const id = Number(rawId);
 			if (id < 1 || id > 9999) return `${guestIdLabel} must be between 1 and 9999`;
 			const owner = guestIdInUse(id);
-			if (owner) return `ID ${id} is already used by a guest on ${owner.hostname}`;
+			if (owner) {
+				return restoreTargetIsContainer && !containerCopy
+					? `ID ${id} is in use on ${owner.hostname}; restore it as a copy`
+					: `ID ${id} is already used by a guest on ${owner.hostname}`;
+			}
+			if (
+				restoreTargetIsContainer &&
+				!containerCopy &&
+				id !== selectedRestoreTargetDatasetGroup?.containerOcId
+			) {
+				return 'Without a copy, the container keeps its own ID';
+			}
+			if (restoreTargetIsContainer && containerCopy && selectedRestoreTargetDatasetGroup?.stack) {
+				if (!/^[A-Za-z0-9][A-Za-z0-9-]{0,62}$/.test(copyStack.trim())) {
+					return 'The stack name may only use letters, digits and dashes';
+				}
+				if (copySubnet.trim() && !/^\d{1,3}(\.\d{1,3}){3}\/\d{1,2}$/.test(copySubnet.trim())) {
+					return 'Use CIDR notation for the subnet, like 10.89.5.0/24';
+				}
+			}
 			if (!destinationPool) return 'Select a destination pool';
 			return '';
 		}
@@ -768,7 +849,10 @@
 			snapshot,
 			destinationDataset: restoreDestination,
 			restoreNodeId: restoreNodeId.trim(),
-			restoreNetwork
+			restoreNetwork,
+			containerCopy,
+			copyStack,
+			copySubnet
 		});
 		// Keep one idempotency ID across transport retries of the same restore intent.
 		if (!restoreOperationId || restoreOperationRequestKey !== requestKey) {
@@ -787,7 +871,14 @@
 				operationId: restoreOperationId,
 				encryptionKey,
 				encryptionKeyFormat: 'passphrase',
-				rememberEncryptionKey
+				rememberEncryptionKey,
+				...(restoreTargetIsContainer && containerCopy
+					? {
+							containerCopy: true,
+							containerStack: copyStack.trim(),
+							containerSubnet: copySubnet.trim()
+						}
+					: {})
 			});
 
 			if (response.status === 'success') {
@@ -809,6 +900,17 @@
 			restoring = false;
 		}
 	}
+
+	watch(
+		() => containerCopy,
+		(checked) => {
+			if (!restoreTargetIsContainer) return;
+			const sourceId = selectedRestoreTargetDatasetGroup?.containerOcId || 0;
+			if (!checked) destinationGuestId = sourceId;
+			else if (guestIdInUse(Number(destinationGuestId))) destinationGuestId = getNextGuestId(nodes);
+		},
+		{ lazy: true }
+	);
 
 	watch([() => open, () => targetOptions.length], ([isOpen]) => {
 		if (!isOpen) {
@@ -986,7 +1088,32 @@
 				</div>
 			{/if}
 
-			{#if restoreTargetSupportsNetworkRestore}
+			{#if restoreTargetIsContainer}
+				<CustomCheckbox
+					label="Restore as a copy"
+					title="Restore next to the original with new IDs and names. The copy is created stopped, without published ports or fixed addresses, and a stack gets a network of its own."
+					bind:checked={containerCopy}
+					classes="flex items-center gap-2"
+				/>
+				{#if containerCopy && selectedRestoreTargetDatasetGroup?.stack}
+					<div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+						<CustomValueInput
+							label="Stack Name"
+							placeholder="stack-restore"
+							bind:value={copyStack}
+							classes="space-y-1"
+						/>
+						<CustomValueInput
+							label="Network Subnet (Optional)"
+							placeholder="A free one if empty"
+							bind:value={copySubnet}
+							classes="space-y-1"
+						/>
+					</div>
+				{/if}
+			{/if}
+
+			{#if restoreTargetIsGuest}
 				<div class="grid grid-cols-1 gap-4 md:grid-cols-2">
 					<SimpleSelect
 						label="Destination Pool"
@@ -1013,6 +1140,7 @@
 						type="number"
 						bind:value={destinationGuestId}
 						classes="space-y-1"
+						disabled={restoreTargetIsContainer && !containerCopy}
 					/>
 				</div>
 			{:else}
@@ -1066,7 +1194,17 @@
 					<span>Restore Warning</span>
 				</div>
 				<ul class="mt-2 list-inside list-disc space-y-1 text-muted-foreground">
-					{#if selectedRestoreTargetDatasetKind === 'vm' || selectedRestoreTargetDatasetKind === 'jail'}
+					{#if restoreTargetIsContainer}
+						<li>
+							{containerCopy
+								? 'The copy gets new IDs and names, no published ports or fixed addresses, and is created stopped.'
+								: 'The container, or its whole stack, comes back with its own IDs and names, which must not be in use anywhere in the cluster. It is created stopped.'}
+						</li>
+						<li>
+							Folders on the host and datasets the backup left out are not restored and must exist
+							on the restore node.
+						</li>
+					{:else if selectedRestoreTargetDatasetKind === 'vm' || selectedRestoreTargetDatasetKind === 'jail'}
 						<li>
 							The backup is restored as a new guest, so its ID must not be in use anywhere in the
 							cluster.

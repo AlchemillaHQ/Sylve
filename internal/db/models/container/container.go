@@ -4,12 +4,15 @@ package containerModels
 
 import (
 	"fmt"
+	"regexp"
 	"time"
 
 	"gorm.io/gorm"
 )
 
 const ImagesDataset = "sylve/containers/images"
+
+var NamePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9-]{0,62}$`)
 
 func VolumesDataset(pool string, ocid uint) string {
 	return fmt.Sprintf("%s/sylve/containers/%d", pool, ocid)

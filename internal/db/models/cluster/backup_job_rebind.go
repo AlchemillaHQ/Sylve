@@ -131,6 +131,7 @@ type backupJobFingerprintPayload struct {
 	PruneKeepGenerations int    `json:"pruneKeepGenerations,omitempty"`
 	PruneTarget          bool   `json:"pruneTarget"`
 	StopBeforeBackup     bool   `json:"stopBeforeBackup"`
+	IncludeImages        bool   `json:"includeImages,omitempty"`
 	Recursive            bool   `json:"recursive"`
 	Encrypted            bool   `json:"encrypted"`
 	CronExpr             string `json:"cronExpr"`
@@ -156,6 +157,7 @@ func BackupJobConfigurationFingerprint(job *BackupJob) string {
 		PruneKeepGenerations: job.PruneKeepGenerations,
 		PruneTarget:          job.PruneTarget,
 		StopBeforeBackup:     job.StopBeforeBackup,
+		IncludeImages:        job.IncludeImages,
 		Recursive:            job.Recursive,
 		Encrypted:            job.Encrypted,
 		CronExpr:             strings.TrimSpace(job.CronExpr),
@@ -193,6 +195,18 @@ func backupJobDatasetGuestIdentity(dataset string) (string, uint) {
 	return "", 0
 }
 
+func ContainerBackupRootID(dataset string) uint {
+	parts := strings.Split(strings.Trim(strings.TrimSpace(dataset), "/"), "/")
+	if len(parts) != 4 || parts[0] == "" || parts[1] != "sylve" || parts[2] != "containers" {
+		return 0
+	}
+	id, err := strconv.ParseUint(parts[3], 10, 64)
+	if err != nil || id == 0 || id > uint64(GuestIdentityMaxID) || strconv.FormatUint(id, 10) != parts[3] {
+		return 0
+	}
+	return uint(id)
+}
+
 // BackupJobGuestIdentity deliberately follows the persisted path as well as
 // mode so malformed legacy VM/jail jobs are included in a migration plan and
 // can reach an explicit repair state instead of being silently omitted.
@@ -201,6 +215,12 @@ func BackupJobGuestIdentity(job *BackupJob) (string, uint) {
 		return "", 0
 	}
 	mode := strings.ToLower(strings.TrimSpace(job.Mode))
+	if mode == BackupJobModeContainer {
+		if ocid := ContainerBackupRootID(job.SourceDataset); ocid != 0 {
+			return BackupJobModeContainer, ocid
+		}
+		return "", 0
+	}
 	if mode != BackupJobModeVM && mode != BackupJobModeJail {
 		return "", 0
 	}

@@ -13,6 +13,7 @@ import (
 	"errors"
 
 	bootstrap "github.com/alchemillahq/sylve/internal/bootstrap"
+	clusterModels "github.com/alchemillahq/sylve/internal/db/models/cluster"
 	"github.com/alchemillahq/sylve/internal/downloadstorage"
 	serviceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services"
 	clusterServiceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services/cluster"
@@ -281,8 +282,14 @@ func NewServiceRegistry(db *gorm.DB, telemetryDB *gorm.DB) *ServiceRegistry {
 		logger.L.Fatal().Err(err).Msg("failed to initialize container service")
 	}
 	containerService.SetGuestIdentityCoordinator(clusterService.(*cluster.Service))
+	zeltaService.(*zelta.Service).Container = containerService
 	containerService.PrepareHost = startupService.PrepareContainerHost
 	containerService.ApplyFirewall = networkService.(*network.Service).ApplyFirewallIfEnabled
+	containerService.BackupLabelChanged = func(ocid uint, label string) error {
+		return clusterService.(*cluster.Service).SyncBackupJobFriendlySourceByGuestClusterWide(cluster.BackupJobFriendlySourceUpdate{
+			GuestType: clusterModels.GuestIdentityKindContainer, GuestID: ocid, FriendlySrc: label,
+		})
+	}
 	sysSvc.Containers = containerService
 	startupService.Containers = containerService
 	zfsSvc.ReleasePool = containerService.ReleasePool

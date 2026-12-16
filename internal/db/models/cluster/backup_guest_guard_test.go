@@ -37,6 +37,14 @@ func TestGuestDeletionGuardMatchesAllExplicitJobsOnly(t *testing.T) {
 			ID: 6, Name: "legacy-mode-casing", TargetID: 1, Mode: " VM ",
 			SourceDataset: "tank/sylve/virtual-machines/101", CronExpr: "0 * * * *", Enabled: false,
 		},
+		{
+			ID: 7, Name: "stack", TargetID: 1, Mode: BackupJobModeContainer,
+			SourceDataset: "tank/sylve/containers/301", Recursive: true, CronExpr: "0 * * * *", Enabled: true,
+		},
+		{
+			ID: 8, Name: "container-dataset-mode", TargetID: 1, Mode: BackupJobModeDataset,
+			SourceDataset: "tank/sylve/containers/303/data", CronExpr: "0 * * * *", Enabled: true,
+		},
 	}
 	if err := db.Create(&jobs).Error; err != nil {
 		t.Fatalf("seed backup jobs: %v", err)
@@ -52,6 +60,10 @@ func TestGuestDeletionGuardMatchesAllExplicitJobsOnly(t *testing.T) {
 		{name: "other vm", guestType: BackupJobModeVM, guestID: 102, blocked: true},
 		{name: "jail with disabled job", guestType: BackupJobModeJail, guestID: 201, blocked: true},
 		{name: "unreferenced vm", guestType: BackupJobModeVM, guestID: 999, blocked: false},
+		{name: "container the job points at", guestType: BackupJobModeContainer, guestID: 301, blocked: true},
+		{name: "other stack member", guestType: BackupJobModeContainer, guestID: 302, blocked: false},
+		{name: "container under a dataset job", guestType: BackupJobModeContainer, guestID: 303, blocked: false},
+		{name: "vm with the container's id", guestType: BackupJobModeVM, guestID: 301, blocked: false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			err := RequireGuestDeletionDetachedTxn(db, test.guestType, test.guestID)

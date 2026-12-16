@@ -166,8 +166,8 @@ func (s *Service) send(ctx context.Context, pool, method, path string, body any)
 }
 
 func newRequest(ctx context.Context, method, path string, body any) (*http.Request, error) {
-	var payload io.Reader
-	if body != nil {
+	payload, raw := body.(io.Reader)
+	if body != nil && !raw {
 		data, err := json.Marshal(body)
 		if err != nil {
 			return nil, err
@@ -182,7 +182,9 @@ func newRequest(ctx context.Context, method, path string, body any) (*http.Reque
 	if err != nil {
 		return nil, err
 	}
-	if body != nil {
+	if raw {
+		request.Header.Set("Content-Type", "application/x-tar")
+	} else if body != nil {
 		request.Header.Set("Content-Type", "application/json")
 	}
 	return request, nil

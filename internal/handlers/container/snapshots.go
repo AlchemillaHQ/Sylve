@@ -53,6 +53,30 @@ func ListContainerSnapshots(service containerServiceInterfaces.ContainerServiceI
 	}
 }
 
+// @Summary List what a container backup covers
+// @Description The containers and datasets a backup of this container includes (its whole stack if it's in one), and the mounts it leaves out
+// @Tags Container
+// @Produce json
+// @Security BearerAuth
+// @Param ocid path int true "Container ID"
+// @Success 200 {object} internal.APIResponse[containerServiceInterfaces.BackupSources] "Success"
+// @Failure 404 {object} internal.APIResponse[any] "Container not found"
+// @Router /container/{ocid}/backup-sources [get]
+func ContainerBackupSources(service containerServiceInterfaces.BackupService) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		ocid, ok := parseOCID(c)
+		if !ok {
+			return
+		}
+		sources, err := service.BackupSources(c.Request.Context(), ocid)
+		if err != nil {
+			failService(c, "failed_to_list_container_backup_sources", err)
+			return
+		}
+		respond(c, http.StatusOK, "container_backup_sources_listed", sources)
+	}
+}
+
 // @Summary Take a container snapshot
 // @Description Queue a snapshot of a container's volumes and settings, with its whole stack if it's in one
 // @Tags Container

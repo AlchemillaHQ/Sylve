@@ -93,7 +93,9 @@ const titles: Record<string, string> = {
 	container_snapshot_not_destroyed: "The snapshot couldn't be deleted",
 	container_snapshot_before_update_failed:
 		"The snapshot before the update couldn't be taken, so nothing was updated",
-	container_not_started_after_rollback: 'Rolled back, but it couldn’t be started again'
+	container_not_started_after_rollback: 'Rolled back, but it couldn’t be started again',
+	guest_delete_requires_backup_jobs_removed:
+		'A backup job covers this container or its stack. Remove the job first.'
 };
 
 const podmanTitles: Record<string, string> = {

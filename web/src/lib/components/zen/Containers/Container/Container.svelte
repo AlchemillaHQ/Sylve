@@ -66,6 +66,7 @@ under sponsorship from the FreeBSD Foundation.
 		network: resolve('/[node]/container/[ocid]/network', params),
 		storage: resolve('/[node]/container/[ocid]/storage', params),
 		snapshots: resolve('/[node]/container/[ocid]/snapshots', params),
+		backups: resolve('/[node]/container/[ocid]/backups', params),
 		options: resolve('/[node]/container/[ocid]/options', params),
 		permissions: resolve('/[node]/container/[ocid]/permissions', params)
 	};
@@ -102,6 +103,7 @@ under sponsorship from the FreeBSD Foundation.
 		{ id: 'network', label: 'Network', need: null },
 		{ id: 'storage', label: 'Storage', need: null },
 		{ id: 'snapshots', label: 'Snapshots', need: null },
+		{ id: 'backups', label: 'Backups', need: ['Sys.Audit', '/'] },
 		{ id: 'options', label: 'Options', need: null },
 		{ id: 'permissions', label: 'Permissions', need: ['Sys.Audit', '/access'] }
 	] as const;

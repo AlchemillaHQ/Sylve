@@ -739,7 +739,7 @@ func upsertReplicationTransitionEvent(db *gorm.DB, event *ReplicationTransitionE
 }
 
 func validBackupJobMode(mode string) bool {
-	return mode == BackupJobModeDataset || mode == BackupJobModeJail || mode == BackupJobModeVM
+	return mode == BackupJobModeDataset || mode == BackupJobModeJail || mode == BackupJobModeVM || mode == BackupJobModeContainer
 }
 
 func upsertEncryptionKey(db *gorm.DB, key *EncryptionKey) error {

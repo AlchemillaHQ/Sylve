@@ -90,6 +90,10 @@ func validateBackupJobUpdateIdentity(existing, proposed *clusterModels.BackupJob
 		} else if existingID != proposedID {
 			return fmt.Errorf("backup_job_source_immutable")
 		}
+	case clusterModels.BackupJobModeContainer:
+		if clusterModels.ContainerBackupRootID(existingSource) != clusterModels.ContainerBackupRootID(proposedSource) {
+			return fmt.Errorf("backup_job_source_immutable")
+		}
 	}
 
 	return nil
@@ -185,7 +189,7 @@ func (s *Service) ListBackupJobs(targetID uint) ([]clusterModels.BackupJob, erro
 // created before a dedicated guest filter was exposed by the API.
 func (s *Service) ListBackupJobsForGuest(targetID uint, guestType string, guestID uint) ([]clusterModels.BackupJob, error) {
 	guestType = strings.TrimSpace(strings.ToLower(guestType))
-	if !clusterModels.ValidReplicationGuestType(guestType) {
+	if !clusterModels.ValidGuestIdentityKind(guestType) {
 		return nil, fmt.Errorf("invalid_guest_type")
 	}
 	if guestID == 0 {
@@ -298,7 +302,7 @@ func (s *Service) UpdateBackupJobRuntimeState(update BackupJobRuntimeStateUpdate
 func (s *Service) SyncBackupJobFriendlySourceByGuest(update BackupJobFriendlySourceUpdate) error {
 	update.GuestType = strings.TrimSpace(strings.ToLower(update.GuestType))
 	update.FriendlySrc = strings.TrimSpace(update.FriendlySrc)
-	if !clusterModels.ValidReplicationGuestType(update.GuestType) {
+	if !clusterModels.ValidGuestIdentityKind(update.GuestType) {
 		return fmt.Errorf("invalid_guest_type")
 	}
 	if update.GuestID == 0 {
@@ -331,7 +335,7 @@ func (s *Service) SyncBackupJobFriendlySourceByGuestClusterWide(update BackupJob
 }
 
 func (s *Service) matchBackupJobIDsForGuest(guestType string, guestID uint) ([]uint, error) {
-	if guestType != clusterModels.ReplicationGuestTypeVM && guestType != clusterModels.ReplicationGuestTypeJail {
+	if !clusterModels.ValidGuestIdentityKind(guestType) {
 		return nil, fmt.Errorf("invalid_guest_type")
 	}
 	var jobs []clusterModels.BackupJob
@@ -513,7 +517,8 @@ func (s *Service) buildBackupJob(
 	}
 	if mode != clusterModels.BackupJobModeDataset &&
 		mode != clusterModels.BackupJobModeJail &&
-		mode != clusterModels.BackupJobModeVM {
+		mode != clusterModels.BackupJobModeVM &&
+		mode != clusterModels.BackupJobModeContainer {
 		return nil, nil, fmt.Errorf("invalid_mode")
 	}
 
@@ -552,7 +557,8 @@ func (s *Service) buildBackupJob(
 		PruneKeepGenerations: input.PruneKeepGenerations,
 		PruneTarget:          input.PruneTarget,
 		StopBeforeBackup:     input.StopBeforeBackup,
-		Recursive:            input.Recursive,
+		IncludeImages:        input.IncludeImages && mode == clusterModels.BackupJobModeContainer,
+		Recursive:            input.Recursive || mode == clusterModels.BackupJobModeContainer,
 		CronExpr:             cronExpr,
 		Enabled:              enabled,
 		ScheduleRevision:     1,
@@ -578,7 +584,7 @@ func (s *Service) buildBackupJob(
 			return nil, nil, fmt.Errorf("jail_root_dataset_required")
 		}
 		job.SourceDataset = ""
-	case clusterModels.BackupJobModeVM:
+	case clusterModels.BackupJobModeVM, clusterModels.BackupJobModeContainer:
 		if job.SourceDataset == "" {
 			return nil, nil, fmt.Errorf("source_dataset_required")
 		}

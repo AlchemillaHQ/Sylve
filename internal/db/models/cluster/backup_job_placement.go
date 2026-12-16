@@ -105,7 +105,7 @@ func LoadBackupJobPlacementFence(
 	}
 	guestType = strings.ToLower(strings.TrimSpace(guestType))
 	runnerNodeID = strings.TrimSpace(runnerNodeID)
-	if (guestType != BackupJobModeVM && guestType != BackupJobModeJail) || guestID == 0 || runnerNodeID == "" {
+	if !ValidGuestIdentityKind(guestType) || guestID == 0 || runnerNodeID == "" {
 		return BackupJobPlacementFence{}, fmt.Errorf("backup_job_placement_identity_invalid")
 	}
 
@@ -182,7 +182,7 @@ func ValidateBackupJobPlacementFenceTxn(
 		return fmt.Errorf("backup_job_placement_runner_mismatch")
 	}
 	mode := strings.ToLower(strings.TrimSpace(job.Mode))
-	if normalized.GuestType != mode || (mode != BackupJobModeVM && mode != BackupJobModeJail) || normalized.GuestID == 0 {
+	if normalized.GuestType != mode || !ValidGuestIdentityKind(mode) || normalized.GuestID == 0 {
 		return fmt.Errorf("backup_job_placement_guest_mismatch")
 	}
 

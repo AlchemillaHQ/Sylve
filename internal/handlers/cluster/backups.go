@@ -199,7 +199,7 @@ func writeBackupJobError(c *gin.Context, operation string, err error) {
 // @Produce json
 // @Security BearerAuth
 // @Param targetId query int false "Backup Target ID"
-// @Param guestType query string false "Guest type (vm or jail)"
+// @Param guestType query string false "Guest type (vm, jail or container)"
 // @Param guestId query int false "Guest ID"
 // @Success 200 {object} internal.APIResponse[[]clusterModels.BackupJob] "Success"
 // @Failure 400 {object} internal.APIResponse[any] "Bad Request"
@@ -237,11 +237,11 @@ func BackupJobs(cS *cluster.Service) gin.HandlerFunc {
 		if guestType != "" {
 			guestID64, parseErr := strconv.ParseUint(guestIDQuery, 10, 64)
 			if parseErr != nil || guestID64 == 0 ||
-				!clusterModels.ValidReplicationGuestType(guestType) {
+				!clusterModels.ValidGuestIdentityKind(guestType) {
 				c.JSON(http.StatusBadRequest, internal.APIResponse[any]{
 					Status:  "error",
 					Message: "invalid_guest_filter",
-					Error:   "guestType must be vm or jail and guestId must be a positive integer",
+					Error:   "guestType must be vm, jail or container and guestId must be a positive integer",
 					Data:    nil,
 				})
 				return
@@ -649,7 +649,8 @@ func RestoreBackupJob(cS *cluster.Service, zS backupJobRestoreService) gin.Handl
 			return
 		}
 
-		if job.Mode == clusterModels.BackupJobModeJail || job.Mode == clusterModels.BackupJobModeVM {
+		if job.Mode == clusterModels.BackupJobModeJail || job.Mode == clusterModels.BackupJobModeVM ||
+			job.Mode == clusterModels.BackupJobModeContainer {
 			guestType, guestID := clusterModels.BackupJobGuestIdentity(job)
 
 			restoreNodeID := runnerNodeID

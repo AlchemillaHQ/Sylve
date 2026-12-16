@@ -20,6 +20,8 @@ import (
 
 	"github.com/alchemillahq/sylve/internal/db"
 	clusterModels "github.com/alchemillahq/sylve/internal/db/models/cluster"
+	containerModels "github.com/alchemillahq/sylve/internal/db/models/container"
+	containerServiceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services/container"
 	"github.com/alchemillahq/sylve/internal/logger"
 	"github.com/alchemillahq/sylve/internal/remoteexec"
 	"gorm.io/gorm"
@@ -38,6 +40,35 @@ type restoreFromTargetPayload struct {
 	EventID            uint   `json:"event_id,omitempty"`
 	AuditRecordID      uint   `json:"audit_record_id,omitempty"`
 	EncryptionKey      string `json:"encryption_key,omitempty"`
+	ContainerCopy      bool   `json:"container_copy,omitempty"`
+	ContainerStack     string `json:"container_stack,omitempty"`
+	ContainerSubnet    string `json:"container_subnet,omitempty"`
+}
+
+type RestoreFromTargetOptions struct {
+	ContainerCopy   bool
+	ContainerStack  string
+	ContainerSubnet string
+}
+
+func (payload restoreFromTargetPayload) containerCopy() *containerServiceInterfaces.RestoreCopy {
+	if !payload.ContainerCopy {
+		return nil
+	}
+	return &containerServiceInterfaces.RestoreCopy{Stack: payload.ContainerStack, Subnet: payload.ContainerSubnet}
+}
+
+func remoteContainerBackup(backupRoot, remoteDataset string) bool {
+	kind, _ := inferRestoreDatasetKind(relativeDatasetSuffix(backupRoot, remoteDataset))
+	return kind == clusterModels.BackupJobModeContainer
+}
+
+func preflightContainerRestoreDestination(destination string) (*oobGuestRestoreDestination, error) {
+	ocid := clusterModels.ContainerBackupRootID(destination)
+	if ocid == 0 {
+		return nil, fmt.Errorf("restore_guest_destination_must_be_canonical_root: expected pool/sylve/containers/<id>")
+	}
+	return &oobGuestRestoreDestination{Kind: clusterModels.BackupJobModeContainer, GuestID: ocid, Dataset: destination}, nil
 }
 
 type BackupTargetDatasetInfo struct {
@@ -52,6 +83,8 @@ type BackupTargetDatasetInfo struct {
 	Kind               string `json:"kind"` // "dataset" | "jail" | "vm"
 	JailCTID           uint   `json:"jailCtId,omitempty"`
 	VMRID              uint   `json:"vmRid,omitempty"`
+	ContainerOCID      uint   `json:"containerOcId,omitempty"`
+	ContainerStack     string `json:"containerStack,omitempty"`
 }
 
 type oobGuestRestoreDestination struct {
@@ -221,8 +254,8 @@ func (s *Service) ListRemoteTargetDatasets(ctx context.Context, targetID uint) (
 	markerOutput, err := s.runTargetSSH(
 		ctx,
 		&target,
-		"zfs", "get", "-H", "-p", "-r", "-t", "filesystem", "-s", "local", "-o", "name,value",
-		"sylve:backup_job_id", target.BackupRoot,
+		"zfs", "get", "-H", "-p", "-r", "-t", "filesystem", "-s", "local", "-o", "name,property,value",
+		"sylve:backup_job_id,"+containerStackProperty, target.BackupRoot,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("failed_to_list_target_dataset_markers: %w", err)
@@ -237,23 +270,32 @@ func (s *Service) ListRemoteTargetDatasets(ctx context.Context, targetID uint) (
 	return datasets, nil
 }
 
-func parseRemoteBackupDatasetMarkers(output string) map[string]struct{} {
+const containerStackProperty = "sylve:container_stack"
+
+func parseRemoteBackupDatasetMarkers(output string) (map[string]struct{}, map[string]string) {
 	markers := make(map[string]struct{})
+	stacks := make(map[string]string)
 	for _, line := range strings.Split(strings.TrimSpace(output), "\n") {
 		fields := strings.Fields(strings.TrimSpace(line))
-		if len(fields) < 2 {
-			continue
-		}
-		jobID, err := strconv.ParseUint(strings.TrimSpace(fields[1]), 10, 64)
-		if err != nil || jobID == 0 {
+		if len(fields) < 3 {
 			continue
 		}
 		dataset := normalizeDatasetPath(fields[0])
-		if dataset != "" {
-			markers[dataset] = struct{}{}
+		if dataset == "" {
+			continue
+		}
+		switch fields[1] {
+		case "sylve:backup_job_id":
+			if jobID, err := strconv.ParseUint(fields[2], 10, 64); err == nil && jobID != 0 {
+				markers[dataset] = struct{}{}
+			}
+		case containerStackProperty:
+			if containerModels.NamePattern.MatchString(fields[2]) {
+				stacks[dataset] = fields[2]
+			}
 		}
 	}
-	return markers
+	return markers, stacks
 }
 
 func isConventionalBackupLineageDataset(suffix string) bool {
@@ -332,7 +374,8 @@ func buildBackupTargetDatasetInfos(backupRoot, fsOutput, markerOutput string) []
 	}
 
 	explicitRoots := make(map[string]struct{})
-	for dataset := range parseRemoteBackupDatasetMarkers(markerOutput) {
+	markers, stacks := parseRemoteBackupDatasetMarkers(markerOutput)
+	for dataset := range markers {
 		if _, exists := known[dataset]; exists {
 			explicitRoots[dataset] = struct{}{}
 		}
@@ -357,17 +400,18 @@ func buildBackupTargetDatasetInfos(backupRoot, fsOutput, markerOutput string) []
 		suffix := relativeDatasetSuffix(backupRoot, entry.name)
 		lineage, outOfBand, baseSuffix := classifyDatasetLineage(suffix)
 		kind, guestID := inferRestoreDatasetKind(baseSuffix)
-		if kind != clusterModels.BackupJobModeJail && kind != clusterModels.BackupJobModeVM {
+		if kind == clusterModels.BackupJobModeDataset {
 			kind, guestID = inferRestoreDatasetKind(suffix)
 		}
 
-		jailCTID := uint(0)
-		vmRID := uint(0)
+		jailCTID, vmRID, containerOCID, containerStack := uint(0), uint(0), uint(0), ""
 		switch kind {
 		case clusterModels.BackupJobModeJail:
 			jailCTID = guestID
 		case clusterModels.BackupJobModeVM:
 			vmRID = guestID
+		case clusterModels.BackupJobModeContainer:
+			containerOCID, containerStack = guestID, stacks[entry.name]
 		}
 
 		datasets = append(datasets, BackupTargetDatasetInfo{
@@ -382,6 +426,8 @@ func buildBackupTargetDatasetInfos(backupRoot, fsOutput, markerOutput string) []
 			Kind:               kind,
 			JailCTID:           jailCTID,
 			VMRID:              vmRID,
+			ContainerOCID:      containerOCID,
+			ContainerStack:     containerStack,
 		})
 	}
 
@@ -451,7 +497,7 @@ func (s *Service) ListRemoteTargetDatasetSnapshotsPage(
 	}
 	candidates = filterBackupSnapshots(candidates)
 	kind, _ := inferRestoreDatasetKind(relativeDatasetSuffix(target.BackupRoot, remoteDataset))
-	if kind == clusterModels.BackupJobModeVM {
+	if kind == clusterModels.BackupJobModeVM || kind == clusterModels.BackupJobModeContainer {
 		candidates = collapseSnapshotsByShortName(candidates)
 	}
 	pageCandidates, nextCursor, hasMore, err := paginateSnapshotCandidates(candidates, request)
@@ -532,6 +578,19 @@ func (s *Service) EnqueueRestoreFromTarget(
 	operationID string,
 	passphrase string,
 ) error {
+	return s.EnqueueRestoreFromTargetWithOptions(ctx, targetID, remoteDataset, snapshot, destinationDataset,
+		restoreNetwork, operationID, passphrase, RestoreFromTargetOptions{})
+}
+
+func (s *Service) EnqueueRestoreFromTargetWithOptions(
+	ctx context.Context,
+	targetID uint,
+	remoteDataset, snapshot, destinationDataset string,
+	restoreNetwork bool,
+	operationID string,
+	passphrase string,
+	options RestoreFromTargetOptions,
+) error {
 	if targetID == 0 {
 		return fmt.Errorf("invalid_target_id")
 	}
@@ -557,7 +616,15 @@ func (s *Service) EnqueueRestoreFromTarget(
 	if !parsedRemoteDataset.Within(rootDataset) {
 		return fmt.Errorf("remote_dataset_outside_backup_root")
 	}
-	if _, err := s.preflightOOBGuestRestoreDestination(
+	if remoteContainerBackup(target.BackupRoot, remoteDataset) {
+		destination, err := preflightContainerRestoreDestination(destinationDataset)
+		if err == nil {
+			err = s.requireOOBGuestRestoreAvailable(ctx, destination, nil, true)
+		}
+		if err != nil {
+			return err
+		}
+	} else if _, err := s.preflightOOBGuestRestoreDestination(
 		ctx,
 		&target,
 		remoteDataset,
@@ -573,6 +640,9 @@ func (s *Service) EnqueueRestoreFromTarget(
 		DestinationDataset: destinationDataset,
 		RestoreNetwork:     &restoreNetwork,
 		EncryptionKey:      passphrase,
+		ContainerCopy:      options.ContainerCopy,
+		ContainerStack:     strings.TrimSpace(options.ContainerStack),
+		ContainerSubnet:    strings.TrimSpace(options.ContainerSubnet),
 	}, operationID)
 	if err != nil {
 		return err
@@ -712,6 +782,22 @@ func (s *Service) runRestoreFromTarget(ctx context.Context, target *clusterModel
 		return err
 	}
 	defer release()
+	if remoteContainerBackup(target.BackupRoot, remoteDataset) {
+		newGuest, err := preflightContainerRestoreDestination(destination)
+		if err != nil {
+			return err
+		}
+		return s.runRestoreContainer(ctx, restoreRequest{
+			target:        target,
+			newGuest:      newGuest,
+			kind:          clusterModels.BackupJobModeContainer,
+			remoteDataset: remoteDataset,
+			snapshot:      snapshot,
+			destination:   destination,
+			passphrase:    payload.EncryptionKey,
+			containerCopy: payload.containerCopy(),
+		})
+	}
 	newGuest, err := s.preflightOOBGuestRestoreDestination(ctx, target, remoteDataset, destination)
 	if err != nil {
 		return err
@@ -834,75 +920,12 @@ func (s *Service) runRestoreVM(ctx context.Context, request restoreRequest) (ret
 			return err
 		}
 	}
-	preparedRootPlans := make(map[string]remoteRestoreDatasetPlan, len(rootPlans))
-	generationSelections := make([]restoreTargetGenerationSelection, 0, len(rootPlans))
-	var committedMetadata *backupCommitMetadata
-	committedEntries := make([]backupManifestEntry, 0)
-	for _, plan := range rootPlans {
-		prepared, err := s.prepareTargetRestoreDatasetPlan(
-			ctx,
-			target,
-			plan.remote,
-			snapshot,
-		)
-		if err != nil {
-			return fmt.Errorf("restore_vm_root_preflight_failed: dataset=%s: %w", plan.remote, err)
-		}
-		resolved := prepared.resolvedRemoteDataset
-		metadata := prepared.commitMetadata
-		if metadata.Version == backupCommitVersion {
-			if jobID != nil && metadata.JobID != *jobID {
-				return fmt.Errorf("restore_vm_root_commit_job_mismatch: dataset=%s", plan.remote)
-			}
-			if committedMetadata == nil {
-				copy := metadata
-				committedMetadata = &copy
-			} else if !backupCommitMetadataEquivalent(*committedMetadata, metadata) {
-				return fmt.Errorf("restore_vm_root_commit_mismatch: dataset=%s", plan.remote)
-			}
-			canonicalRoot := canonicalRemoteVMRoot(target.BackupRoot, plan.remote, remoteRID)
-			if canonicalRoot == "" {
-				return fmt.Errorf("restore_vm_root_commit_mapping_invalid: dataset=%s", plan.remote)
-			}
-			part, err := prepared.manifestInventory.manifestEntries(
-				canonicalRoot,
-				snapshot,
-				metadata.Recursive,
-				false,
-			)
-			if err != nil {
-				return fmt.Errorf("restore_vm_root_manifest_read_failed: dataset=%s: %w", plan.remote, err)
-			}
-			committedEntries = append(committedEntries, part...)
-		}
-		preparedRootPlans[plan.remote] = prepared
-		generationSelections = append(generationSelections, restoreTargetGenerationSelection{
-			ActiveDataset:   plan.remote,
-			SelectedDataset: resolved,
-		})
-	}
-
-	if committedMetadata != nil {
-		if len(committedMetadata.Roots) != len(rootPlans) {
-			return fmt.Errorf(
-				"restore_vm_root_count_mismatch: committed=%d discovered=%d",
-				len(committedMetadata.Roots),
-				len(rootPlans),
-			)
-		}
-		manifest, err := buildBackupManifest(
-			committedMetadata.JobID,
-			snapshot,
-			committedMetadata.Recursive,
-			committedEntries,
-		)
-		if err != nil {
-			return fmt.Errorf("restore_vm_manifest_invalid: %w", err)
-		}
-		if len(manifest.Entries) != committedMetadata.EntryCount ||
-			backupManifestHash(manifest) != committedMetadata.ManifestHash {
-			return fmt.Errorf("restore_vm_manifest_mismatch")
-		}
+	preparedRootPlans, generationSelections, _, err := s.prepareMultiRootRestorePlans(
+		ctx, target, jobID, snapshot, clusterModels.BackupJobModeVM, rootPlans,
+		func(remote string) string { return canonicalRemoteVMRoot(target.BackupRoot, remote, remoteRID) },
+	)
+	if err != nil {
+		return err
 	}
 
 	var guestIdentityReservation *restoreGuestIdentityReservation
@@ -1213,6 +1236,88 @@ func destinationVMRootForRestore(
 type vmRestoreRootPlan struct {
 	remote      string
 	destination string
+}
+
+func (s *Service) prepareMultiRootRestorePlans(
+	ctx context.Context,
+	target *clusterModels.BackupTarget,
+	jobID *uint,
+	snapshot, kind string,
+	rootPlans []vmRestoreRootPlan,
+	canonicalRoot func(remote string) string,
+) (map[string]remoteRestoreDatasetPlan, []restoreTargetGenerationSelection, *backupCommitMetadata, error) {
+	preparedRootPlans := make(map[string]remoteRestoreDatasetPlan, len(rootPlans))
+	generationSelections := make([]restoreTargetGenerationSelection, 0, len(rootPlans))
+	var committedMetadata *backupCommitMetadata
+	committedEntries := make([]backupManifestEntry, 0)
+	for _, plan := range rootPlans {
+		prepared, err := s.prepareTargetRestoreDatasetPlan(
+			ctx,
+			target,
+			plan.remote,
+			snapshot,
+		)
+		if err != nil {
+			return nil, nil, nil, fmt.Errorf("restore_%s_root_preflight_failed: dataset=%s: %w", kind, plan.remote, err)
+		}
+		resolved := prepared.resolvedRemoteDataset
+		metadata := prepared.commitMetadata
+		if metadata.Version == backupCommitVersion {
+			if jobID != nil && metadata.JobID != *jobID {
+				return nil, nil, nil, fmt.Errorf("restore_%s_root_commit_job_mismatch: dataset=%s", kind, plan.remote)
+			}
+			if committedMetadata == nil {
+				copy := metadata
+				committedMetadata = &copy
+			} else if !backupCommitMetadataEquivalent(*committedMetadata, metadata) {
+				return nil, nil, nil, fmt.Errorf("restore_%s_root_commit_mismatch: dataset=%s", kind, plan.remote)
+			}
+			root := canonicalRoot(plan.remote)
+			if root == "" {
+				return nil, nil, nil, fmt.Errorf("restore_%s_root_commit_mapping_invalid: dataset=%s", kind, plan.remote)
+			}
+			part, err := prepared.manifestInventory.manifestEntries(
+				root,
+				snapshot,
+				metadata.Recursive,
+				false,
+			)
+			if err != nil {
+				return nil, nil, nil, fmt.Errorf("restore_%s_root_manifest_read_failed: dataset=%s: %w", kind, plan.remote, err)
+			}
+			committedEntries = append(committedEntries, part...)
+		}
+		preparedRootPlans[plan.remote] = prepared
+		generationSelections = append(generationSelections, restoreTargetGenerationSelection{
+			ActiveDataset:   plan.remote,
+			SelectedDataset: resolved,
+		})
+	}
+
+	if committedMetadata != nil {
+		if len(committedMetadata.Roots) != len(rootPlans) {
+			return nil, nil, nil, fmt.Errorf(
+				"restore_%s_root_count_mismatch: committed=%d discovered=%d",
+				kind,
+				len(committedMetadata.Roots),
+				len(rootPlans),
+			)
+		}
+		manifest, err := buildBackupManifest(
+			committedMetadata.JobID,
+			snapshot,
+			committedMetadata.Recursive,
+			committedEntries,
+		)
+		if err != nil {
+			return nil, nil, nil, fmt.Errorf("restore_%s_manifest_invalid: %w", kind, err)
+		}
+		if len(manifest.Entries) != committedMetadata.EntryCount ||
+			backupManifestHash(manifest) != committedMetadata.ManifestHash {
+			return nil, nil, nil, fmt.Errorf("restore_%s_manifest_mismatch", kind)
+		}
+	}
+	return preparedRootPlans, generationSelections, committedMetadata, nil
 }
 
 func buildVMRestoreRootPlans(
@@ -2013,12 +2118,15 @@ func inferRestoreDatasetKind(suffix string) (string, uint) {
 	parts := strings.Split(strings.Trim(suffix, "/"), "/")
 	for i := 0; i+1 < len(parts); i++ {
 		segment := strings.TrimSpace(parts[i])
-		if segment != "jails" && segment != "virtual-machines" {
+		if segment != "jails" && segment != "virtual-machines" && segment != "containers" {
 			continue
 		}
 		if id := extractDatasetGuestID(parts[i+1]); id > 0 {
-			if segment == "jails" {
+			switch segment {
+			case "jails":
 				return clusterModels.BackupJobModeJail, uint(id)
+			case "containers":
+				return clusterModels.BackupJobModeContainer, uint(id)
 			}
 			return clusterModels.BackupJobModeVM, uint(id)
 		}

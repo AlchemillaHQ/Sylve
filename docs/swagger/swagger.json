@@ -3931,7 +3931,7 @@
                     },
                     {
                         "type": "string",
-                        "description": "Guest type (vm or jail)",
+                        "description": "Guest type (vm, jail or container)",
                         "name": "guestType",
                         "in": "query"
                     },
@@ -8220,6 +8220,46 @@
                         "description": "Accepted",
                         "schema": {
                             "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-internal_handlers_container_TaskResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/container/{ocid}/backup-sources": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The containers and datasets a backup of this container includes (its whole stack if it's in one), and the mounts it leaves out",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Container"
+                ],
+                "summary": "List what a container backup covers",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Container ID",
+                        "name": "ocid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Success",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_interfaces_services_container_BackupSources"
+                        }
+                    },
+                    "404": {
+                        "description": "Container not found",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
                         }
                     }
                 }
@@ -36418,6 +36458,23 @@
                 }
             }
         },
+        "github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_interfaces_services_container_BackupSources": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_interfaces_services_container.BackupSources"
+                },
+                "error": {
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_interfaces_services_container_CatalogPlan": {
             "type": "object",
             "properties": {
@@ -39023,6 +39080,9 @@
                 },
                 "id": {
                     "type": "integer"
+                },
+                "includeImages": {
+                    "type": "boolean"
                 },
                 "jailRootDataset": {
                     "description": "for mode=jail",
@@ -43010,6 +43070,9 @@
                 "encrypted": {
                     "type": "boolean"
                 },
+                "includeImages": {
+                    "type": "boolean"
+                },
                 "jailRootDataset": {
                     "type": "string"
                 },
@@ -43247,6 +43310,32 @@
                 },
                 "weight": {
                     "type": "integer"
+                }
+            }
+        },
+        "github_com_alchemillahq_sylve_internal_interfaces_services_container.BackupSources": {
+            "type": "object",
+            "properties": {
+                "datasets": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "members": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "skipped": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_db_models_container.Skipped"
+                    }
+                },
+                "stack": {
+                    "type": "string"
                 }
             }
         },
@@ -50731,6 +50820,12 @@
                 "baseSuffix": {
                     "type": "string"
                 },
+                "containerOcId": {
+                    "type": "integer"
+                },
+                "containerStack": {
+                    "type": "string"
+                },
                 "encrypted": {
                     "type": "boolean"
                 },
@@ -52692,6 +52787,15 @@
         "internal_handlers_cluster.RestoreBackupTargetRequest": {
             "type": "object",
             "properties": {
+                "containerCopy": {
+                    "type": "boolean"
+                },
+                "containerStack": {
+                    "type": "string"
+                },
+                "containerSubnet": {
+                    "type": "string"
+                },
                 "destinationDataset": {
                     "type": "string"
                 },

@@ -42,7 +42,7 @@ export const BackupJobSchema = z.object({
 	targetId: z.number(),
 	target: BackupTargetSchema.optional(),
 	runnerNodeId: z.string().optional().default(''),
-	mode: z.enum(['dataset', 'jail', 'vm']),
+	mode: z.enum(['dataset', 'jail', 'vm', 'container']),
 	sourceDataset: z.string().optional().default(''),
 	jailRootDataset: z.string().optional().default(''),
 	friendlySrc: z.string().optional().default(''),
@@ -51,6 +51,7 @@ export const BackupJobSchema = z.object({
 	pruneKeepGenerations: z.number().int().nonnegative().default(0),
 	pruneTarget: z.boolean().default(false),
 	stopBeforeBackup: z.boolean().default(false),
+	includeImages: z.boolean().default(false),
 	recursive: z.boolean().default(false),
 	encrypted: z.boolean().default(false),
 	cronExpr: z.string(),
@@ -121,9 +122,11 @@ export const BackupTargetDatasetInfoSchema = z.object({
 	outOfBand: z.boolean().optional().default(false),
 	snapshotCount: z.number().int().nonnegative().default(0),
 	snapshotCountKnown: z.boolean().optional().default(true),
-	kind: z.enum(['dataset', 'jail', 'vm']).default('dataset'),
+	kind: z.enum(['dataset', 'jail', 'vm', 'container']).default('dataset'),
 	jailCtId: z.number().int().nonnegative().optional(),
-	vmRid: z.number().int().nonnegative().optional()
+	vmRid: z.number().int().nonnegative().optional(),
+	containerOcId: z.number().int().nonnegative().optional(),
+	containerStack: z.string().optional()
 });
 
 export type BackupTargetNodeReadiness = z.infer<typeof BackupTargetNodeReadinessSchema>;
@@ -136,7 +139,7 @@ export type SnapshotInfo = z.infer<typeof SnapshotInfoSchema>;
 export type SnapshotPage = z.infer<typeof SnapshotPageSchema>;
 export type BackupTargetDatasetInfo = z.infer<typeof BackupTargetDatasetInfoSchema>;
 export type BackupJobMode = BackupJob['mode'];
-export type BackupGuestKind = 'dataset' | 'jail' | 'vm';
+export type BackupGuestKind = 'dataset' | 'jail' | 'vm' | 'container';
 export type BackupScopedGuestKind = Exclude<BackupGuestKind, 'dataset'>;
 export type BackupSnapshotLineageMarker = 'CURR' | 'OOB' | 'INT';
 
@@ -148,6 +151,7 @@ export interface BackupGuestRef {
 export interface BackupGuestFilter {
 	kind: BackupScopedGuestKind;
 	id: number;
+	members?: number[];
 }
 
 export interface BackupGuestScope extends BackupGuestFilter {
@@ -167,6 +171,8 @@ export interface RestoreTargetDatasetGroup {
 	kind: BackupGuestKind;
 	jailCtId: number;
 	vmRid: number;
+	containerOcId: number;
+	stack: string;
 	totalSnapshots: number;
 	snapshotCountKnown: boolean;
 	encrypted: boolean;

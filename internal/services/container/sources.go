@@ -37,8 +37,9 @@ type Source struct {
 }
 
 const (
-	SkippedPath   = "path"
-	SkippedShared = "shared"
+	SkippedPath    = "path"
+	SkippedShared  = "shared"
+	SkippedOutside = "outside"
 )
 
 func (s *Service) sources(ctx context.Context, ocid uint) (Sources, error) {

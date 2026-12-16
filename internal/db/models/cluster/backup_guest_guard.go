@@ -25,7 +25,7 @@ func guestHasExplicitBackupJob(
 		return false, fmt.Errorf("backup_job_database_unavailable")
 	}
 	guestType = strings.ToLower(strings.TrimSpace(guestType))
-	if (guestType != BackupJobModeVM && guestType != BackupJobModeJail) || guestID == 0 {
+	if !ValidGuestIdentityKind(guestType) || guestID == 0 {
 		return false, fmt.Errorf("backup_job_guest_identity_invalid")
 	}
 
@@ -50,7 +50,7 @@ func RequireGuestDeletionDetachedTxn(db *gorm.DB, guestType string, guestID uint
 		return fmt.Errorf("guest_deletion_database_unavailable")
 	}
 	guestType = strings.ToLower(strings.TrimSpace(guestType))
-	if !ValidReplicationGuestType(guestType) || guestID == 0 {
+	if !ValidGuestIdentityKind(guestType) || guestID == 0 {
 		return fmt.Errorf("guest_deletion_identity_invalid")
 	}
 

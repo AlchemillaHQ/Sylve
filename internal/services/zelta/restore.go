@@ -22,6 +22,7 @@ import (
 	"github.com/alchemillahq/sylve/internal/db"
 	clusterModels "github.com/alchemillahq/sylve/internal/db/models/cluster"
 	"github.com/alchemillahq/sylve/internal/db/replicationguard"
+	containerServiceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services/container"
 	"github.com/alchemillahq/sylve/internal/logger"
 	"github.com/alchemillahq/sylve/internal/remoteexec"
 	"github.com/alchemillahq/sylve/internal/services/cluster"
@@ -125,7 +126,7 @@ func (s *Service) ListRemoteSnapshotsPage(
 	if err != nil {
 		return SnapshotPage{}, err
 	}
-	if job.Mode == clusterModels.BackupJobModeVM {
+	if job.Mode == clusterModels.BackupJobModeVM || job.Mode == clusterModels.BackupJobModeContainer {
 		candidates = collapseSnapshotsByShortName(candidates)
 	}
 	pageCandidates, nextCursor, hasMore, err := paginateSnapshotCandidates(candidates, request)
@@ -263,6 +264,7 @@ type restoreRequest struct {
 	destination    string
 	restoreNetwork bool
 	passphrase     string
+	containerCopy  *containerServiceInterfaces.RestoreCopy
 }
 
 func (r restoreRequest) jobID() *uint {
@@ -335,9 +337,12 @@ func (s *Service) runRestoreJob(
 		restoreNetwork: true,
 		passphrase:     passphrase,
 	}
-	if job.Mode == clusterModels.BackupJobModeVM {
+	switch job.Mode {
+	case clusterModels.BackupJobModeVM:
 		err = s.runRestoreVM(ctx, request)
-	} else {
+	case clusterModels.BackupJobModeContainer:
+		err = s.runRestoreContainer(ctx, request)
+	default:
 		err = s.runRestoreDataset(ctx, request)
 	}
 	if err != nil {
@@ -543,20 +548,57 @@ func (s *Service) restoreDatasetRoot(
 		s.appendRestoreOutput(ctx, fmt.Sprintf("dataset_restore_complete: %s -> %s", endpoint, destination))
 	}()
 
-	restorePath := destination + ".restoring"
-	identity := newRestoreStagingIdentity(request.jobID(), target.ID, destination)
-	env, err := s.buildZeltaEnv(target)
+	staged, err := s.stageRestoreDatasetRoot(ctx, request, plan, destination, endpoint)
 	if err != nil {
 		return restored, err
 	}
-	receiveTop, err := identity.receiveTopOptions()
-	if err != nil {
+	// Checked again after the long receive, before anything local changes.
+	if request.kind == clusterModels.BackupJobModeDataset {
+		if err := s.requireNoManagedGuestsWithinRestore(ctx, destination); err != nil {
+			return restored, s.cleanupOwnedRestoreStagingAfterError(staged.path, staged.identity, err)
+		}
+	}
+	if restored, err = s.promoteStagedRestore(ctx, request, staged); err != nil {
 		return restored, err
+	}
+	logger.L.Info().
+		Uint("target_id", target.ID).
+		Str("dataset", destination).
+		Str("snapshot", plan.snapshot).
+		Msg("zelta_restore_completed")
+	return restored, nil
+}
+
+type stagedRestore struct {
+	destination string
+	path        string
+	identity    restoreStagingIdentity
+}
+
+func (s *Service) stageRestoreDatasetRoot(
+	ctx context.Context,
+	request restoreRequest,
+	plan remoteRestoreDatasetPlan,
+	destination, endpoint string,
+) (stagedRestore, error) {
+	target := request.target
+	staged := stagedRestore{
+		destination: destination,
+		path:        destination + ".restoring",
+		identity:    newRestoreStagingIdentity(request.jobID(), target.ID, destination),
+	}
+	env, err := s.buildZeltaEnv(target)
+	if err != nil {
+		return staged, err
+	}
+	receiveTop, err := staged.identity.receiveTopOptions()
+	if err != nil {
+		return staged, err
 	}
 	env = setEnvValue(env, "ZELTA_RECV_TOP", receiveTop)
 	env = setEnvValue(env, "ZELTA_LOG_LEVEL", "3")
 	if err := s.recheckRemoteRestoreDatasetPlan(ctx, target, plan); err != nil {
-		return restored, fmt.Errorf("restore_preflight_recheck_failed: %w", err)
+		return staged, fmt.Errorf("restore_preflight_recheck_failed: %w", err)
 	}
 
 	logger.L.Info().
@@ -566,44 +608,48 @@ func (s *Service) restoreDatasetRoot(
 		Msg("starting_zelta_restore")
 	output, err := s.pullRestore(
 		ctx, target, env, func(line string) { s.appendRestoreOutput(ctx, line) },
-		destination, endpoint, plan.snapshot, restorePath,
-		identity, plan.expectedManifest, plan.restoreRecursive,
+		destination, endpoint, plan.snapshot, staged.path,
+		staged.identity, plan.expectedManifest, plan.restoreRecursive,
 	)
 	if err == nil {
-		var staged bool
-		if staged, err = s.localDatasetExists(ctx, restorePath); err != nil {
+		var exists bool
+		if exists, err = s.localDatasetExists(ctx, staged.path); err != nil {
 			err = fmt.Errorf("verify_restored_dataset_failed: %w", err)
-		} else if !staged {
-			err = zeltaRecvMissingError(restorePath, output)
+		} else if !exists {
+			err = zeltaRecvMissingError(staged.path, output)
 		} else {
-			err = s.verifyRestoreManifest(ctx, restorePath, plan.snapshot, plan.expectedManifest, plan.restoreRecursive)
+			err = s.verifyRestoreManifest(ctx, staged.path, plan.snapshot, plan.expectedManifest, plan.restoreRecursive)
 		}
-	}
-	// Checked again after the long receive, before anything local changes.
-	if err == nil && request.kind == clusterModels.BackupJobModeDataset {
-		err = s.requireNoManagedGuestsWithinRestore(ctx, destination)
 	}
 	if err != nil {
 		logger.L.Warn().
 			Err(err).
-			Str("restore_path", restorePath).
+			Str("restore_path", staged.path).
 			Str("zelta_output", output).
 			Msg("zelta_restore_failed")
-		return restored, s.cleanupOwnedRestoreStagingAfterError(restorePath, identity, err)
+		return staged, s.cleanupOwnedRestoreStagingAfterError(staged.path, staged.identity, err)
 	}
+	return staged, nil
+}
 
-	restored.destination = destination
+func (s *Service) promoteStagedRestore(
+	ctx context.Context,
+	request restoreRequest,
+	staged stagedRestore,
+) (restoredDatasetBackup, error) {
+	restored := restoredDatasetBackup{destination: staged.destination}
+	var err error
 	if request.newGuest != nil {
-		err = s.promoteRestoredDatasetAsNew(ctx, restorePath, destination)
+		err = s.promoteRestoredDatasetAsNew(ctx, staged.path, staged.destination)
 	} else {
-		restored.backup, err = s.promoteRestoredDataset(ctx, restorePath, destination)
+		restored.backup, err = s.promoteRestoredDataset(ctx, staged.path, staged.destination)
 	}
 	if err != nil {
-		err = fmt.Errorf("rename_restore_failed: could not promote %s → %s: %w", restorePath, destination, err)
-		return restored, s.cleanupOwnedRestoreStagingAfterError(restorePath, identity, err)
+		err = fmt.Errorf("rename_restore_failed: could not promote %s → %s: %w", staged.path, staged.destination, err)
+		return restored, s.cleanupOwnedRestoreStagingAfterError(staged.path, staged.identity, err)
 	}
-	if err = s.clearRestoreStagingProperties(ctx, destination, identity); err == nil {
-		err = s.fixRestoredProperties(ctx, destination, restored.backup, request.passphrase)
+	if err = s.clearRestoreStagingProperties(ctx, staged.destination, staged.identity); err == nil {
+		err = s.fixRestoredProperties(ctx, staged.destination, restored.backup, request.passphrase)
 	}
 	if err != nil {
 		return restored, s.rollbackRestoreAfterError(
@@ -611,11 +657,6 @@ func (s *Service) restoreDatasetRoot(
 			fmt.Errorf("restore_activation_failed: %w", err),
 		)
 	}
-	logger.L.Info().
-		Uint("target_id", target.ID).
-		Str("dataset", destination).
-		Str("snapshot", plan.snapshot).
-		Msg("zelta_restore_completed")
 	return restored, nil
 }
 
@@ -1277,6 +1318,8 @@ func remoteDatasetForJob(job *clusterModels.BackupJob) string {
 		destSuffix = vmDestSuffixForSource(destSuffix, strings.TrimSpace(job.SourceDataset))
 	} else if mode == clusterModels.BackupJobModeJail {
 		destSuffix = jailDestSuffixForSource(destSuffix, strings.TrimSpace(job.JailRootDataset))
+	} else if mode == clusterModels.BackupJobModeContainer {
+		destSuffix = containerDestSuffixForSource(destSuffix, strings.TrimSpace(job.SourceDataset))
 	} else if mode == clusterModels.BackupJobModeDataset && destSuffix == "" {
 		destSuffix = autoDestSuffix(strings.TrimSpace(job.SourceDataset))
 	}
@@ -1545,11 +1588,12 @@ func filterSnapshotsForRestoreJob(
 	}
 
 	expectedSuffix := normalizeDatasetPath(autoDestSuffix(sourceDataset))
-	if job.Mode == clusterModels.BackupJobModeVM {
+	if job.Mode == clusterModels.BackupJobModeVM || job.Mode == clusterModels.BackupJobModeContainer {
 		expectedSuffix = normalizeDatasetPath(sourceDataset)
 	}
 	kind, expectedGuestID := inferRestoreDatasetKind(expectedSuffix)
-	if (kind != clusterModels.BackupJobModeJail && kind != clusterModels.BackupJobModeVM) || expectedGuestID == 0 {
+	if (kind != clusterModels.BackupJobModeJail && kind != clusterModels.BackupJobModeVM &&
+		kind != clusterModels.BackupJobModeContainer) || expectedGuestID == 0 {
 		return snapshots
 	}
 

@@ -54,8 +54,21 @@ export const MODES: { value: BackupJobMode; label: string; description: string; 
 		label: 'Jail',
 		description: 'The root of one jail',
 		icon: 'icon-[hugeicons--prison]'
+	},
+	{
+		value: 'container',
+		label: 'Container',
+		description: 'Its volumes, or a whole stack',
+		icon: 'icon-[lucide--container]'
 	}
 ];
+
+export const KIND_LABELS: Record<BackupJobMode, string> = {
+	dataset: 'Dataset',
+	vm: 'VM',
+	jail: 'Jail',
+	container: 'Container'
+};
 
 export function frequencyOf(cron: string): string {
 	return PRESETS.find((preset) => preset.value === cron.trim())?.value ?? CUSTOM;
@@ -91,12 +104,24 @@ export function nameIssue(raw: string): string {
 }
 
 export type GuestScope = {
-	kind: 'vm' | 'jail';
+	kind: 'vm' | 'jail' | 'container';
 	id: number;
 	name: string;
 	path: string;
 	node: string;
+	members?: number[];
+	stack?: string;
 };
+
+export function scopeNoun(scope: GuestScope): string {
+	return scope.kind === 'vm'
+		? 'VM'
+		: scope.kind === 'jail'
+			? 'jail'
+			: scope.stack
+				? 'stack'
+				: 'container';
+}
 
 export function guestId(job: BackupJob): number {
 	return parseGuestFromDatasetPath(job.mode === 'jail' ? job.jailRootDataset : job.sourceDataset)
@@ -120,11 +145,42 @@ export function sourceText(job: BackupJob): {
 	const id = guestId(job);
 	const friendly = job.friendlySrc.trim();
 	return {
-		kind: job.mode === 'vm' ? 'VM' : 'Jail',
+		kind: KIND_LABELS[job.mode],
 		icon: mode.icon,
 		name: friendly && friendly !== String(id) && !friendly.includes('/') ? friendly : '',
 		id: id > 0 ? String(id) : sourcePath(job)
 	};
+}
+
+function usedBy(by: string): string {
+	const [kind, name] = by.split(':');
+	switch (kind) {
+		case 'container':
+			return `container ${name}`;
+		case 'jail':
+			return `jail ${name}`;
+		case 'vm':
+			return `VM ${name}`;
+		case 'samba':
+			return `the Samba share ${name}`;
+		case 'nfs':
+			return 'an NFS share';
+		case 'downloads':
+			return 'downloads';
+		default:
+			return 'Sylve';
+	}
+}
+
+export function skippedText(skipped: { source: string; reason: string; by?: string }): string {
+	switch (skipped.reason) {
+		case 'path':
+			return `${skipped.source}: a folder on the host`;
+		case 'shared':
+			return `${skipped.source}: shared with ${usedBy(skipped.by ?? '')}`;
+		default:
+			return `${skipped.source}: outside Sylve; back it up with a Dataset job`;
+	}
 }
 
 export type Run = { tone: Tone; label: string; detail: string; error: string; busy: boolean };
@@ -203,6 +259,7 @@ export function jobInput(job: BackupJob, change: Partial<BackupJobInput> = {}): 
 		pruneKeepGenerations: job.pruneKeepGenerations,
 		pruneTarget: job.pruneTarget,
 		stopBeforeBackup: job.stopBeforeBackup,
+		includeImages: job.includeImages,
 		recursive: job.recursive,
 		cronExpr: job.cronExpr,
 		enabled: job.enabled,

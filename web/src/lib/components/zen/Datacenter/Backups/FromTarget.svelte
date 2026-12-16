@@ -59,7 +59,7 @@ under sponsorship from the FreeBSD Foundation.
 		onDone: () => void;
 	} = $props();
 
-	type Field = 'destination' | 'guest' | 'pool' | 'point';
+	type Field = 'destination' | 'guest' | 'pool' | 'point' | 'stack' | 'subnet';
 
 	const id = $props.id();
 	const fallback = 'The restore couldn’t be started.';
@@ -90,6 +90,9 @@ under sponsorship from the FreeBSD Foundation.
 	let pool = $state('');
 	let guest = $state('');
 	let network = $state(true);
+	let copy = $state(false);
+	let stackName = $state('');
+	let subnet = $state('');
 	let destination = $state('');
 	let passphrase = $state('');
 	let remember = $state(false);
@@ -109,7 +112,11 @@ under sponsorship from the FreeBSD Foundation.
 	let targets = $derived(data.targets ?? []);
 	let target = $derived(targets.find((entry) => String(entry.id) === targetId));
 	let group = $derived(backups?.find((entry) => entry.dataset === dataset));
-	let guestKind = $derived(group?.kind === 'vm' || group?.kind === 'jail' ? group.kind : null);
+	let guestKind = $derived(group?.kind === 'dataset' ? null : (group?.kind ?? null));
+	let guestLabel = $derived(
+		guestKind === 'vm' ? 'VM' : guestKind === 'container' ? 'Container' : 'Jail'
+	);
+	let stackCopy = $derived(guestKind === 'container' && copy && Boolean(group?.stack));
 	let point = $derived(points.find((entry) => entry.name === picked));
 	let encrypted = $derived(Boolean(point?.encrypted || group?.encrypted));
 	let lineageRunning = $derived(
@@ -146,15 +153,30 @@ under sponsorship from the FreeBSD Foundation.
 	);
 	let destinationPath = $derived(
 		guestKind
-			? `${pool}/sylve/${guestKind === 'vm' ? 'virtual-machines' : 'jails'}/${guest.trim()}`
+			? `${pool}/sylve/${guestKind === 'vm' ? 'virtual-machines' : guestKind === 'container' ? 'containers' : 'jails'}/${guest.trim()}`
 			: destination.trim()
 	);
 
 	let issues = $derived<Record<Field, string>>({
 		destination: guestKind ? '' : destinationIssue(destination),
-		guest: guestKind ? guestIssue(guest, used) : '',
+		guest: !guestKind
+			? ''
+			: guestKind === 'container' && !copy && used.has(Number(guest))
+				? `In use on ${used.get(Number(guest))}; restore it as a copy`
+				: guestIssue(guest, used),
 		pool: guestKind && !pool ? 'Required' : '',
-		point: point ? '' : 'Required'
+		point: point ? '' : 'Required',
+		stack: !stackCopy
+			? ''
+			: !stackName.trim()
+				? 'Required'
+				: /^[A-Za-z0-9][A-Za-z0-9-]{0,62}$/.test(stackName.trim())
+					? ''
+					: 'Use letters, digits and dashes',
+		subnet:
+			!stackCopy || !subnet.trim() || /^\d{1,3}(\.\d{1,3}){3}\/\d{1,2}$/.test(subnet.trim())
+				? ''
+				: 'Use CIDR notation, like 10.89.5.0/24'
 	});
 
 	function problem(field: Field): string {
@@ -222,6 +244,9 @@ under sponsorship from the FreeBSD Foundation.
 		const entry = backups?.find((item) => item.dataset === value);
 		if (entry && entry.kind !== 'dataset') {
 			const owners = used;
+			copy = entry.kind === 'container' && owners.has(entry.guest);
+			stackName = entry.stack ? `${entry.stack}-restore` : '';
+			subnet = '';
 			guest = String(
 				entry.guest > 0 && !owners.has(entry.guest) ? entry.guest : getNextGuestId(data.nodes ?? [])
 			);
@@ -328,7 +353,14 @@ under sponsorship from the FreeBSD Foundation.
 				snapshot: point.name,
 				destinationDataset: destinationPath,
 				restoreNodeId: at,
-				restoreNetwork: guestKind ? network : true
+				restoreNetwork: guestKind ? network : true,
+				...(guestKind === 'container' && copy
+					? {
+							containerCopy: true,
+							containerStack: stackName.trim(),
+							containerSubnet: subnet.trim()
+						}
+					: {})
 			};
 			const key = JSON.stringify({ id, ...request });
 			if (operation.key !== key) operation = { id: crypto.randomUUID(), key };
@@ -421,7 +453,7 @@ under sponsorship from the FreeBSD Foundation.
 		<FieldBlock
 			id="{id}-backup"
 			label="Backup"
-			help="Everything backed up to this target, including backups whose job was deleted. VMs and jails come back as new guests."
+			help="Everything backed up to this target, including backups whose job was deleted. VMs, jails and containers come back as new guests."
 		>
 			<Picker
 				id="{id}-backup"
@@ -435,7 +467,9 @@ under sponsorship from the FreeBSD Foundation.
 									? entry.count
 										? `${entry.count} points`
 										: ''
-									: String(entry.guest),
+									: entry.members > 1
+										? `Stack · ${entry.members} containers`
+										: String(entry.guest),
 							icon: entry.icon
 						})) ?? null)}
 				value={dataset}
@@ -544,7 +578,9 @@ under sponsorship from the FreeBSD Foundation.
 					label="Pool"
 					help={guestKind === 'vm'
 						? 'Where the VM’s main disk goes. Disks that were on other pools keep their pool names, which must exist on this node.'
-						: 'The pool the jail is restored to.'}
+						: guestKind === 'container'
+							? 'The pool the containers, their volumes and the stack’s folders are restored to.'
+							: 'The pool the jail is restored to.'}
 					error={poolsFailed ? 'Couldn’t load' : poolError}
 				>
 					<Select.Root
@@ -574,19 +610,21 @@ under sponsorship from the FreeBSD Foundation.
 				</FieldBlock>
 				<FieldBlock
 					id="{id}-guest"
-					label={guestKind === 'vm' ? 'VM ID' : 'Jail ID'}
-					help="The restored {guestKind === 'vm'
-						? 'VM'
-						: 'jail'} is a new guest with this ID. It can’t be in use anywhere in the cluster; the backup’s own ID is suggested while it’s free."
+					label="{guestLabel} ID"
+					help={guestKind === 'container'
+						? copy
+							? `The copy gets this ID${group?.stack ? '; the stack’s other containers get the next free ones' : ''}. It can’t be in use anywhere in the cluster.`
+							: 'Restored with the IDs it had; none of them can be in use anywhere in the cluster.'
+						: `The restored ${guestKind === 'vm' ? 'VM' : 'jail'} is a new guest with this ID. It can’t be in use anywhere in the cluster; the backup’s own ID is suggested while it’s free.`}
 					error={guestError}
 				>
 					<Input
 						id="{id}-guest"
 						value={guest}
 						inputmode="numeric"
-						placeholder={guestKind === 'vm' ? 'VM ID' : 'Jail ID'}
+						placeholder="{guestLabel} ID"
 						class="font-mono"
-						disabled={saving}
+						disabled={saving || (guestKind === 'container' && !copy)}
 						oninput={(event) => (guest = event.currentTarget.value)}
 						onblur={() => touched.add('guest')}
 						aria-invalid={guestError ? true : undefined}
@@ -618,7 +656,69 @@ under sponsorship from the FreeBSD Foundation.
 			</FieldBlock>
 		{/if}
 	</div>
-	{#if guestKind}
+	{#if guestKind === 'container'}
+		<Toggle
+			id="{id}-copy"
+			label="Restore as a Copy"
+			help="Restore next to the original with new IDs and names. The copy is created stopped, without published ports or fixed addresses, and a stack gets a network of its own."
+			checked={copy}
+			disabled={saving}
+			blocked={group && used.has(group.guest)
+				? 'Its ID is in use, so it can only come back as a copy'
+				: ''}
+			onChange={(value) => {
+				copy = value;
+				if (!value && group) guest = String(group.guest);
+				else if (value && used.has(Number(guest))) guest = String(getNextGuestId(data.nodes ?? []));
+				touched.add('guest');
+			}}
+		/>
+		{#if stackCopy}
+			{@const stackError = problem('stack')}
+			{@const subnetError = problem('subnet')}
+			<div class="grid gap-4 sm:grid-cols-2">
+				<FieldBlock
+					id="{id}-stack"
+					label="Stack Name"
+					help="The copy’s stack and network are named after it. Its containers are named after it too."
+					error={stackError}
+				>
+					<Input
+						id="{id}-stack"
+						value={stackName}
+						placeholder="Stack Name"
+						autocomplete="off"
+						spellcheck={false}
+						disabled={saving}
+						oninput={(event) => (stackName = event.currentTarget.value)}
+						onblur={() => touched.add('stack')}
+						aria-invalid={stackError ? true : undefined}
+						aria-describedby={stackError ? `${id}-stack-error` : undefined}
+					/>
+				</FieldBlock>
+				<FieldBlock
+					id="{id}-subnet"
+					label="Network Subnet"
+					help="The subnet of the copy’s own network. Leave it empty to use a free one."
+					error={subnetError}
+				>
+					<Input
+						id="{id}-subnet"
+						value={subnet}
+						placeholder="Free one"
+						class="font-mono"
+						autocomplete="off"
+						spellcheck={false}
+						disabled={saving}
+						oninput={(event) => (subnet = event.currentTarget.value)}
+						onblur={() => touched.add('subnet')}
+						aria-invalid={subnetError ? true : undefined}
+						aria-describedby={subnetError ? `${id}-subnet-error` : undefined}
+					/>
+				</FieldBlock>
+			</div>
+		{/if}
+	{:else if guestKind}
 		<Toggle
 			id="{id}-network"
 			label="Restore Network Settings"
@@ -668,7 +768,13 @@ under sponsorship from the FreeBSD Foundation.
 					class="icon-[lucide--triangle-alert] size-4 shrink-0 text-amber-600 dark:text-amber-400"
 					aria-hidden="true"
 				></span>
-				{#if guestKind}
+				{#if guestKind === 'container'}
+					{group?.stack && copy
+						? `Restored on ${nodeName(at)} as the stack ${stackName.trim() || '…'}`
+						: group?.stack
+							? `Restored on ${nodeName(at)} as the stack ${group.stack}`
+							: `Restored on ${nodeName(at)} as container ${guest.trim() || '…'}`}
+				{:else if guestKind}
 					Restored on {nodeName(at)} as a new {guestKind === 'vm' ? 'VM' : 'jail'}
 					{guest.trim() || '…'}
 				{:else}
@@ -677,8 +783,19 @@ under sponsorship from the FreeBSD Foundation.
 			</p>
 			<ul class="text-muted-foreground list-disc space-y-1 pl-5">
 				<li>It holds the data from {pointDate(point)}.</li>
+				{#if guestKind === 'container'}
+					<li>
+						{copy
+							? 'It’s created stopped, without published ports or fixed addresses. Start it once you’ve checked it.'
+							: 'It’s created stopped, with the names, addresses and ports it had.'}
+					</li>
+					<li>
+						Folders on the host and datasets the backup left out aren’t restored; they must exist on
+						this node.
+					</li>
+				{/if}
 				<li>The backups on {target?.name ?? 'the target'} stay as they are.</li>
-				{#if point.legacy && guestKind !== 'vm'}
+				{#if point.legacy && guestKind !== 'vm' && guestKind !== 'container'}
 					<li>
 						This point is in an older format that didn’t record child datasets, so only the dataset
 						itself may come back.
@@ -698,7 +815,7 @@ under sponsorship from the FreeBSD Foundation.
 <EditDialog
 	title="Restore From Target"
 	icon="icon-[mdi--database-sync-outline]"
-	description="Restore any backup on a target into a dataset or as a new guest."
+	description="Restore any backup on a target into a dataset, as a new guest, or as a copy of containers."
 	action="Restore"
 	busy="Starting…"
 	size="sm:max-w-2xl"
