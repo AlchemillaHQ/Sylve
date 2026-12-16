@@ -25,14 +25,12 @@ export interface VolumeUser {
 	lun: number;
 }
 
-export function visibleDatasets(datasets: DetailedDataset[]): DetailedDataset[] {
-	return datasets
-		.filter((dataset) => !isSylveDataset(dataset.name))
-		.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+export function sortedByName(datasets: DetailedDataset[]): DetailedDataset[] {
+	return [...datasets].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
 }
 
 export function parentChoices(fileSystems: DetailedDataset[]): DetailedDataset[] {
-	return visibleDatasets(fileSystems);
+	return sortedByName(fileSystems.filter((dataset) => !isSylveDataset(dataset.name)));
 }
 
 export function datasetNames(...lists: DetailedDataset[][]): Set<string> {

@@ -53112,3 +53112,11 @@ msgstr "<0/> Reset Connections?"
 #: src/lib/components/zen/Network/Firewall/ResetConnections.svelte
 msgid "{0} This affects <0/>."
 msgstr "{0} This affects <0/>."
+
+#: src/lib/components/zen/Storage/FileSystems/Editor.svelte
+msgid "Sylve manages this file system’s mount point."
+msgstr "Sylve manages this file system’s mount point."
+
+#: src/lib/components/zen/Storage/FileSystems/FileSystems.svelte
+msgid "Sylve manages this file system."
+msgstr "Sylve manages this file system."
