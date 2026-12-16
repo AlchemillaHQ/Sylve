@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"runtime"
@@ -994,5 +995,37 @@ func TestStacksTakeFreeIDsAndShareANetwork(t *testing.T) {
 	}
 	if err := service.RenameStack(ctx, "", "x"); !errors.Is(err, ErrNotFound) {
 		t.Fatal("containers outside stacks have no stack to rename", err)
+	}
+}
+
+func TestDNSNameStartsDNSMasqWithoutAnyLoopback(t *testing.T) {
+	service := newTestService(t)
+	if err := service.writeShared(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	plugin, err := os.ReadFile(service.path("cni", "plugins", "dnsname"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := fmt.Sprintf("PATH=%s:%s exec %s \"$@\"\n", service.path("cni", "shims"), commandPath, filepath.Join(cniPlugins, "dnsname")); !strings.HasSuffix(string(plugin), want) {
+		t.Fatalf("dnsname wrapper = %q, want it to end with %q", plugin, want)
+	}
+	shim := service.path("cni", "shims", "dnsmasq")
+	data, err := os.ReadFile(shim)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "exec " + dnsmasqBinary + " --except-interface='lo*' \"$@\"\n"; !strings.HasSuffix(string(data), want) {
+		t.Fatalf("dnsmasq shim = %q, want it to end with %q", data, want)
+	}
+	if info, err := os.Stat(shim); err != nil || info.Mode().Perm() != 0o700 {
+		t.Fatalf("dnsmasq shim mode = %v, %v", info, err)
+	}
+	if _, err := os.Stat(dnsmasqBinary); err != nil {
+		t.Skip("dnsmasq isn't installed")
+	}
+	output, err := exec.Command(shim, "--test", "--conf-file=/dev/null").CombinedOutput()
+	if err != nil || !strings.Contains(string(output), "syntax check OK") {
+		t.Fatalf("dnsmasq through the shim: %v: %s", err, output)
 	}
 }
