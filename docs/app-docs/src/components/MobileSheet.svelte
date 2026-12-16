@@ -56,10 +56,10 @@
   .mobile-menu-trigger, .mobile-menu-heading button { display: grid; place-items: center; width: 2.4rem; height: 2.4rem; border: 1px solid color-mix(in oklab, var(--foreground) 14%, transparent); border-radius: 7px; background: transparent; color: var(--foreground); }
   .mobile-menu-backdrop { position: fixed; inset: 0; z-index: 70; border: 0; background: rgb(0 0 0 / 55%); }
   .mobile-menu-panel { position: fixed; top: 0; right: 0; z-index: 80; display: flex; flex-direction: column; width: min(90vw, 25rem); height: 100dvh; padding: 1.25rem; overflow-y: auto; background: var(--background); color: var(--foreground); border-left: 1px solid color-mix(in oklab, var(--foreground) 14%, transparent); }
-  .mobile-menu-heading { display: flex; align-items: center; justify-content: space-between; padding-bottom: 1.25rem; border-bottom: 1px solid color-mix(in oklab, var(--foreground) 12%, transparent); font: .7rem "IBM Plex Mono", monospace; letter-spacing: .1em; text-transform: uppercase; }
+  .mobile-menu-heading { display: flex; align-items: center; justify-content: space-between; padding-bottom: 1.25rem; border-bottom: 1px solid color-mix(in oklab, var(--foreground) 12%, transparent); font: 600 .8rem var(--sylve-font-sans); }
   nav { display: grid; margin-top: 2rem; }
   nav a { display: grid; grid-template-columns: 2.2rem 1fr; align-items: center; padding: 1rem 0; border-bottom: 1px solid color-mix(in oklab, var(--foreground) 10%, transparent); color: var(--foreground); font-size: 1.45rem; letter-spacing: -.03em; text-decoration: none; }
-  nav small { color: var(--muted-foreground); font: .6rem "IBM Plex Mono", monospace; }
+  nav small { color: var(--muted-foreground); font: .7rem var(--sylve-font-sans); }
   .mobile-menu-footer { display: grid; gap: .8rem; margin-top: auto; }
   .mobile-menu-footer button, .mobile-menu-footer a { display: flex; align-items: center; justify-content: space-between; gap: .6rem; min-height: 2.8rem; padding: 0 .85rem; border: 1px solid color-mix(in oklab, var(--foreground) 14%, transparent); border-radius: 7px; background: transparent; color: var(--foreground); font-size: .78rem; text-decoration: none; }
   .mobile-menu-footer button:not(.mobile-sponsor) { justify-content: flex-start; }

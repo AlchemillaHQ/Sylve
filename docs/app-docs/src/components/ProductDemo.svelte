@@ -2,21 +2,23 @@
   import { onMount } from "svelte";
   import Throbber from "../../../../web/src/lib/components/custom/Throbber.svelte";
 
+  // The demo root redirects to the interface's home page (Zen by default).
   const demoUrl =
     import.meta.env.PUBLIC_SYLVE_DEMO_URL ||
-    (import.meta.env.DEV
-      ? "http://localhost:5173/datacenter/summary"
-      : "https://demo.sylve.io/datacenter/summary");
+    (import.meta.env.DEV ? "http://localhost:5173/" : "https://demo.sylve.io/");
 
   const designWidth = 1440;
   const designHeight = 860;
-  const minimumLoaderDuration = 650;
+  // The throbber stands in until the demo reports ready; this caps the wait
+  // if an older demo build never sends the message.
+  const readyFallbackMs = 8000;
+  // The demo boots in its own theme; give it time to apply ours before showing it.
+  const themeSettleMs = 250;
 
   let container: HTMLDivElement;
   let demoFrame: HTMLIFrameElement;
   let loaded = $state(false);
   let scale = $state(1);
-  let loaderStartedAt = 0;
   let revealTimer: number | undefined;
 
   const currentTheme = (): "light" | "dark" =>
@@ -30,20 +32,8 @@
   };
 
   const revealDemo = () => {
-    if (loaded) return;
-
-    const remaining =
-      loaderStartedAt === 0
-        ? 0
-        : Math.max(
-            0,
-            minimumLoaderDuration - (performance.now() - loaderStartedAt),
-          );
-
     window.clearTimeout(revealTimer);
-    revealTimer = window.setTimeout(() => {
-      loaded = true;
-    }, remaining);
+    loaded = true;
   };
 
   const handleDemoReady = (event: MessageEvent) => {
@@ -52,13 +42,12 @@
       event.data?.type === "sylve-demo-ready"
     ) {
       syncDemoTheme();
-      revealDemo();
+      window.clearTimeout(revealTimer);
+      revealTimer = window.setTimeout(revealDemo, themeSettleMs);
     }
   };
 
   onMount(() => {
-    loaderStartedAt = performance.now();
-
     const observer = new ResizeObserver(([entry]) => {
       scale = Math.min(1, entry.contentRect.width / designWidth);
     });
@@ -81,24 +70,12 @@
   });
 </script>
 
-<section class="demo-section" aria-labelledby="demo-title">
-  <div class="demo-intro">
-    <div class="demo-copy">
-      <p class="demo-kicker">
-        <span class="demo-status" aria-hidden="true"></span>
-        Interactive product demo
-      </p>
-      <h2 id="demo-title">Explore Sylve.</h2>
-      <p>A working three-node cluster, right here in your browser.</p>
-    </div>
-
-  </div>
-
+<section class="demo-section" aria-label="Interactive Sylve demo">
   <div class="demo-frame">
     <header class="demo-meta">
       <div>
-        <span class="demo-meta-mark" aria-hidden="true"></span>
-        <span>Interactive Sandbox</span>
+        <span class="demo-status" aria-hidden="true"></span>
+        <span>Live demo</span>
       </div>
       <div class="demo-meta-context">
         <span>3 nodes</span>
@@ -118,13 +95,11 @@
     <div
       class="demo-container"
       bind:this={container}
-      style={`--demo-scale:${scale}; --demo-height:${designHeight * scale}px`}
+      style={`--demo-scale:${scale}`}
     >
-      {#if !loaded}
-        <div class="demo-loading" aria-live="polite" aria-label="Loading Sylve demo">
-          <Throbber />
-        </div>
-      {/if}
+      <div class="demo-loading" class:hidden={loaded} role="status" aria-label="Loading Sylve demo">
+        <Throbber showText={false} />
+      </div>
       <iframe
         bind:this={demoFrame}
         src={demoUrl}
@@ -134,7 +109,8 @@
         class:loaded
         onload={() => {
           syncDemoTheme();
-          revealDemo();
+          window.clearTimeout(revealTimer);
+          revealTimer = window.setTimeout(revealDemo, readyFallbackMs);
         }}
         allow="fullscreen"
         sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-downloads allow-pointer-lock"
@@ -147,43 +123,6 @@
 <style>
   .demo-section {
     display: grid;
-    gap: 1.4rem;
-  }
-
-  .demo-intro {
-    padding-inline: 0.1rem;
-  }
-
-  .demo-copy {
-    max-width: 47rem;
-  }
-
-  .demo-kicker {
-    display: flex;
-    align-items: center;
-    gap: 0.55rem;
-    margin: 0;
-    color: var(--muted-foreground);
-    font: 600 0.66rem/1.3 "IBM Plex Mono", "SFMono-Regular", monospace;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-  }
-
-  .demo-copy h2 {
-    margin: 0.7rem 0 0;
-    color: var(--foreground);
-    font-size: clamp(2rem, 4vw, 3.7rem);
-    font-weight: 480;
-    line-height: 1;
-    letter-spacing: -0.055em;
-  }
-
-  .demo-copy > p:last-child {
-    max-width: 42rem;
-    margin: 1rem 0 0;
-    color: var(--muted-foreground);
-    font-size: clamp(0.9rem, 1.4vw, 1.02rem);
-    line-height: 1.65;
   }
 
   .demo-launch {
@@ -194,11 +133,11 @@
     gap: 0.4rem;
     min-height: 1.85rem;
     padding: 0 0.65rem;
-    border-radius: 5px;
-    background: var(--foreground);
-    color: var(--background);
-    font-size: 0.67rem;
-    font-weight: 650;
+    border-radius: 0.4rem;
+    background: var(--primary);
+    color: var(--primary-foreground);
+    font-size: 0.72rem;
+    font-weight: 600;
     text-decoration: none;
     transition:
       background 160ms ease,
@@ -206,7 +145,7 @@
   }
 
   .demo-launch:hover {
-    background: color-mix(in oklab, var(--foreground) 86%, var(--background));
+    background: color-mix(in oklab, var(--primary) 88%, var(--background));
     transform: translateY(-1px);
   }
 
@@ -217,12 +156,10 @@
 
   .demo-frame {
     overflow: hidden;
-    border: 1px solid color-mix(in oklab, var(--sl-color-gray-5) 82%, transparent);
-    border-radius: 12px;
-    background: var(--sl-color-black);
-    box-shadow:
-      0 32px 90px rgb(0 0 0 / 20%),
-      0 1px 0 rgb(255 255 255 / 5%) inset;
+    border: 1px solid var(--border);
+    border-radius: var(--sylve-radius);
+    background: var(--card);
+    box-shadow: 0 24px 60px -24px rgb(0 0 0 / 28%);
   }
 
   .demo-meta {
@@ -232,11 +169,11 @@
     justify-content: space-between;
     gap: 1rem;
     padding: 0 0.9rem;
-    border-bottom: 1px solid color-mix(in oklab, var(--sl-color-gray-5) 78%, transparent);
-    background: color-mix(in oklab, var(--sl-color-black) 96%, var(--sl-color-white) 4%);
-    color: var(--sl-color-gray-2);
-    font-size: 0.72rem;
-    letter-spacing: 0.01em;
+    border-bottom: 1px solid var(--border);
+    background: var(--card);
+    color: var(--foreground);
+    font-size: 0.78rem;
+    font-weight: 500;
   }
 
   .demo-meta > div {
@@ -254,20 +191,13 @@
     box-shadow: 0 0 0 3px rgb(74 222 128 / 10%);
   }
 
-  .demo-meta-mark {
-    width: 0.65rem;
-    height: 0.65rem;
-    border: 1px solid currentColor;
-    border-radius: 2px;
-    opacity: 0.65;
-  }
-
   .demo-meta-context {
-    color: var(--sl-color-gray-3);
+    color: var(--muted-foreground);
+    font-weight: 400;
   }
 
   .demo-note {
-    color: var(--sl-color-gray-3);
+    color: var(--muted-foreground);
   }
 
   .demo-note::before {
@@ -277,10 +207,12 @@
 
   .demo-container {
     position: relative;
-    height: var(--demo-height);
+    /* Sized in CSS so the frame is right from the first paint; the iframe
+       inside is scaled to fit by JS and stays hidden until the demo is ready. */
+    aspect-ratio: 1440 / 860;
     min-height: 0;
     overflow: hidden;
-    background: #09090b;
+    background: var(--card);
   }
 
   iframe {
@@ -293,7 +225,7 @@
     opacity: 0;
     transform: scale(var(--demo-scale));
     transform-origin: top left;
-    transition: opacity 240ms ease;
+    transition: opacity 450ms ease;
   }
 
   iframe.loaded {
@@ -304,44 +236,31 @@
     position: absolute;
     inset: 0;
     z-index: 1;
-    --throbber-primary: #4c4847;
-    background: #09090b;
+    display: grid;
+    place-items: center;
+    background: var(--card);
+    --throbber-primary: var(--foreground);
+    transition: opacity 450ms ease;
   }
 
-  :global(.demo-loading > div) {
-    display: flex;
-    width: 100%;
-    height: 100%;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 0.55rem;
-    overflow: hidden;
+  .demo-loading.hidden {
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      opacity 450ms ease,
+      visibility 0s linear 450ms;
   }
 
-  :global(.demo-loading #thrb) {
-    width: clamp(3.5rem, 8vw, 6rem);
+  :global(.demo-loading .throbber-root) {
     height: auto;
   }
 
-  :global(.demo-loading p) {
-    width: auto;
-    margin: 0 0 0 0.3rem;
-    color: #d4d4d8;
-    font-size: clamp(0.48rem, 0.8vw, 0.68rem);
-    font-weight: 500;
-    letter-spacing: 0.45em;
+  :global(.demo-loading #thrb) {
+    width: clamp(3rem, 7vw, 5rem);
+    height: auto;
   }
 
   @media (max-width: 40rem) {
-    .demo-section {
-      gap: 1.1rem;
-    }
-
-    .demo-copy h2 {
-      font-size: clamp(1.9rem, 10vw, 2.7rem);
-    }
-
     .demo-meta {
       min-height: 2.6rem;
       padding-inline: 0.7rem;
@@ -353,7 +272,7 @@
     }
 
     .demo-frame {
-      border-radius: 8px;
+      border-radius: 0.5rem;
     }
   }
 

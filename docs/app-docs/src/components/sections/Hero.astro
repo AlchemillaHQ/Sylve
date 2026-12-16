@@ -1,31 +1,31 @@
 ---
 import CopyButton from "@/components/CopyButton.svelte";
-import HeroBenefits from "@/components/HeroBenefits.svelte";
 import ProductDemo from "@/components/ProductDemo.svelte";
+import { ISO_DOWNLOAD_URL } from "@/consts";
 ---
 
-<section class="site-shell hero">
-  <div class="hero-copy">
+<section class="hero">
+  <div class="site-shell hero-copy">
+    <a class="hero-badge" href="#demo">
+      <span class="hero-badge-tag">New</span>
+      <span>Meet Zen<span class="hero-badge-extra">, the new Sylve interface</span></span>
+      <span class="icon-[lucide--arrow-down] size-3.5" aria-hidden="true"></span>
+    </a>
+
     <h1>
       <span>Strong Foundation.</span>
       <span>Simple Control.</span>
     </h1>
     <p class="hero-summary">
-      Control your infrastructure without getting buried in management tools.
+      Compute, storage, networking and clustering in one open-source system,
+      integrated by design.
     </p>
 
-    <div class="install-command" aria-label="Install Sylve on FreeBSD with pkg">
-      <span class="install-label">Quick install</span>
-      <span class="install-prompt" aria-hidden="true">$</span>
-      <code>pkg install sylve</code>
-      <CopyButton client:load text="pkg install sylve" />
-    </div>
-
     <div class="hero-actions">
-      <button type="button" class="button button-primary hero-sponsor" data-sponsor-open>
-        <span class="icon-[lucide--heart-handshake] size-4" aria-hidden="true"></span>
-        Sponsor Sylve
-      </button>
+      <a href={ISO_DOWNLOAD_URL} class="button button-primary">
+        <span class="icon-[lucide--download] size-4" aria-hidden="true"></span>
+        Download ISO
+      </a>
       <a href="/docs/" class="button button-secondary" data-astro-reload>
         <span class="icon-[lucide--book-open] size-4" aria-hidden="true"></span>
         Read the docs
@@ -40,13 +40,17 @@ import ProductDemo from "@/components/ProductDemo.svelte";
         View on GitHub
       </a>
     </div>
+
+    <p class="hero-pkg">
+      <span>Advanced users on FreeBSD 15+</span>
+      <span class="hero-pkg-command">
+        <code>pkg install sylve</code>
+        <CopyButton client:load text="pkg install sylve" />
+      </span>
+    </p>
   </div>
 
-  <div class="hero-benefits">
-    <HeroBenefits client:load />
-  </div>
-
-  <div class="hero-demo">
+  <div id="demo" class="site-shell hero-demo">
     <ProductDemo client:load />
   </div>
 </section>

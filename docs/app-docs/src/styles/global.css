@@ -1,5 +1,6 @@
 @layer base, starlight, theme, components, utilities;
 
+@import "./tokens.css";
 @import "@astrojs/starlight-tailwind";
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities);
@@ -22,82 +23,93 @@
   display: none;
 }
 
+/* Colors mirror the Zen interface (see tokens.css). Dark is the default. */
 :root {
   --sl-content-width: 48rem;
   --sl-sidebar-width: 17.5rem;
-  --sl-nav-height: 5.25rem;
+  --sl-nav-height: 3.5rem;
   --sl-nav-pad-x: 1.5rem;
-  --sl-nav-pad-y: 0.65rem;
-  --sl-text-5xl: 3.65rem;
-  --sl-font: Inter, "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
-  --sl-font-mono: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+  --sl-nav-pad-y: 0.5rem;
+  --sl-font: var(--sylve-font-sans);
+  --sl-font-mono: var(--sylve-font-mono);
+  --sl-text-h2: 1.6rem;
+  --sl-text-h3: 1.3rem;
+  --sl-text-h4: 1.1rem;
+  --sl-text-h5: 1rem;
 
-  --sl-color-white: oklch(0.94 0.004 85);
-  --sl-color-gray-1: oklch(0.86 0.005 82);
-  --sl-color-gray-2: oklch(0.7 0.007 80);
-  --sl-color-gray-3: oklch(0.56 0.007 80);
-  --sl-color-gray-4: oklch(0.38 0.006 80);
-  --sl-color-gray-5: oklch(0.25 0.005 80);
-  --sl-color-gray-6: oklch(0.16 0.004 80);
-  --sl-color-black: oklch(0.125 0.004 80);
-  --sl-color-accent-low: oklch(0.22 0.005 80);
-  --sl-color-accent: oklch(0.7 0.007 80);
-  --sl-color-accent-high: oklch(0.94 0.004 85);
-  --sl-color-text: oklch(0.72 0.006 82);
-  --sl-color-text-accent: var(--sl-color-white);
+  --sl-color-white: oklch(0.94 0 0);
+  --sl-color-gray-1: oklch(0.88 0 0);
+  --sl-color-gray-2: oklch(0.78 0 0);
+  --sl-color-gray-3: oklch(0.64 0 0);
+  --sl-color-gray-4: oklch(0.47 0 0);
+  --sl-color-gray-5: oklch(0.31 0 0);
+  --sl-color-gray-6: oklch(0.2615 0 0);
+  --sl-color-black: oklch(0.2002 0 0);
+  --sl-color-accent-low: var(--zen-highlight);
+  --sl-color-accent: var(--zen-accent);
+  --sl-color-accent-high: var(--zen-highlight-foreground);
+  /* Note asides use Starlight's blue; keep it on the Zen accent. */
+  --sl-color-blue-low: var(--zen-highlight);
+  --sl-color-blue: var(--zen-accent);
+  --sl-color-blue-high: var(--zen-highlight-foreground);
+  --sl-color-text: oklch(0.84 0 0);
+  --sl-color-text-accent: var(--sl-color-accent-high);
   --sl-color-text-invert: var(--sl-color-black);
   --sl-color-bg: var(--sl-color-black);
-  --sl-color-bg-nav: oklch(0.14 0.004 80);
-  --sl-color-bg-sidebar: oklch(0.14 0.004 80);
-  --sl-color-bg-inline-code: oklch(0.2 0.004 80);
-  --sl-color-bg-accent: var(--sl-color-white);
-  --sl-color-hairline-light: oklch(0.24 0.005 80);
-  --sl-color-hairline: oklch(0.2 0.004 80);
-  --sl-color-hairline-shade: oklch(0.19 0.004 80);
+  --sl-color-bg-nav: oklch(0.2615 0 0);
+  --sl-color-bg-sidebar: oklch(0.26 0 0);
+  --sl-color-bg-inline-code: oklch(0.2615 0 0);
+  --sl-color-bg-accent: var(--sl-color-accent);
+  --sl-color-hairline-light: oklch(0.37 0 0);
+  --sl-color-hairline: oklch(0.31 0 0);
+  --sl-color-hairline-shade: oklch(0.2002 0 0);
 }
 
 :root[data-theme="light"] {
-  --sl-color-white: oklch(0.17 0.006 80);
-  --sl-color-gray-1: oklch(0.23 0.006 80);
-  --sl-color-gray-2: oklch(0.42 0.008 78);
-  --sl-color-gray-3: oklch(0.53 0.008 78);
-  --sl-color-gray-4: oklch(0.66 0.007 80);
-  --sl-color-gray-5: oklch(0.79 0.006 80);
-  --sl-color-gray-6: oklch(0.92 0.006 82);
-  --sl-color-gray-7: oklch(0.97 0.004 88);
-  --sl-color-black: oklch(0.985 0.004 90);
-  --sl-color-accent-low: oklch(0.92 0.006 82);
-  --sl-color-accent: oklch(0.28 0.006 80);
-  --sl-color-accent-high: oklch(0.17 0.006 80);
-  --sl-color-text: oklch(0.4 0.008 78);
-  --sl-color-text-accent: var(--sl-color-white);
+  --sl-color-white: oklch(0.25 0 0);
+  --sl-color-gray-1: oklch(0.3 0 0);
+  --sl-color-gray-2: oklch(0.42 0 0);
+  --sl-color-gray-3: oklch(0.55 0 0);
+  --sl-color-gray-4: oklch(0.68 0.002 90);
+  --sl-color-gray-5: oklch(0.88 0.005 90);
+  --sl-color-gray-6: oklch(0.955 0.003 90);
+  --sl-color-gray-7: oklch(0.965 0.003 90);
+  --sl-color-black: oklch(0.99 0.002 90);
+  --sl-color-accent-low: var(--zen-highlight);
+  --sl-color-accent: var(--zen-accent);
+  --sl-color-accent-high: var(--zen-highlight-foreground);
+  --sl-color-text: oklch(0.35 0 0);
+  --sl-color-text-accent: var(--sl-color-accent-high);
   --sl-color-text-invert: var(--sl-color-black);
   --sl-color-bg: var(--sl-color-black);
-  --sl-color-bg-nav: oklch(0.98 0.004 90);
-  --sl-color-bg-sidebar: oklch(0.97 0.004 88);
-  --sl-color-bg-inline-code: oklch(0.94 0.006 85);
-  --sl-color-bg-accent: var(--sl-color-white);
-  --sl-color-hairline-light: oklch(0.88 0.006 82);
-  --sl-color-hairline: oklch(0.9 0.006 82);
-  --sl-color-hairline-shade: oklch(0.86 0.006 80);
+  --sl-color-bg-nav: oklch(0.99 0.002 90);
+  --sl-color-bg-sidebar: oklch(0.955 0.003 90);
+  --sl-color-bg-inline-code: oklch(0.94 0.003 90);
+  --sl-color-bg-accent: var(--sl-color-accent);
+  --sl-color-hairline-light: oklch(0.915 0.004 90);
+  --sl-color-hairline: oklch(0.915 0.004 90);
+  --sl-color-hairline-shade: oklch(0.88 0.005 90);
 }
 
 @theme {
+  --font-sans:
+    ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji",
+    "Segoe UI Symbol", "Noto Color Emoji";
   --font-mono:
-    "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
-    "Liberation Mono", "Courier New", monospace;
+    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
+    "Courier New", monospace;
 
-  --color-accent-50: oklch(0.97 0 0);
-  --color-accent-100: oklch(0.94 0 0);
-  --color-accent-200: oklch(0.88 0 0);
-  --color-accent-300: oklch(0.8 0 0);
-  --color-accent-400: oklch(0.7 0 0);
-  --color-accent-500: oklch(0.6 0 0);
-  --color-accent-600: oklch(0.5 0 0);
-  --color-accent-700: oklch(0.4 0 0);
-  --color-accent-800: oklch(0.3 0 0);
-  --color-accent-900: oklch(0.25 0 0);
-  --color-accent-950: oklch(0.2 0 0);
+  --color-accent-50: oklch(0.97 0.014 254);
+  --color-accent-100: oklch(0.93 0.032 255);
+  --color-accent-200: oklch(0.88 0.059 254);
+  --color-accent-300: oklch(0.8 0.1 252);
+  --color-accent-400: oklch(0.7 0.15 254);
+  --color-accent-500: oklch(0.62 0.17 255);
+  --color-accent-600: oklch(0.56 0.17 255);
+  --color-accent-700: oklch(0.49 0.15 256);
+  --color-accent-800: oklch(0.42 0.12 257);
+  --color-accent-900: oklch(0.36 0.09 257);
+  --color-accent-950: oklch(0.31 0.06 257);
 
   --color-gray-50: oklch(0.98 0 0);
   --color-gray-100: oklch(0.95 0 0);
@@ -124,10 +136,10 @@ body {
 }
 
 .sl-markdown-content :where(p, li) > a:not([class]) {
-  color: var(--sl-color-white);
-  font-weight: 550;
+  color: var(--sl-color-text-accent);
+  font-weight: 500;
   text-decoration-line: underline;
-  text-decoration-color: color-mix(in oklab, currentColor 48%, transparent);
+  text-decoration-color: color-mix(in oklab, currentColor 40%, transparent);
   text-decoration-thickness: 1px;
   text-underline-offset: 0.2em;
   transition: text-decoration-color 140ms ease;
@@ -137,14 +149,6 @@ body {
   text-decoration-color: currentColor;
 }
 
-
-:root[data-theme="dark"] body {
-  background:
-    radial-gradient(62rem 34rem at 18% -6%, rgb(255 255 255 / 4%), transparent 72%),
-    linear-gradient(180deg, rgb(255 255 255 / 1%), transparent 30rem),
-    var(--sl-color-bg);
-  background-attachment: fixed;
-}
 
 .docs-brand {
   display: inline-flex;
@@ -156,15 +160,15 @@ body {
 }
 
 .docs-brand img {
-  width: 1.9rem;
-  height: 2.15rem;
+  width: 1.6rem;
+  height: 1.8rem;
   object-fit: contain;
 }
 
 .docs-brand-name {
-  font-size: 0.82rem;
-  font-weight: 680;
-  letter-spacing: 0.4em;
+  font-size: 0.95rem;
+  font-weight: 500;
+  letter-spacing: 0.3em;
 }
 
 .docs-brand-section {
@@ -172,8 +176,7 @@ body {
   align-items: center;
   gap: 0.85rem;
   color: var(--sl-color-gray-3);
-  font: 600 0.62rem var(--sl-font-mono);
-  letter-spacing: 0.12em;
+  font: 500 0.8rem var(--sl-font);
 }
 
 .docs-brand-section::before {
@@ -185,10 +188,8 @@ body {
 
 .page > header.header {
   padding: 0;
-  border-bottom-color: color-mix(in oklab, var(--sl-color-white) 9%, transparent);
-  background: color-mix(in oklab, var(--sl-color-bg) 72%, transparent);
-  box-shadow: 0 1px 0 rgb(255 255 255 / 2%) inset;
-  backdrop-filter: blur(20px) saturate(115%);
+  border-bottom-color: var(--sl-color-hairline);
+  background: var(--sl-color-bg-nav);
 }
 
 .page > header.header > .header {
@@ -205,28 +206,27 @@ site-search {
 
 site-search > button {
   width: 100%;
-  min-height: 2.65rem;
-  padding-inline: 0.8rem;
-  border: 1px solid color-mix(in oklab, var(--sl-color-white) 11%, transparent);
-  border-radius: 999px;
-  background: color-mix(in oklab, var(--sl-color-white) 3.5%, transparent);
-  color: var(--sl-color-gray-2);
-  box-shadow: 0 1px 0 rgb(255 255 255 / 3%) inset;
+  min-height: 2.25rem;
+  padding-inline: 0.75rem;
+  border: 1px solid var(--sl-color-hairline);
+  border-radius: 0.5rem;
+  background: var(--sl-color-bg);
+  color: var(--sl-color-gray-3);
+  box-shadow: none;
 }
 
 site-search > button:hover {
-  border-color: color-mix(in oklab, var(--sl-color-white) 20%, transparent);
-  background: color-mix(in oklab, var(--sl-color-white) 6%, transparent);
+  border-color: var(--sl-color-hairline-light);
   color: var(--sl-color-white);
 }
 
 site-search kbd {
-  border-color: color-mix(in oklab, var(--sl-color-white) 10%, transparent);
-  border-radius: 5px;
-  background: color-mix(in oklab, var(--sl-color-white) 4%, transparent);
+  border-color: var(--sl-color-hairline);
+  border-radius: 0.3rem;
+  background: var(--sl-color-bg-inline-code);
   box-shadow: none;
-  font-family: var(--sl-font-mono);
-  font-size: 0.58rem;
+  font-family: var(--sl-font);
+  font-size: 0.7rem;
 }
 
 .social-icons::after {
@@ -237,18 +237,18 @@ site-search kbd {
 starlight-theme-select label {
   display: grid;
   place-items: center;
-  width: 2.55rem !important;
-  height: 2.55rem;
-  border: 1px solid color-mix(in oklab, var(--sl-color-white) 11%, transparent);
-  border-radius: 50%;
-  background: color-mix(in oklab, var(--sl-color-white) 2.5%, transparent);
-  color: var(--sl-color-white);
+  width: 2.25rem !important;
+  height: 2.25rem;
+  border: 1px solid transparent;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--sl-color-gray-2);
 }
 
 .social-icons a:hover,
 starlight-theme-select label:hover {
-  border-color: color-mix(in oklab, var(--sl-color-white) 20%, transparent);
-  background: color-mix(in oklab, var(--sl-color-white) 7%, transparent);
+  background: color-mix(in oklab, var(--sl-color-white) 8%, transparent);
+  color: var(--sl-color-white);
 }
 
 starlight-theme-select label {
@@ -276,8 +276,8 @@ starlight-theme-select .label-icon {
 }
 
 .sidebar-pane {
-  background: color-mix(in oklab, var(--sl-color-bg) 96%, var(--sl-color-white)) !important;
-  border-inline-end-color: color-mix(in oklab, var(--sl-color-white) 9%, transparent) !important;
+  background: var(--sl-color-bg-sidebar) !important;
+  border-inline-end-color: var(--sl-color-hairline) !important;
 }
 
 .sidebar-content {
@@ -286,52 +286,54 @@ starlight-theme-select .label-icon {
 }
 
 .sidebar-content .top-level > li > details > summary .large {
-  color: var(--sl-color-gray-2);
-  font: 600 0.64rem var(--sl-font-mono);
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
+  color: var(--sl-color-gray-3);
+  font: 600 0.75rem var(--sl-font);
+  letter-spacing: 0.02em;
 }
 
+/* Nested group labels match the links beside them instead of rendering larger. */
 .sidebar-content .top-level details details summary .large {
+  color: var(--sl-color-gray-2);
+  font-size: var(--sl-text-sm);
   font-weight: 400;
 }
 
 .sidebar-content summary {
-  border-radius: 7px;
+  border-radius: 0.5rem;
 }
 
 .sidebar-content summary:hover {
-  background: color-mix(in oklab, var(--sl-color-white) 3.5%, transparent);
+  background: color-mix(in oklab, var(--sl-color-white) 6%, transparent);
 }
 
 .sidebar-content a {
-  border-radius: 7px;
+  border-radius: 0.5rem;
   color: var(--sl-color-gray-2);
 }
 
 .sidebar-content a:hover {
-  background: color-mix(in oklab, var(--sl-color-white) 3.5%, transparent);
+  background: color-mix(in oklab, var(--sl-color-white) 6%, transparent);
   color: var(--sl-color-white);
 }
 
 .sidebar-content [aria-current="page"],
 .sidebar-content [aria-current="page"]:hover,
 .sidebar-content [aria-current="page"]:focus {
-  background: var(--sl-color-white);
-  color: var(--sl-color-black);
+  background: var(--sl-color-accent-low);
+  color: var(--sl-color-accent-high);
+  font-weight: 500;
   box-shadow: none;
 }
 
 .right-sidebar {
-  border-inline-start-color: color-mix(in oklab, var(--sl-color-white) 9%, transparent) !important;
-  background: color-mix(in oklab, var(--sl-color-bg) 98%, var(--sl-color-white));
+  border-inline-start-color: var(--sl-color-hairline) !important;
+  background: var(--sl-color-bg);
 }
 
 .right-sidebar-panel h2 {
-  color: var(--sl-color-gray-2) !important;
-  font: 600 0.64rem var(--sl-font-mono) !important;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
+  color: var(--sl-color-gray-3) !important;
+  font: 600 0.75rem var(--sl-font) !important;
+  letter-spacing: 0.02em;
 }
 
 .right-sidebar-panel a {
@@ -344,16 +346,16 @@ starlight-theme-select .label-icon {
 
 main h1 {
   color: var(--sl-color-white);
-  font-size: clamp(2.9rem, 4.5vw, 4rem);
-  font-weight: 480;
-  line-height: 1;
-  letter-spacing: -0.055em;
+  font-size: clamp(1.9rem, 2.6vw, 2.25rem);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
 }
 
 .sl-markdown-content :is(h2, h3, h4):not(:where(.not-content *)) {
   color: var(--sl-color-white);
-  font-weight: 520;
-  letter-spacing: -0.035em;
+  font-weight: 650;
+  letter-spacing: -0.015em;
 }
 
 .sl-markdown-content strong:not(:where(.not-content *)) {
@@ -380,20 +382,20 @@ main h1 {
 }
 
 .sl-markdown-content code:not(pre code):not(:where(.not-content *)) {
-  border: 1px solid color-mix(in oklab, var(--sl-color-white) 9%, transparent);
-  border-radius: 5px;
+  border: 1px solid var(--sl-color-hairline);
+  border-radius: 0.3rem;
 }
 
 .sl-markdown-content pre:not(:where(.not-content *)),
 expressive-code .frame {
-  border: 1px solid color-mix(in oklab, var(--sl-color-white) 11%, transparent);
-  border-radius: 9px;
+  border: 1px solid var(--sl-color-hairline);
+  border-radius: var(--sylve-radius);
   box-shadow: none;
 }
 
 .sl-markdown-content img[data-doc-image-viewer] {
   cursor: zoom-in;
-  border-radius: 4px;
+  border-radius: 0.5rem;
   border-color: color-mix(in oklab, var(--sl-color-white) 14%, transparent);
   box-shadow: 0 12px 32px rgb(0 0 0 / 16%);
   transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
@@ -404,7 +406,7 @@ expressive-code .frame {
   width: 100%;
   margin-block: 1.5rem;
   border: 1px solid color-mix(in oklab, var(--sl-color-white) 14%, transparent);
-  border-radius: 4px;
+  border-radius: 0.5rem;
   background: #000;
   box-shadow: 0 12px 32px rgb(0 0 0 / 16%);
 }
@@ -415,7 +417,7 @@ expressive-code .frame {
 }
 
 .sl-markdown-content img[data-doc-image-viewer]:focus-visible {
-  outline: 2px solid var(--sl-color-white);
+  outline: 2px solid var(--sl-color-accent);
   outline-offset: 4px;
 }
 
@@ -444,8 +446,8 @@ expressive-code .frame {
   margin: auto;
   padding: 0;
   overflow: hidden;
-  border: 1px solid color-mix(in oklab, var(--sl-color-white) 18%, transparent);
-  border-radius: 12px;
+  border: 1px solid var(--sl-color-hairline-light);
+  border-radius: var(--sylve-radius);
   background: var(--sl-color-bg);
   color: var(--sl-color-white);
   box-shadow: 0 2rem 6rem rgb(0 0 0 / 55%);
@@ -471,10 +473,8 @@ expressive-code .frame {
   margin: 0;
   overflow: hidden;
   color: var(--sl-color-gray-1);
-  font: 600 0.68rem var(--sl-font-mono);
-  letter-spacing: 0.08em;
+  font: 500 0.8rem var(--sl-font);
   text-overflow: ellipsis;
-  text-transform: uppercase;
   white-space: nowrap;
 }
 
@@ -489,11 +489,11 @@ expressive-code .frame {
   height: 2.15rem;
   padding-inline: 0.55rem;
   border: 1px solid color-mix(in oklab, var(--sl-color-white) 14%, transparent);
-  border-radius: 4px;
+  border-radius: 0.5rem;
   background: transparent;
   color: var(--sl-color-white);
   cursor: pointer;
-  font: 600 0.68rem var(--sl-font-mono);
+  font: 500 0.75rem var(--sl-font);
 }
 
 .docs-image-viewer-actions button:hover {
@@ -533,14 +533,14 @@ expressive-code .frame {
 }
 
 .pagination-links a {
-  border-color: color-mix(in oklab, var(--sl-color-white) 11%, transparent) !important;
-  border-radius: 9px;
-  background: color-mix(in oklab, var(--sl-color-white) 2%, transparent);
+  border-color: var(--sl-color-hairline) !important;
+  border-radius: var(--sylve-radius);
+  background: var(--sl-color-bg);
   box-shadow: none;
 }
 
 .pagination-links a:hover {
-  background: color-mix(in oklab, var(--sl-color-white) 5%, transparent);
+  border-color: var(--sl-color-accent) !important;
 }
 
 @media (min-width: 50rem) {
@@ -625,12 +625,12 @@ expressive-code .frame {
   }
 
   .docs-brand img {
-    width: 1.65rem;
-    height: 1.9rem;
+    width: 1.45rem;
+    height: 1.65rem;
   }
 
   .docs-brand-name {
-    font-size: 0.75rem;
+    font-size: 0.85rem;
   }
 
   .docs-brand-section {

@@ -106,7 +106,7 @@ export default defineConfig({
                     optionalLinks: [
                         {
                             label: 'OpenAPI specification (JSON)',
-                            url: 'https://raw.githubusercontent.com/AlchemillaHQ/Sylve/refs/heads/master/docs/swagger/swagger.json',
+                            url: `${site}/openapi.json`,
                             description: 'Machine-readable API definition in JSON format.',
                         },
                         {

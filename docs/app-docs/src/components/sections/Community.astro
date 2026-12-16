@@ -1,16 +1,21 @@
+---
+import { ISO_DOWNLOAD_URL } from "@/consts";
+---
+
 <section class="community-section site-shell">
   <div class="community-copy">
     <p class="section-kicker">Start with Sylve</p>
     <h2>Start with one host. Build from there.</h2>
     <p>
-      Install Sylve from pkg, then add VMs, Jails, ZFS storage, networking,
-      backups, and clustered hosts as your infrastructure grows.
+      Install the FreeBSD + Sylve ISO, then add VMs, Jails, containers, ZFS
+      storage, networking, backups, and clustered hosts as your infrastructure
+      grows.
     </p>
   </div>
   <div class="community-actions">
-    <a href="/getting-started/" class="button button-primary" data-astro-reload>
-      Install Sylve
-      <span aria-hidden="true">↗</span>
+    <a href={ISO_DOWNLOAD_URL} class="button button-primary">
+      <span class="icon-[lucide--download] size-4" aria-hidden="true"></span>
+      Download ISO
     </a>
     <a href="https://github.com/AlchemillaHQ/Sylve" target="_blank" rel="noopener noreferrer" class="button button-secondary">
       <span class="icon-[mdi--github] size-4" aria-hidden="true"></span>

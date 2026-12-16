@@ -58,7 +58,7 @@ const ogImage = new URL("/og-default.png", Astro.site ?? Astro.url).toString();
     const stored = localStorage.getItem("starlight-theme") || localStorage.getItem("sylve_theme");
     const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
     const theme = stored === "light" ? "light" : stored === "dark" ? "dark" : prefersDark ? "dark" : "light";
-    root.style.setProperty("background-color", theme === "dark" ? "#0f0f0f" : "#fff");
+    root.style.setProperty("background-color", theme === "dark" ? "#161616" : "#fcfcfa");
   })();
 </script>
 <script is:inline>

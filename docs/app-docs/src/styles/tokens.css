@@ -1,0 +1,24 @@
+/*
+ * Design tokens shared by the docs (global.css) and the marketing pages
+ * (landing.css). Values mirror the Zen interface in web/src/app.css so the
+ * site looks like the product. Both surfaces set data-theme on <html>.
+ */
+:root {
+  --sylve-font-sans: ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji",
+    "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  --sylve-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    "Liberation Mono", "Courier New", monospace;
+  --sylve-radius: 0.625rem;
+
+  --zen-accent: #3987e5;
+  --zen-accent-soft: #1c5cab;
+  --zen-highlight: #213854;
+  --zen-highlight-foreground: #8fbcf4;
+}
+
+:root[data-theme="light"] {
+  --zen-accent: #2a78d6;
+  --zen-accent-soft: #86b6ef;
+  --zen-highlight: #dceafb;
+  --zen-highlight-foreground: #1d5fae;
+}
