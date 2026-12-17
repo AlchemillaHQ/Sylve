@@ -3,11 +3,11 @@ title: Snapshots
 description: Create, schedule, retain, and remove ZFS snapshots in Sylve.
 ---
 
-import snapshotsOverview from './snapshots-overview.png';
-import snapshotsCreate from './snapshots-create.png';
-import snapshotsPeriodicJobs from './snapshots-periodic-jobs.png';
-import snapshotsPeriodicJobsRetention from './snapshots-periodic-jobs-retention.png';
-import snapshotsDelete from './snapshots-delete.png';
+import snapshotsOverview from './snapshots-overview.webp';
+import snapshotsCreate from './snapshots-create.webp';
+import snapshotsPeriodicJobs from './snapshots-periodic-jobs.webp';
+import snapshotsPeriodicJobsRetention from './snapshots-periodic-jobs-retention.webp';
+import snapshotsDelete from './snapshots-delete.webp';
 
 A ZFS snapshot is a point-in-time, read-only view of a filesystem or volume. It initially consumes little space, then grows as referenced blocks change or are removed. Use snapshots before risky changes, and use periodic jobs to keep a rolling recovery history.
 
@@ -66,7 +66,7 @@ For a one-time snapshot, set **Interval Type** to **None**. For a recurring job,
 | Recursive | Includes child datasets in the snapshot operation. | Off by default. Enable only when the dataset tree needs one consistent recovery point. |
 
 :::note
-Sylve reserves the `ha_`, `bk_`, and `sylve-migrate-` name spaces for its own workflows. Choose a different name or periodic prefix. Snapshot creation is also blocked while an applicable restore or protected replication operation is active.
+Sylve reserves the `ha_`, `bk_`, `sylve-migrate-`, and `sylve_create_` name spaces for its own workflows. Choose a different name or periodic prefix. Snapshot creation is also blocked while a restore, migration, or replication operation is active for the dataset, or while an HA standby copy is read-only.
 :::
 
 ## Retention choices
