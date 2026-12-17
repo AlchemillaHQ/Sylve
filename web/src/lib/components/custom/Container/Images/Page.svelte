@@ -42,6 +42,19 @@
 	let modals = $state({ pull: false, delete: false, prune: false });
 
 	const imageName = (image: ContainerImage) => image.names[0] ?? image.id.slice(0, 12);
+	const plural = (value: number, one: string, many: string) =>
+		`${value} ${value === 1 ? one : many}`;
+	const usedBy = (image: ContainerImage) =>
+		[
+			image.containers.length ? plural(image.containers.length, 'container', 'containers') : '',
+			image.snapshots.length ? plural(image.snapshots.length, 'snapshot', 'snapshots') : ''
+		]
+			.filter(Boolean)
+			.join(', ') || 'Unused';
+	const snapshotNames = (image: ContainerImage) =>
+		image.snapshots
+			.map((snapshot) => `${snapshot.name} (${snapshot.stack || `Container ${snapshot.ocId}`})`)
+			.join(', ');
 
 	let table = $derived({
 		columns: [
@@ -51,7 +64,7 @@
 				formatter: (cell: CellComponent) => {
 					const name = escapeHTML(cell.getValue());
 					return cell.getRow().getData().untagged
-						? `<span class="text-muted-foreground">${name}</span> <span class="ml-1 rounded border px-1 text-xs" title="A newer pull of this tag replaced it; Prune removes it">Untagged</span>`
+						? `<span class="text-muted-foreground">${name}</span> <span class="ml-1 rounded border px-1 text-xs" title="A newer pull of this tag replaced it; Prune removes it unless a container or snapshot uses it">Untagged</span>`
 						: name;
 				}
 			},
@@ -59,6 +72,17 @@
 				field: 'id',
 				title: 'ID',
 				formatter: (cell: CellComponent) => String(cell.getValue()).slice(0, 12)
+			},
+			{
+				field: 'used',
+				title: 'Used By',
+				formatter: (cell: CellComponent) => {
+					const used = escapeHTML(cell.getValue());
+					const snapshots = cell.getRow().getData().snapshots;
+					return snapshots
+						? `<span title="Kept for snapshots: ${escapeHTML(snapshots)}">${used}</span>`
+						: used;
+				}
 			},
 			{
 				field: 'size',
@@ -75,6 +99,8 @@
 			id: image.id,
 			name: image.names[0] ?? (image.previous || '<none>'),
 			untagged: image.names.length === 0,
+			used: usedBy(image),
+			snapshots: snapshotNames(image),
 			size: image.size,
 			created: image.created
 		}))
@@ -183,11 +209,18 @@
 	bind:open={modals.delete}
 	names={{ parent: 'image', element: selected ? imageName(selected) : '' }}
 	actions={{ onConfirm: remove, onCancel: () => (modals.delete = false) }}
-/>
+>
+	{#if selected?.snapshots.length}
+		<p class="text-muted-foreground text-sm">
+			Snapshots still use it: {snapshotNames(selected)}. Rolling back to them pulls the image again,
+			which fails if its registry no longer has it.
+		</p>
+	{/if}
+</AlertDialog>
 
 <AlertDialog
 	bind:open={modals.prune}
-	description={`Remove every image on ${pool} that no container uses?`}
+	description={`Remove every image on ${pool} that no container or snapshot uses?`}
 	confirmLabel="Prune"
 	keepOpenOnConfirm
 	actions={{ onConfirm: prune, onCancel: () => (modals.prune = false) }}

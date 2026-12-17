@@ -6490,6 +6490,10 @@ definitions:
         type: string
       size:
         type: integer
+      snapshots:
+        items:
+          $ref: '#/definitions/github_com_alchemillahq_sylve_internal_interfaces_services_container.ImageSnapshot'
+        type: array
     type: object
   github_com_alchemillahq_sylve_internal_interfaces_services_container.ImageInfo:
     properties:
@@ -6533,6 +6537,17 @@ definitions:
       startedAt:
         type: string
       status:
+        type: string
+    type: object
+  github_com_alchemillahq_sylve_internal_interfaces_services_container.ImageSnapshot:
+    properties:
+      id:
+        type: integer
+      name:
+        type: string
+      ocId:
+        type: integer
+      stack:
         type: string
     type: object
   github_com_alchemillahq_sylve_internal_interfaces_services_container.ListItem:

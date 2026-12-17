@@ -43997,6 +43997,12 @@
                 },
                 "size": {
                     "type": "integer"
+                },
+                "snapshots": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_interfaces_services_container.ImageSnapshot"
+                    }
                 }
             }
         },
@@ -44063,6 +44069,23 @@
                     "type": "string"
                 },
                 "status": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_alchemillahq_sylve_internal_interfaces_services_container.ImageSnapshot": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "ocId": {
+                    "type": "integer"
+                },
+                "stack": {
                     "type": "string"
                 }
             }

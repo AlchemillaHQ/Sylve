@@ -46,6 +46,50 @@ func TestImagesKeptForSnapshotsMatchAnyOfTheirDigests(t *testing.T) {
 	}
 }
 
+func TestRollbackRefusesSettingsThisNodeCantRun(t *testing.T) {
+	service := newTestService(t)
+	network := containerModels.Network{Name: "default", Bridge: "sylc1", Subnet: "10.89.0.0/24", Gateway: "10.89.0.1"}
+	if err := service.DB.Create(&network).Error; err != nil {
+		t.Fatal(err)
+	}
+	member := containerModels.Container{OCID: 7, Name: "app", Pool: "tank", Image: "x", OS: "linux", NetworkID: &network.ID}
+	for _, record := range []*containerModels.Container{&member, {OCID: 9, Name: "other", Pool: "tank", Image: "x"}} {
+		if err := service.DB.Create(record).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	snapshot := func(change func(*containerModels.Container)) containerModels.Container {
+		restored := member
+		restored.ID, restored.Network, restored.NetworkID = 0, &containerModels.Network{Name: "default"}, nil
+		restored.Mounts = []containerModels.Mount{{Type: containerModels.MountPath, Source: t.TempDir(), Target: "/data"}}
+		restored.Annotations = map[string]string{"org.freebsd.jail.allow.mlock": "true"}
+		if change != nil {
+			change(&restored)
+		}
+		return restored
+	}
+
+	restored, err := service.checkRestored(t.Context(), member, snapshot(nil))
+	if err != nil || restored.ID != member.ID || restored.NetworkID == nil || *restored.NetworkID != network.ID || restored.Restart != "no" {
+		t.Fatalf("valid snapshot = %+v, %v", restored, err)
+	}
+	for name, test := range map[string]struct {
+		change func(*containerModels.Container)
+		want   string
+	}{
+		"missing folder":   {func(c *containerModels.Container) { c.Mounts[0].Source = "/nonexistent/folder" }, "invalid_mount_path"},
+		"sylve's own data": {func(c *containerModels.Container) { c.Mounts[0].Source = service.DataDir }, "invalid_mount_path"},
+		"bad annotation":   {func(c *containerModels.Container) { c.Annotations = map[string]string{"bad key": "1"} }, "invalid_annotation"},
+		"network gone":     {func(c *containerModels.Container) { c.Network = &containerModels.Network{Name: "gone"} }, "container_snapshot_network_missing: gone"},
+		"too many cores":   {func(c *containerModels.Container) { c.Cores = 1 << 20 }, "invalid_cores"},
+		"name taken":       {func(c *containerModels.Container) { c.Name = "other" }, "container_name_already_in_use"},
+	} {
+		if _, err := service.checkRestored(t.Context(), member, snapshot(test.change)); err == nil || !strings.HasPrefix(err.Error(), test.want) {
+			t.Errorf("%s: %v, want %s", name, err, test.want)
+		}
+	}
+}
+
 func TestSnapshotRequestsAreTrimmedAndBounded(t *testing.T) {
 	for req, want := range map[containerServiceInterfaces.SnapshotRequest]string{
 		{Name: "  "}:                     "snapshot_name_required",

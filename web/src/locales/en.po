@@ -10749,6 +10749,7 @@ msgstr "Select a base/rootfs to add FStab entries"
 msgid "Copied \"{0}\" to clipboard"
 msgstr "Copied \"{0}\" to clipboard"
 
+#: src/lib/components/custom/Container/Images/Page.svelte
 #: src/lib/components/custom/Disk/Disks.svelte
 #: src/lib/components/zen/Containers/Images/Images.svelte
 #: src/lib/components/zen/Containers/Images/Images.svelte
@@ -26045,7 +26046,9 @@ msgid "Invalid memory size: {0}"
 msgstr "Invalid memory size: {0}"
 
 #. 0: form.name
+#. 0: snapshot.ocId
 #: src/lib/components/custom/Container/Create.svelte
+#: src/lib/components/custom/Container/Images/Page.svelte
 msgid "Container {0}"
 msgstr "Container {0}"
 
@@ -26555,11 +26558,6 @@ msgstr "Unused images pruned"
 #: src/lib/components/custom/Container/Images/Page.svelte
 msgid "No usable pools"
 msgstr "No usable pools"
-
-#. 0: pool
-#: src/lib/components/custom/Container/Images/Page.svelte
-msgid "Remove every image on {0} that no container uses?"
-msgstr "Remove every image on {0} that no container uses?"
 
 #. 0: registry
 #: src/lib/components/custom/Container/Registries/Page.svelte
@@ -34627,6 +34625,7 @@ msgstr "Roll Back"
 msgid "Snapshot schedule"
 msgstr "Snapshot schedule"
 
+#: src/lib/components/custom/Container/Images/Page.svelte
 #: src/lib/components/zen/Storage/Snapshots/DeleteSchedules.svelte
 #: src/lib/components/zen/Storage/Snapshots/DeleteSchedules.svelte
 #: src/lib/components/zen/Storage/Snapshots/DeleteSchedules.svelte
@@ -37357,6 +37356,7 @@ msgstr "Removed {0}"
 msgid "Tag"
 msgstr "Tag"
 
+#: src/lib/components/custom/Container/Images/Page.svelte
 #: src/lib/components/zen/Containers/Images/Images.svelte
 #: src/lib/components/zen/Containers/Networks/Networks.svelte
 #: src/lib/components/zen/Containers/Registries/Registries.svelte
@@ -37398,10 +37398,6 @@ msgstr "Newer build available"
 #: src/lib/components/zen/Containers/Images/Images.svelte
 msgid "Old Build"
 msgstr "Old Build"
-
-#: src/lib/components/zen/Containers/Images/Images.svelte
-msgid "A newer pull took this tag. Remove Unused deletes this build once no container uses it."
-msgstr "A newer pull took this tag. Remove Unused deletes this build once no container uses it."
 
 #: src/lib/components/zen/Containers/Images/Images.svelte
 msgid "New Container…"
@@ -37459,15 +37455,6 @@ msgstr "There are no images on this node yet. Pull one, or create a container to
 #: src/lib/components/zen/Containers/Images/Images.svelte
 msgid "Remove Unused Images?"
 msgstr "Remove Unused Images?"
-
-#. 0: count(prunable.length, 'image', 'images'); 1: prunable.length === 1 ? 'is' \\: 'are'
-#: src/lib/components/zen/Containers/Images/Images.svelte
-msgid "{0} that no container uses {1} deleted, freeing up to <0/>."
-msgstr "{0} that no container uses {1} deleted, freeing up to <0/>."
-
-#: src/lib/components/zen/Containers/Images/Images.svelte
-msgid "Images that containers use are kept. You can pull any of these again later."
-msgstr "Images that containers use are kept. You can pull any of these again later."
 
 #: src/lib/components/zen/Containers/Images/Images.svelte
 msgid "Delete Image"
@@ -53676,3 +53663,44 @@ msgstr "The whole stack moves: {0}."
 #: src/lib/components/custom/Container/Summary/Page.svelte
 msgid "Migrating"
 msgstr "Migrating"
+
+#: src/lib/components/custom/Container/Images/Page.svelte
+msgid "container"
+msgstr "container"
+
+#. 0: snapshotNames(selected)
+#: src/lib/components/custom/Container/Images/Page.svelte
+msgid "Snapshots still use it: {0}. Rolling back to them pulls the image again, which fails if its registry no longer has it."
+msgstr "Snapshots still use it: {0}. Rolling back to them pulls the image again, which fails if its registry no longer has it."
+
+#. 0: pool
+#: src/lib/components/custom/Container/Images/Page.svelte
+msgid "Remove every image on {0} that no container or snapshot uses?"
+msgstr "Remove every image on {0} that no container or snapshot uses?"
+
+#: src/lib/components/zen/Containers/Images/Images.svelte
+msgid "A newer pull took this tag. Remove Unused deletes this build once no container or snapshot uses it."
+msgstr "A newer pull took this tag. Remove Unused deletes this build once no container or snapshot uses it."
+
+#. 0: count(row.snapshots.length, 'snapshot', 'snapshots')
+#: src/lib/components/zen/Containers/Images/Images.svelte
+msgid "Kept for {0}"
+msgstr "Kept for {0}"
+
+#: src/lib/components/zen/Containers/Images/Images.svelte
+msgid "Rolling back to these runs this image again:"
+msgstr "Rolling back to these runs this image again:"
+
+#. 0: count(prunable.length, 'image', 'images'); 1: prunable.length === 1 ? 'is' \\: 'are'
+#: src/lib/components/zen/Containers/Images/Images.svelte
+msgid "{0} that no container or snapshot uses {1} deleted, freeing up to <0/>."
+msgstr "{0} that no container or snapshot uses {1} deleted, freeing up to <0/>."
+
+#: src/lib/components/zen/Containers/Images/Images.svelte
+msgid "Images that containers or snapshots use are kept. You can pull any of these again later."
+msgstr "Images that containers or snapshots use are kept. You can pull any of these again later."
+
+#. 0: count(row.snapshots.length, 'snapshot still uses', 'snapshots still use'); 1: row.snapshots.length === 1 ? 'it' \\: 'one'
+#: src/lib/components/zen/Containers/Images/Images.svelte
+msgid "{0} it. Rolling back to {1} pulls the image again, which fails if its registry no longer has it."
+msgstr "{0} it. Rolling back to {1} pulls the image again, which fails if its registry no longer has it."

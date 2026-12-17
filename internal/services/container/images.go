@@ -35,7 +35,29 @@ func (s *Service) ListImages(ctx context.Context, pool string) ([]containerServi
 	if err := s.requireUsablePool(ctx, pool); err != nil {
 		return nil, err
 	}
-	return s.cachedImages(ctx, pool)
+	images, err := s.cachedImages(ctx, pool)
+	if err != nil {
+		return nil, err
+	}
+	var snapshots []containerModels.Snapshot
+	if err := s.DB.WithContext(ctx).Select("id", "oc_id", "stack", "name", "images").Order("created_at, id").Find(&snapshots).Error; err != nil {
+		return nil, err
+	}
+	marked := make([]containerServiceInterfaces.Image, len(images))
+	for i, image := range images {
+		image.Snapshots = []containerServiceInterfaces.ImageSnapshot{}
+		for _, snapshot := range snapshots {
+			if slices.ContainsFunc(snapshot.Images, func(used containerModels.SnapshotImage) bool {
+				return used.Digest != "" && slices.Contains(image.Digests, used.Digest)
+			}) {
+				image.Snapshots = append(image.Snapshots, containerServiceInterfaces.ImageSnapshot{
+					ID: snapshot.ID, OCID: snapshot.OCID, Stack: snapshot.Stack, Name: snapshot.Name,
+				})
+			}
+		}
+		marked[i] = image
+	}
+	return marked, nil
 }
 
 func (s *Service) readImages(ctx context.Context, pool string) ([]containerServiceInterfaces.Image, error) {
@@ -97,6 +119,14 @@ func imagesOf(entries []podmanImage, containers []podmanContainer) []containerSe
 			Created: time.Unix(entry.Created, 0), Containers: slices.Sorted(slices.Values(users[entry.ID]))}
 		if image.Containers == nil {
 			image.Containers = []uint{}
+		}
+		if entry.Digest != "" {
+			image.Digests = append(image.Digests, entry.Digest)
+		}
+		for _, named := range entry.RepoDigests {
+			if _, digest, found := strings.Cut(named, "@"); found && !slices.Contains(image.Digests, digest) {
+				image.Digests = append(image.Digests, digest)
+			}
 		}
 		// A newer pull took the tag; podman remembers the name it had.
 		if len(entry.Names) == 0 && len(entry.History) > 0 {

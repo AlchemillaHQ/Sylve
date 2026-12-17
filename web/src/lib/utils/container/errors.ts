@@ -84,6 +84,7 @@ const titles: Record<string, string> = {
 	container_snapshot_members_changed: "The stack's containers changed since this snapshot",
 	container_snapshot_dataset_missing: 'Some of the datasets in this snapshot are gone',
 	container_snapshot_network_missing: 'The network it used then no longer exists',
+	container_snapshot_mount_missing: 'A dataset it mounted then no longer exists',
 	container_snapshot_identity_mismatch:
 		'The settings saved in this snapshot belong to another container',
 	container_metadata_unreadable: 'The settings saved in this snapshot are missing',

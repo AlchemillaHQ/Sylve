@@ -53,7 +53,9 @@ under sponsorship from the FreeBSD Foundation.
 		referenceOf,
 		rememberImages,
 		rowsOf,
+		snapshotLabels,
 		untagged,
+		unusedImage,
 		usersOf,
 		type Row
 	} from './images';
@@ -85,7 +87,7 @@ under sponsorship from the FreeBSD Foundation.
 	let several = $derived((pools?.length ?? 0) > 1);
 	let canCreate = $derived(allowed('Guest.Allocate', '/container/*'));
 	let choices = $derived((pools ?? []).map((name) => ({ name, blocked: manageBlock(name) })));
-	let unused = $derived((rows ?? []).filter((row) => row.containers.length === 0));
+	let unused = $derived((rows ?? []).filter(unusedImage));
 	let prunable = $derived(unused.filter((row) => !manageBlock(row.pool)));
 	let pullBlock = $derived(
 		pools === null
@@ -281,9 +283,10 @@ under sponsorship from the FreeBSD Foundation.
 			}),
 			helper.accessor(
 				(row) =>
-					usersOf(row, containers)
-						.known.map((container) => containerTitle(container))
-						.join(' '),
+					[
+						...usersOf(row, containers).known.map((container) => containerTitle(container)),
+						...snapshotLabels(row, containers)
+					].join(' '),
 				{
 					id: 'used',
 					header: 'Used By',
@@ -391,7 +394,8 @@ under sponsorship from the FreeBSD Foundation.
 						{/snippet}
 					</Tooltip.Trigger>
 					<Tooltip.Content side="bottom" sideOffset={6} class="max-w-72 text-left">
-						A newer pull took this tag. Remove Unused deletes this build once no container uses it.
+						A newer pull took this tag. Remove Unused deletes this build once no container or
+						snapshot uses it.
 					</Tooltip.Content>
 				</Tooltip.Root>
 			{/if}
@@ -406,16 +410,41 @@ under sponsorship from the FreeBSD Foundation.
 	<span class="whitespace-nowrap">{osLabel(row.os)}</span>
 {/snippet}
 
+{#snippet snapshotsNote(row: Row)}
+	<Tooltip.Root delayDuration={300}>
+		<Tooltip.Trigger>
+			{#snippet child({ props })}
+				<span
+					{...props}
+					class="text-muted-foreground flex max-w-full cursor-help items-center gap-1 text-xs"
+				>
+					<span class="icon-[lucide--camera] size-3 shrink-0" aria-hidden="true"></span>
+					<span class="truncate">
+						Kept for {count(row.snapshots.length, 'snapshot', 'snapshots')}
+					</span>
+				</span>
+			{/snippet}
+		</Tooltip.Trigger>
+		<Tooltip.Content side="bottom" sideOffset={6} class="max-w-72 text-left">
+			<span class="block">Rolling back to these runs this image again:</span>
+			{#each snapshotLabels(row, containers) as label (label)}
+				<span class="block truncate">{label}</span>
+			{/each}
+		</Tooltip.Content>
+	</Tooltip.Root>
+{/snippet}
+
 {#snippet usedCell(row: Row)}
 	{@const users = usersOf(row, containers)}
 	{@const shown = users.known.slice(0, 2)}
 	{@const hidden = users.known.slice(2)}
-	{#if !row.containers.length}
+	{#if unusedImage(row)}
 		<span class="text-muted-foreground">Unused</span>
-	{:else if !shown.length}
-		<span class="whitespace-nowrap">{count(users.others, 'container', 'containers')}</span>
 	{:else}
 		<div class="grid grid-cols-[minmax(0,1fr)] justify-items-start">
+			{#if row.containers.length && !shown.length}
+				<span class="whitespace-nowrap">{count(users.others, 'container', 'containers')}</span>
+			{/if}
 			{#each shown as container (container.ocId)}
 				<a
 					href="/{hostname}/container/{container.ocId}/summary"
@@ -425,13 +454,16 @@ under sponsorship from the FreeBSD Foundation.
 					{containerTitle(container)}
 				</a>
 			{/each}
-			{#if hidden.length || users.others}
+			{#if shown.length && (hidden.length || users.others)}
 				<span
 					class="text-muted-foreground max-w-full truncate text-xs"
 					title={hidden.map((container) => containerTitle(container)).join('\n') || undefined}
 				>
 					and {hidden.length + users.others} more
 				</span>
+			{/if}
+			{#if row.snapshots.length}
+				{@render snapshotsNote(row)}
 			{/if}
 		</div>
 	{/if}
@@ -512,9 +544,11 @@ under sponsorship from the FreeBSD Foundation.
 					untagged(image) ? 'Old Build' : tag,
 					osLabel(image.os),
 					formatBytesBinary(image.size),
-					image.containers.length
-						? count(image.containers.length, 'container', 'containers')
-						: 'Unused'
+					image.containers.length ? count(image.containers.length, 'container', 'containers') : '',
+					image.snapshots.length
+						? `kept for ${count(image.snapshots.length, 'snapshot', 'snapshots')}`
+						: '',
+					unusedImage(image) ? 'Unused' : ''
 				]
 					.filter(Boolean)
 					.join(' · ')}
@@ -680,7 +714,7 @@ under sponsorship from the FreeBSD Foundation.
 		onClose={() => (dialog = null)}
 	>
 		<span class="block">
-			{count(prunable.length, 'image', 'images')} that no container uses
+			{count(prunable.length, 'image', 'images')} that no container or snapshot uses
 			{prunable.length === 1 ? 'is' : 'are'} deleted, freeing up to
 			<span class="text-foreground font-semibold">{formatBytesBinary(size)}</span>.
 		</span>
@@ -695,7 +729,7 @@ under sponsorship from the FreeBSD Foundation.
 			{/if}
 		</span>
 		<span class="block"
-			>Images that containers use are kept. You can pull any of these again later.</span
+			>Images that containers or snapshots use are kept. You can pull any of these again later.</span
 		>
 	</Confirm>
 {:else if dialog && current}
@@ -732,6 +766,13 @@ under sponsorship from the FreeBSD Foundation.
 					? 'It’s an old build, so it can’t be pulled again by its tag.'
 					: 'You can pull it again later.'}
 			</span>
+			{#if row.snapshots.length}
+				<span class="block">
+					{count(row.snapshots.length, 'snapshot still uses', 'snapshots still use')} it. Rolling back
+					to {row.snapshots.length === 1 ? 'it' : 'one'} pulls the image again, which fails if its registry
+					no longer has it.
+				</span>
+			{/if}
 		</Confirm>
 	{/if}
 {/if}

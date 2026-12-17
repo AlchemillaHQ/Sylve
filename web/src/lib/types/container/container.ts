@@ -187,6 +187,13 @@ export const ContainerStatsBootstrapSchema = z.object({
 	historyState: StatsHistoryStateSchema
 });
 
+export const ContainerImageSnapshotSchema = z.object({
+	id: z.number().int(),
+	ocId: z.number().int(),
+	stack: z.string().catch(''),
+	name: z.string()
+});
+
 export const ContainerImageSchema = z.object({
 	id: z.string(),
 	names: list(z.string()),
@@ -194,7 +201,8 @@ export const ContainerImageSchema = z.object({
 	os: z.string().catch(''),
 	size: z.number(),
 	created: z.string(),
-	containers: list(z.number().int())
+	containers: list(z.number().int()),
+	snapshots: list(ContainerImageSnapshotSchema)
 });
 
 export const ContainerImagePullSchema = z.object({

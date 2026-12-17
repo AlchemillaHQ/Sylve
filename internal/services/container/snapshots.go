@@ -387,19 +387,43 @@ func (s *Service) restoredRecord(ctx context.Context, member containerModels.Con
 	if restored.OCID != member.OCID || restored.Pool != member.Pool {
 		return member, fmt.Errorf("container_snapshot_identity_mismatch: %d", member.OCID)
 	}
+	if restored, err = s.checkRestored(ctx, member, restored); err != nil {
+		return member, err
+	}
+	for _, mount := range restored.Mounts {
+		if mount.Type != containerModels.MountDataset {
+			continue
+		}
+		dataset, err := s.GZFS.ZFS.Get(ctx, mount.Source, false)
+		if err != nil && !storagezfs.DatasetDoesNotExist(err) {
+			return member, err
+		}
+		if dataset == nil {
+			return member, fmt.Errorf("container_snapshot_mount_missing: %s", mount.Source)
+		}
+	}
+	return restored, nil
+}
+
+func (s *Service) checkRestored(ctx context.Context, member, restored containerModels.Container) (containerModels.Container, error) {
 	if err := s.validateName(ctx, restored.Name, member.ID); err != nil {
 		return member, err
 	}
-	restored.ID, restored.RuntimeID, restored.CreationPending, restored.UpdateDigest = member.ID, "", false, ""
-	restored.CreatedAt = member.CreatedAt
-	restored.NetworkID = nil
+	if err := validateLimits(restored.Cores, restored.Memory); err != nil {
+		return member, err
+	}
 	if restored.Network != nil {
-		network, err := s.networkByName(ctx, restored.Network.Name)
-		if err != nil {
+		if _, err := s.networkByName(ctx, restored.Network.Name); err != nil {
 			return member, fmt.Errorf("container_snapshot_network_missing: %s", restored.Network.Name)
 		}
-		restored.Network, restored.NetworkID = network, &network.ID
 	}
+	spec, network, err := s.normalizeSpec(ctx, containerServiceInterfaces.SpecOf(restored))
+	if err != nil {
+		return member, err
+	}
+	applySpec(&restored, spec, network)
+	restored.ID, restored.RuntimeID, restored.CreationPending, restored.UpdateDigest = member.ID, "", false, ""
+	restored.CreatedAt = member.CreatedAt
 	return restored, nil
 }
 

@@ -177,13 +177,22 @@ type Detail struct {
 }
 
 type Image struct {
-	ID         string    `json:"id"`
-	Names      []string  `json:"names"`
-	Previous   string    `json:"previous,omitempty"`
-	OS         string    `json:"os"`
-	Size       int64     `json:"size"`
-	Created    time.Time `json:"created"`
-	Containers []uint    `json:"containers"`
+	ID         string          `json:"id"`
+	Names      []string        `json:"names"`
+	Previous   string          `json:"previous,omitempty"`
+	OS         string          `json:"os"`
+	Size       int64           `json:"size"`
+	Created    time.Time       `json:"created"`
+	Containers []uint          `json:"containers"`
+	Snapshots  []ImageSnapshot `json:"snapshots"`
+	Digests    []string        `json:"-"`
+}
+
+type ImageSnapshot struct {
+	ID    uint   `json:"id"`
+	OCID  uint   `json:"ocId"`
+	Stack string `json:"stack,omitempty"`
+	Name  string `json:"name"`
 }
 
 const (
