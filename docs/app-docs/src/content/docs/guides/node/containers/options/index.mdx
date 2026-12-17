@@ -1,0 +1,77 @@
+---
+title: Options
+description: Change a container's name, image, command, environment, restart behavior, and startup.
+---
+
+import containerOptionsOverview from './container-options-overview.webp';
+import containerOptionsImage from './container-options-image.webp';
+import containerOptionsEnvironment from './container-options-environment.webp';
+import containerOptionsRestart from './container-options-restart.webp';
+import containerOptionsJailPermissions from './container-options-jail-permissions.webp';
+
+The **Options** tab lists a container's settings. Select a row and **Edit** to change it.
+
+<img src={containerOptionsOverview.src} alt="Options table with Title, Name, Image, Command, Environment, Restart Policy, Stop Timeout, Jail Permissions, Extra Hosts, Shared Memory Size, and Start At Boot rows" />
+
+:::caution
+Most changes recreate the container. Only data on its [mounts](/guides/node/containers/storage/) is kept, and a running container is started again. **Title**, **Start At Boot**, and **Start Order** are saved without recreating it.
+:::
+
+| Row | Edits | Recreates |
+| --- | --- | --- |
+| **Title** | The name shown in Sylve. Up to 63 characters. Leave empty to show the name. | No |
+| **Name** | The container's name. It is also its hostname unless one is set, and the name other containers on its NAT network use to reach it. | Yes |
+| **Image** | The image, its OS, and **Always pull the image**. | Yes |
+| **Command / Entrypoint** | The command and entrypoint, one argument per line. | Yes |
+| **Working Directory / User** | The directory the command runs in and the user it runs as. | Yes |
+| **Environment** | Environment variables. | Yes |
+| **Restart Policy** | **Never**, **On failure**, **Always**, or **Unless stopped**, and the retries for **On failure**. | Yes |
+| **Stop Timeout** | Seconds to wait after asking the container to stop before killing it. | Yes |
+| **Jail Permissions** | Annotations, one per line. `org.freebsd.jail.*` annotations set jail parameters. | Yes |
+| **Extra Hosts** | `name:address` lines added to `/etc/hosts`. | Yes |
+| **Shared Memory Size** | The size of `/dev/shm`. | Yes |
+| **Start At Boot / Start Order** | Whether the container starts with Sylve, and its order. | No |
+
+See [Creation](/guides/node/containers/creation/) for the format of each field.
+
+### Image
+
+<img src={containerOptionsImage.src} alt="Image dialog with the redis image, OS set to FreeBSD, and Always pull the image cleared" />
+
+Changing the image or its OS pulls the new image if the pool does not have it, then recreates the container. Check **Always pull the image** to pull the latest version of the same tag.
+
+### Environment
+
+<img src={containerOptionsEnvironment.src} alt="Environment dialog listing the Uptime Kuma container's variables as name and value rows" />
+
+Edit, add, or remove variables, or select **Paste as Text** to edit them as `NAME=value` lines.
+
+### Restart and Stop
+
+<img src={containerOptionsRestart.src} alt="Restart and Stop dialog with restart policy On failure, 3 retries, and a 15 second stop timeout" />
+
+**Restart Retries** applies only to **On failure**. `0` means unlimited.
+
+### Jail Permissions and Hosts
+
+<img src={containerOptionsJailPermissions.src} alt="Jail Permissions and Hosts dialog with the allow.raw_sockets annotation, empty Extra Hosts, and the default shared memory size" />
+
+This dialog edits **Jail Permissions**, **Extra Hosts**, and **Shared Memory Size**. The Uptime Kuma app from the catalog sets `org.freebsd.jail.allow.raw_sockets=true`.
+
+:::caution
+`org.freebsd.jail.*` annotations relax the jail that isolates the container, for example by allowing raw sockets, locked memory, or System V IPC. Add only the parameters the app documents as required.
+:::
+
+## Startup and restarts
+
+Containers with **Start At Boot** start when Sylve starts, after jails and VMs. They start in ascending **Start Order**, then by Container ID.
+
+**Restart Policy** tells Podman whether to restart the container when it exits.
+
+:::note
+**Restart Policy** does not start containers after the node reboots. Only containers with **Start At Boot** are started again.
+:::
+
+## Permissions
+
+Changing the image requires `Guest.Allocate` on the container. Name, command, environment, restart, and startup options require `Guest.Config.Options`, and **Shared Memory Size** requires `Guest.Config.Memory`. Adding, changing, or removing **Jail Permissions** also requires `Sys.Modify` on the node.

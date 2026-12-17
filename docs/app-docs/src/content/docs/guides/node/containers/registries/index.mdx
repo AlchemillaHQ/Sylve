@@ -1,0 +1,39 @@
+---
+title: Registries
+description: Save registry logins for pulling private container images.
+---
+
+import containerRegistriesOverview from './container-registries-overview.webp';
+import containerRegistriesNew from './container-registries-new.webp';
+
+The **Registries** page stores logins for container registries. Podman uses them for every pull from that registry, and Sylve uses them when checking for image updates.
+
+<img src={containerRegistriesOverview.src} alt="Registries table with saved logins for quay.io and a private registry, showing the username and when each was updated" />
+
+## Add a login
+
+Select **New**.
+
+<img src={containerRegistriesNew.src} alt="New Registry dialog with ghcr.io, a username, and a masked access token" />
+
+| Field | Behavior |
+| --- | --- |
+| **Registry** | The registry host as it appears in image names, such as `ghcr.io`, `docker.io`, or `registry.example.com:5000`. Do not include a scheme or path. |
+| **Username** | The account name. |
+| **Password** | The password or an access token. |
+
+Sylve saves the login without testing it. A wrong login shows up as an error when an image is pulled.
+
+Saving a login for a registry that already has one replaces it.
+
+## Edit or delete a login
+
+Select a row and **Edit** to change the username or password. Enter the password again, even when only the username changes. The registry cannot be changed.
+
+Select **Delete** to remove the login.
+
+Logins are never shown again after saving. Managing them requires `Sys.Modify` on the node.
+
+:::caution
+Sylve stores registry passwords unencrypted on the node, in its database and in the `auth.json` file Podman reads. Use an access token limited to pulling images instead of your account password.
+:::

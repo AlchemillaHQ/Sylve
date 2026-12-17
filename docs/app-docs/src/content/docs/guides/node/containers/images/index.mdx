@@ -1,0 +1,55 @@
+---
+title: Images
+description: Pull, list, prune, and delete container images on each pool, and check for image updates.
+---
+
+import containerImagesOverview from './container-images-overview.webp';
+import containerImagesPull from './container-images-pull.webp';
+
+The **Images** page lists the container images stored on a pool. Each pool has its own images, and a container uses images from its own pool. Select the pool from the list in the toolbar.
+
+<img src={containerImagesOverview.src} alt="Images table for the zroot pool listing the pulled daemonless images with their IDs, sizes, and creation dates" />
+
+| Column | Meaning |
+| --- | --- |
+| **Name** | The image's tag. An **Untagged** image was replaced by a newer pull of the same tag. |
+| **ID** | The first 12 characters of the image ID. |
+| **Size** | The image's size. |
+| **Created** | When the image was built. |
+
+## Pull an image
+
+Select **Pull**.
+
+<img src={containerImagesPull.src} alt="Pull Image dialog with an image reference and OS set to Auto" />
+
+| Field | Behavior |
+| --- | --- |
+| **Image** | An image reference such as `docker.io/library/nginx:latest`. Names without a registry use Docker Hub. |
+| **OS** | **Auto (prefer FreeBSD)** tries the FreeBSD variant first, then Linux. Choose **FreeBSD** or **Linux** to pull only that one. |
+
+The dialog stays open until the pull finishes. Images from private registries need a login on [Registries](/guides/node/containers/registries/).
+
+:::caution[Pull the images you trust]
+Sylve does *not* verify image signatures. Pull images only from registries and publishers you trust.
+:::
+
+Creating a container also pulls its image when the pool does not have it.
+
+## Prune unused images
+
+Select **Prune** to remove every image on the pool that no container uses.
+
+:::note
+Prune removes tagged images that no container uses, not only untagged ones. A container created later pulls its image again.
+:::
+
+## Delete an image
+
+Select an image and **Delete**. An image that a container uses cannot be deleted.
+
+## Check for updates
+
+Select **Check for Updates** to check every container's image against its registry now. Sylve also checks 5 minutes after it starts and every 6 hours. Containers with a newer image show **Update** on their [Summary](/guides/node/containers/summary/#update-the-image).
+
+Viewing images requires `Datastore.Audit` on the pool. Pulling, pruning, and deleting require `Datastore.AllocateTemplate`, and checking for updates requires `Sys.Modify` on the node.

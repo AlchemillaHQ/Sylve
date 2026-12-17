@@ -1,0 +1,113 @@
+---
+title: Applications
+description: Deploy ready-made apps and multi-container stacks from the daemonless catalog.
+---
+
+import containerCatalogSelect from './container-catalog-select.webp';
+import containerCatalogConfigure from './container-catalog-configure.webp';
+import containerStackPlan from './container-stack-plan.webp';
+
+The application catalog fills in the Create Container form for a known app: its image, environment, ports, volumes, and jail permissions. Apps that need several services, such as an app and its database, are deployed as a stack of containers on a network of their own.
+
+The catalog comes from [daemonless](https://daemonless.io). Sylve downloads it once a day and keeps a copy on the node. When the catalog cannot be reached, Sylve uses its saved copy, or the catalog built into Sylve if it has never downloaded one. Only apps built for the node's architecture are listed.
+
+## Choose an app
+
+Select **Create Container**, open the **Image** tab, and select **Browse applications** Icon <span class="icon icon-[mdi--view-grid-plus-outline]"></span> next to **Image**.
+
+<img src={containerCatalogSelect.src} alt="Select Application screen with the search box, the category filter, and catalog app cards" />
+
+Search by name, description, or category, or filter by category. FreeBSD apps are listed first. Two chips mark apps that behave differently:
+
+| Chip | Meaning |
+| --- | --- |
+| **Linux** | The app runs through FreeBSD's Linux compatibility layer. Most apps work, but a few may not. |
+| **Stack** | The app runs as several containers. |
+
+Select an app and **Next**, or double-click it.
+
+## Configure the app
+
+<img src={containerCatalogConfigure.src} alt="Configure Weavestream screen with the stack name, the bundled PostgreSQL database choice, database settings, and a generated password" />
+
+The configure screen shows the settings the app's manifest asks for. Required settings must be filled before **Use**. Hover over a setting's help icon for what it does and where it is mounted.
+
+| Setting | Behavior |
+| --- | --- |
+| **Stack Name** | Stacks only. Names the stack's containers, network, and folders. Sylve suggests a free name. A new name installs another copy of the app. |
+| **Variant** | Shown when the app has more than one image variant. |
+| Choices | Options the app offers, each with its own description. |
+| Directories | Where the app keeps data. Leave empty for a new volume, pick a dataset, or enter a path. See [Directory settings](#directory-settings). |
+| Ports | The host port to publish. A warning appears when the port is in use, with a link to a free one. |
+| Secrets | Passwords and keys. Required ones are generated for you and shown masked. |
+
+Less common settings are under **Advanced settings**.
+
+### Directory settings
+
+| Value | Mounted as |
+| --- | --- |
+| Empty | A new volume named after the target directory |
+| An absolute path such as `/srv/media` | A host directory |
+| A dataset such as `tank/media` | A ZFS dataset |
+| A name without `/` | A volume with that name |
+
+Volumes created from the catalog are owned by the user the app runs as, so the app can write to them. Mounting a host directory or a dataset requires `Sys.Modify` on the node, as described in [Creation](/guides/node/containers/creation/#settings-that-need-host-administrator-access). Many catalog apps also set jail permissions, which have the same requirement.
+
+Select **Use**. Nothing is created yet.
+
+## Single-container apps
+
+For a single app, **Use** fills the Create Container form and returns to it. The name and description are only filled when they are empty. The description includes any login the app needs, such as its admin user and generated password.
+
+:::caution
+Anyone who can view the container can read its description, including the generated password. Change the app's password after the first login, or remove it from the description.
+:::
+
+Review the tabs, then select **Create Container**. See [Creation](/guides/node/containers/creation/) for each field.
+
+## Stacks
+
+For a stack, **Use** replaces the form with the stack's plan.
+
+<img src={containerStackPlan.src} alt="Stack view listing the five Weavestream containers with their images and published port, the First Container ID, Pool, and Start On Boot" />
+
+| Field | Behavior |
+| --- | --- |
+| **Node** | Shown only in a cluster. |
+| **First Container ID** | The containers take free IDs from this one upward. |
+| **Pool** | Holds the containers' images and volumes. |
+| **Start On Boot** | Starts every container in the stack when Sylve starts. |
+
+Select **Edit** on a member to change its image, ports, environment, storage, or resources before the stack is created. Its name cannot change, because the other containers reach it by its service name.
+
+Select **Create Stack**. Sylve:
+
+1. Creates a NAT network named after the stack.
+2. Creates the stack's shared folders as datasets under `<pool>/sylve/stacks/<stack>`.
+3. Creates all members, pulling their images in parallel.
+4. Starts them in the order the app's services depend on each other.
+
+If any member fails, Sylve removes the members, folders, and network it created, and shows which member failed and why.
+
+In the left tree, the stack's containers are grouped under a stack row. Its status dot is green when every member runs, amber when only some do, and grey when none do.
+
+### Manage a stack
+
+Right-click the stack row in the left tree:
+
+| Action | Behavior |
+| --- | --- |
+| **Update** | Shown when a member's image has an update. Updates each member that has one, one at a time. |
+| **Rename** | Changes the stack's display name, up to 63 characters. Leave empty to show the stack ID. Container names and the network keep their original names. |
+| **Delete** | Deletes every container in the stack, including running ones. Check **Delete Volumes** to also destroy their volumes and the stack's folders. |
+
+:::caution
+Deleting a stack from the tree also deletes members that are running. A single container must be stopped before it can be deleted.
+:::
+
+When the last container of a stack is deleted, Sylve removes the stack's network.
+
+## Reinstalling over kept data
+
+When an app is deleted without **Delete Volumes**, its volumes and generated secrets stay on the pool. Installing it again with the same Container ID, or the same stack name, reuses them, so a database created by the first install still opens with the same password.

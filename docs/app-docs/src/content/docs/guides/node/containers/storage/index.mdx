@@ -1,0 +1,44 @@
+---
+title: Storage
+description: Add, change, and remove a container's volumes, dataset mounts, and host directories.
+---
+
+import containerStorageOverview from './container-storage-overview.webp';
+import containerStorageNewMount from './container-storage-new-mount.webp';
+
+The **Storage** tab lists a container's mounts. Mounts are the only part of a container whose data survives when Sylve recreates it.
+
+<img src={containerStorageOverview.src} alt="Storage tab with a volume and a read-only ZFS dataset mount" />
+
+| Column | Meaning |
+| --- | --- |
+| **Type** | **Volume**, **ZFS Dataset**, or **Host Directory**. |
+| **Source** | The volume name and its dataset, the mounted dataset, or the host path. |
+| **Target** | The path inside the container. |
+| **Access** | **Read-only** or **Read-write**. |
+
+Containers from the [catalog](/guides/node/containers/applications/) show where the app expects its data. Select a suggestion to add a volume at that path.
+
+:::caution
+Adding, editing, or removing a mount recreates the container. Files outside its mounts are lost. If the container was running, it is started again.
+:::
+
+## Add or edit a mount
+
+Select **New**, or select a row and **Edit**.
+
+<img src={containerStorageNewMount.src} alt="New Mount dialog with type Volume, a volume name, and a target path" />
+
+| Type | Source | Rules |
+| --- | --- | --- |
+| **Volume** | A name | Letters, digits, `_`, `.`, and `-`, up to 63 characters. Sylve creates `<pool>/sylve/containers/<Container ID>/<name>` if it does not exist. |
+| **ZFS Dataset** | An existing filesystem | The dataset must exist. Sylve's own datasets are not listed. |
+| **Host Directory** | An absolute path | The directory must exist on the node and must not be inside Sylve's data directory. |
+
+**Target** must be an absolute path other than `/`, used by no other mount. Select the lock button to make the mount read-only.
+
+Mounting a ZFS dataset or a host directory requires `Sys.Modify` on the node. Other mount changes require `Guest.Config.Disk` on the container.
+
+## Remove a mount
+
+Select a row and **Remove**. The container is recreated without the mount. A volume's data stays on its dataset, and Sylve mounts it again if a mount with the same volume name is added later. Volumes are destroyed only when the container is deleted with **Delete Volumes**.

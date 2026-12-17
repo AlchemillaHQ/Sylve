@@ -1,0 +1,181 @@
+---
+title: Creation
+description: Enable containers on a node and create an OCI container from an image with Podman.
+---
+
+import containersEnableService from './containers-enable-service.webp';
+import containerCreateBasic from './container-create-basic.webp';
+import containerCreateImage from './container-create-image.webp';
+import containerCreateNetwork from './container-create-network.webp';
+import containerCreateStorage from './container-create-storage.webp';
+import containerCreateResources from './container-create-resources.webp';
+
+Sylve runs OCI containers with Podman. FreeBSD images run as jails through `ocijail`, and Linux images run through FreeBSD's Linux compatibility layer. Each container has a numeric Container ID, a ZFS pool that holds its image and volumes, and a network.
+
+To deploy a ready-made app or a multi-container stack instead of a single image, see [Applications](/guides/node/containers/applications/).
+
+## Before you start
+
+### Install Podman
+
+Install Podman and its network plugins on the node:
+
+```sh
+pkg install podman cni-dnsname
+```
+
+If `/usr/local/libexec/podman/netavark` exists, Sylve uses the netavark network backend instead of CNI and needs `netavark` and `aardvark-dns`:
+
+```sh
+pkg install podman netavark aardvark-dns
+```
+
+### Enable the Containers service
+
+Containers require the **Firewall** service, which Sylve uses for NAT. Enable **Firewall** first, then enable **Containers** from [System Services](/guides/node/settings/system/services/).
+
+<img src={containersEnableService.src} alt="System Services page listing the Containers service as Enabled alongside Firewall and the usable ZFS pools" />
+
+When the service is enabled, Sylve checks that the Podman binaries are installed and prepares the node's Linux compatibility layer. If a binary is missing, the error names the package to install.
+
+After the service is enabled, the node menu shows **Containers** with **Networks**, **Images**, and **Registries**, and **Create Container** appears in the top bar.
+
+:::note
+While Containers is enabled, the Firewall service cannot be disabled. To disable Containers, delete every container first.
+:::
+
+### Choose a pool
+
+Containers can only use pools listed under **ZFS Pools** on the [System Services](/guides/node/settings/system/services/) page. The first time a pool is used for containers, Sylve creates these datasets:
+
+| Dataset | Contents |
+| --- | --- |
+| `<pool>/sylve/containers/images` | Podman's image storage for the pool |
+| `<pool>/sylve/containers/<Container ID>/<volume>` | One dataset per container volume |
+| `<pool>/sylve/stacks/<stack>` | Folders shared by the containers of a [stack](/guides/node/containers/applications/#stacks) |
+
+Images are stored per pool. A container can only use images on its own pool.
+
+### Enable resource accounting for limits
+
+CPU and memory limits use FreeBSD's `rctl`. To set them, add this line to `/boot/loader.conf` and reboot:
+
+```text
+kern.racct.enable=1
+```
+
+Without it, containers can only be created without limits.
+
+## Create a container
+
+Select **Create Container** in the top bar. The dialog has **Basic**, **Image**, **Network**, **Storage**, and **Resources** tabs.
+
+### Basic
+
+<img src={containerCreateBasic.src} alt="Create Container on the Basic tab with a name, Container ID, pool, and description" />
+
+| Field | Behavior |
+| --- | --- |
+| **Node** | The node that runs the container. Shown only in a cluster. |
+| **Name** | Required. Letters, digits, and hyphens, up to 63 characters, starting with a letter or digit. It must be unique on the node. The name is also the container's hostname unless **Hostname** is set, and other containers on the same NAT network reach it by this name. |
+| **Container ID** | A number from `1` to `9999`. Sylve suggests the next free guest ID. It must not be used by any VM, jail, or container in the cluster. |
+| **Pool** | The pool that holds the container's image and volumes. |
+| **Description** | Optional notes shown on the container's Summary page. |
+
+### Image
+
+<img src={containerCreateImage.src} alt="Create Container dialog on the Image tab with a FreshRSS image, OS set to Auto, and two environment variables" />
+
+| Field | Behavior |
+| --- | --- |
+| **Image** | Required. An image reference such as `ghcr.io/daemonless/redis:latest`. The list suggests images already on the pool, and you can type any reference. Names without a registry use Docker Hub. Select **Browse applications** to pick an app from the [catalog](/guides/node/containers/applications/). |
+| **OS** | **Auto** uses the FreeBSD variant of the image when one exists and falls back to Linux. Choose **FreeBSD** or **Linux** to require one. |
+| **Always pull the image** | Pulls the image every time the container is created or recreated, even when it is already on the pool. Without it, Sylve pulls only when the image is missing. |
+| **Command** / **Entrypoint** | Replace the image's command or entrypoint. Enter one argument per line. Leave empty to use the image's. |
+| **Working Directory** | The absolute directory the command runs in. |
+| **User** | A user name or `UID[:GID]` to run the command as. |
+
+**Environment** variables are entered as **Name** and **Value** rows. Names must start with a letter or underscore and contain only letters, digits, and underscores. Values of variables whose names contain `pass`, `secret`, `key`, or `token` are masked. Select **Paste as Text** to enter them as `NAME=value` lines instead.
+
+Images from private registries need a saved login on [Registries](/guides/node/containers/registries/).
+
+### Network
+
+<img src={containerCreateNetwork.src} alt="Create Container dialog on the Network tab with the Default network, an automatic address, a hostname, and one published port" />
+
+| Field | Behavior |
+| --- | --- |
+| **Network** | A [container network](/guides/node/containers/networks/), **Default**, or **Host**. **Default** is a NAT network that Sylve creates the first time a container uses it. **Host** shares the node's network stack. |
+| **IPv4 Address** | A fixed address inside the network's subnet. Leave empty to get the next free address. It must not be the gateway. **Sylve does not check whether another container already uses the address.** |
+| **Hostname** | The hostname inside the container. Defaults to the name. |
+| **Published Ports** | NAT networks only. One `host:container` mapping per line, such as `8080:80`. Prefix a host address to listen on one address only, such as `127.0.0.1:5353:53/udp`, and add `/udp` for UDP. A single number such as `80` maps the same port on both sides. |
+
+Sylve warns when a host port is already used by another container or a process on the node, and suggests a free one. The warning does not block creation.
+
+Each network type reaches the container differently:
+
+- **NAT**: the container has a private address. Clients reach it through its published ports on the node's addresses.
+- **Switch**: the container has its own address on the switch's network. Every port it listens on is reachable at that address, and ports are not published.
+- **Host**: the container's services listen directly on the node's addresses. It has no address, hostname, or published ports of its own.
+
+### Storage
+
+<img src={containerCreateStorage.src} alt="Storage tab with a volume, a read-only ZFS dataset, and their target paths" />
+
+Select **Add Mount** to give the container persistent storage. Each mount has a **Type**, **Source**, and **Target**, and a lock button that makes it read-only.
+
+| Type | Source | Result |
+| --- | --- | --- |
+| **Volume** | A name such as `data` | A new ZFS dataset at `<pool>/sylve/containers/<Container ID>/<name>`, created when the container is created. |
+| **ZFS Dataset** | An existing filesystem | The dataset's mountpoint. Sylve's own datasets under `sylve` are not listed. |
+| **Host Directory** | An absolute path such as `/srv/media` | An existing directory on the node. It cannot be inside Sylve's data directory. |
+
+**Target** is the absolute path inside the container. Each target can be used once, and `/` is not allowed. All mounts are nullfs mounts of the source.
+
+New volumes are owned by `root`. An image that runs as another user may not be able to write to a manual volume until you change its owner on the node.
+
+:::caution
+Only mounted paths keep their data. Sylve recreates the container when you change its image, command, network, storage, or most options, and any files written elsewhere in the container are lost. Store every path the app writes to on a mount.
+:::
+
+### Resources
+
+<img src={containerCreateResources.src} alt="Resources tab with CPU cores, memory, restart policy On failure, and Start On Boot checked" />
+
+| Field | Behavior |
+| --- | --- |
+| **CPU Cores** | A CPU limit in cores, up to the node's logical CPU count. `0` means unlimited. The limit caps CPU time with `rctl` and does not pin the container to cores. |
+| **Memory** | A memory limit such as `512M` or `2G`, at least 16 MiB. Leave empty for unlimited. |
+| **Start Order** | Containers that start at boot start in ascending order. |
+| **Restart Policy** | **Never**, **On failure**, **Always**, or **Unless stopped**. Passed to Podman. Default: **Never**. |
+| **Restart Retries** | For **On failure**, the number of restart attempts. `0` is unlimited. |
+| **Stop Timeout (seconds)** | How long Sylve waits after asking the container to stop before killing it. Default: `10`. |
+| **Jail Permissions** | One annotation per line. `org.freebsd.jail.*` annotations set jail parameters, such as `org.freebsd.jail.allow.mlock=true` or `org.freebsd.jail.allow.sysvipc=true`. |
+| **Extra Hosts** | One `name:address` per line, added to the container's `/etc/hosts`. |
+| **Shared Memory Size** | The size of `/dev/shm`, such as `1g`. Mostly needed by Linux apps. |
+| **Start On Boot** | Starts the container when Sylve starts. |
+| **Start After Creation** | Starts the container once it is created. Default: checked. |
+
+Containers without **Start On Boot** stay stopped after the node reboots, whatever their restart policy.
+
+## What happens on Create
+
+Select **Create Container**. Sylve checks the form, then queues the creation as a task. You can close the dialog while it runs.
+
+1. The image is pulled to the pool if it is missing, if **Always pull the image** is set, or if the pool only has it for another OS.
+2. A ZFS dataset is created for each new volume.
+3. Podman creates the container and Sylve applies its CPU and memory limits.
+4. The container starts if **Start After Creation** is checked.
+
+When the task finishes, Sylve opens the container's [Summary](/guides/node/containers/summary/). If any step fails, Sylve removes the container and the volumes it created, and the dialog shows the error.
+
+## Settings that need host administrator access
+
+Creating a container requires `Guest.Allocate` on containers and `Datastore.AllocateSpace` on the pool. Some settings give a container access to the node itself, so they also require `Sys.Modify` on the node. This applies to containers that:
+
+- use the **Host** network;
+- mount a **Host Directory** or a **ZFS Dataset**;
+- set any **Jail Permissions**;
+- publish a host port below `1024`.
+
+Using a switch network also requires `Network.Use` on that switch.

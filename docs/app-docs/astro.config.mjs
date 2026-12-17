@@ -361,6 +361,23 @@ export default defineConfig({
                                     ],
                                 },
                                 {
+                                    label: 'Containers',
+                                    collapsed: true,
+                                    items: [
+                                        'guides/node/containers/creation',
+                                        'guides/node/containers/applications',
+                                        'guides/node/containers/summary',
+                                        'guides/node/containers/console',
+                                        'guides/node/containers/hardware',
+                                        'guides/node/containers/network',
+                                        'guides/node/containers/storage',
+                                        'guides/node/containers/options',
+                                        'guides/node/containers/images',
+                                        'guides/node/containers/registries',
+                                        'guides/node/containers/networks',
+                                    ],
+                                },
+                                {
                                     label: 'CLI & Console',
                                     collapsed: true,
                                     items: [

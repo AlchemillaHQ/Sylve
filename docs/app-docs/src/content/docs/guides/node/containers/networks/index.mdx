@@ -1,0 +1,63 @@
+---
+title: Networks
+description: Create NAT and switch networks for containers.
+---
+
+import containerNetworksOverview from './container-networks-overview.webp';
+import containerNetworksNew from './container-networks-new.webp';
+
+The **Networks** page lists the networks containers can attach to. A container network is either a NAT network on a private bridge, or attached to one of the node's [switches](/guides/node/network/switches/standard/).
+
+<img src={containerNetworksOverview.src} alt="Networks table with the default NAT network, a stack network, and a switch network, showing Switch, Bridge, Subnet, Gateway, and Range" />
+
+| Column | Meaning |
+| --- | --- |
+| **Name** | The network's name. |
+| **Switch** | **NAT**, or the switch the network uses. |
+| **Bridge** | The bridge interface. NAT networks use `sylc<id>`. |
+| **Subnet** / **Gateway** | The network's IPv4 subnet and gateway. |
+| **Range** | The addresses Sylve assigns to containers, when limited. |
+
+Sylve creates two kinds of network for you:
+
+- **default**, the first time a container selects **Default**.
+- A network named after each [stack](/guides/node/containers/applications/#stacks). It is removed with the stack's last container.
+
+## NAT and switch networks
+
+| | NAT | Switch |
+| --- | --- | --- |
+| Container address | Private, behind the node | On the switch's network |
+| Reached by | Published ports on the node | Its own address |
+| DNS between containers | Yes, by container name | No |
+| Requires | The Firewall service | A Standard or Manual switch |
+
+Sylve adds firewall NAT rules so containers on NAT networks can reach outside networks.
+
+:::caution
+On switch networks, Sylve assigns addresses from the subnet itself and does not use DHCP. Set **Range Start** and **Range End** to a block that no DHCP server or other host on the network uses, or containers can take addresses that are already in use.
+:::
+
+## Create a network
+
+Select **New**.
+
+<img src={containerNetworksNew.src} alt="New Network dialog attached to a switch with a subnet, gateway, and address range" />
+
+| Field | Behavior |
+| --- | --- |
+| **Name** | Required. Letters, digits, and hyphens, up to 63 characters. `host` is reserved. |
+| **Switch** | **None (NAT bridge)** for a NAT network, or a switch. |
+| **Subnet** | An IPv4 network such as `10.89.5.0/24`. Use the network address, not a host address. For NAT, leave empty to use the first free `10.89.N.0/24`. Required for a switch. |
+| **Gateway** | Defaults to the first address in the subnet. Required for a switch, where it should be the router on that network. |
+| **Range Start** / **Range End** | Optional. Limit the addresses given to containers. |
+
+A NAT subnet must not overlap another container network or any address on the node's interfaces. The gateway and range must be inside the subnet.
+
+Networks cannot be edited. To change one, delete it and create it again.
+
+## Delete a network
+
+Select a network and **Delete**. A network that a container uses cannot be deleted. Move those containers to another network first from their [Network](/guides/node/containers/network/) tab.
+
+Creating and deleting networks requires `Sys.Modify` on the node.

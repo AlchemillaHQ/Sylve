@@ -1,0 +1,38 @@
+---
+title: Hardware
+description: Set or remove a container's CPU and memory limits.
+---
+
+import containerHardwareOverview from './container-hardware-overview.webp';
+import containerHardwareEditRam from './container-hardware-edit-ram.webp';
+
+The **Hardware** tab shows the container's CPU and memory limits. An infinity <span class="icon-[lucide--infinity] size-4" aria-hidden="true"/> sign means the container has no limit.
+
+<img src={containerHardwareOverview.src} alt="Hardware tab showing RAM and CPU limits" />
+
+Limits apply immediately with `rctl` and do not restart the container.
+
+## Enable or disable limits
+
+Select **Enable Resource Limits** to limit a container that has none. It starts with 1 GiB of RAM and 1 CPU core, which you can change afterwards.
+
+Select **Disable Resource Limits** to remove both limits.
+
+:::caution[Be careful with disabling Resource Limits]
+Without limits, the container can use all of the node's CPU and memory, which can slow down or starve other containers, jails, VMs, and the node itself.
+:::
+
+Limits require `kern.racct.enable=1` in `/boot/loader.conf` and a reboot. See [Creation](/guides/node/containers/creation/#enable-resource-accounting-for-limits).
+
+## Edit a limit
+
+Select the **RAM** or **CPU** row, then **Edit RAM** or **Edit CPU**.
+
+<img src={containerHardwareEditRam.src} alt="Edit RAM dialog with a value of 2 GiB" />
+
+| Limit | Rules |
+| --- | --- |
+| **CPU** | At least `1`, up to the node's logical CPU count. The limit caps CPU time at that many cores' worth and does not pin the container to specific cores. |
+| **RAM** | At least 16 MiB, such as `512 MiB` or `2 GiB`. Leave at least 1 GiB for the node. |
+
+Changing CPU requires `Guest.Config.CPU`, and changing RAM requires `Guest.Config.Memory` on the container.

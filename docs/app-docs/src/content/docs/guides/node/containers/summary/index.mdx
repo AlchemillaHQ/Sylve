@@ -1,0 +1,93 @@
+---
+title: Summary
+description: Monitor a container, control its lifecycle, read its logs, update its image, and delete it.
+---
+
+import containerSummaryOverview from './container-summary-overview.webp';
+import containerSummaryLogs from './container-summary-logs.webp';
+import containerSummaryDelete from './container-summary-delete.webp';
+
+The **Summary** page shows a container's state, resource use, image, and network, with buttons to start, stop, update, and delete it.
+
+<img src={containerSummaryOverview.src} alt="Summary of a running container showing status, CPU and memory usage, the description, the Guest Information card, and the CPU and memory charts" />
+
+## Current state
+
+| Item | Meaning |
+| --- | --- |
+| Title | The container's title, followed by how long ago it started or stopped. |
+| **Status** | **Running**, **Stopped**, or **Missing** when Podman no longer has the container. During a task it shows the task, such as **Starting**, **Updating Image**, or **Deleting**. |
+| **CPU Usage** | Current CPU use as a percentage of the CPU limit, or of all the node's logical CPUs when the container has no limit. |
+| **Memory Usage** | Current memory use as a percentage of the memory limit, or of the node's memory when the container has no limit. |
+
+Stopped containers report zero CPU and memory.
+
+Hover over the title and select the pencil to change it. This changes the **Title** shown in Sylve and does not restart the container. To change the container's **Name**, use [Options](/guides/node/containers/options/).
+
+The **Description** box saves as you type.
+
+## Guest information
+
+Switch the card between **Container**, **Image**, and **Network**.
+
+| View | Shows |
+| --- | --- |
+| **Container** | Name, OS, image, pool, stack, and the Podman container ID. |
+| **Image** | The image's title, description, version and digest, size, homepage, exposed ports, and declared volumes, read from the image's labels. |
+| **Network** | Network and type, bridge, subnet, gateway, addresses, MAC address, hostname, and published ports. On the host network it notes that the container shares the node's network stack. |
+
+## Charts
+
+The **CPU Usage** and **Memory Usage** charts show history recorded while the container runs. Use the range selector to switch between **Hourly**, **Daily**, **Weekly**, **Monthly**, and **Yearly**. Sylve keeps container history for 70 days.
+
+## Lifecycle actions
+
+| State | Actions |
+| --- | --- |
+| Running | **Restart**, **Stop**, **Kill** |
+| Stopped | **Start**, **Delete** |
+
+- **Stop** asks the container to stop and kills it after its stop timeout.
+- **Kill** stops it immediately.
+- **Restart** stops the container with its stop timeout, then starts it.
+
+The same actions are in the container's right-click menu in the left tree. With the **Fat Finger Protection** preference on, Sylve asks before Stop, Restart, Kill, and Update. While an action runs, its progress replaces the buttons.
+
+## Open Web UI
+
+Containers deployed from the [catalog](/guides/node/containers/applications/) that serve a web interface show **Open Web UI** while running. It opens the app at:
+
+- its published port on the node, on a NAT network;
+- its own address, on a switch network;
+- the node's address, on the host network.
+
+## Logs
+
+Select **View Logs** to see the last 500 lines of the container's output. The view refreshes every few seconds while open.
+
+<img src={containerSummaryLogs.src} alt="Logs dialog showing a container's recent output" />
+
+## Update the image
+
+Sylve checks for newer versions of each container's image 5 minutes after it starts and every 6 hours after that. You can also check now from [Images](/guides/node/containers/images/#check-for-updates). Images pinned to a digest are never updated.
+
+When a newer image is found, Sylve sends a notification and shows **Update** on the Summary page and in the container's right-click menu. Updating pulls the newer image and recreates the container with the same settings and mounts. If the container was running, it is started again.
+
+:::caution
+Updating recreates the container. Only data on its [mounts](/guides/node/containers/storage/) is kept.
+:::
+
+## Delete a container
+
+Stop the container, then select **Delete**.
+
+<img src={containerSummaryDelete.src} alt="Delete dialog with the Delete Volumes checkbox and the Volumes retained note" />
+
+| Option | Behavior |
+| --- | --- |
+| **Delete the whole stack** | Shown for a stack member. Deletes every container in the stack. |
+| **Delete Volumes** | Destroys the container's volumes at `<pool>/sylve/containers/<Container ID>`. Default: cleared. |
+
+Deleting always removes the Podman container and its limits. Images, mounted ZFS datasets, and host directories are never removed.
+
+When **Delete Volumes** is cleared, the volumes stay on the pool. A new container created with the same Container ID uses them again.

@@ -1,0 +1,49 @@
+---
+title: Network
+description: Move a container between networks, set its address and hostname, and publish ports.
+---
+
+import containerNetworkOverview from './container-network-overview.webp';
+import containerNetworkEdit from './container-network-edit.webp';
+
+The **Network** tab shows the network a container is attached to.
+
+<img src={containerNetworkOverview.src} alt="Network tab with one NAT network row showing the address, MAC, hostname, and published ports" />
+
+| Column | Meaning |
+| --- | --- |
+| **Network** | The network's name and subnet. |
+| **Type** | **NAT**, or **Switch** with its bridge. |
+| **IPv4** | The container's address, or **Automatic** when Sylve picks it. |
+| **MAC** | The container's MAC address. |
+| **Hostname** | The hostname inside the container. |
+| **Published Ports** | Host ports forwarded to the container, on NAT networks. |
+
+The table is empty when the container uses the host network.
+
+:::caution
+Every change on this page recreates the container. Only data on its [mounts](/guides/node/containers/storage/) is kept. If the container was running, it is started again.
+:::
+
+## Edit the network
+
+Select the row and **Edit**.
+
+<img src={containerNetworkEdit.src} alt="Network dialog with the Default network, an automatic address, and one published port" />
+
+| Field | Behavior |
+| --- | --- |
+| **Network** | A [container network](/guides/node/containers/networks/), **Default**, or **Host**. Changing the network clears the address. |
+| **IPv4 Address** | A fixed address in the network's subnet, or empty for an automatic one. |
+| **Hostname** | The hostname inside the container. Defaults to the name. |
+| **Published Ports** | NAT networks only. One `host:container` mapping per line, such as `8080:80` or `127.0.0.1:5353:53/udp`. |
+
+Switch networks do not publish ports, because the container is reachable at its own address. On the host network, the container's services listen on the node's ports directly. Ports already entered are removed when you choose either one.
+
+## Share the node's network
+
+Select **Inherit Network** to move the container to the host network. Its address, hostname, and published ports are removed.
+
+To leave the host network, select **Stop Inheriting Network**, choose a network, and save.
+
+Using the host network or publishing a port below `1024` requires `Sys.Modify` on the node. Other network changes require `Guest.Config.Network` on the container, and moving to a switch network also requires `Network.Use` on that switch.

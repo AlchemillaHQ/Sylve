@@ -1,0 +1,32 @@
+---
+title: Console
+description: Open a shell inside a running container from the browser.
+---
+
+import containerConsole from './container-console.webp';
+
+The **Console** tab opens a shell inside a running container. Sylve starts `/bin/sh` in the container with `podman exec`, so the image must include `/bin/sh`.
+
+<img src={containerConsole.src} alt="Console tab with a shell prompt inside a running container" />
+
+The console is available only while the container is running.
+
+## Toolbar
+
+| Control | Behavior |
+| --- | --- |
+| **Disconnect** / **Reconnect** | Closes or reopens the session. |
+| Broom | Clears the screen. |
+| Cog | Opens console settings: font size from `8` to `24`, background, and foreground colors. |
+
+Press **Ctrl** and **+** or **-** to change the font size.
+
+## Sessions
+
+Everyone viewing a container's console shares one shell. When someone opens the console, they see the session's recent output.
+
+:::caution
+When the last viewer disconnects or leaves the page, Sylve kills the shell and every process started from it, including background processes. Do not use the console for work that must keep running.
+:::
+
+Opening the console requires `Guest.Console` on the container.
