@@ -32,6 +32,8 @@ Advanced rules refer to FreeBSD interface names, not Sylve switch labels. The de
 
 Saving trims each section, validates the rendered configuration first, then applies it when the firewall service is enabled. If the apply step fails, Sylve restores the previous Advanced settings and reapplies the earlier configuration. PF syntax validation is valuable, but it cannot tell whether a broad rule is the policy you intended.
 
+Rule changes apply to new connections; PF keeps passing traffic for existing tracked connections until they close. While the Firewall service is enabled, **Reset Connections** in the page header drops every open connection, including SSH sessions, VM, jail, and container traffic, and this page. Clients then reconnect under the current rules, and anything those rules block stays disconnected.
+
 ## Placement matters
 
 Sylve renders the main configuration in this order:
@@ -44,6 +46,7 @@ Sylve nat / rdr / binat anchor declarations
 Post NAT Declarations
 Sylve NAT rule anchor
 Pre Traffic Anchor
+Fail2ban and container anchors
 Sylve Traffic Rule anchor
 Post Traffic Anchor
 Post Rules
@@ -74,7 +77,7 @@ Do not assume an Advanced DNAT example replaces the **NAT Rules** page. Use the 
 
 ## Before and after Traffic Rules
 
-The two traffic-anchor sections bracket `anchor "sylve/traffic-rules"`, which loads the Traffic Rules created in the UI.
+The two traffic-anchor sections bracket the fail2ban and container anchors and the Sylve anchor that loads Traffic Rules created in the UI.
 
 <img src={preTraffic.src} alt="Pre Traffic Anchor editor showing a narrow quick block for a documentation-only source range" />
 

@@ -5,11 +5,14 @@ description: Define ordered PF pass and block rules for traffic through a Sylve 
 
 import trafficRules from './table.webp';
 import ruleForm from './rule-form.webp';
+import ruleFormAdvanced from './rule-form-advanced.webp';
 import exampleRules from './examples-table.webp';
 import cloudflareHttpsWalkthrough from './cloudflare-https-walkthrough.mp4';
 import lanDnsUdpWalkthrough from './lan-dns-udp-walkthrough.mp4';
 
 **Firewall → Traffic Rules** is where Sylve turns an access policy into PF traffic rules on the node. A rule can pass or block traffic by direction, protocol, address family, interface, address, and port. Rules are evaluated in their displayed order, so the order is part of the policy; not just presentation.
+
+Each row is either a **Standard Rule** with structured match fields or an **Advanced PF** entry containing raw PF filtering text at its position in the order. Use standard rules for normal policies and Advanced PF only when the structured fields cannot express the rule.
 
 ## Remove the bootstrap allow-all rules
 
@@ -30,9 +33,9 @@ The live table below contains the bootstrap rules and a focused `Log ICMP` rule.
 | Table element | Meaning |
 | --- | --- |
 | **Index** | Evaluation order. Lower indexes are considered first. Drag a row by its handle to change the order. |
-| **Action** | Whether the rule passes or blocks traffic, followed by its direction. **QUICK** and **LOG** appear when those options are enabled. |
+| **Action** | Whether the rule passes or blocks traffic, followed by its direction. **QUICK** and **LOG** appear when those options are enabled; Advanced PF rows show **Advanced PF**. |
 | **Ingress / Egress** | The interface constraint for inbound or outbound traffic. **Any** means the rule is not tied to a specific interface. |
-| **Source / Destination** | The endpoint match. These can be a literal IP or CIDR, an Address object, or **Any**. |
+| **Source / Destination** | The endpoint match. These can be a literal IP or CIDR, an `(interface)` reference, an Address object, or **Any**. |
 | **Hits / Bytes** | PF packet and byte counters for the active rule. They help confirm that the rule being edited is the one receiving traffic. |
 
 Click a row and choose **Edit** to inspect or change it. The action bar can create, edit, delete, refresh counters, and reorder rules.
@@ -47,12 +50,15 @@ This inbound `Log ICMP` rule is intentionally small: it passes IPv4 ICMP arrivin
 
 | Field | How it works |
 | --- | --- |
+| **Rule Type** | **Standard Rule** uses the structured fields below; **Advanced PF** replaces them with a **PF Filtering Rules** text area. See [Advanced PF rules](#advanced-pf-rules). |
 | **Name / Description** | Give the rule an operational name and optional explanation. Names are what appear in counters and [Firewall Logs](/guides/node/network/firewall/logs/). |
 | **Priority** | The rule's position in the evaluation order. Sylve maintains unique ordering when rows are created or moved. |
 | **Action** | **Pass** permits matching traffic; **Block** denies it. Build the policy from specific matches rather than relying on a broad pass rule. |
 | **Direction** | **In** matches packets entering the node or a node-managed network; **Out** matches packets leaving it. The direction also selects which interface field can be used. |
-| **Protocol** | Choose **Any**, **TCP**, **UDP**, **TCP/UDP**, or **ICMP**. The combined TCP/UDP option produces one rule that matches either transport protocol. Ports are available for TCP, UDP, and TCP/UDP rules; ICMP rules cannot have port matches. |
+| **Protocol** | Choose **Any**, **TCP**, **UDP**, **TCP/UDP**, **ICMPv4**, or **ICMPv6**. The combined TCP/UDP option produces one rule that matches either transport protocol. Ports are available for TCP, UDP, and TCP/UDP rules; ICMP rules cannot have port matches. **ICMPv4** and **ICMPv6** restrict the rule to IPv4 and IPv6 respectively and expose optional **ICMP Types**. |
 | **Family** | **Any** renders both address families. **IPv4** and **IPv6** restrict the rule to that family, and literal addresses or CIDRs must match it. |
+| **State Handling** | Shown for **Pass** rules: **Default**, **Keep State** (adds `keep state`), or **No State** (adds `no state`). |
+| **Block Response** | Shown for **Block** rules: **Default**, **Drop**, or **Return**. **Drop** sends no response; **Return** sends a TCP reset or ICMP unreachable reply. |
 
 ### Interfaces and endpoints
 
@@ -63,6 +69,15 @@ For **Source** and **Destination**, type a literal host address or CIDR when the
 TCP, UDP, and TCP/UDP rules have the equivalent choice for ports: enter a port or range such as `443` or `8000:9000`, or select a reusable Port object. A blank port field means any port.
 
 The rule editor has a vertical scroll area. After selecting TCP, UDP, or TCP/UDP, scroll down inside the editor to reach **Source Ports** and **Destination Ports**. The port controls are intentionally below the endpoint fields.
+
+### Advanced PF rules
+
+<img src={ruleFormAdvanced.src} alt="Create Advanced PF Rule dialog for the enabled Log ICMP inbound IPv4 pass rule on WAN (bridge0) with logging and quick enabled" />
+
+
+Choose **Rule Type → Advanced PF** to insert raw PF filtering rules at that row's position in the order. Enter the text in **PF Filtering Rules**; it is inserted unchanged. Keep table declarations, macros, options, and NAT in [Advanced Firewall](/guides/node/network/firewall/advanced/).
+
+An Advanced PF row has no structured fields or **Log**/**Quick** checkboxes. It shows **Advanced PF** in the Action column with dashes for structured columns and counters, and **Enabled** still controls whether it is rendered. PF validation rejects invalid filtering text.
 
 ## TCP, UDP, and List object examples
 
@@ -115,6 +130,10 @@ Put narrow exceptions before broader rules. The Cloudflare HTTPS and LAN DNS exa
 Select two or more rows to replace the single-rule **Delete** action with **Bulk Delete**. It permanently removes every selected visible rule after confirmation. Use it for deliberate cleanup, not as a shortcut to an empty policy: deleting all visible rules causes Sylve to recreate the bootstrap allow-all pair on the next firewall apply.
 
 When a rule is saved, deleted, or reordered, Sylve applies the resulting firewall configuration as a unit. If the apply fails, it restores the previous traffic-rule state rather than leaving the stored policy half-updated. Disabled rules stay available for future use but do not generate active PF rules.
+
+Rules managed by the WireGuard server appear with a **MANAGED** marker and cannot be edited or deleted here; change the WireGuard server configuration instead.
+
+Existing connections continue under PF's tracked state until they close. Use **Reset Connections** on the [Advanced](/guides/node/network/firewall/advanced/) page when open sessions must be rechecked under the new policy.
 
 :::tip
 Use a temporary, logged rule such as `Log ICMP` to prove interface direction and address selection before tightening a service rule. Once confirmed, remove or narrow the diagnostic rule so it does not become an unintended broad permit.

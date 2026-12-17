@@ -9,7 +9,7 @@ import cleared from './clear.webp';
 
 The **Firewall → Logs** page is a live view of packets matched by the firewall's traffic or NAT rules that have logging enabled. It is a troubleshooting surface, not a persistent audit archive: opening the page starts at the current live cursor, so it does not replay earlier events.
 
-The connection indicator is green while the node's firewall log source is available. The page polls for new events every second while it is visible. You can click on the same button to stop automatic updates temporarily; click it again to resume.
+The connection button shows **Connected** with a green indicator while the node's firewall log source is available, **Connecting** with an amber indicator when the source is unavailable or the latest refresh failed, and **Paused** when automatic updates are stopped. The page polls for new events every second while it is visible. Click the button to pause or resume; **Refresh** still requests new events while paused.
 
 ## Read a live hit
 
@@ -20,8 +20,8 @@ The existing `Log ICMP` traffic rule records the inbound ICMP request sent to `1
 | Column | Meaning |
 | --- | --- |
 | **Time** | When Sylve received the PF log event. |
-| **Type** | The kind of rule that produced the event: **TRAFFIC** or **NAT**. |
-| **Rule** | The resolved rule name and its Sylve rule ID. |
+| **Type** | The kind of rule that produced the event: **TRAFFIC**, **NAT**, or **ADVANCED** for rules from Advanced Firewall or Advanced PF rows. |
+| **Rule** | The resolved rule name and Sylve rule ID; advanced hits show **Advanced** without an ID. |
 | **Action** | The PF result such as **PASS**, **BLOCK**, or a NAT redirect plus the packet direction when available. |
 | **Interface** | The interface or bridge reported by PF. |
 | **Bytes** | Packet length reported for the event. |
