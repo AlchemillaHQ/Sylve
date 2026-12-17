@@ -4,13 +4,14 @@ type SidebarEntry = StarlightRouteData["sidebar"][number];
 
 const API_BASE = "/api-reference/";
 
-const link = (label: string, href: string, isCurrent = false): SidebarEntry => ({
+// The classes add icons to these links (see global.css).
+const link = (label: string, href: string, className: string): SidebarEntry => ({
   type: "link",
   label,
   href,
-  isCurrent,
+  isCurrent: false,
   badge: undefined,
-  attrs: {},
+  attrs: { class: className },
 });
 
 const linksInto = (entry: SidebarEntry, base: string): boolean =>
@@ -34,13 +35,13 @@ export const onRequest = defineRouteMiddleware(async (context, next) => {
 
   if (context.url.pathname.startsWith(API_BASE)) {
     route.sidebar = [
-      link("Back to the documentation", "/docs/"),
+      link("Back to the documentation", "/docs/", "sidebar-docs-link"),
       ...apiGroups.map((group) => (group.type === "group" ? { ...group, collapsed: false } : group)),
     ];
     return;
   }
 
   route.sidebar = route.sidebar.map((entry) =>
-    apiGroups.includes(entry) ? link("API Reference", API_BASE) : entry,
+    apiGroups.includes(entry) ? link("API Reference", API_BASE, "sidebar-api-link") : entry,
   );
 });

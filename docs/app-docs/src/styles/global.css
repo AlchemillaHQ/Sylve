@@ -663,3 +663,37 @@ expressive-code .frame {
     height: calc(100vh - 6.75rem);
   }
 }
+
+/* Icons for the links that switch between the guides and the API reference
+   (classes set in src/starlightRouteData.ts; shapes from Lucide). */
+.sidebar-content a:is(.sidebar-api-link, .sidebar-docs-link) {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  /* Top-level links get Starlight's bold "large" style; match the other links. */
+  font-size: var(--sl-text-sm);
+  font-weight: 400;
+  color: var(--sl-color-gray-2);
+}
+
+.sidebar-content a:is(.sidebar-api-link, .sidebar-docs-link):hover {
+  color: var(--sl-color-white);
+}
+
+.sidebar-content a:is(.sidebar-api-link, .sidebar-docs-link)::before {
+  content: "";
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  background-color: currentColor;
+  -webkit-mask: var(--sidebar-link-icon) center / contain no-repeat;
+  mask: var(--sidebar-link-icon) center / contain no-repeat;
+}
+
+.sidebar-api-link {
+  --sidebar-link-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='currentColor' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2a2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1m8 0h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1'/%3E%3C/svg%3E");
+}
+
+.sidebar-docs-link {
+  --sidebar-link-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='currentColor' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m12 19l-7-7l7-7m7 7H5'/%3E%3C/svg%3E");
+}
