@@ -240,6 +240,14 @@ export default defineConfig({
                                             ],
                                         },
                                         {
+                                            label: 'NFS',
+                                            collapsed: true,
+                                            items: [
+                                                'guides/node/storage/nfs/shares',
+                                                'guides/node/storage/nfs/settings',
+                                            ],
+                                        },
+                                        {
                                             label: 'iSCSI',
                                             collapsed: true,
                                             items: [

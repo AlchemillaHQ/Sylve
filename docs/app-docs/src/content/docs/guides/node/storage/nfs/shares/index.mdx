@@ -1,0 +1,113 @@
+---
+title: Shares
+description: Export mounted ZFS filesystems over NFS and control which clients can reach them.
+---
+
+import enableNFS from './enable-nfs.mp4'
+import nfsSharesOverview from './nfs-shares-overview.webp';
+import nfsShareDetails from './nfs-share-details.webp';
+import nfsShareAccess from './nfs-share-access.webp';
+import nfsShareRootConfirm from './nfs-share-root-confirm.webp';
+import nfsShareDelete from './nfs-share-delete.webp';
+
+NFS shares export a mounted ZFS filesystem to other hosts over the Network File System protocol. Each share is a rule that names one dataset, the clients allowed to mount it, and how their identities are treated. Sylve writes the enabled rules to `/etc/exports` and runs `nfsd` and `mountd` itself.
+
+Enable the **NFS** system service from **System Settings → Services** before creating shares. The **NFS** menu, with **Shares** and **Settings**, only appears while the service is enabled. Protocol versions, bind addresses, and Kerberos are configured on [Settings](/guides/node/storage/nfs/settings/).
+
+<video class="enable-nfs-walkthrough-video" autoplay muted loop playsinline controls aria-label="Enable NFS walkthrough">
+  <source src={enableNFS} type="video/mp4" />
+</video>
+
+:::caution
+Enabling NFS gives Sylve full control of NFS on the node. Sylve stops any running `nfsd` and `mountd`, clears every kernel export, and replaces `/etc/exports` with its own generated file. An existing `/etc/exports` is copied once to `/etc/exports.pre-sylve` before Sylve takes it over. Do not edit `/etc/exports` by hand or run the base system's NFS rc.d service alongside Sylve.
+:::
+
+Select a row to edit or delete that share.
+
+<img src={nfsSharesOverview.src} alt="Sylve NFS Shares page listing applied and disabled shares with their filesystems, mountpoints, access modes, security flavors, identity mapping, and authorized clients" />
+
+| Column | Meaning |
+| --- | --- |
+| **Status** | **Applied** when the exports are active, **Applying** while Sylve reconfigures NFS, **Pending** when the last apply did not complete, **Disabled** for disabled rules, and **Inactive** or **Unavailable** when NFS is not running or Sylve cannot manage it. The status reflects the NFS service as a whole, so all enabled shares show the same value. |
+| **Mapping** | **Root squash** when no mapping is set, **Root → user** for a Maproot mapping, or **All → user** for a Mapall mapping. |
+
+When an apply fails, an **NFS needs attention** banner appears above the table with the error and a link to **Settings**.
+
+## Create a share
+
+Select **New**. The dialog has **Details** and **Access** tabs. Configure both before selecting **Create Share**.
+
+### Details
+
+<img src={nfsShareDetails.src} alt="Create NFS Share dialog on the Details tab with the zroot/backups filesystem selected, a description entered, and Enabled checked" />
+
+| Option | Behavior |
+| --- | --- |
+| Filesystem | Required. The mounted ZFS filesystem to export. Datasets that cannot be exported are listed as unavailable with the reason. |
+| Description | Optional label shown in the table, up to 256 bytes. It is not written to the exports file, and changing only the description does not restart NFS. |
+| Enabled | When checked, the rule is exported. Clear it to keep the rule saved without exporting it. Default: checked. |
+
+A filesystem can be exported only when it:
+
+- is a ZFS filesystem, not a volume or snapshot, in one of Sylve's usable pools;
+- is mounted, unlocked, and has a normal absolute mountpoint (not `legacy`, `none`, or `/`);
+- has its effective ZFS `sharenfs` property set to `off`, including when inherited. Sylve never changes `sharenfs`;
+- is not a boot environment (`pool/ROOT/...`), Sylve's own data (`pool/sylve/...`), a dataset that contains either of those, or a dataset mounted on a system path such as `/usr`, `/var`, or `/etc`.
+
+Only the selected dataset is exported. Child datasets are separate filesystems and need their own shares.
+
+### Access
+
+<img src={nfsShareAccess.src} alt="Create NFS Share dialog on the Access tab with SYS security, one authorized client address, Maproot User set to root, and Read-only cleared" />
+
+| Option | Behavior |
+| --- | --- |
+| Security | Required. One or more of **SYS**, **KRB5**, **KRB5I**, and **KRB5P**. Default: **SYS**. Kerberos flavors require a Kerberos principal on [Settings](/guides/node/storage/nfs/settings/). |
+| Authorized Clients | IPv4 or IPv6 addresses and CIDR networks allowed to mount the share, up to 64 entries. Host bits are cleared, so `192.168.1.99/24` is saved as `192.168.1.0/24`. Hostnames, netgroups, scoped addresses such as `fe80::1%em0`, and `/0` networks are not accepted. Entries in one share must not overlap. |
+| Everyone | Exports the share to any host. It cannot be combined with Authorized Clients. |
+| Maproot User / Maproot Group | Maps requests from a remote `root` user to this local account. Leave empty for the default, which maps remote root to `nobody`. |
+| Mapall User / Mapall Group | Maps every remote user to this local account. Leave empty to keep client identities. |
+| Read-only | Exports the share read-only. Default: checked. |
+| All Directories | Lets clients mount any subdirectory of the dataset instead of only its mountpoint. Default: cleared. |
+
+A group requires the matching user, and Maproot and Mapall cannot be combined. Users and groups can be local accounts, such as [PAM users](/guides/node/settings/authentication/users/pam/), or Directory Services accounts. Sylve resolves them to numeric IDs when it applies the configuration. When a group is left empty, the user's primary and supplementary groups are used.
+
+Sylve asks for confirmation before saving a share that maps remote users to `root` or `0`, or that gives **Everyone** read-write access.
+
+<img src={nfsShareRootConfirm.src} alt="Confirmation dialog asking whether to allow remote root-level access to the NFS share before it is saved" />
+
+:::caution
+With **SYS** security, the NFS server trusts the user and group IDs that each client sends. Any host on an authorized network can act as any user, including root when Maproot is set to `root`. Restrict **Authorized Clients** to trusted hosts, keep the default root squash unless a client needs root access, and use **KRB5I** or **KRB5P** on networks you do not control.
+:::
+
+### Rules for several shares on one filesystem
+
+You can create more than one enabled share on the same filesystem, for example a read-write rule for one host and a read-only rule for a network. Their client lists must not overlap, and a share for **Everyone** must be the only enabled share on its filesystem. Shares on different filesystems, including a parent and its child, are not compared.
+
+## Edit, disable, or delete a share
+
+Select a row and select **Edit Share** to change the rule. Clear **Enabled** to stop exporting it while keeping its configuration. A share can always be disabled, even when its dataset is missing or unmounted.
+
+Select **Delete Share** to remove the rule. Deleting a share does not delete or change the dataset or its files.
+
+<img src={nfsShareDelete.src} alt="Sylve confirmation dialog warning that the selected NFS share will be permanently deleted" />
+
+:::caution
+Every change that affects access restarts NFS. Creating, enabling, disabling, deleting, or editing the access options of a share makes Sylve stop `nfsd` and `mountd`, clear all exports, regenerate `/etc/exports`, and start the services again. Connected clients are briefly interrupted, including clients of other shares.
+:::
+
+## Storage changes on shared datasets
+
+While a dataset is exported, Sylve blocks storage changes that affect it. This includes creating, deleting, or rolling back filesystems inside or above the shared dataset, changing its `mountpoint`, `canmount`, `readonly`, or `sharenfs` properties, and deleting its pool. Disable the affected shares first, then make the storage change and enable the shares again.
+
+Shares whose datasets are deleted through Sylve are disabled automatically.
+
+## Connecting from a client
+
+Clients mount a share by its mountpoint. For example, from another FreeBSD host:
+
+```sh
+mount -t nfs -o nfsv3,ro 192.168.1.132:/zroot/media /mnt/media
+```
+
+Sylve does not add firewall rules for NFS. If the node's firewall restricts inbound traffic, allow TCP port `2049` for NFS. NFSv3 clients also need port `111` for `rpcbind`, the **Mountd Port** set on [Settings](/guides/node/storage/nfs/settings/), and the dynamically assigned `statd` and `lockd` ports used for file locking.
