@@ -3,11 +3,11 @@ title: Shares
 description: Publish mounted ZFS filesystems as Samba shares and control their access.
 ---
 
-import sambaSharesOverview from './samba-shares-overview.png';
-import sambaShareDetails from './samba-share-details.png';
-import sambaShareAccess from './samba-share-access.png';
-import sambaShareOptions from './samba-share-options.png';
-import sambaShareDelete from './samba-share-delete.png';
+import sambaSharesOverview from './samba-shares-overview.webp';
+import sambaShareDetails from './samba-share-details.webp';
+import sambaShareAccess from './samba-share-access.webp';
+import sambaShareOptions from './samba-share-options.webp';
+import sambaShareDelete from './samba-share-delete.webp';
 
 Samba shares publish a mounted ZFS filesystem over SMB. Each share is bound to exactly one dataset, and a dataset can belong to only one Samba share. Create the filesystem first, then use **Storage → Samba → Shares** to publish it.
 
@@ -49,6 +49,8 @@ Choose one access mode. Authenticated access requires at least one selected user
 
 :::note
 Local Sylve users cannot be share principals: Sylve-only accounts have no host account, so Samba cannot authenticate them. Create or import a PAM user and enable their Samba credential (**Samba User** when creating, or **Create or update Samba user** when editing) before adding them to a share.
+
+When Directory Services has joined and enabled an Active Directory domain, directory users and groups also appear in these selectors. Directory selections are stored by SID, so reusing a directory name does not grant access to the previous identity.
 :::
 
 :::caution
