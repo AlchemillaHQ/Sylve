@@ -3,9 +3,9 @@ title: Records
 description: Advertise local services through user-created and Samba-managed mDNS records.
 ---
 
-import overview from "./mdns-records-overview.png";
-import form from "./mdns-record-form.png";
-import deletion from "./mdns-record-delete.png";
+import overview from "./mdns-records-overview.webp";
+import form from "./mdns-record-form.webp";
+import deletion from "./mdns-record-delete.webp";
 
 An mDNS record describes a service instance, its DNS-SD service type, port, optional TXT metadata, and where it is advertised. The table combines records you create with records that Samba manages automatically.
 
@@ -22,7 +22,7 @@ Enable the **mDNS** system service before creating records. A record remains sto
 | --- | --- |
 | **Source** | **User** records are created on this page. **Managed by Samba** records are derived from enabled Samba shares and Samba settings. |
 | **Active** | Shows whether the responder is currently advertising that record. A stored record can be inactive while the mDNS service is disabled or the responder is being rebuilt. |
-| **Interfaces** | Shows the record's own interface limit. **All** means it uses the global mDNS interface setting. |
+| **Interfaces** | Shows the record's own interface limit. **Global setting** means it inherits the global interface setting. |
 
 Samba-managed records are intentionally read-only here. They reflect Samba's **Advertise Samba (mDNS)** option and enabled shares, including Time Machine discovery where applicable. Change Samba configuration rather than trying to recreate or override those records.
 

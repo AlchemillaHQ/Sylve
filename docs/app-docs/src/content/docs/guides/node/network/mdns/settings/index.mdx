@@ -3,8 +3,8 @@ title: Settings
 description: Control the hostname and network interfaces used by Sylve's mDNS responder.
 ---
 
-import overview from "./mdns-settings-overview.png";
-import update from "./mdns-settings-update.png";
+import overview from "./mdns-settings-overview.webp";
+import update from "./mdns-settings-update.webp";
 
 Multicast DNS, or mDNS, lets devices on the local network discover services without a conventional DNS server. Sylve advertises its mDNS records only while the **mDNS** system service is enabled. Enable it from **System Settings → Services** before configuring this page.
 
@@ -27,7 +27,7 @@ Choose **Update** to change the responder configuration. Sylve validates the sel
 | Field | What it controls |
 | --- | --- |
 | **Interfaces** | Limits advertisements to the selected network interfaces. Leave it empty to advertise through all available interfaces. A selected interface must still exist when the settings are saved. |
-| **Hostname** | The hostname used by the responder. Leave it empty to use the node's system hostname. A custom hostname may contain DNS labels, numbers, and hyphens, with a maximum length of 253 characters. |
+| **Hostname** | The hostname used by the responder. Leave it empty to use the node's system hostname. A custom hostname may contain DNS labels, numbers, and hyphens, with a maximum length of 253 characters. it cannot contain dots or `.local`. |
 
 ## Choosing interfaces
 
