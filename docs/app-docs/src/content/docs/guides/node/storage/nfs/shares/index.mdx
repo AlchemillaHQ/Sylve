@@ -104,10 +104,16 @@ Shares whose datasets are deleted through Sylve are disabled automatically.
 
 ## Connecting from a client
 
-Clients mount a share by its mountpoint. For example, from another FreeBSD host:
+Clients mount a share by its mountpoint. For example, from a FreeBSD host on an authorized network:
 
 ```sh
 mount -t nfs -o nfsv3,ro 192.168.1.132:/zroot/media /mnt/media
 ```
+
+A successful mount does not mean every client user can read the files. With **SYS** security, the node checks the numeric user and group IDs sent by the client against the dataset's permissions, and Sylve does not change those permissions:
+
+- `root` on the client is mapped to `nobody` unless **Maproot** is set. Listing the mount as root fails with **Permission denied** or an input/output error when the dataset does not allow other users.
+- Client users need the same numeric UIDs and GIDs as the accounts that are granted access on the node. Only the groups the client sends are checked.
+- A dataset that is also a [Samba share](/guides/node/storage/samba/shares/) carries the ACL Sylve applied for Samba, which grants access only to that share's users and groups.
 
 Sylve does not add firewall rules for NFS. If the node's firewall restricts inbound traffic, allow TCP port `2049` for NFS. NFSv3 clients also need port `111` for `rpcbind`, the **Mountd Port** set on [Settings](/guides/node/storage/nfs/settings/), and the dynamically assigned `statd` and `lockd` ports used for file locking.
