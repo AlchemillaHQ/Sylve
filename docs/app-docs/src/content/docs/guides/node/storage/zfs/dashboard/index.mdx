@@ -7,7 +7,7 @@ The **ZFS Dashboard** is the operational overview for a node's imported ZFS pool
 
 Use the pool selector in the toolbar to switch between **All pools** and an individual pool. The dashboard refreshes live status while the page is visible, and the refresh button requests an immediate update. The timestamp in the toolbar shows when the displayed live data was sampled. A **Stale** badge means Sylve could not obtain a recent live sample, although historical performance data may still be available.
 
-![ZFS Dashboard showing the toolbar, four operational summary cards, and one healthy pool](./zfs-dashboard-overview.png)
+![ZFS Dashboard showing the toolbar, four operational summary cards, and one healthy pool](./zfs-dashboard-overview.webp)
 
 ## Operational summary
 
@@ -39,11 +39,11 @@ The **Performance** card charts historical logical I/O for the selected pool or 
 - **Bandwidth** compares read and write throughput over time.
 - **IOPS** compares read and write operations per second.
 - **Latency** shows read and write latency where the node can report it.
-- **History range** changes the time window used for the chart.
+- **History range** changes the time window used for the chart. Ranges: (**1H**, **24H**, **7D**, **30D**, and **70D**).
 
 The note below the chart states the available time span and sample resolution. A gap or unavailable series usually means that data was not collected for that interval or that the underlying counter is unavailable. Historical values describe logical ZFS I/O, not necessarily every physical device operation.
 
-![ZFS performance card with a historical bandwidth chart and controls for metric and time range](./zfs-dashboard-performance.png)
+![ZFS performance card with a historical bandwidth chart and controls for metric and time range](./zfs-dashboard-performance.webp)
 
 ## Node ARC
 
@@ -55,7 +55,7 @@ The **Node ARC** section describes the Adaptive Replacement Cache shared by ZFS 
 
 **Memory composition** breaks the current ARC allocation into data, metadata, other allocations, and headers. This is useful when determining whether the cache is primarily holding file data or filesystem metadata.
 
-![Node ARC card showing cache hit rate, ARC size and targets, memory composition, pressure counters, and L2ARC details](./zfs-dashboard-arc-overview.png)
+![Node ARC card showing cache hit rate, ARC size and targets, memory composition, pressure counters, and L2ARC details](./zfs-dashboard-arc-overview.webp)
 
 ## ARC pressure and L2ARC
 
