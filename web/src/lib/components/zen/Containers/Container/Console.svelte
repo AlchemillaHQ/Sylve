@@ -26,7 +26,8 @@ under sponsorship from the FreeBSD Foundation.
 		'update',
 		'upgrade',
 		'upgrade-stack',
-		'rollback'
+		'rollback',
+		'migrate'
 	];
 
 	const page = getContainerPage();

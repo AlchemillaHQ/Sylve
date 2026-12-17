@@ -130,16 +130,17 @@ const (
 )
 
 type Service struct {
-	DB           *gorm.DB
-	TelemetryDB  *gorm.DB
-	Cluster      *cluster.Service
-	Jail         jailServiceInterfaces.JailServiceInterface
-	Container    containerServiceInterfaces.BackupService
-	Network      networkServiceInterfaces.NetworkServiceInterface
-	VM           libvirtServiceInterfaces.LibvirtServiceInterface
-	GZFS         *gzfs.Client
-	startedAt    time.Time
-	mutationGate interface {
+	DB                 *gorm.DB
+	TelemetryDB        *gorm.DB
+	Cluster            *cluster.Service
+	Jail               jailServiceInterfaces.JailServiceInterface
+	Container          containerServiceInterfaces.BackupService
+	ContainerMigration containerServiceInterfaces.MigrationService
+	Network            networkServiceInterfaces.NetworkServiceInterface
+	VM                 libvirtServiceInterfaces.LibvirtServiceInterface
+	GZFS               *gzfs.Client
+	startedAt          time.Time
+	mutationGate       interface {
 		EnterMutation(context.Context) (context.Context, func(), error)
 	}
 

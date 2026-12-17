@@ -19,6 +19,9 @@ export interface ContainerError {
 
 const titles: Record<string, string> = {
 	lifecycle_task_in_progress: 'Another action is already running for this container',
+	container_migration_in_progress: 'This container is being migrated',
+	container_restore_in_progress: 'This container is being restored',
+	migration_in_progress: 'A migration is already running for this container',
 	container_service_not_enabled: 'Containers are not enabled on this node',
 	container_not_found: 'Container not found',
 	container_not_running: "The container isn't running",

@@ -5,7 +5,13 @@
 	import { Progress } from '$lib/components/ui/progress/index.js';
 	import * as Accordion from '$lib/components/ui/accordion/index.js';
 	import { getNodesResult } from '$lib/api/cluster/cluster';
-	import { migrateVM, migrateJail, validateMigration, cancelMigration } from '$lib/api/migration';
+	import {
+		migrateVM,
+		migrateJail,
+		migrateContainer,
+		validateMigration,
+		cancelMigration
+	} from '$lib/api/migration';
 	import { formatMigrationReason, formatMigrationReasons } from '$lib/utils/migration-messages';
 	import type { ClusterNode } from '$lib/types/cluster/cluster';
 	import type { ValidateResult } from '$lib/types/migration';
@@ -26,18 +32,27 @@
 		guestType,
 		guestId,
 		guestName = '',
+		taskGuestId,
+		guestLabel,
+		notice = '',
 		node,
 		sourceNodeUuid = '',
 		onSuccess = () => {}
 	}: {
 		open: boolean;
-		guestType: 'vm' | 'jail';
+		guestType: 'vm' | 'jail' | 'container';
 		guestId: number;
 		guestName?: string;
+		taskGuestId?: number;
+		guestLabel?: string;
+		notice?: string;
 		node: string;
 		sourceNodeUuid?: string;
 		onSuccess?: (targetHostname: string) => void;
 	} = $props();
+
+	let migrationGuestId = $state(0);
+	let pollGuestId = $derived(migrationGuestId || taskGuestId || guestId);
 
 	const PHASE_ORDER = [
 		'preflight',
@@ -219,7 +234,7 @@
 		}
 
 		for (const hostname of candidates) {
-			const tasks = await getRecentLifecycleTasks(10, guestType, guestId, hostname);
+			const tasks = await getRecentLifecycleTasks(10, guestType, pollGuestId, hostname);
 			if (!tasks || isAPIResponse(tasks) || !Array.isArray(tasks) || tasks.length === 0) {
 				continue;
 			}
@@ -353,6 +368,8 @@
 		let result;
 		if (guestType === 'vm') {
 			result = await migrateVM(guestId, selectedNodeUuid, targetPools, node);
+		} else if (guestType === 'container') {
+			result = await migrateContainer(guestId, selectedNodeUuid, targetPools, node);
 		} else {
 			result = await migrateJail(guestId, selectedNodeUuid, targetPools, node);
 		}
@@ -363,6 +380,7 @@
 			return;
 		}
 
+		migrationGuestId = result.guestId;
 		migrationTaskId = result.taskId;
 		sourceNode = node;
 		migrating = true;
@@ -385,7 +403,7 @@
 	async function pollMigrationStatus() {
 		if (!migrationTaskId) return;
 
-		const tasks = await getRecentLifecycleTasks(10, guestType, guestId, sourceNode || node);
+		const tasks = await getRecentLifecycleTasks(10, guestType, pollGuestId, sourceNode || node);
 		if (!tasks || isAPIResponse(tasks) || !Array.isArray(tasks) || tasks.length === 0) {
 			return;
 		}
@@ -469,6 +487,7 @@
 		targetHostname = '';
 		sourceNode = '';
 		cancellationRequested = false;
+		migrationGuestId = 0;
 		stopPolling();
 	}
 
@@ -502,7 +521,8 @@
 	}
 
 	function guestTypeLabel(): string {
-		return guestType === 'vm' ? 'VM' : 'Jail';
+		if (guestLabel) return guestLabel;
+		return { vm: 'VM', jail: 'Jail', container: 'Container' }[guestType];
 	}
 
 	function formatStatus(status: string): string {
@@ -548,6 +568,10 @@
 					: `Select which node to migrate this ${guestTypeLabel()} to.`}
 			</Dialog.Description>
 		</Dialog.Header>
+
+		{#if notice && !migrating}
+			<p class="text-muted-foreground text-xs">{notice}</p>
+		{/if}
 
 		{#if !migrating && guestType === 'vm'}
 			<div class="rounded-md border bg-muted/10 px-4">

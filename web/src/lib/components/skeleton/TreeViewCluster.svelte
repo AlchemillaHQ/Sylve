@@ -735,6 +735,17 @@
 							Update
 						</ContextMenu.Item>
 					{/if}
+					{#if canMigrate && onMigrate}
+						<ContextMenu.Separator />
+						<ContextMenu.Item
+							class="gap-2"
+							disabled={!mayMigrate || lifecycleActive}
+							onSelect={() => onMigrate(item)}
+						>
+							<span class="icon-[mdi--swap-horizontal] h-4 w-4"></span>
+							{item.stack ? 'Migrate Stack' : 'Migrate'}
+						</ContextMenu.Item>
+					{/if}
 				{:else if isStack}
 					{#if item.update}
 						<ContextMenu.Item
@@ -744,6 +755,18 @@
 						>
 							<span class="icon-[mdi--arrow-up-circle-outline] h-4 w-4"></span>
 							Update
+						</ContextMenu.Item>
+					{/if}
+					{#if canMigrate && onMigrate}
+						<ContextMenu.Item
+							class="gap-2"
+							disabled={!(item.children ?? []).every((member) =>
+								allowed('Guest.Migrate', `/container/${member.resourceId}`)
+							)}
+							onSelect={() => onMigrate(item)}
+						>
+							<span class="icon-[mdi--swap-horizontal] h-4 w-4"></span>
+							Migrate
 						</ContextMenu.Item>
 					{/if}
 					<ContextMenu.Item

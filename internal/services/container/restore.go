@@ -44,6 +44,7 @@ type restoreMember struct {
 type restore struct {
 	s           *Service
 	fresh       bool
+	migrate     bool
 	copy        *containerServiceInterfaces.RestoreCopy
 	source      string
 	stack       string
@@ -92,7 +93,10 @@ func (r *restore) prepare(ctx context.Context, req containerServiceInterfaces.Re
 	if len(req.Members) == 0 {
 		return fmt.Errorf("container_restore_members_required")
 	}
-	r.copy, r.fresh = req.Copy, req.New || req.Copy != nil
+	if req.Migrate && req.Copy != nil {
+		return fmt.Errorf("container_restore_request_invalid")
+	}
+	r.copy, r.fresh, r.migrate = req.Copy, req.New || req.Copy != nil || req.Migrate, req.Migrate
 	r.ocids, r.datasets = map[uint]uint{}, map[string]string{}
 	for _, member := range req.Members {
 		metadata, err := readMetadata(member.Root)
@@ -317,6 +321,8 @@ func (r *restore) ensureStackNetwork(ctx context.Context) error {
 	}
 	if _, err := r.s.networkByName(ctx, saved.Name); err == nil {
 		return nil
+	} else if r.migrate {
+		return err
 	}
 	if r.copy != nil {
 		network, err := r.s.CreateNetwork(ctx, containerServiceInterfaces.NetworkRequest{Name: saved.Name, Subnet: strings.TrimSpace(r.copy.Subnet)})
@@ -502,7 +508,7 @@ func (r *restore) reserveIdentities(ctx context.Context) error {
 			missing = append(missing, member.record.OCID)
 		}
 	}
-	if len(missing) == 0 || r.s.identity == nil {
+	if len(missing) == 0 || r.s.identity == nil || r.migrate {
 		return nil
 	}
 	reservation, err := r.s.identity.ReserveGuestIdentities(ctx, clusterModels.GuestIdentityKindContainer, missing)
@@ -578,7 +584,7 @@ func (r *restore) Apply(ctx context.Context) ([]string, error) {
 		record := member.record
 		if err := s.recreate(ctx, record, r.running[record.OCID]); err != nil {
 			startErrs = append(startErrs, fmt.Errorf("%s: %w", record.Name, err))
-		} else if !r.running[record.OCID] {
+		} else if !r.running[record.OCID] && !r.migrate {
 			r.notes = append(r.notes, fmt.Sprintf("%s: restored stopped", record.Name))
 		}
 		s.refreshMetadata(ctx, record.OCID)

@@ -27,6 +27,7 @@ import (
 	"github.com/alchemillahq/sylve/internal/db/models"
 	clusterModels "github.com/alchemillahq/sylve/internal/db/models/cluster"
 	containerModels "github.com/alchemillahq/sylve/internal/db/models/container"
+	"github.com/alchemillahq/sylve/internal/db/replicationguard"
 	clusterServiceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services/cluster"
 	containerServiceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services/container"
 	"github.com/alchemillahq/sylve/internal/logger"
@@ -507,6 +508,9 @@ func (s *Service) UpdateOptions(ctx context.Context, ocid uint, req containerSer
 	if err != nil {
 		return err
 	}
+	if err := s.requireIdle(ctx, ocid); err != nil {
+		return err
+	}
 	updates := map[string]any{}
 	if req.Title != nil {
 		title := strings.TrimSpace(*req.Title)
@@ -559,9 +563,13 @@ func (s *Service) UpdateOptions(ctx context.Context, ocid uint, req containerSer
 
 func (s *Service) StartAtBootOCIDs(ctx context.Context) ([]uint, error) {
 	var ids []uint
-	err := s.DB.WithContext(ctx).Model(&containerModels.Container{}).
-		Where("start_at_boot = ? AND creation_pending = ?", true, false).
-		Order("start_order ASC, oc_id ASC").Pluck("oc_id", &ids).Error
+	query := s.DB.WithContext(ctx).Model(&containerModels.Container{}).
+		Where("start_at_boot = ? AND creation_pending = ?", true, false)
+	if replicationguard.GuestOperationSchemaReady(s.DB) {
+		query = query.Where("NOT EXISTS (SELECT 1 FROM replication_guest_operations o WHERE o.guest_type = ? AND o.guest_id = containers.oc_id)",
+			clusterModels.GuestIdentityKindContainer)
+	}
+	err := query.Order("start_order ASC, oc_id ASC").Pluck("oc_id", &ids).Error
 	return ids, err
 }
 

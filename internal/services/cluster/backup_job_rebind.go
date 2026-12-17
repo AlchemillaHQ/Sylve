@@ -177,7 +177,8 @@ func (s *Service) prepareBackupJobRunnerRebind(
 	guestType = strings.ToLower(strings.TrimSpace(guestType))
 	newRunnerNodeID = strings.TrimSpace(newRunnerNodeID)
 	token = strings.TrimSpace(token)
-	if (guestType != clusterModels.BackupJobModeVM && guestType != clusterModels.BackupJobModeJail) ||
+	if (guestType != clusterModels.BackupJobModeVM && guestType != clusterModels.BackupJobModeJail &&
+		guestType != clusterModels.BackupJobModeContainer) ||
 		guestID == 0 || newRunnerNodeID == "" || token == "" {
 		return fmt.Errorf("backup_job_runner_rebind_input_invalid")
 	}

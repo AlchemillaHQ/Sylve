@@ -10,7 +10,9 @@ under sponsorship from the FreeBSD Foundation.
 
 <script lang="ts">
 	import { storage } from '$lib';
+	import { getNodes } from '$lib/api/cluster/cluster';
 	import { checkContainerUpdates, getContainers } from '$lib/api/container/container';
+	import MigrateModal from '$lib/components/custom/VM/MigrateModal.svelte';
 	import * as Breadcrumb from '$lib/components/ui/breadcrumb/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
@@ -18,6 +20,7 @@ under sponsorship from the FreeBSD Foundation.
 	import type { DataTableFeatures } from '$lib/components/zen/DataTable/features';
 	import MenuAction from '$lib/components/zen/Storage/Disks/MenuAction.svelte';
 	import { allowed, nodePath } from '$lib/stores/permissions.svelte';
+	import type { ClusterNode } from '$lib/types/cluster/cluster';
 	import type { APIResponse } from '$lib/types/common';
 	import { containerTitle, type ContainerAction } from '$lib/types/container/container';
 	import { formatBytesBinary } from '$lib/utils/bytes';
@@ -28,6 +31,7 @@ under sponsorship from the FreeBSD Foundation.
 	import { onDestroy } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { toast } from 'svelte-sonner';
+	import { cluster, loadCluster } from '../cluster.svelte';
 	import BlockedButton from '../Datacenter/Backups/BlockedButton.svelte';
 	import ServiceNotice from '../Shares/iSCSI/ServiceNotice.svelte';
 	import type { Tone } from '../VMs/vms';
@@ -39,10 +43,12 @@ under sponsorship from the FreeBSD Foundation.
 		imageParts,
 		isRunning,
 		liveStates,
+		migrateBlock,
 		networkLabel,
 		powerBlock,
 		sendAction,
 		stackDeleteBlock,
+		stackMigrateBlock,
 		stackPowerBlock,
 		stackStatus,
 		stackUpdateBlock,
@@ -78,6 +84,9 @@ under sponsorship from the FreeBSD Foundation.
 		members: Item[];
 	} | null>(null);
 	let renaming = $state.raw<{ stack: string; title: string } | null>(null);
+	let migrating = $state.raw<{ container: Item; title: string; members: Item[] } | null>(null);
+	let migrateOpen = $state(false);
+	let nodes = $state.raw<ClusterNode[]>([]);
 	let creating = $state(0);
 	const acting = new SvelteSet<number>();
 	let generation = 0;
@@ -116,6 +125,10 @@ under sponsorship from the FreeBSD Foundation.
 	}
 
 	void load(true);
+	void loadCluster();
+	void asResult(getNodes(lifetime.signal)).then((result) => {
+		if (!lifetime.signal.aborted && Array.isArray(result)) nodes = result;
+	});
 	const interval = useInterval(() => (storage.idle ? 60_000 : busy ? 2_000 : 10_000), {
 		callback: () => {
 			if (storage.visible && serviceOn) void load();
@@ -211,6 +224,17 @@ under sponsorship from the FreeBSD Foundation.
 
 	function canEach(members: Item[], privilege: string): boolean {
 		return members.every((member) => allowed(privilege, `/container/${member.ocId}`));
+	}
+
+	function canMigrate(members: Item[]): boolean {
+		return (
+			canEach(members, 'Guest.Migrate') && allowed('Sys.Audit', '/') && allowed('Sys.Modify', '/')
+		);
+	}
+
+	function migrate(container: Item, title: string, members: Item[]) {
+		migrating = { container, title, members };
+		migrateOpen = true;
 	}
 
 	function reach(container: Item, state: Live | undefined): string {
@@ -533,6 +557,20 @@ under sponsorship from the FreeBSD Foundation.
 							: 'You can’t change all of its containers'}
 						onSelect={() => (renaming = { stack: entry.stack, title: entry.title })}
 					/>
+					<MenuAction
+						label="Migrate…"
+						icon="icon-[lucide--send]"
+						blocked={waiting ||
+							stackMigrateBlock(
+								members,
+								live,
+								nodes,
+								hostname,
+								canMigrate(members),
+								cluster.known ? cluster.enabled : null
+							)}
+						onSelect={() => migrate(members[0], entry.title, members)}
+					/>
 					<DropdownMenu.Separator />
 					<MenuAction
 						label="Delete…"
@@ -592,6 +630,36 @@ under sponsorship from the FreeBSD Foundation.
 						blocked={webBlock(container, state, hostname)}
 						onSelect={() =>
 							window.open(webUrl(container, state, hostname), '_blank', 'noopener,noreferrer')}
+					/>
+					<MenuAction
+						label={container.stack ? 'Migrate Stack…' : 'Migrate…'}
+						icon="icon-[lucide--send]"
+						blocked={waiting ||
+							(container.stack
+								? stackMigrateBlock(
+										stackOf(container),
+										live,
+										nodes,
+										hostname,
+										canMigrate(stackOf(container)),
+										cluster.known ? cluster.enabled : null
+									)
+								: migrateBlock(
+										container,
+										state,
+										nodes,
+										hostname,
+										canMigrate([container]),
+										cluster.known ? cluster.enabled : null
+									))}
+						onSelect={() =>
+							migrate(
+								container,
+								container.stack
+									? container.stackTitle || container.stack
+									: containerTitle(container),
+								stackOf(container)
+							)}
 					/>
 					<DropdownMenu.Separator />
 					<MenuAction
@@ -742,6 +810,25 @@ under sponsorship from the FreeBSD Foundation.
 		members={target.members}
 		onClose={() => (removing = null)}
 		onDone={() => void load(true)}
+	/>
+{/if}
+
+{#if migrating && migrateOpen}
+	{@const target = migrating}
+	<MigrateModal
+		bind:open={migrateOpen}
+		guestType="container"
+		guestId={target.container.ocId}
+		guestName={target.title}
+		guestLabel={target.members.length ? 'stack' : undefined}
+		taskGuestId={target.members.length
+			? Math.min(...target.members.map((member) => member.ocId))
+			: target.container.ocId}
+		notice={target.members.length > 1
+			? `The whole stack moves: ${target.members.map((member) => member.name).join(', ')}.`
+			: ''}
+		node={hostname}
+		onSuccess={() => void load(true)}
 	/>
 {/if}
 

@@ -16,6 +16,7 @@ import (
 	"io"
 	"maps"
 	"os/exec"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -27,6 +28,7 @@ import (
 	jailModels "github.com/alchemillahq/sylve/internal/db/models/jail"
 	taskModels "github.com/alchemillahq/sylve/internal/db/models/task"
 	vmModels "github.com/alchemillahq/sylve/internal/db/models/vm"
+	containerServiceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services/container"
 	libvirtServiceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services/libvirt"
 	"github.com/alchemillahq/sylve/internal/logger"
 	"github.com/alchemillahq/sylve/internal/remoteexec"
@@ -37,11 +39,14 @@ import (
 )
 
 type targetMigrationImportRequest struct {
-	GuestID            uint              `json:"guestId"`
-	OperationToken     string            `json:"operationToken"`
-	StartGuest         *bool             `json:"startGuest"`
-	SourceDatasetRoots []string          `json:"sourceDatasetRoots"`
-	TargetPools        map[string]string `json:"targetPools,omitempty"`
+	GuestID            uint                                          `json:"guestId"`
+	OperationToken     string                                        `json:"operationToken"`
+	StartGuest         *bool                                         `json:"startGuest"`
+	SourceDatasetRoots []string                                      `json:"sourceDatasetRoots"`
+	TargetPools        map[string]string                             `json:"targetPools,omitempty"`
+	Members            []uint                                        `json:"members,omitempty"`
+	Running            []uint                                        `json:"running,omitempty"`
+	Networks           []containerServiceInterfaces.MigrationNetwork `json:"networks,omitempty"`
 }
 
 type targetMigrationImportReceipt struct {
@@ -52,6 +57,8 @@ type targetMigrationImportReceipt struct {
 	StartGuest         *bool             `json:"startGuest"`
 	SourceDatasetRoots []string          `json:"sourceDatasetRoots"`
 	TargetPools        map[string]string `json:"targetPools,omitempty"`
+	Members            []uint            `json:"members,omitempty"`
+	Running            []uint            `json:"running,omitempty"`
 }
 
 // countingReader counts the bytes read through it, for transfer progress.
@@ -113,6 +120,22 @@ func (s *Service) phasePreflight(ctx context.Context, mp *migrationPayload, task
 		}
 	}
 
+	if task.GuestType == taskModels.GuestTypeContainer {
+		source, err := s.containerSource(ctx, task.GuestID)
+		if err != nil {
+			return fmt.Errorf("container_not_found_for_preflight: %w", err)
+		}
+		if !slices.Contains(source.Members, task.GuestID) {
+			return fmt.Errorf("migration_container_anchor_invalid")
+		}
+		mp.Members, mp.Stack = source.Members, source.Stack
+		reasons := s.containerMemberReasons(ctx, mp.Members, task.GuestID, targetNode)
+		reasons = append(reasons, s.validateContainerPreflight(ctx, task.GuestID, targetNode, mp.TargetPools)...)
+		if hard := hardMigrationPreflightReasons(reasons); len(hard) > 0 {
+			return fmt.Errorf("%s", strings.Join(hard, "; "))
+		}
+	}
+
 	return nil
 }
 
@@ -124,6 +147,11 @@ const (
 )
 
 func (s *Service) phaseInitialReplication(ctx context.Context, mp *migrationPayload, task taskModels.GuestLifecycleTask) error {
+	if task.GuestType == taskModels.GuestTypeContainer {
+		if err := s.prepareContainerTarget(ctx, mp, task); err != nil {
+			return err
+		}
+	}
 	sent, err := s.replicateGuestDatasets(ctx, mp, task, "initial")
 	if err != nil {
 		return err
@@ -131,7 +159,7 @@ func (s *Service) phaseInitialReplication(ctx context.Context, mp *migrationPayl
 	// A running guest keeps writing during the full send. Catch-up passes
 	// send those writes while it still runs, so the final sync, which runs
 	// with the guest stopped, only sends what the last pass missed.
-	active, err := s.sourceGuestActive(task)
+	active, err := s.sourceGuestActive(ctx, task, mp)
 	if err != nil || !active {
 		return err
 	}
@@ -190,7 +218,7 @@ func (s *Service) replicateGuestDatasets(ctx context.Context, mp *migrationPaylo
 	}
 
 	for _, dataset := range datasets {
-		if !isCanonicalMigrationGuestDataset(dataset, task.GuestType, task.GuestID) {
+		if !migrationRootAllowed(task, mp, dataset) {
 			return 0, fmt.Errorf("migration_source_dataset_root_invalid: %s", dataset)
 		}
 	}
@@ -207,6 +235,11 @@ func (s *Service) replicateGuestDatasets(ctx context.Context, mp *migrationPaylo
 			return 0, fmt.Errorf("jail_runtime_service_unavailable")
 		}
 		metadataWriter = s.Jail.WriteJailJSON
+	case taskModels.GuestTypeContainer:
+		if s.Container == nil {
+			return 0, fmt.Errorf("container_service_unavailable")
+		}
+		metadataWriter = func(uint) error { return s.Container.WriteMigrationMetadata(ctx, mp.Members) }
 	}
 	if err := flushMigrationGuestMetadata(task.GuestType, task.GuestID, metadataWriter); err != nil {
 		return 0, err
@@ -232,9 +265,7 @@ func (s *Service) replicateGuestDatasets(ctx context.Context, mp *migrationPaylo
 	var total uint64
 	for _, root := range TargetDatasetRoots(datasets, mp.TargetPools) {
 		dataset := root.Source
-		target := TargetDatasetRequest{
-			GuestType: task.GuestType, GuestID: task.GuestID, OperationToken: mp.OperationToken, Dataset: root.Receive,
-		}
+		target := migrationTargetRequest(task, mp.OperationToken, root.Receive)
 
 		mp.PhaseMessage = fmt.Sprintf("%s: %s", message, dataset)
 		s.updateTaskPhase(task.ID, *mp)
@@ -573,7 +604,7 @@ func (s *Service) cleanupPreCutoverMigrationSnapshots(
 		return nil
 	}
 	for _, root := range roots {
-		if !isCanonicalMigrationGuestDataset(root, task.GuestType, task.GuestID) {
+		if !migrationRootAllowed(task, &payload, root) {
 			return fmt.Errorf("migration_cleanup_dataset_root_invalid: %s", root)
 		}
 	}
@@ -586,9 +617,7 @@ func (s *Service) cleanupPreCutoverMigrationSnapshots(
 	}
 
 	for _, root := range TargetDatasetRoots(roots, payload.TargetPools) {
-		target := TargetDatasetRequest{
-			GuestType: task.GuestType, GuestID: task.GuestID, OperationToken: payload.OperationToken, Dataset: root.Receive,
-		}
+		target := migrationTargetRequest(task, payload.OperationToken, root.Receive)
 		if err := s.writeTargetDataset(ctx, payload.TargetNodeUUID, "migration-target-cleanup", target); err != nil {
 			cleanupErrs = append(cleanupErrs, fmt.Errorf("cleanup_remote_migration_snapshots_%s_failed: %w", root.Receive, err))
 		}
@@ -624,14 +653,24 @@ func (s *Service) phaseStopSource(ctx context.Context, mp *migrationPayload, tas
 			return fmt.Errorf("jail_runtime_service_unavailable")
 		}
 		stopSource = func() error { return s.Jail.JailActionContext(ctx, int(task.GuestID), "stop") }
+	case taskModels.GuestTypeContainer:
+		if s.Container == nil {
+			return fmt.Errorf("container_service_unavailable")
+		}
+		stopSource = func() error { return s.Container.StopForMigration(ctx, mp.Members) }
 	default:
 		return fmt.Errorf("unsupported_guest_type: %s", task.GuestType)
 	}
-	sourceActive := func() (bool, error) { return s.sourceGuestActive(task) }
+	sourceActive := func() (bool, error) { return s.sourceGuestActive(ctx, task, mp) }
 
 	active, err := sourceActive()
 	if err != nil {
 		return err
+	}
+	if task.GuestType == taskModels.GuestTypeContainer && mp.OriginalRunning == nil {
+		if mp.Running, err = s.Container.RunningMembers(ctx, mp.Members); err != nil {
+			return err
+		}
 	}
 	if err := persistMigrationOriginalRunning(mp, active, func() error {
 		return s.persistTaskPhase(task.ID, *mp)
@@ -657,8 +696,17 @@ func (s *Service) phaseStopSource(ctx context.Context, mp *migrationPayload, tas
 }
 
 // sourceGuestActive reports whether the guest is running on this node.
-func (s *Service) sourceGuestActive(task taskModels.GuestLifecycleTask) (bool, error) {
+func (s *Service) sourceGuestActive(ctx context.Context, task taskModels.GuestLifecycleTask, mp *migrationPayload) (bool, error) {
 	switch task.GuestType {
+	case taskModels.GuestTypeContainer:
+		if s.Container == nil {
+			return false, fmt.Errorf("container_service_unavailable")
+		}
+		running, err := s.Container.RunningMembers(ctx, mp.Members)
+		if err != nil {
+			return false, fmt.Errorf("container_state_check_failed: %w", err)
+		}
+		return len(running) > 0, nil
 	case taskModels.GuestTypeVM:
 		if s.Libvirt == nil {
 			return false, fmt.Errorf("vm_runtime_service_unavailable")
@@ -733,8 +781,11 @@ func (s *Service) phaseStartTarget(ctx context.Context, mp *migrationPayload, ta
 		return fmt.Errorf("migration_original_running_state_missing")
 	}
 	name := "migration-import-jail"
-	if task.GuestType == taskModels.GuestTypeVM {
+	switch task.GuestType {
+	case taskModels.GuestTypeVM:
 		name = "migration-import-vm"
+	case taskModels.GuestTypeContainer:
+		name = "migration-import-container"
 	}
 	request := targetMigrationImportRequest{
 		GuestID:            task.GuestID,
@@ -743,7 +794,14 @@ func (s *Service) phaseStartTarget(ctx context.Context, mp *migrationPayload, ta
 		SourceDatasetRoots: append([]string(nil), mp.SourceDatasetRoots...),
 		TargetPools:        mp.TargetPools,
 	}
-	callCtx, cancel := context.WithTimeout(ctx, 120*time.Second)
+	timeout := 120 * time.Second
+	if task.GuestType == taskModels.GuestTypeContainer {
+		if err := s.containerImport(ctx, mp, task, &request); err != nil {
+			return err
+		}
+		timeout = 30 * time.Minute
+	}
+	callCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	receipt, err := cluster.CallNode[targetMigrationImportRequest, targetMigrationImportReceipt](
 		callCtx, s.Cluster, mp.TargetNodeUUID, name, request,
@@ -755,6 +813,9 @@ func (s *Service) phaseStartTarget(ctx context.Context, mp *migrationPayload, ta
 		receipt, task.GuestID, operationToken, *mp.OriginalRunning, mp.SourceDatasetRoots, mp.TargetPools,
 	); err != nil {
 		return err
+	}
+	if !slices.Equal(receipt.Members, request.Members) || !slices.Equal(receipt.Running, request.Running) {
+		return fmt.Errorf("import_on_target_receipt_mismatch")
 	}
 	if len(receipt.Warnings) > 0 {
 		mp.Warnings = receipt.Warnings
@@ -864,8 +925,20 @@ func (s *Service) phaseCleanupSource(ctx context.Context, mp *migrationPayload, 
 		return fmt.Errorf("migration_cleanup_source_dataset_roots_missing")
 	}
 	for _, dataset := range datasets {
-		if !isCanonicalMigrationGuestDataset(dataset, task.GuestType, task.GuestID) {
+		if !migrationRootAllowed(task, mp, dataset) {
 			return fmt.Errorf("migration_cleanup_dataset_root_invalid: %s", dataset)
+		}
+	}
+
+	if task.GuestType == taskModels.GuestTypeContainer {
+		if s.Container == nil {
+			return fmt.Errorf("container_service_unavailable")
+		}
+		if active, err := s.sourceGuestActive(ctx, task, mp); err != nil || active {
+			return errors.Join(fmt.Errorf("migration_cleanup_container_still_running"), err)
+		}
+		if err := s.Container.RetireMigrated(ctx, mp.Members); err != nil {
+			return fmt.Errorf("retire_container_metadata_failed: %w", err)
 		}
 	}
 
@@ -956,6 +1029,7 @@ func (s *Service) phaseCleanupSource(ctx context.Context, mp *migrationPayload, 
 				}
 			}
 		}
+	case taskModels.GuestTypeContainer:
 	default:
 		return fmt.Errorf("unsupported_guest_type: %s", task.GuestType)
 	}

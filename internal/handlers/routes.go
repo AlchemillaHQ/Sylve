@@ -247,6 +247,7 @@ func RegisterRoutes(r *gin.Engine,
 			containers.GET("/:ocid/stats", containerHandlers.GetContainerStatsBootstrap(containerService))
 			containers.GET("/:ocid/stats/:step", containerHandlers.GetContainerStats(containerService))
 			containers.GET("/:ocid/console", containerHandlers.HandleContainerConsole(containerService))
+			containers.POST("/:ocid/migrations", migrationHandlers.MigrateContainer(migrationService, lifecycleService))
 		}
 	}
 
@@ -1012,7 +1013,7 @@ func RegisterRoutes(r *gin.Engine,
 
 	leaderOnly := clusterHandlers.LeaderOnly(clusterService)
 
-	migrationHandlers.RegisterCalls(clusterService, zeltaService, libvirtService, jailService, systemService)
+	migrationHandlers.RegisterCalls(clusterService, zeltaService, libvirtService, jailService, migrationService.Container, systemService)
 
 	intraCluster := api.Group("/intra-cluster")
 	intraCluster.Use(middleware.EnsureAuthenticated(authService))

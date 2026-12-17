@@ -846,10 +846,13 @@
 
 	function containerActionLabel(path: string, method: string, response: unknown): string | null {
 		const verb = method.toUpperCase();
-		let match = path.match(/^\/api\/container\/(\d+)(?:\/(options|console)|\/actions\/(\w+))?$/);
+		let match = path.match(
+			/^\/api\/container\/(\d+)(?:\/(options|console|migrations)|\/actions\/(\w+))?$/
+		);
 		if (match) {
 			const identity = containerIdentityLabel(Number(match[1]));
 			if (match[3]) return `Container - ${toTitleCase(match[3])} - ${identity}`;
+			if (match[2] === 'migrations') return `Container - Migrate - ${identity}`;
 			if (match[2] === 'console') return `Container Console - Session - ${identity}`;
 			if (match[2] === 'options') return `Container - Update Options - ${identity}`;
 			if (verb === 'PUT') return `Container - Update - ${identity}`;

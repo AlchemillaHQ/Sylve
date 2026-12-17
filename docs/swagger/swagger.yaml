@@ -18918,6 +18918,69 @@ paths:
       summary: Get container logs
       tags:
       - Container
+  /container/{ocid}/migrations:
+    post:
+      consumes:
+      - application/json
+      description: Validate and queue an asynchronous migration of a container, together
+        with the rest of its stack, to another cluster node
+      parameters:
+      - description: Container OCID
+        in: path
+        minimum: 1
+        name: ocid
+        required: true
+        type: integer
+      - description: Migration target
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers_migration.MigrateGuestRequest'
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-internal_handlers_migration_MigrationTaskResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Queue a Container migration
+      tags:
+      - Container
   /container/{ocid}/options:
     patch:
       consumes:
@@ -31325,13 +31388,14 @@ paths:
       - Tasks
   /tasks/migration/validate:
     get:
-      description: Run a side-effect-free migration preflight for one VM or jail and
-        target node UUID
+      description: Run a side-effect-free migration preflight for one VM, jail or
+        container (with its stack) and target node UUID
       parameters:
       - description: Guest type
         enum:
         - vm
         - jail
+        - container
         in: query
         name: guestType
         required: true

@@ -14200,9 +14200,11 @@ msgstr ""
 msgid "Demotion"
 msgstr ""
 
+#: src/lib/components/custom/Container/Layout.svelte
 #: src/lib/components/custom/Jail/Layout.svelte
 #: src/lib/components/custom/VM/MigrateModal.svelte
 #: src/lib/components/custom/VM/Summary/Page.svelte
+#: src/lib/components/skeleton/TreeViewCluster.svelte
 #: src/lib/components/zen/Jails/Jail/Jail.svelte
 #: src/lib/components/zen/VMs/VM/VM.svelte
 msgid "Migrate"
@@ -14248,6 +14250,7 @@ msgstr ""
 msgid "Target node is valid for migration."
 msgstr ""
 
+#: src/lib/components/skeleton/TreeViewCluster.svelte
 #: src/lib/components/skeleton/TreeViewCluster.svelte
 #: src/lib/components/skeleton/TreeViewCluster.svelte
 msgid "<0/> Migrate"
@@ -25789,6 +25792,7 @@ msgstr ""
 #: src/lib/components/custom/DataCenter/Backups/Jobs/OOBRestore.svelte
 #: src/lib/components/custom/DataCenter/Backups/Jobs/Restore.svelte
 #: src/lib/components/custom/Task/Activity.svelte
+#: src/lib/components/custom/VM/MigrateModal.svelte
 #: src/lib/components/skeleton/BottomPanel.svelte
 #: src/lib/components/zen/Containers/Container/Network.svelte
 #: src/lib/components/zen/Containers/Spec/Network.svelte
@@ -27328,10 +27332,13 @@ msgstr ""
 msgid "Role deleted"
 msgstr ""
 
+#: src/lib/components/custom/Container/Layout.svelte
 #: src/lib/components/custom/DataCenter/Layout.svelte
 #: src/lib/components/custom/DataCenter/Layout.svelte
 #: src/lib/components/zen/Containers/Container/Container.svelte
 #: src/lib/components/zen/Containers/Container/Container.svelte
+#: src/lib/components/zen/Containers/Container/Container.svelte
+#: src/lib/components/zen/Containers/Containers.svelte
 #: src/lib/components/zen/Jails/Jail/Jail.svelte
 #: src/lib/components/zen/Jails/Jail/Jail.svelte
 #: src/lib/components/zen/Jails/Jail/Jail.svelte
@@ -27474,9 +27481,13 @@ msgstr ""
 msgid "Guest.Clone"
 msgstr ""
 
+#: src/lib/components/custom/Container/Layout.svelte
 #: src/lib/components/custom/Jail/Layout.svelte
 #: src/lib/components/custom/VM/Summary/Page.svelte
 #: src/lib/components/skeleton/TreeViewCluster.svelte
+#: src/lib/components/skeleton/TreeViewCluster.svelte
+#: src/lib/components/zen/Containers/Container/Container.svelte
+#: src/lib/components/zen/Containers/Containers.svelte
 #: src/lib/components/zen/Jails/Jail/Jail.svelte
 #: src/lib/components/zen/VMs/VM/VM.svelte
 msgid "Guest.Migrate"
@@ -27643,12 +27654,15 @@ msgstr ""
 msgid "Inherit network from the host · Needs Sys.Modify on this node"
 msgstr ""
 
+#: src/lib/components/custom/Container/Layout.svelte
 #: src/lib/components/custom/Jail/Create/Network.svelte
 #: src/lib/components/custom/Jail/Create/Storage.svelte
 #: src/lib/components/custom/Jail/Network/Page.svelte
 #: src/lib/components/custom/iSCSI/Targets.svelte
 #: src/lib/components/custom/iSCSI/Targets.svelte
+#: src/lib/components/zen/Containers/Container/Container.svelte
 #: src/lib/components/zen/Containers/Container/SpecDialog.svelte
+#: src/lib/components/zen/Containers/Containers.svelte
 #: src/lib/components/zen/Containers/Containers.svelte
 #: src/lib/components/zen/Containers/Create/Create.svelte
 #: src/lib/components/zen/Containers/Networks/Networks.svelte
@@ -53629,4 +53643,35 @@ msgstr ""
 
 #: src/lib/components/zen/Containers/Container/Snapshots/Snapshots.svelte
 msgid "You can’t delete snapshots of this container"
+msgstr ""
+
+#. 0: identity
+#: src/lib/components/skeleton/BottomPanel.svelte
+msgid "Container - Migrate - {0}"
+msgstr ""
+
+#: src/lib/components/skeleton/TreeViewCluster.svelte
+msgid "Migrate Stack"
+msgstr ""
+
+#: src/lib/components/zen/Containers/Container/Container.svelte
+#: src/lib/components/zen/Containers/Containers.svelte
+#: src/lib/components/zen/Containers/Containers.svelte
+msgid "Migrate…"
+msgstr ""
+
+#: src/lib/components/zen/Containers/Container/Container.svelte
+#: src/lib/components/zen/Containers/Containers.svelte
+msgid "Migrate Stack…"
+msgstr ""
+
+#. 0: members.map((member) => member.name).join(', ')
+#. 0: target.members.map((member) => member.name).join(', ')
+#: src/lib/components/zen/Containers/Container/Container.svelte
+#: src/lib/components/zen/Containers/Containers.svelte
+msgid "The whole stack moves: {0}."
+msgstr ""
+
+#: src/lib/components/custom/Container/Summary/Page.svelte
+msgid "Migrating"
 msgstr ""

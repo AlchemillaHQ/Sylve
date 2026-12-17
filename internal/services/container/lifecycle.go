@@ -29,7 +29,7 @@ import (
 )
 
 var Actions = []string{"create", "create-stack", "start", "stop", "restart", "kill", "update", "upgrade", "upgrade-stack", "delete",
-	"snapshot", "rollback", "delete-snapshot"}
+	"snapshot", "rollback", "delete-snapshot", "migrate"}
 
 func (s *Service) ValidateTask(ctx context.Context, ocid uint, action, payload string) error {
 	switch action {
@@ -79,6 +79,9 @@ func (s *Service) ValidateTask(ctx context.Context, ocid uint, action, payload s
 			return err
 		}
 	}
+	if err := s.requireStackIdle(ctx, ocid); err != nil {
+		return err
+	}
 	record, err := s.record(ctx, ocid)
 	if err != nil {
 		return err
@@ -102,6 +105,11 @@ func (s *Service) ExecuteTask(ctx context.Context, ocid uint, action, payload st
 	lock := s.guestLock(ocid)
 	lock.Lock()
 	defer lock.Unlock()
+	if action != "create" && action != "create-stack" {
+		if err := s.requireStackIdle(ctx, ocid); err != nil {
+			return err
+		}
+	}
 	switch action {
 	case "snapshot":
 		var req containerServiceInterfaces.SnapshotRequest

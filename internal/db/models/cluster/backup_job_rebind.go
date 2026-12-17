@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 
+	containerModels "github.com/alchemillahq/sylve/internal/db/models/container"
 	"gorm.io/gorm"
 )
 
@@ -207,6 +208,14 @@ func ContainerBackupRootID(dataset string) uint {
 	return uint(id)
 }
 
+func ContainerStackRootName(dataset string) string {
+	parts := strings.Split(dataset, "/")
+	if len(parts) != 4 || parts[0] == "" || parts[1] != "sylve" || parts[2] != "stacks" || !containerModels.NamePattern.MatchString(parts[3]) {
+		return ""
+	}
+	return parts[3]
+}
+
 // BackupJobGuestIdentity deliberately follows the persisted path as well as
 // mode so malformed legacy VM/jail jobs are included in a migration plan and
 // can reach an explicit repair state instead of being silently omitted.
@@ -242,7 +251,7 @@ func normalizeBackupJobRunnerRebindPlan(plan *BackupJobRunnerRebindPlan) error {
 	plan.NewRunnerNodeID = strings.TrimSpace(plan.NewRunnerNodeID)
 	if plan.Token == "" ||
 		(plan.Kind != BackupJobRunnerRebindKindMigration && plan.Kind != BackupJobRunnerRebindKindFailover) ||
-		(plan.GuestType != BackupJobModeVM && plan.GuestType != BackupJobModeJail) ||
+		(plan.GuestType != BackupJobModeVM && plan.GuestType != BackupJobModeJail && plan.GuestType != BackupJobModeContainer) ||
 		plan.GuestID == 0 || plan.OldRunnerNodeID == "" || plan.NewRunnerNodeID == "" ||
 		plan.OldRunnerNodeID == plan.NewRunnerNodeID {
 		return fmt.Errorf("backup_job_runner_rebind_plan_invalid")

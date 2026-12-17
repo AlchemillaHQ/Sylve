@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	clusterModels "github.com/alchemillahq/sylve/internal/db/models/cluster"
 	taskModels "github.com/alchemillahq/sylve/internal/db/models/task"
 	"github.com/alchemillahq/sylve/internal/remoteexec"
 	"github.com/alchemillahq/sylve/internal/services/cluster"
@@ -51,6 +52,8 @@ func (req TargetDatasetRequest) Valid() bool {
 		return parts[2] == "virtual-machines" && root == id && (!merged || err == nil && n > 0 && strconv.Itoa(n) == merge)
 	case taskModels.GuestTypeJail:
 		return parts[2] == "jails" && parts[3] == id
+	case taskModels.GuestTypeContainer:
+		return parts[2] == "containers" && parts[3] == id || clusterModels.ContainerStackRootName(req.Dataset) != ""
 	}
 	return false
 }

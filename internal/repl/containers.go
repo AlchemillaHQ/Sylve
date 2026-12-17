@@ -85,7 +85,7 @@ func executeContainerRequest(ctx *Context, request consoleprotocol.ContainerPayl
 		return nil, "", fmt.Errorf("invalid_container_action: %s", request.Action)
 	}
 
-	if request.Action != "create-stack" && slices.Contains(container.Actions, request.Action) {
+	if request.Action != "create-stack" && request.Action != "migrate" && slices.Contains(container.Actions, request.Action) {
 		task, outcome, err := ctx.Lifecycle.RequestActionWithPayload(call, taskModels.GuestTypeContainer, request.OCID, request.Action,
 			taskModels.LifecycleTaskSourceUser, "console", string(request.Request))
 		if err != nil {

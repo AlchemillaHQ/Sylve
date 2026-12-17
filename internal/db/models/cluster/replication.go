@@ -427,6 +427,10 @@ func ValidReplicationGuestType(v string) bool {
 	return v == ReplicationGuestTypeVM || v == ReplicationGuestTypeJail
 }
 
+func ValidMigrationGuestType(v string) bool {
+	return ValidReplicationGuestType(v) || v == GuestIdentityKindContainer
+}
+
 func normalizeReplicationGuestOperationIdentity(guestType string, guestID uint) (string, error) {
 	guestType = strings.ToLower(strings.TrimSpace(guestType))
 	if !ValidGuestIdentityKind(guestType) {

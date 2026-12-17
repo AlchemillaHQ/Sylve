@@ -220,6 +220,13 @@ func (s *Service) RenameStack(ctx context.Context, stack, title string) error {
 	if stack == "" || len(members) == 0 {
 		return ErrNotFound
 	}
+	ocids := make([]uint, len(members))
+	for i, member := range members {
+		ocids[i] = member.OCID
+	}
+	if err := s.requireIdle(ctx, ocids...); err != nil {
+		return err
+	}
 	if err := s.DB.WithContext(ctx).Model(&containerModels.Container{}).Where("stack = ?", stack).Update("stack_title", title).Error; err != nil {
 		return err
 	}

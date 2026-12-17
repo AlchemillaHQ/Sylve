@@ -156,16 +156,21 @@ func registryReference(image string) (registry, repository, tag string, ok bool)
 // registryDigest is the digest the image's tag points at in its registry,
 // asked for without pulling anything.
 func (s *Service) registryDigest(ctx context.Context, image string) (string, error) {
+	return s.registryManifest(ctx, image, "")
+}
+
+func (s *Service) registryManifest(ctx context.Context, image, digest string) (string, error) {
 	registry, repository, tag, ok := registryReference(image)
 	if !ok {
 		return "", nil
 	}
+	reference := cmp.Or(digest, tag)
 	host := registry
 	if host == "docker.io" {
 		host = "registry-1.docker.io"
 	}
 	head := func(token string) (*http.Response, error) {
-		request, err := http.NewRequestWithContext(ctx, http.MethodHead, "https://"+host+"/v2/"+repository+"/manifests/"+tag, nil)
+		request, err := http.NewRequestWithContext(ctx, http.MethodHead, "https://"+host+"/v2/"+repository+"/manifests/"+reference, nil)
 		if err != nil {
 			return nil, err
 		}
@@ -193,11 +198,11 @@ func (s *Service) registryDigest(ctx context.Context, image string) (string, err
 	if response.StatusCode != http.StatusOK {
 		return "", fmt.Errorf("registry_answered_%d", response.StatusCode)
 	}
-	digest := response.Header.Get("Docker-Content-Digest")
-	if !strings.HasPrefix(digest, "sha256:") {
+	found := response.Header.Get("Docker-Content-Digest")
+	if !strings.HasPrefix(found, "sha256:") {
 		return "", errors.New("registry_digest_missing")
 	}
-	return digest, nil
+	return found, nil
 }
 
 // registryToken gets the bearer token a registry's challenge asks for, with

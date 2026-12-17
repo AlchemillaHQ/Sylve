@@ -333,6 +333,7 @@ var routeRules = map[string]routeRule{
 	"GET /api/container/:ocid/stats":            container(authSvc.GuestAudit),
 	"GET /api/container/:ocid/stats/:step":      container(authSvc.GuestAudit),
 	"POST /api/container/:ocid/actions/:action": container(authSvc.GuestPowerMgmt),
+	"POST /api/container/:ocid/migrations":      container(authSvc.GuestMigrate),
 	"GET /api/container/:ocid/console":          container(authSvc.GuestConsole),
 	"DELETE /api/container/:ocid":               container(authSvc.GuestAllocate),
 

@@ -3,6 +3,7 @@
 package containerServiceInterfaces
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"io"
@@ -301,6 +302,7 @@ type RestoreCopy struct {
 type RestoreRequest struct {
 	Members []RestoreMember
 	New     bool
+	Migrate bool
 	Copy    *RestoreCopy
 }
 
@@ -320,6 +322,72 @@ type BackupService interface {
 	CheckBackupSnapshot(ctx context.Context, members []uint, snapshot string) error
 	FreeOCIDs(ctx context.Context, from uint, count int) ([]uint, error)
 	PrepareRestore(ctx context.Context, req RestoreRequest) (Restore, error)
+}
+
+type MigrationNetwork struct {
+	Name       string   `json:"name"`
+	Switch     string   `json:"switch,omitempty"`
+	Subnet     string   `json:"subnet"`
+	Gateway    string   `json:"gateway"`
+	RangeStart string   `json:"rangeStart,omitempty"`
+	RangeEnd   string   `json:"rangeEnd,omitempty"`
+	Addresses  []string `json:"addresses,omitempty"`
+}
+
+type MigrationImage struct {
+	Pool   string `json:"pool"`
+	Image  string `json:"image"`
+	Digest string `json:"digest,omitempty"`
+	OS     string `json:"os,omitempty"`
+}
+
+type MigrationTarget struct {
+	Members  []uint                 `json:"members"`
+	Stack    string                 `json:"stack,omitempty"`
+	Names    []string               `json:"names"`
+	Pools    []string               `json:"pools"`
+	Networks []MigrationNetwork     `json:"networks"`
+	Ports    []containerModels.Port `json:"ports"`
+	Images   []MigrationImage       `json:"images"`
+}
+
+func (t MigrationTarget) MapPools(pools map[string]string) MigrationTarget {
+	mapped := t
+	mapped.Pools = make([]string, len(t.Pools))
+	for i, pool := range t.Pools {
+		mapped.Pools[i] = cmp.Or(pools[pool], pool)
+	}
+	mapped.Images = make([]MigrationImage, len(t.Images))
+	for i, image := range t.Images {
+		image.Pool = cmp.Or(pools[image.Pool], image.Pool)
+		mapped.Images[i] = image
+	}
+	return mapped
+}
+
+type MigrationSource struct {
+	Members  []uint
+	Stack    string
+	Roots    []string
+	Blockers []string
+	Target   MigrationTarget
+}
+
+type MigrationImport struct {
+	Members  []RestoreMember
+	Networks []MigrationNetwork
+}
+
+type MigrationService interface {
+	MigrationSource(ctx context.Context, ocid uint) (MigrationSource, error)
+	WriteMigrationMetadata(ctx context.Context, members []uint) error
+	RunningMembers(ctx context.Context, members []uint) ([]uint, error)
+	StopForMigration(ctx context.Context, members []uint) error
+	RetireMigrated(ctx context.Context, members []uint) error
+	CheckMigrationTarget(ctx context.Context, target MigrationTarget) ([]string, error)
+	PrepareMigrationTarget(ctx context.Context, target MigrationTarget) error
+	ImportMigrated(ctx context.Context, req MigrationImport) ([]string, error)
+	StartMigrated(ctx context.Context, members []uint) error
 }
 
 // Console is an interactive shell in a container.

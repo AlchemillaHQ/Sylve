@@ -837,7 +837,7 @@ func (s *Service) claimTaskForExecution(ctx context.Context, taskID uint, action
 			(SELECT 1 FROM jail_creations WHERE task_id = guest_lifecycle_tasks.id AND phase = 'ready'))`
 	}
 	if action == "migrate" {
-		condition += ` OR (status = 'running' AND guest_type IN ('vm','jail'))`
+		condition += ` OR (status = 'running' AND guest_type IN ('vm','jail','container'))`
 	}
 	result := s.DB.WithContext(ctx).Model(&taskModels.GuestLifecycleTask{}).
 		Where("id = ?", taskID).Where(condition).Updates(map[string]any{
@@ -854,6 +854,12 @@ func (s *Service) claimTaskForExecution(ctx context.Context, taskID uint, action
 func (s *Service) executeGuestAction(ctx context.Context, task taskModels.GuestLifecycleTask) error {
 	switch task.GuestType {
 	case taskModels.GuestTypeContainer:
+		if task.Action == "migrate" {
+			if s.migrateFn == nil {
+				return fmt.Errorf("migration_executor_not_configured")
+			}
+			return s.migrateFn(ctx, task.ID)
+		}
 		if s.Container == nil {
 			return fmt.Errorf("container_service_not_configured")
 		}

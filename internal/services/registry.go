@@ -283,6 +283,8 @@ func NewServiceRegistry(db *gorm.DB, telemetryDB *gorm.DB) *ServiceRegistry {
 	}
 	containerService.SetGuestIdentityCoordinator(clusterService.(*cluster.Service))
 	zeltaService.(*zelta.Service).Container = containerService
+	zeltaService.(*zelta.Service).ContainerMigration = containerService
+	migrationService.Container = containerService
 	containerService.PrepareHost = startupService.PrepareContainerHost
 	containerService.ApplyFirewall = networkService.(*network.Service).ApplyFirewallIfEnabled
 	containerService.BackupLabelChanged = func(ocid uint, label string) error {
