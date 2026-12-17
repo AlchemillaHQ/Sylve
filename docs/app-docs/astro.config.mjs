@@ -37,6 +37,8 @@ export default defineConfig({
                 },
             },
             favicon: '/favicon.svg',
+            // Separate sidebars for the guides and the API reference.
+            routeMiddleware: './src/starlightRouteData.ts',
             logo: {
                 light: './src/assets/logo-black.svg',
                 dark: './src/assets/logo-white.svg',
