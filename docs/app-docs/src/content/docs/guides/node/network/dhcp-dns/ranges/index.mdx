@@ -19,20 +19,20 @@ The switch also needs an address in the selected family. A VLAN-filtered Standar
 
 ## LAN pools
 
-The existing `LAN` switch has `192.168.12.1/24` and `fd12::1/64` configured, so the following pools are valid and avoid the bridge address:
+The existing `LAN` switch has `192.168.67.1/24` and `fd12::1/64` configured, so the following pools are valid and avoid the bridge address:
 
 | Type | Start | End | Expiry |
 | --- | --- | --- | --- |
-| IPv4 | `192.168.12.50` | `192.168.12.200` | `86400` seconds (one day) |
-| IPv6 | `fd12::100` | `fd12::ffff` | `86400` seconds (one day) |
+| IPv4 | `192.168.67.50` | `192.168.67.200` | `86400` seconds (one day) |
+| IPv6 | `fd12:6767::100` | `fd12:6767::ffff` | `86400` seconds (one day) |
 
 Create the IPv4 pool by selecting **IPv4**, `LAN`, the start and end addresses, and the lease expiry.
 
-<img src={ipv4.src} alt="Create DHCP Range dialog for the LAN IPv4 pool from 192.168.12.50 to 192.168.12.200" />
+<img src={ipv4.src} alt="Create DHCP Range dialog for the LAN IPv4 pool from 192.168.67.50 to 192.168.67.150" />
 
-For the IPv6 pool, choose **IPv6** and use addresses from the `fd12::/64` prefix.
+For the IPv6 pool, choose **IPv6** and use addresses from the `fd12:6767::/64` prefix.
 
-<img src={ipv6.src} alt="Create DHCP Range dialog for the LAN IPv6 pool from fd12::100 to fd12::ffff" />
+<img src={ipv6.src} alt="Create DHCP Range dialog for the LAN IPv6 pool from fd12:6767::50 to fd12:6767::ffff" />
 
 ## Field behavior
 

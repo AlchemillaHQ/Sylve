@@ -42,7 +42,7 @@ For the LAN shown above, keep `LAN` selected, set the domain to `lan`, and enabl
 The service uses the selected switch bridge names when it writes its dnsmasq configuration. Changes are applied as a single update: Sylve writes the generated configuration, restarts dnsmasq, and only commits the database change when the runtime update succeeds. If applying it fails, it restores the prior runtime configuration.
 
 :::caution
-Do not remove a switch that still has DHCP ranges. Sylve rejects that change so an existing range cannot be left without an enabled listening interface. Remove or move the ranges first.
+Do not remove or disable a switch that still has DHCP ranges. Sylve rejects that change so an existing range cannot be left without an enabled listening interface. Remove or move the ranges first.
 :::
 
 ## What this page does not configure
