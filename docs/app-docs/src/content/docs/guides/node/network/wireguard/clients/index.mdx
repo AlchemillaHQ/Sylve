@@ -3,9 +3,9 @@ title: Clients
 description: Create outbound WireGuard connections from a Sylve node to remote endpoints.
 ---
 
-import overview from "./wireguard-clients-overview.png";
-import importedClient from "./wireguard-client-import.png";
-import advancedOptions from "./wireguard-client-advanced-options.png";
+import overview from "./wireguard-clients-overview.webp";
+import importedClient from "./wireguard-client-import.webp";
+import advancedOptions from "./wireguard-client-advanced-options.webp";
 
 WireGuard clients are independent outbound tunnel interfaces from this node to a remote WireGuard endpoint. Sylve assigns each client its own interface, shown as `wgc` followed by its identifier. Enable the **WireGuard** system service from **System Settings → Services** before creating a client.
 
@@ -24,7 +24,7 @@ The remote WireGuard administrator or VPN provider gives you a configuration fil
 
 ## Status and controls
 
-The page refreshes visible client status every two seconds. The node samples WireGuard runtime state every five seconds, so a new handshake or transfer normally appears within a few seconds. Use the enable switch to bring a stored client up or down, **Edit** to change it, and **Delete** to remove its configuration and tunnel interface.
+The page refreshes visible client status every two seconds. The node samples WireGuard runtime state every five seconds, so a new handshake or transfer normally appears within a few seconds. Use the enable switch to bring a stored client up or down, **Edit** to change it, and **Delete** to remove its configuration and tunnel interface. Deletion is refused while a static route, firewall rule, Dynamic DNS entry, mDNS configuration, Samba settings, or the WireGuard server's masquerade interface still uses the client interface.
 
 | Status | Meaning |
 | --- | --- |
@@ -77,7 +77,7 @@ Open **Advanced Options** only when the remote administrator has asked for one o
 | Field | What it controls |
 | --- | --- |
 | **Listen Port** | Optional local UDP source port. Set `0` for an automatically chosen port. |
-| **MTU** | Tunnel MTU. The default is `1280`; Sylve accepts values from `576` to `9000`. |
+| **MTU** | Tunnel MTU. The default is `1280`; Sylve accepts values from `576` to `9000`. If **Addresses** contains an IPv6 CIDR, the MTU **must** be at least `1280`. ||
 | **Interface Metric** | The FreeBSD metric assigned to this tunnel interface. Sylve applies it with `ifconfig`; it does not set a metric on the routes created for **Allowed IPs**. Leave it at `0` unless a network design or administrator specifically requires another interface metric. |
 | **FIB** | FreeBSD routing table used by the client. `0` is the main routing table. |
 | **Pre-Shared Key** | Optional additional symmetric key shared with the remote peer. |
