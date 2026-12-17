@@ -9,7 +9,7 @@ Transfers and post-processing run in the background. The table refreshes while a
 
 {/* Screenshot: downloader-overview.png. Show several realistic completed and in-progress rows, including the Type, Extract / Convert, Size, and Progress columns. */}
 
-![Downloader table showing completed images, a processing image, and their purpose labels](./downloader-overview.png)
+![Downloader table showing completed images, a processing image, and their purpose labels](./downloader-overview.webp)
 
 ## Choose a source
 
@@ -17,7 +17,7 @@ Select **New** to add a source. The same field accepts a magnet link, an HTTP or
 
 {/* Screenshot: downloader-new-source.png. Show the New Download dialog with a realistic HTTPS URL and the options below it. */}
 
-![New Download dialog with an HTTPS image URL and processing options](./downloader-new-source.png)
+![New Download dialog with an HTTPS image URL and processing options](./downloader-new-source.webp)
 
 | Source | Use it for | What Sylve does |
 | --- | --- | --- |
@@ -26,7 +26,11 @@ Select **New** to add a source. The same field accepts a magnet link, an HTTP or
 | **Absolute path** | Bringing an existing regular file on the node into the Downloader library. | Copies the source file into the library. The source must be readable and must be a file, not a directory. |
 | **Upload** | Sending files from the computer running your browser to the node. | Stages the upload first, then adds it to the same background Downloader workflow as any other source. |
 
-For an HTTP(S) source or a server-local path, **Optional File Name** controls the filename in the Downloader library. If it is blank, Sylve derives a name from the URL or path. Use a plain filename only, without directories.
+For an HTTP(S) source or a server-local path, **Optional File Name** controls the filename in the Downloader library. If it is blank, Sylve derives a name from the URL or path. Use a plain filename only, without directories. For an HTTP(S) URL, the magnifier button in the field can fill **Optional File Name** from the server; clear the field before using it.
+
+### Choose storage
+
+Select **Storage** before starting the item. **Default** uses the node's `dataPath`; a managed pool option stores the item under that pool's `pool/sylve/downloads` dataset, which Sylve creates if needed. Unavailable pools are disabled. The chosen target appears in the table's **Storage** column and cannot be changed later.
 
 ### Understand Download Type
 
@@ -58,9 +62,10 @@ Torrent downloads do not support automatic extraction or RAW conversion. Downloa
 
 1. Open **Utilities → Downloader** and select **New**.
 2. Paste a magnet link, an HTTP(S) URL, or the absolute path to a readable file on this node.
-3. For an HTTP(S) or path source, optionally set a filename, then choose its **Download Type**.
-4. Enable extraction or RAW conversion only when the file and intended use call for it.
-5. Select **Download**.
+3. Choose **Storage** (**Default** or an available managed pool).
+4. For an HTTP(S) or path source, optionally set a filename, then choose its **Download Type**.
+5. Enable extraction or RAW conversion only when the file and intended use call for it.
+6. Select **Download**.
 
 The new row is accepted as **Pending**. It moves through transfer and post-processing without keeping the dialog open.
 
@@ -77,12 +82,13 @@ Select **Upload** in the upper-right corner. You can add multiple browser-local 
 
 {/* Screenshot: downloader-upload-stage.png. Show multiple uploaded files in the staging queue, batch defaults, per-file options, and the Complete All action. */}
 
-![Upload dialog with staged files, batch defaults, and per-file completion controls](./downloader-upload-stage.png)
+![Upload dialog with staged files, batch defaults, and per-file completion controls](./downloader-upload-stage.webp)
 
-1. Drop files into the upload area or browse for them.
-2. Set **Batch defaults** for the group, then select **Apply to unfinished** if you want to copy those choices to every staged file.
-3. Review or change the **Upload Type**, extraction, and RAW conversion options for each individual file.
-4. Select **Complete** for one item or **Complete All** for every valid staged item.
+1. Choose **Storage** for the batch before adding files; it is disabled while files are staged.
+2. Drop files into the upload area or browse for them.
+3. Set **Batch defaults** for the group, then select **Apply to unfinished** if you want to copy those choices to every staged file.
+4. Review or change the **Upload Type**, **Extract**, and **Convert to RAW** options for each individual file.
+5. Select **Complete** for one item or **Complete All** for every valid staged item.
 
 The browser transfer and completion are separate steps. This lets you classify and process each uploaded file before it enters the library. You can cancel unfinished items. Closing the dialog also clears unfinished staged uploads; files already completed remain in the Downloader.
 
