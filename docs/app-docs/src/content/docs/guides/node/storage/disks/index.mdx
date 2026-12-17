@@ -15,7 +15,7 @@ Each parent row represents a disk. Expanded child rows represent its partitions.
 
 Wearout is the percentage of an SSD or NVMe device's rated endurance that the device reports as consumed. A lower value is better. For NVMe, Sylve uses the drive's `Percentage Used` S.M.A.R.T. value. For ATA SSDs, it uses a verified model- and firmware-specific interpretation of the drive's endurance attribute, rather than guessing from its name. SCSI devices can report their wearout directly. Hard disks show `N/A`, and `Unknown` means the drive did not provide a supported, valid value or its endurance interpretation is not verified. Unknown wearout does not trigger wearout threshold alerts; S.M.A.R.T. health and error monitoring remain active.
 
-![Disks table showing parent disks, expanded partitions, capacity, GPT status, model, serial number, and wearout](./ui.png)
+![Disks table showing parent disks, expanded partitions, capacity, GPT status, model, serial number, and wearout](./ui.webp)
 
 ## S.M.A.R.T. values
 
@@ -27,7 +27,7 @@ Select a physical disk and choose **S.M.A.R.T. Values** to inspect the health in
 
 Use these values together with the disk's health status and vendor documentation. A single counter is not a complete diagnosis.
 
-![NVMe S.M.A.R.T. values dialog showing health, endurance, temperature, read and write counters, and error information](./nvme-smart.png)
+![NVMe S.M.A.R.T. values dialog showing health, endurance, temperature, read and write counters, and error information](./nvme-smart.webp)
 
 ### Acknowledging historical error counters
 
@@ -47,11 +47,11 @@ The **Run Test** tab lets you select a test and start it. A **Short** test is a 
 
 The selected test keeps the disk online, but it consumes device resources and can temporarily reduce I/O performance. The duration shown by Sylve is the drive's estimate, not a deadline. Actual time and progress depend on the device, its firmware, and current activity.
 
-![S.M.A.R.T. test dialog with a Short test selected and its estimated duration and disk availability shown](./smart-test-run.png)
+![S.M.A.R.T. test dialog with a Short test selected and its estimated duration and disk availability shown](./smart-test-run.webp)
 
 While a test is running, the dialog shows its execution state, type, estimated duration, and progress when the drive reports it. A test continues on the device after the dialog is closed. If the device supports aborting tests, Sylve also offers **Abort Test**.
 
-![S.M.A.R.T. test dialog showing an in-progress test with execution state, estimated duration, and progress](./smart-test-run-progress.png)
+![S.M.A.R.T. test dialog showing an in-progress test with execution state, estimated duration, and progress](./smart-test-run-progress.webp)
 
 ### Historical results
 
@@ -65,29 +65,29 @@ The **History** tab records the self-test results returned by the device. The ta
 - **First Error**: the reported namespace or first failing logical block address, if available. A completed test with no reported error is shown as `No errors`.
 - **Details**: additional status, remaining progress when stopped, and protocol-specific diagnostic details.
 
-![S.M.A.R.T. test history table with date, test type, result, drive hours, first error, and details](./smart-test-historical.png)
+![S.M.A.R.T. test history table with date, test type, result, drive hours, first error, and details](./smart-test-historical.webp)
 
 ### Scheduling tests
 
 Use the **Schedule** tab to create recurring Short or Extended tests for a disk. Select **Add Schedule**, choose a supported test type, then select a preset or enter a cron expression. Schedules are opt-in and use the node's local time. Sylve displays the next and last run times in your browser's local time.
 
-Schedules require a stable disk identity, such as a unique serial number or LUN identifier, so they remain associated with the same physical drive if its device name changes. Only one schedule of each test type can be configured per disk. If another disk test is active, a scheduled run waits in the queue until the shared test slot is available.
+Schedules require a stable disk identity, such as a unique serial number or LUN identifier, so they remain associated with the same physical drive if its device name changes. Only one schedule of each test type can be configured per disk. If another disk test is active, a scheduled run waits in the queue until the shared test slot is available. Schedules for an active test cannot be edited or deleted until it finishes. Schedules for disks no longer present are listed separately and can only be disabled or deleted.
 
 The example below has an enabled Short test scheduled for every Sunday at 02:00 on the node.
 
-![S.M.A.R.T. test schedule showing an enabled Short test set to run every Sunday at 02:00](./smart-test-schedule.png)
+![S.M.A.R.T. test schedule showing an enabled Short test set to run every Sunday at 02:00](./smart-test-schedule.webp)
 
 ## Clearing a partition table
 
 Clearing a partition table removes the table and all partitions from a disk. It does not securely erase every data block on the device. This action is available for an unused disk or a disk that currently has partitions, but not for a disk in use by ZFS.
 
-Select the parent disk row, then choose **Clear Partition Table** and confirm the warning.
+Select the parent disk row, then choose **Clear Partition Table** and confirm the warning. To delete a single partition instead, select its child row, choose **Delete Partition**, and confirm the warning.
 
 :::note
 To use a whole disk in a ZFS pool, clear existing partition tables first. If you intend to use partitions as ZFS vdevs instead, initialize the disk and create those partitions instead.
 :::
 
-![Disk actions toolbar with the Clear Partition Table option available for a selected disk](./wipe-disk.png)
+![Disk actions toolbar with the Clear Partition Table option available for a selected disk](./wipe-disk.webp)
 
 ## Initializing GPT
 
@@ -97,21 +97,21 @@ An unused disk without a partition table offers **Initialize GPT**. This creates
 For a whole-disk ZFS pool, leave the disk uninitialized and add the raw disk to the pool. Initialize GPT only when you need a partitioned layout.
 :::
 
-![Disk actions toolbar with the Initialize GPT option available for an unused disk](./gpt-opt.png)
+![Disk actions toolbar with the Initialize GPT option available for an unused disk](./gpt-opt.webp)
 
 ## Creating partitions
 
 After a disk has a GPT partition table, select its parent row and choose **Create Partition**. Specify the size for each partition, then review the proposed layout in the partitioning dialog. Sylve requires at least 128 MiB of free space before it enables partition creation.
 
-This example creates three 32 GiB partitions. The sizes and number of partitions are up to you, provided they fit in the remaining space on the disk.
+This example creates three 6 GiB partitions. The sizes and number of partitions are up to you, provided they fit in the remaining space on the disk.
 
-![Create Partition dialog with controls for defining a new partition on a GPT disk](./partitioning.png)
+![Create Partition dialog with controls for defining a new partition on a GPT disk](./partitioning.webp)
 
 Review the partition list before selecting **Save Partitions**. Saving creates the partitions on the disk, and the new entries then appear as child rows in the table.
 
-![Partitioning dialog showing three proposed 32 GiB partitions before they are saved](./add-parts.png)
+![Partitioning dialog showing three proposed 6 GiB partitions before they are saved](./add-parts.webp)
 
-![Disks table showing the newly created partitions as child rows beneath their parent disk](./post-part.png)
+![Disks table showing the newly created partitions as child rows beneath their parent disk](./post-part.webp)
 
 :::note
 The **Type** shown for a partition is how the operating system identifies it. It does not by itself format the partition with ZFS or another filesystem. A newly created partition is raw until you assign it to a storage workflow or format it elsewhere.
