@@ -30,6 +30,11 @@ type TargetDatasetRequest struct {
 	Dataset        string `json:"dataset"`
 }
 
+type TargetDiscardRequest struct {
+	TargetDatasetRequest
+	SnapshotGUIDs []string `json:"snapshotGuids"`
+}
+
 type TargetDatasetInfo struct {
 	Exists             bool     `json:"exists"`
 	MigrationSnapshots []string `json:"migrationSnapshots"`
@@ -70,5 +75,12 @@ func (s *Service) writeTargetDataset(ctx context.Context, nodeID, name string, r
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 	defer cancel()
 	_, err := cluster.CallNode[TargetDatasetRequest, struct{}](ctx, s.Cluster, nodeID, name, req)
+	return err
+}
+
+func (s *Service) discardTargetDataset(ctx context.Context, nodeID string, req TargetDiscardRequest) error {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
+	defer cancel()
+	_, err := cluster.CallNode[TargetDiscardRequest, struct{}](ctx, s.Cluster, nodeID, "migration-target-discard", req)
 	return err
 }

@@ -1,3 +1,4 @@
+import { containerNodeOf } from '$lib/api/cluster/cluster';
 import { getContainer } from '$lib/api/container/container';
 import { SEVEN_DAYS } from '$lib/utils.js';
 import { cachedFetch, isAPIResponse } from '$lib/utils/http';
@@ -23,6 +24,12 @@ export async function load({ params }) {
 		node
 	);
 	if (isAPIResponse(container)) {
+		if (container.message === 'container_not_found') {
+			const holder = await containerNodeOf(ocId, node);
+			if (holder) {
+				error(404, `This container is now on ${holder}. Open it under ${holder} in the sidebar.`);
+			}
+		}
 		error(
 			container.message === 'container_not_found' ? 404 : 502,
 			container.message || 'Unable to load container'

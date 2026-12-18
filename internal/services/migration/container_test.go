@@ -12,7 +12,11 @@ import (
 	"reflect"
 	"testing"
 
+	containerModels "github.com/alchemillahq/sylve/internal/db/models/container"
+	jailModels "github.com/alchemillahq/sylve/internal/db/models/jail"
 	taskModels "github.com/alchemillahq/sylve/internal/db/models/task"
+	vmModels "github.com/alchemillahq/sylve/internal/db/models/vm"
+	"github.com/alchemillahq/sylve/internal/testutil"
 )
 
 func TestStackMigrationGuardsEveryMemberUnderItsOwnToken(t *testing.T) {
@@ -64,6 +68,41 @@ func TestStackMigrationGuardsEveryMemberUnderItsOwnToken(t *testing.T) {
 	} {
 		if invalid.Valid() {
 			t.Errorf("%+v is valid", invalid)
+		}
+	}
+}
+
+func TestMigrationsRememberTheGuestsName(t *testing.T) {
+	db := testutil.NewSQLiteTestDB(t, &vmModels.VM{}, &jailModels.Jail{})
+	if err := containerModels.Migrate(db); err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range []any{
+		&vmModels.VM{RID: 101, Name: "router"},
+		&jailModels.Jail{CTID: 102, Name: "dns"},
+		&containerModels.Container{OCID: 103, Name: "app", Title: "My App", Pool: "tank", Image: "x"},
+		&containerModels.Container{OCID: 104, Name: "shop-db", Pool: "tank", Image: "x", Stack: "shop"},
+		&containerModels.Container{OCID: 105, Name: "blog-web", Pool: "tank", Image: "x", Stack: "blog", StackTitle: "Blog"},
+	} {
+		if err := db.Create(row).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	svc := &Service{DB: db}
+	for _, test := range []struct {
+		guestType string
+		id        uint
+		want      string
+	}{
+		{taskModels.GuestTypeVM, 101, "router"},
+		{taskModels.GuestTypeJail, 102, "dns"},
+		{taskModels.GuestTypeContainer, 103, "My App"},
+		{taskModels.GuestTypeContainer, 104, "shop"},
+		{taskModels.GuestTypeContainer, 105, "Blog"},
+		{taskModels.GuestTypeContainer, 199, ""},
+	} {
+		if got := svc.guestName(t.Context(), taskModels.GuestLifecycleTask{GuestType: test.guestType, GuestID: test.id}); got != test.want {
+			t.Errorf("%s %d = %q, want %q", test.guestType, test.id, got, test.want)
 		}
 	}
 }

@@ -525,6 +525,11 @@
 		return { vm: 'VM', jail: 'Jail', container: 'Container' }[guestType];
 	}
 
+	function guestNoun(): string {
+		if (guestLabel) return guestLabel;
+		return { vm: 'VM', jail: 'jail', container: 'container' }[guestType];
+	}
+
 	function formatStatus(status: string): string {
 		if (status === 'queued') return 'Queued';
 		if (status === 'running') return 'Running';
@@ -565,7 +570,7 @@
 			<Dialog.Description>
 				{migrating
 					? 'Migration in progress. This dialog can be closed and will continue in the background.'
-					: `Select which node to migrate this ${guestTypeLabel()} to.`}
+					: `Select which node to migrate this ${guestNoun()} to.`}
 			</Dialog.Description>
 		</Dialog.Header>
 
@@ -718,7 +723,7 @@
 						{#if showPoolMapping}
 							<div class="space-y-2 rounded-md border p-3">
 								<p class="text-xs text-muted-foreground">
-									Choose the target node pool for each pool this {guestTypeLabel()} uses.
+									Choose the target node pool for each pool this {guestNoun()} uses.
 								</p>
 								<div class="grid grid-cols-[auto_auto_1fr] items-center gap-2 text-sm">
 									{#each guestPools as pool (pool)}

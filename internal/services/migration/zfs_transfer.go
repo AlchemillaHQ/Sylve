@@ -10,6 +10,7 @@ package migration
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -91,6 +92,7 @@ func (s *Service) phasePreflight(ctx context.Context, mp *migrationPayload, task
 	if err := s.requireTargetGuestRecordAbsent(ctx, targetNode, task.GuestID); err != nil {
 		return err
 	}
+	mp.GuestName = cmp.Or(mp.GuestName, s.guestName(ctx, task))
 
 	if task.GuestType == taskModels.GuestTypeVM {
 		var vm vmModels.VM
@@ -609,6 +611,12 @@ func (s *Service) cleanupPreCutoverMigrationSnapshots(
 		}
 	}
 
+	sent := map[string][]string{}
+	if task.GuestType == taskModels.GuestTypeContainer {
+		for _, root := range roots {
+			sent[root] = s.localMigrationSnapshotGUIDs(ctx, root)
+		}
+	}
 	var cleanupErrs []error
 	for _, root := range roots {
 		if err := s.destroyLocalMigrationSnapshots(ctx, root); err != nil {
@@ -618,11 +626,35 @@ func (s *Service) cleanupPreCutoverMigrationSnapshots(
 
 	for _, root := range TargetDatasetRoots(roots, payload.TargetPools) {
 		target := migrationTargetRequest(task, payload.OperationToken, root.Receive)
+		if guids := sent[root.Source]; len(guids) > 0 && root.Receive == root.Root {
+			if err := s.discardTargetDataset(ctx, payload.TargetNodeUUID, TargetDiscardRequest{TargetDatasetRequest: target, SnapshotGUIDs: guids}); err != nil {
+				cleanupErrs = append(cleanupErrs, fmt.Errorf("discard_remote_migration_dataset_%s_failed: %w", root.Receive, err))
+			}
+			continue
+		}
 		if err := s.writeTargetDataset(ctx, payload.TargetNodeUUID, "migration-target-cleanup", target); err != nil {
 			cleanupErrs = append(cleanupErrs, fmt.Errorf("cleanup_remote_migration_snapshots_%s_failed: %w", root.Receive, err))
 		}
 	}
 	return errors.Join(cleanupErrs...)
+}
+
+func (s *Service) localMigrationSnapshotGUIDs(ctx context.Context, root string) []string {
+	if s.GZFS == nil || s.GZFS.ZFS == nil {
+		return nil
+	}
+	snapshots, err := s.GZFS.ZFS.ListWithPrefix(ctx, gzfs.DatasetTypeSnapshot, root, false)
+	if err != nil {
+		return nil
+	}
+	var guids []string
+	for _, snapshot := range snapshots {
+		name, found := strings.CutPrefix(snapshot.Name, root+"@")
+		if found && isMigrationOwnedSnapshot(name) && snapshot.GUID != "" {
+			guids = append(guids, snapshot.GUID)
+		}
+	}
+	return guids
 }
 
 func (s *Service) runPreCutoverSnapshotCleanup(

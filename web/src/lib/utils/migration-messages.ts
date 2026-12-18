@@ -143,6 +143,14 @@ const REASON_MESSAGES: Record<string, string | ReasonFormatter> = {
 		'Cluster ownership could not be updated yet. The migration remains protected and will retry safely.',
 	warning_ownership_reassignment_skipped_no_guard:
 		'Cluster ownership (replication/HA) was not reassigned because the cluster service was unavailable.',
+	warning_target_container_subnet_changes: (d) => {
+		const [network, subnet] = splitDetail(d);
+		return `The network “${network}” uses ${subnet}, which the target node already uses, so it gets a free subnet there. Containers keep their names; only their addresses change.`;
+	},
+	warning_container_network_subnet_changed: (d) => {
+		const [network, subnet] = splitDetail(d);
+		return `The network “${network}” is on ${subnet} on the target node, as its old subnet was in use there.`;
+	},
 	warning_migration_snapshot_cleanup_failed: (d) =>
 		`The guest was migrated, but its temporary migration snapshots could not be removed on the target${d ? `: ${d}` : ''}. Remove the sylve-migrate snapshots manually.`
 };

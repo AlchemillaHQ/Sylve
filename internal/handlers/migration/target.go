@@ -56,6 +56,7 @@ func RegisterCalls(
 	cluster.OnNode(clusterService, "migration-target-prepare", writeTargetDataset(zeltaService,
 		unusedTargetDataset(zeltaService.DB, zeltaService.PrepareMigrationReceive)))
 	cluster.OnNode(clusterService, "migration-target-cleanup", writeTargetDataset(zeltaService, zeltaService.CleanupMigrationSnapshots))
+	cluster.OnNode(clusterService, "migration-target-discard", discardContainerTarget(zeltaService))
 	cluster.OnNodeStream(clusterService, "migration-target-receive", receiveTargetDataset(zeltaService))
 }
 

@@ -9,6 +9,7 @@
 package migration
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -23,6 +24,7 @@ import (
 
 	"github.com/alchemillahq/gzfs"
 	clusterModels "github.com/alchemillahq/sylve/internal/db/models/cluster"
+	containerModels "github.com/alchemillahq/sylve/internal/db/models/container"
 	jailModels "github.com/alchemillahq/sylve/internal/db/models/jail"
 	taskModels "github.com/alchemillahq/sylve/internal/db/models/task"
 	vmModels "github.com/alchemillahq/sylve/internal/db/models/vm"
@@ -74,6 +76,32 @@ type migrationPayload struct {
 	Members            []uint            `json:"members,omitempty"`
 	Stack              string            `json:"stack,omitempty"`
 	Running            []uint            `json:"running,omitempty"`
+	GuestName          string            `json:"guestName,omitempty"`
+}
+
+func (s *Service) guestName(ctx context.Context, task taskModels.GuestLifecycleTask) string {
+	query := s.DB.WithContext(ctx).Limit(1)
+	switch task.GuestType {
+	case taskModels.GuestTypeVM:
+		var vm vmModels.VM
+		if query.Select("name").Where("rid = ?", task.GuestID).Find(&vm).Error == nil {
+			return vm.Name
+		}
+	case taskModels.GuestTypeJail:
+		var jail jailModels.Jail
+		if query.Select("name").Where("ct_id = ?", task.GuestID).Find(&jail).Error == nil {
+			return jail.Name
+		}
+	case taskModels.GuestTypeContainer:
+		var record containerModels.Container
+		if query.Where("oc_id = ?", task.GuestID).Find(&record).Error == nil {
+			if record.Stack != "" {
+				return cmp.Or(record.StackTitle, record.Stack)
+			}
+			return cmp.Or(record.Title, record.Name)
+		}
+	}
+	return ""
 }
 
 type guestWorkloadGurad interface {

@@ -13,7 +13,7 @@ under sponsorship from the FreeBSD Foundation.
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { storage } from '$lib';
-	import { getNodes } from '$lib/api/cluster/cluster';
+	import { containerNodeOf, getNodes } from '$lib/api/cluster/cluster';
 	import { getContainer, getContainers } from '$lib/api/container/container';
 	import { getActiveLifecycleTasks } from '$lib/api/task/lifecycle';
 	import MigrateModal from '$lib/components/custom/VM/MigrateModal.svelte';
@@ -82,6 +82,7 @@ under sponsorship from the FreeBSD Foundation.
 	let container = $state.raw<ContainerDetail | null>(remembered?.container ?? null);
 	let pending = $state(remembered?.pending ?? '');
 	let missing = $state(false);
+	let movedTo = $state('');
 	let failed = $state(false);
 	let loading = $state(false);
 	let refreshing = $state(false);
@@ -169,11 +170,16 @@ under sponsorship from the FreeBSD Foundation.
 			if (lifetime.signal.aborted || mine !== generation) return;
 			if (Array.isArray(tasks)) pending = tasks[0]?.action ?? '';
 			if (isAPIResponse(next)) {
+				const wasMissing = missing;
 				missing = next.message === 'container_not_found';
 				failed = !missing;
 				if (missing) {
 					container = null;
 					forgetContainer(hostname, ocId);
+					if (!wasMissing) {
+						const holder = await containerNodeOf(ocId, hostname, lifetime.signal);
+						if (!lifetime.signal.aborted && mine === generation) movedTo = holder;
+					}
 				}
 			} else {
 				container = next;
@@ -387,7 +393,7 @@ under sponsorship from the FreeBSD Foundation.
 							>
 								{#if container || missing}
 									<Breadcrumb.Page class="truncate font-semibold">
-										{title || 'Missing Container'}
+										{title || (movedTo ? 'Moved Container' : 'Missing Container')}
 									</Breadcrumb.Page>
 								{:else}
 									<span class="bg-muted h-5 w-28 animate-pulse rounded-md" aria-hidden="true"
@@ -524,9 +530,29 @@ under sponsorship from the FreeBSD Foundation.
 			class="bg-card flex flex-col items-center gap-3 rounded-lg border px-6 py-12 text-center"
 			role="status"
 		>
-			<span class="icon-[lucide--search-x] text-muted-foreground size-8" aria-hidden="true"></span>
-			<p class="font-medium">This container no longer exists on {hostname}.</p>
-			<Button variant="outline" href={LIST}>Back to Containers</Button>
+			{#if movedTo}
+				<span
+					class="icon-[lucide--arrow-right-left] text-muted-foreground size-8"
+					aria-hidden="true"
+				></span>
+				<p class="font-medium">This container is now on {movedTo}.</p>
+				<div class="flex flex-wrap justify-center gap-2">
+					<Button
+						href={resolve('/[node]/container/[ocid]/summary', {
+							node: movedTo,
+							ocid: String(ocId)
+						})}
+					>
+						Open on {movedTo}
+					</Button>
+					<Button variant="outline" href={LIST}>Back to Containers</Button>
+				</div>
+			{:else}
+				<span class="icon-[lucide--search-x] text-muted-foreground size-8" aria-hidden="true"
+				></span>
+				<p class="font-medium">This container no longer exists on {hostname}.</p>
+				<Button variant="outline" href={LIST}>Back to Containers</Button>
+			{/if}
 		</div>
 	{:else}
 		<div bind:this={row} class="relative mb-4 flex items-center gap-2">

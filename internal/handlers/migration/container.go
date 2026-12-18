@@ -16,6 +16,7 @@ import (
 
 	clusterModels "github.com/alchemillahq/sylve/internal/db/models/cluster"
 	containerModels "github.com/alchemillahq/sylve/internal/db/models/container"
+	taskModels "github.com/alchemillahq/sylve/internal/db/models/task"
 	containerServiceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services/container"
 	"github.com/alchemillahq/sylve/internal/logger"
 	migrationService "github.com/alchemillahq/sylve/internal/services/migration"
@@ -48,6 +49,23 @@ func unusedTargetDataset(db *gorm.DB, write func(context.Context, string) error)
 			return err
 		}
 		return write(ctx, dataset)
+	}
+}
+
+func discardContainerTarget(
+	zeltaService *zelta.Service,
+) func(context.Context, string, migrationService.TargetDiscardRequest) (struct{}, error) {
+	return func(ctx context.Context, _ string, req migrationService.TargetDiscardRequest) (struct{}, error) {
+		if req.GuestType != taskModels.GuestTypeContainer || len(req.SnapshotGUIDs) == 0 {
+			return struct{}{}, fmt.Errorf("migration_target_discard_invalid: %s", req.Dataset)
+		}
+		if err := authorizeTargetDatasetWrite(ctx, zeltaService, req.TargetDatasetRequest); err != nil {
+			return struct{}{}, err
+		}
+		if err := requireContainerTargetRootUnused(ctx, zeltaService.DB, req.Dataset); err != nil {
+			return struct{}{}, err
+		}
+		return struct{}{}, zeltaService.DiscardMigrationReceive(ctx, req.Dataset, req.SnapshotGUIDs)
 	}
 }
 

@@ -341,6 +341,11 @@ type MigrationNetwork struct {
 	RangeStart string   `json:"rangeStart,omitempty"`
 	RangeEnd   string   `json:"rangeEnd,omitempty"`
 	Addresses  []string `json:"addresses,omitempty"`
+	Stack      bool     `json:"stack,omitempty"`
+}
+
+func (n MigrationNetwork) SubnetMovable() bool {
+	return n.Stack && n.Switch == "" && len(n.Addresses) == 0
 }
 
 type MigrationImage struct {

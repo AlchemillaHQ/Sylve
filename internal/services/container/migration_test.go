@@ -125,6 +125,60 @@ func TestMigrationTargetCheckNamesEveryConflict(t *testing.T) {
 	}
 }
 
+func TestStackNetworksTakeAFreeSubnetWhenTheirsIsTaken(t *testing.T) {
+	service := newTestService(t)
+	if err := service.DB.AutoMigrate(&networkModels.StandardSwitch{}, &networkModels.ManualSwitch{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.CreateNetwork(t.Context(), containerServiceInterfaces.NetworkRequest{Name: "default", Subnet: "198.51.100.0/24"}); err != nil {
+		t.Fatal(err)
+	}
+	shop := containerServiceInterfaces.MigrationNetwork{Name: "shop", Subnet: "198.51.100.0/25", Gateway: "198.51.100.1", Stack: true}
+	pinned := shop
+	pinned.Addresses = []string{"198.51.100.5"}
+	plain := shop
+	plain.Stack = false
+
+	check := func(network containerServiceInterfaces.MigrationNetwork) []string {
+		reasons, err := service.CheckMigrationTarget(t.Context(), containerServiceInterfaces.MigrationTarget{
+			Members: []uint{7}, Stack: "shop", Names: []string{"app"}, Pools: []string{"tank"},
+			Networks: []containerServiceInterfaces.MigrationNetwork{network},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return reasons
+	}
+	if reasons := check(shop); !slices.Equal(reasons, []string{"warning_target_container_subnet_changes: shop: 198.51.100.0/25"}) {
+		t.Fatalf("stack network: %q", reasons)
+	}
+	for _, network := range []containerServiceInterfaces.MigrationNetwork{pinned, plain} {
+		if reasons := check(network); !slices.Equal(reasons, []string{"target_container_subnet_in_use: shop: 198.51.100.0/25"}) {
+			t.Fatalf("%+v: %q", network, reasons)
+		}
+	}
+
+	if _, _, err := service.createMigrationNetworks(t.Context(), []containerServiceInterfaces.MigrationNetwork{pinned}); err == nil {
+		t.Fatal("created a network whose fixed addresses would be outside it")
+	}
+	created, notes, err := service.createMigrationNetworks(t.Context(), []containerServiceInterfaces.MigrationNetwork{
+		shop, {Name: "spare", Subnet: "203.0.113.0/24", Gateway: "203.0.113.1", Stack: true},
+	})
+	if err != nil || len(created) != 2 {
+		t.Fatalf("created %v, %v", created, err)
+	}
+	moved, err := service.networkByName(t.Context(), "shop")
+	if err != nil || moved.Subnet == shop.Subnet || moved.Gateway == shop.Gateway {
+		t.Fatalf("shop = %+v, %v", moved, err)
+	}
+	if !slices.Equal(notes, []string{"warning_container_network_subnet_changed: shop: " + moved.Subnet}) {
+		t.Fatalf("notes = %q", notes)
+	}
+	if kept, err := service.networkByName(t.Context(), "spare"); err != nil || kept.Subnet != "203.0.113.0/24" || kept.Gateway != "203.0.113.1" {
+		t.Fatalf("spare = %+v, %v", kept, err)
+	}
+}
+
 func TestContainersHeldByAGuestOperationRefuseChanges(t *testing.T) {
 	service := newTestService(t)
 	if err := service.DB.AutoMigrate(&clusterModels.ReplicationGuestOperation{}); err != nil {

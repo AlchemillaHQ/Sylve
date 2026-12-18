@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import { storage } from '$lib';
 	import { getNodesResult } from '$lib/api/cluster/cluster';
@@ -48,7 +49,13 @@
 		[() => data.node, () => data.ocId],
 		async ([hostname, ocId], _, { signal }) => {
 			const result = await getContainer(ocId, { hostname, signal });
-			if (isAPIResponse(result)) throw new Error(getAPIErrorText(result));
+			if (isAPIResponse(result)) {
+				if (result.message === 'container_not_found') {
+					await removeCache(`container-${ocId}`, hostname);
+					void invalidateAll();
+				}
+				throw new Error(getAPIErrorText(result));
+			}
 			await updateCache(`container-${ocId}`, result, hostname);
 			return result;
 		}

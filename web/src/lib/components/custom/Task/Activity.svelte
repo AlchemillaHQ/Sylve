@@ -386,6 +386,15 @@
 		}
 	}
 
+	function payloadText(task: LifecycleTask, key: string): string {
+		try {
+			const value = JSON.parse(task.payload || '{}')?.[key];
+			return typeof value === 'string' ? value : '';
+		} catch {
+			return '';
+		}
+	}
+
 	function lifecycleGuestLabel(task: LifecycleTask, names: LifecycleGuestNames): string {
 		const guestType =
 			task.action === 'convert'
@@ -394,6 +403,7 @@
 					: 'jail'
 				: task.guestType;
 		let name = names[guestType]?.get(task.guestId) || '';
+		if (task.action === 'migrate') name = payloadText(task, 'guestName') || name;
 		if (
 			(task.guestType === 'jail' || task.guestType === 'container') &&
 			(task.action === 'create' || task.action === 'create-stack')

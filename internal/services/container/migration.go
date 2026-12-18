@@ -155,6 +155,7 @@ func (s *Service) MigrationSource(ctx context.Context, ocid uint) (containerServ
 			target.Networks = append(target.Networks, containerServiceInterfaces.MigrationNetwork{
 				Name: member.Network.Name, Switch: switchName, Subnet: member.Network.Subnet, Gateway: member.Network.Gateway,
 				RangeStart: member.Network.RangeStart, RangeEnd: member.Network.RangeEnd,
+				Stack: record.Stack != "" && member.Network.Name == record.Stack,
 			})
 		}
 		if member.IP != "" {
@@ -329,6 +330,9 @@ func (s *Service) migrationNetworkReasons(ctx context.Context, want containerSer
 			return []string{fmt.Sprintf("target_container_network_invalid: %s", want.Name)}
 		}
 		if err := s.requireSubnetFree(ctx, subnet); err != nil {
+			if _, free := s.freeSubnet(ctx); free == nil && want.SubnetMovable() {
+				return []string{fmt.Sprintf("warning_target_container_subnet_changes: %s: %s", want.Name, want.Subnet)}
+			}
 			return []string{fmt.Sprintf("target_container_subnet_in_use: %s: %s", want.Name, want.Subnet)}
 		}
 		return nil
@@ -439,38 +443,61 @@ func (s *Service) ImportMigrated(ctx context.Context, req containerServiceInterf
 	default:
 		return nil, fmt.Errorf("container_migration_import_partial: %d of %d", len(present), len(ocids))
 	}
-	var created []uint
-	dropNetworks := func() error {
-		var errs []error
-		for _, id := range created {
-			errs = append(errs, s.DeleteNetwork(context.WithoutCancel(ctx), id))
-		}
-		return errors.Join(errs...)
+	created, notes, err := s.createMigrationNetworks(ctx, req.Networks)
+	if err != nil {
+		return nil, err
 	}
-	for _, want := range req.Networks {
+	restore, err := s.PrepareRestore(ctx, containerServiceInterfaces.RestoreRequest{Members: req.Members, Migrate: true})
+	if err != nil {
+		return nil, errors.Join(err, s.dropNetworks(ctx, created))
+	}
+	applied, err := restore.Apply(ctx)
+	if errors.Is(err, containerServiceInterfaces.ErrRestoredNotStarted) {
+		err = fmt.Errorf("container_migration_runtime_not_created: %w", err)
+	}
+	return append(notes, applied...), err
+}
+
+func (s *Service) createMigrationNetworks(ctx context.Context, networks []containerServiceInterfaces.MigrationNetwork) ([]uint, []string, error) {
+	var created []uint
+	var notes []string
+	for _, want := range networks {
 		var network containerModels.Network
 		if err := s.DB.WithContext(ctx).Where("name = ?", want.Name).Limit(1).Find(&network).Error; err != nil {
-			return nil, errors.Join(err, dropNetworks())
+			return nil, nil, errors.Join(err, s.dropNetworks(ctx, created))
 		}
 		if network.ID != 0 {
 			continue
 		}
-		network, err := s.CreateNetwork(ctx, containerServiceInterfaces.NetworkRequest{Name: want.Name, Switch: want.Switch,
-			Subnet: want.Subnet, Gateway: want.Gateway, RangeStart: want.RangeStart, RangeEnd: want.RangeEnd})
+		request := containerServiceInterfaces.NetworkRequest{Name: want.Name, Switch: want.Switch,
+			Subnet: want.Subnet, Gateway: want.Gateway, RangeStart: want.RangeStart, RangeEnd: want.RangeEnd}
+		moved := want.SubnetMovable() && !s.subnetFree(ctx, want.Subnet)
+		if moved {
+			request = containerServiceInterfaces.NetworkRequest{Name: want.Name}
+		}
+		network, err := s.CreateNetwork(ctx, request)
 		if err != nil {
-			return nil, errors.Join(fmt.Errorf("container_migration_network_not_created: %s: %w", want.Name, err), dropNetworks())
+			return nil, nil, errors.Join(fmt.Errorf("container_migration_network_not_created: %s: %w", want.Name, err), s.dropNetworks(ctx, created))
 		}
 		created = append(created, network.ID)
+		if moved {
+			notes = append(notes, fmt.Sprintf("warning_container_network_subnet_changed: %s: %s", network.Name, network.Subnet))
+		}
 	}
-	restore, err := s.PrepareRestore(ctx, containerServiceInterfaces.RestoreRequest{Members: req.Members, Migrate: true})
-	if err != nil {
-		return nil, errors.Join(err, dropNetworks())
+	return created, notes, nil
+}
+
+func (s *Service) dropNetworks(ctx context.Context, ids []uint) error {
+	var errs []error
+	for _, id := range ids {
+		errs = append(errs, s.DeleteNetwork(context.WithoutCancel(ctx), id))
 	}
-	notes, err := restore.Apply(ctx)
-	if errors.Is(err, containerServiceInterfaces.ErrRestoredNotStarted) {
-		err = fmt.Errorf("container_migration_runtime_not_created: %w", err)
-	}
-	return notes, err
+	return errors.Join(errs...)
+}
+
+func (s *Service) subnetFree(ctx context.Context, cidr string) bool {
+	_, subnet, err := net.ParseCIDR(cidr)
+	return err == nil && s.requireSubnetFree(ctx, subnet) == nil
 }
 
 func (s *Service) ensureRuntimes(ctx context.Context, records []containerModels.Container) error {
