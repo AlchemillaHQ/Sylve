@@ -32,7 +32,7 @@ pkg install podman netavark aardvark-dns
 
 ### Enable the Containers service
 
-Containers require the **Firewall** service, which Sylve uses for NAT. Enable **Firewall** first, then enable **Containers** from [System Services](/guides/node/settings/system/services/).
+Containers require the **Firewall** service, which Sylve uses for NAT. Enable **Firewall** first, then enable **Containers** from [System Services](/guides/node/system/services/).
 
 <img src={containersEnableService.src} alt="System Services page listing the Containers service as Enabled alongside Firewall and the usable ZFS pools" />
 
@@ -46,7 +46,7 @@ While Containers is enabled, the Firewall service cannot be disabled. To disable
 
 ### Choose a pool
 
-Containers can only use pools listed under **ZFS Pools** on the [System Services](/guides/node/settings/system/services/) page. The first time a pool is used for containers, Sylve creates these datasets:
+Containers can only use pools listed under **ZFS Pools** on the [System Services](/guides/node/system/services/) page. The first time a pool is used for containers, Sylve creates these datasets:
 
 | Dataset | Contents |
 | --- | --- |

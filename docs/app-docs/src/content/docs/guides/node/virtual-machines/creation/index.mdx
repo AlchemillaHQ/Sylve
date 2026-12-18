@@ -14,7 +14,7 @@ import cloudInit from "./vm-create-cloud-init.png";
 Select **Create VM** from the Virtual Machines page to open the creation wizard. It creates the VM definition, its initial storage when requested, and any selected network or PCI assignments in one operation.
 
 :::note
-The node must have the Virtualization service enabled before the **Create VM** action is available. Enable it from [System Services](/guides/node/settings/system/services/). If you have just enabled or disabled the service, restart the node before creating or running VMs.
+The node must have the Virtualization service enabled before the **Create VM** action is available. Enable it from [System Services](/guides/node/system/services/). If you have just enabled or disabled the service, restart the node before creating or running VMs.
 :::
 
 Before starting, make sure the destination node has a suitable ZFS pool. A switch is optional, but a cloud-init guest usually needs one to reach its network services on first boot.
@@ -100,7 +100,7 @@ The **Threads** value is the number of threads for each core, not the VM's total
 
 CPU pinning is optional. Sylve rejects duplicate selections, pins outside the VM's configured vCPU count, pins beyond the host's logical CPUs, and pins already reserved by another VM. Use it when you need predictable CPU placement, not as a requirement for normal VMs.
 
-PCI devices may be selected by more than one VM definition, but only one running VM can use a device at a time. If the PCI list is empty, [prepare the device for PCI passthrough](/guides/node/settings/pci-passthrough/) and restart the node before relying on it for a guest.
+PCI devices may be selected by more than one VM definition, but only one running VM can use a device at a time. If the PCI list is empty, [prepare the device for PCI passthrough](/guides/node/system/pci-passthrough/) and restart the node before relying on it for a guest.
 
 <img
   src={hardware.src}

@@ -24,6 +24,15 @@ export default defineConfig({
         '/guides/deployments/jellyfin-jail': '/guides/one-shot-guides/jellyfin-jail',
         '/guides/deployments/rocky-linux-jail': '/guides/one-shot-guides/rocky-linux-jail',
         '/guides/node/cli-console/jails/networking-shell': '/guides/node/cli-console/jails/networking',
+        '/guides/node/settings/authentication/users/local': '/guides/node/authentication/users/local',
+        '/guides/node/settings/authentication/users/pam': '/guides/node/authentication/users/pam',
+        '/guides/node/settings/authentication/groups': '/guides/node/authentication/groups',
+        '/guides/node/settings/system/notifications/transports': '/guides/node/system/notifications/transports',
+        '/guides/node/settings/system/notifications/rules': '/guides/node/system/notifications/rules',
+        '/guides/node/settings/system/services': '/guides/node/system/services',
+        '/guides/node/settings/system/updates': '/guides/node/system/updates',
+        '/guides/node/settings/system/tunables': '/guides/node/system/tunables',
+        '/guides/node/settings/pci-passthrough': '/guides/node/system/pci-passthrough',
     },
     integrations: [
         sitemap(),
@@ -178,7 +187,10 @@ export default defineConfig({
                                             items: [
                                                 'guides/node/network/dhcp-dns/ranges',
                                                 'guides/node/network/dhcp-dns/leases',
-                                                'guides/node/network/dhcp-dns/config',
+                                                {
+                                                    label: 'Config',
+                                                    slug: 'guides/node/network/dhcp-dns/config',
+                                                },
                                             ],
                                         },
                                         {
@@ -200,11 +212,17 @@ export default defineConfig({
                                             ],
                                         },
                                         {
-                                            label: 'WireGuard',
+                                            label: 'VPN',
                                             collapsed: true,
                                             items: [
-                                                'guides/node/network/wireguard/server',
-                                                'guides/node/network/wireguard/clients',
+                                                {
+                                                    label: 'WireGuard',
+                                                    collapsed: true,
+                                                    items: [
+                                                        'guides/node/network/wireguard/server',
+                                                        'guides/node/network/wireguard/clients',
+                                                    ],
+                                                },
                                             ],
                                         },
                                     ],
@@ -213,7 +231,10 @@ export default defineConfig({
                                     label: 'Storage',
                                     collapsed: true,
                                     items: [
-                                        'guides/node/storage/file-explorer',
+                                        {
+                                            label: 'Explorer',
+                                            slug: 'guides/node/storage/file-explorer',
+                                        },
                                         'guides/node/storage/disks',
                                         {
                                             label: 'ZFS',
@@ -225,7 +246,10 @@ export default defineConfig({
                                                     label: 'Datasets',
                                                     collapsed: true,
                                                     items: [
-                                                        'guides/node/storage/zfs/datasets/filesystems',
+                                                        {
+                                                            label: 'File Systems',
+                                                            slug: 'guides/node/storage/zfs/datasets/filesystems',
+                                                        },
                                                         'guides/node/storage/zfs/datasets/volumes',
                                                         'guides/node/storage/zfs/datasets/snapshots',
                                                     ],
@@ -263,7 +287,10 @@ export default defineConfig({
                                     label: 'Utilities',
                                     collapsed: true,
                                     items: [
-                                        'guides/node/utilities/cloud-init-templates',
+                                        {
+                                            label: 'Cloud Init Templates',
+                                            slug: 'guides/node/utilities/cloud-init-templates',
+                                        },
                                         'guides/node/utilities/downloader',
                                     ],
                                 },
@@ -276,54 +303,45 @@ export default defineConfig({
                                     ],
                                 },
                                 {
-                                    label: 'Settings',
+                                    label: 'Authentication',
                                     collapsed: true,
                                     items: [
                                         {
-                                            label: 'Authentication',
-                                            collapsed: true,
-                                            items: [
-                                                {
-                                                    label: 'Users',
-                                                    collapsed: true,
-                                                    items: [
-                                                        {
-                                                            label: 'Local',
-                                                            slug: 'guides/node/settings/authentication/users/local',
-                                                        },
-                                                        {
-                                                            label: 'PAM',
-                                                            slug: 'guides/node/settings/authentication/users/pam',
-                                                        },
-                                                    ],
-                                                },
-                                                'guides/node/settings/authentication/groups',
-                                            ],
+                                            label: 'Users',
+                                            slug: 'guides/node/authentication/users/pam',
                                         },
                                         {
-                                            label: 'System',
+                                            label: 'Unix Groups',
+                                            slug: 'guides/node/authentication/groups',
+                                        },
+                                        {
+                                            label: 'Local Users',
+                                            slug: 'guides/node/authentication/users/local',
+                                        },
+                                    ],
+                                },
+                                {
+                                    label: 'System',
+                                    collapsed: true,
+                                    items: [
+                                        {
+                                            label: 'Notifications',
                                             collapsed: true,
                                             items: [
                                                 {
-                                                    label: 'Notifications',
-                                                    collapsed: true,
-                                                    items: [
-                                                        {
-                                                            label: 'Transports',
-                                                            slug: 'guides/node/settings/system/notifications/transports',
-                                                        },
-                                                        {
-                                                            label: 'Rules',
-                                                            slug: 'guides/node/settings/system/notifications/rules',
-                                                        },
-                                                    ],
+                                                    label: 'Transports',
+                                                    slug: 'guides/node/system/notifications/transports',
                                                 },
-                                                'guides/node/settings/system/services',
-                                                'guides/node/settings/system/updates',
-                                                'guides/node/settings/system/tunables',
-                                                'guides/node/settings/pci-passthrough',
+                                                {
+                                                    label: 'Rules',
+                                                    slug: 'guides/node/system/notifications/rules',
+                                                },
                                             ],
                                         },
+                                        'guides/node/system/updates',
+                                        'guides/node/system/services',
+                                        'guides/node/system/tunables',
+                                        'guides/node/system/pci-passthrough',
                                     ],
                                 },
                                 {
@@ -372,9 +390,9 @@ export default defineConfig({
                                         'guides/node/containers/network',
                                         'guides/node/containers/storage',
                                         'guides/node/containers/options',
+                                        'guides/node/containers/networks',
                                         'guides/node/containers/images',
                                         'guides/node/containers/registries',
-                                        'guides/node/containers/networks',
                                     ],
                                 },
                                 {

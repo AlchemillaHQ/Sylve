@@ -17,7 +17,7 @@ The **Pools** page lists the ZFS pools that Sylve manages. Select a pool or an e
 
 Sylve manages a pool only when you selected it during node initialization, created it from this page, or explicitly added it afterward. An existing ZFS pool is not automatically adopted merely because it is imported on the node.
 
-To add an existing pool, go to **Settings → System → Services**, edit **ZFS Pools**, then select the imported pool that Sylve should manage and save the change. This is a deliberate authorization step: only add pools that you intend Sylve to use for its managed datasets, workloads, and storage features.
+To add an existing pool, go to **System → Services**, edit **ZFS Pools**, then select the imported pool that Sylve should manage and save the change. This is a deliberate authorization step: only add pools that you intend Sylve to use for its managed datasets, workloads, and storage features.
 
 :::note[Why explicit selection is required]
 Nodes can have imported pools that belong to another application, an existing workload, or an administrator's separate storage plan. Sylve does not select those pools by default, so it cannot create managed datasets or otherwise affect them accidentally. Select a pool only after you have confirmed that it is intended for Sylve management.

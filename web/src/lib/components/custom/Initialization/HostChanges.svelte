@@ -74,7 +74,7 @@
 		Services are started with {@render text('`service <name> onestart`')}; their
 		{@render text('`rc.conf`')} settings are left alone, apart from {@render text('`pf_enable`')}.
 		<a
-			href="https://sylve.io/guides/node/settings/system/services/"
+			href="https://sylve.io/guides/node/system/services/"
 			target="_blank"
 			rel="noopener noreferrer"
 			class="underline"

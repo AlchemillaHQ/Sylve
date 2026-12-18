@@ -44,7 +44,7 @@ service sylve enable
 service sylve start
 ```
 
-Open `https://<your-node-ip>:8181` in a browser. A fresh package installation uses `admin` as both the username and password. Change these default credentials before exposing the node to an untrusted network. You can follow the account guidance in [Getting Started](/getting-started/) or sign in, open **Settings → Authentication → Users → Local**, and edit the built-in administrator from the [Local Users](/guides/node/settings/authentication/users/local/) page.
+Open `https://<your-node-ip>:8181` in a browser. A fresh package installation uses `admin` as both the username and password. Change these default credentials before exposing the node to an untrusted network. You can follow the account guidance in [Getting Started](/getting-started/) or sign in, open **Settings → Authentication → Users → Local**, and edit the built-in administrator from the [Local Users](/guides/node/authentication/users/local/) page.
 
 ## Confirm the installed version
 
@@ -76,13 +76,13 @@ For a complete explanation of the first-time setup screen, see [Initialization](
 
 ### On an initialized node
 
-If the node was initialized without virtual-machine support, open **Settings → System → Services**, select the **Virtualization** row, and select **Enable**. Confirm the change when prompted.
+If the node was initialized without virtual-machine support, open **System → Services**, select the **Virtualization** row, and select **Enable**. Confirm the change when prompted.
 
 :::caution[Reboot after enabling Virtualization]
 After enabling Virtualization from the Services page, a complete system reboot is highly recommended before proceeding. Although the saved setting changes immediately, virtualization monitoring and dependent services are initialized during node startup. Rebooting ensures that Sylve, libvirt, bhyve, and the required kernel modules all start from the same configuration.
 :::
 
-After the node returns, sign in again and confirm that **Virtualization** is shown as enabled under [System Services](/guides/node/settings/system/services/).
+After the node returns, sign in again and confirm that **Virtualization** is shown as enabled under [System Services](/guides/node/system/services/).
 
 ## Prepare the host networking
 

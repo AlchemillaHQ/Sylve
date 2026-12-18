@@ -8,7 +8,7 @@ import create from "./iscsi-target-create.webp";
 import portals from "./iscsi-target-portals.webp";
 import luns from "./iscsi-target-luns.webp";
 
-An iSCSI target makes storage on this node available to another computer as a block device over the network. The remote computer, called the initiator, can then format the device, create a filesystem, or use it as application storage. Enable the **iSCSI** system service in **System Settings → Services** before configuring targets. Enabling it writes the current Sylve configuration, starts the required iSCSI services when necessary, and connects saved initiator entries.
+An iSCSI target makes storage on this node available to another computer as a block device over the network. The remote computer, called the initiator, can then format the device, create a filesystem, or use it as application storage. Enable the **iSCSI** system service in **System → Services** before configuring targets. Enabling it writes the current Sylve configuration, starts the required iSCSI services when necessary, and connects saved initiator entries.
 
 In Sylve, a target exposes one or more [ZFS volumes](/guides/node/storage/zfs/datasets/volumes/). A ZFS volume is the underlying block device. A **LUN** is the number by which a target presents that volume to a remote client. A **portal** is the IP address and port on which the target listens.
 

@@ -12,7 +12,7 @@ import nfsShareDelete from './nfs-share-delete.webp';
 
 NFS shares export a mounted ZFS filesystem to other hosts over the Network File System protocol. Each share is a rule that names one dataset, the clients allowed to mount it, and how their identities are treated. Sylve writes the enabled rules to `/etc/exports` and runs `nfsd` and `mountd` itself.
 
-Enable the **NFS** system service from **System Settings → Services** before creating shares. The **NFS** menu, with **Shares** and **Settings**, only appears while the service is enabled. Protocol versions, bind addresses, and Kerberos are configured on [Settings](/guides/node/storage/nfs/settings/).
+Enable the **NFS** system service from **System → Services** before creating shares. The **NFS** menu, with **Shares** and **Settings**, only appears while the service is enabled. Protocol versions, bind addresses, and Kerberos are configured on [Settings](/guides/node/storage/nfs/settings/).
 
 <video class="enable-nfs-walkthrough-video" autoplay muted loop playsinline controls aria-label="Enable NFS walkthrough">
   <source src={enableNFS} type="video/mp4" />
@@ -70,7 +70,7 @@ Only the selected dataset is exported. Child datasets are separate filesystems a
 | Read-only | Exports the share read-only. Default: checked. |
 | All Directories | Lets clients mount any subdirectory of the dataset instead of only its mountpoint. Default: cleared. |
 
-A group requires the matching user, and Maproot and Mapall cannot be combined. Users and groups can be local accounts, such as [PAM users](/guides/node/settings/authentication/users/pam/), or Directory Services accounts. Sylve resolves them to numeric IDs when it applies the configuration. When a group is left empty, the user's primary and supplementary groups are used.
+A group requires the matching user, and Maproot and Mapall cannot be combined. Users and groups can be local accounts, such as [PAM users](/guides/node/authentication/users/pam/), or Directory Services accounts. Sylve resolves them to numeric IDs when it applies the configuration. When a group is left empty, the user's primary and supplementary groups are used.
 
 Sylve asks for confirmation before saving a share that maps remote users to `root` or `0`, or that gives **Everyone** read-write access.
 

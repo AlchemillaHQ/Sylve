@@ -50,7 +50,7 @@ If this is a new installation, select the storage pool and **Samba Server** duri
 pkg install samba419
 ```
 
-If the node is already initialized, open **Settings → System → Services**, select **Samba Server**, and select **Enable Samba Server**. Restart the node after changing the service setting. After signing in again, the **Storage → Samba** section should appear in the navigation.
+If the node is already initialized, open **System → Services**, select **Samba Server**, and select **Enable Samba Server**. Restart the node after changing the service setting. After signing in again, the **Storage → Samba** section should appear in the navigation.
 
 <img src={sambaServiceEnabled.src} alt="Sylve System Services page with Samba Server selected, its status shown as Enabled, and the Disable Samba Server action available" />
 
@@ -70,7 +70,7 @@ An authenticated share needs three related pieces:
 | Samba user       | Stores the SMB password for the same username.                          |
 | Share permission | Grants that user read or write access to this specific share.           |
 
-A Local user alone is not enough. Use **Settings → Authentication → Users → PAM** and either create a new account or import an existing Unix account.
+A Local user alone is not enough. Use **Authentication → Users** and either create a new account or import an existing Unix account.
 
 ### Option A: Create a new PAM user
 
@@ -107,7 +107,7 @@ This creates the missing Samba credential without replacing the existing Unix ac
 
 <img src={importCreateCredential.src} alt="Edit PAM User dialog for alex with matching masked passwords, Create or update Samba user selected, and Admin disabled" />
 
-For several people, create or import each PAM user with a Samba credential, add them to a managed group, and grant the group access to the share. See [Groups](/guides/node/settings/authentication/groups/) for that workflow.
+For several people, create or import each PAM user with a Samba credential, add them to a managed group, and grant the group access to the share. See [Groups](/guides/node/authentication/groups/) for that workflow.
 
 ## Create the filesystem
 
@@ -202,7 +202,7 @@ The mounted share appears under **Locations** in Finder. Create a small test fol
 
 ### The Samba section is missing
 
-Open **Settings → System → Services** and confirm that **Samba Server** is enabled, then restart the node. If enabling it fails, install a Samba 4XX package and retry.
+Open **System → Services** and confirm that **Samba Server** is enabled, then restart the node. If enabling it fails, install a Samba 4XX package and retry.
 
 ### The username and password are rejected
 

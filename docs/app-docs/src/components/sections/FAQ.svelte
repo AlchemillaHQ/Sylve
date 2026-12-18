@@ -49,7 +49,7 @@
     },
     {
       question: "How do updates work?",
-      answer: `ISO installs update Sylve from the web interface under System → Updates, which verifies each release and restarts Sylve after you approve. The same page updates the FreeBSD base system and packages. Installs from <code>pkg</code> update through <code>pkg</code>. See ${docLink("/guides/node/settings/system/updates/", "Updates")}.`,
+      answer: `ISO installs update Sylve from the web interface under System → Updates, which verifies each release and restarts Sylve after you approve. The same page updates the FreeBSD base system and packages. Installs from <code>pkg</code> update through <code>pkg</code>. See ${docLink("/guides/node/system/updates/", "Updates")}.`,
       value: "updates",
     },
     {
