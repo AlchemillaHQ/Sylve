@@ -24,6 +24,10 @@ Role-based access control (RBAC) is planned but is not implemented yet. Today, a
 
 ![Local Users table showing account details, last usage, creation dates, and user actions](./authentication-local-users-overview.png)
 
+The table shows **Name**, **Scope**, **E-Mail**, **Last Usage**, and **Created At**. **Scope** shows `<node> only` for a node-local account, `<node> only, name taken` when the name is already used by a cluster-shared account, or **Cluster** for shared accounts and realm users. Realm users also show a realm badge, and locked accounts show a `LOCKED` badge.
+
+The table also lists users from OpenID Connect realms. Their name, email, and credentials come from the identity provider. Select a realm user and use **Lock** or **Unlock** to control Sylve sign-in; locking revokes its Sylve sessions. **Delete** removes the realm account’s Sylve registration and access without changing the provider account.
+
 ## Create a local user
 
 Select **New User** and provide the account details.
@@ -44,8 +48,9 @@ When editing a user, leave the password fields empty to keep the current passwor
 
 The actions menu lets you edit a user, manage their passkeys, or delete the account. Deleting a local user removes its Sylve record and its Sylve authentication state. It does not affect any operating-system account because local users never create one.
 
-The built-in `admin` account and `root` are protected from deletion. Keep at least one reachable administrator account before changing or removing other administrators.
+A realm user shows **Lock** or **Unlock** and **Delete** instead of **Edit** and **Passkeys**.
 
+The built-in `admin` account and `root` are protected from deletion. Keep at least one reachable administrator account before changing or removing other administrators.
 ## Passkeys
 
 Passkeys let an administrator sign in with the browser or device authenticator instead of entering their password. Open **Passkeys** from the user’s actions menu, give the passkey a recognizable label, then complete the browser prompt.

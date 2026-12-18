@@ -7,7 +7,14 @@ Groups are managed Unix groups on the node. They organize [PAM Users](/guides/no
 
 Only PAM users can be members of a managed group because local users do not have Unix accounts. Creating a group creates the corresponding Unix group and its Sylve record.
 
-![Groups table showing managed Unix groups, creation dates, and an expanded list of member PAM users](./authentication-groups-overview.png)
+![Groups table showing managed Unix groups, creation dates, and an expanded list of member PAM users](./authentication-groups-overview.webp)
+
+The table shows each group's **Name**, **Management**, and **Created At**. Expand a row to view its PAM user members. **Management** is **Managed** for groups controlled by Sylve and **External** for read-only directory groups. The default group `sylve_g` is shown as **Default Sylve Group (sylve_g)**.
+
+:::note
+These Unix groups control host filesystem and service access. They are separate from **Data Center → Permissions → Groups**, which organize Sylve accounts for role grants.
+:::
+
 
 ## Groups and Samba shares
 
@@ -26,7 +33,7 @@ Select **New Group**, enter a unique group name, then select one or more PAM use
 | Name | The managed Unix group name. Choose a clear, durable name because it can be used by filesystem and share permissions. |
 | Users | PAM users that should belong to the group. Local users are not available because they do not exist on the operating system. |
 
-![New Group form with a managed group name and selected PAM user members](./authentication-group-create.png)
+![New Group form with a managed group name and selected PAM user members](./authentication-group-create.webp)
 
 ## View and edit members
 
@@ -34,7 +41,7 @@ Expand a group in the table to see its current members. Use **Edit Users** to ad
 
 Be deliberate when changing a primary group. Sylve prevents removing a user from their primary group through this screen. It also keeps `root` in the protected `wheel` group.
 
-![Edit Users dialog for a managed group, showing the available and selected PAM user members](./authentication-group-members.png)
+![Edit Users dialog for a managed group, showing the available and selected PAM user members](./authentication-group-members.webp)
 
 ## Delete a group
 
