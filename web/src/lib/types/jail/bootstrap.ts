@@ -22,7 +22,9 @@ export const BootstrapEntrySchema = z.object({
 	exists: z.boolean(),
 	status: BootstrapStatusSchema,
 	phase: z.string(),
-	error: z.string()
+	error: z.string(),
+	supportEnds: z.string().default(''),
+	endOfLife: z.boolean().default(false)
 });
 
 export const BootstrapCreateResultSchema = z.object({

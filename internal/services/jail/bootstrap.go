@@ -205,6 +205,36 @@ func (s *Service) bootstrapHostVersion() (jailServiceInterfaces.SupportedBootstr
 	return parseBootstrapHostVersion(release)
 }
 
+func (s *Service) bootstrapNow() time.Time {
+	if s != nil && s.bootstrapNowFn != nil {
+		return s.bootstrapNowFn()
+	}
+	return time.Now()
+}
+
+func lookupBootstrapVersion(major, minor int) (jailServiceInterfaces.SupportedBootstrapVersion, bool) {
+	for _, version := range jailServiceInterfaces.SupportedVersions {
+		if version.Major == major && version.Minor == minor {
+			return version, true
+		}
+	}
+	return jailServiceInterfaces.SupportedBootstrapVersion{}, false
+}
+
+func (s *Service) requireBootstrapVersionSupported(major, minor int) error {
+	version, ok := lookupBootstrapVersion(major, minor)
+	if !ok {
+		return fmt.Errorf("unsupported_bootstrap_version: %d.%d", major, minor)
+	}
+	if version.EndOfLife(s.bootstrapNow()) {
+		return fmt.Errorf(
+			"bootstrap_version_eol: FreeBSD %d.%d reached end of life on %s",
+			major, minor, version.SupportEnds.Format(time.DateOnly),
+		)
+	}
+	return nil
+}
+
 func (s *Service) requireBootstrapVersionCompatible(major, minor int) error {
 	host, err := s.bootstrapHostVersion()
 	if err != nil {
@@ -241,10 +271,16 @@ func (s *Service) ListBootstraps(ctx context.Context, pool string) ([]jailServic
 		recordsByName[record.Name] = record
 	}
 
+	now := s.bootstrapNow()
 	for _, ver := range jailServiceInterfaces.SupportedVersions {
 		if !bootstrapVersionAllowedOnHost(ver, hostVersion) {
 			continue
 		}
+		supportEnds := ""
+		if !ver.SupportEnds.IsZero() {
+			supportEnds = ver.SupportEnds.Format(time.DateOnly)
+		}
+		endOfLife := ver.EndOfLife(now)
 		for _, bt := range jailServiceInterfaces.BootstrapTypes {
 			name := bootstrapName(bt, ver.Major, ver.Minor)
 			identity, identityErr := canonicalBootstrapIdentity(pool, name)
@@ -253,13 +289,15 @@ func (s *Service) ListBootstraps(ctx context.Context, pool string) ([]jailServic
 			}
 
 			entry := jailServiceInterfaces.BootstrapEntry{
-				Pool:    pool,
-				Name:    name,
-				Label:   bootstrapLabel(bt, ver.Major, ver.Minor),
-				Dataset: identity.Dataset,
-				Major:   ver.Major,
-				Minor:   ver.Minor,
-				Type:    bt.Type,
+				Pool:        pool,
+				Name:        name,
+				Label:       bootstrapLabel(bt, ver.Major, ver.Minor),
+				Dataset:     identity.Dataset,
+				Major:       ver.Major,
+				Minor:       ver.Minor,
+				Type:        bt.Type,
+				SupportEnds: supportEnds,
+				EndOfLife:   endOfLife,
 			}
 
 			ds, err := s.getBootstrapDataset(ctx, identity)
@@ -269,6 +307,9 @@ func (s *Service) ListBootstraps(ctx context.Context, pool string) ([]jailServic
 			entry.Exists = ds != nil
 
 			record, hasRecord := recordsByName[name]
+			if endOfLife && ds == nil && !hasRecord {
+				continue
+			}
 			if ds != nil {
 				mountPoint, resolveErr := validateFilesystemDatasetMountpoint(ds, identity.Dataset, "")
 				if resolveErr != nil {
@@ -324,16 +365,8 @@ func (s *Service) CreateBootstrap(
 	var result jailServiceInterfaces.BootstrapCreateResult
 	req.Type = strings.TrimSpace(req.Type)
 
-	versionSupported := false
-	for _, v := range jailServiceInterfaces.SupportedVersions {
-		if v.Major == req.Major && v.Minor == req.Minor {
-			versionSupported = true
-			break
-		}
-	}
-
-	if !versionSupported {
-		return result, fmt.Errorf("unsupported_bootstrap_version: %d.%d", req.Major, req.Minor)
+	if err := s.requireBootstrapVersionSupported(req.Major, req.Minor); err != nil {
+		return result, err
 	}
 	if err := s.requireBootstrapVersionCompatible(req.Major, req.Minor); err != nil {
 		return result, err

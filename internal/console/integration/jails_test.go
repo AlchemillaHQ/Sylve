@@ -1075,7 +1075,7 @@ func consoleIntegrationJailCTID(t *testing.T, suite *consoleIntegrationSuite, of
 
 func ensureConsoleBaseBootstrap(t *testing.T, suite *consoleIntegrationSuite) jailServiceInterfaces.BootstrapEntry {
 	t.Helper()
-	const baseName = "15-0-Base"
+	baseName := acceptanceBootstrapName(t, "base")
 	var record jailModels.JailBootstrap
 	err := suite.database.Where("pool = ? AND name = ?", suite.poolName, baseName).First(&record).Error
 	if err == nil && record.Status == "completed" {

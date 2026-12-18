@@ -45784,6 +45784,9 @@
                 "dataset": {
                     "type": "string"
                 },
+                "endOfLife": {
+                    "type": "boolean"
+                },
                 "error": {
                     "type": "string"
                 },
@@ -45812,6 +45815,9 @@
                     "type": "string"
                 },
                 "status": {
+                    "type": "string"
+                },
+                "supportEnds": {
                     "type": "string"
                 },
                 "type": {

@@ -236,7 +236,7 @@ export function baseChoices(downloads: Download[], bootstraps: BootstrapEntry[])
 				value: `bootstrap:${entry.name}`,
 				label: entry.label,
 				detail: 'Downloaded base',
-				blocked: ''
+				blocked: entry.endOfLife ? `Support ended on ${entry.supportEnds}` : ''
 			})),
 		...downloads
 			.filter((download) => download.uType === 'base-rootfs' && download.status === 'done')
@@ -400,7 +400,9 @@ export function problems(draft: Draft, context: Context): Partial<Record<Field, 
 	else if (pool?.blocked) issues.pool = pool.blocked;
 
 	if (draft.source === 'base') {
+		const base = context.bases.find((entry) => entry.value === draft.base);
 		if (!draft.base) issues.base = 'Required';
+		else if (base?.blocked) issues.base = base.blocked;
 	} else if (!draft.dataset) {
 		issues.dataset = 'Required';
 	} else if (draft.rename && draft.pool && poolOf(draft.dataset) !== draft.pool) {

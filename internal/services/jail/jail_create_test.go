@@ -335,6 +335,7 @@ func newJailCreateTestService(db *gorm.DB, runner *jailCreateTestZFSRunner, pool
 		bootstrapHostReleaseFn: func() (string, error) {
 			return "15.1-RELEASE", nil
 		},
+		bootstrapNowFn: func() time.Time { return bootstrapTestNow },
 	}
 }
 
@@ -982,6 +983,49 @@ func TestValidateCreate_RejectsBootstrapNewerThanHost(t *testing.T) {
 	})
 	if err == nil || !strings.Contains(err.Error(), "bootstrap_version_newer_than_host") {
 		t.Fatalf("expected bootstrap host compatibility rejection, got %v", err)
+	}
+}
+
+func TestValidateCreate_RejectsEndOfLifeBootstrap(t *testing.T) {
+	db := testutil.NewSQLiteTestDB(
+		t,
+		&jailModels.Jail{},
+		&jailModels.JailBootstrap{},
+		&networkModels.Object{},
+		&networkModels.ObjectEntry{},
+		&networkModels.StandardSwitch{},
+		&networkModels.ManualSwitch{},
+		&utilitiesModels.Downloads{},
+	)
+	dataset := "tank/sylve/bootstraps/15-0-Base"
+	runner := newJailCreateTestZFSRunner(t, []string{dataset})
+	svc := newJailCreateTestService(db, runner, "tank")
+	svc.bootstrapNowFn = func() time.Time { return afterBootstrap150EOL }
+
+	if err := db.Create(&jailModels.JailBootstrap{
+		Pool:          "tank",
+		Dataset:       dataset,
+		MountPoint:    runner.datasets[dataset].mountpoint,
+		Name:          "15-0-Base",
+		Major:         15,
+		Minor:         0,
+		BootstrapType: "base",
+		Status:        "completed",
+	}).Error; err != nil {
+		t.Fatalf("seed bootstrap: %v", err)
+	}
+
+	ctid := uint(790)
+	err := svc.ValidateCreate(context.Background(), jailServiceInterfaces.CreateJailRequest{
+		Name:          "eol-bootstrap",
+		CTID:          &ctid,
+		Pool:          "tank",
+		BootstrapName: "15-0-Base",
+		SwitchName:    "none",
+		Type:          jailModels.JailTypeFreeBSD,
+	})
+	if err == nil || !strings.Contains(err.Error(), "bootstrap_version_eol") {
+		t.Fatalf("expected end-of-life bootstrap rejection, got %v", err)
 	}
 }
 

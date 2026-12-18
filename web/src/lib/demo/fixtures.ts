@@ -794,20 +794,6 @@ const demoPools = [
 const demoBootstraps = [
 	{
 		pool: 'atlas',
-		name: 'freebsd-15.0',
-		label: 'FreeBSD 15.0-RELEASE',
-		dataset: 'atlas/sylve/bootstrap/freebsd-15.0',
-		mountPoint: '/atlas/sylve/bootstrap/freebsd-15.0',
-		major: 15,
-		minor: 0,
-		type: 'freebsd',
-		exists: true,
-		status: 'completed',
-		phase: '',
-		error: ''
-	},
-	{
-		pool: 'atlas',
 		name: 'freebsd-15.1',
 		label: 'FreeBSD 15.1-RELEASE',
 		dataset: 'atlas/sylve/bootstrap/freebsd-15.1',
@@ -815,10 +801,28 @@ const demoBootstraps = [
 		major: 15,
 		minor: 1,
 		type: 'freebsd',
+		exists: true,
+		status: 'completed',
+		phase: '',
+		error: '',
+		supportEnds: '2027-03-31',
+		endOfLife: false
+	},
+	{
+		pool: 'atlas',
+		name: 'freebsd-15.2',
+		label: 'FreeBSD 15.2-RELEASE',
+		dataset: 'atlas/sylve/bootstrap/freebsd-15.2',
+		mountPoint: '/atlas/sylve/bootstrap/freebsd-15.2',
+		major: 15,
+		minor: 2,
+		type: 'freebsd',
 		exists: false,
 		status: '',
 		phase: '',
-		error: ''
+		error: '',
+		supportEnds: '2027-09-30',
+		endOfLife: false
 	}
 ];
 
@@ -2573,7 +2577,9 @@ export async function handleDemoRequest<T = unknown>(
 				exists: true,
 				status: 'completed',
 				phase: '',
-				error: ''
+				error: '',
+				supportEnds: '',
+				endOfLife: false
 			};
 			demoBootstraps.push(entry);
 		} else {

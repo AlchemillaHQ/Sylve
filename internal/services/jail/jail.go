@@ -87,6 +87,7 @@ type Service struct {
 	bootstrapUseMu          sync.RWMutex
 	bootstrapActiveMu       sync.Map
 	bootstrapHostReleaseFn  func() (string, error)
+	bootstrapNowFn          func() time.Time
 	bootstrapPkgPreflightFn func(context.Context) (string, error)
 	bootstrapPkgRunFn       bootstrapPkgRunFunc
 	bootstrapRunFn          bootstrapRunner
@@ -411,6 +412,9 @@ func (s *Service) validateCreate(ctx context.Context, data jailServiceInterfaces
 		}
 		if bRecord.Status != "completed" {
 			return fmt.Errorf("bootstrap_not_completed")
+		}
+		if err := s.requireBootstrapVersionSupported(bRecord.Major, bRecord.Minor); err != nil {
+			return err
 		}
 		if err := s.requireBootstrapVersionCompatible(bRecord.Major, bRecord.Minor); err != nil {
 			return err

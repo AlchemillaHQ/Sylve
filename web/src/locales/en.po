@@ -54294,3 +54294,18 @@ msgstr "Saving turns it off and lifts its bans until it’s back on."
 #: src/lib/components/zen/Services/Guard/Settings/Settings.svelte
 msgid "Guard Settings · {0}"
 msgstr "Guard Settings · {0}"
+
+#. 0: entry.supportEnds
+#: src/lib/components/custom/Jail/Create/Bootstrap.svelte
+msgid "FreeBSD security support ended on {0}. New jails can't use it. Bootstrap a newer release."
+msgstr "FreeBSD security support ended on {0}. New jails can't use it. Bootstrap a newer release."
+
+#. 0: entry.supportEnds
+#: src/lib/components/custom/Jail/Create/Bootstrap.svelte
+msgid "Supported until {0}"
+msgstr "Supported until {0}"
+
+#. 0: b.supportEnds
+#: src/lib/components/custom/Jail/Create/Storage.svelte
+msgid "Support ended on {0}"
+msgstr "Support ended on {0}"

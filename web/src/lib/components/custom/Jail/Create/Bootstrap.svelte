@@ -282,6 +282,16 @@
 												Dataset exists without a bootstrap record. Delete it before recreating.
 											</span>
 										{/if}
+										{#if entry.endOfLife}
+											<span class="text-xs text-amber-600 dark:text-amber-400">
+												FreeBSD security support ended on {entry.supportEnds}. New jails can't use
+												it. Bootstrap a newer release.
+											</span>
+										{:else if entry.supportEnds && (entry.status === '' || entry.status === 'completed')}
+											<span class="text-xs text-muted-foreground">
+												Supported until {entry.supportEnds}
+											</span>
+										{/if}
 									</div>
 
 									<div class="shrink-0">
@@ -323,7 +333,7 @@
 											</span>
 										{:else if entry.status === 'failed'}
 											<div class="flex items-center gap-1.5">
-												{#if !entry.exists}
+												{#if !entry.exists && !entry.endOfLife}
 													<Button
 														size="sm"
 														variant="outline"

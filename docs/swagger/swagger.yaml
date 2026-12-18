@@ -7454,6 +7454,8 @@ definitions:
     properties:
       dataset:
         type: string
+      endOfLife:
+        type: boolean
       error:
         type: string
       exists:
@@ -7473,6 +7475,8 @@ definitions:
       pool:
         type: string
       status:
+        type: string
+      supportEnds:
         type: string
       type:
         type: string
