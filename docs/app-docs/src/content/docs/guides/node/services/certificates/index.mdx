@@ -9,7 +9,7 @@ import certificateTypesWalkthrough from './certificates-create-types.mp4';
 
 This page does not replace the internal certificate used for cluster communication.
 
-![Certificates table with active, available, and pending certificate status](./certificates-overview.png)
+![Certificates table with active, available, and pending certificate status](./certificates-overview.webp)
 
 ## Certificate status and actions
 
@@ -19,10 +19,13 @@ The table shows a certificate's name, type, domain, expiry date, fingerprint, an
 | --- | --- |
 | **Active** | The certificate is currently served by this Sylve node. |
 | **Available** | The certificate is valid and ready, but is not currently selected. |
+| **Unavailable** | The certificate material is missing or unusable. |
 | **Pending Restart** | The certificate is selected to become active when Sylve restarts. |
 | **Preparing Request**, **Issuance Queued**, or **Issuing** | A Sylve.app Managed certificate is being requested in the background. |
 | **Waiting for Active Order** | The managed-certificate broker is waiting for another order before continuing. |
 | **Issuance Failed** | The request stopped. Select the certificate and use **Retry Issuance** after resolving the reported issue. |
+| **Renewal Preparing**, **Renewal Queued**, **Renewing**, or **Renewal Waiting** | A ready Sylve.app Managed certificate is renewing; the current certificate remains in use. |
+| **Renewal Failed** | The Sylve.app Managed renewal stopped; the existing certificate remains in use and **Renew** can retry it. |
 | **Expiring**, **Expired**, or **Not Yet Valid** | The certificate's validity dates require attention. |
 
 | Action | Result |

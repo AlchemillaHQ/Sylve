@@ -7,13 +7,13 @@ description: Keep a DNS hostname synchronized with the changing public address o
 
 Each entry combines a DNS provider, hostname and record type, an address source, and an update interval. Provider credentials are stored by Sylve and are never shown again in the table.
 
-![Dynamic DNS table with provider, record type, source, published addresses, and synchronization status](./dynamic-dns-overview.png)
+![Dynamic DNS table with provider, record type, source, published addresses, enabled and synchronization status](./dynamic-dns-overview.webp)
 
 ## Create an entry
 
 Select **New**, choose the provider and source, then save the entry. Sylve validates provider credentials and the target before it accepts the entry.
 
-![Add Dynamic DNS Entry form configured with a provider, hostname, record type, update interval, credential, and address source](./dynamic-dns-create-basic.png)
+![Add Dynamic DNS Entry form configured with a provider, hostname, record type, update interval, credential, and address source](./dynamic-dns-create-basic.webp)
 
 | Field | Description |
 | --- | --- |
@@ -67,6 +67,10 @@ Select an entry and choose **Sync** to request an update immediately. The schedu
 | **Publication pending** | The provider accepted or is still propagating an update. Sylve checks again after its retry time. |
 | **Error** | The update failed. Select **Last Error** to open and copy the complete error message. |
 | **Retry** | A transient provider failure has scheduled the next attempt. The table shows its time and the number of failed attempts. |
+
+A non-retryable provider error disables the entry automatically; fix the reported cause, then edit and enable it again. For an enabled entry, transient failures schedule retries with increasing delay and leave it enabled.
+
+Select an entry and choose **Sync** to request an update immediately. **Sync** can also run for a disabled entry, but it does not bypass a scheduled retry or publication check; until that time passes, Sylve returns the stored state without another provider request. The scheduled worker checks enabled entries every minute and syncs each one when its configured interval or retry time is due.
 
 The **Refresh** action reloads entries, interfaces, and switches. It does not force a provider update. Use **Sync** for that.
 
