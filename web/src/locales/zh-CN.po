@@ -245,6 +245,7 @@ msgstr "交换机"
 #: src/lib/components/custom/System/Updates/Details.svelte
 #: src/lib/components/custom/System/Updates/SylvePage.svelte
 #: src/lib/components/zen/Network/Switches/Manual/Manual.svelte
+#: src/lib/components/zen/Services/Guard/Bans/Bans.svelte
 #: src/routes/[node]/+layout.svelte
 msgid "Manual"
 msgstr "手动"
@@ -340,9 +341,11 @@ msgstr "共享"
 #: src/lib/components/zen/Jails/Jail/Options/Options.svelte
 #: src/lib/components/zen/Network/DHCP/Settings/Settings.svelte
 #: src/lib/components/zen/Network/MDNS/Settings/Settings.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Settings.svelte
 #: src/lib/components/zen/Shares/NFS/Settings.svelte
 #: src/lib/components/zen/Shares/Samba/Settings.svelte
 #: src/lib/components/zen/Shares/iSCSI/Settings.svelte
+#: src/routes/[node]/+layout.svelte
 #: src/routes/[node]/+layout.svelte
 #: src/routes/[node]/+layout.svelte
 #: src/routes/[node]/+layout.svelte
@@ -885,6 +888,7 @@ msgstr "操作"
 #: src/lib/components/custom/Samba/Shares.svelte
 #: src/lib/components/custom/Services/Certificates/Page.svelte
 #: src/lib/components/custom/Services/DynamicDNS/Page.svelte
+#: src/lib/components/custom/Services/Guard/Settings.svelte
 #: src/lib/components/custom/System/Updates/HistoryPage.svelte
 #: src/lib/components/custom/System/Updates/PackagesPage.svelte
 #: src/lib/components/custom/VM/Network/Page.svelte
@@ -1584,6 +1588,7 @@ msgstr "删除"
 #: src/lib/components/custom/Notifications/TransportsPage.svelte
 #: src/lib/components/custom/Services/Certificates/Page.svelte
 #: src/lib/components/custom/Services/DynamicDNS/Page.svelte
+#: src/lib/components/custom/Services/Guard/Settings.svelte
 #: src/lib/components/custom/Utilities/Cloud-Init/TemplatesPage.svelte
 #: src/lib/components/custom/Utilities/Downloader/DownloaderPage.svelte
 #: src/lib/components/custom/VM/Network/Page.svelte
@@ -1713,6 +1718,8 @@ msgstr "新建"
 #: src/lib/components/zen/Network/WireGuard/Clients/Editor.svelte
 #: src/lib/components/zen/Network/WireGuard/Server/Peer.svelte
 #: src/lib/components/zen/Network/WireGuard/Server/Settings.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Addresses.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
 #: src/lib/components/zen/Shares/NFS/Editor.svelte
 #: src/lib/components/zen/Shares/NFS/Settings.svelte
 #: src/lib/components/zen/Shares/Samba/Editor.svelte
@@ -1805,6 +1812,8 @@ msgstr "重置"
 #: src/lib/components/zen/Notes/Notes.svelte
 #: src/lib/components/zen/Services/Certificates/Details.svelte
 #: src/lib/components/zen/Services/DynamicDNS/Details.svelte
+#: src/lib/components/zen/Services/Guard/Bans/Editor.svelte
+#: src/lib/components/zen/Services/Guard/Bans/Unban.svelte
 #: src/lib/components/zen/Shares/NFS/Delete.svelte
 #: src/lib/components/zen/Shares/NFS/Editor.svelte
 #: src/lib/components/zen/Shares/NFS/Editor.svelte
@@ -1933,6 +1942,8 @@ msgstr "这是一条笔记"
 #: src/lib/components/custom/Samba/Config.svelte
 #: src/lib/components/custom/Services/Certificates/Form.svelte
 #: src/lib/components/custom/Services/DynamicDNS/Form.svelte
+#: src/lib/components/custom/Services/Guard/NeverBanForm.svelte
+#: src/lib/components/custom/Services/Guard/ProtectionForm.svelte
 #: src/lib/components/custom/System/Updates/Monitoring.svelte
 #: src/lib/components/custom/Utilities/Downloader/DownloaderPage.svelte
 #: src/lib/components/custom/VM/Hardware/CPU.svelte
@@ -2091,6 +2102,7 @@ msgstr "节点 ID"
 #: src/lib/components/custom/DataCenter/Cluster.svelte
 #: src/lib/components/custom/Network/Routes/Form.svelte
 #: src/lib/components/custom/Network/WireGuard/Client/Form.svelte
+#: src/lib/components/custom/Services/Guard/Bans.svelte
 #: src/lib/components/custom/iSCSI/Targets.svelte
 #: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
 #: src/lib/components/zen/Jails/Create/Create.svelte
@@ -2105,6 +2117,7 @@ msgstr "节点 ID"
 #: src/lib/components/zen/Services/DynamicDNS/DynamicDNS.svelte
 #: src/lib/components/zen/Services/DynamicDNS/Editor.svelte
 #: src/lib/components/zen/Services/DynamicDNS/Editor.svelte
+#: src/lib/components/zen/Services/Guard/Bans/Bans.svelte
 #: src/lib/components/zen/System/Passthrough/Passthrough.svelte
 msgid "Address"
 msgstr "地址"
@@ -2768,6 +2781,7 @@ msgstr "大小"
 #: src/lib/components/zen/Notes/Notes.svelte
 #: src/lib/components/zen/Services/Certificates/Certificates.svelte
 #: src/lib/components/zen/Services/DynamicDNS/DynamicDNS.svelte
+#: src/lib/components/zen/Services/Guard/Bans/Bans.svelte
 #: src/lib/components/zen/Shares/NFS/Shares.svelte
 #: src/lib/components/zen/Shares/Samba/Shares.svelte
 #: src/lib/components/zen/Shares/iSCSI/Initiators.svelte
@@ -3666,6 +3680,10 @@ msgstr "ZFS 存储池"
 #: src/lib/components/custom/Services/DynamicDNS/Form.svelte
 #: src/lib/components/custom/Services/DynamicDNS/Page.svelte
 #: src/lib/components/custom/Services/DynamicDNS/Page.svelte
+#: src/lib/components/custom/Services/Guard/ProtectionForm.svelte
+#: src/lib/components/custom/Services/Guard/ProtectionForm.svelte
+#: src/lib/components/custom/Services/Guard/Settings.svelte
+#: src/lib/components/custom/System/ServicesPage.svelte
 #: src/lib/components/custom/System/ServicesPage.svelte
 #: src/lib/components/custom/System/ServicesPage.svelte
 #: src/lib/components/custom/System/ServicesPage.svelte
@@ -3740,6 +3758,8 @@ msgstr "已启用"
 #: src/lib/components/custom/Samba/Shares.svelte
 #: src/lib/components/custom/Services/DynamicDNS/Page.svelte
 #: src/lib/components/custom/Services/DynamicDNS/Page.svelte
+#: src/lib/components/custom/Services/Guard/Settings.svelte
+#: src/lib/components/custom/System/ServicesPage.svelte
 #: src/lib/components/custom/System/ServicesPage.svelte
 #: src/lib/components/custom/System/ServicesPage.svelte
 #: src/lib/components/custom/System/ServicesPage.svelte
@@ -4489,6 +4509,7 @@ msgstr "保留 {0}"
 #: src/lib/components/zen/Network/WireGuard/Server/Server.svelte
 #: src/lib/components/zen/Network/WireGuard/Server/Settings.svelte
 #: src/lib/components/zen/Network/WireGuard/Server/Settings.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
 #: src/lib/components/zen/System/Authentication/Users/Details.svelte
 #: src/lib/components/zen/System/Authentication/Users/Details.svelte
 #: src/lib/components/zen/System/Notifications/Transports.svelte
@@ -4564,6 +4585,8 @@ msgstr "带外还原"
 #: src/lib/components/custom/Notifications/RulesPage.svelte
 #: src/lib/components/custom/Services/Certificates/Page.svelte
 #: src/lib/components/custom/Services/DynamicDNS/Page.svelte
+#: src/lib/components/custom/Services/Guard/Bans.svelte
+#: src/lib/components/custom/Services/Guard/Settings.svelte
 #: src/lib/components/custom/Task/Activity.svelte
 #: src/lib/components/custom/Task/Activity.svelte
 #: src/lib/components/zen/System/Updates/Audit.svelte
@@ -6403,6 +6426,8 @@ msgstr "默认网关"
 #: src/lib/components/zen/Network/WireGuard/Server/Settings.svelte
 #: src/lib/components/zen/Services/Certificates/Editor.svelte
 #: src/lib/components/zen/Services/DynamicDNS/Editor.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Addresses.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
 #: src/lib/components/zen/Shares/NFS/Editor.svelte
 #: src/lib/components/zen/Shares/NFS/Settings.svelte
 #: src/lib/components/zen/Shares/Samba/Editor.svelte
@@ -10701,6 +10726,8 @@ msgstr "此虚拟机当前由另一个节点拥有"
 #: src/lib/components/custom/Samba/Share.svelte
 #: src/lib/components/custom/Services/Certificates/Form.svelte
 #: src/lib/components/custom/Services/DynamicDNS/Form.svelte
+#: src/lib/components/custom/Services/Guard/NeverBanForm.svelte
+#: src/lib/components/custom/Services/Guard/ProtectionForm.svelte
 #: src/lib/components/custom/System/Updates/Monitoring.svelte
 #: src/lib/components/custom/VM/Hardware/Network.svelte
 msgid "Saving..."
@@ -11083,6 +11110,8 @@ msgstr "通过"
 #: src/lib/components/custom/Network/Firewall/Traffic/Form.svelte
 #: src/lib/components/zen/Network/Firewall/Traffic/Editor.svelte
 #: src/lib/components/zen/Network/Firewall/Traffic/Traffic.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
 #: src/lib/utils/network/firewall-format.svelte.ts
 msgid "Block"
 msgstr "阻止"
@@ -11630,6 +11659,8 @@ msgstr "对等节点公钥"
 #: src/lib/components/zen/Network/WireGuard/Server/Server.svelte
 #: src/lib/components/zen/Network/WireGuard/Server/Server.svelte
 #: src/lib/components/zen/Network/WireGuard/Server/Settings.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Addresses.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Addresses.svelte
 #: src/lib/components/zen/VMs/VM/Summary.svelte
 msgid "Addresses"
 msgstr "地址"
@@ -11680,6 +11711,7 @@ msgstr "开启 ({0})"
 #: src/lib/components/zen/Jails/Templates/Details.svelte
 #: src/lib/components/zen/Network/Interfaces/Details.svelte
 #: src/lib/components/zen/Network/Interfaces/HostIPEditor.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
 #: src/lib/components/zen/System/Authentication/Users/Details.svelte
 #: src/lib/components/zen/System/Authentication/Users/Details.svelte
 #: src/lib/components/zen/System/Notifications/Transports.svelte
@@ -13572,6 +13604,8 @@ msgstr ""
 #: src/lib/components/zen/Network/WireGuard/Server/Peer.svelte
 #: src/lib/components/zen/Network/WireGuard/Server/Settings.svelte
 #: src/lib/components/zen/Services/Certificates/Editor.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Addresses.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
 #: src/lib/components/zen/Shares/NFS/Editor.svelte
 #: src/lib/components/zen/Shares/NFS/Settings.svelte
 #: src/lib/components/zen/Shares/Samba/Editor.svelte
@@ -14321,7 +14355,7 @@ msgstr ""
 msgid "Ready to migrate"
 msgstr ""
 
-#. 0: guestTypeLabel()
+#. 0: guestNoun()
 #: src/lib/components/custom/VM/MigrateModal.svelte
 msgid "Select which node to migrate this {0} to."
 msgstr ""
@@ -14491,8 +14525,10 @@ msgstr ""
 msgid "Tunable {0} updated"
 msgstr ""
 
+#. 0: protectionLabel(protection.name)
 #. 0: serviceName
 #. 0: editModal.name
+#: src/lib/components/custom/Services/Guard/ProtectionForm.svelte
 #: src/lib/components/custom/System/ServicesPage.svelte
 #: src/lib/components/custom/System/TunablesPage.svelte
 msgid "Failed to update {0}"
@@ -15863,8 +15899,13 @@ msgid "Protected"
 msgstr ""
 
 #: src/lib/components/custom/DataCenter/Replication/Policies.svelte
+#: src/lib/components/custom/Services/Guard/BanForm.svelte
+#: src/lib/components/custom/Services/Guard/Bans.svelte
+#: src/lib/components/custom/Services/Guard/Settings.svelte
 #: src/lib/components/zen/Datacenter/Replication/Policies/Policies.svelte
 #: src/lib/components/zen/Datacenter/Replication/Policies/Policies.svelte
+#: src/lib/components/zen/Services/Guard/Bans/Bans.svelte
+#: src/lib/components/zen/Services/Guard/Bans/Editor.svelte
 #: src/lib/components/zen/Storage/Explorer/Details.svelte
 msgid "Protection"
 msgstr ""
@@ -16131,6 +16172,7 @@ msgstr ""
 
 #: src/lib/components/custom/DataCenter/Backups/Events/Page.svelte
 #: src/lib/components/custom/Dialog/AuditDetailModal.svelte
+#: src/lib/components/custom/Services/Guard/BanForm.svelte
 #: src/lib/components/custom/ZFS/pools/Scrub.svelte
 #: src/lib/components/zen/Datacenter/Backups/Events/Events.svelte
 #: src/lib/components/zen/Datacenter/Replication/Events/Events.svelte
@@ -16738,8 +16780,10 @@ msgid "Certificate deleted"
 msgstr ""
 
 #: src/lib/components/custom/Services/Certificates/Page.svelte
+#: src/lib/components/custom/Services/Guard/Bans.svelte
 #: src/lib/components/zen/Network/DHCP/Leases/Leases.svelte
 #: src/lib/components/zen/Network/DHCP/Leases/Leases.svelte
+#: src/lib/components/zen/Services/Guard/Bans/Bans.svelte
 msgid "Expires"
 msgstr ""
 
@@ -20296,6 +20340,7 @@ msgstr ""
 #: src/lib/components/custom/NFS/Settings.svelte
 #: src/lib/components/custom/Notifications/CreateOrEdit.svelte
 #: src/lib/components/custom/Notifications/CreateOrEdit.svelte
+#: src/lib/components/custom/Services/Guard/BanForm.svelte
 #: src/lib/components/zen/Containers/Container/General.svelte
 #: src/lib/components/zen/Containers/Container/General.svelte
 #: src/lib/components/zen/Containers/Container/Limit.svelte
@@ -20416,6 +20461,9 @@ msgstr ""
 #: src/lib/components/zen/Network/WireGuard/Server/Settings.svelte
 #: src/lib/components/zen/Services/Certificates/Editor.svelte
 #: src/lib/components/zen/Services/DynamicDNS/Editor.svelte
+#: src/lib/components/zen/Services/Guard/Bans/Editor.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Addresses.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
 #: src/lib/components/zen/Snapshots/Take.svelte
 #: src/lib/components/zen/Snapshots/Take.svelte
 #: src/lib/components/zen/System/Authentication/Groups/Editor.svelte
@@ -26821,7 +26869,7 @@ msgstr ""
 msgid "Stopping…"
 msgstr ""
 
-#. 0: guestTypeLabel()
+#. 0: guestNoun()
 #: src/lib/components/custom/VM/MigrateModal.svelte
 msgid "Choose the target node pool for each pool this {0} uses."
 msgstr ""
@@ -27361,6 +27409,8 @@ msgstr ""
 #: src/routes/[node]/network/switches/standard/+page.svelte
 #: src/routes/[node]/network/vpn/wireguard/clients/+page.svelte
 #: src/routes/[node]/network/vpn/wireguard/server/+page.svelte
+#: src/routes/[node]/services/guard/bans/+page.svelte
+#: src/routes/[node]/services/guard/settings/+page.svelte
 #: src/routes/[node]/storage/disks/+page.svelte
 #: src/routes/[node]/storage/iscsi/initiators/+page.svelte
 #: src/routes/[node]/storage/iscsi/settings/+page.svelte
@@ -27688,6 +27738,8 @@ msgstr ""
 #: src/lib/components/zen/Notes/Notes.svelte
 #: src/lib/components/zen/Services/Certificates/Certificates.svelte
 #: src/lib/components/zen/Services/DynamicDNS/DynamicDNS.svelte
+#: src/lib/components/zen/Services/Guard/Bans/Bans.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Settings.svelte
 #: src/lib/components/zen/Shares/NFS/Settings.svelte
 #: src/lib/components/zen/Shares/NFS/Shares.svelte
 #: src/lib/components/zen/Shares/Samba/Settings.svelte
@@ -28783,6 +28835,9 @@ msgstr ""
 #: src/lib/components/zen/Services/Certificates/Certificates.svelte
 #: src/lib/components/zen/Services/Certificates/Certificates.svelte
 #: src/lib/components/zen/Services/DynamicDNS/DynamicDNS.svelte
+#: src/lib/components/zen/Services/Guard/Bans/Bans.svelte
+#: src/lib/components/zen/Services/Guard/Bans/Unban.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Settings.svelte
 #: src/lib/components/zen/Shares/DatasetPicker.svelte
 #: src/lib/components/zen/Shares/NFS/Delete.svelte
 #: src/lib/components/zen/Shares/NFS/Preview.svelte
@@ -28902,6 +28957,7 @@ msgstr ""
 #. 0: note.title
 #. 0: certificate.name
 #. 0: entry.hostname
+#. 0: ban.address
 #. 0: share.name
 #. 0: initiator.nickname
 #. 0: target.targetName
@@ -28958,6 +29014,7 @@ msgstr ""
 #: src/lib/components/zen/Notes/Notes.svelte
 #: src/lib/components/zen/Services/Certificates/Certificates.svelte
 #: src/lib/components/zen/Services/DynamicDNS/DynamicDNS.svelte
+#: src/lib/components/zen/Services/Guard/Bans/Bans.svelte
 #: src/lib/components/zen/Shares/Samba/Shares.svelte
 #: src/lib/components/zen/Shares/iSCSI/Initiators.svelte
 #: src/lib/components/zen/Shares/iSCSI/Targets.svelte
@@ -29971,6 +30028,9 @@ msgstr ""
 #. 0: label
 #. 0: label
 #. 0: label
+#. 0: text
+#. 0: text
+#. 0: label
 #. 0: label
 #. 0: label
 #. 0: label
@@ -30005,6 +30065,9 @@ msgstr ""
 #: src/lib/components/zen/Network/WireGuard/Server/Config.svelte
 #: src/lib/components/zen/Network/WireGuard/Server/Peer.svelte
 #: src/lib/components/zen/Network/WireGuard/Server/Settings.svelte
+#: src/lib/components/zen/Services/Guard/Bans/Editor.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Addresses.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
 #: src/lib/components/zen/Shares/NFS/Editor.svelte
 #: src/lib/components/zen/Shares/NFS/Settings.svelte
 #: src/lib/components/zen/Shares/Samba/Editor.svelte
@@ -30072,6 +30135,7 @@ msgstr ""
 msgid "NFS trusts clients by address. List the hosts and networks that may mount this share."
 msgstr ""
 
+#: src/lib/components/custom/Services/Guard/NeverBanForm.svelte
 #: src/lib/components/zen/Shares/NFS/Editor.svelte
 msgid "Addresses and Networks"
 msgstr ""
@@ -30247,6 +30311,8 @@ msgstr ""
 #: src/lib/components/zen/Network/MDNS/Settings/Settings.svelte
 #: src/lib/components/zen/Network/MDNS/Settings/Settings.svelte
 #: src/lib/components/zen/Network/WireGuard/Server/Settings.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Addresses.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Addresses.svelte
 #: src/lib/components/zen/Shares/NFS/Settings.svelte
 #: src/lib/components/zen/Shares/NFS/Settings.svelte
 #: src/lib/components/zen/Shares/Samba/Settings.svelte
@@ -30344,6 +30410,7 @@ msgstr ""
 
 #: src/lib/components/zen/Network/DHCP/Settings/Settings.svelte
 #: src/lib/components/zen/Network/MDNS/Settings/Settings.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Settings.svelte
 #: src/lib/components/zen/Shares/NFS/Settings.svelte
 #: src/lib/components/zen/Shares/Samba/Settings.svelte
 msgid "Refresh settings"
@@ -30351,6 +30418,7 @@ msgstr ""
 
 #: src/lib/components/zen/Network/DHCP/Settings/Settings.svelte
 #: src/lib/components/zen/Network/MDNS/Settings/Settings.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Settings.svelte
 #: src/lib/components/zen/Shares/NFS/Settings.svelte
 #: src/lib/components/zen/Shares/Samba/Settings.svelte
 msgid "Settings could not be refreshed. Showing the last saved values."
@@ -30358,6 +30426,7 @@ msgstr ""
 
 #: src/lib/components/zen/Network/DHCP/Settings/Settings.svelte
 #: src/lib/components/zen/Network/MDNS/Settings/Settings.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Settings.svelte
 #: src/lib/components/zen/Shares/NFS/Settings.svelte
 #: src/lib/components/zen/Shares/Samba/Settings.svelte
 msgid "Settings could not be loaded. Please try again."
@@ -30390,6 +30459,7 @@ msgstr ""
 #: src/lib/components/zen/Network/DHCP/Settings/Settings.svelte
 #: src/lib/components/zen/Network/Interfaces/Interfaces.svelte
 #: src/lib/components/zen/Network/MDNS/Settings/Settings.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Settings.svelte
 #: src/lib/components/zen/Shares/NFS/Settings.svelte
 #: src/lib/components/zen/Shares/Samba/Settings.svelte
 msgid "You can view these settings but not change them."
@@ -36367,6 +36437,7 @@ msgstr ""
 msgid "This container no longer exists on {0}."
 msgstr ""
 
+#: src/lib/components/zen/Containers/Container/Container.svelte
 #: src/lib/components/zen/Containers/Container/Container.svelte
 msgid "Back to Containers"
 msgstr ""
@@ -49495,10 +49566,13 @@ msgid "How long a client keeps an address before it must renew. dnsmasq needs at
 msgstr ""
 
 #: src/lib/components/zen/Network/DHCP/Ranges/Editor.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
 msgid "Amount"
 msgstr ""
 
+#: src/lib/components/custom/Services/Guard/DurationField.svelte
 #: src/lib/components/zen/Network/DHCP/Ranges/Editor.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
 msgid "Unit"
 msgstr ""
 
@@ -53696,4 +53770,520 @@ msgstr ""
 #. 0: count(row.snapshots.length, 'snapshot still uses', 'snapshots still use'); 1: row.snapshots.length === 1 ? 'it' \\: 'one'
 #: src/lib/components/zen/Containers/Images/Images.svelte
 msgid "{0} it. Rolling back to {1} pulls the image again, which fails if its registry no longer has it."
+msgstr ""
+
+#. 0: holder; 1: holder
+#: src/routes/[node]/container/[ocid]/+layout.ts
+msgid "This container is now on {0}. Open it under {1} in the sidebar."
+msgstr ""
+
+#: src/lib/components/custom/System/ServicesPage.svelte
+#: src/lib/components/custom/System/ServicesPage.svelte
+#: src/lib/components/custom/System/ServicesPage.svelte
+#: src/lib/components/skeleton/BottomPanel.svelte
+#: src/lib/components/zen/Services/Guard/Bans/Bans.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Settings.svelte
+#: src/routes/[node]/+layout.svelte
+msgid "Guard"
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Bans/Bans.svelte
+#: src/routes/[node]/+layout.svelte
+msgid "Bans"
+msgstr ""
+
+#: src/lib/components/skeleton/BottomPanel.svelte
+msgid "Guard Settings"
+msgstr ""
+
+#: src/lib/components/skeleton/BottomPanel.svelte
+msgid "Guard Protection"
+msgstr ""
+
+#: src/lib/components/skeleton/BottomPanel.svelte
+msgid "Guard Ban"
+msgstr ""
+
+#: src/lib/components/custom/Initialization/Initialize.svelte
+msgid "Needs the Firewall"
+msgstr ""
+
+#: src/lib/components/custom/System/ServicesPage.svelte
+msgid "Guard stops banning now and lifts current bans. Bans that haven’t expired come back if you turn it on again."
+msgstr ""
+
+#: src/lib/components/custom/System/ServicesPage.svelte
+msgid "Guard starts banning addresses that keep failing to sign in to Sylve or SSH."
+msgstr ""
+
+#: src/lib/components/custom/System/ServicesPage.svelte
+msgid "Guard requires the Firewall service"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/BanForm.svelte
+msgid "Address is required"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/BanForm.svelte
+msgid "Failed to ban the address"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/BanForm.svelte
+#: src/lib/components/zen/Services/Guard/Bans/Bans.svelte
+msgid "Ban an Address"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/BanForm.svelte
+#: src/lib/components/zen/Services/Guard/Bans/Editor.svelte
+msgid "Address or Network"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/BanForm.svelte
+msgid "Banning..."
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/BanForm.svelte
+#: src/lib/components/custom/Services/Guard/Bans.svelte
+#: src/lib/components/custom/Services/Guard/Bans.svelte
+msgid "Ban"
+msgstr ""
+
+#. 0: ban.address
+#: src/lib/components/custom/Services/Guard/Bans.svelte
+msgid "Failed to unban {0}"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/Bans.svelte
+msgid "Ban lifted"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/Bans.svelte
+#: src/lib/components/zen/Services/Guard/Bans/Bans.svelte
+msgid "Reason"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/Bans.svelte
+#: src/lib/components/zen/Services/Guard/Bans/Bans.svelte
+msgid "Failures"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/Bans.svelte
+#: src/lib/components/zen/Services/Guard/Bans/Bans.svelte
+msgid "Banned"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/Bans.svelte
+msgid "Until removed"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/Bans.svelte
+msgid "Turn on a protection in Guard Settings first"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/Bans.svelte
+#: src/lib/components/custom/Services/Guard/Bans.svelte
+#: src/lib/components/zen/Services/Guard/Bans/Bans.svelte
+#: src/lib/components/zen/Services/Guard/Bans/Unban.svelte
+msgid "Unban"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/Bans.svelte
+msgid "Lift the ban?"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/Bans.svelte
+msgid "Unbanning..."
+msgstr ""
+
+#. 0: problems.ipv6Prefix
+#: src/lib/components/custom/Services/Guard/NeverBanForm.svelte
+msgid "IPv6 prefix: {0}"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/NeverBanForm.svelte
+msgid "Failed to update Guard settings"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/NeverBanForm.svelte
+msgid "Guard settings updated"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/NeverBanForm.svelte
+#: src/lib/components/custom/Services/Guard/Settings.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Addresses.svelte
+msgid "Never Ban"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/NeverBanForm.svelte
+msgid "One per line. Loopback, this node’s addresses, trusted proxies and cluster peers are never banned anyway."
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/NeverBanForm.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Addresses.svelte
+msgid "IPv6 Prefix"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/NeverBanForm.svelte
+msgid "IPv6 failures and bans cover this size of network, 32–128."
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/ProtectionForm.svelte
+msgid "Max failures"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/ProtectionForm.svelte
+#: src/lib/components/custom/Services/Guard/ProtectionForm.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
+msgid "Window"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/ProtectionForm.svelte
+msgid "Ban time"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/ProtectionForm.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
+msgid "Longest ban"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/ProtectionForm.svelte
+#: src/lib/components/custom/Services/Guard/ProtectionForm.svelte
+#: src/lib/components/custom/Services/Guard/Settings.svelte
+msgid "Blocks"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/ProtectionForm.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
+msgid "All Traffic from the Address"
+msgstr ""
+
+#. 0: protectionLabel(protection.name)
+#: src/lib/components/custom/Services/Guard/ProtectionForm.svelte
+msgid "Edit {0} Protection"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/ProtectionForm.svelte
+msgid "Max Failures"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/ProtectionForm.svelte
+msgid "Failures allowed within the window, 1–100."
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/ProtectionForm.svelte
+#: src/lib/components/custom/Services/Guard/Settings.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
+msgid "Ban Time"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/ProtectionForm.svelte
+msgid "Longest Ban"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/ProtectionForm.svelte
+msgid "Each new ban of the same address doubles, up to this."
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/ProtectionForm.svelte
+msgid "Ban repeat offenders for longer"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/Settings.svelte
+msgid "Bans After"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/Settings.svelte
+msgid "Repeat Bans"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/Settings.svelte
+msgid "Active Bans"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/Settings.svelte
+msgid "Last Failure"
+msgstr ""
+
+#. 0: durationText(protection.maxBanTime)
+#: src/lib/components/custom/Services/Guard/Settings.svelte
+msgid "Double, up to {0}"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/Settings.svelte
+msgid "Same length"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/Settings.svelte
+msgid "All traffic"
+msgstr ""
+
+#. 0: protection.ports.length === 1 ? '' \\: 's'; 1: protection.ports.join(', ')
+#: src/lib/components/custom/Services/Guard/Settings.svelte
+msgid "Port{0} {1}"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/Settings.svelte
+msgid "The protected ports"
+msgstr ""
+
+#: src/lib/components/zen/Containers/Container/Container.svelte
+msgid "Moved Container"
+msgstr ""
+
+#. 0: movedTo
+#: src/lib/components/zen/Containers/Container/Container.svelte
+msgid "This container is now on {0}."
+msgstr ""
+
+#. 0: movedTo
+#: src/lib/components/zen/Containers/Container/Container.svelte
+msgid "Open on {0}"
+msgstr ""
+
+#. 0: settings.error
+#: src/lib/components/zen/Services/Guard/Status.svelte
+msgid "Guard isn’t running: {0}"
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Status.svelte
+msgid "Guard isn’t running."
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Status.svelte
+msgid "Every protection is off, so Guard isn’t watching anything. Turn one on in Settings."
+msgstr ""
+
+#. 0: settings.error
+#: src/lib/components/zen/Services/Guard/Status.svelte
+msgid "Guard hit a problem: {0}"
+msgstr ""
+
+#: src/routes/[node]/services/guard/bans/+page.svelte
+msgid "Guard Requires Host Access"
+msgstr ""
+
+#: src/routes/[node]/services/guard/bans/+page.svelte
+#: src/routes/[node]/services/guard/settings/+page.svelte
+msgid "You do not have permission to read Guard on this node."
+msgstr ""
+
+#: src/routes/[node]/services/guard/settings/+page.svelte
+msgid "Guard Settings Require Host Access"
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Bans/Bans.svelte
+msgid "Guard’s protections couldn’t be loaded. Refresh and try again."
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Bans/Bans.svelte
+msgid "Every protection is off. Turn one on in Guard Settings first."
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Bans/Bans.svelte
+msgid "Banned by hand"
+msgstr ""
+
+#. 0: ban.offences
+#: src/lib/components/zen/Services/Guard/Bans/Bans.svelte
+msgid "This address has been banned {0} times, so this ban lasts longer."
+msgstr ""
+
+#. 0: hostname
+#: src/lib/components/zen/Services/Guard/Bans/Bans.svelte
+msgid "Guard Bans · {0}"
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Bans/Bans.svelte
+msgid "Refresh bans"
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Bans/Bans.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Settings.svelte
+msgid "Guard is off on this node."
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Bans/Bans.svelte
+msgid "The bans could not be refreshed. Showing the last loaded state."
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Bans/Bans.svelte
+msgid "The bans could not be loaded. Please try again."
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Bans/Bans.svelte
+msgid "Search addresses, protections or reasons…"
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Bans/Bans.svelte
+msgid "Nothing is banned. Addresses that keep failing to sign in show up here."
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Bans/Editor.svelte
+#: src/lib/components/zen/Services/Guard/Bans/Editor.svelte
+msgid "The address couldn’t be banned."
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Bans/Editor.svelte
+msgid "<0/> Ban an Address"
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Bans/Editor.svelte
+msgid "Ban an address or network by hand."
+msgstr ""
+
+#. 0: ipv6Prefix
+#: src/lib/components/zen/Services/Guard/Bans/Editor.svelte
+msgid " An IPv6 address bans its whole /{0} network."
+msgstr ""
+
+#. 0: ipv6Prefix ? ` An IPv6 address bans its whole /${ipv6Prefix} network.` \\: ''
+#: src/lib/components/zen/Services/Guard/Bans/Editor.svelte
+msgid "One address, like 203.0.113.5, or a network, like 203.0.113.0/24.{0}"
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Bans/Editor.svelte
+msgid "Which protection the ban belongs to. It blocks what that protection blocks. Only protections that are on can ban."
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Bans/Editor.svelte
+msgid "Ban For"
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Bans/Editor.svelte
+msgid "How long the ban lasts."
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Bans/Editor.svelte
+msgid "<0/> Banning…"
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Bans/Editor.svelte
+msgid "Ban Address"
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Bans/Unban.svelte
+#: src/lib/components/zen/Services/Guard/Bans/Unban.svelte
+msgid "The ban couldn’t be lifted."
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Bans/Unban.svelte
+msgid "<0/> Unban Address?"
+msgstr ""
+
+#. 0: protectionLabel(ban.protection)
+#: src/lib/components/zen/Services/Guard/Bans/Unban.svelte
+msgid "<0/> is let back in to {0} on <1/> right away. If it keeps failing to sign in, Guard bans it again."
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Bans/Unban.svelte
+msgid "<0/> Unbanning…"
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Settings/Addresses.svelte
+msgid "Guard settings saved"
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Settings/Addresses.svelte
+msgid "Which addresses Guard leaves alone, and how it groups IPv6."
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Settings/Addresses.svelte
+msgid "Addresses and networks Guard never bans, like 192.168.1.10 or 192.168.1.0/24. Put each on its own line."
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Settings/Addresses.svelte
+msgid "One Address or Network per Line"
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Settings/Addresses.svelte
+msgid "Failures and bans for an IPv6 address cover its whole network of this size, so moving to another address in it doesn’t help. 64 suits most networks. 32–128."
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Settings/Addresses.svelte
+msgid "<0>Unsaved changes to Addresses.</0> Saving applies them right away."
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
+msgid "Counts failed SSH logins, read from /var/log/auth.log."
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
+msgid "Counts wrong passwords and unknown users when signing in to Sylve."
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
+msgid "Banned addresses can still reach everything else on this node."
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
+msgid "Banned addresses can’t reach anything on this node."
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
+msgid "The protection couldn’t be saved."
+msgstr ""
+
+#. 0: info?.watches ?? label
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
+msgid "Watch {0}"
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
+msgid "Turning this off lifts its bans until you turn it back on."
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
+msgid "Failures Before a Ban"
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
+msgid "How many failures from one address within the window lead to a ban. 1–100."
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
+msgid "Failures older than this stop counting. 1 minute to 1 day."
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
+msgid "How long a first ban lasts. 1 minute to 365 days."
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
+msgid "Ban Repeat Offenders for Longer"
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
+msgid "Up To"
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
+msgid "Each new ban for the same address lasts twice as long as the one before, up to the longest ban next to this: at least the ban time, at most 365 days."
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
+msgid "What a ban blocks in the Firewall. Sylve sign-ins are refused either way."
+msgstr ""
+
+#. 0: label
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
+msgid "Unsaved changes to {0}."
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
+msgid "Saving applies them right away."
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
+msgid "Saving turns it on right away."
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
+msgid "Saving turns it off and lifts its bans until it’s back on."
+msgstr ""
+
+#. 0: hostname
+#: src/lib/components/zen/Services/Guard/Settings/Settings.svelte
+msgid "Guard Settings · {0}"
 msgstr ""
