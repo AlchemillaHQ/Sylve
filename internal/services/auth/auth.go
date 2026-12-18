@@ -73,6 +73,11 @@ type Service struct {
 	oidcProviders         map[string]*oidcProvider
 	downloadTicketsMu     sync.Mutex
 	downloadTickets       map[string]downloadTicket
+	loginFailureReporter  func(remoteIP, reason string)
+}
+
+func (s *Service) SetLoginFailureReporter(report func(remoteIP, reason string)) {
+	s.loginFailureReporter = report
 }
 
 type ClusterIssuerMembership struct {
@@ -476,6 +481,10 @@ func (s *Service) logLoginFailure(remoteIP, username, authType, reason string, a
 	}
 
 	event.Msg("authentication_failed")
+
+	if s.loginFailureReporter != nil {
+		s.loginFailureReporter(remoteIP, reason)
+	}
 }
 
 func (s *Service) CreateScopedJWT(userID uint, username, authType, scope string, expiresInSeconds int64) (string, error) {

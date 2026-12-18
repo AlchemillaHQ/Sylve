@@ -355,6 +355,7 @@ var routeGroups = []struct {
 	{"/api/directory-services", pathNode},
 	{"/api/disk", pathNode},
 	{"/api/dynamic-dns", pathNode},
+	{"/api/guard", pathNode},
 	{"/api/info", pathNode},
 	{"/api/iscsi", pathNode},
 	{"/api/mdns", pathNode},

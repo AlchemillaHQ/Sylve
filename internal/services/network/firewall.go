@@ -300,7 +300,12 @@ func (s *Service) loadLastAppliedFirewallConfig(cause error) error {
 	return fmt.Errorf("%w (running the last applied firewall config)", cause)
 }
 
-func (s *Service) reloadFirewallConfigOnDisk() error {
+func (s *Service) reloadFirewallConfigOnDisk() (reloadErr error) {
+	defer func() {
+		if reloadErr == nil {
+			s.firewallChanged()
+		}
+	}()
 	s.firewallMutex.Lock()
 	defer s.firewallMutex.Unlock()
 
@@ -343,13 +348,11 @@ func (s *Service) DisableFirewall() error {
 	}
 
 	err := system.ServiceAction("pf", "onestop")
-	if err != nil {
-		if strings.Contains(strings.ToLower(err.Error()), "not running") {
-			return nil
-		}
+	if err != nil && !strings.Contains(strings.ToLower(err.Error()), "not running") {
 		return err
 	}
 
+	s.firewallChanged()
 	return nil
 }
 
@@ -2594,7 +2597,18 @@ func (s *Service) ensurePFBackup() error {
 	return utils.CopyFile(pfMainConfPath, pfBackupConfPath)
 }
 
+func (s *Service) firewallChanged() {
+	if s.OnFirewallChanged != nil {
+		s.OnFirewallChanged()
+	}
+}
+
 func (s *Service) ApplyFirewallConfig() (applyErr error) {
+	defer func() {
+		if applyErr == nil {
+			s.firewallChanged()
+		}
+	}()
 	s.firewallMutex.Lock()
 	defer s.firewallMutex.Unlock()
 
@@ -2979,6 +2993,7 @@ func buildPFMainConfig(preRules string, preNatDecl string, postNatDecl string, p
 		b.WriteString("\n# --- sylve: end pre traffic anchor ---\n\n")
 	}
 
+	b.WriteString("anchor \"sylve-guard\"\n")
 	b.WriteString("anchor \"f2b/*\"\n")
 	b.WriteString("anchor \"netavark/*\"\n")
 	b.WriteString("anchor \"sylve\" {\n")

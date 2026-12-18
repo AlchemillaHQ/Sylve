@@ -51,10 +51,13 @@ export const INITIALIZATION_SERVICE_GROUPS = [
 		label: 'Connectivity',
 		services: [
 			{ id: 'firewall', label: 'Firewall', defaultEnabled: true },
+			{ id: 'guard', label: 'Guard', defaultEnabled: false },
 			{ id: 'wireguard', label: 'WireGuard', defaultEnabled: true }
 		]
 	}
 ] as const satisfies readonly InitializationServiceGroupDefinition[];
+
+export const FIREWALL_DEPENDENTS: readonly AvailableService[] = ['containers', 'guard'];
 
 export const INITIALIZATION_SERVICES =
 	INITIALIZATION_SERVICE_GROUPS.flatMap<InitializationServiceDefinition>((group) => group.services);

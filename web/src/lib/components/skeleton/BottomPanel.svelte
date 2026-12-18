@@ -212,6 +212,9 @@
 		'/api/info/notes': 'Notes',
 		'/api/mdns/config': 'mDNS Config',
 		'/api/mdns/records': 'mDNS Record',
+		'/api/guard/config': 'Guard Settings',
+		'/api/guard/protections': 'Guard Protection',
+		'/api/guard/bans': 'Guard Ban',
 		'/api/network/switch/standard': 'Standard Switch',
 		'/api/network/switch': 'Network Switches',
 		'/api/vnc': 'VNC',
@@ -545,6 +548,7 @@
 		['iscsi', 'iSCSI'],
 		['nfs', 'NFS'],
 		['mdns', 'mDNS'],
+		['guard', 'Guard'],
 		['containers', 'Containers']
 	]);
 

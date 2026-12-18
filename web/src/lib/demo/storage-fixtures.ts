@@ -176,7 +176,8 @@ const defaultServices: AvailableService[] = [
 	'firewall',
 	'wireguard',
 	'iscsi',
-	'mdns'
+	'mdns',
+	'guard'
 ];
 
 function success<T>(

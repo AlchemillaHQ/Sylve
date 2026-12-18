@@ -30,6 +30,7 @@ import (
 	diskHandlers "github.com/alchemillahq/sylve/internal/handlers/disk"
 	dynamicDNSHandlers "github.com/alchemillahq/sylve/internal/handlers/dynamicdns"
 	eventsHandlers "github.com/alchemillahq/sylve/internal/handlers/events"
+	guardHandlers "github.com/alchemillahq/sylve/internal/handlers/guard"
 	infoHandlers "github.com/alchemillahq/sylve/internal/handlers/info"
 	iscsiHandlers "github.com/alchemillahq/sylve/internal/handlers/iscsi"
 	jailHandlers "github.com/alchemillahq/sylve/internal/handlers/jail"
@@ -53,6 +54,7 @@ import (
 	"github.com/alchemillahq/sylve/internal/services/directoryservices"
 	diskServicePkg "github.com/alchemillahq/sylve/internal/services/disk"
 	"github.com/alchemillahq/sylve/internal/services/dynamicdns"
+	"github.com/alchemillahq/sylve/internal/services/guard"
 	infoService "github.com/alchemillahq/sylve/internal/services/info"
 	"github.com/alchemillahq/sylve/internal/services/iscsi"
 	jailServicePkg "github.com/alchemillahq/sylve/internal/services/jail"
@@ -117,6 +119,7 @@ func RegisterRoutes(r *gin.Engine,
 	libvirtService *libvirt.Service,
 	sambaService *sambaServicePkg.Service,
 	mdnsService *mdns.Service,
+	guardService *guard.Service,
 	dynamicDNSService *dynamicdns.Service,
 	certificateService *certificates.Service,
 	iscsiService *iscsi.Service,
@@ -143,6 +146,7 @@ func RegisterRoutes(r *gin.Engine,
 	api.GET("/auth/login/config", authHandlers.LoginConfigHandler(authService))
 	publicAuth := api.Group("/auth")
 	publicAuth.Use(middleware.LimitRequestBody(authServicePkg.MaxRequestBodyBytes))
+	publicAuth.Use(guardHandlers.RejectBanned(guardService))
 	publicAuth.Use(middleware.RequestLoggerMiddleware(telemetryDB, authService))
 	{
 		publicAuth.POST("/login", authHandlers.LoginHandler(authService))
@@ -408,6 +412,21 @@ func RegisterRoutes(r *gin.Engine,
 		mdnsGroup.POST("/records", mdnsHandlers.CreateRecord(mdnsService))
 		mdnsGroup.PUT("/records/:id", mdnsHandlers.UpdateRecord(mdnsService))
 		mdnsGroup.DELETE("/records/:id", mdnsHandlers.DeleteRecord(mdnsService))
+	}
+
+	guardGroup := api.Group("/guard")
+	guardGroup.Use(middleware.EnsureAuthenticated(authService))
+	guardGroup.Use(middleware.RequestLoggerMiddleware(telemetryDB, authService))
+	{
+		guardGroup.GET("/config", guardHandlers.GetSettings(guardService))
+		guardGroup.PUT("/config", guardHandlers.SetSettings(guardService))
+
+		guardGroup.GET("/protections", guardHandlers.ListProtections(guardService))
+		guardGroup.PUT("/protections/:name", guardHandlers.UpdateProtection(guardService))
+
+		guardGroup.GET("/bans", guardHandlers.ListBans(guardService))
+		guardGroup.POST("/bans", guardHandlers.CreateBan(guardService))
+		guardGroup.DELETE("/bans/:id", guardHandlers.DeleteBan(guardService))
 	}
 
 	dynamicDNSGroup := api.Group("/dynamic-dns")

@@ -11,6 +11,7 @@ export type AvailableService =
 	| 'iscsi'
 	| 'nfs'
 	| 'mdns'
+	| 'guard'
 	| 'containers';
 
 export const BasicSettingsSchema = z.object({
@@ -27,6 +28,7 @@ export const BasicSettingsSchema = z.object({
 			'iscsi',
 			'nfs',
 			'mdns',
+			'guard',
 			'containers'
 		])
 	),

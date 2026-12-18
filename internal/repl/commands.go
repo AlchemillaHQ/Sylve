@@ -42,6 +42,7 @@ var commands = []cmdHelp{
 	{"switches", "Manage network switches"},
 	{"objects", "Manage network objects"},
 	{"downloads", "Manage downloads"},
+	{"guard", "List and lift Guard's bans"},
 	{"quit/exit", "Exit console session"},
 	{"shutdown", "Shutdown Sylve"},
 }
@@ -102,6 +103,9 @@ func ExecuteLine(ctx *Context, line string) bool {
 	case "downloads":
 		handleDownloads(ctx, args)
 
+	case "guard":
+		handleGuard(ctx, args)
+
 	case "help":
 		printHelp(ctx)
 
@@ -131,7 +135,7 @@ func rawCommandRequiresMutation(parts []string) bool {
 	}
 	head := strings.ToLower(strings.TrimSpace(parts[0]))
 	args := parts[1:]
-	if head == "help" || head == "ping" || head == "quit" || head == "exit" || head == "shutdown" {
+	if head == "help" || head == "ping" || head == "quit" || head == "exit" || head == "shutdown" || head == "guard" {
 		return false
 	}
 	if len(args) == 0 {

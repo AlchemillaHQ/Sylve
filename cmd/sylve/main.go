@@ -357,6 +357,7 @@ func daemonAction(ctx context.Context, c *cli.Command) error {
 		if err := nS.(*networkService.Service).SyncFirewallRuntimeState(); err != nil {
 			logger.L.Error().Err(err).Msg("failed_to_sync_firewall_runtime_state_during_startup")
 		}
+		serviceRegistry.GuardService.Start(qCtx)
 
 		go nS.(*networkService.Service).StartObjectRefreshWorker(qCtx)
 		go ddnsS.StartWorker(qCtx)
@@ -495,6 +496,7 @@ func daemonAction(ctx context.Context, c *cli.Command) error {
 		libvirtSvc,
 		smbS.(*samba.Service),
 		mdS.(*mdns.Service),
+		serviceRegistry.GuardService,
 		ddnsS,
 		certS,
 		iscsiSvc,
@@ -518,6 +520,7 @@ func daemonAction(ctx context.Context, c *cli.Command) error {
 		Lifecycle:      lifecycleSvc,
 		Container:      serviceRegistry.ContainerService,
 		Network:        nS.(*networkService.Service),
+		Guard:          serviceRegistry.GuardService,
 		Utilities:      uS,
 		Status:         repl.NewStatusProvider(zS.(*zfs.Service), libvirtSvc, jailSvc, lifecycleSvc),
 		Bootstrap:      serviceRegistry.BootstrapService,

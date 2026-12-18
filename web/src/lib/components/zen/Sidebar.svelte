@@ -51,7 +51,8 @@ under sponsorship from the FreeBSD Foundation.
 				services.includes('nfs'),
 				services.includes('iscsi'),
 				services.includes('dhcp-server'),
-				services.includes('mdns')
+				services.includes('mdns'),
+				services.includes('guard')
 			)
 		);
 	});

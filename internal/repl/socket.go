@@ -231,6 +231,8 @@ func typedSocketOperationRequiresMutation(operation string) bool {
 		consoleprotocol.OperationSwitchStatus,
 		consoleprotocol.OperationObjectList,
 		consoleprotocol.OperationDownloadList,
+		consoleprotocol.OperationGuardBanList,
+		consoleprotocol.OperationGuardUnban,
 		consoleprotocol.OperationNoteList,
 		consoleprotocol.OperationNoteGet,
 		consoleprotocol.OperationTaskListActive,
@@ -405,6 +407,10 @@ func processSocketRequestAdmitted(ctx *Context, req socketRequest) socketRespons
 			return processDownloadStartSocketRequest(ctx, req.Payload)
 		case consoleprotocol.OperationDownloadDelete:
 			return processDownloadDeleteSocketRequest(ctx, req.Payload)
+		case consoleprotocol.OperationGuardBanList:
+			return processGuardBanListSocketRequest(ctx, req.Payload)
+		case consoleprotocol.OperationGuardUnban:
+			return processGuardUnbanSocketRequest(ctx, req.Payload)
 		case consoleprotocol.OperationNoteAdd:
 			return processNoteAddSocketRequest(ctx, req.Payload)
 		case consoleprotocol.OperationNoteList:

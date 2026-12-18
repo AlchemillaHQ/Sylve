@@ -50,6 +50,7 @@
 		const hasIscsi = enabledServices.includes('iscsi');
 		const hasNfs = enabledServices.includes('nfs');
 		const hasMdns = enabledServices.includes('mdns');
+		const hasGuard = enabledServices.includes('guard');
 		const hasContainers = enabledServices.includes('containers');
 
 		const guestType = page.params.rid
@@ -366,8 +367,24 @@
 							label: 'Dynamic DNS',
 							icon: 'mdi--dns',
 							href: `/${node}/services/dynamic-dns`
+						},
+						hasGuard && {
+							label: 'Guard',
+							icon: 'mdi--shield-lock-outline',
+							children: [
+								{
+									label: 'Bans',
+									icon: 'mdi--cancel',
+									href: `/${node}/services/guard/bans`
+								},
+								{
+									label: 'Settings',
+									icon: 'mdi--cog-outline',
+									href: `/${node}/services/guard/settings`
+								}
+							]
 						}
-					]
+					].filter(Boolean) as NodeItem[]
 				},
 				{
 					label: 'Directory Services',

@@ -37,6 +37,7 @@ import (
 	"github.com/alchemillahq/sylve/internal/services/directoryservices"
 	"github.com/alchemillahq/sylve/internal/services/disk"
 	"github.com/alchemillahq/sylve/internal/services/dynamicdns"
+	"github.com/alchemillahq/sylve/internal/services/guard"
 	"github.com/alchemillahq/sylve/internal/services/info"
 	"github.com/alchemillahq/sylve/internal/services/iscsi"
 	"github.com/alchemillahq/sylve/internal/services/jail"
@@ -72,6 +73,7 @@ type ServiceRegistry struct {
 	JailService        jailServiceInterfaces.JailServiceInterface
 	ClusterService     clusterServiceInterfaces.ClusterServiceInterface
 	MdnsService        mdnsServiceInterfaces.MdnsServiceInterface
+	GuardService       *guard.Service
 	DynamicDNSService  *dynamicdns.Service
 	DirectoryService   *directoryservices.Service
 	CertificateService *certificates.Service
@@ -248,6 +250,11 @@ func NewServiceRegistry(db *gorm.DB, telemetryDB *gorm.DB) *ServiceRegistry {
 	sysSvc.MdnsRebuild = mdnsSvc.Rebuild
 	sysSvc.DHCPServiceApply = networkService.(*network.Service).ApplyDHCPServiceState
 
+	guardService := guard.NewService(db)
+	authService.(*auth.Service).SetLoginFailureReporter(guardService.ReportLoginFailure)
+	networkService.(*network.Service).OnFirewallChanged = guardService.FirewallChanged
+	sysSvc.GuardRebuild = guardService.Rebuild
+
 	migrationService := migration.NewService(
 		db,
 		telemetryDB,
@@ -312,6 +319,7 @@ func NewServiceRegistry(db *gorm.DB, telemetryDB *gorm.DB) *ServiceRegistry {
 		JailService:        jailService.(jailServiceInterfaces.JailServiceInterface),
 		ClusterService:     clusterService.(clusterServiceInterfaces.ClusterServiceInterface),
 		MdnsService:        mdnsSvc,
+		GuardService:       guardService,
 		DynamicDNSService:  dynamicDNSService,
 		DirectoryService:   directoryService,
 		CertificateService: certificateService,

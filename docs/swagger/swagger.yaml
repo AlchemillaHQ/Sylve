@@ -257,6 +257,32 @@ definitions:
       status:
         type: string
     type: object
+  github_com_alchemillahq_sylve_internal.APIResponse-array_github_com_alchemillahq_sylve_internal_db_models_guard_GuardBan:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/github_com_alchemillahq_sylve_internal_db_models_guard.GuardBan'
+        type: array
+      error:
+        type: string
+      message:
+        type: string
+      status:
+        type: string
+    type: object
+  github_com_alchemillahq_sylve_internal.APIResponse-array_github_com_alchemillahq_sylve_internal_db_models_guard_GuardProtection:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/github_com_alchemillahq_sylve_internal_db_models_guard.GuardProtection'
+        type: array
+      error:
+        type: string
+      message:
+        type: string
+      status:
+        type: string
+    type: object
   github_com_alchemillahq_sylve_internal.APIResponse-array_github_com_alchemillahq_sylve_internal_db_models_info_AuditRecord:
     properties:
       data:
@@ -1277,6 +1303,28 @@ definitions:
   : properties:
       data:
         $ref: '#/definitions/github_com_alchemillahq_sylve_internal_db_models_directoryservices.KerberosSettings'
+      error:
+        type: string
+      message:
+        type: string
+      status:
+        type: string
+    type: object
+  github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_db_models_guard_GuardBan:
+    properties:
+      data:
+        $ref: '#/definitions/github_com_alchemillahq_sylve_internal_db_models_guard.GuardBan'
+      error:
+        type: string
+      message:
+        type: string
+      status:
+        type: string
+    type: object
+  github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_db_models_guard_GuardSettings:
+    properties:
+      data:
+        $ref: '#/definitions/github_com_alchemillahq_sylve_internal_db_models_guard.GuardSettings'
       error:
         type: string
       message:
@@ -2990,6 +3038,7 @@ definitions:
     - nfs
     - mdns
     - containers
+    - guard
     type: string
     x-enum-varnames:
     - DHCPServer
@@ -3003,6 +3052,7 @@ definitions:
     - NFS
     - Mdns
     - Containers
+    - Guard
   github_com_alchemillahq_sylve_internal_db_models.BasicSettings:
     properties:
       id:
@@ -3894,6 +3944,79 @@ definitions:
         type: string
       unixId:
         type: integer
+    type: object
+  github_com_alchemillahq_sylve_internal_db_models_guard.GuardBan:
+    properties:
+      address:
+        type: string
+      bannedAt:
+        type: string
+      createdAt:
+        type: string
+      expiresAt:
+        type: string
+      failures:
+        type: integer
+      id:
+        type: integer
+      manual:
+        type: boolean
+      offences:
+        type: integer
+      protection:
+        type: string
+      reason:
+        type: string
+      updatedAt:
+        type: string
+    type: object
+  github_com_alchemillahq_sylve_internal_db_models_guard.GuardProtection:
+    properties:
+      activeBans:
+        type: integer
+      banTime:
+        type: integer
+      enabled:
+        type: boolean
+      escalate:
+        type: boolean
+      findTime:
+        type: integer
+      lastFailureAt:
+        type: string
+      maxBanTime:
+        type: integer
+      maxFailures:
+        type: integer
+      name:
+        type: string
+      ports:
+        items:
+          type: integer
+        type: array
+      problem:
+        type: string
+      scope:
+        type: string
+    type: object
+  github_com_alchemillahq_sylve_internal_db_models_guard.GuardSettings:
+    properties:
+      broadTrustedProxies:
+        items:
+          type: string
+        type: array
+      error:
+        type: string
+      id:
+        type: integer
+      ipv6Prefix:
+        type: integer
+      neverBan:
+        items:
+          type: string
+        type: array
+      running:
+        type: boolean
     type: object
   github_com_alchemillahq_sylve_internal_db_models_info.AuditRecord:
     properties:
@@ -10328,6 +10451,23 @@ definitions:
       updatedAt:
         type: string
     type: object
+  github_com_alchemillahq_sylve_internal_services_guard.ProtectionInput:
+    properties:
+      banTime:
+        type: integer
+      enabled:
+        type: boolean
+      escalate:
+        type: boolean
+      findTime:
+        type: integer
+      maxBanTime:
+        type: integer
+      maxFailures:
+        type: integer
+      scope:
+        type: string
+    type: object
   github_com_alchemillahq_sylve_internal_services_iscsi.TargetLUNView:
     properties:
       available:
@@ -12565,6 +12705,24 @@ definitions:
         type: integer
       token:
         type: string
+    type: object
+  internal_handlers_guard.BanRequest:
+    properties:
+      address:
+        type: string
+      duration:
+        type: integer
+      protection:
+        type: string
+    type: object
+  internal_handlers_guard.SettingsRequest:
+    properties:
+      ipv6Prefix:
+        type: integer
+      neverBan:
+        items:
+          type: string
+        type: array
     type: object
   internal_handlers_iscsi.ISCSIConfigRequest:
     properties:
@@ -20819,6 +20977,235 @@ paths:
       summary: Subscribe to server-sent events
       tags:
       - Events
+  /guard/bans:
+    get:
+      consumes:
+      - application/json
+      description: List the bans in force for the protections that are on, newest
+        first. expiresAt is null for a ban that lasts until it's removed.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-array_github_com_alchemillahq_sylve_internal_db_models_guard_GuardBan'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: List Guard bans
+      tags:
+      - Guard
+    post:
+      consumes:
+      - application/json
+      description: Ban an address or network for one protection. duration is in seconds,
+        and 0 bans it until it's removed. Rejected input returns guard_address_invalid,
+        guard_duration_invalid, guard_protection_not_found or guard_protection_disabled.
+        An address that's never banned returns guard_address_loopback, guard_address_this_node,
+        guard_address_cluster_peer, guard_address_never_banned or guard_address_trusted_proxy
+        (Sylve sign-ins only), with the entry it overlaps in data.match. A trusted
+        proxy banned from SSH is blocked only on SSH's ports, even when the scope
+        is all traffic.
+      parameters:
+      - description: Ban
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers_guard.BanRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_db_models_guard_GuardBan'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Ban an address
+      tags:
+      - Guard
+  /guard/bans/{id}:
+    delete:
+      consumes:
+      - application/json
+      description: Lift a ban and forget the address's earlier offences
+      parameters:
+      - description: Ban ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Remove a ban
+      tags:
+      - Guard
+  /guard/config:
+    get:
+      consumes:
+      - application/json
+      description: 'Retrieve Guard''s settings: the addresses and networks that are
+        never banned and the IPv6 prefix bans cover, with whether Guard is running,
+        its last error, and any trusted proxies too wide to all be proxies (broadTrustedProxies)'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_db_models_guard_GuardSettings'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Get Guard settings
+      tags:
+      - Guard
+    put:
+      consumes:
+      - application/json
+      description: Update the never-ban list and the IPv6 prefix that failures and
+        bans cover. Rejected input returns guard_never_ban_invalid or guard_ipv6_prefix_invalid.
+      parameters:
+      - description: Guard settings
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers_guard.SettingsRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Update Guard settings
+      tags:
+      - Guard
+  /guard/protections:
+    get:
+      consumes:
+      - application/json
+      description: List the Sylve sign-in and SSH protections with their limits, the
+        ports their bans cover, how many bans are in force, when they last counted
+        a failure and any problem stopping them from working (auth_log_missing or
+        auth_log_unreadable)
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-array_github_com_alchemillahq_sylve_internal_db_models_guard_GuardProtection'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: List Guard protections
+      tags:
+      - Guard
+  /guard/protections/{name}:
+    put:
+      consumes:
+      - application/json
+      description: Update a protection's limits. Times are in seconds. Rejected input
+        returns guard_max_failures_invalid, guard_find_time_invalid, guard_ban_time_invalid,
+        guard_max_ban_time_invalid or guard_scope_invalid.
+      parameters:
+      - description: Protection name (sylve or ssh)
+        in: path
+        name: name
+        required: true
+        type: string
+      - description: Protection
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_alchemillahq_sylve_internal_services_guard.ProtectionInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Update a Guard protection
+      tags:
+      - Guard
   /health/basic:
     get:
       description: Retrieve the system's basic health information

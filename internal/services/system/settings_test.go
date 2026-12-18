@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"io"
 	"reflect"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -729,6 +730,52 @@ func TestContainersToggleReappliesTheFirewall(t *testing.T) {
 	}
 	if !reflect.DeepEqual(applied, []bool{true, false}) {
 		t.Fatal("the firewall's container rules must follow the service, once per change", applied)
+	}
+}
+
+func TestGuardNeedsTheFirewall(t *testing.T) {
+	db := testutil.NewSQLiteTestDB(t, &models.BasicSettings{})
+	if err := db.Create(&models.BasicSettings{}).Error; err != nil {
+		t.Fatal(err)
+	}
+	rebuilds := 0
+	service := &Service{DB: db, GuardRebuild: func() error { rebuilds++; return nil }}
+
+	_, err := service.SetServiceEnabled(t.Context(), models.Guard, true, nil)
+	if ClassifySettingsError(err) != SettingsErrorConflict || SettingsErrorCode(err) != "guard_firewall_required" || rebuilds != 0 {
+		t.Fatal("Guard must not turn on without the firewall", err, rebuilds)
+	}
+
+	firewallApplied := false
+	apply := func(context.Context, models.AvailableService, bool) error { firewallApplied = true; return nil }
+	if _, err := service.SetServiceEnabled(t.Context(), models.Firewall, true, apply); err != nil {
+		t.Fatal(err)
+	}
+	if changed, err := service.SetServiceEnabled(t.Context(), models.Guard, true, nil); err != nil || !changed || rebuilds != 1 {
+		t.Fatal("turning Guard on must rebuild it", changed, err, rebuilds)
+	}
+
+	firewallApplied = false
+	_, err = service.SetServiceEnabled(t.Context(), models.Firewall, false, apply)
+	if ClassifySettingsError(err) != SettingsErrorConflict || SettingsErrorCode(err) != "guard_firewall_required" || firewallApplied {
+		t.Fatal("the firewall must stay on while Guard is on", err, firewallApplied)
+	}
+
+	if _, err := service.SetServiceEnabled(t.Context(), models.Guard, false, nil); err != nil {
+		t.Fatal(err)
+	}
+	if changed, err := service.SetServiceEnabled(t.Context(), models.Firewall, false, apply); err != nil || !changed || !firewallApplied {
+		t.Fatal("the firewall must turn off once Guard is off", changed, err, firewallApplied)
+	}
+}
+
+func TestInitializationNeedsTheFirewallForGuard(t *testing.T) {
+	_, errs := normalizeInitializeRequest(systemServiceInterfaces.InitializeRequest{
+		Pools:    []string{"tank"},
+		Services: []models.AvailableService{models.Guard},
+	})
+	if len(errs) != 1 || !strings.Contains(errs[0].Error(), "guard_firewall_required") {
+		t.Fatalf("expected guard_firewall_required, got %v", errs)
 	}
 }
 

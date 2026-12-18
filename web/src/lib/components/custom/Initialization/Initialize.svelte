@@ -16,6 +16,7 @@
 	import { resource } from 'runed';
 	import type { AvailableService } from '$lib/types/system/settings';
 	import {
+		FIREWALL_DEPENDENTS,
 		INITIALIZATION_SERVICE_GROUPS,
 		INITIALIZATION_SERVICES,
 		pfInUse
@@ -56,6 +57,15 @@
 	let reviewing = $state(false);
 	let reviewOpen = $state(false);
 	let hostState = $state<InitializeHostState | null>(null);
+
+	$effect(() => {
+		if (properties.services.firewall) return;
+		for (const id of FIREWALL_DEPENDENTS) properties.services[id] = false;
+	});
+
+	function needsFirewall(id: AvailableService): boolean {
+		return FIREWALL_DEPENDENTS.includes(id) && !properties.services.firewall;
+	}
 
 	let selectedServices = $derived(
 		INITIALIZATION_SERVICES.filter((service) => properties.services[service.id]).map(
@@ -203,13 +213,21 @@
 
 							<div class="flex flex-col gap-3 pt-1">
 								{#each group.services as service (service.id)}
-									<CustomCheckbox
-										id={`initialization-service-${service.id}`}
-										label={service.label}
-										bind:checked={properties.services[service.id]}
-										classes="flex items-center gap-2"
-										disabled={initializing || verifying || initializationAccepted}
-									></CustomCheckbox>
+									<div class="flex items-center gap-2">
+										<CustomCheckbox
+											id={`initialization-service-${service.id}`}
+											label={service.label}
+											bind:checked={properties.services[service.id]}
+											classes="flex items-center gap-2"
+											disabled={initializing ||
+												verifying ||
+												initializationAccepted ||
+												needsFirewall(service.id)}
+										></CustomCheckbox>
+										{#if needsFirewall(service.id)}
+											<span class="text-muted-foreground text-xs">Needs the Firewall</span>
+										{/if}
+									</div>
 								{/each}
 							</div>
 						</fieldset>

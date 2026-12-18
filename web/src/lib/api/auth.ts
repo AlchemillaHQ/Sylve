@@ -21,6 +21,8 @@ import { toast } from 'svelte-sonner';
 const SYSTEM_HOSTNAME_NOT_CONFIGURED = 'system_hostname_not_configured';
 const SYSTEM_HOSTNAME_NOT_CONFIGURED_MESSAGE =
 	'System hostname is not configured. Set one and restart Sylve.';
+const GUARD_BANNED = 'guard_banned';
+const GUARD_BANNED_MESSAGE = 'Too many failed sign-ins from this address. Try again later.';
 
 type JSONRecord = Record<string, unknown>;
 
@@ -83,7 +85,9 @@ function showLoginFailure(
 	});
 
 	let message = fallback;
-	if (hasErrorCode(data, SYSTEM_HOSTNAME_NOT_CONFIGURED)) {
+	if (hasErrorCode(data, GUARD_BANNED)) {
+		message = GUARD_BANNED_MESSAGE;
+	} else if (hasErrorCode(data, SYSTEM_HOSTNAME_NOT_CONFIGURED)) {
 		message = SYSTEM_HOSTNAME_NOT_CONFIGURED_MESSAGE;
 	} else if (hasErrorCode(data, 'only_admin_allowed')) {
 		message = 'Only admin users can log in';
@@ -242,6 +246,7 @@ function showOIDCFailure(data: APIResponse, path: string, httpStatus: number): v
 	handleAPIError(data, { method: 'POST', path, httpStatus });
 
 	const messages: Record<string, string> = {
+		[GUARD_BANNED]: GUARD_BANNED_MESSAGE,
 		user_not_registered_in_sylve: 'This account is not registered in Sylve',
 		no_permissions: 'This account has no permissions in Sylve yet',
 		account_locked: 'This account is locked',
@@ -351,9 +356,14 @@ export async function loginWithPasskey(remember: boolean): Promise<boolean> {
 				path: '/api/auth/passkeys/login/begin',
 				httpStatus: beginResponse.status
 			});
-			toast.error('Passkey login could not be started', {
-				position: 'bottom-center'
-			});
+			toast.error(
+				hasErrorCode(data, GUARD_BANNED)
+					? GUARD_BANNED_MESSAGE
+					: 'Passkey login could not be started',
+				{
+					position: 'bottom-center'
+				}
+			);
 			return false;
 		}
 

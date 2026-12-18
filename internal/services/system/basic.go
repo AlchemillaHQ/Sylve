@@ -110,8 +110,10 @@ func normalizeInitializeRequest(req systemServiceInterfaces.InitializeRequest) (
 		normalized.Services = append(normalized.Services, service)
 	}
 
-	if err := containerServiceSet(normalized.Services); err != nil {
-		validationErrors = append(validationErrors, newInitializationError(InitializationErrorBadRequest, err))
+	for _, dependent := range firewallDependents {
+		if err := firewallRequired(normalized.Services, dependent.service); err != nil {
+			validationErrors = append(validationErrors, newInitializationError(InitializationErrorBadRequest, err))
+		}
 	}
 	return normalized, validationErrors
 }
@@ -446,7 +448,7 @@ func (s *Service) applyBootstrapStorageLocked(ctx context.Context, req systemSer
 
 		_, alreadyEnabled := serviceSet[service]
 		item := newBootstrapItem("service", index, string(service), systemServiceInterfaces.BootstrapApplied, "")
-		if err := containerServiceSet(append(slices.Clone(finalServices), req.Services...)); err != nil && service == models.Containers {
+		if err := firewallRequired(append(slices.Clone(finalServices), req.Services...), service); err != nil {
 			item.result.Status = systemServiceInterfaces.BootstrapFailed
 			item.result.Message = err.Error()
 		} else if err := s.bootstrapServicePrecheck(service); err != nil {

@@ -2,6 +2,8 @@
 
 Bans addresses that keep failing to sign in to Sylve, using PF.
 
+Sylve has this built in: turn on Guard in System → Services, and it bans addresses that keep failing to sign in to Sylve or SSH without fail2ban. Use this setup if you'd rather run fail2ban yourself. The two don't conflict: Guard uses its own `sylve-guard` anchor.
+
 Sylve logs each failed sign-in to `<dataPath>/logs.json` with the client address in `remote_ip`. The filter counts unknown users and wrong passwords. Lockouts, server errors and refusals after a correct password don't count.
 
 ## Setup

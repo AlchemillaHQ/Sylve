@@ -25,7 +25,8 @@ const services: AvailableService[] = [
 	'firewall',
 	'wireguard',
 	'iscsi',
-	'mdns'
+	'mdns',
+	'guard'
 ];
 
 function createDemoToken(): string {

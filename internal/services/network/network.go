@@ -120,6 +120,7 @@ type Service struct {
 	LibVirt            libvirtServiceInterfaces.LibvirtServiceInterface
 	OnJailObjectUpdate func(jailIDs []uint)
 	firewallTelemetry  *firewallTelemetryRuntime
+	OnFirewallChanged  func()
 }
 
 func (s *Service) RegisterOnJailObjectUpdateCallback(cb func(jailIDs []uint)) {

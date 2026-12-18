@@ -13,6 +13,7 @@ import { handleDemoAdminRequest } from './admin-fixtures';
 import { handleDemoNetworkRequest } from './network-fixtures';
 import { handleDemoStorageRequest } from './storage-fixtures';
 import { handleDemoDirectoryRequest } from './directory-fixtures';
+import { handleDemoGuardRequest } from './guard-fixtures';
 import type { VMBootRom } from '$lib/types/vm/vm';
 import { demoPackages } from './package-fixtures';
 import { demoHostUpdates } from './host-update-fixtures';
@@ -2153,6 +2154,8 @@ export async function handleDemoRequest<T = unknown>(
 	const hostname = hostnameFor(node && decodeURIComponent(node));
 	const directoryResponse = handleDemoDirectoryRequest<T>(config, parsed, path, method, hostname);
 	if (directoryResponse) return directoryResponse;
+	const guardResponse = handleDemoGuardRequest<T>(config, path, method, hostname);
+	if (guardResponse) return guardResponse;
 	const networkResponse = handleDemoNetworkRequest<T>(config, parsed, path, method, hostname);
 	if (networkResponse) return networkResponse;
 	const storageResponse = handleDemoStorageRequest<T>(config, parsed, path, method, hostname);
@@ -2503,7 +2506,8 @@ export async function handleDemoRequest<T = unknown>(
 				'firewall',
 				'wireguard',
 				'iscsi',
-				'mdns'
+				'mdns',
+				'guard'
 			],
 			initialized: true
 		}) as DemoClientResponse<T>;

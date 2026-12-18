@@ -165,6 +165,11 @@
 				id: generateNanoId('mdns'),
 				property: 'mDNS Discovery',
 				value: basicSettings.services.includes('mdns') ? 'Enabled' : 'Disabled'
+			},
+			{
+				id: generateNanoId('guard'),
+				property: 'Guard',
+				value: basicSettings.services.includes('guard') ? 'Enabled' : 'Disabled'
 			}
 		];
 
@@ -211,6 +216,9 @@
 		},
 		mdns: {
 			open: false
+		},
+		guard: {
+			open: false
 		}
 	});
 
@@ -244,7 +252,8 @@
 			modals.wireguard.open ||
 			modals.iscsi.open ||
 			modals.nfs.open ||
-			modals.mdns.open
+			modals.mdns.open ||
+			modals.guard.open
 	);
 
 	useInterval(3000, {
@@ -357,6 +366,8 @@
 					modals.nfs.open = true;
 				} else if (activeRow?.property === 'mDNS Discovery') {
 					modals.mdns.open = true;
+				} else if (activeRow?.property === 'Guard') {
+					modals.guard.open = true;
 				}
 			}}
 		>
@@ -393,6 +404,7 @@
 		| 'iscsi'
 		| 'nfs'
 		| 'mdns'
+		| 'guard'
 )}
 	{@const enabled = basicSettings.services.includes(serviceKey)}
 	{@const needsArticle = !['Virtualization', 'Jails', 'Containers'].includes(serviceName)}
@@ -408,13 +420,17 @@
 		names={{ parent: serviceName, element: '' }}
 		customTitle={serviceKey === 'mdns'
 			? mdnsTitle
-			: serviceKey === 'iscsi'
-				? `You are about to ${enabled ? 'disable' : 'enable'} iSCSI targets.${enabled ? ' Initiator connections will stay active.' : ''}`
-				: serviceKey === 'nfs'
-					? `You are about to ${enabled ? 'disable' : 'enable'} NFS.`
-					: serviceKey === 'containers'
-						? `You are about to ${enabled ? 'disable' : 'enable'} Containers.${enabled ? ' All containers must be deleted first.' : ' This needs the podman and cni-dnsname packages, and the Firewall service must be enabled.'}`
-						: `You are about to ${enabled ? 'disable' : 'enable'} ${displayName}.${networkWarning} You will have to restart Sylve and/or the host system for changes to take effect.`}
+			: serviceKey === 'guard'
+				? enabled
+					? 'Guard stops banning now and lifts current bans. Bans that haven’t expired come back if you turn it on again.'
+					: 'Guard starts banning addresses that keep failing to sign in to Sylve or SSH.'
+				: serviceKey === 'iscsi'
+					? `You are about to ${enabled ? 'disable' : 'enable'} iSCSI targets.${enabled ? ' Initiator connections will stay active.' : ''}`
+					: serviceKey === 'nfs'
+						? `You are about to ${enabled ? 'disable' : 'enable'} NFS.`
+						: serviceKey === 'containers'
+							? `You are about to ${enabled ? 'disable' : 'enable'} Containers.${enabled ? ' All containers must be deleted first.' : ' This needs the podman and cni-dnsname packages, and the Firewall service must be enabled.'}`
+							: `You are about to ${enabled ? 'disable' : 'enable'} ${displayName}.${networkWarning} You will have to restart Sylve and/or the host system for changes to take effect.`}
 		confirmLabel={serviceKey === 'mdns' && enabled ? 'Disable anyway' : 'Continue'}
 		loadingLabel={enabled ? 'Disabling...' : 'Enabling...'}
 		keepOpenOnConfirm
@@ -456,13 +472,15 @@
 					toast.error(
 						error.includes('container_firewall_required')
 							? 'Containers require the Firewall service'
-							: error.includes('containers_exist')
-								? 'Delete all containers before disabling Containers'
-								: error.includes('podman_not_installed')
-									? 'Install podman first: pkg install podman cni-dnsname'
-									: serviceKey === 'containers' && error
-										? `Failed to update Containers: ${error}`
-										: `Failed to update ${serviceName}`,
+							: error.includes('guard_firewall_required')
+								? 'Guard requires the Firewall service'
+								: error.includes('containers_exist')
+									? 'Delete all containers before disabling Containers'
+									: error.includes('podman_not_installed')
+										? 'Install podman first: pkg install podman cni-dnsname'
+										: serviceKey === 'containers' && error
+											? `Failed to update Containers: ${error}`
+											: `Failed to update ${serviceName}`,
 						toastOpts
 					);
 				}
@@ -514,3 +532,4 @@
 {@render serviceToggleDialog('iSCSI', 'iscsi')}
 {@render serviceToggleDialog('NFS', 'nfs')}
 {@render serviceToggleDialog('mDNS Discovery', 'mdns')}
+{@render serviceToggleDialog('Guard', 'guard')}
