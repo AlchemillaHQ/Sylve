@@ -1,0 +1,20 @@
+---
+title: Update History
+description: Review finished host update operations and their command output.
+---
+
+**History** lists finished update operations, newest first.
+
+![History page listing operations with Action, Status, Requested by and Started, including scheduled Check for Updates runs by host-update-monitor and one Failed check](./updates-history-overview.webp)
+
+| Column | Shows |
+| --- | --- |
+| Operation | The operation number shown in its dialog. |
+| Action | **Check for Updates**, **Package Audit**, **Package Upgrade Preview**, **Upgrade Packages** or **Update Sylve**. |
+| Status | **Completed**, **Stopped**, **Interrupted** or **Failed**. |
+| Requested by | The user who started it, or `host-update-monitor` for scheduled checks. |
+| Started | When the operation started. **Finished** is available as a hidden column. |
+
+Select an operation and choose **Details** to reopen its dialog with the result and command output. History and operation logs are kept for 30 days.
+
+If an installation was interrupted, inspect its log and the installed state before requesting a new preview. Changes that pkg already committed are not retried automatically.

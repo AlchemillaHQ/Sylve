@@ -1,0 +1,56 @@
+---
+title: Sylve Updates
+description: Check the running Sylve build, choose a release channel and update a standalone Sylve installation.
+---
+
+**System → Updates → Sylve** shows the running build and, for standalone installations, newer Sylve releases.
+
+:::caution[Updating Sylve can affect protected guests]
+Updating Sylve restarts its management service through the normal graceful restart path. That path fences replication leases, so replication-protected VMs and jails can stop or become eligible for failover. Approving the update explicitly acknowledges this impact.
+:::
+
+## Current build
+
+![Sylve page with the Current Build card and the Sylve Updates card showing the Rolling Releases channel, a latest eligible build marked Update available and the Update & restart button](./updates-sylve-overview.webp)
+
+**Current Build** shows the running **Version**, **Built at**, **Commit**, **Installation** and **Executable**. **Installation** is one of:
+
+| Installation | Meaning |
+| --- | --- |
+| Standalone | Sylve runs from `/usr/local/sbin/sylve` and is not owned by a package. Updates come from this page. |
+| Package-managed | Sylve was installed from pkg or ports. The page shows **Update Sylve through Packages** with a **View Packages** button that opens [Packages](/guides/node/system/updates/packages/). Locking the package does not make it standalone. |
+| Manual | Sylve runs from another path. The page shows published builds for reference, marked **Preview only**, but **Update & restart** stays disabled. Update the binary manually. |
+| Unverified | Package ownership could not be verified, so standalone updates are blocked. The reason is shown on the page. |
+
+A modified package installation must be repaired, or explicitly converted to standalone first. The [standalone installation guide](/getting-started/#switching-an-existing-pkg-installation-to-standalone) explains removing the package while keeping configuration and data. The ISO installer sets up standalone installations.
+
+## Release channel
+
+Choose the **Release channel** in the **Sylve Updates** card:
+
+- **Rolling Releases - Recommended:** the latest official `tip` build.
+- **Tagged Releases - Not recommended:** the latest published tagged release. These are updated less often.
+
+![Release channel menu open with Rolling Releases - Recommended selected and Tagged Releases - Not recommended](./updates-sylve-channel.webp)
+
+The channel is saved as soon as you choose it and is checked immediately. Scheduled [monitoring](/guides/node/system/updates/packages/#monitoring) uses the same channel.
+
+## Check for a new release
+
+Opening the page does not contact GitHub: it shows the release stored by the last check, with **Last checked**. Select **Check For Updates** to ask GitHub now. The card then shows one of:
+
+- **Latest eligible build**, marked **Update available**, with its **Version**, **Built at**, **Commit** and the FreeBSD release it was **Built for**;
+- **Sylve is up to date.** or **No newer eligible release.**;
+- **Update incompatible** when the release needs a newer FreeBSD userland, or **Check unavailable** with the reason.
+
+Lower Sylve versions are never offered. A rolling `0.3.1` cannot switch to tagged `0.3.1`, but it can move to a higher tagged version. Builds of the same version are ordered by their embedded build time; older or ambiguous builds are blocked. Older binaries without a build timestamp show **Unknown** for **Built at** and cannot take same-version updates; install a timestamped official build manually once, or update to a higher version.
+
+## Update and restart
+
+Select **Update & restart**. Sylve resolves and verifies the release again and opens **Update Sylve** with the exact **Release**, **Commit**, **Built at**, **SHA-256** and **Built for** values that will be installed.
+
+![Update Sylve dialog showing Ready to update with the rolling release, commit, build time, SHA-256 and FreeBSD version, the restart warning and the acknowledgement checkbox](./updates-sylve-preview.webp)
+
+Select **I acknowledge the restart and maintenance impact**, then **Update & restart**. Sylve downloads the release, checks its checksum, commit and build time, replaces the executable and restarts. The page shows a restart overlay and reconnects automatically, then reopens the operation. Completion is recorded only after the new process reports the expected version, commit and build time.
+
+The previous executable is kept as `/usr/local/sbin/sylve.prev` until the next update. To roll back by hand, stop Sylve, move `sylve.prev` over `/usr/local/sbin/sylve` and start Sylve again. There is no automatic downgrade or database rollback, and a newer build may already have migrated the database.

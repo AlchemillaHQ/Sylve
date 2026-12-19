@@ -31,7 +31,8 @@ export default defineConfig({
         '/guides/node/settings/system/notifications/transports': '/guides/node/system/notifications/transports',
         '/guides/node/settings/system/notifications/rules': '/guides/node/system/notifications/rules',
         '/guides/node/settings/system/services': '/guides/node/system/services',
-        '/guides/node/settings/system/updates': '/guides/node/system/updates',
+        '/guides/node/settings/system/updates': '/guides/node/system/updates/packages',
+        '/guides/node/system/updates': '/guides/node/system/updates/packages',
         '/guides/node/settings/system/tunables': '/guides/node/system/tunables',
         '/guides/node/settings/pci-passthrough': '/guides/node/system/pci-passthrough',
     },
@@ -335,7 +336,28 @@ export default defineConfig({
                                                 },
                                             ],
                                         },
-                                        'guides/node/system/updates',
+                                        {
+                                            label: 'Updates',
+                                            collapsed: true,
+                                            items: [
+                                                {
+                                                    label: 'Packages',
+                                                    slug: 'guides/node/system/updates/packages',
+                                                },
+                                                {
+                                                    label: 'Sylve',
+                                                    slug: 'guides/node/system/updates/sylve',
+                                                },
+                                                {
+                                                    label: 'Audit',
+                                                    slug: 'guides/node/system/updates/audit',
+                                                },
+                                                {
+                                                    label: 'History',
+                                                    slug: 'guides/node/system/updates/history',
+                                                },
+                                            ],
+                                        },
                                         'guides/node/system/services',
                                         'guides/node/system/tunables',
                                         'guides/node/system/pci-passthrough',

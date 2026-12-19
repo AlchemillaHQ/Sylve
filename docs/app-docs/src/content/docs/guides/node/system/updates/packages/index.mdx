@@ -1,0 +1,163 @@
+---
+title: Package Updates
+description: Check, preview and install pkgbase host package updates, and configure update monitoring and notifications.
+---
+
+**Packages** lists every package registered on the host, including base-system and kernel packages. Updates are node-local, and only `root` or `admin` can check, audit, preview, install or change monitoring.
+
+On every Updates page, the toolbar's clock button opens [Monitoring](#monitoring) and the refresh button reloads the inventory and latest results. While an operation runs, a spinner appears next to them; select it to reopen the operation.
+
+## Supported hosts
+
+**Host package management requires a registered FreeBSD 15-or-newer pkgbase installation.** A repository configuration file is not enough: the base system must actually be registered in the package database. When it is not, the page shows **Host package updates require a registered pkgbase system. Update other installations outside Sylve.** Host updates are also unavailable when Sylve itself runs inside a jail.
+
+Non-pkgbase installations must be maintained outside Sylve. The UI does not convert installations, run `freebsd-update`, repair mixed base installations or fall back to another upgrade method. Standalone Sylve release updates on the [Sylve](/guides/node/system/updates/sylve/) page are independent of this requirement.
+
+The updater follows the **currently configured release or branch**. It supports release patch updates, ALPHA/BETA/RC builds of an upcoming release (such as `15.1.b2…` or `15.1.rc1…`) and STABLE/CURRENT snapshot packages such as `15.snap…` and `16.snap…`. It does not switch repositories or migrate between releases or branches; RELEASE → STABLE or 15.x → 16.x needs a separate manual procedure.
+
+Host transactions use `pkg-static`, which must be **2.8.4 or newer in the 2.x series**. If both `pkg` and `pkg-devel` are installed, remove one before using host updates.
+
+## Before installing
+
+- Read FreeBSD and package update messages, and back up configuration and application data.
+- Finish migrations, backup/restore work and replication operations.
+- For clusters, follow the [cluster upgrade guidance](/guides/data-center/cluster/). Preserve quorum and use a release with a documented compatible upgrade path. This UI does not orchestrate cluster-wide upgrades.
+- Review every dependency change, removal and regular-package downgrade in the preview. Sylve and base-system downgrades are rejected.
+- Keep console or SSH access available in case network or service configuration needs repair.
+
+## Package list
+
+![Packages page listing host packages with Version, Available, Repository and Status columns, including FreeBSD-base packages marked Update available · Base system](./updates-packages-overview.webp)
+
+| Column | Shows |
+| --- | --- |
+| Name | The package name. |
+| Version | The installed version. |
+| Available | The newer version found by the last check, `—` when the package is current, or **Not checked** before the first check. |
+| Repository | The repository the package came from, such as `FreeBSD-ports` or `FreeBSD-base`. |
+| Status | Advisory count, **Update available**, **Locked** and the package type (for example **Base system**). Packages with nothing to report show **No known vulnerabilities**, or **Not audited / stale** when the audit is missing or out of date. |
+
+**Origin**, **Type**, **Size**, **Automatic**, **Locked** and **Advisories** are hidden columns you can turn on from the table header.
+
+Use **Filter** to narrow the list to **Vulnerable only**, **Updates available**, or both.
+
+![Packages filtered to Vulnerable only, showing py312-setuptools, python312 and tree-sitter-cli with their advisory counts](./updates-packages-vulnerable.webp)
+
+Notices may appear above the table:
+
+- **The last check failed: …** with the reason.
+- **pkg has an update. Upgrading installs it first, then the other packages in the same run.**
+- **Base packages were installed from … which is no longer configured. Updates come from ….**
+- A reason why available updates are blocked, followed by the affected packages.
+
+## Check for updates
+
+Open the **Updates** menu and select **Check for updates**. The check refreshes the repository catalogs, records which packages have newer versions, audits registered packages for known vulnerabilities and checks for a new Sylve release. **It does not install anything.** Hover the menu item to see the last successful check.
+
+![Updates menu open with Check for updates and Preview all upgrades](./updates-packages-menu.webp)
+
+Every check, audit and preview opens an operation dialog that follows its progress. A finished check reports **Available versions are shown in Packages. Nothing was installed.** Expand **Command output** to see the `pkg` output; it opens automatically when an operation fails.
+
+![Check for Updates operation dialog showing Completed and "Available versions are shown in Packages. Nothing was installed."](./updates-packages-check.webp)
+
+A check records package, audit and Sylve-release results separately. If only the vulnerability feed or GitHub is unreachable, available package updates are still shown and the operation reports the failing part.
+
+## Preview upgrades
+
+**Preview all upgrades** resolves the complete host transaction: installed base and kernel packages, regular packages and enabled third-party kernel-module repositories. Locked packages are respected. A preview downloads and installs no packages, although catalog metadata may be refreshed.
+
+![Package Upgrade Preview dialog listing FreeBSD-base upgrades, the download size, a checked Create boot environment box, an unchecked acknowledgement and the Upgrade button](./updates-packages-preview-all.webp)
+
+To preview only some regular packages, select them in the table, open **Updates** and choose **Preview selected (n)**. You can also select one package, choose **Details** and use **Preview Upgrade**.
+
+![Updates menu with curl selected, showing Preview selected (1)](./updates-packages-menu-selected.webp)
+
+![Package Upgrade Preview for the selected curl package, proposing curl and its zstd dependency](./updates-packages-preview-selected.webp)
+
+**Preview selected** is unavailable, with the reason shown under it, when the selection includes:
+
+- base or kernel packages, which need **Preview all upgrades** so their accompanying updates are not left out;
+- locked, protected or missing packages;
+- packages hidden by the current filter.
+
+A locked base or kernel-module package blocks base-system changes instead of producing a partial system update; resolve the lock manually. When `pkg` itself has an update, it is installed first. If the new `pkg` then proposes something different, the run stops after `pkg`; preview again to review the rest.
+
+The preview table lists each **Action**, **Package**, **Installed** and **Proposed** version and **Repository**, followed by the download size and disk-space change. A preview does not guarantee that the mirror still has every archive; missing downloads, corrupt bytes or unsafe package contents are rejected during upgrade preparation, before anything is installed.
+
+Repeated previews reuse repository catalogs for up to five minutes when installed packages, locks and repository configuration are unchanged. **Check for updates** always refreshes them.
+
+## Package details
+
+Select one package and choose **Details** to see its installed and available version, repository, origin, installed size, whether it was installed manually or as a dependency, whether it is locked, its type and any known vulnerabilities with their CVEs and advisory links.
+
+![Package Details dialog for python312 showing version, repository, origin, size, type and two Python advisories with CVE numbers, plus the Preview Upgrade button](./updates-packages-details.webp)
+
+**Preview Upgrade** appears only for unlocked application packages and `pkg`. Base and kernel packages show **Use Updates → Preview all upgrades for base and kernel packages.**
+
+## Install upgrades
+
+A preview is short-lived and single-use. The dialog shows how long it remains valid; once expired it shows **This preview expired. Request a fresh preview.**
+
+1. Review the proposed changes and command output.
+2. Keep **Create boot environment** selected when it is offered.
+3. Select **I acknowledge the upgrade impact**.
+4. Select **Upgrade**.
+
+After approval, Sylve rechecks installed inventory, repository configuration and catalog contents, downloads and verifies the package archives, creates the boot environment and installs the packages. It also verifies pkg's actual confirmation transaction. Sylve never installs unattended and never runs `pkg autoremove`.
+
+**Stop** is available while an installation is still queued, verifying, creating the boot environment or downloading. Once pkg has been told to proceed, the installation always runs to completion. Stopping or restarting Sylve waits for a running installation and refuses to start new ones while it shuts down.
+
+Upgrade preparation reuses pkg's normal `/var/cache/pkg` archive cache. Cached archives are checked against the full repository checksum locally; only missing, incomplete or corrupt archives are downloaded. Normal `pkg clean` maintenance can reclaim the cache.
+
+If an installation fails part-way, the dialog warns that some packages may have changed. Review the command output and installed state before retrying; nothing is retried or downgraded automatically.
+
+### Boot environments and reboots
+
+On a compatible ZFS root, **Create boot environment** is selected by default. If the boot environment cannot be created, nothing is installed. On UFS or systems without usable boot environments, the dialog shows **Boot environment unavailable**; arrange another suitable backup before acknowledging.
+
+A boot environment is not a backup of separate data datasets or EFI partitions, and Sylve does not activate it or roll back to it automatically.
+
+When an installation changes base, kernel or kernel-module packages, every Updates page shows **Reboot this host to finish the update installed …** until the host is rebooted. The completion notification is titled **Host update completed, reboot recommended**. **Sylve never reboots the host automatically**; use the existing host reboot control after maintenance.
+
+### Configuration and boot loader
+
+Package scripts, triggers and pkg's configuration merging remain enabled. Review all package messages and any `.pkgnew`/`.pkgsave` files. Resolve failed configuration merges manually; do not run `etcupdate` as an additional merge step.
+
+Review the FreeBSD boot-loader instructions before rebooting. Updating the package that contains `/boot/loader.efi` does **not** copy the loader into an EFI System Partition. Sylve does not mount ESPs, write bootcode or upgrade ZFS pool features.
+
+## Monitoring
+
+Select the **clock** button on any Updates page to open **Monitoring**.
+
+![Monitoring dialog with Frequency set to Daily and Recent activity showing the last package check, audit, attempt and next check](./updates-monitoring.webp)
+
+**Frequency** offers **Never**, **Every 6 hours**, **Every 12 hours** and **Daily**. Monitoring is enabled daily by default.
+
+![Frequency menu open with Never, Every 6 hours, Every 12 hours and Daily](./updates-monitoring-frequency.webp)
+
+To use a custom schedule, type a five-field cron expression into the frequency search and choose **Use "…"**. The dialog describes the schedule in words. Cron uses the node's local time, with weekdays `0–6` and `0` for Sunday. For example, `0 3 * * 0` runs on Sundays at 03:00. Missed or overlapping runs are skipped, not queued.
+
+![Monitoring dialog with the custom cron expression 0 3 * * 0 described as At 03:00 AM, only on Sunday (node local time)](./updates-monitoring-cron.webp)
+
+Select **Save** to apply the schedule. Each scheduled run checks for package updates, audits packages and checks the release channel chosen on the [Sylve](/guides/node/system/updates/sylve/#release-channel) page. **Scheduled runs never install updates or reboot.**
+
+**Recent activity** shows the **Last package check**, **Last audit**, **Last attempt** and **Next check**. After failures it also shows **Failed checks in a row** and **Failed audits in a row**, with the last error.
+
+## Notifications
+
+Configure delivery under [System → Notifications](/guides/node/system/notifications/rules/). The host update rules cover:
+
+- newly available package or Sylve updates;
+- newly found and no-longer-reported package vulnerabilities;
+- persistent monitoring failures and recovery, sent after three failed package checks or audits in a row (Sylve release-check failures do not count);
+- installation completion or failure, including when a reboot is recommended.
+
+Repeated unchanged checks do not send new notifications. Scheduled checks appear in [History](/guides/node/system/updates/history/), not the activity audit log. Manual checks, audits, channel changes, approvals and installations are also recorded in the activity audit log.
+
+## FreeBSD references
+
+- [FreeBSD Handbook: Updating FreeBSD with packages](https://docs.freebsd.org/en/books/handbook/cutting-edge/#pkgbase)
+- [freebsd-base(7)](https://man.freebsd.org/cgi/man.cgi?query=freebsd-base&sektion=7)
+- [FreeBSD 15.1 pkgbase upgrade instructions](https://www.freebsd.org/releases/15.1R/upgrading/#upgrade-pkg), including kernel modules, configuration merges and boot-loader maintenance
+- [pkg-upgrade(8), pkg 2.8.4](https://github.com/freebsd/pkg/blob/2.8.4/docs/pkg-upgrade.8)
+- [FreeBSD/pkg issue 2561](https://github.com/freebsd/pkg/issues/2561), illustrating why RELEASE/STABLE transitions must not be inferred from package version ordering alone
