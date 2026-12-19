@@ -17,7 +17,16 @@ Enable the **Virtualization** service in [Services](/guides/node/system/services
 
 The table inventories devices from every detected PCI domain and identifies each with a **Device ID** in the form `bus/device/function`. Sylve currently permits new passthrough mappings only for devices in PCI domain 0. Devices from other domains remain visible but are marked unsupported for new mappings.
 
-![PCI Passthrough table showing host-owned devices and a device managed through the ppt driver](./pci-passthrough-overview.png)
+| Icon color | Device state |
+| --- | --- |
+| Green | Owned by the host with no passthrough mapping. |
+| Blue | Managed by Sylve and attached to `ppt`, ready for VM passthrough. |
+| Yellow | Attached to `ppt` outside Sylve’s management on domain 0; use **Import Passthrough** to register it. |
+| Orange | In an unsupported PCI domain, or managed but not currently attached to `ppt`. Hover the icon for the reason. |
+ 
+Sylve permits new passthrough mappings only for devices in PCI domain 0. Devices from other domains remain visible with an orange indicator and cannot be prepared, enabled, or imported.
+
+![PCI Passthrough table showing host-owned devices and a device managed through the ppt driver](./pci-passthrough-overview.webp)
 
 ## Prepare a device for passthrough
 
@@ -35,7 +44,9 @@ Strongly prefer **Prepare Passthrough** followed by a complete node restart. It 
 | Enable Passthrough | Only when you intentionally need the device detached from the host immediately. | Detaches the host driver and attaches the device to `ppt` now. The host loses access immediately. |
 | Import Passthrough | The device already appears as `ppt` because it was prepared outside Sylve. | Adds it to Sylve’s managed inventory without changing its current `ppt` state. |
 
-![Prepare Passthrough confirmation for a host-owned Intel USB controller, explaining that a node restart is required](./pci-passthrough-prepare.png)
+Available actions depend on the selected device: unmapped domain-0 devices offer **Enable Passthrough** and **Prepare Passthrough**; unmanaged devices attached to `ppt` offer **Import Passthrough**; managed mappings offer **Disable Passthrough**.
+
+![Prepare Passthrough confirmation for a host-owned UHCI USB controller, explaining that a node restart is required](./pci-passthrough-prepare.webp)
 
 ## Attach a device to a VM
 
@@ -49,7 +60,7 @@ Once a device is managed as passthrough hardware, open the target VM and go to *
 
 Sylve adds the selected device to the VM's bhyve configuration and locks the VM's memory as required for PCI passthrough.
 
-![PCI Devices dialog for a shut-off virtual machine with a prepared Intel USB controller selected](./vm-pci-devices-select.png)
+![PCI Devices dialog for a shut-off virtual machine with a prepared Intel USB controller selected](./vm-pci-devices-select.webp)
 
 ### Example: USB Wi-Fi dongle for an Alpine VM
 
@@ -78,4 +89,4 @@ To return a device to the host:
 
 Sylve blocks removal while the device is still assigned to a VM. Removing passthrough deletes Sylve’s mapping and attempts to restore the device’s previous host driver when possible.
 
-![Disable Passthrough confirmation for a managed ppt device](./pci-passthrough-disable.png)
+![Disable Passthrough confirmation for a managed ppt device](./pci-passthrough-disable.webp)
