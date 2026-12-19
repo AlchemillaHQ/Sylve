@@ -5,7 +5,7 @@ description: Configure the destinations that deliver Sylve notifications outside
 
 Notification transports are delivery destinations. Create one or more transports before enabling an external channel in a notification rule. Sylve can deliver to the web interface, ntfy, Pushover, SMTP email, and Discord. The web interface is configured per rule and does not need a transport.
 
-![Notification Transports table showing enabled ntfy, Pushover, SMTP, and Discord delivery destinations](./notifications-transports-overview.png)
+![Notification Transports table showing enabled ntfy, Pushover, SMTP, and Discord delivery destinations](./notifications-transports-overview.webp)
 
 ## Create a transport
 
@@ -22,21 +22,25 @@ For SMTP recipients, Sylve offers email addresses saved on local and PAM user re
 
 ### ntfy transport
 
-![New Notification Transport form configured for ntfy with base URL, topic, optional authentication token, and enabled state](./notifications-transport-create-ntfy.png)
+The **Base URL** defaults to `https://ntfy.sh`. Change it for another ntfy server. **Topic** is required and has a button that generates a random topic. **Auth Token** is optional and is sent as a bearer token.
+
+![New Notification Transport form configured for ntfy with base URL, topic, optional authentication token, and enabled state](./notifications-transport-create-ntfy.webp)
 
 ### Pushover transport
 
 Create an application in Pushover, then enter its **Application API Token** and the **User / Group Key** that should receive messages. Treat both values as secrets.
 
-![New Pushover transport form with a transport name, masked application token and user or group key, and Enabled selected](./notifications-transport-create-pushover.png)
+![New Pushover transport form with a transport name, masked application token and user or group key, and Enabled selected](./notifications-transport-create-pushover.webp)
 
 ### SMTP transport
 
-![New Notification Transport form configured for SMTP with host, sender, recipients, password field, and TLS or STARTTLS option](./notifications-transport-create-smtp.png)
+**From Email** and every recipient must be valid email addresses. With **Use TLS/STARTTLS** enabled by default, port `465` uses implicit TLS and other ports use STARTTLS. Setting **SMTP Username** authenticates with **SMTP Password**.
+
+![New Notification Transport form configured for SMTP with host, sender, recipients, password field, and TLS or STARTTLS option](./notifications-transport-create-smtp.webp)
 
 ### Discord transport
 
-![New Notification Transport form configured for Discord with a webhook URL and enabled state](./notifications-transport-create-discord.png)
+![New Notification Transport form configured for Discord with a webhook URL and enabled state](./notifications-transport-create-discord.webp)
 
 ## Test before enabling rules
 
@@ -44,7 +48,7 @@ Select a transport in the table and use **Test** to send a test notification. Te
 
 Treat the credentials and URLs in transport forms as secrets. Tokens, Pushover keys, SMTP passwords, and Discord webhooks can grant access to notification destinations. When editing an existing ntfy, Pushover, or SMTP transport, leave a stored credential field blank to retain its current value. Enter a replacement only when you intend to change it.
 
-![Selected notification transport with the Test action available in Sylve](./notifications-transport-test-button-showcase.png)
+![Selected notification transport with the Test action available in Sylve](./notifications-transport-test-button-showcase.webp)
 
 ### SMTP test delivery
 

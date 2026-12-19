@@ -5,7 +5,30 @@ description: Choose which Sylve events appear in the UI or are delivered through
 
 Notification rules connect an event template and a target to delivery channels. A template describes the event family, such as a disk SMART condition or ZFS pool state. A target identifies the affected disk or pool. Each rule then controls whether that event appears in the Sylve interface or is delivered through ntfy, Pushover, email, and Discord.
 
-![Notification Rules table showing SMART event rules with In-App, ntfy, Pushover, Email, and Discord channel statuses](./notifications-rules-overview.png)
+![Notification Rules table showing SMART event rules with In-App, ntfy, Pushover, Email, and Discord channel statuses](./notifications-rules-overview.webp)
+
+Expand a template row to see its target rules. **Name** shows the template on the group row and the target on child rows. **Status** shows **Active** when the target is available and **Inactive** when it is not; template rows show `-`. **Channels** shows enabled channels in color and disabled channels dimmed. Use **Refresh** to reload templates, targets, and rules after resources change.
+
+## Available templates
+
+Templates and targets are supplied by the node and change as disks, pools, jails, containers, and host-update state change. A template or target that does not apply to the node is not offered.
+
+| Template | Target | Events |
+| --- | --- | --- |
+| Host Updates Available | This host | New host package and standalone Sylve updates. |
+| Host Package Vulnerabilities | This host | New and no-longer-reported registered-package findings. |
+| Host Update Monitoring Health | This host | Persistent host update-check failures and recovery. |
+| Host Update Results | This host | Host package and standalone Sylve update completion or failure. |
+| Jail Package Vulnerabilities | FreeBSD jail | New, changed, and no-longer-reported package findings in the jail. |
+| Jail Package Audit Health | FreeBSD jail | Persistent jail package-audit failures and recovery. |
+| Container Image Updates | This host | Newer images found in their registries for this host's containers. |
+| Disk S.M.A.R.T Health | Disk | SMART health failures and sector or counter issues. |
+| Disk S.M.A.R.T Temperature | Disk | Temperature warning and critical thresholds. |
+| Disk S.M.A.R.T Wear-Out | SSD or NVMe disk | Wear-out warning and critical thresholds. |
+| NVMe S.M.A.R.T | NVMe disk | NVMe-specific warnings, available spare, and media errors. |
+| Disk S.M.A.R.T Self-Test | Disk | Self-test lifecycle and results. |
+| ZFS Pool State | Pool | Pool or vdev state changes. |
+| ZFS Pool Scrub | Pool | Manual and scheduled scrub lifecycle and results. |
 
 ## Create a rule
 
@@ -13,7 +36,7 @@ Select **New**, choose an available template and target, then choose the deliver
 
 | Channel | Delivery behavior |
 | --- | --- |
-| UI | Creates an in-app notification visible in Sylve. No transport is required. |
+| In-App | Creates an in-app notification visible in Sylve. No transport is required. |
 | ntfy | Sends to enabled ntfy transports. |
 | Pushover | Sends to enabled Pushover transports. |
 | Email | Sends to enabled SMTP transports. |
@@ -21,13 +44,13 @@ Select **New**, choose an available template and target, then choose the deliver
 
 The available templates and targets are supplied by the node, so the list changes as hardware and pools change. Current templates include disk SMART temperature, wearout, health, NVMe, and self-test events, as well as ZFS pool state events.
 
-![New Notification Rule dialog with the ZFS Pool State template selected, the target selector awaiting a choice, and all five delivery channels enabled](./notifications-rule-create.png)
+![New Notification Rule dialog with the ZFS Pool State template selected, the target selector awaiting a choice, and all five delivery channels enabled](./notifications-rule-create.webp)
 
 ## Test a rule
 
 Use **Test** to select a template, target, and available condition, then send a test event through the rule. This verifies the rule’s selected channels and their configured transports. Test an external transport first if you are unsure whether the destination itself is reachable.
 
-![Test Notification dialog with a SMART or ZFS event template, target, and condition selected](./notifications-rule-test.png)
+![Test Notification dialog with a SMART or ZFS event template, target, and condition selected](./notifications-rule-test.webp)
 
 ## Edit, bulk update, and delete
 
@@ -35,7 +58,7 @@ Select a rule to edit its channels or template configuration. Select multiple ru
 
 Some rules are automatically managed while their target is active. Sylve prevents deleting an active auto-managed rule. Do not work around that protection by deleting the related target merely to remove the rule. Disable the channels instead if notifications are not wanted, or remove the resource only when it is genuinely no longer needed.
 
-![Bulk Update Notification Channels dialog for three selected rules with Enable, Disable, and No Change controls for all five channels](./notifications-rules-bulk-update.png)
+![Bulk Update Notification Channels dialog for three selected rules with Enable, Disable, and No Change controls for all five channels](./notifications-rules-bulk-update.webp)
 
 :::note
 An enabled external channel needs at least one enabled transport of its matching type. For example, a Pushover-enabled rule needs an enabled Pushover transport, and an Email-enabled rule needs an enabled SMTP transport.
