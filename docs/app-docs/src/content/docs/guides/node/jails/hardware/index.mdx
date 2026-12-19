@@ -3,11 +3,11 @@ title: Hardware
 description: Configure persistent CPU and memory limits for a jail.
 ---
 
-import overview from './jail-hardware-overview.png';
-import enableLimits from './jail-hardware-enable-limits.png';
-import editRAM from './jail-hardware-edit-ram.png';
-import editCPU from './jail-hardware-edit-cpu.png';
-import disableLimits from './jail-hardware-disable-limits.png';
+import overview from './jail-hardware-overview.webp';
+import enableLimits from './jail-hardware-enable-limits.webp';
+import editRAM from './jail-hardware-edit-ram.webp';
+import editCPU from './jail-hardware-edit-cpu.webp';
+import disableLimits from './jail-hardware-disable-limits.webp';
 
 The **Hardware** page controls how much host memory and how many logical CPU cores a jail can use. Limits can be changed while the jail is running or stopped.
 
@@ -97,6 +97,7 @@ Hardware controls are disabled in these situations:
 - The jail state is neither active nor inactive.
 - Resource limits are disabled and you are trying to edit RAM or CPU.
 - Host RAM or CPU information required by the editor is unavailable.
+- You lack the permission required for that hardware action.
 
 A change can also be refused while the jail is being restored or when the current node does not own its replication lease. Wait for the active operation to finish or manage the jail from the node that owns the workload.
 
