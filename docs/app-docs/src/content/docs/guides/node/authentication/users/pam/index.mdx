@@ -5,7 +5,7 @@ description: Manage Unix accounts that are registered with Sylve.
 
 PAM users connect a Unix identity on the node with a Sylve user record. Managed local accounts support operating-system access, ownership of files, SSH keys, Unix groups, and Samba integration. Externally managed identities, such as SSSD/FreeIPA users, can also be registered for system authentication without giving Sylve control of their Unix account.
 
-Creating a PAM user creates and configures the corresponding Unix account. Editing a managed account can change its groups, home directory settings, login shell, SSH public key, doas access, and Samba state. These Unix settings are read-only for externally managed accounts. This is different from a [Local User](/guides/node/authentication/users/local/), which exists only inside Sylve.
+Creating a PAM user creates and configures the corresponding Unix account. Editing a managed account can change its groups, home directory settings, login shell, SSH public key, doas access, and Samba state. These Unix settings are read-only for externally managed accounts.
 
 ## Sign-in and permissions
 

@@ -24,7 +24,8 @@ export default defineConfig({
         '/guides/deployments/jellyfin-jail': '/guides/one-shot-guides/jellyfin-jail',
         '/guides/deployments/rocky-linux-jail': '/guides/one-shot-guides/rocky-linux-jail',
         '/guides/node/cli-console/jails/networking-shell': '/guides/node/cli-console/jails/networking',
-        '/guides/node/settings/authentication/users/local': '/guides/node/authentication/users/local',
+        '/guides/node/settings/authentication/users/local': '/guides/node/authentication/users/pam',
+        '/guides/node/authentication/users/local': '/guides/node/authentication/users/pam',
         '/guides/node/settings/authentication/users/pam': '/guides/node/authentication/users/pam',
         '/guides/node/settings/authentication/groups': '/guides/node/authentication/groups',
         '/guides/node/settings/system/notifications/transports': '/guides/node/system/notifications/transports',
@@ -313,10 +314,6 @@ export default defineConfig({
                                         {
                                             label: 'Unix Groups',
                                             slug: 'guides/node/authentication/groups',
-                                        },
-                                        {
-                                            label: 'Local Users',
-                                            slug: 'guides/node/authentication/users/local',
                                         },
                                     ],
                                 },
