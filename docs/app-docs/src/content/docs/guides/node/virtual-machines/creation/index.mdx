@@ -68,15 +68,15 @@ Cloud-init requires a primary disk and a cloud-init image. A normal installer IS
 
 ## Network
 
-Attach the VM to a **Standard** or **Manual** switch so it can communicate on that network. A Standard Switch is a Sylve-managed FreeBSD bridge, normally connected to a physical interface; a Manual Switch represents a bridge you manage yourself. Leave the switch set to **None** when the VM should initially have no virtual NIC.
+Attach the VM to a **Standard** or **Manual** switch, or choose **SLIRP** for built-in user-mode networking. A Standard Switch is a Sylve-managed FreeBSD bridge, normally connected to a physical interface; a Manual Switch represents a bridge you manage yourself; SLIRP provides outbound access without a host bridge and makes the guest unreachable from outside.. Leave the switch set to **None** when the VM should initially have no virtual NIC.
 
 | Field | Purpose |
 | --- | --- |
-| **Switch** | The existing Standard or Manual switch connected to this NIC. |
+| **Switch** | A Standard or Manual switch, or **SLIRP**. |
 | **Emulation Type** | **VirtIO** for guests with VirtIO network drivers, or **E1000** for broader out-of-the-box compatibility. |
 | **MAC Address** | An unused managed MAC object to assign to the NIC. Leave it unselected for Sylve to generate and attach a unique managed MAC address. |
 
-The selected MAC address cannot already belong to another network interface. Select a reusable managed MAC only when you deliberately need that address on this VM. If the **Switch** list is empty, create a [Standard Switch](/guides/node/network/switches/standard/) or [Manual Switch](/guides/node/network/switches/manual/) first. To pre-create a managed MAC address, use [Network Objects](/guides/node/network/objects/).
+Standard and Manual choices show their VLAN filtering state; a VLAN-filtered switch with no default access VLAN is unavailable for VMs until one is configured. The selected MAC address cannot already belong to another network interface. To pin a specific address, select an unused managed MAC object from [Network Objects](/guides/node/network/objects/). If no suitable switch is listed, create a [Standard Switch](/guides/node/network/switches/standard/) or [Manual Switch](/guides/node/network/switches/manual/) first.
 
 <img
   src={network.src}
@@ -94,8 +94,8 @@ The **Threads** value is the number of threads for each core, not the VM's total
 | Field | Purpose |
 | --- | --- |
 | **CPU Sockets, Cores, and Threads** | Defines the topology reported to the guest. Their product is the VM's vCPU count. |
-| **CPU Selector** | Optionally pins guest vCPUs to specific host CPU threads. |
-| **Memory Size** | Guest RAM allocation. The minimum is 128 MiB. Leave sufficient memory for FreeBSD, ZFS, and other workloads on the node. |
+| **CPU Pinning** | Select **Manage** to optionally pin guest vCPUs to specific host CPU threads. |
+| **Memory Size** | Guest RAM allocation. The minimum is 128 MiB, and Sylve rejects an allocation that would leave less than 1 GiB available to the host. Leave sufficient memory for FreeBSD, ZFS, and other workloads. |
 | **PCI Passthrough** | Assigns prepared PCI devices to the VM. Only devices prepared in the node's PCI Passthrough settings appear here. |
 
 CPU pinning is optional. Sylve rejects duplicate selections, pins outside the VM's configured vCPU count, pins beyond the host's logical CPUs, and pins already reserved by another VM. Use it when you need predictable CPU placement, not as a requirement for normal VMs.
@@ -109,7 +109,7 @@ PCI devices may be selected by more than one VM definition, but only one running
 
 <img
   src={cpuPinning.src}
-  alt="CPU Selector showing host CPU threads selected for VM pinning"
+  alt="CPU Pinning selector showing host CPU threads selected for VM pinning"
 />
 
 ## Advanced
@@ -121,7 +121,7 @@ The Advanced tab controls the VM console, boot firmware, startup behavior, and o
 | **Enable VNC** | Enables the graphical VNC console. Set its resolution, bind IP, port, and password here. The password generator creates a strong value that you can replace. |
 | **VNC Wait** | Makes the VM wait for a VNC framebuffer connection during startup. |
 | **Serial Console** | Provides a serial console for guests configured to use one. |
-| **Boot ROM** | Firmware choices follow the selected node's architecture: **UEFI (Default)** on `amd64`, **U-Boot (Default)** on `arm64`, or **None** when the guest does not need Sylve-managed firmware. The wizard waits until it can determine the node architecture before enabling creation. |
+| **Boot ROM** | Firmware choices follow the selected node's architecture: **UEFI (Default)** or **UEFI + CSMWrap (Experimental)** on `amd64`, **U-Boot (Default)** on `arm64`, or **None** when the guest does not need Sylve-managed firmware. The wizard waits until it can determine the node architecture before enabling creation. |
 | **Clock Offset** | Presents the guest RTC as **UTC** or **Local Time**. Choose the convention expected by the guest operating system. |
 | **Start On Boot** | Starts the VM automatically when its node starts. |
 | **Startup/Shutdown Order** | Sets the relative order used for managed startup and shutdown. |
@@ -129,6 +129,8 @@ The Advanced tab controls the VM console, boot firmware, startup behavior, and o
 | **Ignore UMSRs** | Instructs Bhyve to ignore unimplemented model-specific-register accesses. Use this only for a guest that needs it, since it can conceal a compatibility issue. |
 | **QEMU GA** | Enables the QEMU Guest Agent connection for compatible guests, allowing Sylve to obtain guest details such as operating-system and network information. |
 | **Bhyve Options** | Adds extra Bhyve arguments, one per line. Use only options you understand and have tested for the guest. |
+
+**UEFI + CSMWrap (Experimental)** runs a bundled CSMWrap helper before the guest so `amd64` guests that require legacy BIOS/CSM boot can start under UEFI. It is experimental, targets FreeBSD 15+ hosts, requires at least two vCPUs, and is not offered on `arm64`. Graphics and device support vary by guest, so test the VM before relying on it; selecting this option also enables **Ignore UMSRs** in the wizard.
 
 <img
   src={advancedConsole.src}
@@ -150,6 +152,6 @@ Cloud-init is useful for creating repeatable guests, such as an application node
 
 ### Finish creation
 
-Review the information in each tab, then select **Create**. Sylve validates the VM identity, pool capacity, selected network and MAC address, CPU placement, VNC settings, cloud-init data, and passthrough mappings before making changes.
+Review the information in each tab, then select **Create Virtual Machine**. Sylve validates the VM identity and guest ID availability, pool capacity, selected network and MAC address, CPU topology and node vCPU limit, memory headroom, VNC settings, Cloud-Init YAML, firmware, and passthrough mappings before making changes.
 
 After creation, open the VM from the sidebar to review its configuration and start it when you are ready.
