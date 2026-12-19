@@ -376,6 +376,7 @@ export default defineConfig({
                                         'guides/node/virtual-machines/snapshots',
                                         'guides/node/virtual-machines/backups',
                                         'guides/node/virtual-machines/options',
+                                        'guides/node/virtual-machines/permissions',
                                         'guides/node/virtual-machines/templates',
                                         'guides/node/virtual-machines/migration',
                                     ],

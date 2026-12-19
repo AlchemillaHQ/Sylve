@@ -1,0 +1,59 @@
+---
+title: Permissions
+description: Grant users and groups a role on one virtual machine.
+---
+
+The **Permissions** tab lists the grants that apply to one virtual machine. A grant gives a user or group a role on the VM's permission path, `/vm/<ID>`, for example `/vm/100`. Use it to let someone operate a single VM without giving them access to the rest of the node.
+
+![VM Permissions tab listing two user grants, alex@pam with GuestUser and randy@pam with GuestAdmin](./vm-permissions-overview.webp)
+
+| Column | Shows |
+| --- | --- |
+| **Type** | **User** or **Group**. |
+| **User or Group** | The subject that receives the role. Users are shown as `name@realm`, such as `alex@pam`. |
+| **Role** | The role granted on this VM. |
+
+Only grants made directly on this VM are listed. Grants on broader paths, such as `/vm` or `/`, still apply and are managed under **Data Center → Permissions → Grants**. Adding or removing grants requires the **Permissions.Modify** privilege on the VM; without it, **Add** and **Remove** are disabled.
+
+## Add a grant
+
+Select **Add**, then choose:
+
+| Field | Description |
+| --- | --- |
+| **Type** | **User** or **Group**. Changing it clears the selected subject. |
+| **User** / **Group** | For a user, pick an existing user or type a name as `name@realm`. For a group, pick an existing permission group. |
+| **Role** | A built-in or custom role. |
+
+![Add a grant on /vm/100 dialog with Type User, User alex@pam and Role GuestUser](./vm-permissions-add.webp)
+
+Select **Add** to save. The grant applies immediately.
+
+A user who has any grant other than **NoAccess** can sign in to Sylve and sees only what their roles allow. In a cluster, grants are stored in the cluster configuration, so saving one needs a healthy cluster with quorum.
+
+## Built-in roles
+
+| Role | Allows |
+| --- | --- |
+| **Administrator** | Every privilege, including changing users and permissions. |
+| **GuestAdmin** | Full control of the guest: power, console, CPU, memory, disks, networks, cloud-init, hardware type, options, cloning, migration and snapshots, plus allocating datastore space and using networks. |
+| **GuestUser** | Viewing the guest, power actions, the console and cloud-init settings. |
+| **Auditor** | Read-only access to guests, datastores, networks, the system and its logs. |
+| **DatastoreUser** | Viewing datastores and allocating space and templates. |
+| **SysAdmin** | Node-level system tasks: viewing, logs, the console, configuration changes and power. |
+| **NoAccess** | Nothing. It removes any access the subject would otherwise have here. |
+
+Built-in roles cannot be changed. Custom roles are created under **Data Center → Permissions → Roles**, and permission groups under **Data Center → Permissions → Groups**.
+
+## How grants combine
+
+- A grant on a broader path, such as `/vm`, also applies to this VM. A grant made on this VM replaces the ones it would otherwise inherit.
+- On the same path, a user's own grants take precedence over grants to their groups. Grants from several groups add up.
+- **NoAccess** removes all access on the path, even when other grants would allow it.
+- `root` and other administrators are not limited by grants.
+
+## Remove a grant
+
+Select a grant, then select **Remove** and confirm. The subject loses that role on this VM straight away.
+
+![Remove confirmation for the GuestAdmin grant for randy@pam](./vm-permissions-remove.webp)
