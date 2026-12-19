@@ -3,14 +3,14 @@ title: Creation
 description: Create a FreeBSD or Linux jail and configure its storage, network, limits, and runtime options.
 ---
 
-import basic from './jail-create-basic.png';
-import storage from './jail-create-storage.png';
-import bootstrap from './jail-create-bootstrap.png';
-import fstab from './jail-create-fstab.png';
-import network from './jail-create-network.png';
-import networkObject from './jail-create-network-object.png';
-import dns from './jail-create-dns.png';
-import hardware from './jail-create-hardware.png';
+import basic from './jail-create-basic.webp';
+import storage from './jail-create-storage.webp';
+import bootstrap from './jail-create-bootstrap.webp';
+import fstab from './jail-create-fstab.webp';
+import network from './jail-create-network.webp';
+import networkObject from './jail-create-network-object.webp';
+import dns from './jail-create-dns.webp';
+import hardware from './jail-create-hardware.webp';
 import advanced from '../../../one-shot-guides/simple-jail/simple-jail-create-advanced.png';
 
 Select **Create Jail** from the Jails page to open the creation wizard. Sylve creates a dedicated ZFS dataset, copies the selected root filesystem into it, writes the jail configuration, and prepares the initial network and runtime files in one operation.
@@ -22,7 +22,7 @@ The node must have the Jail service enabled before the **Create Jail** action is
 Before starting, make sure the destination node has:
 
 - A usable ZFS pool for the jail root.
-- A completed jail bootstrap or an extracted Base/RootFS download.
+- A completed jail bootstrap, an extracted Base/RootFS download, or a self-contained Existing ZFS root dataset.
 - A Standard or Manual switch if the jail will use its own network stack.
 - Available network objects if you prefer managed addresses instead of entering raw values.
 
@@ -55,7 +55,11 @@ The selected pool must be usable, and the destination dataset must not already e
 
 ### Choose a root filesystem
 
-The **Base** selector presents two supported sources:
+Choose **Source**, then select **Base / Bootstrap** or **Existing ZFS**.
+
+#### Use a base or bootstrap
+
+With **Base / Bootstrap** selected, the **Base** selector presents two supported source types:
 
 | Source | Use it when | Requirements |
 | --- | --- | --- |
@@ -68,7 +72,16 @@ Select the download-box action beside **Base** to open **Bootstrap Jail Bases**.
 Sylve clears these during the upgrade so they can be rebuilt with corrected metadata. Removed entries show as **Not created** and can be started again here; building one needs **pkg 2.4.0 or newer** on the node. Existing jails are not changed, but a jail copied from an older bootstrap keeps its metadata — see [Checking a jail from an older bootstrap](/guides/node/jails/updates/#checking-a-jail-from-an-older-bootstrap).
 :::
 
-#### Select a pool and base
+#### Use an existing ZFS dataset
+
+With **Existing ZFS** selected, choose a mounted, self-contained jail root dataset from **Source Dataset**. Eligible sources exclude registered jails, Sylve internal datasets, encrypted roots, and unsupported layouts. The selected source must not contain a running jail, and its child datasets must use a supported layout.
+
+**Rename source dataset** is checked by default. Leave it enabled to move the source tree into the new jail and preserve its existing ZFS snapshots; uncheck it to copy.
+
+| Option | Behavior |
+| --- | --- |
+| **Rename source dataset** enabled | Moves the selected source tree into `<pool>/sylve/jails/<Jail ID>` and preserves its existing ZFS snapshots. The destination pool must be the source pool. The source must not be referenced by another service, backup job, or active operation. |
+| **Rename source dataset** disabled | Copies the source into a new independent dataset while retaining the original source. The source's existing snapshots are not imported into the new jail. The destination needs enough free space for the estimated copy. |
 
 <img
   src={storage.src}
@@ -130,9 +143,15 @@ After selecting a switch, configure the initial interface:
 | **IPv6 Network** | A managed Network object or a raw IPv6 address with CIDR. Leave empty when using SLAAC. |
 | **IPv6 Gateway** | A managed Host object or a raw IPv6 address. Leave empty when using SLAAC or when no IPv6 default route is required. |
 | **MAC Address** | An unused managed MAC object or a valid raw MAC address. If omitted, Sylve generates a unique managed MAC object. |
-| **VLAN** | Optional VLAN identifier from `0` through `4095`. Use `0` when no VLAN tag is required. |
 | **DHCP** | Requests automatic IPv4 configuration and disables the manual IPv4 fields. FreeBSD jails only. |
 | **SLAAC** | Requests automatic IPv6 configuration and disables the manual IPv6 fields. FreeBSD jails only. |
+
+If the selected switch is VLAN filtered, the wizard also shows **Jail bridge-member policy**. An explicit policy is required:
+
+- **Access** assigns one **Access VLAN** from `1` to `4094`.
+- **Trunk** requires one or more **Tagged VLANs** from `1` to `4094` and optionally a **Native VLAN** from `1` to `4094` that is not also tagged. Tagged VLANs accept comma-separated IDs or inclusive ranges, such as `20,30-32`.
+
+Unfiltered switches have no VLAN policy fields. The policy is shown in the [Network](/guides/node/jails/network/) table as the attachment's **VLAN policy**.
 
 The initial interface is treated as the jail's default-gateway interface. Managed MAC, IPv4, and IPv6 objects must be unused. Gateway objects may be shared. The generate action beside each selector can create the appropriate Network, Host, or MAC object without closing the wizard.
 
