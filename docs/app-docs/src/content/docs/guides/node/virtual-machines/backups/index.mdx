@@ -7,7 +7,7 @@ The **Backups** tab is the VM-scoped view of Data Center backup jobs. It shows o
 
 Before creating a job, add and validate a remote [backup target](/guides/data-center/backups/targets/). A backup is a separate recovery copy, unlike a local [VM snapshot](/guides/node/virtual-machines/snapshots/) that remains on the node's storage.
 
-![VM-scoped Backups tab showing a job's status, source, target, retention, schedule, and last run](./vm-backups-overview.png)
+![VM-scoped Backups tab showing a job's status, source, target, retention, schedule, and last run](./vm-backups-overview.webp)
 
 ## Create a VM backup job
 
@@ -18,14 +18,17 @@ Select **New**. Because you opened the tab from a VM, Sylve fixes the source to 
 | **Name** | A name that identifies this VM's backup policy. |
 | **Target** | The validated remote target that receives the backup data. |
 | **Run On Node** | The VM's current owner. This is selected automatically because backups must run where the VM currently lives. |
+| **Mode** | Fixed to **Virtual Machine**; backs up the guest as a VM job with its lifecycle metadata and all child disk datasets. |
+| **Virtual Machine** | Fixed to the current VM. |
 | **Schedule (Cron, 5-field)** | When the job runs, for example `0 2 * * *` for 02:00 every day. |
 | **Keep Last Snapshots** | Number of backup recovery points to retain. Set `0` to disable count-based retention. |
+| **Keep Archived Generations** | Number of newest archived generations to retain on the target after older restores or topology changes. Set `0` to keep all. |
 | **Enabled** | Saves the policy without scheduling it when unchecked. |
 | **Recursive backup** | Required for VM jobs. It includes every child disk dataset belonging to the VM. |
-| **Prune on target** | Applies the retention count to backup copies stored on the target. |
+| **Prune on target** | Applies the retention count to backup copies stored on the target. When disabled, target copies continue accumulating even when local snapshots are pruned. |
 | **Stop before backup** | Stops a running VM while the backup snapshot is taken and starts it again right away, before the transfer. |
 
-![VM-scoped backup job form with the current VM selected, target, schedule, retention, and Stop before backup](./vm-backup-create.png)
+![VM-scoped backup job form with the VM source fixed, target, schedule, retention, archived generations, and Stop before backup](./vm-backup-create.webp)
 
 ### Consistency and downtime
 
@@ -59,11 +62,16 @@ Select a job to expose its actions.
 
 Jobs with **Runner rebind pending** or **Repair required** need their ownership or placement workflow repaired before they can run or restore. Use the [backup events](/guides/data-center/backups/events/) page for a complete run history and progress details.
 
-![Selected VM backup job with Run Now, Edit, Restore, Error, and Delete actions](./vm-backup-actions.png)
+![Selected VM backup job with Run Now, Edit, Restore, Error, and Delete actions](./vm-backup-actions.webp)
 
 ## Restore this VM
 
 Select a job, choose **Restore**, then select the desired generation and snapshot. Encrypted sources require the relevant encryption passphrase during restore. If the selected recovery point is still on the VM's local pools with identical contents, Sylve copies it locally instead of pulling it from the target.
+
+If the selected recovery point is still on the VM's local pools with identical contents, Sylve copies it locally instead of pulling it from the target.
+
+**Encryption Passphrase (Optional)** unlocks encrypted backups when this node does not already have a usable key. Enable **Remember Passphrase** to store it in the cluster key store for later restores; otherwise it is used for this restore only. Legacy VM restore points created before v0.3.0 are blocked because Sylve cannot verify that every disk root is complete.
+
 
 For a VM with storage on more than one pool, Sylve preflights every destination before changing data and restores the complete root set as a coordinated operation. If a later root or VM metadata reconciliation fails, it rolls back roots already restored where possible.
 
@@ -75,4 +83,4 @@ After you restore an older recovery point, the target holds recovery points newe
 
 For recovery onto another node, dataset, or target path, use **OOB Restore** from [Data Center → Backups → Jobs](/guides/data-center/backups/jobs/).
 
-![VM backup Restore dialog with a selected generation, recovery snapshot, and encryption passphrase prompt](./vm-backup-restore.png)
+![VM backup Restore dialog with a selected generation, recovery snapshot, and encryption passphrase prompt](./vm-backup-restore.webp)
