@@ -3,10 +3,10 @@ title: Backups
 description: Create, run, monitor, and restore backup jobs that protect a jail.
 ---
 
-import overview from './jail-backups-overview.png';
-import createBackup from './jail-backup-create.png';
-import backupActions from './jail-backup-actions.png';
-import restoreBackup from './jail-backup-restore.png';
+import overview from './jail-backups-overview.webp';
+import createBackup from './jail-backup-create.webp';
+import backupActions from './jail-backup-actions.webp';
+import restoreBackup from './jail-backup-restore.webp';
 
 The **Backups** page is the jail-scoped view of Data Center backup jobs. It shows only jobs that protect the selected jail while providing the same scheduling, retention, monitoring, and restore controls as the cluster-wide view.
 
@@ -30,6 +30,7 @@ Select **New**. Because the page is scoped to a jail, Sylve fixes the mode and s
 | **Jail** | Fixed to the currently selected jail. |
 | **Schedule (Cron, 5-field)** | When the job runs, such as `0 2 * * *` for 02:00 every day. |
 | **Keep Last Snapshots** | Number of recovery points retained by the job. Use `0` to disable count-based retention. |
+| **Keep Archived Generations** | Number of archived target generations retained per target dataset. Use `0` to keep all archived generations. |
 | **Enabled** | Enables scheduled execution. Clear it to save the policy without running it on the schedule. |
 | **Recursive backup** | Includes descendant datasets below the jail's canonical root dataset. |
 | **Prune on target** | Applies the retention count to job-owned recovery points on the remote target. |
@@ -39,6 +40,11 @@ Select **New**. Because the page is scoped to a jail, Sylve fixes the mode and s
   src={createBackup.src}
   alt="Jail-scoped backup job form with target, schedule, retention, recursive backup, pruning, and stop-before-backup options"
 />
+
+After creation, the **Target**, **Mode**, **Source Jail**, and runner are fixed. The scoped editor does not allow choosing a different runner; use the repair procedure below if the jail's owner changes.
+
+**Keep Last Snapshots** controls count-based retention. With `0`, count-based cleanup is disabled on the source and target. With a positive value and **Prune on target** disabled, local snapshots follow the keep-last value while remote recovery points continue accumulating. **Keep Archived Generations** is separate and applies to archived target generations.
+
 
 ### Choose recursive scope
 
@@ -71,7 +77,7 @@ The table reports whether the job is enabled, the result of its most recent run,
 | Action | Result |
 | --- | --- |
 | **Run Now** | Queues an immediate backup without changing the schedule. |
-| **Edit** | Changes the name, schedule, enabled state, retention, recursive scope, pruning, and stop-before-backup behavior. |
+| **Edit** | Changes the name, schedule, enabled state, retention, archived-generation limit, recursive scope, pruning, and stop-before-backup behavior. |
 | **Restore** | Opens the recovery-point selector for an in-place restore. |
 | **View Error** | Displays the complete error from the most recent failed run. |
 | **Delete** | Removes the job configuration and schedule while preserving existing source and target snapshots. |
@@ -87,9 +93,15 @@ When nothing in the jail has changed since its last backup, a run takes no new s
 
 Jobs marked **Runner rebind pending** or **Repair required** cannot run or restore until their placement state is repaired. A supported migration or failover updates the runner to follow the jail's current owner. Do not create a duplicate job solely because ownership moved.
 
+If the editor shows **This job is assigned to a different runner**, your scoped job is still assigned to an old node. Select **Use current Jail owner**, review the resolved jail, and select **Update** to save. The editor shows **Current Jail owner selected** after you pick it; the runner changes only after the job is saved and the backend verifies live placement.
+
+If the editor reports **Runner rebind is still in progress**, automatic reconciliation owns the job. Wait for it to finish before editing. To clear **Repair required** after a failed placement check or validation, open **Edit**, review the job, select the current owner if offered, and save with **Update**. The repair state clears only after placement validation succeeds.
+
 ## Restore the jail in place
 
 Select a job and choose **Restore**. Select a generation, then select the desired recovery point within that generation. Encrypted backups also show an optional passphrase field for cases where the key is not already registered. A supplied passphrase is saved in the cluster key store for automated recovery.
+
+Encrypted backups also show **Encryption Passphrase (Optional)** for cases where the key is not already available on the node. Enter a passphrase only when needed. Select **Remember Passphrase** to save it in the cluster key store so later restores unlock automatically; leave it cleared to use the passphrase for this restore only. The checkbox is available after you enter a passphrase.
 
 The restore dialog can include several lineages:
 
@@ -97,7 +109,7 @@ The restore dialog can include several lineages:
 - **System-preserved lineage** contains a generation archived after a job topology change.
 - **Out-of-band lineage** contains recovery points introduced through another restore or target workflow.
 
-Count-based pruning applies to the current lineage. Preserved or out-of-band generations can remain available independently.
+Count-based pruning applies to the current lineage. Preserved or out-of-band generations can remain available independently. Archived generations are also pruned only according to the job's **Keep Archived Generations** setting.
 
 <img
   src={restoreBackup.src}
