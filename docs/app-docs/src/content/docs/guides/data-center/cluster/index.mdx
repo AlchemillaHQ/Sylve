@@ -4,7 +4,7 @@ description: Connect Sylve nodes into a shared Data Center.
 ---
 
 import QuorumCalculator from '../../../../../components/QuorumCalculator.astro';
-import clusterOverview from './clustering-overview-v031.png';
+import clusterOverview from './clustering-overview-v031.webp';
 
 A Sylve cluster gives you one Data Center view for its member nodes. Cluster state backs shared features such as backup targets and jobs, while each node continues to run its own workloads and services.
 
@@ -47,7 +47,7 @@ A member whose certificate changes is no longer recognized. This happens when a 
 
 Open **Data Center → Cluster** on the first node and select **Create Cluster**. Enter the node's cluster IP address, then confirm. That node becomes the initial Raft voter and cluster leader.
 
-![Create Cluster dialog with the initial node's cluster IP address](./clustering-create-cluster.png)
+![Create Cluster dialog with the initial node's cluster IP address](./clustering-create-cluster.webp)
 
 After creation, return to the Cluster page to see its member table. The leader is marked in the table, and **View Join Information** generates the join key another node needs.
 
@@ -72,9 +72,11 @@ On the node to add, open **Data Center → Cluster**, select **Join Cluster**, a
 
 The key only works with the member that generated it. Joining through another member is refused.
 
-![Cluster Information dialog showing the node ID, leader node, join-through address, and a generated join key](./clustering-join-information.png)
+The **Join Cluster** dialog warns that the cluster's permissions replace this node's. It lists local grants and custom roles that will be removed; the built-in root and admin accounts keep full access.
 
-![Join Cluster dialog with the joining node address, the member's cluster address, and the join key fields](./clustering-join-cluster.png)
+![Cluster Information dialog showing the node ID, leader node, join-through address, and a generated join key](./clustering-join-information.webp)
+
+![Join Cluster dialog with the joining node address, the member's cluster address, and the join key fields](./clustering-join-cluster.webp)
 
 Before anything changes on the joining node, Sylve checks:
 
@@ -82,6 +84,7 @@ Before anything changes on the joining node, Sylve checks:
 - that both nodes run exactly the same Sylve version;
 - that their clocks agree;
 - that no member already has the joining node's hostname;
+- that none of the joining node's local user names is already used by a shared local user in the cluster;
 - that none of the joining node's VM RIDs or Jail CTIDs is claimed by another member. A VM RID and a Jail CTID with the same number conflict, even though the guest types differ.
 
 A refused join leaves the node exactly as it was. Fix the reported problem and join again with a new key.
@@ -111,7 +114,7 @@ Compare build commits as well as versions when checking an upgrade, especially w
 
 Only the current cluster leader can remove another member. Select a non-leader row, then select **Remove Peer**. Removing a voter immediately reduces the cluster's redundancy, so confirm that the remaining voters will still satisfy your required quorum.
 
-![Remove Peer confirmation for an offline cluster member, warning that the node will no longer participate in quorum](./cluster-remove-peer-warning-v031.png)
+![Remove Peer confirmation for an offline cluster member, warning that the node will no longer participate in quorum](./cluster-remove-peer-warning-v031.webp)
 
 The leader removes the member from Raft without contacting it first, so an offline member is removed the same way. The removed node notices within about 30 seconds, clears its clustered state, and restarts as a standalone node that keeps its guests. A node that is offline does this when it comes back.
 
@@ -131,7 +134,7 @@ If the normal leave is blocked only by local guests, the page offers **Leave and
 
 A reset on a node whose join hasn't finished just resets that node.
 
-![Leave or reset confirmation warning that clustered notes, backup targets, jobs, and events on this node will be cleared](./clustering-leave-reset-warning.png)
+![Leave or reset confirmation warning that clustered notes, backup targets, jobs, and events on this node will be cleared](./clustering-leave-reset-warning.webp)
 
 ### Force a local reset
 
@@ -238,13 +241,13 @@ pkg upgrade sylve
 service sylve start
 ```
 
-Alternatively, download the binary from the [Sylve releases page](https://github.com/AlchemillaHQ/Sylve/releases). Replace `v0.3.1` with the exact target release, and replace `amd64` with `arm64` on ARM64 systems:
+Alternatively, download the binary from the [Sylve releases page](https://github.com/AlchemillaHQ/Sylve/releases). Replace `v0.3.2` with the exact target release, and replace `amd64` with `arm64` on ARM64 systems:
 
 Only use this method for a standalone installation. If Sylve is still registered with pkg, first follow the [standalone cutover procedure](/getting-started/#switching-an-existing-pkg-installation-to-standalone), including preserving/restoring its RC script. A locked package is still package-managed.
 
 ```sh
 service sylve stop
-fetch https://github.com/AlchemillaHQ/Sylve/releases/download/v0.3.1/sylve-amd64 -o /tmp/sylve-new
+fetch https://github.com/AlchemillaHQ/Sylve/releases/download/v0.3.2/sylve-amd64 -o /tmp/sylve-new
 chmod 0555 /tmp/sylve-new
 mv /tmp/sylve-new /usr/local/sbin/sylve
 service sylve start
