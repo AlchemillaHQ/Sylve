@@ -3,20 +3,19 @@ title: Network
 description: Attach a VM to Sylve switches and configure its virtual network interfaces.
 ---
 
-The **Network** tab manages the virtual network interfaces connected to a VM. Each interface connects the guest to a Sylve switch and has its own MAC address and emulated network card model.
+The **Network** tab manages the virtual network interfaces connected to a VM. Each interface connects the guest to a standard switch, a manual switch, or the built-in **SLIRP** user-mode network, and has its own MAC address and emulated network card model.
 
 :::caution
 Shut the VM down before attaching, editing, disabling, or detaching an interface. Sylve only changes the VM's network definition while its domain is shut off.
 :::
 
-![VM Network tab showing attached interfaces, their status, switches, MAC addresses, and emulated NIC models](./vm-network-overview.png)
+![VM Network tab showing attached interfaces, their status, switches, MAC addresses, and emulated NIC models](./vm-network-overview.webp)
 
 ## Before you attach an interface
 
-Create at least one [standard switch](/guides/node/network/switches/standard/) or [manual switch](/guides/node/network/switches/manual/) first. The Network tab only lists switches already available on the node.
+You can attach a [standard switch](/guides/node/network/switches/standard/), a [manual switch](/guides/node/network/switches/manual/), or the built-in **SLIRP** network without creating a switch first. A standard switch is Sylve-managed and is the usual choice for a new configuration. A manual switch connects the VM to an existing bridge that you manage outside the standard-switch workflow. **SLIRP** provides user-mode outbound network access; the guest is not reachable from outside and no host bridge, switch, or VLAN is involved.
 
-- A standard switch is Sylve-managed and is the usual choice for a new configuration.
-- A manual switch connects the VM to an existing bridge that you manage outside the standard-switch workflow.
+The switch picker lists switches already available on the node, plus **SLIRP** when your role permits it. Standard and manual choices show their VLAN filtering state. A VLAN-filtered switch must have a default access VLAN to be used by a VM, and the runtime bridge state must be available; otherwise the choice is disabled in the picker. See [Switches](/guides/node/network/switches/) for the underlying bridge and uplink configuration.
 
 See [Switches](/guides/node/network/switches/) for the underlying bridge and uplink configuration.
 
@@ -26,7 +25,7 @@ Select **New**, then choose a switch, a network-card emulation model, and a MAC 
 
 | Field | Description |
 | --- | --- |
-| **Switch** | The standard or manual switch that the guest interface connects to. |
+| **Switch** | A standard or manual switch, or **SLIRP** for outbound-only user-mode networking. |
 | **Emulation** | The guest-visible NIC model: **VirtIO** or **E1000**. |
 | **MAC** | A named MAC network object, or the automatic option that creates a new one for this interface. |
 
@@ -34,7 +33,7 @@ Choose **VirtIO** for modern operating systems with VirtIO network drivers. Choo
 
 When you leave MAC on its automatic option, Sylve generates a valid unique MAC address and saves it as a named MAC object. The name is derived from the VM and switch, making it easy to find later under [Network Objects](/guides/node/network/objects/).
 
-![New Network dialog with a selected switch, VirtIO emulation, and automatic MAC address creation](./vm-network-attach.png)
+![New Network dialog with a selected switch, VirtIO emulation, and managed MAC object](./vm-network-attach.webp)
 
 Sylve rejects a MAC address that is already attached to another VM or jail. This prevents duplicate guest addresses on your network.
 
@@ -44,7 +43,7 @@ Select one interface in the table and choose **Edit**. You can move it to anothe
 
 Disabled interfaces remain saved in the VM configuration but are omitted from the guest when the VM starts. This is useful when you want to keep an interface's settings without exposing that network to the guest.
 
-![Edit Network dialog with a selected switch, MAC object, emulation model, and Enabled setting](./vm-network-edit.png)
+![Edit Network dialog with a selected switch, MAC object, emulation model, and Enabled setting](./vm-network-edit.webp)
 
 :::note
 Changing the selected MAC changes the guest interface identity. DHCP reservations, firewall rules, DNS records, and software licensing tied to the previous MAC may need to be updated.
@@ -56,7 +55,7 @@ Select an interface and choose **Detach** to remove it from the VM. The confirma
 
 Detaching an interface does **not** delete its MAC object. Reuse it for another interface if you need to preserve the guest's network identity, or remove it later from [Network Objects](/guides/node/network/objects/) once nothing uses it.
 
-![Detach confirmation naming the VM interface's connected switch](./vm-network-detach.png)
+![Detach confirmation naming the VM interface's connected switch](./vm-network-detach.webp)
 
 ## What the table shows
 
@@ -64,5 +63,8 @@ Detaching an interface does **not** delete its MAC object. Reuse it for another 
 | --- | --- |
 | **Status** | Whether the interface is enabled and will be included in the VM's active network configuration. |
 | **Name** | The selected switch. If the switch was removed separately, Sylve identifies it as an unknown switch instead. |
+| **Status** | **Enabled** or **Disabled**. Disabled interfaces are omitted from the guest when the VM starts. |
+| **Switch** | The selected standard or manual switch name, or **SLIRP**. If a switch was removed separately, Sylve identifies it as an unknown switch with its type and ID. |
 | **MAC Address** | The MAC object name and address when the interface uses an object, or the saved address otherwise. |
 | **Emulation** | The network card model presented to the guest: VirtIO or E1000. |
+| **VLAN** | For an interface on a VLAN-filtered switch, the default access VLAN inherited from that switch, otherwise `-`. If the switch has no default access VLAN, the cell identifies the missing setting and the NIC must be re-attached after it is configured. |
