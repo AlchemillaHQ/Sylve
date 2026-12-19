@@ -8,8 +8,9 @@ A backup target is the remote ZFS destination that receives data from a backup j
 ## Add a target
 
 Open **Data Center → Backups → Targets** and select **New**.
+Creating a target checks the SSH connection and backup root before saving it.
 
-![Backup target table with target status, selected validation node, and New and Validate actions](./backups-targets-overview.png)
+![Backup targets table with status, per-node connectivity, target endpoint, backup root, description, and New and Validate actions](./backups-targets-overview.webp)
 
 | Field | Description |
 | --- | --- |
@@ -22,18 +23,18 @@ Open **Data Center → Backups → Targets** and select **New**.
 | **Create Backup Root** | Create the configured root dataset if it does not already exist. |
 | **Enabled** | Allows jobs to use the target. Disable it before deleting it. |
 
-![New backup target form with SSH connection details, private key, and remote ZFS backup root](./backups-target-create.png)
+![New backup target form with SSH connection details, private key, and remote ZFS backup root](./backups-target-create.webp)
 
 ## Validate connectivity per node
 
 In a cluster, each participating node needs to be able to reach the target with the configured credentials. Select the node in the validation selector, choose a target, then select **Validate**. The target table shows the selected node's readiness state.
 
-| Readiness | Meaning |
+| Connectivity entry | Meaning |
 | --- | --- |
-| **Ready** | The selected voter recently connected and validated the current target configuration. |
-| **Not validated** | No successful validation has been recorded for that node. |
-| **Failed** | The last validation attempt failed. Inspect the target, network reachability, account permissions, and key. |
-| **Configuration changed** | The target changed after its last validation. Validate again with the current settings. |
+| **Not checked** | No connection check has been recorded for that node. |
+| **Failed** | The last check failed. Hover over the entry for the error. |
+| **Settings changed** | Target connectivity settings changed after the last check. Validate again. |
+| Relative time | The last check succeeded. Hover over the entry for the exact timestamp. |
 
 Validation does not send a backup. It is a safe way to check the selected node's path to the remote ZFS target before assigning or running a job.
 
@@ -41,11 +42,17 @@ Sylve manages SSH host keys separately from system `known_hosts` files. Backup t
 
 VM and jail migrations also validate the destination's access to every target used by an enabled backup job for that guest. The check runs during the initial preflight and again before cutover. Migration is blocked if a required target is missing, disabled, unreachable, or cannot use the configured SSH and ZFS path from the destination node.
 
-![Backup target validation showing the selected cluster node and a Ready connectivity result](./backups-target-validate.png)
+![Backup target validation showing the selected cluster node and a Ready connectivity result](./backups-target-validate.webp)
 
 ## Edit, disable, and delete
 
 Select one row to reveal **Edit** and **Delete**. Changes to host, port, key, or root invalidate previous readiness, so validate again afterwards. Sylve requires a target to be disabled before it can be deleted. This prevents an active destination from disappearing by accident.
+
+In **Edit Backup Target**, you can change the name, description, enabled state, and SSH private key. **SSH Host**, **SSH Port**, **Backup Root**, and **Create Backup Root** are fixed after creation; create a new target to change them. Leave the SSH key field empty to keep the stored key.
+
+To rotate the SSH private key, disable and save the target first, then edit it with a new key. Save key rotation separately from metadata or enabled-state changes. Rotating the key clears existing validation results, so validate again before enabling or using the target.
+
+Sylve requires a target to be disabled before deletion. Deletion is also blocked while backup jobs reference the target or a restore operation is unfinished.
 
 :::caution
 Deleting a target removes its Sylve configuration, not the datasets already stored on the remote ZFS server. Manage retained remote backup data deliberately.
