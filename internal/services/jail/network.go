@@ -43,7 +43,7 @@ var (
 	errJailNetworkSwitchNotFound = errors.New("switch_not_found")
 	jailValidateFilteredBridge   = bridgevlan.ValidateFilteredBridge
 	jailInspectBridgeVLAN        = bridgevlan.InspectBridge
-	jailSetFilteredMemberDown    = func(member string) error {
+	jailSetMemberDown            = func(member string) error {
 		_, err := utils.RunCommand("/sbin/ifconfig", member, "down")
 		return err
 	}
@@ -75,7 +75,7 @@ func (s *Service) configureJailFilteredMembers(jail jailModels.Jail) error {
 		}
 
 		member := fmt.Sprintf("%s_net%da", ctidHash, network.ID)
-		if err := jailSetFilteredMemberDown(member); err != nil {
+		if err := jailSetMemberDown(member); err != nil {
 			return fmt.Errorf("lower_filtered_jail_member_%s: %w", member, err)
 		}
 		if err := jailConfigureFilteredMember(
@@ -151,31 +151,39 @@ func loadJailNetwork(db *gorm.DB, jailID, networkID uint) (*jailModels.Network, 
 	return &network, nil
 }
 
-func (s *Service) ensureJailNetworkMutationAllowedLocked(ctID uint) (*jailModels.Jail, error) {
+func (s *Service) loadJailNetworkMutationTargetLocked(ctID uint) (*jailModels.Jail, bool, error) {
 	if ctID == 0 {
-		return nil, fmt.Errorf("invalid_ct_id")
+		return nil, false, fmt.Errorf("invalid_ct_id")
 	}
 	allowed, err := s.canMutateProtectedJail(ctID)
 	if err != nil {
-		return nil, fmt.Errorf("replication_lease_check_failed: %w", err)
+		return nil, false, fmt.Errorf("replication_lease_check_failed: %w", err)
 	}
 	if !allowed {
-		return nil, fmt.Errorf("replication_lease_not_owned")
+		return nil, false, fmt.Errorf("replication_lease_not_owned")
 	}
 	restoring, err := s.jailRestoreInProgress(ctID)
 	if err != nil {
-		return nil, fmt.Errorf("restore_fence_check_failed: %w", err)
+		return nil, false, fmt.Errorf("restore_fence_check_failed: %w", err)
 	}
 	if restoring {
-		return nil, fmt.Errorf("restore_in_progress")
+		return nil, false, fmt.Errorf("restore_in_progress")
 	}
 	jail, err := loadJailForNetwork(s.DB, ctID)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	running, err := s.IsJailRunning(ctID)
+	running, err := jailEpairRuntimeState(s, ctID)
 	if err != nil {
-		return nil, fmt.Errorf("failed_to_get_jail_state: %w", err)
+		return nil, false, fmt.Errorf("failed_to_get_jail_state: %w", err)
+	}
+	return jail, running, nil
+}
+
+func (s *Service) ensureJailNetworkMutationAllowedLocked(ctID uint) (*jailModels.Jail, error) {
+	jail, running, err := s.loadJailNetworkMutationTargetLocked(ctID)
+	if err != nil {
+		return nil, err
 	}
 	if running {
 		return nil, fmt.Errorf("jail_network_change_requires_inactive")
@@ -1010,9 +1018,12 @@ func (s *Service) EditNetwork(ctID uint, networkID uint, req jailServiceInterfac
 	s.actionMutex.Lock()
 	defer s.actionMutex.Unlock()
 
-	jail, err := s.ensureJailNetworkMutationAllowedLocked(ctID)
+	jail, running, err := s.loadJailNetworkMutationTargetLocked(ctID)
 	if err != nil {
 		return nil, err
+	}
+	if s.NetworkService == nil {
+		return nil, fmt.Errorf("network_service_unavailable")
 	}
 	if jail.InheritIPv4 || jail.InheritIPv6 {
 		return nil, fmt.Errorf("cannot_edit_network_when_inheriting_network")
@@ -1023,6 +1034,9 @@ func (s *Service) EditNetwork(ctID uint, networkID uint, req jailServiceInterfac
 	}
 	previous := *existing
 	hostInterface := isHostInterfaceNetwork(*existing)
+	if running && hostInterface {
+		return nil, fmt.Errorf("jail_network_change_requires_inactive")
+	}
 	if (hostInterface && req.SwitchName != nil) || (!hostInterface && req.HostInterface != nil) {
 		return nil, fmt.Errorf("jail_network_attachment_type_change_unsupported")
 	}
@@ -1178,6 +1192,21 @@ func (s *Service) EditNetwork(ctID uint, networkID uint, req jailServiceInterfac
 	if err := validateJailNetworkUniqueness(tx, jail.ID, networkID, network.Name, network.DefaultGateway); err != nil {
 		return rollback(err)
 	}
+	var move *jailSwitchMove
+	if running {
+		if !jailNetworkEditIsSwitchOnly(previous, network, createdObjectIDs) {
+			return rollback(fmt.Errorf("jail_network_change_requires_inactive"))
+		}
+		if !jailNetworkAttachmentChanged(previous, network) {
+			tx.Rollback()
+			return loadJailNetwork(s.DB, jail.ID, networkID)
+		}
+		planned, err := s.planJailSwitchMove(tx, ctID, previous, network)
+		if err != nil {
+			return rollback(err)
+		}
+		move = &planned
+	}
 	if err := saveJailNetworkRow(tx, &network); err != nil {
 		return rollback(fmt.Errorf("failed_to_update_network: %w", err))
 	}
@@ -1207,7 +1236,11 @@ func (s *Service) EditNetwork(ctID uint, networkID uint, req jailServiceInterfac
 	if err := s.SyncNetwork(ctID, *updatedJail); err != nil {
 		return nil, jailNetworkMutationFailure(err, snapshots, compensate)
 	}
-	if err := s.cleanupJailNetworkRuntime(ctID, previous); err != nil {
+	if move != nil {
+		if err := move.apply(); err != nil {
+			return nil, jailNetworkMutationFailure(err, snapshots, compensate)
+		}
+	} else if err := s.cleanupJailNetworkRuntime(ctID, previous); err != nil {
 		return nil, jailNetworkMutationFailure(err, snapshots, compensate)
 	}
 	updatedNetwork, err := loadJailNetwork(s.DB, jail.ID, networkID)

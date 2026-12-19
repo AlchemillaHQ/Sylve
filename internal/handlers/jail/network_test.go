@@ -66,6 +66,13 @@ func TestJailNetworkErrorStatus(t *testing.T) {
 		{err: errors.New("replication_lease_not_owned"), want: http.StatusForbidden},
 		{err: errors.New("network_not_found"), want: http.StatusNotFound},
 		{err: errors.New("jail_network_change_requires_inactive"), want: http.StatusConflict},
+		{err: errors.New("jail_network_switch_mtu_mismatch: LAN uses MTU 9000, aaaab_net1a uses MTU 1500"), want: http.StatusConflict},
+		{err: errors.New("jail_network_runtime_interface_missing: aaaab_net1a"), want: http.StatusConflict},
+		{err: errors.New("jail_network_current_switch_unavailable: failed_to_find_manual_switch: database is locked"), want: http.StatusConflict},
+		{err: errors.New("jail_network_current_switch_unavailable: failed_to_inspect_manual_switch_vlan_state: WAN"), want: http.StatusServiceUnavailable},
+		{err: errors.New("jail_network_switch_runtime_unavailable: LAN: interface bridge9 not found"), want: http.StatusConflict},
+		{err: errors.Join(errors.New("jail_network_switch_move_failed: attach aaaab_net1a to bridge1: busy"), errors.New("failed_to_restore_network")), want: http.StatusConflict},
+		{err: errors.New("jail_network_switch_rollback_failed: attach aaaab_net1a to bridge0: busy"), want: http.StatusConflict},
 		{err: errors.New("failed_to_sync_network: filtered_switch_runtime_mismatch: LAN"), want: http.StatusConflict},
 		{err: errors.New("failed_to_inspect_manual_switch_vlan_state: LAN: ioctl failed"), want: http.StatusServiceUnavailable},
 		{err: errors.New("network_service_unavailable"), want: http.StatusServiceUnavailable},
@@ -121,6 +128,27 @@ func TestPatchJailNetworkHandlerPreservesExplicitFalseAndDistinctIDs(t *testing.
 	response := testutil.PerformJSONRequest(t, router, http.MethodPatch, "/jail/42/networks/7", []byte(`{"dhcp":false,"defaultGateway":false}`))
 	if response.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d body=%s", response.Code, response.Body.String())
+	}
+}
+
+func TestPatchJailNetworkHandlerReportsRunningSwitchMoveCode(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	router := gin.New()
+	router.PATCH("/jail/:ctid/networks/:networkId", EditNetwork(&mockJailNetworkService{
+		editFn: func(uint, uint, jailServiceInterfaces.EditJailNetworkRequest) (*jailModels.Network, error) {
+			return nil, errors.New("jail_network_switch_rollback_failed: attach aaaab_net7a to bridge0: busy")
+		},
+	}, nil))
+	response := testutil.PerformJSONRequest(t, router, http.MethodPatch, "/jail/42/networks/7", []byte(`{"switchName":"WAN"}`))
+	if response.Code != http.StatusConflict {
+		t.Fatalf("expected 409, got %d body=%s", response.Code, response.Body.String())
+	}
+	var envelope internal.APIResponse[any]
+	if err := json.Unmarshal(response.Body.Bytes(), &envelope); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if envelope.Message != "jail_network_switch_rollback_failed" {
+		t.Fatalf("message = %q, want jail_network_switch_rollback_failed", envelope.Message)
 	}
 }
 

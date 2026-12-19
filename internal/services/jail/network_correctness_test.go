@@ -218,11 +218,11 @@ func TestConfigureJailFilteredMembersAppliesPolicyWhileDown(t *testing.T) {
 	})
 	epairA := fmt.Sprintf("%s_net%da", fixture.service.GetCTIDHash(fixture.jail.CTID), network.ID)
 
-	originalDown := jailSetFilteredMemberDown
+	originalDown := jailSetMemberDown
 	originalConfigure := jailConfigureFilteredMember
 	originalPrivate := jailSetMemberPrivate
 	calls := make([]string, 0, 3)
-	jailSetFilteredMemberDown = func(member string) error {
+	jailSetMemberDown = func(member string) error {
 		if member != epairA {
 			t.Fatalf("lowered member = %q, want %q", member, epairA)
 		}
@@ -252,7 +252,7 @@ func TestConfigureJailFilteredMembersAppliesPolicyWhileDown(t *testing.T) {
 		return nil
 	}
 	t.Cleanup(func() {
-		jailSetFilteredMemberDown = originalDown
+		jailSetMemberDown = originalDown
 		jailConfigureFilteredMember = originalConfigure
 		jailSetMemberPrivate = originalPrivate
 	})

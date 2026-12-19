@@ -174,6 +174,27 @@ const PROBLEMS: Record<string, Problem> = {
 		message: 'Linux jails can’t use DHCP or SLAAC.'
 	},
 	jail_network_change_requires_inactive: { message: 'Stop the jail first.' },
+	jail_network_switch_mtu_mismatch: {
+		field: 'switch',
+		message: 'Its MTU differs from the current switch. Stop the jail to use it'
+	},
+	jail_network_switch_runtime_unavailable: {
+		field: 'switch',
+		message: 'It isn’t available right now'
+	},
+	jail_network_current_switch_unavailable: {
+		message: 'Its current switch isn’t available. Stop the jail to change this network.'
+	},
+	jail_network_runtime_interface_missing: {
+		message: 'This network isn’t connected right now. Stop the jail to change it.'
+	},
+	jail_network_switch_move_failed: {
+		message: 'The jail couldn’t be moved, so it stays on its current switch.'
+	},
+	jail_network_switch_rollback_failed: {
+		message:
+			'The move failed and the jail couldn’t be put back on its switch. Restart the jail to reconnect this network.'
+	},
 	cannot_add_network_when_inheriting_network: {
 		message: 'It shares the host network. Stop sharing it first.'
 	},

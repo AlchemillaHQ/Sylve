@@ -925,6 +925,7 @@ under sponsorship from the FreeBSD Foundation.
 						(value) => (draft.vlanMode = value as Draft['vlanMode'])
 					)}
 					<Input
+						class={draft.vlanMode === 'trunk' ? '' : 'sm:col-span-2'}
 						value={draft.vlanUntagged}
 						placeholder={draft.vlanMode === 'trunk' ? 'Untagged VLAN (Optional)' : 'VLAN'}
 						disabled={saving || !draft.vlanMode}

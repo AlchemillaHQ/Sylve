@@ -58,10 +58,9 @@ under sponsorship from the FreeBSD Foundation.
 	let jail = $derived(page.jail);
 	let live = $derived(page.live ?? undefined);
 	let inherited = $derived(Boolean(jail?.inheritIPv4 || jail?.inheritIPv6));
-	let block = $derived(
-		editBlock(live, allowed('Guest.Config.Network', path)) ||
-			(isRunning(live) ? 'Stop the jail first' : '')
-	);
+	let running = $derived(isRunning(live));
+	let baseBlock = $derived(editBlock(live, allowed('Guest.Config.Network', path)));
+	let block = $derived(baseBlock || (running ? 'Stop the jail first' : ''));
 	let choices = $derived(
 		switchChoices(switches, (name) => allowed('Network.Use', `/switch/${name}`))
 	);
@@ -107,9 +106,10 @@ under sponsorship from the FreeBSD Foundation.
 	}
 
 	function rowBlock(network: JailNetwork): string {
-		if (block) return block;
-		if (hostInterface(network) && !hostAdmin) {
-			return 'Only host administrators can change host interfaces';
+		if (baseBlock) return baseBlock;
+		if (hostInterface(network)) {
+			if (running) return 'Stop the jail first';
+			if (!hostAdmin) return 'Only host administrators can change host interfaces';
 		}
 		return '';
 	}
@@ -351,6 +351,7 @@ under sponsorship from the FreeBSD Foundation.
 			switches={choices}
 			{objects}
 			{hostAdmin}
+			{running}
 			onClose={() => {
 				adding = false;
 				editing = null;

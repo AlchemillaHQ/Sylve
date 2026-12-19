@@ -48530,6 +48530,7 @@ msgid "Default Route ({0})"
 msgstr ""
 
 #: src/lib/components/zen/Jails/Jail/Network/Network.svelte
+#: src/lib/components/zen/Jails/Jail/Network/Network.svelte
 msgid "Stop the jail first"
 msgstr ""
 
@@ -54648,4 +54649,22 @@ msgstr ""
 
 #: src/lib/components/zen/System/Authentication/Users/Details.svelte
 msgid "Two-Factor Authentication"
+msgstr ""
+
+#. 0: selectedSwitchIsFiltered ? ' and its VLAN policy' \\: ''
+#. 0: filtering ? ' and its VLANs' \\: ''
+#: src/lib/components/custom/Jail/Network/Form.svelte
+#: src/lib/components/zen/Jails/Jail/Network/Edit.svelte
+msgid "The jail is running, so only the switch{0} can change."
+msgstr ""
+
+#. 0: learned
+#. 0: learned
+#: src/lib/components/custom/Jail/Network/Form.svelte
+#: src/lib/components/zen/Jails/Jail/Network/Edit.svelte
+msgid "Its {0} addresses stay until they expire or the jail restarts."
+msgstr ""
+
+#: src/lib/components/zen/Jails/Jail/Network/Edit.svelte
+msgid "Stop the jail to change it"
 msgstr ""

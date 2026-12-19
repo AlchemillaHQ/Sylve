@@ -103,7 +103,10 @@ func jailNetworkErrorStatus(err error) int {
 		"jail_network_name_exists", "jail_default_gateway_exists", "network_object_already_used",
 		"jail_dataset_mountpoint_not_usable", "filtered_switch_qinq_unsupported",
 		"invalid_manual_switch_default_pvid", "filtered_switch_runtime_mismatch",
-		"unfiltered_switch_runtime_vlan_mode_mismatch"):
+		"unfiltered_switch_runtime_vlan_mode_mismatch", "jail_network_switch_mtu_mismatch",
+		"jail_network_runtime_interface_missing", "jail_network_current_switch_unavailable",
+		"jail_network_switch_runtime_unavailable", "jail_network_switch_move_failed",
+		"jail_network_switch_rollback_failed"):
 		return http.StatusConflict
 	default:
 		return http.StatusInternalServerError
@@ -241,7 +244,7 @@ func AddNetwork(jailService jailNetworkService, authService *auth.Service) gin.H
 }
 
 // @Summary Update a jail network
-// @Description Partially update a network attachment belonging to an inactive jail. Omitted fields are preserved, and a filtered switch requires an explicit access or trunk VLAN policy.
+// @Description Partially update a network attachment belonging to a jail. Omitted fields are preserved, and a filtered switch requires an explicit access or trunk VLAN policy. While the jail is running, only the switch and its VLAN policy can change, and the running interface moves to the new switch; the new switch must have the same MTU. Every other change requires an inactive jail.
 // @Tags Jail
 // @Accept json
 // @Produce json

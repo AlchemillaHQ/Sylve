@@ -15724,7 +15724,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Partially update a network attachment belonging to an inactive jail. Omitted fields are preserved, and a filtered switch requires an explicit access or trunk VLAN policy.",
+                "description": "Partially update a network attachment belonging to a jail. Omitted fields are preserved, and a filtered switch requires an explicit access or trunk VLAN policy. While the jail is running, only the switch and its VLAN policy can change, and the running interface moves to the new switch; the new switch must have the same MTU. Every other change requires an inactive jail.",
                 "consumes": [
                     "application/json"
                 ],
