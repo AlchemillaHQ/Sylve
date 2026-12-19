@@ -27,14 +27,66 @@ Existing jails are not modified by that cleanup, but a jail copied from an older
 
 A snapshot is the quickest local rollback point, but it is not an independent backup. If you need to roll back, stop the jail first and use the snapshot's **Rollback** action.
 
+
 On the jail's **Packages** page, upgrade previews use installed-package information and repository catalogs without downloading package archives. After you approve **Upgrade**, Sylve rechecks the approved transaction and downloads and verifies the archives before creating the requested snapshot and installing packages. Missing downloads or unsafe package contents stop preparation before installation. Completed downloads remain in the jail's native `/var/cache/pkg` cache for reuse on a later attempt.
+## Update a FreeBSD jail with Packages
 
-Package management runs the host's `pkg-static`, which must be 2.8.4 or newer in the 2.x series. A few details of the **Packages** page:
+Package management runs the host's `pkg-static`, which must be 2.8.4 or newer in the 2.x series. A few details of the **Packages** page. Linux jails do not use this page, see [Update a Linux jail](#update-a-linux-jail).
 
-- **Outdated `pkg` in the jail:** pkg always upgrades itself before anything else, so the preview then contains only the `pkg` upgrade. Upgrade it, then preview the remaining packages again.
-- **Shared mounts:** a running jail with another filesystem mounted over one of its system paths, such as a nullfs mount under `/usr`, can still be listed, audited and previewed. **Upgrade** stays disabled because an upgrade could write through that mount.
-- **Queueing:** package operations run at most two at a time per node, in their own queue, so they never hold up starting, stopping or migrating guests. A waiting check, audit or preview can be stopped before it starts; upgrades cannot be stopped.
-- **Restarts:** stopping or restarting Sylve waits for a running upgrade to finish.
+Package operations require the current node to own the jail's replication lease. A jail with a read-only root dataset can still show its installed inventory when available, but audits, update checks, previews, and upgrades are refused. A stopped jail can still be listed, audited, checked, and previewed when its filesystem is mounted; applying an upgrade requires the jail to be running. A running jail with another filesystem mounted over a system path, such as `/usr`, can also be listed, audited, checked, and previewed, but upgrades are disabled because an upgrade could write through that shared mount.
+
+### Check for updates and preview upgrades
+
+The **Updates** menu contains an **Applications** group and, when the jail has a registered pkgbase base system, a **Jail system** group.
+
+| Action | Effect |
+| --- | --- |
+| **Applications → Check for updates** | Refreshes application repository catalogs and records newer versions for eligible unlocked application packages. It does not audit vulnerabilities or install anything. |
+| **Applications → Preview all upgrades** | Resolves a transaction for all eligible application packages, including packages hidden by filters, without downloading or installing packages. |
+| **Applications → Preview selected (n)** | Appears when packages are selected and previews only those application packages. It is unavailable, with the reason shown, when the selection includes a base system package, a locked, protected, or missing package, or a package hidden by the current filter. |
+| **Jail system → Preview system upgrade** | Previews same-release FreeBSD base-userland updates and their base dependencies for all base packages without downloading or installing packages. |
+
+Application previews exclude locked, protected, base, kernel, and other non-application packages. They include dependency changes, removals, and downgrades in the proposed transaction. System previews exclude kernel, boot, package-manager, and application changes; the jail's registered base packages must use one consistent repository and ABI, the base catalog must be complete, the host kernel must be new enough, and locked base packages block the preview.
+
+When `pkg` or `pkg-devel` has an update, the next application preview contains only that package-manager upgrade. Upgrade it, then create a fresh preview for the remaining applications. Base system packages are not updated through application previews.
+
+Every check, audit, and preview opens an operation dialog that follows its phase progress. Expand **Command output** to inspect the package command output. A queued or running check, audit, or preview can be stopped with **Stop**.
+
+### Audit registered packages
+
+Select **Audit** to check the jail's registered packages for known vulnerabilities. The result reports affected packages, advisories, descriptions, IDs, and CVEs. Audit uses registered package records only and is not a full base or kernel assessment. It does not install or change packages.
+
+When no successful audit matches the current package inventory, or recorded results are out of date, package status shows **Not audited / stale**. Run **Audit** to refresh the findings.
+
+### Inspect package details
+
+Select one package and choose **Details** to view its installed and available versions, repository, origin, installation size, automatic/manual installation state, locked state, package type, recorded advisories, and dependency list when available.
+
+**Preview Upgrade** is available only for eligible unlocked application packages. Base system packages direct you to **Updates → Jail system** instead, and locked or protected packages cannot be upgraded from this page.
+
+### Apply a previewed upgrade
+
+A preview is valid for 10 minutes and can be used once. An expired or stale preview requires a fresh preview. The preview lists each proposed action, package, installed version, proposed version, repository, download size, and space change.
+
+Before applying, review the proposed transaction and any dependency changes:
+
+- **Create snapshot** is available when a snapshot can cover the jail's full storage layout. It is selected by default for jail-system previews when supported. The snapshot is taken before package installation and is labeled as a running-jail snapshot that is not application-consistent. When snapshot coverage is unavailable for the storage layout, the option is disabled and the preview explains why.
+- **I acknowledge the upgrade impact** is required for a jail-system upgrade preview.
+- **I acknowledge removals/downgrades** is required for an application preview whose transaction includes package removals or downgrades.
+
+Select **Upgrade** or **Upgrade Jail System**. The button stays disabled while the preview is expired, the jail is stopped, its root is read-only, a shared system mount prevents a safe upgrade, or a required acknowledgement is missing.
+
+After approval, Sylve rechecks installed packages, repository configuration, and repository catalogs. It downloads and verifies package archives, creates the requested snapshot, installs the verified transaction after checking the package manager's confirmation, and attempts a follow-up vulnerability audit. Missing downloads, unsafe archive contents, or changes to the inventory or catalogs stop preparation before installation. Completed downloads remain in the jail's native `/var/cache/pkg` cache for reuse on a later attempt.
+
+If the preview was created before the jail became read-only or a shared mount appeared, the upgrade button is disabled and the page shows the reason. A stopped jail reports that it must be started before applying the preview; the preview itself changes no packages.
+
+After an application upgrade succeeds, review package messages and restart affected services as needed. After a jail-system upgrade succeeds, review configuration changes and restart the jail. If a follow-up audit cannot run, the page warns that some upgrade findings are unverified. If an upgrade fails partway through, some packages may already have changed; review the command output and installed state before retrying. Nothing is retried or downgraded automatically.
+
+### Queueing and cancellation
+
+Package operations run in a dedicated queue lane, at most two at a time per node. A queued or running package operation blocks other lifecycle, hardware, network, option, snapshot, and template operations for the same jail; other guests continue using the normal lifecycle queue. Stopping or restarting Sylve waits for a running upgrade to finish and refuses new package operations while shutting down.
+
+A queued or running check, audit, or preview can be stopped with **Stop**. An upgrade cannot be stopped because interrupting `pkg` while it is installing can leave the jail partially upgraded.
 
 ### Scheduled vulnerability audits
 
@@ -53,6 +105,8 @@ The source selected on the **Storage** step during [jail creation](/guides/node/
 | **Bootstrap**, such as FreeBSD 15.1 Base or Minimal | FreeBSD pkgbase jail | `pkg` from the jail console |
 | Extracted FreeBSD `base.txz` selected as a **Base/RootFS download** | Traditional FreeBSD release-set jail | `freebsd-update -j` from the node |
 | Linux **Base/RootFS download** | Linux jail | The distribution's package manager |
+
+A FreeBSD jail can show the **Packages** page even when its **Jail system** preview is unavailable. **Jail system** updates require a registered pkgbase base system.
 
 If the creation source is no longer known, open the jail [Console](/guides/node/jails/console/) and check for Sylve's pkgbase repository:
 
@@ -334,7 +388,8 @@ After restarting the jail:
 2. Review the jail logs for startup failures.
 3. Open the **Console** and confirm the operating-system version.
 4. Test the application, network listeners, mounted storage, and scheduled services.
-5. Keep the pre-update snapshot until the workload has completed a meaningful validation period.
+5. If you used **Packages**, confirm the follow-up audit is current and review any warnings on the page.
+6. Keep the pre-update snapshot until the workload has completed a meaningful validation period.
 
 If validation fails, collect the relevant logs before rolling back. A snapshot rollback discards every filesystem change made after that recovery point, including application data written after the update.
 
