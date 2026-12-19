@@ -25,6 +25,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func TestIntegrationHostPkgbaseApproval(t *testing.T) {
@@ -373,6 +374,19 @@ func TestIntegrationHostPkgbaseApproval(t *testing.T) {
 		appContent = " republished with new bytes"
 		create(t, "host-fixture-app", "updated", true)
 		run(t, DefaultBinary, "-C", config, "repo", filepath.Join(root, "updated"))
+		entries, err := os.ReadDir(filepath.Join(root, "updated"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		republished := time.Now().Add(time.Second)
+		for _, entry := range entries {
+			if !entry.Type().IsRegular() {
+				continue
+			}
+			if err := os.Chtimes(filepath.Join(root, "updated", entry.Name()), republished, republished); err != nil {
+				t.Fatal(err)
+			}
+		}
 		if err := client.Refresh(t.Context(), repositories); err != nil {
 			t.Fatal(err)
 		}
