@@ -3243,6 +3243,7 @@ msgstr "Search..."
 #: src/lib/components/custom/Jail/Summary/Page.svelte
 #: src/lib/components/custom/TreeTable/Search.svelte
 #: src/lib/components/custom/VM/Summary/Page.svelte
+#: src/lib/components/zen/Sidebar.svelte
 #: src/lib/components/zen/Storage/Explorer/Explorer.svelte
 msgid "Escape"
 msgstr "Escape"
@@ -19816,6 +19817,7 @@ msgid "Filter resources"
 msgstr "Filter resources"
 
 #: src/lib/components/skeleton/ResourceTreeToolbar.svelte
+#: src/lib/components/zen/Sidebar.svelte
 msgid "Clear filter"
 msgstr "Clear filter"
 
@@ -33570,10 +33572,12 @@ msgstr "New Child File System"
 msgid "Encrypted, key not loaded"
 msgstr "Encrypted, key not loaded"
 
+#: src/lib/components/zen/Sidebar.svelte
 #: src/lib/components/zen/Storage/FileSystems/FileSystems.svelte
 msgid "Expand All"
 msgstr "Expand All"
 
+#: src/lib/components/zen/Sidebar.svelte
 #: src/lib/components/zen/Storage/FileSystems/FileSystems.svelte
 msgid "Collapse All"
 msgstr "Collapse All"
@@ -54309,3 +54313,19 @@ msgstr "Supported until {0}"
 #: src/lib/components/custom/Jail/Create/Storage.svelte
 msgid "Support ended on {0}"
 msgstr "Support ended on {0}"
+
+#: src/lib/components/zen/Navigation.svelte
+msgid "No pages match."
+msgstr "No pages match."
+
+#: src/lib/components/zen/Sidebar.svelte
+msgid "Filter pages…"
+msgstr "Filter pages…"
+
+#: src/lib/components/zen/Sidebar.svelte
+msgid "Filter pages"
+msgstr "Filter pages"
+
+#: src/lib/components/custom/Network/Objects/CreateOrEdit.svelte
+msgid "The firewall does not have room for this many addresses"
+msgstr "The firewall does not have room for this many addresses"
