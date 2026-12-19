@@ -9,7 +9,7 @@ VM snapshots are local ZFS recovery points. They capture the VM's managed ZFS st
 Snapshots are **crash-consistent**, not memory snapshots. Sylve does not quiesce the guest or capture RAM and CPU execution state. Treat a snapshot of a running VM like an unexpected power loss: applications may need their own recovery when it starts again.
 :::
 
-![VM Snapshots table showing a parent and child recovery point, creation times, and the New action](./vm-snapshots-overview.png)
+![VM Snapshots table showing a parent and child recovery point, creation times, and the New action](./vm-snapshots-overview.webp)
 
 ## Create a snapshot
 
@@ -17,9 +17,9 @@ Select **New**, enter a meaningful **Name**, and optionally add a **Description*
 
 Sylve creates a recursive ZFS snapshot under every managed ZFS root used by the VM. When a VM has storage across multiple pools, Sylve captures each root in sequence and records them as one VM recovery point. A snapshot is not a single atomic write across pools, so keep the guest quiet or shut it down first when application-level consistency matters.
 
-![New VM Snapshot dialog with a recovery point name, optional description, and crash-consistent notice](./vm-snapshot-create.png)
+![New VM Snapshot dialog with a recovery point name, optional description, and crash-consistent notice](./vm-snapshot-create.webp)
 
-Snapshots require managed ZFS-backed VM storage. A VM that uses only storage without a ZFS root cannot use this feature.
+Snapshots require managed ZFS-backed VM storage. A VM that uses only storage without a ZFS root cannot use this feature. Rolling back or deleting a snapshot is blocked while a replication policy protects the VM or a replication run is active.
 
 ## Read the snapshot tree
 
@@ -42,13 +42,13 @@ Rollback permanently destroys every newer ZFS snapshot under the VM's managed da
 
 Sylve may show warnings if it has to reconcile historical hardware, network, or storage references with the current node. Review any warnings before relying on the restarted VM.
 
-![Rollback confirmation warning that newer ZFS snapshots are destroyed and a previously running VM is restarted](./vm-snapshot-rollback.png)
+![Rollback confirmation warning that newer ZFS snapshots are destroyed and a previously running VM is restarted](./vm-snapshot-rollback.webp)
 
 ## Delete a snapshot
 
 Select a snapshot and choose **Delete** to remove that recovery point from every recorded VM ZFS root. This cannot be undone. Deleting a snapshot removes only that entry from the displayed history; any child entries are retained and reparented in the history tree.
 
-![Delete confirmation dialog for a selected VM recovery point](./vm-snapshot-delete.png)
+![Delete confirmation dialog for a selected VM recovery point](./vm-snapshot-delete.webp)
 
 ## Snapshots, backups, and replication
 
