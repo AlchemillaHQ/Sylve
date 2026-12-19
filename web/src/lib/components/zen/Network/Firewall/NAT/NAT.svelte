@@ -349,6 +349,13 @@ under sponsorship from the FreeBSD Foundation.
 			if (storage.visible) refresh();
 		}
 	});
+	const counterInterval = useInterval(5_000, {
+		callback: () => {
+			if (serviceOn && storage.visible && !storage.idle && !counters.loading) {
+				void counters.refetch();
+			}
+		}
+	});
 	watch(
 		[() => storage.visible, () => storage.idle],
 		([visible, idle]) => {
@@ -359,6 +366,7 @@ under sponsorship from the FreeBSD Foundation.
 	onDestroy(() => {
 		lifetime.abort();
 		interval.pause();
+		counterInterval.pause();
 	});
 
 	function objectName(objectId: number): string {
