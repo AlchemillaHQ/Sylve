@@ -9,7 +9,7 @@ The **Options** tab contains VM-wide behavior that does not belong to an individ
 **Start At Boot**, **Start Order**, **Wake on LAN**, and **Shutdown Wait Time** can be changed while the VM is running. Every other option requires the VM to be shut down before Sylve will apply it.
 :::
 
-![VM Options table showing startup, firmware, Cloud-Init, compatibility, and guest-agent settings](./vm-options-overview.png)
+![VM Options table showing startup, firmware, Cloud-Init, compatibility, and guest-agent settings](./vm-options-overview.webp)
 
 ## Start at boot and start order
 
@@ -17,19 +17,19 @@ Enable **Start at Boot** to start the VM when the node starts. **Start Order** i
 
 The order is meaningful only for VMs with Start at Boot enabled. It is not a boot delay and does not guarantee that services inside an earlier VM are fully ready before the next one starts.
 
-![Start Order editor with Start at Boot enabled and a non-negative startup order](./vm-options-start-order.png)
+![Start Order editor with Start at Boot enabled and a non-negative startup order](./vm-options-start-order.webp)
 
 ## Wake on LAN
 
 Enable **Wake on LAN** to allow a magic packet to start this VM. Sylve accepts magic packets for every MAC address currently attached to the VM, so a VM with several interfaces can be woken through any one of them.
 
-![Wake on LAN dialog with magic-packet startup enabled for the VM](./vm-options-wake-on-lan.png)
+![Wake on LAN dialog with magic-packet startup enabled for the VM](./vm-options-wake-on-lan.webp)
 
 ## Clock offset
 
 Choose **UTC** for most modern guests. Choose **Local Time** only when the guest operating system expects its hardware clock to be local time. Mixing the host, guest, and operating-system time assumptions can cause clock shifts after reboots or daylight-saving changes.
 
-![Clock Offset editor showing UTC and Local Time choices](./vm-options-clock-offset.png)
+![Clock Offset editor showing UTC and Local Time choices](./vm-options-clock-offset.webp)
 
 ## Boot ROM
 
@@ -37,18 +37,20 @@ The available firmware depends on the node architecture:
 
 | Node architecture | Available boot ROMs |
 | --- | --- |
-| `amd64` | **UEFI (Default)** or **None** |
+| `amd64` | **UEFI (Default)**, **UEFI + CSMWrap (Experimental)**, or **None** |
 | `arm64` | **U-Boot (Default)** or **None** |
 
 Choose **None** only when the guest has a specific boot arrangement that does not need Sylve-managed firmware. Changing firmware can make an existing guest unbootable until its bootloader and disk layout match the new choice.
 
-![Boot ROM editor showing the firmware choices available on the node architecture](./vm-options-boot-rom.png)
+**UEFI + CSMWrap (Experimental)** is available only on `amd64` and requires at least two vCPUs. It runs a bundled helper before the guest so guests that need legacy BIOS/CSM boot can start under UEFI. It targets FreeBSD 15+ hosts, graphics and device support vary by guest, and switching firmware can require guest recovery; keep serial console access available when testing it.
+
+![Boot ROM editor showing the firmware choices available on the node architecture](./vm-options-boot-rom.webp)
 
 ## Shutdown wait time
 
 **Shutdown Wait Time** is the time, from 1 to 3,600 seconds, Sylve allows a graceful guest shutdown to complete before it forces the VM off. Set a longer value for operating systems or applications that need additional time to stop cleanly.
 
-![Shutdown Wait Time editor with the number of seconds allowed for graceful shutdown](./vm-options-shutdown-wait-time.png)
+![Shutdown Wait Time editor with the number of seconds allowed for graceful shutdown](./vm-options-shutdown-wait-time.webp)
 
 ## Cloud-Init
 
@@ -60,7 +62,7 @@ Cloud-Init only works when the VM uses a Cloud-Init-capable guest image. Downloa
 Most Cloud-Init distributions run their first-boot configuration once. Editing these fields does not necessarily reapply them to an existing guest. Follow the guest distribution's documented Cloud-Init clean or reinitialization process when you need it to consume changed data.
 :::
 
-![Cloud Init editor with User Data, Metadata, and Network Config populated with example YAML](./vm-options-cloud-init.png)
+![Cloud Init editor with User Data, Metadata, and Network Config populated with example YAML](./vm-options-cloud-init.webp)
 
 ## Extra bhyve options
 
@@ -70,13 +72,13 @@ Most Cloud-Init distributions run their first-boot configuration once. Editing t
 Use extra bhyve options only when you understand the bhyve argument and have a specific requirement. An invalid or conflicting option can prevent the VM from starting. Prefer a supported setting elsewhere in Sylve whenever one exists.
 :::
 
-![Extra Bhyve Options editor with one option per line](./vm-options-extra-bhyve.png)
+![Extra Bhyve Options editor with one option per line](./vm-options-extra-bhyve.webp)
 
 ## Ignore unimplemented MSR accesses
 
 **Ignore Unimplemented MSR Accesses** makes bhyve ignore guest accesses to Model-Specific Registers it does not implement. Use it only as a compatibility workaround for a known guest problem. It can avoid failures caused by unsupported MSR accesses, but may hide behavior the guest expects and lead to other instability.
 
-![Ignore Unimplemented MSR Accesses dialog with its guest compatibility warning](./vm-options-msr.png)
+![Ignore Unimplemented MSR Accesses dialog with its guest compatibility warning](./vm-options-msr.webp)
 
 ## QEMU Guest Agent
 
@@ -84,4 +86,4 @@ Enable **QEMU Guest Agent** to add the VirtIO guest-agent channel. Install and r
 
 Enabling the option alone does not install or start the agent in the guest.
 
-![QEMU Guest Agent dialog with the VirtIO guest-agent channel enabled](./vm-options-qemu-guest-agent.png)
+![QEMU Guest Agent dialog with the VirtIO guest-agent channel enabled](./vm-options-qemu-guest-agent.webp)
