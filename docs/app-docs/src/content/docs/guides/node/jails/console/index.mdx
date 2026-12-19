@@ -3,8 +3,8 @@ title: Console
 description: Open and manage an interactive root shell inside a running jail.
 ---
 
-import terminal from './jail-console-terminal.png';
-import settings from './jail-console-settings.png';
+import terminal from './jail-console-terminal.webp';
+import settings from './jail-console-settings.webp';
 
 The **Console** page opens an interactive shell inside the selected jail. Use it for package management, service administration, configuration changes, and troubleshooting without opening a separate SSH connection to the jail.
 
@@ -20,9 +20,10 @@ The console is available when all of the following are true:
 - You are signed in with an administrator account.
 - The current node owns the jail's replication lease, when replication protection applies.
 - No restore operation is in progress for the jail.
+- No jail lifecycle or package operation is queued or running for the jail.
 - The browser can establish the authenticated WebSocket connection used by the console.
 
-If the jail is stopped, the page asks you to start it. If its runtime state cannot be read, the page reports that the console is unavailable.
+If the jail is stopped, the page asks you to start it. If its runtime state cannot be read, the page reports **The jail runtime state is currently unavailable.** While a lifecycle or package operation is pending, the console disconnects and its reconnect control shows **Waiting...** until the operation finishes.
 
 ## Open a session
 
@@ -74,8 +75,8 @@ Stopping the jail ends its console connection. Starting it again reconnects the 
 The console can show these connection messages:
 
 - **The jail console session ended.** The connection opened successfully and then closed.
-- **Unable to connect to the jail console.** The initial connection could not be established.
-- **Jail console unavailable.** The server could not start the shell process inside the jail.
+- **Unable to connect to the jail console.** The browser could not establish the connection.
+- **Console unavailable.** The server could not start the shell process inside the jail.
 
 To recover, confirm that the jail is active, check that this node owns any required replication lease, and select **Reconnect**. If the jail will not start, review its lifecycle output on the [Summary](/guides/node/jails/summary/) page. A jail that is being restored must finish that operation before its console becomes available.
 
