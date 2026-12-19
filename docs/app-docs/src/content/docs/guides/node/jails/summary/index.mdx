@@ -3,9 +3,9 @@ title: Summary
 description: Monitor a jail, manage its lifecycle, review telemetry and logs, and perform administrative actions.
 ---
 
-import overview from './jail-summary-overview.png';
-import logs from './jail-summary-logs.png';
-import deletion from './jail-summary-delete.png';
+import overview from './jail-summary-overview.webp';
+import logs from './jail-summary-logs.webp';
+import deletion from './jail-summary-delete.webp';
 
 The **Summary** page is the operational overview for a jail. It combines lifecycle controls, current resource usage, historical telemetry, editable identity information, logs, migration, and deletion in one place.
 
@@ -29,6 +29,19 @@ Stopped jails report zero current CPU and memory usage. Values refresh while the
   alt="Jail Summary page showing the current state, CPU and memory usage, editable description, and historical telemetry charts"
 />
 
+## Review guest information
+
+For a running FreeBSD jail, the **Guest Information** card appears below the identity and description cards when live guest inspection succeeds. It is hidden while the jail is stopped or the information is unavailable.
+
+Use the selector to switch between **Basic Info** and **Network**:
+
+| View | Shows |
+| --- | --- |
+| **Basic Info** | **OS Name**, **Userland Release**, **Host Kernel (Shared)**, and **Host Architecture**. |
+| **Network** | Each interface's name, MAC address, IPv4 and IPv6 addresses, and RX/TX byte counters. It notes when networking is shared with the host or disabled. |
+
+The card refreshes automatically while the page is visible. Select the refresh button to request new guest data immediately.
+
 ## Rename the jail
 
 Hover over the jail name and select the pencil action to edit it. Press **Enter** or select the checkmark to save, or press **Escape** to cancel.
@@ -47,11 +60,10 @@ Use the description for concise operational context such as the workload, owner,
 
 The top toolbar exposes the action appropriate for the current state:
 
-- **Start** appears when the jail is stopped.
-- **Stop** appears when the jail is running.
-- **Delete** appears when the jail is stopped.
+- **Restart** and **Stop** appear when the jail is running.
+- **Start** and **Delete** appear when the jail is stopped.
 
-Start and stop are queued lifecycle tasks. After a request is accepted, the ordinary action buttons are hidden and a spinner badge identifies the pending action. Wait for that action to finish before requesting another lifecycle change.
+Start, stop, and restart are queued lifecycle tasks. When **Fat Finger Protection** is enabled for your account, Sylve asks for confirmation before **Stop** and **Restart**; **Start** does not use that prompt. After a request is accepted, the action buttons are hidden and a spinner badge identifies the pending action. For a package operation, select the badge to reopen its operation dialog. Wait for the active task to finish before requesting another lifecycle change.
 
 The state refreshes automatically, but a successful queue response only means that the task was accepted. Confirm the final jail state before depending on the workload.
 
