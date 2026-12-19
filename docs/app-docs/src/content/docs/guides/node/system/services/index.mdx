@@ -5,7 +5,7 @@ description: Select the ZFS pools Sylve may manage and control the node services
 
 **System → Services** defines two important boundaries for a node: which ZFS pools Sylve is allowed to use, and which optional services it should manage. Select a row to reveal **Edit**, **Enable**, or **Disable**.
 
-![Services table with one allowed ZFS pool and enabled and disabled service states](./system-settings-overview.png)
+![Services table with one allowed ZFS pool and enabled and disabled service states](./system-settings-overview.webp)
 
 ## ZFS Pools
 
@@ -18,7 +18,7 @@ Existing pools can be selected during initial node setup or later from this page
 3. Choose one or more currently available pools.
 4. Save the complete selection.
 
-![ZFS Pools edit dialog showing the available pool selection](./system-settings-zfs-pools.png)
+![ZFS Pools edit dialog showing the available pool selection](./system-settings-zfs-pools.webp)
 
 ### What happens when you change the selection
 
@@ -42,7 +42,7 @@ Service rows record whether a feature is enabled for this node. Enabling a featu
 After enabling or disabling any service, perform a complete node restart as soon as it is safe to do so. Some services apply their runtime state immediately, but a restart ensures that Sylve, the operating system, and every dependent service start from the same saved configuration. Continuing without one can produce undefined behavior in some service combinations.
 :::
 
-![Services confirmation dialog before enabling a node service](./system-settings-service-confirm.png)
+![Services confirmation dialog before enabling a node service](./system-settings-service-confirm.webp)
 
 | Service | What enabling it provides | When the change takes effect |
 | --- | --- | --- |
@@ -50,10 +50,12 @@ After enabling or disabling any service, perform a complete node restart as soon
 | **WoL Server** | Wake-on-LAN support from Sylve. | Starts with Sylve after a restart. |
 | **Samba Server** | SMB file sharing, share configuration, and audit-log collection. | Starts and reloads its configuration at startup. Restart the node after changing this setting. |
 | **Virtualization** | VM management and VM runtime monitoring. | Starts its background monitoring at startup. Restart after changing this setting. |
+| **Containers** | OCI container management, images, networks, and stacks with Podman. Requires **Firewall** and **Podman** packages. | Enabling prepares Podman and container networks immediately. Disabling requires deleting every container first. Firewall cannot be disabled while Containers is enabled. Restart after changing this setting. |
 | **Jails** | Jail management and jail statistics monitoring. | Starts its monitoring at startup. Restart after changing this setting. |
 | **Firewall** | Sylve-managed PF firewall rules, NAT, logs, and counters. | Applies the managed firewall configuration immediately when enabled. Disabling it stops Sylve's managed PF configuration immediately. |
 | **WireGuard** | Managed WireGuard servers, peers, and outbound clients. | Loads and synchronizes Sylve-managed WireGuard interfaces immediately. Disabling it tears down those managed runtime interfaces. |
 | **iSCSI** | iSCSI initiators and targets. | Enabling writes the configuration, starts the initiator and target services, and connects configured initiator sessions. Restart after disabling if you need a clean runtime stop. |
+| **NFS** | NFS exports managed by Sylve. | Enabling applies managed NFS configuration and starts `nfsd` and `mountd` when enabled shares exist. Disabling withdraws exports and stops those managed services. If applying fails, the saved selection remains and is reported as pending. |
 | **mDNS Discovery** | Bonjour and mDNS service discovery, including managed Samba Apple and Time Machine advertisements. | Immediately publishes configured records when enabled, or unpublishes them when disabled. |
 
 ### Existing configuration and backups
@@ -87,10 +89,16 @@ Changing **DHCP Server** or **Firewall** can immediately affect network connecti
 
 ### Service-specific notes
 
-**Firewall** only manages the PF configuration it created. Disabling it stops the managed PF service state rather than removing your saved Sylve firewall rules. Re-enabling it applies the saved configuration again.
+**Firewall** only manages the PF configuration it created. Disabling it stops the managed PF service state rather than removing your saved Sylve firewall rules. Re-enabling it applies the saved configuration again. Firewall cannot be disabled while **Containers** is enabled.
 
 **WireGuard** requires the WireGuard service to be enabled before the Server and Clients pages can manage runtime configuration. Disabling it removes Sylve-managed runtime interfaces and associated managed firewall behavior, but retains the saved server, peer, and client configuration for later re-enablement.
 
 **mDNS Discovery** is a node-wide switch. Disabling it immediately stops Bonjour discovery for all managed and custom records, including eligible Samba Apple and Time Machine shares. It does not delete those records or share settings.
 
 **iSCSI** has a deliberate difference between enable and disable: enabling applies the configuration immediately, but disabling records the desired state without forcibly logging out sessions or stopping the system services. Restart the node when disabling iSCSI, and plan the change around any storage that depends on active iSCSI sessions.
+
+**Samba Server** cannot be disabled while Active Directory is enabled or joined, or while a membership change is pending. Enabling Samba is blocked while an interrupted Directory Services restore is pending. Enabling starts and reloads Samba immediately, disabling stops it.
+
+**Containers** requires the Firewall service first. Install `podman` with `cni-dnsname`, or `podman`, `netavark`, and `aardvark-dns` when using the netavark backend. Firewall cannot be disabled while Containers is enabled. Disable Containers only after deleting every container.
+
+**NFS** is a node-wide switch for Sylve-managed exports. Enabling applies Sylve's generated `/etc/exports`, backs up an existing unmanaged file once, and starts `nfsd` and `mountd` when enabled shares exist. Disabling withdraws exports and stops the managed services, leaving `/etc/exports` with only Sylve's header. Either change can interrupt connected clients. If applying fails, the saved state remains pending in **NFS Settings**, which shows the error and **Re-Apply / Retry**. Use **NFS Settings** on the selected row for protocol versions, bind addresses, and Kerberos; see [NFS Settings](/guides/node/storage/nfs/settings/) and [NFS Shares](/guides/node/storage/nfs/shares/).
