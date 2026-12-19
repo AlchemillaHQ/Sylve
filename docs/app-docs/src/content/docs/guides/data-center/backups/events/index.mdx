@@ -5,11 +5,13 @@ description: Inspect backup runs, transfer progress, output, and failures.
 
 **Data Center → Backups → Events** is the operational record for backup and restore work. It shows scheduled runs, manual runs, job restores, and out-of-band restores, including the node that ran the work. The newest events appear first.
 
-![Backup events table with successful dataset, jail, and virtual machine backups, source and target labels, filters, and pagination.](./backups-events-overview.png)
+![Backup events table with successful dataset, jail, and virtual machine backups, source and target labels, filters, and pagination.](./backups-events-overview.webp)
 
 ## Filter the event history
 
 Use the search box to narrow the visible history, the job filter to focus on one job, and the node selector to view events recorded by a particular cluster node. The selected node defaults to the current node. In a cluster, Sylve forwards the request to the selected node when needed, which is useful when diagnosing a target that is reachable from one node but not another.
+
+In a cluster, Sylve forwards the request to the selected node when needed, which is useful when diagnosing a target that is reachable from one node but not another.
 
 The event table is paginated so a long history remains responsive. Use the page controls at the bottom of the table to move through older events, and the refresh button to request the latest rows.
 
@@ -19,7 +21,7 @@ When an event belongs to a known job, Sylve resolves raw ZFS paths into readable
 
 Select a running event and choose **View Progress** to open its live transfer details. The dialog shows its status, mode, source, target, start and completion times, transferred bytes, stream estimate, and progress percentage. It refreshes while open. A transfer that has sent all data can remain in **Finalizing** while Sylve verifies and commits the backup.
 
-![Event Progress dialog for a virtual machine backup in the finalizing phase, showing transfer bytes and 100 percent progress.](./backups-event-progress.png)
+![Event Progress dialog for a virtual machine backup in the finalizing phase, showing transfer bytes and 100 percent progress.](./backups-event-progress.webp)
 
 Completed and interrupted events retain their status and timestamps in the table. For a failed event, select the error cell to open the complete error text, then use **Copy** to take it to a ticket, terminal session, or support request. The error normally identifies whether the problem is connectivity, authentication, target readiness, ZFS, or source-side state.
 
