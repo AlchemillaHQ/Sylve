@@ -1695,6 +1695,7 @@ msgstr "Sammellöschung"
 msgid "New"
 msgstr "Neu"
 
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
 #: src/lib/components/custom/Jail/Create/CreateJail.svelte
 #: src/lib/components/custom/Jail/Create/CreateJail.svelte
 #: src/lib/components/custom/VM/Create/CreateVM.svelte
@@ -1735,6 +1736,7 @@ msgid "Reset"
 msgstr "Zurücksetzen"
 
 #: src/lib/components/custom/About.svelte
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
 #: src/lib/components/custom/Cluster/RemovePeer.svelte
 #: src/lib/components/custom/Cluster/RemovePeer.svelte
 #: src/lib/components/custom/DataCenter/Replication/Events.svelte
@@ -2595,6 +2597,7 @@ msgstr "Hell"
 msgid "Log out"
 msgstr "Abmelden"
 
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
 #: src/lib/components/custom/Dialog/Alert.svelte
 #: src/lib/components/custom/Jail/Layout.svelte
 #: src/lib/components/custom/Network/Switch/Standard/Standard.svelte
@@ -2869,12 +2872,14 @@ msgstr "<0/> Datei hochladen"
 msgid "<0/> Open"
 msgstr "<0/> Öffnen"
 
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
 #: src/lib/components/custom/FileExplorer/GridView.svelte
 #: src/lib/components/custom/FileExplorer/ListView.svelte
 #: src/lib/components/zen/Network/WireGuard/Server/Config.svelte
 msgid "<0/> Download"
 msgstr "<0/> Herunterladen"
 
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
 #: src/lib/components/custom/Dialog/DetailBlock.svelte
 #: src/lib/components/custom/FileExplorer/GridView.svelte
 #: src/lib/components/custom/FileExplorer/ListView.svelte
@@ -4499,6 +4504,7 @@ msgstr "Bereinigen"
 msgid "Keep {0}"
 msgstr "{0} behalten"
 
+#: src/lib/components/custom/Authentication/UsersPage.svelte
 #: src/lib/components/custom/DataCenter/Backups/Jobs/Page.svelte
 #: src/lib/components/zen/Directory/ActiveDirectory/ActiveDirectory.svelte
 #: src/lib/components/zen/Directory/ActiveDirectory/ActiveDirectory.svelte
@@ -4511,6 +4517,7 @@ msgstr "{0} behalten"
 #: src/lib/components/zen/Network/WireGuard/Server/Settings.svelte
 #: src/lib/components/zen/Network/WireGuard/Server/Settings.svelte
 #: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
+#: src/lib/components/zen/System/Authentication/Users/Details.svelte
 #: src/lib/components/zen/System/Authentication/Users/Details.svelte
 #: src/lib/components/zen/System/Authentication/Users/Details.svelte
 #: src/lib/components/zen/System/Notifications/Transports.svelte
@@ -11708,6 +11715,8 @@ msgstr "Clients"
 msgid "On ({0})"
 msgstr "An ({0})"
 
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+#: src/lib/components/custom/Authentication/UsersPage.svelte
 #: src/lib/components/custom/Network/Firewall/NAT/NAT.svelte
 #: src/lib/components/zen/Directory/ActiveDirectory/ActiveDirectory.svelte
 #: src/lib/components/zen/Directory/ActiveDirectory/ActiveDirectory.svelte
@@ -11716,6 +11725,7 @@ msgstr "An ({0})"
 #: src/lib/components/zen/Network/Interfaces/Details.svelte
 #: src/lib/components/zen/Network/Interfaces/HostIPEditor.svelte
 #: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
+#: src/lib/components/zen/System/Authentication/Users/Details.svelte
 #: src/lib/components/zen/System/Authentication/Users/Details.svelte
 #: src/lib/components/zen/System/Authentication/Users/Details.svelte
 #: src/lib/components/zen/System/Notifications/Transports.svelte
@@ -17217,6 +17227,7 @@ msgstr ""
 msgid "Added {0} file{1} to the downloader"
 msgstr ""
 
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
 #: src/lib/components/custom/Utilities/Downloader/UploadModal.svelte
 #: src/lib/components/zen/Jails/Jail/Packages/Operation.svelte
 #: src/lib/components/zen/Storage/Explorer/Upload.svelte
@@ -20974,6 +20985,7 @@ msgstr ""
 msgid "{0} {1} loaded"
 msgstr ""
 
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
 #: src/lib/components/custom/DataCenter/Backups/Jobs/OOBRestore.svelte
 #: src/lib/components/custom/DataCenter/Backups/Jobs/Restore.svelte
 #: src/lib/components/custom/ThrobberOverlay.svelte
@@ -28304,6 +28316,7 @@ msgstr ""
 msgid "Failed to update user"
 msgstr ""
 
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
 #: src/lib/components/custom/DataCenter/Permissions/Users.svelte
 #: src/lib/components/zen/Datacenter/Permissions/Users/Users.svelte
 #: src/lib/components/zen/System/Authentication/Users/Users.svelte
@@ -28777,6 +28790,7 @@ msgstr ""
 msgid "Datasets couldn’t be loaded."
 msgstr ""
 
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
 #: src/lib/components/zen/Containers/Container/Backups/Backups.svelte
 #: src/lib/components/zen/Containers/Container/Container.svelte
 #: src/lib/components/zen/Containers/Containers.svelte
@@ -39140,6 +39154,8 @@ msgstr ""
 msgid "More Active Directory actions"
 msgstr ""
 
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
 #: src/lib/components/zen/Directory/ActiveDirectory/ActiveDirectory.svelte
 #: src/lib/components/zen/Services/DynamicDNS/DynamicDNS.svelte
 #: src/lib/components/zen/System/Notifications/Transports.svelte
@@ -39149,6 +39165,8 @@ msgstr ""
 msgid "Turn Off"
 msgstr ""
 
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
 #: src/lib/components/zen/Directory/ActiveDirectory/ActiveDirectory.svelte
 #: src/lib/components/zen/Services/DynamicDNS/DynamicDNS.svelte
 #: src/lib/components/zen/System/Notifications/Transports.svelte
@@ -54327,4 +54345,310 @@ msgstr ""
 
 #: src/lib/components/custom/Network/Objects/CreateOrEdit.svelte
 msgid "The firewall does not have room for this many addresses"
+msgstr ""
+
+#: src/lib/components/skeleton/BottomPanel.svelte
+msgid "Login - Two-Factor"
+msgstr ""
+
+#: src/lib/components/skeleton/BottomPanel.svelte
+msgid "Two-Factor - Setup"
+msgstr ""
+
+#: src/lib/components/skeleton/BottomPanel.svelte
+msgid "Two-Factor - Enable"
+msgstr ""
+
+#: src/lib/components/skeleton/BottomPanel.svelte
+msgid "Two-Factor - New Recovery Codes"
+msgstr ""
+
+#: src/lib/components/skeleton/BottomPanel.svelte
+msgid "Two-Factor - Disable"
+msgstr ""
+
+#: src/lib/components/skeleton/BottomPanel.svelte
+msgid "Two-Factor - Reset"
+msgstr ""
+
+#: src/lib/components/skeleton/BottomPanel.svelte
+msgid "Two-Factor - Setup for User"
+msgstr ""
+
+#: src/lib/components/skeleton/BottomPanel.svelte
+msgid "Two-Factor - Enable for User"
+msgstr ""
+
+#: src/lib/components/skeleton/BottomPanel.svelte
+msgid "Two-Factor - New Recovery Codes for User"
+msgstr ""
+
+#: src/lib/components/skeleton/BottomPanel.svelte
+msgid "Sign-In - Unlock User"
+msgstr ""
+
+#: src/lib/components/custom/Header.svelte
+#: src/lib/components/zen/Topbar.svelte
+msgid "2FA"
+msgstr ""
+
+#: src/lib/components/custom/Login.svelte
+msgid "Enter your code"
+msgstr ""
+
+#: src/lib/components/custom/Login.svelte
+#: src/lib/components/custom/Login.svelte
+msgid "Use a recovery code"
+msgstr ""
+
+#: src/lib/components/custom/Login.svelte
+msgid "Open your authenticator app and enter the 6-digit code."
+msgstr ""
+
+#: src/lib/components/custom/Login.svelte
+msgid "Enter one of the recovery codes you saved when you set up 2FA."
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+#: src/lib/components/custom/Login.svelte
+msgid "Code"
+msgstr ""
+
+#: src/lib/components/custom/Login.svelte
+msgid "Recovery code"
+msgstr ""
+
+#: src/lib/components/custom/Login.svelte
+msgid "Verify"
+msgstr ""
+
+#: src/lib/components/custom/Login.svelte
+msgid "<0/> Back"
+msgstr ""
+
+#: src/lib/components/custom/Login.svelte
+msgid "Use your authenticator app"
+msgstr ""
+
+#. 0: name
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "This applies when {0} signs in to any node in the cluster."
+msgstr ""
+
+#. 0: name; 1: other.node || 'this node'
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "This applies when {0} signs in to {1}."
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "This applies when you sign in to any node in the cluster."
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "This applies when you sign in to this node. Other nodes keep their own setting for this account."
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Two-factor authentication couldn’t be set up."
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Two-factor authentication couldn’t be turned on."
+msgstr ""
+
+#. 0: name
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Two-factor authentication is on for {0}. They were signed out."
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Two-factor authentication is on. Your other sessions were signed out."
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "New recovery codes couldn’t be created."
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Two-factor authentication couldn’t be reset."
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Two-factor authentication couldn’t be turned off."
+msgstr ""
+
+#. 0: name
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Two-factor authentication reset for {0}. They were signed out."
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Two-factor authentication is off. Your other sessions were signed out."
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Their sign-in couldn’t be unlocked."
+msgstr ""
+
+#. 0: name; 1: node ? `@${node}` \\: ''
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Sylve recovery codes for {0}{1}"
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Each code signs you in once."
+msgstr ""
+
+#. 0: other ? ` · ${name}` \\: ''
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Two-Factor Authentication{0}"
+msgstr ""
+
+#. 0: name
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Set up, reset or unlock two-factor authentication for {0}."
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Turn two-factor authentication on or off for your account."
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "The status couldn’t be loaded."
+msgstr ""
+
+#. 0: blockedText(blockedUntil)
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Sign-in is blocked until {0} after too many failed attempts."
+msgstr ""
+
+#. 0: status.recoveryCodesLeft; 1: status.recoveryCodesLeft === 1 ? 'recovery code' \\: 'recovery codes'
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "· {0} {1} left"
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "New Recovery Codes"
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Your account can’t"
+msgstr ""
+
+#. 0: other ? `${name} can’t` \\: 'Your account can’t'
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "{0} use two-factor authentication. Accounts from an identity provider use the provider’s sign-in checks, and accounts without password sign-in don’t need it."
+msgstr ""
+
+#. 0: name
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "{0} doesn’t use two-factor authentication. You can set it up for them: you’ll see their key and recovery codes, so pass them on securely."
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "<0/> Set Up"
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "After your password, sign-ins will ask for a code from an authenticator app or a hardware token."
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Existing Password"
+msgstr ""
+
+#. 0: other ? 'their' \\: 'your'
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Scan with {0} authenticator app, then enter its code."
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Can’t scan it? Enter this key instead"
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Copy key"
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Key"
+msgstr ""
+
+#. 0: name
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Give these recovery codes to {0}. Each one signs them in once if they lose their authenticator. They won’t be shown again."
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Save these recovery codes somewhere safe. Each one signs you in once if you lose your authenticator. They won’t be shown again."
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Codes"
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "I’ve passed these codes on"
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "I’ve saved these codes"
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Enter a code from your authenticator app. Your current recovery codes will stop working."
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Create Codes"
+msgstr ""
+
+#. 0: name
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "{0} is signed out right away and can sign in with just their password until two-factor authentication is set up again. Use this when they’ve lost their authenticator and their recovery codes."
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Reset 2FA"
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Enter a code from your authenticator app to turn two-factor authentication off."
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Enter one of your recovery codes to turn two-factor authentication off."
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Use a recovery code instead"
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Use your authenticator app instead"
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Recovery Code"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Permissions/Users/Users.svelte
+#: src/lib/components/zen/System/Authentication/Users/Users.svelte
+msgid "Two-factor authentication for your own account isn’t available in the demo"
+msgstr ""
+
+#. 0: node
+#. 0: host
+#: src/lib/components/zen/Datacenter/Permissions/Users/Users.svelte
+#: src/lib/components/zen/System/Authentication/Users/Users.svelte
+msgid "Sign in to {0} to change two-factor authentication for this account"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Permissions/Users/Users.svelte
+msgid "Password + 2FA"
+msgstr ""
+
+#: src/lib/components/zen/System/Authentication/Users/Details.svelte
+msgid "Two-Factor Authentication"
 msgstr ""
