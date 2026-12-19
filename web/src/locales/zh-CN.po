@@ -22679,10 +22679,13 @@ msgid "Tasks on {0}"
 msgstr ""
 
 #: src/lib/components/custom/Task/Activity.svelte
+#: src/lib/components/custom/Task/Activity.svelte
 msgid "Open tasks; task status unavailable"
 msgstr ""
 
 #. 0: activeCount; 1: effectiveHostname
+#. 0: activeCount; 1: effectiveHostname
+#: src/lib/components/custom/Task/Activity.svelte
 #: src/lib/components/custom/Task/Activity.svelte
 msgid "Open tasks ({0} active on {1})"
 msgstr ""

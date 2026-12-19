@@ -12,6 +12,7 @@ under sponsorship from the FreeBSD Foundation.
 	import { page } from '$app/state';
 	import { languageArr, storage } from '$lib';
 	import { getJWTClaims, logOut } from '$lib/api/auth';
+	import TaskActivity from '$lib/components/custom/Task/Activity.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
 	import * as Sidebar from '$lib/components/ui/sidebar/index.js';
@@ -21,6 +22,7 @@ under sponsorship from the FreeBSD Foundation.
 	import { mode, toggleMode } from 'mode-watcher';
 	import { loadLocale } from 'wuchale/load-utils';
 	import Alerts from './Alerts.svelte';
+	import { cluster, loadCluster } from './cluster.svelte';
 	import NodeSwitcher from './NodeSwitcher.svelte';
 	import { isDatacenterScope } from './sitemap';
 
@@ -31,6 +33,8 @@ under sponsorship from the FreeBSD Foundation.
 	let datacenter = $derived(isDatacenterScope(page.url.pathname));
 	let languages = $state(false);
 	let picked = false;
+
+	void loadCluster();
 </script>
 
 <header class="bg-card flex h-14 shrink-0 items-center gap-2 border-b px-3 md:px-4">
@@ -39,6 +43,35 @@ under sponsorship from the FreeBSD Foundation.
 	<NodeSwitcher {node} {datacenter} />
 
 	<div class="ml-auto flex items-center gap-1">
+		<TaskActivity hostname={node} clustered={cluster.enabled}>
+			{#snippet trigger({ open, expanded, active, failed, label })}
+				<Button
+					variant="ghost"
+					size="icon"
+					class="relative"
+					aria-label={label}
+					aria-haspopup="dialog"
+					aria-expanded={expanded}
+					onclick={open}
+				>
+					<span
+						class="{failed
+							? 'icon-[lucide--circle-alert] text-destructive'
+							: active > 0
+								? 'icon-[lucide--loader-circle] animate-spin motion-reduce:animate-none'
+								: 'icon-[lucide--clock]'} size-5"
+						aria-hidden="true"
+					></span>
+					{#if active > 0}
+						<span
+							class="bg-primary text-primary-foreground absolute top-1 right-1 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-medium"
+						>
+							{active > 99 ? '99+' : active}
+						</span>
+					{/if}
+				</Button>
+			{/snippet}
+		</TaskActivity>
 		<Alerts />
 
 		<DropdownMenu.Root>

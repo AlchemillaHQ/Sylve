@@ -22,19 +22,29 @@
 	import { getAPIErrorText, isAPIResponse } from '$lib/utils/http';
 	import { convertDbTime } from '$lib/utils/time';
 	import { resource, useInterval, watch } from 'runed';
+	import type { Snippet } from 'svelte';
 	import { prefersReducedMotion } from 'svelte/motion';
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import { fade } from 'svelte/transition';
+
+	interface TaskTrigger {
+		open: () => void;
+		expanded: boolean;
+		active: number;
+		failed: boolean;
+		label: string;
+	}
 
 	interface Props {
 		hostname: string;
 		clustered?: boolean;
 		onActiveGuestsChange?: (activeGuests: ActiveLifecycleGuest[]) => void;
+		trigger?: Snippet<[TaskTrigger]>;
 	}
 
 	type LifecycleGuestNames = Partial<Record<LifecycleTask['guestType'], Map<number, string>>>;
 
-	let { hostname, clustered = false, onActiveGuestsChange }: Props = $props();
+	let { hostname, clustered = false, onActiveGuestsChange, trigger }: Props = $props();
 	let open = $state(false);
 	let selectedHostname = $state('');
 	let tasksLoading = $state(false);
@@ -441,34 +451,46 @@
 	}
 </script>
 
-<Button
-	size="sm"
-	variant="outline"
-	class="h-6 shrink-0 gap-2"
-	title={activeError ? 'Task status unavailable' : `Tasks on ${effectiveHostname}`}
-	aria-label={activeError
-		? 'Open tasks; task status unavailable'
-		: `Open tasks (${activeCount} active on ${effectiveHostname})`}
-	aria-haspopup="dialog"
-	aria-expanded={open}
-	onclick={() => (open = true)}
->
-	<span
-		class={activeError
-			? 'icon-[mdi--alert-circle-outline] text-destructive h-4 w-4'
-			: activeCount > 0
-				? 'icon-[mdi--loading] h-4 w-4 animate-spin motion-reduce:animate-none'
-				: 'icon-[mdi--progress-clock] h-4 w-4'}
-	></span>
-	<span class="hidden sm:inline">Tasks</span>
-	{#if activeCount > 0}
+{#if trigger}
+	{@render trigger({
+		open: () => (open = true),
+		expanded: open,
+		active: activeCount,
+		failed: Boolean(activeError),
+		label: activeError
+			? 'Open tasks; task status unavailable'
+			: `Open tasks (${activeCount} active on ${effectiveHostname})`
+	})}
+{:else}
+	<Button
+		size="sm"
+		variant="outline"
+		class="h-6 shrink-0 gap-2"
+		title={activeError ? 'Task status unavailable' : `Tasks on ${effectiveHostname}`}
+		aria-label={activeError
+			? 'Open tasks; task status unavailable'
+			: `Open tasks (${activeCount} active on ${effectiveHostname})`}
+		aria-haspopup="dialog"
+		aria-expanded={open}
+		onclick={() => (open = true)}
+	>
 		<span
-			class="bg-primary text-primary-foreground inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full px-1 text-[10px]"
-		>
-			{activeCount > 99 ? '99+' : activeCount}
-		</span>
-	{/if}
-</Button>
+			class={activeError
+				? 'icon-[mdi--alert-circle-outline] text-destructive h-4 w-4'
+				: activeCount > 0
+					? 'icon-[mdi--loading] h-4 w-4 animate-spin motion-reduce:animate-none'
+					: 'icon-[mdi--progress-clock] h-4 w-4'}
+		></span>
+		<span class="hidden sm:inline">Tasks</span>
+		{#if activeCount > 0}
+			<span
+				class="bg-primary text-primary-foreground inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full px-1 text-[10px]"
+			>
+				{activeCount > 99 ? '99+' : activeCount}
+			</span>
+		{/if}
+	</Button>
+{/if}
 
 {#snippet timeBadge(label: string, icon: string, value: string)}
 	<Badge variant="outline" class={timeBadgeClass} title={`${label}: ${convertDbTime(value)}`}>
