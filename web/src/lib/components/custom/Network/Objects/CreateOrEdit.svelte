@@ -641,6 +641,8 @@
 				return 'The remote network object source is unavailable';
 			case 'network_object_source_invalid':
 				return 'The remote list contains unsupported data';
+			case 'firewall_table_entries_exceeded':
+				return 'The firewall does not have room for this many addresses';
 			default:
 				return fallback;
 		}

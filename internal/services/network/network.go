@@ -84,6 +84,7 @@ type Service struct {
 	switchRetryDelays            []time.Duration
 	epairMutex                   sync.Mutex
 	firewallMutex                sync.Mutex
+	pfLoaded                     *pfLoadedRuleset
 	firewallTrafficMutationMutex sync.Mutex
 	firewallNATMutationMutex     sync.Mutex
 	firewallAdvancedMutex        sync.Mutex

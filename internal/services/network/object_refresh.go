@@ -366,6 +366,10 @@ func (s *Service) refreshObjectResolutions(object *networkModels.Object) (bool, 
 		return false, nil
 	}
 
+	if err := s.checkFirewallObjectCapacity(object.ID, values); err != nil {
+		return false, err
+	}
+
 	if err := s.DB.Transaction(func(tx *gorm.DB) error {
 		if object.Type == "List" {
 			if err := storeListSnapshot(tx, object.ID, incomingChecksum, values); err != nil {
