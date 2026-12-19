@@ -17,11 +17,11 @@ Templates require at least one managed **Raw Disk** or **ZFS Volume**. Filesyste
 
 ## Convert a VM to a template
 
-Open the source VM's actions and choose **Convert to Template**. Enter a unique template name, then confirm the conversion. The new template appears in the sidebar's Templates section when its task completes.
+Open the source VM's actions(Right-click) and choose **Create Template**. Enter a unique template name, then confirm the conversion. The new template appears in the sidebar's Templates section when its task completes.
 
-![Stopped source VM action menu with Convert to Template available](./vm-template-convert-action.png)
+![Stopped source VM action menu with Convert to Template available](./vm-template-convert-action.webp)
 
-![Convert to Template dialog with a clear unique template name](./vm-template-convert.png)
+![Convert to Template dialog with a clear unique template name](./vm-template-convert.webp)
 
 During conversion, Sylve copies each supported storage dataset to the template hierarchy on its original pool. The template is separate from the source VM, so you may keep, repurpose, or delete the original VM after checking that the template is usable.
 
@@ -49,7 +49,7 @@ Open a template's **View** action to check it before deploying from it. The dial
 
 Use this view to confirm the required disk layout and pool origin, that every required switch still exists, and that no credentials or machine-specific identity were accidentally left in Cloud-Init data.
 
-![Template View dialog with Basic details and tabs for Storage, Network, and Cloud-Init](./vm-template-view.png)
+![Template View dialog with Basic details and tabs for Storage, Network, and Cloud-Init](./vm-template-view.webp)
 
 ## Create VMs from a template
 
@@ -59,13 +59,13 @@ Choose **Create VM** on a template. The dialog loads the template and the node's
 
 Choose a unique **RID**, optionally set a name, and select a destination pool for every template storage item. Sylve suggests the original pool when it is available, but each disk can be mapped to a different available pool.
 
-![Create VM from template in Single mode with a new RID, name, and per-disk storage pool mappings](./vm-template-create-single.png)
+![Create VM from template in Single mode with a new RID, name, and per-disk storage pool mappings](./vm-template-create-single.webp)
 
 ### Multiple VMs
 
 Choose a **Starting RID**, a **Count**, and an optional **Name Prefix**. Sylve creates a consecutive RID range. A batch can contain up to 200 VMs, and every RID and generated name must be available before creation begins.
 
-![Create VMs from template in Multiple mode with a RID range, name prefix, storage mappings, and Cloud-Init identity rewriting](./vm-template-create-multiple.png)
+![Create VMs from template in Multiple mode with a RID range, name prefix, storage mappings, and Cloud-Init identity rewriting](./vm-template-create-multiple.webp)
 
 | Field | Description |
 | --- | --- |
@@ -92,4 +92,4 @@ Templates are node-local. Create the template and its VMs on the same node, or u
 
 Deleting a template removes its template storage datasets and its template definition. It does not delete VMs that were previously created from it because their storage is independent. Keep the template while you need to create more identical VMs or retain it as a reusable golden image.
 
-![Template deletion confirmation explaining that template storage is removed while existing VMs remain](./vm-template-delete.png)
+![Template deletion confirmation explaining that template storage is removed while existing VMs remain](./vm-template-delete.webp)
