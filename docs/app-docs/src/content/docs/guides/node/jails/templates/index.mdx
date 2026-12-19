@@ -3,17 +3,17 @@ title: Templates
 description: Capture reusable jail templates and create one or more jails from them.
 ---
 
-import templatesTree from './jail-templates-tree.png';
-import createAction from './jail-template-create-action.png';
-import createName from './jail-template-create-name.png';
-import contextMenu from './jail-template-context-menu.png';
-import viewBasic from './jail-template-view-basic.png';
-import viewNetwork from './jail-template-view-network.png';
-import viewStorage from './jail-template-view-storage.png';
-import viewAdvanced from './jail-template-view-advanced.png';
-import createSingle from './jail-template-create-single.png';
-import createMultiple from './jail-template-create-multiple.png';
-import deleteTemplate from './jail-template-delete.png';
+import templatesTree from './jail-templates-tree.webp';
+import createAction from './jail-template-create-action.webp';
+import createName from './jail-template-create-name.webp';
+import contextMenu from './jail-template-context-menu.webp';
+import viewBasic from './jail-template-view-basic.webp';
+import viewNetwork from './jail-template-view-network.webp';
+import viewStorage from './jail-template-view-storage.webp';
+import viewAdvanced from './jail-template-view-advanced.webp';
+import createSingle from './jail-template-create-single.webp';
+import createMultiple from './jail-template-create-multiple.webp';
+import deleteTemplate from './jail-template-delete.webp';
 
 Jail templates let you capture a stopped jail as a reusable ZFS-backed image. A template preserves the jail's base filesystem and supported configuration, while leaving the source jail intact. You can then create one jail or a sequential group of up to 200 jails from that template.
 
@@ -32,7 +32,7 @@ Before continuing:
 
 1. Apply pending package, configuration, and application updates.
 2. Remove temporary files, credentials, host-specific state, and data that every new jail should not inherit.
-3. Review network, fstab, DevFS, resolver, and lifecycle-hook settings for node-specific dependencies.
+3. Review network switch references, VLAN policies, default-gateway roles, fstab, DevFS, resolver, and lifecycle-hook settings for node-specific dependencies.
 4. Stop the jail and confirm that no lifecycle task is still running.
 5. Confirm that the source pool has enough free space for another copy of the jail's base dataset tree.
 
@@ -76,7 +76,9 @@ The saved configuration includes:
 - Execution timeout
 - Additional and allowed jail options
 - Metadata and lifecycle hooks
-- Network switch references, DHCP, SLAAC, and default-gateway behavior
+- Network switch references, DHCP, SLAAC, default-gateway role, and VLAN policy
+
+Host-interface attachments are node-local and are not captured in a template. Add a host interface on a created jail if the workload needs one.
 
 When a jail is created from the template, Sylve automatically rebases fstab destination
 mountpoints beneath the captured jail root onto the new jail's actual root mountpoint. It
@@ -104,7 +106,7 @@ Some identity-specific values are intentionally not reused:
 | **Additional storage outside the captured base tree** | Not recreated as separate storage attachments. Attach or recreate it after creation. |
 
 :::note
-Switch references are preserved by their node-local switch IDs. Every referenced switch must still exist on the node where the template is used.
+Switch references are preserved by their node-local switch IDs. Every referenced switch must still exist on the node where the template is used and remain compatible with the saved switch type and VLAN policy. Each switch attachment keeps its saved VLAN policy, DHCP, SLAAC, and default-gateway role, and receives a new MAC object when a jail is created.
 :::
 
 ## Inspect a template
@@ -128,6 +130,8 @@ The **Basic** tab shows the template ID, FreeBSD or Linux type, source jail, cre
 ### Network
 
 The **Network** tab shows IPv4 and IPv6 inheritance, each saved interface and switch type, and its DHCP, SLAAC, and default-gateway behavior. Captured resolver content appears below the interface list when present.
+
+The saved default-gateway role and VLAN policy are retained and applied to created jails, but this viewer does not display them. Review them on the source jail's [Network](/guides/node/jails/network/) page before capture.
 
 Remember that the displayed interface definitions do not contain the source jail's MAC, static IP, or gateway objects. New MAC objects are generated during creation.
 
@@ -200,7 +204,7 @@ Before queueing creation, Sylve verifies the complete request as one plan:
 - Every CTID is valid, unique in the request, and unused by both VMs and jails across the cluster.
 - Every generated jail name is valid, unique in the request, and unused on the current node.
 - The target datasets do not already exist.
-- The template dataset and referenced network switches are available.
+- The template dataset and referenced network switches are available and compatible with the saved switch type and VLAN policy.
 - The selected pool has enough estimated free space for every requested copy.
 - Linux template interfaces do not request DHCP or SLAAC.
 - No more than one saved interface is marked as the default gateway.
