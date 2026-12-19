@@ -189,6 +189,12 @@ func TestRouteRules(t *testing.T) {
 		{"a group's members get all its grants", http.MethodPut, "/api/auth/acl-groups/:name", need(pathRoot, authSvc.PermissionsModify)},
 		{"a grant is checked on its own path", http.MethodPost, "/api/auth/grants", inHandler},
 		{"the target node checks forwarded requests", http.MethodDelete, "/api/nodes/:node/*path", anyUser},
+		{"the second login step has no session yet", http.MethodPost, "/api/auth/login/2fa", public},
+		{"everyone manages their own 2FA", http.MethodPost, "/api/auth/2fa/enroll/begin", anyUser},
+		{"turning your own 2FA off needs a code, not a privilege", http.MethodPost, "/api/auth/2fa/disable", anyUser},
+		{"resetting someone else's 2FA is checked against them", http.MethodDelete, "/api/auth/users/:userId/2fa", inHandler},
+		{"setting up someone else's 2FA is checked against them", http.MethodPost, "/api/auth/users/:userId/2fa/enroll/begin", inHandler},
+		{"unlocking someone's sign-in is checked against them", http.MethodPost, "/api/auth/users/:userId/2fa/unlock", inHandler},
 	}
 	for _, tt := range tests {
 		if rule, ok := routeRuleFor(tt.method, tt.path); !ok || !reflect.DeepEqual(rule, tt.want) {

@@ -150,7 +150,7 @@ func OIDCCallbackHandler(authService *auth.Service) gin.HandlerFunc {
 			writeOIDCLoginError(c, err)
 			return
 		}
-		completeLogin(c, authService, userID, token)
+		completeLogin(c, authService, userID, token, nil)
 	}
 }
 

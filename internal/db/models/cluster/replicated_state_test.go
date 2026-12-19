@@ -46,6 +46,7 @@ func TestReplicatedStateManifestCoversSnapshotAndExcludesLocalState(t *testing.T
 		"replication_run_operations",
 		"replication_transition_events",
 		"scheduled_run_receipts",
+		"sylve_user_mfa",
 		"sylve_users",
 	}
 	manifest := ReplicatedStateManifest()

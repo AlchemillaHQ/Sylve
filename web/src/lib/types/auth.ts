@@ -42,6 +42,7 @@ export const UserSchema = z.object({
 	shared: z.boolean().default(false),
 	nameTaken: z.boolean().default(false),
 	passkeyEligible: z.boolean(),
+	twoFactorEnabled: z.boolean().default(false),
 	createdAt: z.string(),
 	updatedAt: z.string(),
 	lastLoginTime: z.string(),

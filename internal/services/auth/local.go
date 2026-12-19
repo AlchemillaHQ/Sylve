@@ -9,9 +9,11 @@
 package auth
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/alchemillahq/sylve/internal/db/models"
@@ -179,26 +181,62 @@ func (s *Service) shareLocalUsers(ctx context.Context) error {
 	if err := s.DB.Where("source = ? AND NOT shared AND password != ''", "local").Find(&own).Error; err != nil {
 		return fmt.Errorf("failed_to_list_local_users: %w", err)
 	}
+	slices.SortStableFunc(own, func(a, b models.User) int {
+		return cmp.Compare(boolRank(a.TOTP != ""), boolRank(b.TOTP != ""))
+	})
 	for _, user := range own {
 		if isSuperuser(user.Username, RealmSylve) {
 			continue
 		}
-		shared, err := s.nameShared(user.Username)
-		if err != nil {
-			return fmt.Errorf("failed_to_check_shared_users: %w", err)
-		}
-		if shared {
-			continue
-		}
-		if err := s.propose(ctx, "sylve_user", "create", clusterModels.SylveUser{
-			Username: user.Username, Password: user.Password, FullName: user.FullName,
-			Email: user.Email, Notes: user.Notes, Locked: user.Locked,
-			DisablePassword: user.DisablePassword, ConfirmGuestActions: user.ConfirmGuestActions,
-		}); err != nil {
+		if err := s.shareLocalUser(ctx, user.ID); err != nil {
 			return fmt.Errorf("failed_to_share_%s: %w", user.Username, err)
 		}
 	}
 	return nil
+}
+
+func boolRank(value bool) int {
+	if value {
+		return 1
+	}
+	return 0
+}
+
+func (s *Service) shareLocalUser(ctx context.Context, userID uint) error {
+	s.mfaMu.Lock()
+	defer s.mfaMu.Unlock()
+
+	var user models.User
+	if err := s.DB.Where("id = ? AND source = ? AND NOT shared AND password != ''", userID, "local").
+		Limit(1).Find(&user).Error; err != nil {
+		return err
+	}
+	if user.ID == 0 {
+		return nil
+	}
+	shared, err := s.nameShared(user.Username)
+	if err != nil {
+		return fmt.Errorf("failed_to_check_shared_users: %w", err)
+	}
+	if shared {
+		return nil
+	}
+	sylveUser := clusterModels.SylveUser{
+		Username: user.Username, Password: user.Password, FullName: user.FullName,
+		Email: user.Email, Notes: user.Notes, Locked: user.Locked,
+		DisablePassword: user.DisablePassword, ConfirmGuestActions: user.ConfirmGuestActions,
+	}
+	if user.TOTP == "" {
+		return s.propose(ctx, "sylve_user", "create", sylveUser)
+	}
+	return s.propose(ctx, "sylve_user", "create_with_mfa", clusterModels.SylveUserCreateWithMFA{
+		User: sylveUser,
+		MFA: clusterModels.SylveUserMFASet{
+			Username:      user.Username,
+			TOTPSecret:    user.TOTP,
+			RecoveryCodes: user.RecoveryCodes,
+		},
+	})
 }
 
 func (s *Service) GetNextUID() (int, error) {

@@ -1,9 +1,13 @@
 <script lang="ts">
+	import { getJWTClaims } from '$lib/api/auth';
 	import { listGroups } from '$lib/api/auth/groups';
 	import { deleteUser, listUsers } from '$lib/api/auth/local';
 	import PamUserForm from '$lib/components/custom/Authentication/PamUserForm.svelte';
 	import ImportUser from '$lib/components/custom/Authentication/ImportUser.svelte';
 	import Passkeys from '$lib/components/custom/Authentication/Passkeys.svelte';
+	import TwoFactor from '$lib/components/custom/Authentication/TwoFactor.svelte';
+	import { storage } from '$lib';
+	import { isDemoMode } from '$lib/demo/runtime';
 	import AlertDialog from '$lib/components/custom/Dialog/Alert.svelte';
 	import SpanWithIcon from '$lib/components/custom/SpanWithIcon.svelte';
 	import TreeTable from '$lib/components/custom/TreeTable.svelte';
@@ -65,6 +69,10 @@
 				title: 'Management'
 			},
 			{
+				field: 'twoFactor',
+				title: '2FA'
+			},
+			{
 				field: 'lastUsage',
 				title: 'Last Usage',
 				formatter: (cell: CellComponent) => {
@@ -88,6 +96,7 @@
 			email: user.email,
 			uid: user.uid,
 			management: user.externallyManaged ? 'External' : 'Managed',
+			twoFactor: user.twoFactorEnabled ? 'On' : 'Off',
 			lastUsage: user.lastLoginTime ? convertDbTime(user.lastLoginTime) : 'Never',
 			createdAt: user.createdAt ? convertDbTime(user.createdAt) : 'Never'
 		}));
@@ -149,6 +158,19 @@
 
 	let reload = $state(false);
 	let deleting = $state(false);
+	const claims = getJWTClaims();
+
+	function isSelf(user: User): boolean {
+		const authType = claims?.custom_claims.authType;
+		return (
+			user.username === claims?.custom_claims.username &&
+			user.source === (authType === 'sylve' ? 'local' : authType)
+		);
+	}
+
+	function ownTwoFactor(user: User): boolean {
+		return !isDemoMode && isSelf(user) && data.node === storage.localHostname;
+	}
 
 	watch(
 		() => reload,
@@ -174,6 +196,8 @@
 		delete: { open: false, removeHome: false },
 		edit: { open: false },
 		passkeys: { open: false },
+		twoFactor: { open: false },
+		ownTwoFactor: { open: false },
 		import: { open: false }
 	});
 
@@ -185,6 +209,8 @@
 			modals.delete.open = false;
 			modals.edit.open = false;
 			modals.passkeys.open = false;
+			modals.twoFactor.open = false;
+			modals.ownTwoFactor.open = false;
 			modals.import.open = false;
 		}
 	);
@@ -241,6 +267,26 @@
 				<SpanWithIcon icon="icon-[mdi--fingerprint]" size="h-4 w-4" gap="gap-2" title="Passkeys" />
 			</Button>
 		{/if}
+
+		{#if type === 'twoFactor' && activeUser && ownTwoFactor(activeUser)}
+			<Button
+				onclick={() => (modals.ownTwoFactor.open = true)}
+				size="sm"
+				variant="outline"
+				class="h-6.5 pointer-events-auto!"
+			>
+				<SpanWithIcon icon="icon-[mdi--shield-key]" size="h-4 w-4" gap="gap-2" title="2FA" />
+			</Button>
+		{:else if type === 'twoFactor' && activeUser && !isSelf(activeUser)}
+			<Button
+				onclick={() => (modals.twoFactor.open = true)}
+				size="sm"
+				variant="outline"
+				class="h-6.5 pointer-events-auto!"
+			>
+				<SpanWithIcon icon="icon-[mdi--shield-key]" size="h-4 w-4" gap="gap-2" title="2FA" />
+			</Button>
+		{/if}
 	{/if}
 {/snippet}
 
@@ -255,6 +301,7 @@
 		{@render button('delete')}
 		{@render button('edit')}
 		{@render button('passkeys')}
+		{@render button('twoFactor')}
 
 		<Button
 			onclick={() => (modals.import.open = !modals.import.open)}
@@ -310,6 +357,25 @@
 
 {#if modals.import.open}
 	<ImportUser bind:open={modals.import.open} hostname={data.node} bind:reload />
+{/if}
+
+{#if modals.ownTwoFactor.open}
+	<TwoFactor
+		onClose={() => {
+			modals.ownTwoFactor.open = false;
+			reload = true;
+		}}
+	/>
+{/if}
+
+{#if modals.twoFactor.open && activeUser}
+	<TwoFactor
+		target={{ id: activeUser.id, name: activeUser.username, node: data.node }}
+		onClose={() => {
+			modals.twoFactor.open = false;
+			reload = true;
+		}}
+	/>
 {/if}
 
 <AlertDialog

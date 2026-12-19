@@ -220,7 +220,7 @@ func writePasskeyManagementError(c *gin.Context, operation string, err error) {
 }
 
 // @Summary Finish passkey login
-// @Description Verify a WebAuthn assertion and create a local administrator session
+// @Description Verify a WebAuthn assertion and create a local administrator session. If the authenticator didn't verify the user and the account has two-factor authentication, a second_factor_required challenge is returned instead, finished at /auth/login/2fa.
 // @Tags Authentication
 // @Accept json
 // @Produce json
@@ -254,13 +254,13 @@ func FinishPasskeyLoginHandler(authService *auth.Service) gin.HandlerFunc {
 			return
 		}
 
-		user, token, err := authService.FinishPasskeyLogin(req.RequestID, req.Credential, req.Remember, rpID, origin)
+		result, err := authService.FinishPasskeyLogin(req.RequestID, req.Credential, req.Remember, rpID, origin)
 		if err != nil {
 			writePasskeyLoginError(c, err)
 			return
 		}
 
-		completeLogin(c, authService, user.ID, token)
+		respondToLogin(c, authService, result)
 	}
 }
 

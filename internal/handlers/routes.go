@@ -150,6 +150,7 @@ func RegisterRoutes(r *gin.Engine,
 	publicAuth.Use(middleware.RequestLoggerMiddleware(telemetryDB, authService))
 	{
 		publicAuth.POST("/login", authHandlers.LoginHandler(authService))
+		publicAuth.POST("/login/2fa", authHandlers.SecondFactorLoginHandler(authService))
 		publicAuth.POST("/passkeys/login/begin", authHandlers.BeginPasskeyLoginHandler(authService))
 		publicAuth.POST("/passkeys/login/finish", authHandlers.FinishPasskeyLoginHandler(authService))
 		publicAuth.POST("/oidc/:realm/start", authHandlers.StartOIDCLoginHandler(authService))
@@ -943,6 +944,11 @@ func RegisterRoutes(r *gin.Engine,
 		authSession.POST("/download-tickets", systemHandlers.CreateDownloadTicket(authService))
 		authSession.GET("/preferences", authHandlers.GetUserPreferencesHandler(authService))
 		authSession.GET("/permissions", authHandlers.PermissionsHandler(authService))
+		authSession.GET("/2fa", authHandlers.TwoFactorStatusHandler(authService))
+		authSession.POST("/2fa/enroll/begin", authHandlers.BeginTOTPEnrollmentHandler(authService))
+		authSession.POST("/2fa/enroll/finish", authHandlers.FinishTOTPEnrollmentHandler(authService))
+		authSession.POST("/2fa/recovery-codes", authHandlers.RegenerateRecoveryCodesHandler(authService))
+		authSession.POST("/2fa/disable", authHandlers.DisableTwoFactorHandler(authService))
 	}
 
 	authManagement := api.Group("/auth")
@@ -997,6 +1003,12 @@ func RegisterRoutes(r *gin.Engine,
 		users.POST("/pam", authHandlers.CreatePamUserHandler(authService))
 		users.GET("/:userId/passkeys", authHandlers.ListUserPasskeysHandler(authService))
 		users.DELETE("/:userId/passkeys/:credentialId", authHandlers.DeleteUserPasskeyHandler(authService))
+		users.GET("/:userId/2fa", authHandlers.UserTwoFactorStatusHandler(authService))
+		users.POST("/:userId/2fa/enroll/begin", authHandlers.BeginUserTOTPEnrollmentHandler(authService))
+		users.POST("/:userId/2fa/enroll/finish", authHandlers.FinishUserTOTPEnrollmentHandler(authService))
+		users.POST("/:userId/2fa/recovery-codes", authHandlers.RegenerateUserRecoveryCodesHandler(authService))
+		users.POST("/:userId/2fa/unlock", authHandlers.UnlockUserSignInHandler(authService))
+		users.DELETE("/:userId/2fa", authHandlers.ResetUserTwoFactorHandler(authService))
 		users.DELETE("/:userId", authHandlers.DeleteUserHandler(authService))
 		users.PUT("/:userId", authHandlers.EditUserHandler(authService))
 	}

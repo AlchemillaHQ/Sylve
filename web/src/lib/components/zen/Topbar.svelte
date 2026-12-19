@@ -12,6 +12,7 @@ under sponsorship from the FreeBSD Foundation.
 	import { page } from '$app/state';
 	import { languageArr, storage } from '$lib';
 	import { getJWTClaims, logOut } from '$lib/api/auth';
+	import TwoFactor from '$lib/components/custom/Authentication/TwoFactor.svelte';
 	import TaskActivity from '$lib/components/custom/Task/Activity.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
@@ -33,6 +34,7 @@ under sponsorship from the FreeBSD Foundation.
 	let datacenter = $derived(isDatacenterScope(page.url.pathname));
 	let languages = $state(false);
 	let picked = false;
+	let twoFactorOpen = $state(false);
 
 	void loadCluster();
 </script>
@@ -130,6 +132,10 @@ under sponsorship from the FreeBSD Foundation.
 				</DropdownMenu.Item>
 
 				{#if !isDemoMode}
+					<DropdownMenu.Item class="cursor-pointer" onclick={() => (twoFactorOpen = true)}>
+						<span class="icon-[lucide--shield-check] size-4"></span>
+						<span>2FA</span>
+					</DropdownMenu.Item>
 					<DropdownMenu.Separator />
 					<DropdownMenu.Item class="cursor-pointer" onclick={() => logOut()}>
 						<span class="icon-[lucide--log-out] size-4"></span>
@@ -140,3 +146,7 @@ under sponsorship from the FreeBSD Foundation.
 		</DropdownMenu.Root>
 	</div>
 </header>
+
+{#if twoFactorOpen}
+	<TwoFactor onClose={() => (twoFactorOpen = false)} />
+{/if}

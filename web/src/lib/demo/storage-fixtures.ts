@@ -300,6 +300,7 @@ function userFromPayload(
 		shared: previous?.shared ?? source === 'local',
 		nameTaken: false,
 		passkeyEligible: source === 'local' && booleanValue(body, 'admin', previous?.admin ?? false),
+		twoFactorEnabled: previous?.twoFactorEnabled ?? false,
 		createdAt: previous?.createdAt ?? now,
 		updatedAt: now,
 		lastLoginTime: previous?.lastLoginTime ?? '',
@@ -791,6 +792,7 @@ function createUsersAndGroups(): { users: User[]; groups: Group[] } {
 			shared: true,
 			nameTaken: false,
 			passkeyEligible: true,
+			twoFactorEnabled: false,
 			createdAt,
 			updatedAt,
 			lastLoginTime: '2026-08-14T11:38:00.000Z',
@@ -818,6 +820,7 @@ function createUsersAndGroups(): { users: User[]; groups: Group[] } {
 			shared: true,
 			nameTaken: false,
 			passkeyEligible: false,
+			twoFactorEnabled: true,
 			createdAt,
 			updatedAt,
 			lastLoginTime: '2026-08-13T16:14:00.000Z',
@@ -845,6 +848,7 @@ function createUsersAndGroups(): { users: User[]; groups: Group[] } {
 			shared: true,
 			nameTaken: false,
 			passkeyEligible: false,
+			twoFactorEnabled: false,
 			createdAt,
 			updatedAt,
 			lastLoginTime: '2026-08-12T09:05:00.000Z',
@@ -872,6 +876,7 @@ function createUsersAndGroups(): { users: User[]; groups: Group[] } {
 			shared: false,
 			nameTaken: false,
 			passkeyEligible: false,
+			twoFactorEnabled: false,
 			createdAt,
 			updatedAt,
 			lastLoginTime: '2026-08-14T10:22:00.000Z',
@@ -3077,6 +3082,63 @@ export function handleDemoStorageRequest<T = unknown>(
 			{ id: user.id, username: user.username },
 			'user_deleted'
 		) as DemoStorageResponse<T>;
+	}
+	authMatch = path.match(
+		/^\/auth\/users\/(\d+)\/2fa(?:\/(enroll\/begin|enroll\/finish|recovery-codes|unlock))?$/
+	);
+	if (authMatch) {
+		const user = state.users.find((item) => item.id === Number(authMatch?.[1]));
+		if (!user) return failure('user_not_found', 'user_not_found') as DemoStorageResponse<T>;
+		const action = authMatch[2] ?? '';
+		const recoveryCodes = Array.from({ length: 10 }, (_, i) => `dem${i}${i}-c0de${i}`);
+		if (action === '' && method === 'GET') {
+			return success({
+				eligible: user.source !== 'oidc' && !user.disablePassword,
+				enabled: user.twoFactorEnabled,
+				sharedAcrossCluster: user.shared,
+				recoveryCodesLeft: user.twoFactorEnabled ? recoveryCodes.length : 0
+			}) as DemoStorageResponse<T>;
+		}
+		if (action === '' && method === 'DELETE') {
+			if (!user.twoFactorEnabled)
+				return failure(
+					'two_factor_not_enabled',
+					'two_factor_not_enabled'
+				) as DemoStorageResponse<T>;
+			user.twoFactorEnabled = false;
+			return success(null, 'two_factor_reset') as DemoStorageResponse<T>;
+		}
+		if (action === 'enroll/begin' && method === 'POST') {
+			if (user.twoFactorEnabled)
+				return failure(
+					'two_factor_already_enabled',
+					'two_factor_already_enabled'
+				) as DemoStorageResponse<T>;
+			const secret = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
+			return success({
+				requestId: `demo-totp-${Date.now().toString(36)}`,
+				secret,
+				uri: `otpauth://totp/Sylve:${encodeURIComponent(user.username)}?secret=${secret}&issuer=Sylve&algorithm=SHA1&digits=6&period=30`,
+				expiresAt: new Date(Date.now() + 10 * 60 * 1000).toISOString()
+			}) as DemoStorageResponse<T>;
+		}
+		if (action === 'enroll/finish' && method === 'POST') {
+			if (!/^\d{6}$/.test(stringValue(body, 'code')))
+				return failure('invalid_second_factor', 'invalid_second_factor') as DemoStorageResponse<T>;
+			user.twoFactorEnabled = true;
+			return success({ recoveryCodes }, 'two_factor_enabled') as DemoStorageResponse<T>;
+		}
+		if (action === 'recovery-codes' && method === 'POST') {
+			if (!user.twoFactorEnabled)
+				return failure(
+					'two_factor_not_enabled',
+					'two_factor_not_enabled'
+				) as DemoStorageResponse<T>;
+			return success({ recoveryCodes }, 'recovery_codes_regenerated') as DemoStorageResponse<T>;
+		}
+		if (action === 'unlock' && method === 'POST') {
+			return success(null, 'sign_in_unlocked') as DemoStorageResponse<T>;
+		}
 	}
 	authMatch = path.match(/^\/auth\/users\/(\d+)\/passkeys$/);
 	if (authMatch && method === 'GET') {

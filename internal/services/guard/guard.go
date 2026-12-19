@@ -40,9 +40,11 @@ const (
 var protectionOrder = []string{guardModels.ProtectionSylve, guardModels.ProtectionSSH}
 
 var countedSignInFailures = map[string]bool{
-	"user_not_found":       true,
-	"password_mismatch":    true,
-	"credentials_rejected": true,
+	"user_not_found":         true,
+	"password_mismatch":      true,
+	"credentials_rejected":   true,
+	"totp_mismatch":          true,
+	"recovery_code_mismatch": true,
 }
 
 var authLogPath = "/var/log/auth.log"

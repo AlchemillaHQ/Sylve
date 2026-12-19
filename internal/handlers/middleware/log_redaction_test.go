@@ -44,6 +44,19 @@ func TestShouldRedactAuditPayload(t *testing.T) {
 		want bool
 	}{
 		{path: "/api/auth/login", want: true},
+		{path: "/api/auth/login/2fa", want: true},
+		{path: "/api/auth/2fa", want: true},
+		{path: "/api/auth/2fa/enroll/begin", want: true},
+		{path: "/api/auth/2fa/enroll/finish", want: true},
+		{path: "/api/auth/2fa/recovery-codes", want: true},
+		{path: "/api/auth/2fa/disable", want: true},
+		{path: "/api/auth/users/12/2fa", want: true},
+		{path: "/api/auth/users/12/2fa/enroll/begin", want: true},
+		{path: "/api/auth/users/12/2fa/recovery-codes", want: true},
+		{path: "/api/auth/users/12", want: false},
+		{path: "/api/auth/users/12/2factor", want: false},
+		{path: "/api/auth/users/x/2fa", want: true},
+		{path: "/api/auth/users/ 12/2fa/enroll/begin", want: true},
 		{path: "/api/directory-services/active-directory/join", want: true},
 		{path: "/api/directory-services/kerberos/keytabs/1", want: true},
 		{path: "/api/directory-services-other", want: false},
@@ -74,6 +87,45 @@ func TestShouldRedactAuditPayload(t *testing.T) {
 		if got := shouldRedactAuditPayload(tc.path); got != tc.want {
 			t.Fatalf("path=%s expected=%v got=%v", tc.path, tc.want, got)
 		}
+	}
+	for _, path := range []string{
+		"/api/auth/2fa/enroll/begin", "/api/auth/2fa/enroll/finish", "/api/auth/2fa/recovery-codes",
+		"/api/auth/users/12/2fa/enroll/begin", "/api/auth/users/12/2fa/enroll/finish", "/api/auth/users/12/2fa/recovery-codes",
+		"/api/auth/users/ 12/2fa/enroll/begin",
+	} {
+		if !shouldRedactAuditResponse(path) {
+			t.Fatalf("response of %s holds a secret or recovery codes and must be redacted", path)
+		}
+	}
+	for _, key := range []string{"recoveryCode", "recoveryCodes", "totpSecret", "keepTokenHash"} {
+		if !isSensitiveAuditKey(key) {
+			t.Fatalf("%s isn't redacted", key)
+		}
+	}
+}
+
+func TestSecondFactorSignInIsAuditedWithoutTheCode(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	auditDB := testutil.NewSQLiteTestDB(t, &infoModels.AuditRecord{})
+	router := gin.New()
+	router.Use(RequestLoggerMiddleware(auditDB, nil))
+	router.POST("/api/auth/login/2fa", func(c *gin.Context) {
+		c.JSON(http.StatusForbidden, gin.H{"status": "error", "error": "invalid_second_factor"})
+	})
+
+	req := httptest.NewRequest(http.MethodPost, "/api/auth/login/2fa", bytes.NewBufferString(`{"method":"totp","code":"123456"}`))
+	req.Header.Set("Content-Type", "application/json")
+	router.ServeHTTP(httptest.NewRecorder(), req)
+
+	var records []infoModels.AuditRecord
+	if err := auditDB.Find(&records).Error; err != nil {
+		t.Fatal(err)
+	}
+	if len(records) != 1 {
+		t.Fatalf("audit rows = %d, want the second sign-in step recorded", len(records))
+	}
+	if records[0].User != "anonymous" || records[0].Status != "client_error" || strings.Contains(records[0].Action, "123456") {
+		t.Fatalf("audit row = %+v", records[0])
 	}
 }
 

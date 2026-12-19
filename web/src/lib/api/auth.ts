@@ -10,6 +10,7 @@
 
 import { browser } from '$app/environment';
 import { storage } from '$lib';
+import type { SecondFactorMethod } from '$lib/api/auth/twoFactor';
 import { useSafeGoto } from '$lib/hooks/navigation.svelte';
 import { UserPreferencesSchema, type JWTClaims, type UserPreferences } from '$lib/types/auth';
 import type { APIResponse } from '$lib/types/common';
@@ -101,6 +102,10 @@ function showLoginFailure(
 		message = 'This PAM account is not registered in Sylve';
 	} else if (hasErrorCode(data, 'too_many_attempts')) {
 		message = 'Too many login attempts. Please try again later';
+	} else if (hasErrorCode(data, 'invalid_second_factor')) {
+		message = 'That code isn’t right';
+	} else if (hasErrorCode(data, 'second_factor_expired')) {
+		message = 'The sign-in expired, please log in again';
 	}
 
 	toast.error(message, {
@@ -132,12 +137,74 @@ async function clearCachedAPIData() {
 	}
 }
 
+export type SecondFactorChallenge = { requestId: string; expiresAt: string };
+export type SecondFactorOutcome = 'ok' | 'retry' | 'restart';
+
+function readSecondFactor(responseData: JSONRecord | null): SecondFactorChallenge | null {
+	if (readStringField(responseData, 'message') !== 'second_factor_required') return null;
+	const data = readRecordField(responseData, 'data');
+	const requestId = readStringField(data, 'requestId');
+	return requestId ? { requestId, expiresAt: readStringField(data, 'expiresAt') } : null;
+}
+
+function warnAboutRecoveryCodes(payload: unknown): void {
+	const left = asJSONRecord(payload)?.recoveryCodesLeft;
+	if (typeof left !== 'number' || left > 3) return;
+	toast.warning(
+		left === 0
+			? 'That was your last recovery code. Create new ones from the account menu.'
+			: `${left} recovery ${left === 1 ? 'code' : 'codes'} left. Create new ones from the account menu.`,
+		{ position: 'bottom-center', duration: 10000 }
+	);
+}
+
+export async function finishSecondFactor(
+	requestId: string,
+	method: SecondFactorMethod,
+	code: string
+): Promise<SecondFactorOutcome> {
+	const path = '/api/auth/login/2fa';
+	try {
+		const response = await fetch(path, {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ requestId, method, code: code.trim() })
+		});
+		const responseData = await parseJSONResponse(response);
+
+		if (response.status === 200 && responseData) {
+			if (applySuccessfulLogin(responseData.data)) {
+				warnAboutRecoveryCodes(responseData.data);
+				await clearCachedAPIData();
+				return 'ok';
+			}
+			toast.error(
+				hasMissingHostname(responseData.data)
+					? SYSTEM_HOSTNAME_NOT_CONFIGURED_MESSAGE
+					: 'Invalid response received',
+				{ position: 'bottom-center' }
+			);
+			return 'restart';
+		}
+
+		const data = (responseData || {}) as APIResponse;
+		showLoginFailure(data, path, response.status, 'Authentication failed');
+		return hasErrorCode(data, 'invalid_second_factor') || hasErrorCode(data, 'validation_error')
+			? 'retry'
+			: 'restart';
+	} catch (error) {
+		console.error('Second factor error:', error);
+		toast.error('Fatal error logging in, check logs!', { position: 'bottom-center' });
+		return 'retry';
+	}
+}
+
 export async function login(
 	username: string,
 	password: string,
 	authType: string,
 	remember: boolean
-): Promise<boolean> {
+): Promise<boolean | SecondFactorChallenge> {
 	try {
 		if (username === '' || password === '') {
 			toast.error('Credentials are required', {
@@ -171,6 +238,8 @@ export async function login(
 		const responseData = await parseJSONResponse(response);
 
 		if (response.status === 200 && responseData) {
+			const secondFactor = readSecondFactor(responseData);
+			if (secondFactor) return secondFactor;
 			if (applySuccessfulLogin(responseData.data)) {
 				await clearCachedAPIData();
 				return true;
@@ -332,7 +401,9 @@ function isLoginOptionsJSON(value: unknown): value is LoginOptionsJSON {
 	return record !== null && typeof record.challenge === 'string';
 }
 
-export async function loginWithPasskey(remember: boolean): Promise<boolean> {
+export async function loginWithPasskey(
+	remember: boolean
+): Promise<boolean | SecondFactorChallenge> {
 	try {
 		if (!isPasskeySupported()) {
 			toast.error('Passkeys require HTTPS and browser WebAuthn support', {
@@ -390,6 +461,9 @@ export async function loginWithPasskey(remember: boolean): Promise<boolean> {
 
 		const finishResponseData = await parseJSONResponse(finishResponse);
 		const finishData = finishResponseData?.data;
+		const secondFactor =
+			finishResponse.status === 200 ? readSecondFactor(finishResponseData) : null;
+		if (secondFactor) return secondFactor;
 		if (finishResponse.status === 200 && finishData) {
 			if (applySuccessfulLogin(finishData)) {
 				await clearCachedAPIData();

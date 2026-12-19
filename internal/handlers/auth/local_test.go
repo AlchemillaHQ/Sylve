@@ -46,6 +46,7 @@ func newTestAuthService(t *testing.T) *authService.Service {
 		&clusterModels.ACLGrant{},
 		&clusterModels.ACLRole{},
 		&clusterModels.SylveUser{},
+		&clusterModels.SylveUserMFA{},
 		&clusterModels.ACLGroup{},
 		&clusterModels.AuthRealm{},
 		&clusterModels.OIDCUser{},

@@ -104,6 +104,15 @@ func RegisterSylveUserHandlers(f *FSMDispatcher) {
 		return mirrorSylveUser(db, rename.To)
 	})
 	OnSince(f, aclProtocol, "sylve_user", "delete", func(db *gorm.DB, user *SylveUser) error {
+		var existing SylveUser
+		if err := db.Where("username = ?", user.Username).Limit(1).Find(&existing).Error; err != nil {
+			return err
+		}
+		if existing.ID != 0 {
+			if err := db.Where("sylve_user_id = ?", existing.ID).Delete(&SylveUserMFA{}).Error; err != nil {
+				return err
+			}
+		}
 		if err := db.Where("username = ?", user.Username).Delete(&SylveUser{}).Error; err != nil {
 			return err
 		}
@@ -129,6 +138,10 @@ func RegisterSylveUserHandlers(f *FSMDispatcher) {
 // A row the node holds for someone else, a PAM user or a local user it hasn't shared, keeps the
 // name. Only the node that shared a local user has its exact password hash, so that row is adopted.
 func mirrorSylveUser(db *gorm.DB, username string) error {
+	return mirrorSylveUserKeeping(db, username, "")
+}
+
+func mirrorSylveUserKeeping(db *gorm.DB, username, keepTokenHash string) error {
 	var shared SylveUser
 	if err := db.Where("username = ?", username).First(&shared).Error; err != nil {
 		return err
@@ -137,6 +150,14 @@ func mirrorSylveUser(db *gorm.DB, username string) error {
 	if err != nil {
 		return err
 	}
+	var mfa SylveUserMFA
+	if err := db.Where("sylve_user_id = ?", shared.ID).Limit(1).Find(&mfa).Error; err != nil {
+		return err
+	}
+	recoveryCodes := mfa.RecoveryCodes
+	if recoveryCodes == nil {
+		recoveryCodes = models.StringList{}
+	}
 	var row models.User
 	err = db.Where("username = ?", username).First(&row).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -144,6 +165,7 @@ func mirrorSylveUser(db *gorm.DB, username string) error {
 			Username: shared.Username, Password: shared.Password, FullName: shared.FullName,
 			Email: shared.Email, Notes: shared.Notes, Locked: shared.Locked,
 			DisablePassword: shared.DisablePassword, ConfirmGuestActions: shared.ConfirmGuestActions,
+			TOTP: mfa.TOTPSecret, RecoveryCodes: recoveryCodes,
 			Source: "local", Shared: true, SharedClusterID: clusterID, SharedUserID: shared.ID,
 		}).Error
 	}
@@ -153,8 +175,13 @@ func mirrorSylveUser(db *gorm.DB, username string) error {
 	if row.Source != "local" || (!row.Shared && row.Password != shared.Password) {
 		return nil
 	}
+	secretChanged := row.TOTP != mfa.TOTPSecret
 	if row.Password != shared.Password || row.Locked != shared.Locked || row.DisablePassword != shared.DisablePassword {
 		if err := db.Where("user_id = ?", row.ID).Delete(&models.Token{}).Error; err != nil {
+			return err
+		}
+	} else if secretChanged {
+		if err := RevokeUserTokensExceptTx(db, row.ID, keepTokenHash); err != nil {
 			return err
 		}
 	}
@@ -162,6 +189,10 @@ func mirrorSylveUser(db *gorm.DB, username string) error {
 		"password": shared.Password, "full_name": shared.FullName, "email": shared.Email,
 		"notes": shared.Notes, "locked": shared.Locked, "disable_password": shared.DisablePassword,
 		"confirm_guest_actions": shared.ConfirmGuestActions, "shared": true,
+		"totp": mfa.TOTPSecret, "recovery_codes": recoveryCodes,
+	}
+	if secretChanged {
+		updates["totp_last_step"] = 0
 	}
 	// Standalone edits after leaving retain the original reference until the next join.
 	if clusterID != "" {

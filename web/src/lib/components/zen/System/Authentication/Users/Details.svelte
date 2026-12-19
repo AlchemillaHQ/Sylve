@@ -156,6 +156,7 @@ under sponsorship from the FreeBSD Foundation.
 					{@render section('Security')}
 					<dl class="grid gap-3 rounded-md border px-3 py-2.5 sm:grid-cols-2">
 						<Fact label="Password Sign-In" value={user.disablePassword ? 'Off' : 'On'} />
+						<Fact label="Two-Factor Authentication" value={user.twoFactorEnabled ? 'On' : 'Off'} />
 						<Fact
 							label="Passkeys"
 							value={user.passkeyEligible ? 'Can register' : 'Needs a Sylve password'}

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { getJWTClaims, logOut } from '$lib/api/auth';
+	import TwoFactor from '$lib/components/custom/Authentication/TwoFactor.svelte';
 	import ReplicationActivity from '$lib/components/custom/DataCenter/Replication/Activity.svelte';
 	import TaskActivity from '$lib/components/custom/Task/Activity.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -43,6 +44,7 @@
 	let properties = $state(options);
 	let jwt = $state(getJWTClaims());
 	let mobileMenuOpen = $state(false);
+	let twoFactorOpen = $state(false);
 
 	let activeNode = $derived(
 		resolveNodeHostname(page.url.pathname) || storage.localHostname || storage.hostname || ''
@@ -332,6 +334,10 @@
 					</DropdownMenu.Group>
 
 					{#if !isDemoMode}
+						<DropdownMenu.Item class="cursor-pointer" onclick={() => (twoFactorOpen = true)}>
+							<span class="icon-[mdi--shield-key] mr-2 h-4 w-4"></span>
+							<span>2FA</span>
+						</DropdownMenu.Item>
 						<DropdownMenu.Separator />
 						<DropdownMenu.Item class="cursor-pointer" onclick={() => logOut()}>
 							<span class="icon-[ic--twotone-logout] mr-2 h-4 w-4"></span>
@@ -343,3 +349,7 @@
 		</div>
 	</div>
 </header>
+
+{#if twoFactorOpen}
+	<TwoFactor onClose={() => (twoFactorOpen = false)} />
+{/if}

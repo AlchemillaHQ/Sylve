@@ -2113,6 +2113,28 @@ definitions:
       status:
         type: string
     type: object
+  github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_services_auth_TOTPEnrollment:
+    properties:
+      data:
+        $ref: '#/definitions/github_com_alchemillahq_sylve_internal_services_auth.TOTPEnrollment'
+      error:
+        type: string
+      message:
+        type: string
+      status:
+        type: string
+    type: object
+  github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_services_auth_TwoFactorStatus:
+    properties:
+      data:
+        $ref: '#/definitions/github_com_alchemillahq_sylve_internal_services_auth.TwoFactorStatus'
+      error:
+        type: string
+      message:
+        type: string
+      status:
+        type: string
+    type: object
   github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_services_certificates_CertificateView:
     properties:
       data:
@@ -2480,6 +2502,17 @@ definitions:
     properties:
       data:
         $ref: '#/definitions/internal_handlers_auth.PermissionsResponse'
+      error:
+        type: string
+      message:
+        type: string
+      status:
+        type: string
+    type: object
+  github_com_alchemillahq_sylve_internal.APIResponse-internal_handlers_auth_RecoveryCodesResponse:
+    properties:
+      data:
+        $ref: '#/definitions/internal_handlers_auth.RecoveryCodesResponse'
       error:
         type: string
       message:
@@ -9998,6 +10031,30 @@ definitions:
           type: string
         type: array
     type: object
+  github_com_alchemillahq_sylve_internal_services_auth.TOTPEnrollment:
+    properties:
+      expiresAt:
+        type: string
+      requestId:
+        type: string
+      secret:
+        type: string
+      uri:
+        type: string
+    type: object
+  github_com_alchemillahq_sylve_internal_services_auth.TwoFactorStatus:
+    properties:
+      eligible:
+        type: boolean
+      enabled:
+        type: boolean
+      recoveryCodesLeft:
+        type: integer
+      sharedAcrossCluster:
+        type: boolean
+      signInBlockedUntil:
+        type: string
+    type: object
   github_com_alchemillahq_sylve_internal_services_certificates.CertificateInput:
     properties:
       certificate:
@@ -12006,6 +12063,14 @@ definitions:
     required:
     - userId
     type: object
+  internal_handlers_auth.BeginTOTPEnrollmentRequest:
+    properties:
+      password:
+        maxLength: 128
+        type: string
+    required:
+    - password
+    type: object
   internal_handlers_auth.CreateGroupRequest:
     properties:
       members:
@@ -12130,6 +12195,20 @@ definitions:
     required:
     - username
     type: object
+  internal_handlers_auth.DisableTwoFactorRequest:
+    properties:
+      code:
+        maxLength: 32
+        type: string
+      method:
+        enum:
+        - totp
+        - recovery
+        type: string
+    required:
+    - code
+    - method
+    type: object
   internal_handlers_auth.DiscoverRealmRequest:
     properties:
       caCert:
@@ -12212,6 +12291,17 @@ definitions:
         type: string
     required:
     - credential
+    - requestId
+    type: object
+  internal_handlers_auth.FinishTOTPEnrollmentRequest:
+    properties:
+      code:
+        maxLength: 32
+        type: string
+      requestId:
+        type: string
+    required:
+    - code
     - requestId
     type: object
   internal_handlers_auth.GroupMutationResult:
@@ -12398,12 +12488,29 @@ definitions:
         type: string
       sshPublicKey:
         type: string
+      twoFactorEnabled:
+        type: boolean
       uid:
         type: integer
       updatedAt:
         type: string
       username:
         type: string
+    type: object
+  internal_handlers_auth.RecoveryCodesResponse:
+    properties:
+      recoveryCodes:
+        items:
+          type: string
+        type: array
+    type: object
+  internal_handlers_auth.RegenerateRecoveryCodesRequest:
+    properties:
+      code:
+        maxLength: 32
+        type: string
+    required:
+    - code
     type: object
   internal_handlers_auth.ReplaceGroupMembersRequest:
     properties:
@@ -12414,6 +12521,23 @@ definitions:
     required:
     - usernames
     type: object
+  internal_handlers_auth.SecondFactorLoginRequest:
+    properties:
+      code:
+        maxLength: 32
+        type: string
+      method:
+        enum:
+        - totp
+        - recovery
+        type: string
+      requestId:
+        type: string
+    required:
+    - code
+    - method
+    - requestId
+    type: object
   internal_handlers_auth.SuccessfulLogin:
     properties:
       basicSettings:
@@ -12422,6 +12546,8 @@ definitions:
         type: string
       nodeId:
         type: string
+      recoveryCodesLeft:
+        type: integer
       token:
         type: string
     type: object
@@ -14138,6 +14264,238 @@ info:
   title: Sylve API
   version: 0.3.1
 paths:
+  /auth/2fa:
+    get:
+      description: Two-factor authentication status of the signed-in user
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_services_auth_TwoFactorStatus'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Get two-factor status
+      tags:
+      - Authentication
+  /auth/2fa/disable:
+    post:
+      consumes:
+      - application/json
+      description: Turn off two-factor authentication for the signed-in user after
+        checking a TOTP or recovery code; the user's other sessions are ended
+      parameters:
+      - description: Current TOTP or recovery code
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers_auth.DisableTwoFactorRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Disable two-factor authentication
+      tags:
+      - Authentication
+  /auth/2fa/enroll/begin:
+    post:
+      consumes:
+      - application/json
+      description: Check the signed-in user's password and create a TOTP secret to
+        confirm with a code
+      parameters:
+      - description: Current password
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers_auth.BeginTOTPEnrollmentRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_services_auth_TOTPEnrollment'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Begin TOTP enrollment
+      tags:
+      - Authentication
+  /auth/2fa/enroll/finish:
+    post:
+      consumes:
+      - application/json
+      description: Confirm the pending TOTP secret with a code and turn two-factor
+        authentication on. Returns one-time recovery codes; the user's other sessions
+        are ended.
+      parameters:
+      - description: Enrollment confirmation
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers_auth.FinishTOTPEnrollmentRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-internal_handlers_auth_RecoveryCodesResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Finish TOTP enrollment
+      tags:
+      - Authentication
+  /auth/2fa/recovery-codes:
+    post:
+      consumes:
+      - application/json
+      description: Replace the signed-in user's recovery codes after checking a current
+        TOTP code
+      parameters:
+      - description: Current TOTP code
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers_auth.RegenerateRecoveryCodesRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-internal_handlers_auth_RecoveryCodesResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Regenerate recovery codes
+      tags:
+      - Authentication
   /auth/acl-groups:
     get:
       description: Cluster-wide groups for grants, with their user@realm members;
@@ -14576,7 +14934,9 @@ paths:
     post:
       consumes:
       - application/json
-      description: Authenticate an administrator and create a local session
+      description: Authenticate an administrator and create a local session. Accounts
+        with two-factor authentication get a second_factor_required challenge instead,
+        finished at /auth/login/2fa.
       parameters:
       - description: Login request body
         in: body
@@ -14620,6 +14980,57 @@ paths:
           schema:
             $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
       summary: Login
+      tags:
+      - Authentication
+  /auth/login/2fa:
+    post:
+      consumes:
+      - application/json
+      description: Complete a login that returned second_factor_required with a TOTP
+        code or a recovery code
+      parameters:
+      - description: Second factor
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers_auth.SecondFactorLoginRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-internal_handlers_auth_SuccessfulLogin'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      summary: Finish two-factor login
       tags:
       - Authentication
   /auth/login/config:
@@ -14767,7 +15178,10 @@ paths:
     post:
       consumes:
       - application/json
-      description: Verify a WebAuthn assertion and create a local administrator session
+      description: Verify a WebAuthn assertion and create a local administrator session.
+        If the authenticator didn't verify the user and the account has two-factor
+        authentication, a second_factor_required challenge is returned instead, finished
+        at /auth/login/2fa.
       parameters:
       - description: Passkey login completion request
         in: body
@@ -15465,6 +15879,280 @@ paths:
       summary: Update user
       tags:
       - Users
+  /auth/users/{userId}/2fa:
+    delete:
+      description: Turn off two-factor authentication for another user, for example
+        after a lost device, and end all of their sessions
+      parameters:
+      - description: Positive User ID
+        in: path
+        minimum: 1
+        name: userId
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Reset a user's two-factor authentication
+      tags:
+      - Authentication
+    get:
+      description: Two-factor authentication status of another user, including whether
+        their sign-in is temporarily blocked on this node
+      parameters:
+      - description: Positive User ID
+        in: path
+        minimum: 1
+        name: userId
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_services_auth_TwoFactorStatus'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Get a user's two-factor status
+      tags:
+      - Authentication
+  /auth/users/{userId}/2fa/enroll/begin:
+    post:
+      description: Create a TOTP secret for another user. The caller sees the secret
+        and hands it to the user, then confirms it with a code.
+      parameters:
+      - description: Positive User ID
+        in: path
+        minimum: 1
+        name: userId
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_services_auth_TOTPEnrollment'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Begin TOTP enrollment for a user
+      tags:
+      - Authentication
+  /auth/users/{userId}/2fa/enroll/finish:
+    post:
+      consumes:
+      - application/json
+      description: Confirm another user's pending TOTP secret with a code and turn
+        two-factor authentication on for them. Returns their one-time recovery codes;
+        all of their sessions are ended.
+      parameters:
+      - description: Positive User ID
+        in: path
+        minimum: 1
+        name: userId
+        required: true
+        type: integer
+      - description: Enrollment confirmation
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers_auth.FinishTOTPEnrollmentRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-internal_handlers_auth_RecoveryCodesResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Finish TOTP enrollment for a user
+      tags:
+      - Authentication
+  /auth/users/{userId}/2fa/recovery-codes:
+    post:
+      description: Replace another user's recovery codes. The caller sees the new
+        codes and hands them to the user; the old codes stop working.
+      parameters:
+      - description: Positive User ID
+        in: path
+        minimum: 1
+        name: userId
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-internal_handlers_auth_RecoveryCodesResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Regenerate a user's recovery codes
+      tags:
+      - Authentication
+  /auth/users/{userId}/2fa/unlock:
+    post:
+      description: Clear another user's failed sign-in and two-factor attempts on
+        this node, so they can try again right away
+      parameters:
+      - description: Positive User ID
+        in: path
+        minimum: 1
+        name: userId
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Unlock a user's sign-in
+      tags:
+      - Authentication
   /auth/users/{userId}/passkeys:
     get:
       description: List safe passkey metadata for a user, including users no longer

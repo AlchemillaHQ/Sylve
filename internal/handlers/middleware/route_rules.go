@@ -68,6 +68,7 @@ var (
 
 var routeRules = map[string]routeRule{
 	"POST /api/auth/login":                          public,
+	"POST /api/auth/login/2fa":                      public,
 	"GET /api/auth/login/config":                    public,
 	"POST /api/auth/passkeys/login/begin":           public,
 	"POST /api/auth/oidc/:realm/start":              public,
@@ -91,6 +92,11 @@ var routeRules = map[string]routeRule{
 	"POST /api/auth/logout":                          anyUser,
 	"POST /api/auth/sse-tokens":                      anyUser,
 	"GET /api/auth/preferences":                      anyUser,
+	"GET /api/auth/2fa":                              anyUser,
+	"POST /api/auth/2fa/enroll/begin":                anyUser,
+	"POST /api/auth/2fa/enroll/finish":               anyUser,
+	"POST /api/auth/2fa/recovery-codes":              anyUser,
+	"POST /api/auth/2fa/disable":                     anyUser,
 	"GET /api/auth/permissions":                      anyUser,
 	"GET /api/auth/roles":                            anyUser,
 	"GET /api/health/http":                           anyUser,
@@ -116,6 +122,12 @@ var routeRules = map[string]routeRule{
 	"POST /api/auth/passkeys/register/finish":               anyUser,
 	"GET /api/auth/users/:userId/passkeys":                  inHandler,
 	"DELETE /api/auth/users/:userId/passkeys/:credentialId": inHandler,
+	"GET /api/auth/users/:userId/2fa":                       inHandler,
+	"POST /api/auth/users/:userId/2fa/enroll/begin":         inHandler,
+	"POST /api/auth/users/:userId/2fa/enroll/finish":        inHandler,
+	"POST /api/auth/users/:userId/2fa/recovery-codes":       inHandler,
+	"POST /api/auth/users/:userId/2fa/unlock":               inHandler,
+	"DELETE /api/auth/users/:userId/2fa":                    inHandler,
 
 	// Lists show what the user may audit; creates and updates check the IDs, pools, switches and
 	// fields they touch (handlers/*/access.go), and settings that reach the host need host admin.

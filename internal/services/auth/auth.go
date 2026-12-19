@@ -42,12 +42,26 @@ const (
 
 	maxLoginAttempts   = 5
 	loginBlockDuration = 15 * time.Minute
+
+	maxSecondFactorFailures   = 20
+	secondFactorFailureWindow = 24 * time.Hour
 )
 
 type loginAttempt struct {
-	count        int
-	blockedUntil time.Time
-	lastAttempt  time.Time
+	count             int
+	blockedUntil      time.Time
+	lastAttempt       time.Time
+	factorFailures    int
+	factorWindowStart time.Time
+}
+
+func (a *loginAttempt) stale(now time.Time) bool {
+	return !a.lastAttempt.IsZero() && now.Sub(a.lastAttempt) >= loginBlockDuration &&
+		(a.blockedUntil.IsZero() || !now.Before(a.blockedUntil))
+}
+
+func (a *loginAttempt) factorWindowOpen(now time.Time) bool {
+	return a.factorFailures > 0 && now.Before(a.factorWindowStart.Add(secondFactorFailureWindow))
 }
 
 // LoginRateLimitError reports how long a blocked login should wait before retrying.
@@ -74,6 +88,7 @@ type Service struct {
 	downloadTicketsMu     sync.Mutex
 	downloadTickets       map[string]downloadTicket
 	loginFailureReporter  func(remoteIP, reason string)
+	mfaMu                 sync.Mutex
 }
 
 func (s *Service) SetLoginFailureReporter(report func(remoteIP, reason string)) {
@@ -304,25 +319,23 @@ func (s *Service) verifySylvePassword(user *models.User, password string) (bool,
 }
 
 func (s *Service) CreateJWT(username, password, authType string, remember bool, remoteIP string) (uint, string, error) {
+	result, err := s.BeginLogin(username, password, authType, remember, remoteIP)
+	if err != nil {
+		return 0, "", err
+	}
+	if result.SecondFactor != nil {
+		return 0, "", errSecondFactorRequired
+	}
+	return result.UserID, result.Token, nil
+}
+
+func (s *Service) BeginLogin(username, password, authType string, remember bool, remoteIP string) (LoginResult, error) {
 	username = strings.TrimSpace(username)
 
-	// Rate-limit check
-	now := time.Now()
-	s.loginMu.Lock()
-	attempt, exists := s.loginAttempts[username]
-	if exists && !attempt.lastAttempt.IsZero() && now.Sub(attempt.lastAttempt) >= loginBlockDuration &&
-		(attempt.blockedUntil.IsZero() || !now.Before(attempt.blockedUntil)) {
-		delete(s.loginAttempts, username)
-		attempt = nil
-		exists = false
+	if attempt, blocked := s.checkLoginBlocked(username, false); blocked != nil {
+		s.logLoginFailure(remoteIP, username, authType, "rate_limited", attempt, nil)
+		return LoginResult{}, blocked
 	}
-	if exists && now.Before(attempt.blockedUntil) {
-		attemptSnapshot := *attempt
-		s.loginMu.Unlock()
-		s.logLoginFailure(remoteIP, username, authType, "rate_limited", attemptSnapshot, nil)
-		return 0, "", &LoginRateLimitError{RetryAfter: time.Until(attemptSnapshot.blockedUntil)}
-	}
-	s.loginMu.Unlock()
 
 	var user models.User
 
@@ -334,34 +347,34 @@ func (s *Service) CreateJWT(username, password, authType string, remember bool, 
 			} else {
 				s.logLoginFailure(remoteIP, username, authType, "database_lookup_failed", attempt, err)
 			}
-			return 0, "", fmt.Errorf("invalid_credentials")
+			return LoginResult{}, fmt.Errorf("invalid_credentials")
 		}
 
 		if valid, reason, err := s.verifySylvePassword(&user, password); err != nil || !valid {
 			attempt := s.recordFailedLogin(username)
 			s.logLoginFailure(remoteIP, username, authType, reason, attempt, err)
-			return 0, "", fmt.Errorf("invalid_credentials")
+			return LoginResult{}, fmt.Errorf("invalid_credentials")
 		}
 
 		if user.Locked {
 			s.logLoginFailure(remoteIP, username, authType, "account_locked", loginAttempt{}, nil)
-			return 0, "", fmt.Errorf("account_locked")
+			return LoginResult{}, fmt.Errorf("account_locked")
 		}
 
 		if user.DisablePassword {
 			s.logLoginFailure(remoteIP, username, authType, "password_auth_disabled", loginAttempt{}, nil)
-			return 0, "", fmt.Errorf("password_auth_disabled")
+			return LoginResult{}, fmt.Errorf("password_auth_disabled")
 		}
 
 		if reason, err := s.loginRefusal(&user); err != nil {
 			attempt := s.recordFailedLogin(username)
 			s.logLoginFailure(remoteIP, username, authType, reason, attempt, nil)
-			return 0, "", err
+			return LoginResult{}, err
 		}
 	} else if authType == "pam" {
 		if !config.IsPAMEnabled() {
 			s.logLoginFailure(remoteIP, username, authType, "pam_disabled", loginAttempt{}, nil)
-			return 0, "", fmt.Errorf("pam_auth_disabled")
+			return LoginResult{}, fmt.Errorf("pam_auth_disabled")
 		}
 
 		valid, err := s.AuthenticatePAM(username, password)
@@ -369,13 +382,13 @@ func (s *Service) CreateJWT(username, password, authType string, remember bool, 
 		if err != nil {
 			attempt := s.recordFailedLogin(username)
 			s.logLoginFailure(remoteIP, username, authType, "pam_error", attempt, err)
-			return 0, "", fmt.Errorf("pam_auth_error")
+			return LoginResult{}, fmt.Errorf("pam_auth_error")
 		}
 
 		if !valid {
 			attempt := s.recordFailedLogin(username)
 			s.logLoginFailure(remoteIP, username, authType, "credentials_rejected", attempt, nil)
-			return 0, "", fmt.Errorf("invalid_credentials")
+			return LoginResult{}, fmt.Errorf("invalid_credentials")
 		}
 
 		if err := s.DB.Where("username = ? AND source <> ?", username, clusterModels.UserSourceOIDC).First(&user).Error; err != nil {
@@ -385,34 +398,46 @@ func (s *Service) CreateJWT(username, password, authType string, remember bool, 
 			} else {
 				s.logLoginFailure(remoteIP, username, authType, "database_lookup_failed", attempt, err)
 			}
-			return 0, "", fmt.Errorf("user_not_registered_in_sylve")
+			return LoginResult{}, fmt.Errorf("user_not_registered_in_sylve")
 		}
 
 		if user.Locked {
 			s.logLoginFailure(remoteIP, username, authType, "account_locked", loginAttempt{}, nil)
-			return 0, "", fmt.Errorf("account_locked")
+			return LoginResult{}, fmt.Errorf("account_locked")
 		}
 
 		if reason, err := s.loginRefusal(&user); err != nil {
 			attempt := s.recordFailedLogin(username)
 			s.logLoginFailure(remoteIP, username, authType, reason, attempt, nil)
-			return 0, "", err
+			return LoginResult{}, err
 		}
 	} else {
 		s.logLoginFailure(remoteIP, username, authType, "invalid_auth_type", loginAttempt{}, nil)
-		return 0, "", fmt.Errorf("invalid_auth_type")
+		return LoginResult{}, fmt.Errorf("invalid_auth_type")
+	}
+
+	if user.TOTP != "" {
+		challenge, err := s.saveSecondFactorChallenge(user.ID, authType, remember)
+		if err != nil {
+			s.logLoginFailure(remoteIP, username, authType, "second_factor_challenge_failed", loginAttempt{}, err)
+			return LoginResult{}, err
+		}
+		logger.L.Info().
+			Str("remote_ip", remoteIP).
+			Str("username", username).
+			Str("auth_type", authType).
+			Uint("user_id", user.ID).
+			Msg("second_factor_required")
+		return LoginResult{UserID: user.ID, SecondFactor: challenge}, nil
 	}
 
 	token, err := s.issueJWT(user, authType, remember)
 	if err != nil {
 		s.logLoginFailure(remoteIP, username, authType, "jwt_issue_failed", loginAttempt{}, err)
-		return 0, "", err
+		return LoginResult{}, err
 	}
 
-	// Successful login — reset rate limit.
-	s.loginMu.Lock()
-	delete(s.loginAttempts, username)
-	s.loginMu.Unlock()
+	s.resetLoginAttempts(username)
 
 	logger.L.Info().
 		Str("remote_ip", remoteIP).
@@ -421,13 +446,57 @@ func (s *Service) CreateJWT(username, password, authType string, remember bool, 
 		Uint("user_id", user.ID).
 		Msg("authentication_succeeded")
 
-	return user.ID, token, nil
+	return LoginResult{UserID: user.ID, Token: token}, nil
 }
 
-// recordFailedLogin increments the rate-limit counter for username.
-func (s *Service) recordFailedLogin(username string) loginAttempt {
+func (s *Service) checkLoginBlocked(username string, secondFactor bool) (loginAttempt, *LoginRateLimitError) {
 	s.loginMu.Lock()
 	defer s.loginMu.Unlock()
+	return s.loginBlockedLocked(username, secondFactor)
+}
+
+func (s *Service) loginBlockedLocked(username string, secondFactor bool) (loginAttempt, *LoginRateLimitError) {
+	now := time.Now()
+
+	attempt, exists := s.loginAttempts[username]
+	if !exists || attempt == nil {
+		return loginAttempt{}, nil
+	}
+	if attempt.stale(now) {
+		if !attempt.factorWindowOpen(now) {
+			delete(s.loginAttempts, username)
+			return loginAttempt{}, nil
+		}
+		attempt.count = 0
+		attempt.blockedUntil = time.Time{}
+		attempt.lastAttempt = time.Time{}
+	}
+	if now.Before(attempt.blockedUntil) {
+		return *attempt, &LoginRateLimitError{RetryAfter: attempt.blockedUntil.Sub(now)}
+	}
+	if secondFactor && attempt.factorWindowOpen(now) && attempt.factorFailures >= maxSecondFactorFailures {
+		return *attempt, &LoginRateLimitError{RetryAfter: attempt.factorWindowStart.Add(secondFactorFailureWindow).Sub(now)}
+	}
+	return *attempt, nil
+}
+
+func (s *Service) resetLoginAttempts(username string) {
+	s.loginMu.Lock()
+	delete(s.loginAttempts, username)
+	s.loginMu.Unlock()
+}
+
+func (s *Service) recordFailedLogin(username string) loginAttempt {
+	return s.recordLoginFailure(username, false)
+}
+
+func (s *Service) recordLoginFailure(username string, secondFactor bool) loginAttempt {
+	s.loginMu.Lock()
+	defer s.loginMu.Unlock()
+	return s.recordLoginFailureLocked(username, secondFactor)
+}
+
+func (s *Service) recordLoginFailureLocked(username string, secondFactor bool) loginAttempt {
 	now := time.Now()
 
 	if s.loginAttempts == nil {
@@ -435,15 +504,21 @@ func (s *Service) recordFailedLogin(username string) loginAttempt {
 	}
 
 	attempt, exists := s.loginAttempts[username]
-	if !exists {
-		attempt = &loginAttempt{count: 1, lastAttempt: now}
+	if !exists || attempt == nil {
+		attempt = &loginAttempt{}
 		s.loginAttempts[username] = attempt
-		return *attempt
 	}
 	attempt.count++
 	attempt.lastAttempt = now
 	if attempt.count >= maxLoginAttempts {
 		attempt.blockedUntil = now.Add(loginBlockDuration)
+	}
+	if secondFactor {
+		if !attempt.factorWindowOpen(now) {
+			attempt.factorFailures = 0
+			attempt.factorWindowStart = now
+		}
+		attempt.factorFailures++
 	}
 
 	return *attempt
@@ -454,8 +529,7 @@ func (s *Service) pruneLoginAttempts(now time.Time) {
 	defer s.loginMu.Unlock()
 
 	for username, attempt := range s.loginAttempts {
-		if attempt == nil || (!attempt.lastAttempt.IsZero() && now.Sub(attempt.lastAttempt) >= loginBlockDuration &&
-			(attempt.blockedUntil.IsZero() || !now.Before(attempt.blockedUntil))) {
+		if attempt == nil || (attempt.stale(now) && !attempt.factorWindowOpen(now)) {
 			delete(s.loginAttempts, username)
 		}
 	}
@@ -544,10 +618,8 @@ func (s *Service) VerifyTokenInDb(token string) bool {
 		return false
 	}
 
-	if tokenRecord.AuthType == "pam" {
-		if !config.IsPAMEnabled() {
-			return false
-		}
+	if tokenRecord.AuthType == "pam" && !config.IsPAMEnabled() {
+		return false
 	}
 
 	var user models.User
@@ -558,21 +630,26 @@ func (s *Service) VerifyTokenInDb(token string) bool {
 		return false
 	}
 
+	return s.sessionRefusal(&user, tokenRecord.AuthType) == nil
+}
+
+func (s *Service) sessionRefusal(user *models.User, authType string) error {
+	if authType == "pam" && !config.IsPAMEnabled() {
+		return fmt.Errorf("pam_auth_disabled")
+	}
 	if user.Locked {
-		return false
+		return fmt.Errorf("account_locked")
 	}
-	if tokenRecord.AuthType == AuthTypeOIDC && !s.realmEnabled(PrincipalOf(&user).Realm) {
-		return false
+	if authType == AuthTypeOIDC && !s.realmEnabled(PrincipalOf(user).Realm) {
+		return fmt.Errorf("realm_disabled")
 	}
-	if _, err := s.loginRefusal(&user); err != nil {
-		return false
+	if _, err := s.loginRefusal(user); err != nil {
+		return err
 	}
-
-	if user.DisablePassword && tokenRecord.AuthType == "sylve" {
-		return false
+	if user.DisablePassword && authType == "sylve" {
+		return fmt.Errorf("password_auth_disabled")
 	}
-
-	return true
+	return nil
 }
 
 func (s *Service) ValidateToken(tokenString string) (serviceInterfaces.CustomClaims, error) {

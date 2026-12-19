@@ -51,6 +51,7 @@ func newLocalTestService(t *testing.T) *Service {
 		&clusterModels.ACLGrant{},
 		&clusterModels.ACLRole{},
 		&clusterModels.SylveUser{},
+		&clusterModels.SylveUserMFA{},
 		&clusterModels.ACLGroup{},
 	)
 

@@ -46,6 +46,9 @@ func TestUserChangesNeedMoreThanUserModify(t *testing.T) {
 	router.POST("/auth/users/import", ImportUserHandler(svc))
 	router.PUT("/auth/users/:userId", EditUserHandler(svc))
 	router.DELETE("/auth/users/:userId", DeleteUserHandler(svc))
+	router.DELETE("/auth/users/:userId/2fa", ResetUserTwoFactorHandler(svc))
+	router.POST("/auth/users/:userId/2fa/enroll/begin", BeginUserTOTPEnrollmentHandler(svc))
+	router.POST("/auth/users/:userId/2fa/recovery-codes", RegenerateUserRecoveryCodesHandler(svc))
 	router.POST("/auth/passkeys/register/begin", BeginPasskeyRegistrationHandler(svc))
 
 	user := func(u models.User) string { return fmt.Sprintf("/auth/users/%d", u.ID) }
@@ -57,6 +60,10 @@ func TestUserChangesNeedMoreThanUserModify(t *testing.T) {
 		{"edit admin", http.MethodPut, user(admin), map[string]any{"username": "admin", "password": "takeover123"}, "superuser_required"},
 		{"delete admin", http.MethodDelete, user(admin), nil, "superuser_required"},
 		{"a passkey on admin", http.MethodPost, "/auth/passkeys/register/begin", map[string]any{"userId": admin.ID}, "superuser_required"},
+		{"reset admin's 2FA", http.MethodDelete, user(admin) + "/2fa", nil, "superuser_required"},
+		{"reset a PAM user's 2FA", http.MethodDelete, user(paul) + "/2fa", nil, "permission_denied"},
+		{"set up 2FA for admin", http.MethodPost, user(admin) + "/2fa/enroll/begin", nil, "superuser_required"},
+		{"new recovery codes for a PAM user", http.MethodPost, user(paul) + "/2fa/recovery-codes", nil, "permission_denied"},
 		{"edit a PAM user", http.MethodPut, user(paul), map[string]any{"username": "paul", "doasEnabled": true}, "permission_denied"},
 		{"delete a PAM user", http.MethodDelete, user(paul), nil, "permission_denied"},
 		{"create a PAM user", http.MethodPost, "/auth/users/pam", map[string]any{"username": "mallory", "password": "password123"}, "permission_denied"},
@@ -110,8 +117,8 @@ func TestCredentialChangesNeedEverythingTheTargetHolds(t *testing.T) {
 		t.Fatal(err)
 	}
 	erin := models.User{Username: "erin", Source: "local"}
-	frank := models.User{Username: "frank", Source: "local"}
-	gina := models.User{Username: "gina", Source: "local"}
+	frank := models.User{Username: "frank", Source: "local", TOTP: "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"}
+	gina := models.User{Username: "gina", Source: "local", TOTP: "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"}
 	records := []any{&erin, &frank, &gina, &models.Migrations{Name: "rbac_admin_grants"},
 		&clusterModels.ACLRole{Name: "UserManager", Privileges: []string{authService.UserModify}},
 		&clusterModels.ACLGrant{Path: "/access", SubjectType: clusterModels.ACLSubjectUser, Subject: "erin@sylve", Role: "UserManager", Propagate: true},
@@ -126,6 +133,10 @@ func TestCredentialChangesNeedEverythingTheTargetHolds(t *testing.T) {
 	router := gin.New()
 	router.Use(func(c *gin.Context) { c.Set("UserID", erin.ID) })
 	router.PUT("/auth/users/:userId", EditUserHandler(svc))
+	router.DELETE("/auth/users/:userId/2fa", ResetUserTwoFactorHandler(svc))
+	router.POST("/auth/users/:userId/2fa/enroll/begin", BeginUserTOTPEnrollmentHandler(svc))
+	router.POST("/auth/users/:userId/2fa/recovery-codes", RegenerateUserRecoveryCodesHandler(svc))
+	router.POST("/auth/users/:userId/2fa/unlock", UnlockUserSignInHandler(svc))
 	router.POST("/auth/passkeys/register/begin", BeginPasskeyRegistrationHandler(svc))
 
 	for _, tt := range []struct {
@@ -133,6 +144,11 @@ func TestCredentialChangesNeedEverythingTheTargetHolds(t *testing.T) {
 		body               any
 		want               int
 	}{
+		{"new recovery codes for a user holding more", http.MethodPost, fmt.Sprintf("/auth/users/%d/2fa/recovery-codes", gina.ID), nil, http.StatusForbidden},
+		{"new recovery codes for a user with no grants", http.MethodPost, fmt.Sprintf("/auth/users/%d/2fa/recovery-codes", frank.ID), nil, http.StatusOK},
+		{"unlocking a user holding more hands nothing over", http.MethodPost, fmt.Sprintf("/auth/users/%d/2fa/unlock", gina.ID), nil, http.StatusOK},
+		{"a 2FA reset for a user holding more", http.MethodDelete, fmt.Sprintf("/auth/users/%d/2fa", gina.ID), nil, http.StatusForbidden},
+		{"a 2FA reset for a user with no grants", http.MethodDelete, fmt.Sprintf("/auth/users/%d/2fa", frank.ID), nil, http.StatusOK},
 		{"a password for a user with no grants", http.MethodPut, fmt.Sprintf("/auth/users/%d", frank.ID),
 			map[string]any{"username": "frank", "password": "password123"}, http.StatusOK},
 		{"a password for a user holding more", http.MethodPut, fmt.Sprintf("/auth/users/%d", gina.ID),

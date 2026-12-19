@@ -9,8 +9,11 @@ under sponsorship from the FreeBSD Foundation.
 -->
 
 <script lang="ts">
+	import { storage } from '$lib';
 	import { getJWTClaims } from '$lib/api/auth';
 	import { deleteUser, editUser } from '$lib/api/auth/local';
+	import TwoFactor from '$lib/components/custom/Authentication/TwoFactor.svelte';
+	import { isDemoMode } from '$lib/demo/runtime';
 	import * as Breadcrumb from '$lib/components/ui/breadcrumb/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
@@ -49,7 +52,9 @@ under sponsorship from the FreeBSD Foundation.
 
 	let { cached }: { cached: AccessSeeds } = $props();
 
-	type Dialog = { kind: 'create' } | { kind: 'edit' | 'passkeys' | 'delete' | 'lock'; id: number };
+	type Dialog =
+		| { kind: 'create' }
+		| { kind: 'edit' | 'passkeys' | 'delete' | 'lock' | 'twoFactor' | 'ownTwoFactor'; id: number };
 
 	const data = useAccessData(untrack(() => cached));
 	const claims = getJWTClaims();
@@ -82,6 +87,25 @@ under sponsorship from the FreeBSD Foundation.
 		if (user.source === 'oidc') return 'Realm users sign in through their provider';
 		if (isSelf(user, claims))
 			return busy.has(user.id) ? 'Wait until the current change finishes' : '';
+		return blocked(user);
+	}
+
+	function ownTwoFactor(user: User): boolean {
+		return (
+			!isDemoMode &&
+			user.source !== 'oidc' &&
+			isSelf(user, claims) &&
+			(user.shared || data.node === storage.localHostname)
+		);
+	}
+
+	function twoFactorBlock(user: User): string {
+		if (isSelf(user, claims) && isDemoMode) {
+			return 'Two-factor authentication for your own account isn’t available in the demo';
+		}
+		if (isSelf(user, claims)) {
+			return `Sign in to ${node} to change two-factor authentication for this account`;
+		}
 		return blocked(user);
 	}
 
@@ -284,6 +308,20 @@ under sponsorship from the FreeBSD Foundation.
 					blocked={passkeysBlock(user)}
 					onSelect={() => (dialog = { kind: 'passkeys', id: user.id })}
 				/>
+				{#if ownTwoFactor(user)}
+					<MenuAction
+						label="2FA…"
+						icon="icon-[lucide--shield-check]"
+						onSelect={() => (dialog = { kind: 'ownTwoFactor', id: user.id })}
+					/>
+				{:else if user.source !== 'oidc'}
+					<MenuAction
+						label="2FA…"
+						icon="icon-[lucide--shield-check]"
+						blocked={twoFactorBlock(user)}
+						onSelect={() => (dialog = { kind: 'twoFactor', id: user.id })}
+					/>
+				{/if}
 				<MenuAction
 					label={user.locked ? 'Unlock' : 'Lock…'}
 					icon={user.locked ? 'icon-[lucide--lock-open]' : 'icon-[lucide--lock]'}
@@ -344,7 +382,7 @@ under sponsorship from the FreeBSD Foundation.
 			<span class="truncate">{realmName(user, data.realms ?? [])}</span>
 			<span class="text-muted-foreground truncate text-xs">Realm account</span>
 		{:else}
-			<span class="truncate">Password</span>
+			<span class="truncate">{user.twoFactorEnabled ? 'Password + 2FA' : 'Password'}</span>
 			<span class="text-muted-foreground truncate text-xs">Sylve account</span>
 		{/if}
 	</div>
@@ -561,6 +599,21 @@ under sponsorship from the FreeBSD Foundation.
 			self={isSelf(user, claims)}
 			noAccess={data.grants !== null && access(user).none}
 			onClose={() => (dialog = null)}
+		/>
+	{:else if dialog.kind === 'ownTwoFactor'}
+		<TwoFactor
+			onClose={() => {
+				dialog = null;
+				void data.loadUsers();
+			}}
+		/>
+	{:else if dialog.kind === 'twoFactor'}
+		<TwoFactor
+			target={{ id: user.id, name: displayName(user), node: data.node }}
+			onClose={() => {
+				dialog = null;
+				void data.loadUsers();
+			}}
 		/>
 	{:else if dialog.kind === 'lock'}
 		<Confirm

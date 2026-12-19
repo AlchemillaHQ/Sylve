@@ -1,7 +1,11 @@
 <script lang="ts">
+	import { getJWTClaims } from '$lib/api/auth';
 	import { deleteUser, editUser, listUsers } from '$lib/api/auth/local';
 	import LocalUserForm from '$lib/components/custom/Authentication/LocalUserForm.svelte';
 	import Passkeys from '$lib/components/custom/Authentication/Passkeys.svelte';
+	import TwoFactor from '$lib/components/custom/Authentication/TwoFactor.svelte';
+	import { storage } from '$lib';
+	import { isDemoMode } from '$lib/demo/runtime';
 	import AlertDialog from '$lib/components/custom/Dialog/Alert.svelte';
 	import SpanWithIcon from '$lib/components/custom/SpanWithIcon.svelte';
 	import TreeTable from '$lib/components/custom/TreeTable.svelte';
@@ -37,6 +41,24 @@
 
 	let reload = $state(false);
 	let deleting = $state(false);
+	const claims = getJWTClaims();
+
+	function isSelf(user: User): boolean {
+		const authType = claims?.custom_claims.authType;
+		return (
+			user.username === claims?.custom_claims.username &&
+			user.source === (authType === 'sylve' ? 'local' : authType)
+		);
+	}
+
+	function ownTwoFactor(user: User): boolean {
+		return (
+			!isDemoMode &&
+			user.source !== 'oidc' &&
+			isSelf(user) &&
+			(user.shared || data.node === storage.localHostname)
+		);
+	}
 
 	async function refreshUsers() {
 		const [local, realm] = await Promise.all([
@@ -92,9 +114,10 @@
 				field: 'scope',
 				title: 'Scope',
 				formatter: (cell: CellComponent) => {
-					const { realm, locked } = cell.getRow().getData();
+					const { realm, locked, twoFactor } = cell.getRow().getData();
 					const badges = [
 						realm ? renderBadge(realm, 'text-sky-400 border-sky-400/50') : '',
+						twoFactor ? renderBadge('2FA', 'text-green-400 border-green-400/50') : '',
 						locked ? renderBadge('LOCKED', 'text-red-400 border-red-400/50') : ''
 					].join('');
 					return `<span class="inline-flex items-baseline gap-1.5"><span>${escapeHTML(cell.getValue())}</span><span class="inline-flex translate-y-px gap-1.5">${badges}</span></span>`;
@@ -119,6 +142,7 @@
 			scope: scope(user),
 			realm: realmLabel(user),
 			locked: user.locked,
+			twoFactor: user.twoFactorEnabled,
 			email: user.email,
 			lastUsage: user.lastLoginTime ? convertDbTime(user.lastLoginTime) : 'Never',
 			createdAt: user.createdAt ? convertDbTime(user.createdAt) : 'Never'
@@ -135,7 +159,9 @@
 		create: { open: false },
 		delete: { open: false },
 		edit: { open: false },
-		passkeys: { open: false }
+		passkeys: { open: false },
+		twoFactor: { open: false },
+		ownTwoFactor: { open: false }
 	});
 </script>
 
@@ -195,6 +221,25 @@
 					/>
 				</Button>
 			{/if}
+			{#if ownTwoFactor(activeUser)}
+				<Button
+					onclick={() => (modals.ownTwoFactor.open = true)}
+					size="sm"
+					variant="outline"
+					class="h-6.5"
+				>
+					<SpanWithIcon icon="icon-[mdi--shield-key]" size="h-4 w-4" gap="gap-2" title="2FA" />
+				</Button>
+			{:else if activeUser.source !== 'oidc' && !isSelf(activeUser)}
+				<Button
+					onclick={() => (modals.twoFactor.open = true)}
+					size="sm"
+					variant="outline"
+					class="h-6.5"
+				>
+					<SpanWithIcon icon="icon-[mdi--shield-key]" size="h-4 w-4" gap="gap-2" title="2FA" />
+				</Button>
+			{/if}
 		{/if}
 	</div>
 
@@ -220,6 +265,15 @@
 		user={activeUser}
 		hostname={data.node}
 		bind:reload
+	/>
+{/if}
+
+{#if modals.ownTwoFactor.open}
+	<TwoFactor
+		onClose={() => {
+			modals.ownTwoFactor.open = false;
+			reload = true;
+		}}
 	/>
 {/if}
 
@@ -262,3 +316,13 @@
 		onCancel: () => (modals.delete.open = false)
 	}}
 />
+
+{#if modals.twoFactor.open && activeUser}
+	<TwoFactor
+		target={{ id: activeUser.id, name: activeUser.username, node: data.node }}
+		onClose={() => {
+			modals.twoFactor.open = false;
+			reload = true;
+		}}
+	/>
+{/if}

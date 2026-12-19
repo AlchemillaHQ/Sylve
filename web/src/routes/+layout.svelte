@@ -7,13 +7,16 @@
 	import { preloadData, onNavigate } from '$app/navigation';
 	import {
 		finishOIDCLogin,
+		finishSecondFactor,
 		isTokenValid,
 		login,
 		loginWithPasskey,
 		isInitialized,
 		OIDC_CALLBACK_PATH,
-		takeOIDCReturnPath
+		takeOIDCReturnPath,
+		type SecondFactorChallenge
 	} from '$lib/api/auth';
+	import type { SecondFactorMethod } from '$lib/api/auth/twoFactor';
 	import { toast } from 'svelte-sonner';
 	import Login from '$lib/components/custom/Login.svelte';
 	import Throbber from '$lib/components/custom/Throbber.svelte';
@@ -251,6 +254,22 @@
 		return signedIn;
 	}
 
+	let secondFactor = $state<{ challenge: SecondFactorChallenge; path: string } | null>(null);
+
+	async function handleSecondFactor(method: SecondFactorMethod, code: string) {
+		if (!secondFactor || loading.login) return;
+		loading.login = true;
+		const pending = secondFactor;
+		const outcome = await finishSecondFactor(pending.challenge.requestId, method, code);
+		if (outcome === 'restart') {
+			secondFactor = null;
+		}
+		loading.login = false;
+		if (outcome === 'ok') {
+			await afterLogin(pending.path);
+		}
+	}
+
 	async function handleLogin(
 		username: string,
 		password: string,
@@ -262,7 +281,14 @@
 		loading.login = true;
 
 		try {
-			if (await login(username, password, type, remember)) {
+			const result = await login(username, password, type, remember);
+			if (typeof result === 'object') {
+				isError = true;
+				secondFactor = { challenge: result, path: toLoginPath };
+				loading.login = false;
+				return;
+			}
+			if (result) {
 				loading.login = false;
 				await afterLogin(toLoginPath);
 				return;
@@ -290,7 +316,14 @@
 		loading.passkey = true;
 
 		try {
-			if (await loginWithPasskey(remember)) {
+			const result = await loginWithPasskey(remember);
+			if (typeof result === 'object') {
+				isError = true;
+				secondFactor = { challenge: result, path: toLoginPath };
+				loading.passkey = false;
+				return;
+			}
+			if (result) {
 				loading.passkey = false;
 				await afterLogin(toLoginPath);
 				return;
@@ -462,10 +495,13 @@
 			</div>
 		{/if}
 	{:else}
-		<div transition:fade|global={{ duration: 400 }}>
+		<div transition:fade|global={{ duration: 400 }} onoutroend={() => (secondFactor = null)}>
 			<Login
 				onLogin={handleLogin}
 				onPasskeyLogin={handlePasskeyLogin}
+				onSecondFactor={handleSecondFactor}
+				onCancelSecondFactor={() => (secondFactor = null)}
+				secondFactor={secondFactor?.challenge ?? null}
 				loading={loading.login}
 				loadingPasskey={loading.passkey}
 			/>

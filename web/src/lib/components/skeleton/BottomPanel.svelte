@@ -208,7 +208,12 @@
 		'/api/auth/passkeys/register/finish': 'Passkey - Register - Finish',
 		'/api/auth/oidc/callback': 'Login - OpenID',
 		'/api/auth/oidc': 'Login - OpenID - Start',
+		'/api/auth/login/2fa': 'Login - Two-Factor',
 		'/api/auth/login': 'Login',
+		'/api/auth/2fa/enroll/begin': 'Two-Factor - Setup',
+		'/api/auth/2fa/enroll/finish': 'Two-Factor - Enable',
+		'/api/auth/2fa/recovery-codes': 'Two-Factor - New Recovery Codes',
+		'/api/auth/2fa/disable': 'Two-Factor - Disable',
 		'/api/info/notes': 'Notes',
 		'/api/mdns/config': 'mDNS Config',
 		'/api/mdns/records': 'mDNS Record',
@@ -373,6 +378,7 @@
 		DELETE: {
 			'/api/cluster/reset-node': 'Cluster - Leave Cluster',
 			'/api/cluster/reset-node/force': 'Cluster - Force Local Reset',
+			'/api/auth/users/:id/2fa': 'Two-Factor - Reset',
 			'/api/vm/templates/:id': 'VM Template - Delete',
 			'/api/jail/templates/:id': 'Jail Template - Delete',
 			'/api/vm/:id/snapshots/:id': 'VM Snapshot - Delete',
@@ -413,6 +419,10 @@
 			'/api/network/dhcp/lease/:id': 'DHCP Lease - Delete Static'
 		},
 		POST: {
+			'/api/auth/users/:id/2fa/enroll/begin': 'Two-Factor - Setup for User',
+			'/api/auth/users/:id/2fa/enroll/finish': 'Two-Factor - Enable for User',
+			'/api/auth/users/:id/2fa/recovery-codes': 'Two-Factor - New Recovery Codes for User',
+			'/api/auth/users/:id/2fa/unlock': 'Sign-In - Unlock User',
 			'/api/cluster/remove-node': 'Cluster - Remove Node',
 			'/api/cluster/remove-node/force': 'Cluster - Force Remove Node',
 			'/api/auth/login': 'Login',

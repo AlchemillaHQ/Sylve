@@ -49,6 +49,7 @@ func allSnapshotModels() []any {
 		&ClusterSSHIdentity{},
 		&EncryptionKey{},
 		&SylveUser{},
+		&SylveUserMFA{},
 		&OIDCUser{},
 		&AuthRealm{},
 		&models.User{},
