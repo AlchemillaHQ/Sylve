@@ -9,7 +9,7 @@ The **Hardware** tab controls the virtual hardware presented to a VM: CPU topolo
 Shut the VM down before making hardware changes. Sylve disables the edit action while the VM is running and the backend also rejects hardware changes unless the VM is fully stopped.
 :::
 
-![VM Hardware tab showing vCPUs, RAM, VNC, serial console, PCI devices, and TPM emulation](./vm-hardware-overview.png)
+![VM Hardware tab showing vCPUs, RAM, VNC, serial console, PCI devices, and TPM emulation](./vm-hardware-overview.webp)
 
 ## Hardware overview
 
@@ -38,17 +38,17 @@ Optionally choose host logical CPUs in **CPU Selector** to pin individual guest 
 
 #### Configure the topology
 
-![CPU topology editor showing sockets, cores, and threads for a VM](./vm-hardware-cpu-topology.png)
+![CPU topology editor showing sockets, cores, and threads for a VM](./vm-hardware-cpu-topology.webp)
 
 #### Pin guest vCPUs
 
-![CPU Selector assigning individual guest vCPUs to host logical CPUs](./vm-hardware-cpu-pinning.png)
+![CPU Selector assigning individual guest vCPUs to host logical CPUs](./vm-hardware-cpu-pinning.webp)
 
 ### Memory
 
 RAM is configured in MiB. Sylve requires at least 128 MiB and the UI prevents an allocation that would leave less than 1 GiB available to the host. Treat that as a minimum guardrail, not a sizing recommendation. FreeBSD, ZFS, and other services need memory too, especially on nodes with active ARC caching or several running VMs.
 
-![RAM editor setting the VM memory allocation in MiB](./vm-hardware-memory.png)
+![RAM editor setting the VM memory allocation in MiB](./vm-hardware-memory.webp)
 
 ## Console hardware
 
@@ -58,7 +58,7 @@ Enable VNC to give the VM a graphical console. Choose an IPv4 or IPv6 **Bind IP*
 
 **Wait for VNC** makes the guest wait for a VNC client connection before continuing. This is useful when you need to observe early boot or an installer.
 
-![VNC editor with bind address, port, resolution, password, and Wait for VNC enabled](./vm-hardware-vnc.png)
+![VNC editor with bind address, port, resolution, password, and Wait for VNC enabled](./vm-hardware-vnc.webp)
 
 The VNC value in the Hardware table is clickable. Select it to copy a VNC connection URI for an external client. If you configured a password, the copied URI includes it, so handle the clipboard contents as sensitive.
 
@@ -68,7 +68,7 @@ For using the in-browser graphical or serial console, see [Console](/guides/node
 
 Enable **Serial Console** to add a serial device to the VM. The guest operating system must also be configured to send a login prompt and kernel output to that device. Once the guest is ready, open the serial console from the [Console](/guides/node/virtual-machines/console/) tab.
 
-![Serial Console confirmation dialog for enabling the VM serial device](./vm-hardware-serial.png)
+![Serial Console confirmation dialog for enabling the VM serial device](./vm-hardware-serial.webp)
 
 ## PCI passthrough
 
@@ -76,7 +76,7 @@ PCI passthrough gives a VM direct access to a prepared physical device, such as 
 
 The picker identifies devices that are already assigned to another VM. A device assigned to a stopped VM can be reassigned after you remove it from that VM. A device in use by a running VM cannot be used elsewhere, and Sylve prevents the conflicting VM from starting.
 
-![PCI device picker showing prepared passthrough hardware and its assignment status](./vm-hardware-pci-passthrough.png)
+![PCI device picker showing prepared passthrough hardware and its assignment status](./vm-hardware-pci-passthrough.webp)
 
 ## TPM emulation
 
@@ -86,4 +86,4 @@ Enable **TPM Emulation** when the guest requires a TPM, for example for an opera
 Do not disable TPM emulation casually after the guest has started using it. A guest that has enrolled keys, encryption protectors, or boot state with the virtual TPM can fail to boot or require recovery after it is removed.
 :::
 
-![TPM Emulation confirmation dialog for a virtual machine](./vm-hardware-tpm.png)
+![TPM Emulation confirmation dialog for a virtual machine](./vm-hardware-tpm.webp)
