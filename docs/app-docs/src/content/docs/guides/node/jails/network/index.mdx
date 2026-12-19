@@ -3,12 +3,12 @@ title: Network
 description: Configure inherited networking and switch-backed interfaces for a jail.
 ---
 
-import overview from './jail-network-overview.png';
-import inheritance from './jail-network-inheritance.png';
-import inheritanceRemoval from './jail-network-inheritance-removal.png';
-import createNetwork from './jail-network-create.png';
-import editNetwork from './jail-network-edit.png';
-import deleteNetwork from './jail-network-delete.png';
+import overview from './jail-network-overview.webp';
+import inheritance from './jail-network-inheritance.webp';
+import inheritanceRemoval from './jail-network-inheritance-removal.webp';
+import createNetwork from './jail-network-create.webp';
+import editNetwork from './jail-network-edit.webp';
+import deleteNetwork from './jail-network-delete.webp';
 
 The **Network** page controls how a jail connects to the node's networks. A jail can inherit the host's IPv4 or IPv6 stack, use one or more custom switch attachments, or have no network configuration.
 
@@ -36,7 +36,7 @@ When inheritance is disabled, the table shows each custom attachment:
 | **Name** | The attachment's unique name within this jail. |
 | **Switch** | The manual or standard switch carrying the interface, or the host interface name. |
 | **MAC** | The selected or automatically generated MAC address. Host interfaces keep their hardware MAC. |
-| **VLAN** | The VLAN tag, or `-` when the attachment is untagged. |
+| **VLAN policy** | For a switch attachment on a VLAN-filtered switch, the configured `Access <VLAN>` or `Trunk` policy with any native or tagged VLANs. Otherwise `-`. |
 | **IPv4** | `DHCP`, a static address with its gateway, or `-`. |
 | **IPv6** | `SLAAC`, a static address with its gateway, or `-`. |
 
@@ -44,7 +44,7 @@ Select a row to reveal its **Edit** and **Delete** actions. Clear the selection 
 
 <img
   src={overview.src}
-  alt="Jail Network page listing switch attachments, MAC addresses, VLANs, and IP configuration"
+  alt="Jail Network page listing switch attachments, MAC addresses, VLAN policies, and IP configuration"
 />
 
 ## Configure inheritance
@@ -75,12 +75,22 @@ Disable both inheritance options, select **New**, and configure the interface.
 
 | Field | Description |
 | --- | --- |
+| **Network Type** | **Switch** connects the jail through a Sylve switch. **Host interface** moves a node interface into the jail. |
 | **Name** | A unique attachment name, up to 128 characters. |
 | **Switch** | An existing manual or standard switch on this node. |
-| **MAC Address** | An existing single-entry MAC object or a raw MAC address. Leave it empty to generate one automatically. |
-| **VLAN** | A tag from `1` to `4095`. Use `0` for an untagged attachment. |
+| **Host Interface** | Shown for **Host interface** attachments. Select an eligible interface from the node; see [Attach a host interface](#attach-a-host-interface). |
+| **MAC Address** | For switch attachments, an existing single-entry MAC object or a raw MAC address. Leave it empty to generate a unique managed MAC automatically. Host interfaces keep their hardware MAC. |
 
 If you type a raw MAC or address instead of selecting an object, Sylve validates the value and creates a corresponding network object. The value must not already be assigned where uniqueness is required. Objects created this way remain in the node's network-object inventory after the attachment is removed.
+
+### VLAN policy for filtered switches
+
+When the selected switch uses VLAN filtering, the **Jail bridge-member policy** editor requires an explicit Access or Trunk policy:
+
+- **Access** requires an **Access VLAN** from `1` to `4094`. Traffic on the interface is untagged in that VLAN.
+- **Trunk** requires one or more **Tagged VLANs** from `1` to `4094`. Enter comma-separated IDs or inclusive ranges, such as `20,30-32`. Optionally set a **Native VLAN** from `1` to `4094` for untagged traffic; the native VLAN cannot also be tagged. Leave it empty for a tagged-only trunk.
+
+Unfiltered switches do not show VLAN policy fields, and switching a saved attachment to an unfiltered switch clears its stored policy. A filtered switch requires a valid policy whenever the attachment is created or edited. Host-interface attachments do not use a VLAN policy.
 
 ### IPv4 addressing
 
@@ -103,13 +113,13 @@ Linux jails do not support the DHCP or SLAAC options in this form. Configure the
 
 ### Default route
 
-Enable **Default Gateway** on the attachment that should provide the jail's default route. Only one attachment in a jail can hold this role.
+Enable **Default Gateway** on the attachment that should provide the jail's default route. Only one attachment in a jail can hold this role, and the option is disabled when another attachment already owns it.
 
 For static addressing, selecting **Default Gateway** requires at least one IPv4 or IPv6 gateway. When both DHCP and SLAAC are enabled together, the explicit **Default Gateway** option is unavailable because the routes are learned dynamically.
 
 <img
   src={createNetwork.src}
-  alt="New jail network dialog with switch, MAC, VLAN, IPv4, IPv6, and default gateway fields"
+  alt="New jail network dialog with switch, MAC, VLAN policy, IPv4, IPv6, and default gateway fields"
 />
 
 ## Attach a host interface
@@ -176,10 +186,12 @@ A network change can be rejected when:
 - The jail is being restored.
 - The current node does not own the jail's replication lease.
 - An attachment name or default-gateway role is already used by this jail.
-- A referenced switch or network object no longer exists.
-- A raw address, gateway, MAC address, or VLAN is invalid.
+- A referenced switch or network object no longer exists, or its runtime VLAN state cannot be verified or does not match.
+- A raw address, gateway, MAC address, or VLAN ID is invalid.
+- A VLAN-filtered switch attachment has no valid Access or Trunk policy.
 - A single-use network object or value is already assigned.
 - A host interface is missing, not eligible, or already used by another jail.
+- You try to change the attachment type, or apply DHCP, SLAAC, MAC, or VLAN policy settings that do not apply to the selected jail or interface type.
 
 Correct the conflicting value, or wait for the active operation to finish, then retry while the jail is inactive.
 
