@@ -1,0 +1,57 @@
+---
+title: Permissions
+description: Grant users and groups a role on one jail.
+---
+
+The **Permissions** tab lists the grants that apply to one jail. A grant gives a user or group a role on the jail's permission path, `/jail/<CTID>`, for example `/jail/100`. Use it to let someone operate a single jail without giving them access to the rest of the node.
+
+![Jail Permissions tab for postgres (100) listing the operators group with JailOperator, alex@sylve with GuestAdmin and jamie@company with GuestUser](./jail-permissions-overview.webp)
+
+| Column | Shows |
+| --- | --- |
+| **Type** | **User** or **Group**. |
+| **User or Group** | The subject that receives the role. Users are shown as `name@realm`, such as `alex@sylve`. |
+| **Role** | The role granted on this jail. |
+
+Only grants made directly on this jail are listed. Grants on broader paths, such as `/jail` or `/`, still apply and are managed under **Data Center → Permissions → Grants**. Adding or removing grants requires the **Permissions.Modify** privilege on the jail; without it, **Add** and **Remove** are disabled.
+
+## Add a grant
+
+Select **Add**, then choose:
+
+| Field | Description |
+| --- | --- |
+| **Type** | **User** or **Group**. Changing it clears the selected subject. |
+| **User** / **Group** | For a user, pick an existing user or type a name as `name@realm`. For a group, pick an existing permission group. |
+| **Role** | A built-in or custom role. |
+
+![Add a grant on /jail/100 dialog with Type User, User randy@sylve and Role GuestUser](./jail-permissions-add.webp)
+
+Select **Add** to save. The grant applies immediately.
+
+A user who has any grant other than **NoAccess** can sign in to Sylve and sees only what their roles allow. In a cluster, grants are stored in the cluster configuration, so saving one needs a healthy cluster with quorum.
+
+## Built-in roles
+
+| Role | Allows on the jail |
+| --- | --- |
+| **Administrator** | Every privilege. |
+| **GuestAdmin** | Full control: power, console, CPU, memory, storage, networks, options, cloning, migration and snapshots. Settings that reach the host itself, such as hooks and raw options, still need host admin rights. |
+| **GuestUser** | Viewing the jail, power actions and the console. |
+| **Auditor** | Read-only access. |
+| **NoAccess** | Nothing. It removes any access the subject would otherwise have here. |
+
+**DatastoreUser** and **SysAdmin** grant no jail privileges. Built-in roles cannot be changed. Custom roles are created under **Data Center → Permissions → Roles**, and permission groups under **Data Center → Permissions → Groups**.
+
+## How grants combine
+
+- A grant on a broader path, such as `/jail`, also applies to this jail. A grant made on this jail replaces the ones it would otherwise inherit.
+- On the same path, a user's own grants take precedence over grants to their groups. Grants from several groups add up.
+- **NoAccess** removes all access on the path, even when other grants would allow it.
+- `root@pam` and `admin@sylve` are not limited by grants.
+
+## Remove a grant
+
+Select a grant, then select **Remove** and confirm. The subject loses that role on this jail straight away.
+
+![Remove confirmation for the GuestUser grant for jamie@company](./jail-permissions-remove.webp)

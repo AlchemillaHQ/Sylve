@@ -394,6 +394,7 @@ export default defineConfig({
                                         'guides/node/jails/updates',
                                         'guides/node/jails/backups',
                                         'guides/node/jails/options',
+                                        'guides/node/jails/permissions',
                                         'guides/node/jails/templates',
                                         'guides/node/jails/migration',
                                     ],
