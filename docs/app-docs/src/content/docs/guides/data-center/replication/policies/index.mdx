@@ -13,7 +13,7 @@ A policy protects one workload and has one or more target servers. At least one 
 Replication is an HA feature, not a substitute for an independent backup. Keep backup targets and retention appropriate to your recovery requirements.
 :::
 
-![Replication policies table showing an enabled policy, protected workload, active node, and configured behavior.](./replication-policies-overview.png)
+![Replication policies table showing an enabled policy, protected workload, active node, and configured behavior.](./replication-policies-overview.webp)
 
 ## Create a policy
 
@@ -38,7 +38,7 @@ Each VM or jail can have only one replication policy. After creating a policy, i
 An enabled policy cannot protect a VM with enabled filesystem storage. Replication requires storage that Sylve can replicate safely as ZFS datasets. Remove or disable filesystem storage for that VM before enabling its policy.
 :::
 
-![Workload tab of a new replication policy with a selected Alpine virtual machine and the policy enabled.](./replication-policy-workload.png)
+![Workload tab of a new replication policy protecting the Minimal jail (CTID 111) on hera, with the policy enabled.](./replication-policy-workload.webp)
 
 ### Failover behavior
 
@@ -50,13 +50,13 @@ An enabled policy cannot protect a VM with enabled filesystem storage. Replicati
 
 Choose manual mode unless you have tested the service's recovery behavior and understand the data-loss tradeoff of forced recovery.
 
-![Failover tab with Automatic force recovery selected and its required acknowledgement.](./replication-policies-failover.png)
+![Failover tab with Manual only selected, alongside the Automatic safe handoff and Automatic force recovery options.](./replication-policies-failover.webp)
 
 ### Target servers
 
 Add one or more distinct target servers. Do not select the active workload node as a target, and ensure that at least one configured target is remote from the policy's effective source node. The target's **Priority** is used to break ties when forced recovery chooses between equally fresh complete replicas. It does not make a stale or incomplete replica safe to use.
 
-![Targets tab with two distinct replication target servers and their priority values.](./replication-policy-targets.png)
+![Targets tab with two distinct replication target servers and their priority values.](./replication-policy-targets.webp)
 
 ### Advanced behavior
 
@@ -79,11 +79,20 @@ Add one or more distinct target servers. Do not select the active workload node 
 
 Use **Review** to confirm the workload, failover behavior, source mode, targets, schedule, and monitoring settings before saving. Select **Save** only after verifying that the target nodes and recovery behavior match the service's requirements.
 
-![Review tab summarizing the replication policy before it is saved.](./replication-policies-review.png)
+![Review tab summarizing the replication policy before it is saved.](./replication-policies-review.webp)
 
 ## Synchronize and monitor
 
-Select a policy and use **Sync Now** to queue a replication run outside its normal schedule. The policy row summarizes the current protection state, last result, next run, active node, and target readiness. A target must have a current and complete replica before it is a credible recovery option. A policy can show reduced redundancy while one voter is down, but replication and recovery actions are blocked when the cluster has lost quorum.
+Select a policy and use **Sync Now** to queue a replication run outside its normal schedule. The actions are available when the policy is HA-eligible and no transition is running.
+
+The table shows **Status**, **Policy**, **Workload**, **Active Node**, **Behavior**, **Protection**, **Targets**, **Schedule**, **Last Run**, and **Next Run**:
+
+- **Status** combines enabled or disabled state, last result, transition phases such as Demoting, Catching Up, and Promoting, and backup-runner repair warnings.
+- **Behavior** summarizes failover, source, and failback modes.
+- **Protection** summarizes the current protection state, including **Protected**, **Degraded**, **Syncing**, **Initializing**, **Blocked**, **Unprotected**, **Suspended**, **Deleting**, **Failed**, and **Eligible**.
+- **Targets** shows per-node status and priority. Hover over a target entry for verification times, readiness window, dataset progress, and errors.
+
+A target must have a current and complete replica before it is a credible recovery option. A policy can show reduced redundancy while one voter is down, but replication and recovery actions are blocked when the cluster has lost quorum.
 
 ## Move or recover a workload
 
@@ -96,7 +105,7 @@ Use the policy's **Failover** action when you need to move the protected guest.
 
 You can select a target when more than one is available. For a pinned-primary policy, the dialog can also make the recovery target the new preferred primary, avoiding an unwanted move back.
 
-![Move workload dialog with the Safe move option and an available replication target.](./replication-policy-move-workload.png)
+![Move workload dialog with the Safe move option and an available replication target.](./replication-policy-move-workload.webp)
 
 :::danger
 Do not use force recovery simply to speed up a planned move. Its purpose is to restore availability when the previous active node cannot participate safely, and it can discard the newest unreplicated writes.
@@ -105,3 +114,5 @@ Do not use force recovery simply to speed up a planned move. Its purpose is to r
 ## Remove a policy
 
 Deleting a policy removes its HA configuration and starts cleanup of its standby replicas and policy-owned HA snapshots. The active VM or jail data is preserved. If cleanup is incomplete, restore the unavailable node or replication service and retry the deletion until Sylve confirms it has finished.
+
+If cleanup is incomplete, the policy remains safely disabled and shows as **Deleting**. Restore any unavailable node or the replication service and select **Delete** again to retry cleanup until Sylve confirms it has finished. Deletion is refused while a policy transition is in progress.
