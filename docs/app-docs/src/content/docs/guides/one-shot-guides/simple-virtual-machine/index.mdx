@@ -4,20 +4,23 @@ description: Create a simple virtual machine in Sylve.
 ---
 
 import HostBridgeDiagram from "./HostBridgeDiagram.svelte";
-import standardSwitchCreate from "../simple-jail/simple-jail-standard-switch-create.png";
-import standardSwitchExternalConfigurationWarning from "../simple-jail/simple-jail-standard-switch-address-warning.png";
-import debianDownloadCreate from "./simple-vm-debian-download-create.png";
-import debianDownloadReady from "./simple-vm-debian-download-ready.png";
-import vmCreateBasic from "./simple-vm-create-basic.png";
-import vmCreateStorage from "./simple-vm-create-storage.png";
-import vmEjectInstaller from "./simple-vm-eject-installer.png";
-import vmCreateNetwork from "./simple-vm-create-network.png";
-import vmCreateHardware from "./simple-vm-create-hardware.png";
-import vmCreateAdvanced from "./simple-vm-create-advanced.png";
-import vmCreatedSummary from "./simple-vm-created-summary.png";
-import debianInstallerBoot from "./simple-vm-debian-installer-boot.png";
-import debianSoftwareSelection from "./simple-vm-debian-software-selection.png";
-import debianGnomeDesktop from "./simple-vm-debian-gnome-desktop.png";
+import standardSwitchGeneral from "./simple-vm-standard-switch-tab-general.webp";
+import standardSwitchPorts from "./simple-vm-standard-switch-tab-ports.webp";
+import standardSwitchIPv4 from "./simple-vm-standard-switch-tab-ipv4.webp";
+import standardSwitchIPv6 from "./simple-vm-standard-switch-tab-ipv6.webp";
+import standardSwitchExternalConfigurationWarning from "./simple-vm-standard-switch-address-warning.webp";
+import debianDownloadCreate from "./simple-vm-debian-download-create.webp";
+import debianDownloadReady from "./simple-vm-debian-download-ready.webp";
+import vmCreateBasic from "./simple-vm-create-basic.webp";
+import vmCreateStorage from "./simple-vm-create-storage.webp";
+import vmEjectInstaller from "./simple-vm-eject-installer.webp";
+import vmCreateNetwork from "./simple-vm-create-network.webp";
+import vmCreateHardware from "./simple-vm-create-hardware.webp";
+import vmCreateAdvanced from "./simple-vm-create-advanced.webp";
+import vmCreatedSummary from "./simple-vm-created-summary.webp";
+import debianInstallerBoot from "./simple-vm-debian-installer-boot.webp";
+import debianSoftwareSelection from "./simple-vm-debian-software-selection.webp";
+import debianGnomeDesktop from "./simple-vm-debian-gnome-desktop.webp";
 
 This guide is written for people starting from absolute zero and walks through the entire process from installation onward. If you have already completed some of the setup, use the page outline on the right to jump directly to the section relevant to you.
 
@@ -48,7 +51,7 @@ Open `https://<your-node-ip>:8181` in a browser. A fresh package installation us
 
 ## Confirm the installed version
 
-Sign in to the web interface and open the node's [**Summary**](/guides/node/) page. Find the Sylve version and confirm that it is `0.3.0` or newer.
+Sign in to the web interface and open the node's [**Summary**](/guides/node/) page. Find the Sylve version and confirm that it is `0.3.2` or newer.
 
 You can also check the installed version from the command line:
 
@@ -56,10 +59,10 @@ You can also check the installed version from the command line:
 sylve --version
 ```
 
-Confirm that the command reports version `0.3.0` or newer before continuing.
+Confirm that the command reports version `0.3.2` or newer before continuing.
 
 :::caution
-Do not continue with this guide if the node is running a version older than `0.3.0`. Upgrade Sylve, restart the required services, and verify the reported version again.
+Do not continue with this guide if the node is running a version older than `0.3.2`. Upgrade Sylve, restart the required services, and verify the reported version again.
 :::
 
 ## Initialize Sylve for virtual machines
@@ -68,7 +71,7 @@ Sylve must have its **Virtualization** service enabled before it can create or m
 
 ### During first-time initialization
 
-After your first sign-in, Sylve opens the initialization dialog automatically. Select a ZFS pool that Sylve may use, enable **Virtualization** under **Compute**, and then select **Initialize**.
+After your first sign-in, Sylve opens the initialization dialog automatically. Select a ZFS pool that Sylve may use, enable **Virtualization** under **Compute**, and then select **Initialize**. In **Review changes to this host**, check the listed host changes and confirm **Initialize**.
 
 The initialization check verifies the required virtualization packages, confirms that `qemu-img` is available, and loads the FreeBSD `vmm` kernel module when needed. Resolve any validation error shown by the dialog before continuing.
 
@@ -129,19 +132,31 @@ The web connection may drop when the live address moves from the physical interf
 
 Open **Network → Switches → Standard**, select **New**, and configure the switch:
 
-1. Enter `WAN` as the switch name.
-2. Leave **MTU** and **VLAN** at their defaults unless your physical network requires different values.
-3. If `em0` currently uses DHCP, enable **DHCP**. Enable **Use DHCP Default Route** because this is the node's uplink.
-4. If `em0` has a static address, enter that same host address in CIDR notation under **IPv4 Network**, enter its next-hop router under **IPv4 Gateway**, and enable **IPv4 Default Route**.
-5. Select `em0`, or your equivalent physical interface, under **Ports**.
-6. Under **Bridge MAC source**, select **Use port MAC**, then select `em0` as the **MAC source port**. Confirm that an **Effective MAC** is shown.
-7. Leave **Private** disabled so guests can communicate through the physical network.
-8. Leave **Disable Bridge Offloads** enabled.
-9. Select **Create**.
+1. On **General**, enter `WAN` as the switch name, keep the default **MTU**, leave **Private** disabled, and keep **Disable Port Offloads** enabled.
+2. On **Ports & VLANs**, select `em0`, or your equivalent physical interface, under **Ports**. Leave **VLANs** set to **None** unless your physical network requires tagging or VLAN filtering.
+3. On **IPv4**, choose **DHCP** if `em0` uses DHCP, then enable **Use DHCP Default Route**. For a static address, choose **Static**, enter the host address in CIDR notation under **Addresses**, enter the next-hop router under **Gateway**, and enable **IPv4 Default Route**.
+4. On **IPv6**, keep the default unless your network uses IPv6.
+5. On **General**, leave **Bridge MAC source** on **Automatic** or choose **From a Port** and `em0`. Confirm that an effective MAC is shown.
+6. Select **Create**.
 
 <img
-  src={standardSwitchCreate.src}
-  alt="Create Standard Switch dialog for WAN with em0 selected as the port and bridge MAC source, DHCP and its default route enabled, and bridge offloads disabled"
+  src={standardSwitchGeneral.src}
+  alt="Create Standard Switch dialog on the General tab with WAN as the name, MTU 1500, Private disabled, and Disable Bridge Offloads enabled"
+/>
+
+<img
+  src={standardSwitchPorts.src}
+  alt="Create Standard Switch dialog on the Ports & VLANs tab with em0 selected as the port, Use port MAC selected, and em0 as the MAC source port"
+/>
+
+<img
+  src={standardSwitchIPv4.src}
+  alt="Create Standard Switch dialog on the IPv4 tab with DHCP and Use DHCP Default Route enabled"
+/>
+
+<img
+  src={standardSwitchIPv6.src}
+  alt="Create Standard Switch dialog on the IPv6 tab with no addresses and Disable IPv6, SLAAC, and IPv6 Default Route unchecked"
 />
 
 Because `em0` still has its live management address, Sylve warns that converting it to a bridge member will remove that address. Confirm that the replacement configuration is present on the switch, then select **Continue**.
