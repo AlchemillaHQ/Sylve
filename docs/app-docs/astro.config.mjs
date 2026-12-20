@@ -491,6 +491,17 @@ export default defineConfig({
                                     ],
                                 },
                                 {
+                                    label: 'Permissions',
+                                    collapsed: true,
+                                    items: [
+                                        'guides/data-center/permissions/users',
+                                        'guides/data-center/permissions/groups',
+                                        'guides/data-center/permissions/grants',
+                                        'guides/data-center/permissions/roles',
+                                        'guides/data-center/permissions/realms',
+                                    ],
+                                },
+                                {
                                     label: 'Replication',
                                     collapsed: true,
                                     items: [

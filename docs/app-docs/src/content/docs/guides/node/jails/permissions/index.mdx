@@ -13,7 +13,7 @@ The **Permissions** tab lists the grants that apply to one jail. A grant gives a
 | **User or Group** | The subject that receives the role. Users are shown as `name@realm`, such as `alex@sylve`. |
 | **Role** | The role granted on this jail. |
 
-Only grants made directly on this jail are listed. Grants on broader paths, such as `/jail` or `/`, still apply and are managed under **Data Center → Permissions → Grants**. Adding or removing grants requires the **Permissions.Modify** privilege on the jail; without it, **Add** and **Remove** are disabled.
+Only grants made directly on this jail are listed. Grants on broader paths, such as `/jail` or `/`, still apply and are managed under [Data Center → Permissions → Grants](/guides/data-center/permissions/grants/). Adding or removing grants requires the **Permissions.Modify** privilege on the jail; without it, **Add** and **Remove** are disabled.
 
 ## Add a grant
 
@@ -41,7 +41,7 @@ A user who has any grant other than **NoAccess** can sign in to Sylve and sees o
 | **Auditor** | Read-only access. |
 | **NoAccess** | Nothing. It removes any access the subject would otherwise have here. |
 
-**DatastoreUser** and **SysAdmin** grant no jail privileges. Built-in roles cannot be changed. Custom roles are created under **Data Center → Permissions → Roles**, and permission groups under **Data Center → Permissions → Groups**.
+**DatastoreUser** and **SysAdmin** grant no jail privileges. Built-in roles cannot be changed. Custom roles are created under [Data Center → Permissions → Roles](/guides/data-center/permissions/roles/), and permission groups under [Data Center → Permissions → Groups](/guides/data-center/permissions/groups/).
 
 ## How grants combine
 

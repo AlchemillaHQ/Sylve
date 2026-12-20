@@ -1,0 +1,41 @@
+---
+title: Groups
+description: Collect users into permission groups so one grant covers all of them.
+---
+
+A permission group is a named set of users. Grant a role to the group once, and every member gets it. Groups are stored in the cluster configuration, so they are the same on every node.
+
+:::note
+These groups only decide access to Sylve. They are separate from the Unix groups under [Authentication → Groups](/guides/node/authentication/groups/), which control files, Samba shares and other host access.
+:::
+
+![Groups table with auditors containing priya@sylve and operators containing alex@sylve and randy@sylve](./permissions-groups-overview.webp)
+
+The table shows each group's **Name** and its **Members**, or **None** for an empty group.
+
+## Create a group
+
+Select **New**, then enter:
+
+| Field | Description |
+| --- | --- |
+| **Name** | Starts with a letter, followed by up to 63 letters, digits, `.`, `_` or `-`. It cannot be changed later. |
+| **Members** | Users as `name@realm`, such as `alex@sylve`, `root@pam` or `jamie@company`. A group can be empty. |
+
+The member list offers the users of the node you are viewing. A PAM user is the same person on every node where that name exists, so `ops@pam` covers the `ops` account on each node. A realm user must already exist before it can be added.
+
+Select **Save**. Members get the group's grants straight away.
+
+## Edit members
+
+Select a group, then select **Edit**, and add or remove members. Only the members can be changed.
+
+![Edit operators dialog with the member list open, alex@sylve and randy@sylve selected](./permissions-groups-edit.webp)
+
+Realm users can also join a group automatically: a realm's [group mappings](/guides/data-center/permissions/realms/#group-mappings) add them at sign-in, based on the groups their provider reports. Those memberships are not shown in this table.
+
+## Delete a group
+
+Select a group, then select **Delete** and confirm. Every grant to the group is removed too, so a group created later with the same name starts with no access.
+
+![Confirmation asking to delete the group auditors and every grant to it](./permissions-groups-delete.webp)

@@ -1,0 +1,66 @@
+---
+title: Users
+description: Create and manage the Sylve and OpenID accounts that sign in to the web interface.
+---
+
+The **Users** page lists the accounts that sign in to Sylve's web interface: Sylve users (`name@sylve`) and users of OpenID Connect realms (`name@realm`). Opening the page requires the **User.Modify** privilege on `/access`.
+
+A new user has no access until it is given a role under [Grants](/guides/data-center/permissions/grants/). Anyone with a grant other than **NoAccess** can sign in and sees only what their roles allow.
+
+PAM users are not listed here. They are Unix accounts managed under [Authentication → PAM Users](/guides/node/authentication/users/pam/) on each node, and they can still be granted roles as `name@pam`.
+
+![Users table listing admin, alex, randy, priya and the Company SSO realm user jamie@company with their scope, e-mail and creation time](./permissions-users-overview.webp)
+
+| Column | Shows |
+| --- | --- |
+| **Name** | The username. Realm users are shown as `name@realm`. |
+| **Scope** | **Cluster** for a user that exists on every node, or **`<node>` only** for an account that exists only on the node you are viewing. Realm users carry a badge with their realm's label, and locked users a **LOCKED** badge. |
+| **E-Mail** | The user's e-mail address, or `-`. |
+| **Last Usage** | The last sign-in, or **Never**. |
+| **Created At** | When the account was created on this node. |
+
+## Users in a cluster
+
+In a cluster, a Sylve user created on any node is shared: every node gets the same account with the same password, so its **Scope** is **Cluster**. Changing or deleting it applies on every node. Realm users are always cluster-wide.
+
+Accounts that existed on a node before it joined, such as the built-in `admin`, stay on that node and show **`<node>` only**. If a shared user later takes the same name, the node's own account keeps its name locally and shows **`<node>` only, name taken**.
+
+## Create a user
+
+Select **New** and fill in the form.
+
+| Field | Description |
+| --- | --- |
+| **Full Name** | Optional display name. |
+| **Username** | Letters, digits and the usual username characters. Reserved names and names already in use are rejected. |
+| **E-Mail** | Optional. |
+| **Password** / **Confirm Password** | At least 8 characters and at most 72 bytes. |
+| **Fat Finger Protection** | Ask for confirmation before stopping, shutting down or restarting VMs and jails. |
+
+![Create User dialog for Sam Rivera with username sam, an e-mail address and a password](./permissions-users-create.webp)
+
+Select **Create**. Then add the user to a [group](/guides/data-center/permissions/groups/) or give them a grant.
+
+## Edit a user
+
+Select a Sylve user, then select **Edit** to change their name, e-mail, password or Fat Finger Protection. Changing your own username or password ends your sessions, so you sign in again.
+
+**Passkeys** lists the selected user's passkeys. Existing passkeys can be deleted. Registering a new one is available only for administrators with Sylve credentials.
+
+## Lock a realm user
+
+A realm user's name, profile and credentials come from their provider, so they cannot be edited here. Select the user, then select **Lock** to stop them from signing in, or **Unlock** to allow it again.
+
+![Realm user jamie@company selected, with the Lock and Delete actions shown](./permissions-users-realm-user.webp)
+
+## Delete a user
+
+Select a user, then select **Delete** and confirm. Their grants are removed with them, so a user created later under the same name starts with no access.
+
+:::caution
+Deleting a shared user deletes it on every node in the cluster, not only the one you are viewing.
+:::
+
+`admin` and `root` cannot be deleted.
+
+![Delete confirmation for the user priya](./permissions-users-delete.webp)

@@ -1,0 +1,92 @@
+---
+title: Realms
+description: Let people sign in to Sylve with an OpenID Connect identity provider.
+---
+
+A realm connects Sylve to an OpenID Connect provider, such as Keycloak, Authentik, Zitadel or Google. People in a realm sign in through the provider and are known to Sylve as `name@realm`. Realms are stored in the cluster configuration, so they work on every node.
+
+Enabled realms appear on the login page next to the built-in **PAM** and **Sylve** realms.
+
+![Realms table showing the enabled company realm labelled Company SSO, its issuer, client ID and two group mappings](./permissions-realms-overview.webp)
+
+| Column | Shows |
+| --- | --- |
+| **State** | **Enabled** or **Disabled**, and whether it is the **Default** realm on the login page. |
+| **Name** | The realm name used in `name@realm`. |
+| **Label** | The name shown on the login page. |
+| **Issuer** | The provider's issuer URL. |
+| **Client ID** | The client registered at the provider. |
+| **Auto-create** | Whether users are created on their first sign-in. |
+| **Group mappings** | Provider groups and the permission groups they map to. |
+
+## Add a realm
+
+First register a client for Sylve at the provider. Then select **New**. The dialog has three tabs.
+
+### Provider
+
+| Field | Description |
+| --- | --- |
+| **Name** | Users sign in as `name@realm`. It cannot be changed later. |
+| **Label** | Shown on the login page. Defaults to the name. |
+| **Issuer URL** | The provider's `https://` issuer. It cannot be changed later; a different provider needs a new realm. |
+| **Client ID** | The client ID from the provider. It cannot be changed later. |
+| **Client Secret** | The client secret from the provider. When editing, leave it empty to keep the saved secret. |
+| **Public Client (No Secret)** | For a client registered without a secret. |
+| **CA Certificate** | A PEM certificate, only for a provider behind a private CA. |
+| **Redirect URI** | Register this at the provider. It uses the address your browser reached Sylve at, so behind a reverse proxy it is the proxy's public address. Add the same path for every other address people sign in at. |
+
+**Discover** reads the issuer's configuration and lists its endpoints and the scopes, claims and ACR values it supports. It cannot check the client secret; only a real sign-in can.
+
+![Edit company dialog on the Provider tab, showing the name, label, issuer URL, client ID, CA certificate and redirect URI](./permissions-realms-provider.webp)
+
+### Sign-in
+
+| Field | Description |
+| --- | --- |
+| **Scopes** | The scopes to request. `openid` is required. |
+| **Username Claim** | The claim that names new users and matches pre-created ones, such as `preferred_username` or `email`. Existing users keep their name. |
+| **Groups Claim** | The claim holding the user's groups at the provider, such as `groups` or `roles`. It can be a list of names or an object whose keys are the names, as with Zitadel roles. Leave it empty to ignore the provider's groups. |
+| **Prompt** | Ask for credentials or consent every time, let the user pick an account, or never show the provider's pages. Empty uses the provider's default. |
+| **Session Hours** | How long a sign-in lasts, from 1 to 168 hours. Changes at the provider are seen at the next sign-in. |
+| **ACR Values** | Require the provider's ID token to carry one of these values. Leave it empty for providers without `acr`. |
+| **Hosted Domains** | For Google, only accounts of these Workspace domains may sign in. Leave it empty for other providers. |
+| **Enabled** | Show the realm on the login page and allow sign-in. |
+| **Default realm on the login page** | Preselect this realm. |
+| **Create users on first sign-in** | Create a user for anyone the provider signs in. When it is off, only users added with **Add User** can sign in. Either way, a user needs a grant, directly or through a mapped group, before they can get in. |
+| **Query UserInfo** | Also read claims from the provider's UserInfo endpoint. |
+
+![Sign-in tab with scopes, preferred_username as the username claim, groups as the groups claim and 8 session hours](./permissions-realms-sign-in.webp)
+
+### Group mappings
+
+A mapping links a group at the provider to a [permission group](/guides/data-center/permissions/groups/). At each sign-in, a realm user joins the permission groups mapped from the groups the provider reports, and gets those groups' grants.
+
+Select **Add**, then enter the **Provider Group** name and pick the **Permission Group**. The permission group must already exist.
+
+:::caution[Mappings give access at sign-in]
+With **Create users on first sign-in** on, anyone the provider places in a mapped group can sign in and gets that permission group's grants, without being added in Sylve first. Map only provider groups whose membership you control.
+:::
+
+![Group Mappings tab mapping infra-operators to operators and security to auditors](./permissions-realms-group-mappings.webp)
+
+Select **Save** to save the realm.
+
+## Add a realm user
+
+To give someone access before their first sign-in, or when **Create users on first sign-in** is off, select the realm and then **Add User**.
+
+| Field | Description |
+| --- | --- |
+| **Full Name** | Optional. |
+| **Username** | The value of the realm's username claim. Their first sign-in with that value binds the account. |
+| **Email** | Optional. |
+| **Notes** | Optional. |
+
+![Add a Company SSO user dialog for Morgan Lee with username morgan](./permissions-realms-add-user.webp)
+
+The user then appears under [Users](/guides/data-center/permissions/users/) and can be given grants. A realm user must exist before it can be granted a role.
+
+## Delete a realm
+
+Select a realm, then select **Delete** and confirm. Its users and their grants are removed too.

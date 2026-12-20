@@ -13,7 +13,7 @@ The **Permissions** tab lists the grants that apply to one virtual machine. A gr
 | **User or Group** | The subject that receives the role. Users are shown as `name@realm`, such as `alex@pam`. |
 | **Role** | The role granted on this VM. |
 
-Only grants made directly on this VM are listed. Grants on broader paths, such as `/vm` or `/`, still apply and are managed under **Data Center → Permissions → Grants**. Adding or removing grants requires the **Permissions.Modify** privilege on the VM; without it, **Add** and **Remove** are disabled.
+Only grants made directly on this VM are listed. Grants on broader paths, such as `/vm` or `/`, still apply and are managed under [Data Center → Permissions → Grants](/guides/data-center/permissions/grants/). Adding or removing grants requires the **Permissions.Modify** privilege on the VM; without it, **Add** and **Remove** are disabled.
 
 ## Add a grant
 
@@ -43,7 +43,7 @@ A user who has any grant other than **NoAccess** can sign in to Sylve and sees o
 | **SysAdmin** | Node-level system tasks: viewing, logs, the console, configuration changes and power. |
 | **NoAccess** | Nothing. It removes any access the subject would otherwise have here. |
 
-Built-in roles cannot be changed. Custom roles are created under **Data Center → Permissions → Roles**, and permission groups under **Data Center → Permissions → Groups**.
+Built-in roles cannot be changed. Custom roles are created under [Data Center → Permissions → Roles](/guides/data-center/permissions/roles/), and permission groups under [Data Center → Permissions → Groups](/guides/data-center/permissions/groups/).
 
 ## How grants combine
 

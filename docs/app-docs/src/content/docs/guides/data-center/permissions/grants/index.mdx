@@ -1,0 +1,73 @@
+---
+title: Grants
+description: Give users and groups a role on the whole data center, a node, a guest, a pool or a switch.
+---
+
+A grant gives a user or a permission group a [role](/guides/data-center/permissions/roles/) on a path. The **Grants** page lists every grant in the data center and is where grants on any path are made. A single guest's grants can also be managed from its **Permissions** tab, such as [Jails → Permissions](/guides/node/jails/permissions/) or [Virtual Machines → Permissions](/guides/node/virtual-machines/permissions/).
+
+Grants are stored in the cluster configuration, so they apply on every node. Saving one needs a healthy cluster with quorum.
+
+![Grants table with eight grants on /, /container, /jail, /jail/100, a node and /storage/zroot](./permissions-grants-overview.webp)
+
+| Column | Shows |
+| --- | --- |
+| **Path** | Where the role applies. Node paths are followed by the node's hostname. |
+| **Type** | **User** or **Group**. |
+| **User or Group** | The subject, such as `alex@sylve` or `operators`. |
+| **Role** | The role granted. |
+| **Propagate** | **Yes** when the grant also covers everything below its path. |
+
+## Paths
+
+| Path | Covers |
+| --- | --- |
+| `/` | The whole data center. |
+| `/nodes`, `/nodes/<node ID>` | All nodes, or one node and its host settings. The path list offers each node by hostname. |
+| `/vm`, `/vm/<ID>` | All virtual machines, or one. |
+| `/jail`, `/jail/<CTID>` | All jails, or one. |
+| `/container`, `/container/<ID>` | All containers, or one. |
+| `/storage`, `/storage/<pool>` | All storage pools, or one. |
+| `/switch`, `/switch/<name>` | All network switches, or one. |
+| `/access` | Users, groups, grants, roles and realms. Nothing sits below it. |
+
+Guest IDs run from 1 to 9999.
+
+![New Grant dialog with the Path list open, showing /, /nodes, each node by hostname, and /vm](./permissions-grants-paths.webp)
+
+## Add a grant
+
+Select **New**, then choose:
+
+| Field | Description |
+| --- | --- |
+| **Path** | Pick a path or type one, such as `/jail/100`. |
+| **Type** | **User** or **Group**. Changing it clears the selected subject. |
+| **User** / **Group** | For a user, pick one of this node's users or type `name@realm` with the `pam`, `sylve` or an OpenID realm. A realm user must already exist. For a group, pick a [permission group](/guides/data-center/permissions/groups/). |
+| **Role** | A built-in or custom role. |
+| **Propagate to everything below this path** | On by default. Turn it off to apply the role to the path alone, for example to `/jail` but not to each jail. |
+
+![New Grant dialog giving the auditors group the Auditor role on /jail with propagation on](./permissions-grants-new.webp)
+
+Select **Add**. The grant applies immediately.
+
+## Edit a grant
+
+Select a grant, then select **Edit**. Changing the path, subject or role adds the new grant first and then removes the old one, so editing your own grant never leaves you without access.
+
+## How grants combine
+
+- Sylve works down from `/` to the path being accessed. A grant with **Propagate** applies to its path and everything below it; one without applies only to its own path.
+- A grant on a deeper path replaces what comes from above. For example, a grant on `/jail/100` replaces one inherited from `/jail`.
+- On the same path, a user's own grants replace their groups' grants. Grants from several groups add up.
+- **NoAccess** removes all access on its path, and below it when propagated, whatever else applies there.
+- `root@pam` and `admin@sylve` skip grants entirely.
+
+## Delete a grant
+
+Select a grant, then select **Delete** and confirm. The subject loses that role on the path straight away.
+
+:::caution[Don't lock yourself out]
+Deleting or narrowing your own grants, or a **NoAccess** grant that reaches you, takes effect at once and can leave you unable to undo it. Keep `root@pam` or `admin@sylve` available, since they skip grants entirely.
+:::
+
+![Delete confirmation for the NoAccess grant for priya@sylve on /container](./permissions-grants-delete.webp)

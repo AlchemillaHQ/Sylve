@@ -1,0 +1,81 @@
+---
+title: Roles
+description: Review the built-in roles and create custom roles from individual privileges.
+---
+
+A role is a named set of privileges. [Grants](/guides/data-center/permissions/grants/) give a role to a user or group on a path. Sylve ships with built-in roles, and you can create custom ones from any set of privileges.
+
+![Roles table listing the built-in roles and the custom JailOperator role with their privileges](./permissions-roles-overview.webp)
+
+The table shows each role's **Name**, its **Type** (**Built-in** or **Custom**) and its **Privileges**.
+
+## Built-in roles
+
+| Role | Allows |
+| --- | --- |
+| **Administrator** | Every privilege. On a node this includes host settings that amount to root on that node. |
+| **SysAdmin** | Running the hosts: viewing and changing node settings, reading logs, the host console, and reboot or shutdown. It doesn't cover guests, users or permissions. |
+| **GuestAdmin** | Full control of virtual machines, jails and containers, plus using storage and networks for them. Settings that reach the host itself, such as hooks, passthrough and raw options, still need host admin rights. |
+| **GuestUser** | Day-to-day use of guests: viewing them, power actions, the console and cloud-init. |
+| **DatastoreUser** | Viewing pools, taking space for guest disks and datasets, and adding templates and images such as jail bootstraps. |
+| **Auditor** | Read-only access to guests, storage, networks and node status, and the logs. |
+| **NoAccess** | Nothing. It removes access on its path, and below it when propagated. Use it to carve an exception out of a broader grant. |
+
+:::caution[Changing node settings amounts to root]
+`Sys.Modify`, which **Administrator** and **SysAdmin** include, can change node settings in ways that are as good as root on that node. Give these roles on `/`, `/nodes` or a node only to people you would trust with root.
+:::
+
+Built-in roles cannot be edited or deleted. A few actions are reserved for `root@pam` and `admin@sylve` whatever their roles: forming and changing the cluster, resetting a node, the File Explorer, and editing those two accounts.
+
+Select **Role Guide** to see the same descriptions with each role's privileges.
+
+![Built-in Roles guide listing Administrator, SysAdmin and GuestAdmin with their privileges](./permissions-roles-guide.webp)
+
+## Privileges
+
+| Privilege | Allows |
+| --- | --- |
+| `Guest.Audit` | Seeing guests and their settings. |
+| `Guest.PowerMgmt` | Starting, stopping and restarting guests. |
+| `Guest.Console` | Opening a guest's console. |
+| `Guest.Config.CPU` | Changing CPU settings. |
+| `Guest.Config.Memory` | Changing memory. |
+| `Guest.Config.Disk` | Adding, resizing and removing disks. |
+| `Guest.Config.Network` | Changing network interfaces. |
+| `Guest.Config.Cloudinit` | Editing cloud-init. |
+| `Guest.Config.HWType` | Changing hardware type settings. |
+| `Guest.Config.Options` | Changing other options. |
+| `Guest.Allocate` | Creating and deleting guests. |
+| `Guest.Clone` | Cloning guests. |
+| `Guest.Migrate` | Moving guests between nodes. |
+| `Guest.Snapshot` | Taking and deleting snapshots. |
+| `Guest.Snapshot.Rollback` | Rolling back to a snapshot. |
+| `Datastore.Audit` | Seeing pools and datasets. |
+| `Datastore.AllocateSpace` | Taking space for guest disks and datasets. |
+| `Datastore.AllocateTemplate` | Adding templates and images, such as jail bootstraps. |
+| `Network.Audit` | Seeing networks and switches. |
+| `Network.Use` | Connecting guests to networks. |
+| `Sys.Audit` | Seeing node status and settings. |
+| `Sys.Syslog` | Reading the logs. |
+| `Sys.Console` | Opening the host console. |
+| `Sys.Modify` | Changing node settings. This is as good as root on that node. |
+| `Sys.PowerMgmt` | Rebooting and shutting down nodes. |
+| `User.Modify` | Creating, changing and deleting users. |
+| `Permissions.Modify` | Changing grants, roles, groups and realms. |
+
+## Create a custom role
+
+Select **New**, then enter:
+
+| Field | Description |
+| --- | --- |
+| **Name** | Starts with a letter, followed by up to 63 letters, digits, `.`, `_` or `-`. It cannot match a built-in role or be changed later. |
+| **Privileges** | One or more privileges. |
+
+![New Role dialog for BackupOperator with Guest.Audit, Guest.Snapshot, Datastore.Audit and Datastore.AllocateSpace selected](./permissions-roles-new.webp)
+
+Select **Save**. To change a custom role's privileges, select it and then **Edit**. The change applies to every grant of the role.
+
+## Delete a custom role
+
+Select a custom role, then select **Delete** and confirm. Every grant of the role is removed too.
