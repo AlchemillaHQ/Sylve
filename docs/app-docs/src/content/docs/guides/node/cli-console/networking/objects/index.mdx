@@ -35,7 +35,7 @@ This is a successful empty result.
 
 <AsciinemaPlayer
   src="/demos/cli-console-network-objects.cast"
-  title="A real Sylve 0.3.0 console session creating, listing, editing, and deleting a temporary network object."
+  title="Console session creating, listing, editing, and deleting a temporary network object."
 />
 
 Filter the list when you only need one object type:
@@ -56,14 +56,16 @@ objects list network
 | --- | --- |
 | `host` | A host address |
 | `network` | A network range |
-| `port` | One or more network ports |
+| `port` | One port or a `start:end` port range |
 | `country` | A country selection |
-| `list` | A reusable list of values |
+| `list` | One or more HTTP(S) URLs fetched and resolved into values |
 | `mac` | A MAC address |
-| `fqdn` | A fully qualified domain name |
+| `fqdn` | A fully qualified domain name resolved periodically |
 | `duid` | A DHCP Unique Identifier |
 
-Singular and plural names are accepted without regard to case. Sylve stores normalized type names such as `Network`, `Port`, and `FQDN`.
+Singular and plural names are accepted without regard to case. Sylve stores normalized type names such as `Network`, `Port`, `Mac`, and `FQDN`.
+
+The readable table shows `ID`, `Name`, `Type`, `Values`, and `Used`. The `Used` column reports `no`, or `yes` with the resource that references the object. Use `--json` for `usedBy`, resolution metadata, refresh intervals, and the complete stored entries.
 
 ## Create an object
 
@@ -82,11 +84,11 @@ The console uses positional values:
 objects create private-network network 10.20.0.0/24
 ```
 
-An object must have a non-empty name, a supported type, and at least one value. Types such as lists and ports can contain multiple values.
+An object must have a non-empty name up to 128 bytes, a supported type, and 1–1024 trimmed, deduplicated values of up to 2048 bytes each. Host and Network objects cannot mix IPv4 and IPv6 entries. A List accepts up to 16 URLs without embedded credentials.
 
 ## Edit an object
 
-Patch only the fields that need to change:
+Patch only the fields that need to change. `--name`, `--type`, and repeated `--value` are supported:
 
 ```bash
 doas sylve objects edit --id 4 --name guest-network
@@ -98,7 +100,7 @@ The equivalent console command is:
 objects edit 4 --name guest-network
 ```
 
-When `--value` is supplied during an edit, the provided values replace the complete existing value set. They are not appended.
+When `--value` is supplied during an edit, the provided values replace the complete existing value set. They are not appended. An object that is still referenced cannot change type; MAC objects used by a VM or standard switch also have edit restrictions.
 
 ## Delete an object
 
@@ -112,11 +114,11 @@ doas sylve objects delete --id 4
 objects delete 4
 ```
 
-An object that is still referenced by another networking resource must be detached before it can be deleted.
+An object that is still referenced by a VM, Jail, container network, switch, DHCP setting, route, firewall rule, or other networking resource must be detached before it can be deleted. Check `Used` or `usedBy` first.
 
 ## Use JSON output
 
-Use JSON for scripts or when you need the complete stored representation:
+Use `--json` with `list`, `create`, `edit`, or `delete`:
 
 ```bash
 doas sylve objects list --json
@@ -126,4 +128,4 @@ doas sylve objects list --json
 objects list --json
 ```
 
-An empty collection is returned as `[]`. After creating an object, record its ID for use by a standard switch.
+An empty collection is returned as `[]`. After creating an object, record its ID and use the same `--json` option on the console command when needed.

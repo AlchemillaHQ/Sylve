@@ -5,7 +5,7 @@ description: Inspect standard and manual network switches from the Sylve CLI and
 
 import AsciinemaPlayer from "../../../../../../../components/AsciinemaPlayer.astro";
 
-Switches connect Jails and Virtual Machines to the host network. Sylve supports standard switches that it manages and manual switches that register an existing FreeBSD bridge.
+Switches connect Jails, Virtual Machines, and container networks, and can provide DHCP or routing to guests. Sylve supports standard switches that it manages and manual switches that register an existing FreeBSD bridge.
 
 :::caution[Networking changes affect connectivity]
 Listing switches is read-only. Creating, editing, or deleting a switch can change host and guest connectivity. Review the switch type and ID carefully, especially when connected over SSH.
@@ -25,27 +25,43 @@ Inside the interactive console:
 switches list
 ```
 
-This real node has one standard switch and one manual switch:
+An installation with one standard switch and one manual switch returns:
 
 ```text
-ID    Name    Type        Bridge      VLAN    Ports/Details
-───────────────────────────────────────────────────────────
-1     TTT     standard    Ed0tk6FS    -       -
-1     WAN     manual      bridge0     -       external
+ID    Name    Type        Bridge      VLAN mode               Ports/Details
+────────────────────────────────────────────────────────────────────────────
+1     TTT     standard    Ed0tk6FS    unfiltered              -
+1     WAN     manual      bridge0     external; unfiltered    external
 ```
 
 Switch IDs are scoped by type. A standard switch and a manual switch can both have ID `1`, so edit and delete commands require both the type and ID.
 
 <AsciinemaPlayer
   src="/demos/cli-console-network-switches.cast"
-  title="A real Sylve 0.3.0 console session creating, listing, and deleting an isolated private standard switch."
+  title="Console session creating, listing, and deleting an isolated private standard switch."
 />
 
 Enter `switches` without a subcommand in the console to display the syntax supported by the installed version.
 
+## Sync and status
+
+Re-apply all stored standard-switch configuration and host interface addressing without changing the saved configuration:
+
+```bash
+doas sylve switches sync
+```
+
+Show the result of the most recent runtime and bootstrap reconciliation:
+
+```bash
+doas sylve switches status
+```
+
+Both commands accept `--json` and use the console forms `switches sync` and `switches status`. Reconciliation states are `not_attempted`, `running`, `retrying`, `converged`, and `degraded`. A manual `sync` fails with `switch_sync_in_progress` if another reconciliation is already running and does not repeat first-boot bootstrap.
+
 ## Standard switches
 
-A standard switch is managed by Sylve. It can define bridge ports, a persistent bridge MAC source, MTU, VLAN, IPv4 and IPv6 addressing, gateways, DHCP, SLAAC, default-route behavior, and bridge offload settings.
+A standard switch is managed by Sylve. It can define bridge ports, a persistent bridge MAC source, MTU, VLAN, VLAN filtering and port policies, IPv4 and IPv6 addressing, gateways, DHCP, SLAAC, default-route behavior, and bridge offload settings.
 
 A standard switch does not require a port at creation time. This is useful for private guest networks or when ports will be attached later.
 
@@ -78,8 +94,23 @@ Standard switch creation supports:
 | Bridge MAC identity        | `--mac-source`, plus `--mac-source-port` or `--mac-object`                         |
 | Address and route behavior | `--dhcp`, `--slaac`, `--disable-ipv6`, `--default-route`, `--default-route6`       |
 | Isolation and hardware     | `--private`, `--disable-bridge-offloads`                                           |
+| VLAN filtering             | `--vlan-filtering`, `--default-access-vlan`, `--host-vlan`, `--port-policies`      |
 
 `--ports` is a comma-separated list of physical interface names. Object-backed and manual address fields represent alternative inputs; use the form appropriate to the switch configuration.
+
+For example, enable VLAN filtering on `igb0` and `igb1`, give VM TAPs a default access VLAN, and apply per-port policies:
+
+```bash
+doas sylve switches create \
+  --type standard \
+  --name guests-vlan \
+  --ports igb0,igb1 \
+  --vlan-filtering \
+  --default-access-vlan 10 \
+  --port-policies 'igb0=access:10;igb1=trunk:native=10:tagged=20,30-32'
+```
+
+`--host-vlan` assigns the switch host interface to a VLAN from `1` through `4094`; `0` clears it during an edit. Filtered switches require a valid policy for every selected port. A switch name must be unique and use the standard switch name format. Only bootstrap reconciles missing ports; edits reject unknown or unavailable interfaces.
 
 For example, create a standard switch that requests IPv4 through DHCP and IPv6 through SLAAC:
 
@@ -118,7 +149,7 @@ The console form is shorter:
 switches create manual WAN bridge0
 ```
 
-Sylve records the display name and bridge name, but treats the bridge as externally managed. Use this type when the host's bridge lifecycle and configuration are maintained outside Sylve.
+Sylve records the display name and bridge name, but treats the bridge as externally managed. Use this type when the host's bridge lifecycle and configuration are maintained outside Sylve. The bridge must already exist, belong to the `bridge` group, and not conflict with another switch name or bridge. Creation also records the current VLAN state so the table can report it.
 
 ## Edit a switch
 
@@ -134,13 +165,15 @@ The console uses positional identifiers:
 switches edit standard 1 --mtu 1400
 ```
 
-Edits are partial. Only supplied options are changed. Console boolean options accept either the flag itself, such as `--dhcp`, or an explicit value such as `--dhcp=false`. Standard switch edits still validate the resulting port, address, and bridge MAC configuration before applying it.
+Edits are partial. Only supplied options are changed. Console boolean options accept either the flag itself, such as `--dhcp`, or an explicit value such as `--dhcp=false`. Standard switch edits still validate the resulting port, address, VLAN, and bridge MAC configuration before applying it.
 
-Attach a NIC to a portless switch with `sylve switches edit --type standard --id 1 --ports igb0`. Its generated MAC and saved addressing configuration are retained. VLAN-filtered switches also require a VLAN policy for the new port. Unknown interfaces are rejected; only bootstrap prunes missing ports.
+Changing VLAN filtering requires no VM, Jail, or container network attachments. Changing the private flag requires no running VMs on the switch, and changing the default access VLAN requires no running VMs affected by that change. Host VLAN changes are rejected while DHCP or external services reference the old host interface. When changing IPv4 addressing, resupply `--dhcp` if it should remain enabled; when changing IPv6 addressing, resupply `--disable-ipv6` and `--slaac` as needed.
+
+Attach a NIC to a portless switch with `sylve switches edit --type standard --id 1 --ports igb0`. Its generated MAC and saved addressing configuration are retained. VLAN-filtered switches also require a policy for every selected port. Unknown interfaces are rejected; only bootstrap prunes missing ports.
 
 Changing the bridge MAC source is also a partial edit. Supply `--mac-source` together with its matching source option. If you replace the port list and the current MAC source is a port, keep that source port in the new list or change the MAC source in the same edit.
 
-Set an object ID to `0` to clear that object reference, and supply an empty manual value to clear it. When editing `--ports`, provide the complete replacement list. Manual-switch edits accept only `--name` and `--bridge`.
+Set an object ID to `0` to clear that object reference, and supply an empty manual value to clear it. Use `0` to clear `--default-access-vlan` or `--host-vlan`. When editing `--ports`, provide the complete replacement list. Manual-switch edits accept only `--name` and `--bridge` and are refused while VMs, Jails, container networks, or DHCP configuration reference the switch.
 
 ## Delete a switch
 
@@ -152,9 +185,11 @@ doas sylve switches delete --type standard --id 1
 switches delete standard 1
 ```
 
-A switch cannot be deleted while it is attached to a Jail or Virtual Machine.
+A standard switch cannot be deleted while it is attached to a VM, Jail, or container network, or referenced by DHCP configuration or ranges, static routes, firewall rules, Dynamic DNS, mDNS, Samba, or WireGuard configuration. Deletion also rejects bridges with unmanaged live members. A manual switch cannot be deleted while it is referenced by a VM, Jail, container network, or DHCP configuration. Deleting a standard switch also removes its generated bridge MAC object unless that object is used elsewhere.
 
 ## Use JSON output
+
+`--json` is supported by `list`, `create`, `edit`, `delete`, `sync`, and `status` in both direct and console modes:
 
 ```bash
 doas sylve switches list --json
@@ -164,4 +199,4 @@ doas sylve switches list --json
 switches list --json
 ```
 
-The result contains separate `standard` and `manual` arrays. This preserves the type scope of each switch ID and exposes configuration fields that are intentionally omitted from the compact table.
+The list result contains separate `standard` and `manual` arrays. Standard entries include address, VLAN filtering, port-policy, and `usedBy` fields; manual entries include the observed VLAN state. This preserves the type scope of each switch ID and exposes configuration fields omitted from the compact table.
