@@ -38,7 +38,7 @@ doas sylve --help
 
 Use `sylve --version --json` to return the release version and baked-in commit hash as a JSON object with `version` and `commit` fields.
 
-The direct CLI currently includes commands for node and Data Center notes, cluster inspection and recovery, Jails, Virtual Machines, lifecycle tasks, network switches, network objects, and downloads.
+The direct CLI includes commands for datacenter notes and cluster recovery, Jails, Containers, Virtual Machines, lifecycle tasks, network switches, network objects, downloads, and declarative bootstrap. The interactive console exposes datacenter notes and cluster recovery, Jails, Virtual Machines, tasks, switches, objects, and downloads; Containers and the top-level `bootstrap apply` command are direct-CLI only.
 
 ## Configuration and the local socket
 
@@ -106,7 +106,7 @@ No VMs found.
 No lifecycle tasks found.
 ```
 
-These messages are real output captured from Sylve 0.3.0. An empty result is successful and does not indicate a connection problem.
+These messages are real output captured from Sylve 0.3.2. An empty result is successful and does not indicate a connection problem.
 
 Use `--help` at any level to inspect the Go-defined commands and flags installed with your version:
 
@@ -152,7 +152,7 @@ The response should be `pong`.
 
 <AsciinemaPlayer
   src="/demos/cli-console-getting-started.cast"
-  title="A real Sylve 0.3.0 console session: help, connectivity, empty guest lists, active tasks, and exit."
+  title="A real Sylve 0.3.2 console session: help, connectivity, empty guest lists, active tasks, and exit."
 />
 
 Enter `quit` or `exit` to close your console session. The `shutdown` command is different: it sends a termination signal to Sylve and stops the running process, so do not use it merely to leave the prompt.
@@ -187,7 +187,7 @@ jails list --json
 tasks recent --limit 20 --json
 ```
 
-On success, JSON mode prints machine-readable data followed by a newline. Command failures return a non-zero exit status in direct mode; when `--json` is requested, the command also prints an object containing an `error` field.
+On success, JSON mode prints machine-readable data followed by a newline. Command failures return a non-zero exit status in direct mode; when `--json` is requested, the command also prints an object containing an `error` field. Local configuration, flag, and permission errors are reported as text on standard error.
 
 For shell automation, check the exit status before processing the output:
 
