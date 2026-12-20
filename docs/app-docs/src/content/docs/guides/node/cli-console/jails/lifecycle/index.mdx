@@ -67,11 +67,11 @@ jails restart 101
 jails stop 101
 ```
 
-The operation is queued as a lifecycle task. Successful output includes its task ID, which can be inspected through the `tasks` command group.
+The operation is queued as a lifecycle task. Successful output includes its task ID, which can be inspected through the `tasks` command group. A new action is rejected while another lifecycle task or a migration is active for the Jail.
 
 <AsciinemaPlayer
   src="/demos/cli-console-jails-lifecycle.cast"
-  title="A real Sylve 0.3.0 session listing and inspecting a Jail, restarting it, checking the completed lifecycle task, and confirming it is active."
+  title="A real Sylve 0.3.2 session listing and inspecting a Jail, restarting it, checking the completed lifecycle task, and confirming it is active."
 />
 
 Apply an action to every Jail with `--all` in direct mode:
@@ -86,7 +86,7 @@ Use `all` as the positional target in the console:
 jails start all
 ```
 
-`--all` and `--ctid` are mutually exclusive. A direct action requires exactly one of them.
+`--all` and `--ctid` are mutually exclusive. A direct action requires exactly one of them. The all-Jails form queues each Jail separately; a failure is recorded on that Jail's result row without failing the whole command.
 
 ## Delete a Jail
 
@@ -120,3 +120,7 @@ jails delete 101 --purge
 ## Script lifecycle operations
 
 Add `--json` to list, get, lifecycle, or delete commands. Direct command failures return a non-zero status, so scripts should check the result before processing task IDs or issuing another action.
+
+:::note
+An `--all` action with per-Jail failures can still return success, check each row's `error` field.
+:::
