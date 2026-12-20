@@ -15,7 +15,7 @@ Inspect VNC configuration without opening a client:
 doas sylve vms access vnc --rid 301 --json
 ```
 
-When VM `301` was powered off, Loki returned:
+When VM `301` was powered off, Hades returned:
 
 ```json
 {
@@ -37,6 +37,8 @@ When VM `301` was powered off, Loki returned:
 After the start task completed, the same command reported `"available": true`, `"domainState": "running"`, and an empty unavailable reason.
 
 The response deliberately reports `passwordConfigured` rather than returning the password. Replace or clear VNC authentication through `vms config vnc`.
+
+`available` is true only while the domain is `running`; otherwise `unavailableReason` is `vnc_disabled`, `vnc_endpoint_not_configured` when the port is outside `1`–`65535`, or `vm_not_running`. `domainState` reports the libvirt state, and an unspecified bind address is normalized to `127.0.0.1`.
 
 ### Reach a loopback VNC endpoint
 
@@ -86,6 +88,8 @@ After VM `301` started, preflight returned:
 }
 ```
 
+`--baud` defaults to `115200`.
+
 Preflight checks that:
 
 - Serial is enabled in the VM configuration.
@@ -93,6 +97,8 @@ Preflight checks that:
 - The node owns the VM's replication lease.
 - `/dev/nmdm<RID>B` exists.
 - Baud is an integer from 50 through 4000000.
+
+Preflight failure codes include `vm_not_found`, `vm_serial_console_disabled`, `replication_lease_not_owned`, `vm_domain_not_defined`, `vm_serial_device_unavailable`, and `invalid_baud_rate`.
 
 ## Open the serial console
 
@@ -102,7 +108,7 @@ Omit `--json` to run the local `cu` client after preflight:
 doas sylve vms access serial --rid 301 --baud 115200
 ```
 
-The bounded connection test on Loki printed:
+The bounded connection test on Hades printed:
 
 ```text
 RID:  301
@@ -111,7 +117,6 @@ Available:  true
 Domain state:  running
 Device:  /dev/nmdm301B
 Baud:  115200
-Connected
 ```
 
 The command must run on the Sylve node because the nmdm device is local. When connected through SSH, run `sylve vms access serial` inside the SSH session.
@@ -126,7 +131,7 @@ The guest must configure its bootloader and operating system for serial output. 
 
 <AsciinemaPlayer
   src="/demos/cli-console-vms-access-consoles.cast"
-  title="Real running-state VNC information, serial readiness, and a bounded cu connection on Loki."
+  title="Real running-state VNC information, serial readiness, and a bounded cu connection on Hades."
 />
 
 ## Use the interactive console

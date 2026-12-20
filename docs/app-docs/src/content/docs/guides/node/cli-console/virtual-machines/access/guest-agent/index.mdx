@@ -25,7 +25,7 @@ Check configuration, domain state, reachability, version, and advertised command
 doas sylve vms qga info --rid 301 --json
 ```
 
-With VM `301` powered off, Loki returned:
+With VM `301` powered off, Hades returned:
 
 ```json
 {
@@ -62,6 +62,8 @@ These states distinguish common problems:
 | `qga_unreachable` | The domain runs, but the guest agent did not respond. |
 | `qga_capabilities_unavailable` | The agent responded, but `guest-info` capabilities could not be obtained. |
 | `reachable: true` | The agent responded and its version and capabilities are available. |
+
+Capabilities are returned sorted by name, each with `name`, `enabled`, and `successResponse`. An unavailable list is returned as `[]`, and `domainState` reports the actual libvirt domain state.
 
 ## Send an agent command
 
@@ -101,7 +103,9 @@ The console places the RID after the leaf command:
 
 ```text
 vms qga info 301 --json
-vms qga send 301 --command guest-ping --json
+vms qga send 301 guest-ping --json
 ```
+
+The console `qga send` form takes the command as positional arguments and does not accept `--command`.
 
 For automation, inspect `enabled`, `domainState`, `reachable`, and `capabilities` before sending a command. Do not infer reachability merely because QGA is enabled in the VM configuration.
