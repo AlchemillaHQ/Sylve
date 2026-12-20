@@ -52,7 +52,7 @@ An explicit empty description clears it. A VM name must satisfy the service's no
 
 ## Replace CPU topology and pinning
 
-CPU configuration is a full replacement. Supply sockets, cores per socket, threads per core, and an explicit pinning decision:
+CPU configuration is a full replacement. Supply sockets, cores per socket, threads per core, and an explicit pinning decision using repeated `--pin` or `--clear-pinning`. Omitting both is rejected:
 
 ```bash
 doas sylve vms config cpu \
@@ -91,7 +91,7 @@ doas sylve vms config memory \
   --json
 ```
 
-Loki accepted the change and returned `"configuration": "memory"`. The complete VM inspection reports RAM in bytes when JSON output is requested.
+Hades accepted the change and returned `"configuration": "memory"`. The complete VM inspection reports RAM in bytes when JSON output is requested.
 
 ## Patch VNC settings
 
@@ -116,6 +116,8 @@ Supported changes are:
 - `--clear-password`
 
 `--password-file` and `--clear-password` are mutually exclusive. The file is read on the Sylve host, and ordinary inspection never returns the VNC password.
+
+Enabling VNC requires a configured port and resolution, and `--enabled=false` cannot be combined with `--port`.
 
 :::caution[Review the VNC bind address]
 Binding VNC to a non-loopback address can expose the console to the network. Use authentication and host firewall controls appropriate to the environment.
@@ -152,7 +154,7 @@ Clear all assignments explicitly:
 doas sylve vms config pci --rid 301 --clear --json
 ```
 
-On Loki, clearing an already-empty assignment returned `"updated": false`. This is a successful no-op, not an error.
+On Hades, clearing an already-empty assignment returned `"updated": false`. This is a successful no-op, not an error.
 
 :::caution[PCI lists are not patches]
 Omitting an existing device from the repeated `--device-id` values removes that assignment. Confirm the complete intended list before submitting the command.
@@ -170,7 +172,7 @@ Enabling TPM updates the VM definition and causes Sylve to manage the swtpm runt
 
 <AsciinemaPlayer
   src="/demos/cli-console-vms-config-hardware.cast"
-  title="Real CPU, memory, VNC, serial, PCI, and TPM configuration responses from Loki."
+  title="Real CPU, memory, VNC, serial, PCI, and TPM configuration responses from Hades."
 />
 
 ## Use the interactive console

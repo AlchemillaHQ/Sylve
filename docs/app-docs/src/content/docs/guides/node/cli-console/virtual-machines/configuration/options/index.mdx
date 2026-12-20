@@ -63,7 +63,7 @@ The accepted range is 1 through 3600 seconds. If the guest is still running when
 
 ## Choose boot firmware
 
-Set `uefi`, `uboot`, or `none`:
+Set `uefi`, `uefi_csmwrap`, `uboot`, or `none`:
 
 ```bash
 doas sylve vms config boot-rom \
@@ -72,7 +72,7 @@ doas sylve vms config boot-rom \
   --json
 ```
 
-Availability depends on host and guest architecture. Loki returned `"updated": false` because VM `301` already used UEFI.
+Availability depends on host architecture: `uefi` is unavailable on arm64, `uboot` is arm64-only, and `uefi_csmwrap` is amd64-only and requires CSMWrap assets, at least two vCPUs, and free PCI slot `9`. Selecting the current firmware returns `"updated": false`.
 
 ## Replace cloud-init configuration
 
