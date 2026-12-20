@@ -14,6 +14,7 @@
 	import FilepondModal from '$lib/components/custom/FileExplorer/FilepondModal.svelte';
 	import GridView from '$lib/components/custom/FileExplorer/GridView.svelte';
 	import ListView from '$lib/components/custom/FileExplorer/ListView.svelte';
+	import PropertiesModal from '$lib/components/custom/FileExplorer/PropertiesModal.svelte';
 	import RenameModal from '$lib/components/custom/FileExplorer/RenameModal.svelte';
 	import Toolbar from '$lib/components/custom/FileExplorer/Toolbar.svelte';
 	import * as ContextMenu from '$lib/components/ui/context-menu/index.js';
@@ -27,6 +28,7 @@
 
 	interface Data {
 		node: string;
+		path: string;
 		files: FileNode[];
 		filesError: APIResponse | null;
 	}
@@ -34,13 +36,13 @@
 	let { data }: { data: Data } = $props();
 
 	const viewMode = new PersistedState<'grid' | 'list'>('file-explorer-view-mode', 'grid');
-	const initialPath = storage.fileExplorerCurrentPath || '/';
 
 	let searchQuery = $state('');
-	let currentPath = $state('/');
+	// svelte-ignore state_referenced_locally
+	let currentPath = $state(data.path);
 
 	// svelte-ignore state_referenced_locally
-	let folderData = $state<{ [path: string]: FileNode[] }>({ '/': data.files });
+	let folderData = $state<{ [path: string]: FileNode[] }>({ [data.path]: data.files });
 
 	let selectedItems = $state<string[]>([]);
 	let sortBy = $state<SortBy>('name-asc');
@@ -74,6 +76,9 @@
 		},
 		filepond: {
 			isOpen: false
+		},
+		properties: {
+			item: null as FileNode | null
 		}
 	});
 
@@ -212,8 +217,8 @@
 	}
 
 	onMount(() => {
-		if (data.filesError) showBrowseError(data.filesError, '/');
-		if (initialPath !== '/') void navigateToPath(initialPath);
+		storage.fileExplorerCurrentPath = data.path;
+		if (data.filesError) showBrowseError(data.filesError, data.path);
 	});
 
 	watch(
@@ -225,9 +230,9 @@
 			createRequest++;
 			renameRequest++;
 			transferRequest++;
-			currentPath = '/';
-			storage.fileExplorerCurrentPath = '/';
-			folderData = { '/': data.files };
+			currentPath = data.path;
+			storage.fileExplorerCurrentPath = data.path;
+			folderData = { [data.path]: data.files };
 			selectedItems = [];
 			searchQuery = '';
 			copyFileOrFolder = { items: [], isCut: false };
@@ -238,8 +243,9 @@
 			modals.delete = { isOpen: false, item: null };
 			modals.rename = { isOpen: false, id: '', newName: '' };
 			modals.filepond.isOpen = false;
+			modals.properties.item = null;
 
-			if (data.filesError) showBrowseError(data.filesError, '/');
+			if (data.filesError) showBrowseError(data.filesError, data.path);
 		}
 	);
 
@@ -533,6 +539,7 @@
 							onItemDownload={downloadFile}
 							onItemCopy={handleCopyFileOrFolder}
 							onItemRename={handleRenameFileOrFolder}
+							onItemProperties={(item) => (modals.properties.item = item)}
 							isCopying={copyFileOrFolder.items.length > 0}
 						/>
 					</div>
@@ -547,6 +554,7 @@
 							onItemDownload={downloadFile}
 							onItemCopy={handleCopyFileOrFolder}
 							onItemRename={handleRenameFileOrFolder}
+							onItemProperties={(item) => (modals.properties.item = item)}
 							isCopying={copyFileOrFolder.items.length > 0}
 						/>
 					</div>
@@ -662,6 +670,17 @@
 		onCancel: cancelDelete
 	}}
 ></AlertDialog>
+
+{#if modals.properties.item}
+	{#key modals.properties.item.id}
+		<PropertiesModal
+			node={data.node}
+			item={modals.properties.item}
+			onClose={() => (modals.properties.item = null)}
+			onDone={refreshCurrentFolder}
+		/>
+	{/key}
+{/if}
 
 <FilepondModal
 	bind:isOpen={modals.filepond.isOpen}

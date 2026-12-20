@@ -13,6 +13,7 @@
 		isCopying?: boolean;
 		onItemCopy?: (item: FileNode, isCut: boolean) => void;
 		onItemRename?: (item: FileNode) => void;
+		onItemProperties?: (item: FileNode) => void;
 	}
 
 	let {
@@ -24,7 +25,8 @@
 		onItemDownload,
 		isCopying,
 		onItemCopy,
-		onItemRename
+		onItemRename,
+		onItemProperties
 	}: Props = $props();
 </script>
 
@@ -101,6 +103,11 @@
 					<!-- <Trash2 class="h-4 w-4" /> -->
 					<span class="icon-[lucide--trash-2] h-4 w-4"></span>
 					Delete
+				</ContextMenu.Item>
+				<ContextMenu.Separator />
+				<ContextMenu.Item class="gap-2" onclick={() => onItemProperties?.(item)}>
+					<span class="icon-[lucide--info] h-4 w-4"></span>
+					Properties
 				</ContextMenu.Item>
 			</ContextMenu.Content>
 		</ContextMenu.Root>

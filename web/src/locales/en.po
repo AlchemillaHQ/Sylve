@@ -1244,6 +1244,7 @@ msgstr "Failed to create note"
 #: src/lib/components/custom/DirectoryServices/Keytab.svelte
 #: src/lib/components/custom/Disk/CreatePartition.svelte
 #: src/lib/components/custom/FileExplorer/ListView.svelte
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
 #: src/lib/components/custom/Jail/Network/Form.svelte
 #: src/lib/components/custom/Jail/Network/Page.svelte
 #: src/lib/components/custom/Jail/Packages/Details.svelte
@@ -1362,6 +1363,7 @@ msgstr "Failed to create note"
 #: src/lib/components/zen/Snapshots/Take.svelte
 #: src/lib/components/zen/Storage/Explorer/Explorer.svelte
 #: src/lib/components/zen/Storage/Explorer/NameDialog.svelte
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
 #: src/lib/components/zen/Storage/FileSystems/Editor.svelte
 #: src/lib/components/zen/Storage/FileSystems/FileSystems.svelte
 #: src/lib/components/zen/Storage/FileSystems/Snapshot.svelte
@@ -1395,6 +1397,7 @@ msgstr "Name"
 #: src/lib/components/custom/Container/Images/Page.svelte
 #: src/lib/components/custom/Container/Snapshots/Page.svelte
 #: src/lib/components/custom/DataCenter/Notes.svelte
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
 #: src/lib/components/custom/Jail/Snapshots/Page.svelte
 #: src/lib/components/custom/Jail/Template/View.svelte
 #: src/lib/components/custom/Node/Notes.svelte
@@ -1407,6 +1410,7 @@ msgstr "Name"
 #: src/lib/components/zen/Notes/Notes.svelte
 #: src/lib/components/zen/Services/Certificates/Editor.svelte
 #: src/lib/components/zen/Snapshots/Snapshots.svelte
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
 #: src/lib/components/zen/Storage/Snapshots/Snapshots.svelte
 #: src/lib/components/zen/Storage/Snapshots/Snapshots.svelte
 #: src/lib/components/zen/VMs/Templates/Details.svelte
@@ -1840,8 +1844,8 @@ msgstr "Reset"
 #: src/lib/components/zen/Storage/Disks/Schedules.svelte
 #: src/lib/components/zen/Storage/Disks/SelfTest.svelte
 #: src/lib/components/zen/Storage/Explorer/Delete.svelte
-#: src/lib/components/zen/Storage/Explorer/Details.svelte
 #: src/lib/components/zen/Storage/Explorer/NameDialog.svelte
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
 #: src/lib/components/zen/Storage/Explorer/Transfer.svelte
 #: src/lib/components/zen/Storage/Explorer/Upload.svelte
 #: src/lib/components/zen/Storage/FileSystems/Delete.svelte
@@ -2706,6 +2710,9 @@ msgstr "Create Partitions"
 #: src/lib/components/custom/Container/Images/Page.svelte
 #: src/lib/components/custom/Disk/CreatePartition.svelte
 #: src/lib/components/custom/FileExplorer/ListView.svelte
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
 #: src/lib/components/custom/FileExplorer/Toolbar.svelte
 #: src/lib/components/custom/Jail/Packages/Page.svelte
 #: src/lib/components/custom/System/Updates/PackagesPage.svelte
@@ -2726,9 +2733,10 @@ msgstr "Create Partitions"
 #: src/lib/components/zen/Storage/Disks/Details.svelte
 #: src/lib/components/zen/Storage/Disks/Disks.svelte
 #: src/lib/components/zen/Storage/Disks/Disks.svelte
-#: src/lib/components/zen/Storage/Explorer/Details.svelte
 #: src/lib/components/zen/Storage/Explorer/Explorer.svelte
 #: src/lib/components/zen/Storage/Explorer/Explorer.svelte
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
 #: src/lib/components/zen/Storage/Pools/Topology.svelte
 #: src/lib/components/zen/Storage/Pools/Topology.svelte
 #: src/lib/components/zen/Storage/Volumes/Details.svelte
@@ -2843,6 +2851,7 @@ msgstr "Save Partitions"
 #: src/lib/components/custom/FileExplorer/CreateFileOrFolderModal.svelte
 #: src/lib/components/custom/FileExplorer/Explorer.svelte
 #: src/lib/components/custom/FileExplorer/Explorer.svelte
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
 #: src/lib/components/zen/Storage/Explorer/NameDialog.svelte
 #: src/lib/components/zen/Storage/Explorer/NameDialog.svelte
 msgid "Folder"
@@ -2851,6 +2860,7 @@ msgstr "Folder"
 #: src/lib/components/custom/FileExplorer/CreateFileOrFolderModal.svelte
 #: src/lib/components/custom/FileExplorer/Explorer.svelte
 #: src/lib/components/custom/FileExplorer/Explorer.svelte
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
 #: src/lib/components/custom/ZFS/datasets/volumes/FlashFile.svelte
 #: src/lib/components/zen/Storage/Explorer/NameDialog.svelte
 #: src/lib/components/zen/Storage/Explorer/NameDialog.svelte
@@ -2922,9 +2932,10 @@ msgid "MMM d, yyyy"
 msgstr "MMM d, yyyy"
 
 #: src/lib/components/custom/FileExplorer/ListView.svelte
-#: src/lib/components/zen/Storage/Explorer/Details.svelte
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
 #: src/lib/components/zen/Storage/Explorer/Explorer.svelte
 #: src/lib/components/zen/Storage/Explorer/Explorer.svelte
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
 msgid "Modified"
 msgstr "Modified"
 
@@ -2997,6 +3008,7 @@ msgstr "First Modified"
 #: src/lib/components/custom/DataCenter/Permissions/Roles.svelte
 #: src/lib/components/custom/DataCenter/Replication/Events.svelte
 #: src/lib/components/custom/Disk/SmartSelfTest.svelte
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
 #: src/lib/components/custom/FileExplorer/Toolbar.svelte
 #: src/lib/components/custom/Jail/Create/Advanced.svelte
 #: src/lib/components/custom/Jail/Template/View.svelte
@@ -3045,7 +3057,7 @@ msgstr "First Modified"
 #: src/lib/components/zen/Storage/Disks/Disks.svelte
 #: src/lib/components/zen/Storage/Disks/Disks.svelte
 #: src/lib/components/zen/Storage/Disks/SelfTest.svelte
-#: src/lib/components/zen/Storage/Explorer/Details.svelte
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
 #: src/lib/components/zen/System/Notifications/TransportEditor.svelte
 #: src/lib/components/zen/System/Notifications/Transports.svelte
 #: src/lib/components/zen/System/Tunables/Tunables.svelte
@@ -3341,6 +3353,7 @@ msgstr "Error starting jail"
 #: src/lib/components/zen/Jails/Jail/Packages/Operation.svelte
 #: src/lib/components/zen/Jails/Jails.svelte
 #: src/lib/components/zen/Storage/Explorer/Delete.svelte
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
 #: src/lib/components/zen/System/Updates/Operation.svelte
 msgid "Stop"
 msgstr "Stop"
@@ -4403,8 +4416,10 @@ msgstr "Target"
 
 #: src/lib/components/custom/DataCenter/Backups/Jobs/Form.svelte
 #: src/lib/components/custom/Disk/SmartSelfTest.svelte
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
 #: src/lib/components/custom/Network/Routes/Form.svelte
 #: src/lib/components/zen/Network/DHCP/Ranges/Editor.svelte
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
 msgid "Mode"
 msgstr "Mode"
 
@@ -4736,7 +4751,8 @@ msgstr "Workload"
 #: src/lib/components/custom/DataCenter/Replication/Events.svelte
 #: src/lib/components/custom/Samba/AuditLogs.svelte
 #: src/lib/components/zen/Shares/Samba/AuditLog.svelte
-#: src/lib/components/zen/Storage/Explorer/Details.svelte
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
 msgid "Path"
 msgstr "Path"
 
@@ -6443,6 +6459,7 @@ msgstr "Default Gateway"
 #: src/lib/components/zen/Shares/iSCSI/InitiatorEditor.svelte
 #: src/lib/components/zen/Shares/iSCSI/Settings.svelte
 #: src/lib/components/zen/Shares/iSCSI/TargetEditor.svelte
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
 #: src/lib/components/zen/Storage/FileSystems/Editor.svelte
 #: src/lib/components/zen/Storage/Pools/Edit.svelte
 #: src/lib/components/zen/Storage/Snapshots/ScheduleEditor.svelte
@@ -12950,6 +12967,8 @@ msgstr "Go up"
 #: src/lib/components/zen/Shares/NFS/AccountPicker.svelte
 #: src/lib/components/zen/Shares/Samba/Editor.svelte
 #: src/lib/components/zen/Shares/Samba/Editor.svelte
+#: src/lib/components/zen/Storage/Explorer/AccountPicker.svelte
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
 #: src/lib/components/zen/System/Authentication/Groups/Groups.svelte
 #: src/lib/components/zen/System/Authentication/Users/Editor.svelte
 #: src/lib/components/zen/System/Authentication/Users/Import.svelte
@@ -15015,6 +15034,8 @@ msgid "Preview"
 msgstr "Preview"
 
 #: src/lib/components/custom/Network/Firewall/Advanced/Advanced.svelte
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
 msgid "On Disk"
 msgstr "On Disk"
 
@@ -15920,7 +15941,7 @@ msgstr "Protected"
 #: src/lib/components/zen/Datacenter/Replication/Policies/Policies.svelte
 #: src/lib/components/zen/Services/Guard/Bans/Bans.svelte
 #: src/lib/components/zen/Services/Guard/Bans/Editor.svelte
-#: src/lib/components/zen/Storage/Explorer/Details.svelte
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
 msgid "Protection"
 msgstr "Protection"
 
@@ -16657,6 +16678,7 @@ msgid "Share summary"
 msgstr "Share summary"
 
 #: src/lib/components/custom/Container/Storage/Page.svelte
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
 #: src/lib/components/custom/NFS/Share.svelte
 #: src/lib/components/custom/NFS/Shares.svelte
 #: src/lib/components/custom/Samba/Share.svelte
@@ -16677,7 +16699,7 @@ msgstr "Share summary"
 #: src/lib/components/zen/Shares/Samba/Editor.svelte
 #: src/lib/components/zen/Shares/Samba/Shares.svelte
 #: src/lib/components/zen/Shares/Samba/Shares.svelte
-#: src/lib/components/zen/Storage/Explorer/Details.svelte
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
 msgid "Access"
 msgstr "Access"
 
@@ -18615,7 +18637,9 @@ msgid "Failed to {0} {1}"
 msgstr "Failed to {0} {1}"
 
 #. 0: id.split('/').pop() || id
+#. 0: current
 #: src/lib/components/custom/FileExplorer/Explorer.svelte
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
 msgid "Failed to rename \"{0}\""
 msgstr "Failed to rename \"{0}\""
 
@@ -27240,6 +27264,7 @@ msgid "You don't have permission to do this"
 msgstr "You don't have permission to do this"
 
 #: src/lib/components/custom/DataCenter/Layout.svelte
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
 #: src/lib/components/zen/Containers/Container/Container.svelte
 #: src/lib/components/zen/Datacenter/Permissions/Grants/Grants.svelte
 #: src/lib/components/zen/Datacenter/Permissions/Groups/Groups.svelte
@@ -27247,7 +27272,6 @@ msgstr "You don't have permission to do this"
 #: src/lib/components/zen/Datacenter/Permissions/Roles/Roles.svelte
 #: src/lib/components/zen/Datacenter/Permissions/Users/Users.svelte
 #: src/lib/components/zen/Jails/Jail/Jail.svelte
-#: src/lib/components/zen/Storage/Explorer/Details.svelte
 #: src/lib/components/zen/Storage/Explorer/Explorer.svelte
 #: src/lib/components/zen/Storage/Explorer/Explorer.svelte
 #: src/lib/components/zen/VMs/VM/VM.svelte
@@ -27303,13 +27327,14 @@ msgstr "Propagate"
 #: src/lib/components/custom/DataCenter/Permissions/Grants.svelte
 #: src/lib/components/custom/DataCenter/Permissions/Grants.svelte
 #: src/lib/components/custom/DataCenter/Permissions/Grants.svelte
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
 #: src/lib/components/custom/Permissions/GuestGrants.svelte
 #: src/lib/components/custom/Permissions/GuestGrants.svelte
 #: src/lib/components/custom/Permissions/GuestGrants.svelte
 #: src/lib/components/zen/Datacenter/Permissions/Grants/Editor.svelte
 #: src/lib/components/zen/Datacenter/Permissions/Groups/Groups.svelte
 #: src/lib/components/zen/Shares/NFS/Editor.svelte
-#: src/lib/components/zen/Storage/Explorer/Details.svelte
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
 #: src/lib/components/zen/System/Authentication/Groups/Groups.svelte
 msgid "Group"
 msgstr "Group"
@@ -28764,6 +28789,7 @@ msgstr "Select all rows on this page"
 
 #: src/lib/components/zen/DataTable/DataTable.svelte
 #: src/lib/components/zen/DataTable/DataTable.svelte
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
 msgid "Items"
 msgstr "Items"
 
@@ -28936,6 +28962,7 @@ msgstr "No matching datasets."
 #: src/lib/components/zen/Shares/Samba/InterfacePicker.svelte
 #: src/lib/components/zen/Shares/Samba/PrincipalPicker.svelte
 #: src/lib/components/zen/Shares/iSCSI/PortalAddressPicker.svelte
+#: src/lib/components/zen/Storage/Explorer/AccountPicker.svelte
 #: src/lib/components/zen/System/Authentication/Users/GroupPicker.svelte
 msgid "(selected)"
 msgstr "(selected)"
@@ -29710,7 +29737,9 @@ msgid "Type a {0} name to use it."
 msgstr "Type a {0} name to use it."
 
 #. 0: custom
+#. 0: custom
 #: src/lib/components/zen/Shares/NFS/AccountPicker.svelte
+#: src/lib/components/zen/Storage/Explorer/AccountPicker.svelte
 msgid "Use “{0}”"
 msgstr "Use “{0}”"
 
@@ -29947,6 +29976,7 @@ msgstr "Map Everyone"
 msgid "Every client user acts as the user you choose"
 msgstr "Every client user acts as the user you choose"
 
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
 #: src/lib/components/zen/Containers/Container/Options.svelte
 #: src/lib/components/zen/Containers/Container/Options.svelte
 #: src/lib/components/zen/Network/Interfaces/Details.svelte
@@ -29960,7 +29990,6 @@ msgstr "Every client user acts as the user you choose"
 #: src/lib/components/zen/Shares/iSCSI/InitiatorEditor.svelte
 #: src/lib/components/zen/Shares/iSCSI/TargetEditor.svelte
 #: src/lib/components/zen/Shares/iSCSI/TargetEditor.svelte
-#: src/lib/components/zen/Storage/Explorer/Details.svelte
 #: src/lib/components/zen/Storage/Pools/Create.svelte
 msgid "General"
 msgstr "General"
@@ -32089,6 +32118,7 @@ msgstr "{0} more than the free space"
 msgid "Create {0} Partitions"
 msgstr "Create {0} Partitions"
 
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
 #: src/lib/components/zen/Storage/Disks/Details.svelte
 #: src/lib/components/zen/Storage/Disks/Disks.svelte
 #: src/lib/components/zen/Storage/Pools/Details.svelte
@@ -32114,9 +32144,6 @@ msgstr "Device"
 #: src/lib/components/zen/Storage/Disks/Disks.svelte
 #: src/lib/components/zen/Storage/Disks/Disks.svelte
 #: src/lib/components/zen/Storage/Disks/Smart.svelte
-#: src/lib/components/zen/Storage/Explorer/Details.svelte
-#: src/lib/components/zen/Storage/Explorer/Details.svelte
-#: src/lib/components/zen/Storage/Explorer/Details.svelte
 #: src/lib/components/zen/Storage/Explorer/Explorer.svelte
 #: src/lib/components/zen/Storage/Explorer/Explorer.svelte
 #: src/lib/components/zen/Storage/FileSystems/Details.svelte
@@ -32589,6 +32616,7 @@ msgid "Test stopped on {0}"
 msgstr "Test stopped on {0}"
 
 #: src/lib/components/zen/Storage/Disks/SelfTest.svelte
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
 msgid "Not Recorded"
 msgstr "Not Recorded"
 
@@ -32875,27 +32903,25 @@ msgstr "Large folders can take a while. Stop keeps anything not deleted yet."
 msgid "Delete {0} Items"
 msgstr "Delete {0} Items"
 
-#: src/lib/components/zen/Storage/Explorer/Details.svelte
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
 msgid "Link Target"
 msgstr "Link Target"
 
-#: src/lib/components/zen/Storage/Explorer/Details.svelte
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
 msgid "Mounted Here"
 msgstr "Mounted Here"
 
-#: src/lib/components/zen/Storage/Explorer/Details.svelte
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
 #: src/lib/components/zen/Storage/Explorer/Explorer.svelte
 #: src/lib/components/zen/Storage/Explorer/Explorer.svelte
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
 msgid "Owner"
 msgstr "Owner"
 
-#. 0: entry.id
-#: src/lib/components/zen/Storage/Explorer/Details.svelte
-msgid "Details of {0}."
-msgstr "Details of {0}."
-
-#. 0: protection
-#: src/lib/components/zen/Storage/Explorer/Details.svelte
+#. 0: renameBlock
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
 msgid "{0} It can’t be renamed, moved or deleted here."
 msgstr "{0} It can’t be renamed, moved or deleted here."
 
@@ -32905,6 +32931,7 @@ msgid "Rename {0}"
 msgstr "Rename {0}"
 
 #: src/lib/components/zen/Storage/Explorer/NameDialog.svelte
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
 msgid "It could not be renamed."
 msgstr "It could not be renamed."
 
@@ -32914,7 +32941,9 @@ msgid "The {0} could not be created."
 msgstr "The {0} could not be created."
 
 #. 0: value
+#. 0: value
 #: src/lib/components/zen/Storage/Explorer/NameDialog.svelte
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
 msgid "Renamed to {0}"
 msgstr "Renamed to {0}"
 
@@ -32991,7 +33020,6 @@ msgstr "Download as Zip"
 #: src/lib/components/zen/Network/Switches/Standard/Standard.svelte
 #: src/lib/components/zen/Network/WireGuard/Clients/Clients.svelte
 #: src/lib/components/zen/Network/WireGuard/Server/Server.svelte
-#: src/lib/components/zen/Storage/Explorer/Explorer.svelte
 msgid "View Details"
 msgstr "View Details"
 
@@ -33402,6 +33430,8 @@ msgstr "File systems could not be refreshed. The last successful sample is shown
 msgid "<0/>Properties"
 msgstr "<0/>Properties"
 
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+#: src/lib/components/zen/Storage/Explorer/Explorer.svelte
 #: src/lib/components/zen/Storage/FileSystems/Details.svelte
 #: src/lib/components/zen/Storage/Volumes/Details.svelte
 msgid "Properties"
@@ -41109,6 +41139,7 @@ msgstr "Move {0}"
 #: src/lib/components/zen/Jails/Jail/Hardware/Limits.svelte
 #: src/lib/components/zen/Jails/Jail/Network/Share.svelte
 #: src/lib/components/zen/Network/Firewall/Reorder.svelte
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
 msgid "<0/> Saving…"
 msgstr "<0/> Saving…"
 
@@ -45096,6 +45127,7 @@ msgstr "On · Not Answering"
 msgid "No Recent Sample"
 msgstr "No Recent Sample"
 
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
 #: src/lib/components/zen/VMs/VM/Summary.svelte
 msgid "Socket"
 msgstr "Socket"
@@ -54675,3 +54707,241 @@ msgstr "Its {0} addresses stay until they expire or the jail restarts."
 #: src/lib/components/zen/Jails/Jail/Network/Edit.svelte
 msgid "Stop the jail to change it"
 msgstr "Stop the jail to change it"
+
+#: src/lib/components/skeleton/BottomPanel.svelte
+msgid "File Explorer - Permissions"
+msgstr "File Explorer - Permissions"
+
+#: src/lib/components/custom/FileExplorer/GridView.svelte
+#: src/lib/components/custom/FileExplorer/ListView.svelte
+msgid "<0/> Properties"
+msgstr "<0/> Properties"
+
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+msgid "This is a symbolic link. Change the item it points to instead."
+msgstr "This is a symbolic link. Change the item it points to instead."
+
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+msgid "Enter a name"
+msgstr "Enter a name"
+
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+msgid "Not a valid name"
+msgstr "Not a valid name"
+
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+msgid "Could not be calculated"
+msgstr "Could not be calculated"
+
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+msgid "Calculating..."
+msgstr "Calculating..."
+
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+msgid "Location"
+msgstr "Location"
+
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
+msgid "Contents"
+msgstr "Contents"
+
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+msgid "Size on Disk"
+msgstr "Size on Disk"
+
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+msgid "Not recorded"
+msgstr "Not recorded"
+
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
+msgid "Accessed"
+msgstr "Accessed"
+
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+msgid "Broken symbolic link"
+msgstr "Broken symbolic link"
+
+#. 0: kind.toLowerCase()
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+msgid "Symbolic link to {0}"
+msgstr "Symbolic link to {0}"
+
+#. 0: current
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+msgid "Failed to read the properties of \"{0}\""
+msgstr "Failed to read the properties of \"{0}\""
+
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+msgid "Path copied to clipboard"
+msgstr "Path copied to clipboard"
+
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+msgid "Failed to copy the path"
+msgstr "Failed to copy the path"
+
+#. 0: current
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+msgid "Failed to change the permissions of \"{0}\""
+msgstr "Failed to change the permissions of \"{0}\""
+
+#. 0: result.updated.toLocaleString(); 1: result.updated === 1 ? 'item' \\: 'items'
+#. 0: result.updated.toLocaleString(); 1: result.updated === 1 ? 'item' \\: 'items'
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
+msgid "Permissions applied to {0} {1}"
+msgstr "Permissions applied to {0} {1}"
+
+#. 0: current
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+msgid "Permissions of \"{0}\" changed"
+msgstr "Permissions of \"{0}\" changed"
+
+#. 0: trimmedName
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+msgid "Renamed to \"{0}\""
+msgstr "Renamed to \"{0}\""
+
+#. 0: target.id
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+msgid "Properties of {0}"
+msgstr "Properties of {0}"
+
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+msgid "Copy path"
+msgstr "Copy path"
+
+#. 0: renameBlock
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+msgid "{0} It cannot be renamed, moved or deleted."
+msgstr "{0} It cannot be renamed, moved or deleted."
+
+#. 0: permissionsBlock
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+msgid "{0} Its owner, group and permissions cannot be changed."
+msgstr "{0} Its owner, group and permissions cannot be changed."
+
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+msgid "Select or type a user"
+msgstr "Select or type a user"
+
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+msgid "Select or type a group"
+msgstr "Select or type a group"
+
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
+msgid "Use up to 4 octal digits, like 0755"
+msgstr "Use up to 4 octal digits, like 0755"
+
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+msgid "Apply to all subfolders and files"
+msgstr "Apply to all subfolders and files"
+
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+msgid "Gives everything inside the same owner and group, and makes the same permission changes to it. Execute is only added to folders and to files that are already executable. Other mounted file systems are skipped."
+msgstr "Gives everything inside the same owner and group, and makes the same permission changes to it. Execute is only added to folders and to files that are already executable. Other mounted file systems are skipped."
+
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+msgid "<0/> Applying..."
+msgstr "<0/> Applying..."
+
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+msgid "OK"
+msgstr "OK"
+
+#: src/lib/components/zen/Storage/Explorer/AccountPicker.svelte
+msgid "Search, or type a user or ID…"
+msgstr "Search, or type a user or ID…"
+
+#: src/lib/components/zen/Storage/Explorer/AccountPicker.svelte
+msgid "Search, or type a group or ID…"
+msgstr "Search, or type a group or ID…"
+
+#. 0: kind
+#: src/lib/components/zen/Storage/Explorer/AccountPicker.svelte
+msgid "Type a {0} name or numeric ID to use it."
+msgstr "Type a {0} name or numeric ID to use it."
+
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
+msgid "It’s a symbolic link. Change what it points to instead."
+msgstr "It’s a symbolic link. Change what it points to instead."
+
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
+msgid "The properties could not be read."
+msgstr "The properties could not be read."
+
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
+msgid "Its contents couldn’t be measured."
+msgstr "Its contents couldn’t be measured."
+
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
+msgid "Path copied"
+msgstr "Path copied"
+
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
+msgid "The path couldn’t be copied"
+msgstr "The path couldn’t be copied"
+
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
+msgid "The permissions could not be changed."
+msgstr "The permissions could not be changed."
+
+#. 0: current
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
+msgid "Permissions of {0} changed"
+msgstr "Permissions of {0} changed"
+
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
+msgid "Stopped. Anything already changed stays changed."
+msgstr "Stopped. Anything already changed stays changed."
+
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
+msgid "Copy the path"
+msgstr "Copy the path"
+
+#. 0: usage.mounts === 1 ? 'the file system' \\: `the ${usage.mounts} file systems`
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
+msgid "Doesn’t include {0} mounted inside it."
+msgstr "Doesn’t include {0} mounted inside it."
+
+#. 0: usage.unreadable.toLocaleString(); 1: usage.unreadable === 1 ? 'item' \\: 'items'
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
+msgid "{0} {1} couldn’t be read."
+msgstr "{0} {1} couldn’t be read."
+
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
+msgid "<0/> Counting what’s inside… Large folders can take a while."
+msgstr "<0/> Counting what’s inside… Large folders can take a while."
+
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
+msgid "Everyone else"
+msgstr "Everyone else"
+
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
+msgid "For a folder, Read lists what’s in it, Write adds and removes items, and Execute opens it."
+msgstr "For a folder, Read lists what’s in it, Write adds and removes items, and Execute opens it."
+
+#. 0: target.id
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
+msgid "Properties of {0}."
+msgstr "Properties of {0}."
+
+#. 0: permissionsBlock
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
+msgid "{0} Its owner, group and permissions can’t be changed here."
+msgstr "{0} Its owner, group and permissions can’t be changed here."
+
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
+msgid "Apply to Everything Inside"
+msgstr "Apply to Everything Inside"
+
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
+msgid "Gives everything inside the same owner and group, and makes the same permission changes to it. Execute is only added to folders and to files that are already executable. Other mounted file systems inside aren’t changed."
+msgstr "Gives everything inside the same owner and group, and makes the same permission changes to it. Execute is only added to folders and to files that are already executable. Other mounted file systems inside aren’t changed."

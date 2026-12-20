@@ -716,6 +716,10 @@ func RegisterRoutes(r *gin.Engine,
 		{
 			fileExplorerCore.GET("", systemHandlers.Files(systemService))
 			fileExplorerCore.GET("/list", systemHandlers.ListFolder(systemService))
+			fileExplorerCore.GET("/properties", systemHandlers.FileProperties(systemService))
+			fileExplorerCore.GET("/usage", systemHandlers.FileUsage(systemService))
+			fileExplorerCore.GET("/accounts", systemHandlers.FileAccounts(systemService))
+			fileExplorerCore.POST("/permissions", systemHandlers.SetFilePermissions(systemService))
 			fileExplorerCore.POST("", systemHandlers.AddFileOrFolder(systemService))
 			fileExplorerCore.POST("/delete", systemHandlers.DeleteFilesOrFolders(systemService))
 			fileExplorerCore.POST("/rename", systemHandlers.RenameFileOrFolder(systemService))

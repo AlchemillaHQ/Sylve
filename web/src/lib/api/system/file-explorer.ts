@@ -2,11 +2,20 @@ import { nodePath } from '$lib/api/common';
 import { APIResponseSchema, type APIResponse } from '$lib/types/common';
 import {
 	DownloadTicketSchema,
+	FileAccountsSchema,
 	FileListingSchema,
 	FileNodeSchema,
+	FilePermissionsResultSchema,
+	FilePropertiesSchema,
+	FileUsageSchema,
 	type DownloadTicket,
+	type FileAccounts,
 	type FileListing,
-	type FileNode
+	type FileNode,
+	type FilePermissionsChange,
+	type FilePermissionsResult,
+	type FileProperties,
+	type FileUsage
 } from '$lib/types/system/file-explorer';
 import { apiRequest, isAPIResponse } from '$lib/utils/http';
 
@@ -79,6 +88,60 @@ export async function getFiles(
 		signal,
 		preserveErrors: true
 	});
+}
+
+export async function getFileProperties(
+	id: string,
+	hostname?: string,
+	signal?: AbortSignal
+): Promise<FileProperties | APIResponse> {
+	return await apiRequest(
+		`/system/file-explorer/properties?${new URLSearchParams({ id })}`,
+		FilePropertiesSchema,
+		'GET',
+		undefined,
+		{ hostname, signal, preserveErrors: true }
+	);
+}
+
+export async function getFileUsage(
+	id: string,
+	hostname?: string,
+	signal?: AbortSignal
+): Promise<FileUsage | APIResponse> {
+	return await apiRequest(
+		`/system/file-explorer/usage?${new URLSearchParams({ id })}`,
+		FileUsageSchema,
+		'GET',
+		undefined,
+		{ hostname, signal, preserveErrors: true }
+	);
+}
+
+export async function getFileAccounts(
+	hostname?: string,
+	signal?: AbortSignal
+): Promise<FileAccounts | APIResponse> {
+	return await apiRequest('/system/file-explorer/accounts', FileAccountsSchema, 'GET', undefined, {
+		hostname,
+		signal,
+		preserveErrors: true
+	});
+}
+
+export async function setFilePermissions(
+	id: string,
+	change: FilePermissionsChange,
+	hostname?: string,
+	signal?: AbortSignal
+): Promise<FilePermissionsResult | APIResponse> {
+	return await apiRequest(
+		'/system/file-explorer/permissions',
+		FilePermissionsResultSchema,
+		'POST',
+		{ id, ...change },
+		{ hostname, signal, preserveErrors: true }
+	);
 }
 
 export async function addFileOrFolder(

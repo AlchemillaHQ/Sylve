@@ -1,3 +1,4 @@
+import { storage } from '$lib';
 import { getFiles } from '$lib/api/system/file-explorer';
 import { ui } from '$lib/stores/interface.svelte';
 import { isSuperuser, loadPermissions } from '$lib/stores/permissions.svelte';
@@ -9,23 +10,33 @@ export async function load({ params }) {
 		await loadPermissions();
 		return {
 			node: params.node,
+			path: '/',
 			files: [],
 			filesError: null,
 			denied: !isSuperuser()
 		};
 	}
 
-	const result = await cachedFetch(
-		'fx-files',
-		async () => await getFiles(undefined, params.node),
-		1,
-		false,
-		params.node
-	);
+	const list = (path: string) =>
+		cachedFetch(
+			`fx-files:${path}`,
+			async () => await getFiles(path, params.node),
+			1,
+			false,
+			params.node
+		);
+
+	let path = storage.fileExplorerCurrentPath || '/';
+	let result = await list(path);
+	if (isAPIResponse(result) && path !== '/') {
+		path = '/';
+		result = await list(path);
+	}
 	if (isAPIResponse(result)) {
 		if (result.message === 'superuser_required') error(403, 'superuser_required');
 		return {
 			node: params.node,
+			path,
 			files: [],
 			filesError: result,
 			denied: false
@@ -34,6 +45,7 @@ export async function load({ params }) {
 
 	return {
 		node: params.node,
+		path,
 		files: result,
 		filesError: null,
 		denied: false

@@ -234,6 +234,7 @@
 		'/api/system/file-explorer/delete': 'File Explorer - Delete',
 		'/api/system/file-explorer/copy-or-move-batch': 'File Explorer - Batch Copy/Move',
 		'/api/system/file-explorer/rename': 'File Explorer - Rename',
+		'/api/system/file-explorer/permissions': 'File Explorer - Permissions',
 		'/api/system/file-explorer/upload': 'File Explorer - Upload',
 		'/api/system/file-explorer': 'File Explorer',
 		'/api/system/ppt-devices/prepare': 'PCI Passthrough - Prepare',

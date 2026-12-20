@@ -40,7 +40,7 @@ under sponsorship from the FreeBSD Foundation.
 	import { toast } from 'svelte-sonner';
 	import MenuAction from '../Disks/MenuAction.svelte';
 	import Delete from './Delete.svelte';
-	import Details from './Details.svelte';
+	import Properties from './Properties.svelte';
 	import Transfer from './Transfer.svelte';
 	import Upload from './Upload.svelte';
 	import {
@@ -455,8 +455,8 @@ under sponsorship from the FreeBSD Foundation.
 					/>
 				{/if}
 				<MenuAction
-					label="View Details"
-					icon="icon-[lucide--eye]"
+					label="Properties"
+					icon="icon-[lucide--info]"
 					onSelect={() => (detailsId = entry.id)}
 				/>
 				<DropdownMenu.Separator />
@@ -1095,7 +1095,15 @@ under sponsorship from the FreeBSD Foundation.
 </div>
 
 {#if details}
-	<Details entry={details} onClose={() => (detailsId = '')} />
+	{#key details.id}
+		<Properties
+			{hostname}
+			entry={details}
+			taken={names}
+			onClose={() => (detailsId = '')}
+			onDone={refresh}
+		/>
+	{/key}
 {/if}
 
 {#if deleteTargets}

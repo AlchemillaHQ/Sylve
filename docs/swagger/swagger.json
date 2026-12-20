@@ -25854,6 +25854,49 @@
                 }
             }
         },
+        "/system/file-explorer/accounts": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "List the users and groups this node knows through NSS, including those from Directory Services when it lists them, to choose a new owner and group from.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "System"
+                ],
+                "summary": "List Users and Groups for Ownership",
+                "responses": {
+                    "200": {
+                        "description": "Users and groups listed",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_interfaces_services_system_FileAccounts"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "403": {
+                        "description": "Administrator access required",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    }
+                }
+            }
+        },
         "/system/file-explorer/archive": {
             "get": {
                 "security": [
@@ -26259,6 +26302,151 @@
                 }
             }
         },
+        "/system/file-explorer/permissions": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Change the owner, group or mode of a file or folder; empty fields stay as they are. owner and group take a name, or a numeric id when no account has that name. mode is octal, like 0755, and may include the setuid, setgid and sticky bits. Symbolic links are refused; change what they point to instead. With recursive on a folder, the new owner and group go to everything inside, and only the read, write and execute bits that were changed on the folder are changed inside, with execute added only to folders and files that are already executable. Links inside get the new owner and group but keep their mode. Other mounted file systems and the ZFS snapshot directory are not entered. The response counts the entries updated, those that could not be changed (failed) and the mounted file systems skipped (mounts). /, top-level entries, the base system, jail roots and Sylve data are refused with 403 and data {path, reason}, as is a recursive change of a folder that contains Sylve data. Closing the request stops a recursive change; what was already changed stays changed.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "System"
+                ],
+                "summary": "Change Owner, Group and Permissions",
+                "parameters": [
+                    {
+                        "description": "Permissions change",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers_system.SetFilePermissionsRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Permissions changed",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_interfaces_services_system_FilePermissionsResult"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid path, mode, user or group, a symbolic link, or nothing to change",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "403": {
+                        "description": "Administrator access or filesystem permission required, or a protected path",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "404": {
+                        "description": "Entry not found",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "409": {
+                        "description": "Restore is in progress or the request was cancelled",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "413": {
+                        "description": "Request body too large",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    }
+                }
+            }
+        },
+        "/system/file-explorer/properties": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Return the listing entry for an absolute path together with its numeric owner and group, last access time, creation time when the file system records it, and the space a regular file takes on disk. Symbolic links report what they point to, as in the listing. permissionsProtected says why POST /system/file-explorer/permissions refuses the entry, and recursiveProtected why it refuses a recursive change of a folder.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "System"
+                ],
+                "summary": "Get File or Folder Properties",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Absolute path",
+                        "name": "id",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Properties read",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_interfaces_services_system_FileProperties"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid path",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "403": {
+                        "description": "Administrator access or filesystem permission required",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "404": {
+                        "description": "Entry not found",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    }
+                }
+            }
+        },
         "/system/file-explorer/rename": {
             "post": {
                 "security": [
@@ -26510,6 +26698,76 @@
                     },
                     "413": {
                         "description": "Request body too large",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    }
+                }
+            }
+        },
+        "/system/file-explorer/usage": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Count the files and folders inside an absolute path and add up their size (bytes) and the space they take on disk (allocated), counting hard-linked files once. A symbolic link given as the path is followed; links inside are counted, not followed. Other mounted file systems and the ZFS snapshot directory are not entered: mounts counts the mounted file systems skipped, and unreadable counts entries that could not be read. Closing the request stops the count.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "System"
+                ],
+                "summary": "Measure a Folder",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Absolute path",
+                        "name": "id",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Folder measured",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_interfaces_services_system_FileUsage"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid path",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "403": {
+                        "description": "Administrator access or filesystem permission required",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "404": {
+                        "description": "Entry not found",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "409": {
+                        "description": "The request was cancelled",
                         "schema": {
                             "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
                         }
@@ -38386,11 +38644,79 @@
                 }
             }
         },
+        "github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_interfaces_services_system_FileAccounts": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_interfaces_services_system.FileAccounts"
+                },
+                "error": {
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_interfaces_services_system_FileListing": {
             "type": "object",
             "properties": {
                 "data": {
                     "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_interfaces_services_system.FileListing"
+                },
+                "error": {
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_interfaces_services_system_FilePermissionsResult": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_interfaces_services_system.FilePermissionsResult"
+                },
+                "error": {
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_interfaces_services_system_FileProperties": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_interfaces_services_system.FileProperties"
+                },
+                "error": {
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_interfaces_services_system_FileUsage": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_interfaces_services_system.FileUsage"
                 },
                 "error": {
                     "type": "string"
@@ -49144,6 +49470,34 @@
                 }
             }
         },
+        "github_com_alchemillahq_sylve_internal_interfaces_services_system.FileAccount": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_alchemillahq_sylve_internal_interfaces_services_system.FileAccounts": {
+            "type": "object",
+            "properties": {
+                "groups": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_interfaces_services_system.FileAccount"
+                    }
+                },
+                "users": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_interfaces_services_system.FileAccount"
+                    }
+                }
+            }
+        },
         "github_com_alchemillahq_sylve_internal_interfaces_services_system.FileListing": {
             "type": "object",
             "properties": {
@@ -49227,6 +49581,119 @@
                 }
             }
         },
+        "github_com_alchemillahq_sylve_internal_interfaces_services_system.FilePermissionsResult": {
+            "type": "object",
+            "properties": {
+                "failed": {
+                    "type": "integer"
+                },
+                "mounts": {
+                    "type": "integer"
+                },
+                "updated": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_alchemillahq_sylve_internal_interfaces_services_system.FileProperties": {
+            "type": "object",
+            "properties": {
+                "accessed": {
+                    "type": "string"
+                },
+                "allocated": {
+                    "type": "integer"
+                },
+                "broken": {
+                    "type": "boolean"
+                },
+                "created": {
+                    "type": "string"
+                },
+                "date": {
+                    "type": "string"
+                },
+                "gid": {
+                    "type": "integer"
+                },
+                "group": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "lazy": {
+                    "type": "boolean"
+                },
+                "link": {
+                    "type": "string"
+                },
+                "mode": {
+                    "type": "string"
+                },
+                "mount": {
+                    "type": "string"
+                },
+                "owner": {
+                    "type": "string"
+                },
+                "permissionsProtected": {
+                    "type": "string",
+                    "enum": [
+                        "root",
+                        "system_folder",
+                        "base_system",
+                        "jail_root",
+                        "sylve_data"
+                    ]
+                },
+                "protected": {
+                    "type": "string",
+                    "enum": [
+                        "root",
+                        "system_folder",
+                        "base_system",
+                        "mount_point",
+                        "contains_mount_point",
+                        "jail_root",
+                        "sylve_data",
+                        "contains_sylve_data"
+                    ]
+                },
+                "recursiveProtected": {
+                    "type": "string",
+                    "enum": [
+                        "root",
+                        "system_folder",
+                        "base_system",
+                        "jail_root",
+                        "sylve_data",
+                        "contains_sylve_data"
+                    ]
+                },
+                "size": {
+                    "type": "integer"
+                },
+                "special": {
+                    "type": "string",
+                    "enum": [
+                        "fifo",
+                        "socket",
+                        "device"
+                    ]
+                },
+                "type": {
+                    "type": "string",
+                    "enum": [
+                        "file",
+                        "folder"
+                    ]
+                },
+                "uid": {
+                    "type": "integer"
+                }
+            }
+        },
         "github_com_alchemillahq_sylve_internal_interfaces_services_system.FileTransferItem": {
             "type": "object",
             "required": [
@@ -49239,6 +49706,29 @@
                 },
                 "source": {
                     "type": "string"
+                }
+            }
+        },
+        "github_com_alchemillahq_sylve_internal_interfaces_services_system.FileUsage": {
+            "type": "object",
+            "properties": {
+                "allocated": {
+                    "type": "integer"
+                },
+                "bytes": {
+                    "type": "integer"
+                },
+                "files": {
+                    "type": "integer"
+                },
+                "folders": {
+                    "type": "integer"
+                },
+                "mounts": {
+                    "type": "integer"
+                },
+                "unreadable": {
+                    "type": "integer"
                 }
             }
         },
@@ -56199,6 +56689,29 @@
                 },
                 "service": {
                     "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_db_models.AvailableService"
+                }
+            }
+        },
+        "internal_handlers_system.SetFilePermissionsRequest": {
+            "type": "object",
+            "required": [
+                "id"
+            ],
+            "properties": {
+                "group": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "mode": {
+                    "type": "string"
+                },
+                "owner": {
+                    "type": "string"
+                },
+                "recursive": {
+                    "type": "boolean"
                 }
             }
         },
