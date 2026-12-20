@@ -5,7 +5,7 @@ description: Create and inspect a bhyve virtual machine with the Sylve CLI and i
 
 import AsciinemaPlayer from '../../../../../../../components/AsciinemaPlayer.astro';
 
-Sylve creates bhyve virtual machines from common command-line flags or a complete JSON request. A VM can start with managed raw or ZVOL storage, installation media or a cloud image, a network attachment, VNC, and boot-time behavior.
+Sylve creates bhyve virtual machines from common command-line flags or a complete JSON request. A VM can start with managed raw or ZVOL storage, installation media or a cloud image, a network attachment, VNC, and boot-time behavior. The selected boot ROM **must** match the node architecture.
 
 :::caution[Creation changes storage and networking]
 Creating a VM can allocate ZFS storage, register a libvirt domain, attach downloaded media, and generate a MAC object. Confirm the RID, pool, storage size, image UUID, and switch before submitting the request.
@@ -57,6 +57,10 @@ The interactive console accepts the same named creation options without the lead
 vms create --rid 301 --name example-vm
 ```
 
+These defaults do not apply to `--file`. JSON requests must explicitly supply `storageType` (including `none`), CPU topology, RAM, and `timeOffset`. Other omitted JSON fields use service defaults: VNC, VNC wait, and start-at-boot are enabled; APIC and ACPI are enabled; and the boot ROM defaults to `uefi` on amd64 or `uboot` on arm64. VNC requires `vncPort` and `vncResolution`; bind defaults to `127.0.0.1` and resolution to `800x600` when omitted from flags.
+
+Creation validates the request before making changes: names use letters, digits, hyphens, and underscores; the RID and name must be unused; and descriptions are limited to 1024 bytes. RAM must be at least 128 MiB and fit the host. Managed raw and ZVOL disks must be at least 128 MiB, use a usable pool, and fit free space. VNC needs an unused port from `1` through `65535` and a password without commas; disabling VNC rejects `--vnc-port`.
+
 ## Create an installable VM
 
 The following real example creates a 1 vCPU Alpine VM with 1 GiB of RAM, a 4 GiB managed raw disk, an attached installer ISO, VNC bound to the local host, and one interface on `TTT`:
@@ -89,7 +93,7 @@ doas sylve vms create \
   --json
 ```
 
-Loki returned the identifiers of every resource created or attached:
+Hades returned the identifiers of every resource created or attached:
 
 ```json
 {
@@ -111,7 +115,7 @@ The RID and generated identifiers above are real output from the documentation n
 
 <AsciinemaPlayer
   src="/demos/cli-console-vms-creation.cast"
-  title="A real Sylve 0.3.0 session inspecting the VM, its managed disk and ISO, and its generated network attachment."
+  title="A real Sylve 0.3.2 session inspecting the VM, its managed disk and ISO, and its generated network attachment."
 />
 
 ## Core creation flags
@@ -133,7 +137,7 @@ The RID and generated identifiers above are real output from the documentation n
 | `--cloud-init-image <uuid>` | Download UUID for a cloud-init-capable image. Mutually exclusive with `--iso`. |
 | `--switch <name>` | Initial switch name or `none`. |
 | `--network-emulation <type>` | `virtio` or `e1000`. |
-| `--boot-rom <type>` | `uefi`, `uboot`, or `none`, subject to guest architecture. |
+| `--boot-rom <type>` | `uefi`, `uboot`, `uefi_csmwrap`, or `none`. `uefi` is unavailable on arm64, `uboot` is arm64-only, and `uefi_csmwrap` is amd64-only. |
 | `--vnc-enabled=<bool>` | Explicitly enable or disable VNC. |
 | `--vnc-port <port>` | VNC TCP port from `1` through `65535`. |
 | `--vnc-bind <address>` | Address on which VNC listens. |
@@ -168,6 +172,12 @@ doas sylve vms create \
 ```
 
 Paths are resolved by the daemon on the Sylve host. Prefer absolute paths, especially when the direct CLI attaches to an already-running daemon.
+
+Cloud-init requires a completed `cloud-init` download and raw or ZVOL storage. User data and metadata must be valid YAML; the three files together cannot exceed 1 MiB. Sylve flashes the media to the primary disk and removes the temporary DiskImage attachment. Creation fails if the primary disk is too small, missing, or not paired with the media attachment.
+ 
+Direct commands read input files locally; console commands read them on the host. Prefer absolute paths that exist on the correct side.
+
+`uefi_csmwrap` also requires the CSMWrap helper and UEFI firmware assets, at least two vCPUs, and free PCI slot `9`.
 
 ## Create from a complete JSON request
 
@@ -241,7 +251,7 @@ doas sylve vms get --rid 301
 doas sylve vms get --rid 301 --json
 ```
 
-The concise output captured from Loki is:
+The concise output captured from Hades is:
 
 ```text
 RID    Name           vCPUs    RAM      Networks
