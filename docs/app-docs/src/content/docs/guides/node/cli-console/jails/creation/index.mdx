@@ -16,7 +16,7 @@ Jail creation writes datasets and configuration to the selected pool. Confirm th
 Exactly one source is required:
 
 - A **bootstrap** managed under the selected ZFS pool.
-- A completed **base-rootfs download**, referenced by its UUID.
+- A completed, extracted **base-rootfs download**, referenced by its UUID.
 
 Do not supply both `--base` and `--bootstrap`.
 
@@ -37,12 +37,14 @@ jails bootstrap list zroot
 Real output from the test node includes:
 
 ```text
-Name            Version    Type       Status
-15-0-Base       15.0       base       not installed
-15-0-Minimal    15.0       minimal    not installed
-15-1-Base       15.1       base       not installed
-15-1-Minimal    15.1       minimal    not installed
+Name            Version    Type       Status          Phase    Error
+15-0-Base       15.0       base       not installed   -        -
+15-0-Minimal    15.0       minimal    not installed   -        -
+15-1-Base       15.1       base       not installed   -        -
+15-1-Minimal    15.1       minimal    not installed   -        -
 ```
+
+Supported FreeBSD versions are `15.0` and `15.1`; versions newer than the host are not offered. Installing a bootstrap also requires `pkg` 2.4.0 or newer and the matching package signing keys on the host.
 
 Install a bootstrap asynchronously:
 
@@ -53,11 +55,25 @@ doas sylve jails bootstrap create \
   --type minimal
 ```
 
-Add `--wait` to keep the command open until installation completes or fails:
+```bash
+doas sylve jails bootstrap create --pool zroot --version 15.1 --type minimal --wait
+```
+
+The version must use `major.minor` form, and the type must be `base` or `minimal`. Without `--wait`, the command reports that installation was requested; run the list command again to follow `Status`, `Phase`, and `Error`. `--wait` polls until completion, failure, or a 31-minute timeout.
+
+Delete a bootstrap by its pool and name when the base is no longer needed:
+
+```bash
+doas sylve jails bootstrap delete --pool zroot --name 15-1-Minimal
+```
+
+The console forms are:
 
 ```text
+jails bootstrap list zroot
 jails bootstrap create zroot 15.1 minimal --wait
-```
+jails bootstrap delete zroot 15-1-Minimal
+ ```
 
 The version must use `major.minor` form, and the type must be `base` or `minimal`. Run the list command again to follow the reported status and phase.
 
@@ -69,7 +85,30 @@ List completed downloads and find one whose `uType` is `base-rootfs`:
 doas sylve downloads list --json
 ```
 
-Pass the download's `uuid` to `--base`. Do not use its numeric list ID.
+Pass the download's `uuid` to `--base`. Do not use its numeric list ID. The download must have status `done`, have extraction enabled, and point to an existing extracted directory; a downloaded archive that was never extracted is rejected.
+
+### Use an existing ZFS dataset
+
+There is no core flag for an existing dataset. Supply `zfsSource` in a `--file` JSON request:
+
+```json
+{
+  "name": "zfs-root-jail",
+  "ctId": 105,
+  "pool": "zroot",
+  "bootstrapName": "",
+  "switchName": "none",
+  "type": "freebsd",
+  "zfsSource": {
+    "dataset": "zroot/freebsd-root",
+    "guid": "1234567890123456789",
+    "mode": "copy"
+  }
+}
+```
+
+`mode` defaults to `copy`, which retains the source and copies its current filesystem tree without existing snapshot history. `rename` requires the same pool, moves the dataset tree, and preserves snapshots; it also rejects sources referenced by VM storage, Samba shares, Downloader items, or backup jobs. The source must be a mounted, usable, writable, unencrypted filesystem, not protected Sylve storage or registered Jail storage, not used by a running Jail, and not involved in another create or replication operation. No CLI command lists available ZFS sources; supply a known dataset and GUID, or use the HTTP API.
+
 
 ## Create from core flags
 
@@ -78,7 +117,7 @@ The core creation flags are:
 | Flag | Required | Purpose |
 | --- | --- | --- |
 | `--ctid <id>` | Yes | Unique Jail ID from `1` through `9999`. |
-| `--name <name>` | Yes | Jail name. It cannot be empty. |
+| `--name <name>` | Yes | Jail name. It cannot be empty(only Letters, digits, hyphens, and underscores). |
 | `--pool <pool>` | Yes | ZFS pool that will contain the Jail dataset. |
 | `--base <uuid>` | One source required | UUID of a completed `base-rootfs` download. |
 | `--bootstrap <name>` | One source required | Name of an installed FreeBSD bootstrap in the selected pool. |
@@ -106,6 +145,10 @@ jails create --ctid 101 --name web01 --pool zroot --bootstrap 15-1-Minimal --swi
 ```
 
 CTIDs must be unique integers from `1` through `9999`. The type must be `freebsd` or `linux`. For `--switch`, supply a switch name, `none`, or `inherit`.
+
+:::note
+Linux Jails cannot use DHCP or SLAAC
+:::
 
 ### Configure DHCP and SLAAC on the selected switch
 
@@ -155,7 +198,21 @@ For a static IPv4 configuration, replace the automatic fields with raw address v
 }
 ```
 
-You can use `ipv4` and `ipv4Gw` object IDs instead of raw values. IPv6 follows the same pattern with `ipv6`, `ipv6Gw`, `ipv6Raw`, and `ipv6GwRaw`. Add `vlan` or `macRaw` to the same request when the attachment requires them.
+Use a Network object ID for `ipv4` or `ipv6` and a Host object ID for `ipv4Gw` or `ipv6Gw`; raw values work when objects are not used.
+
+For a VLAN-filtered switch, supply a `vlanPolicy` object. Access mode requires `untaggedVlan` and no tagged VLANs; trunk mode requires at least one tagged VLAN and may include a non-overlapping native `untaggedVlan`:
+
+```json
+{
+  "vlanPolicy": {
+    "mode": "access",
+    "untaggedVlan": 10,
+    "taggedVlans": []
+  }
+}
+```
+
+VLAN IDs range from `1` through `4094`; `vlanPolicy` is rejected for unfiltered switches.
 
 Use a downloaded root filesystem by replacing the bootstrap option:
 
@@ -219,13 +276,14 @@ The JSON document supports the complete `CreateJailRequest` implemented by Sylve
 
 | JSON field | Value | Purpose |
 | --- | --- | --- |
-| `name` | String | Core. Non-empty Jail name. |
+| `name` | String | Core. Non-empty Jail name(only letters, digits, hyphens, and underscores). |
 | `ctId` | Integer | Core. Unique CTID from `1` through `9999`. |
 | `hostname` | String | Hostname configured for the Jail. |
 | `description` | String | Optional descriptive text. |
 | `pool` | String | Core. ZFS pool used for Jail storage. |
 | `base` | String | UUID of a completed base-rootfs download. Mutually exclusive with `bootstrapName`. |
 | `bootstrapName` | String | Installed bootstrap name. Mutually exclusive with `base`. |
+| `zfsSource` | Object | Existing ZFS source containing `dataset`, `guid`, and optional `mode` (`copy` or `rename`). Mutually exclusive with `base` and `bootstrapName`. |
 | `fstab` | String | Jail filesystem mount configuration. |
 | `resolvConf` | String | Contents used for the Jail's resolver configuration. |
 
@@ -240,19 +298,19 @@ Exactly one of `base` and `bootstrapName` must be non-empty.
 | `inheritIPv6` | Boolean | Inherit the host's IPv6 networking. |
 | `dhcp` | Boolean | Request IPv4 configuration through DHCP. |
 | `slaac` | Boolean | Request IPv6 configuration through SLAAC. |
-| `ipv4` | Integer | IPv4 host-object ID. |
+| `ipv4` | Integer | IPv4 Network object ID. |
 | `ipv4Gw` | Integer | IPv4 gateway host-object ID. |
 | `ipv4Raw` | String | Manual IPv4 address value. |
 | `ipv4GwRaw` | String | Manual IPv4 gateway value. |
-| `ipv6` | Integer | IPv6 host-object ID. |
+| `ipv6` | Integer | IPv6 Network object ID. |
 | `ipv6Gw` | Integer | IPv6 gateway host-object ID. |
 | `ipv6Raw` | String | Manual IPv6 address value. |
 | `ipv6GwRaw` | String | Manual IPv6 gateway value. |
 | `mac` | Integer | MAC-object ID. |
 | `macRaw` | String | Manual MAC address. |
-| `vlan` | Integer | VLAN identifier for the initial attachment. |
+| `vlanPolicy` | Object | VLAN policy for a VLAN-filtered switch. Contains `mode` (`access` or `trunk`), optional `untaggedVlan`, and `taggedVlans`. |
 
-Object ID fields and their corresponding raw fields provide two ways to express the same kind of value. Prefer reusable objects when an address will be shared across configurations or managed centrally.
+Object ID fields and their corresponding raw fields provide two ways to express the same kind of value. Prefer reusable objects when an address will be shared across configurations or managed centrally. Addresses use Network objects; gateways use Host objects.
 
 ### Resources and startup
 
