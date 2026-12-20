@@ -5,7 +5,7 @@ description: Inspect, attach, edit, and safely detach VM network interfaces with
 
 import AsciinemaPlayer from '../../../../../../../components/AsciinemaPlayer.astro';
 
-A VM network attachment connects a bhyve interface to an existing Sylve switch. Each attachment selects a switch, an emulated adapter, a MAC object, and an enabled state.
+A VM network attachment connects a bhyve interface to a standard switch, a manual switch, or the built-in VM-only `SLIRP` user-mode network. Each attachment selects a switch, an emulated adapter, a MAC object, and an enabled state.
 
 :::caution[Power off the VM before changing interfaces]
 Listing interfaces is safe while a VM is running. Attach, edit, and detach require a powered-off VM. Wait for the shutdown or stop lifecycle task to finish before changing networking.
@@ -28,17 +28,19 @@ NET ID    SWITCH    TYPE        EMUL      ENABLED    MAC
 3         TTT       standard    virtio    true       C6:1A:46:35:EB:76
 ```
 
+If the VM has no interfaces, the readable result says so instead of printing an empty table.
+
 Use JSON to retrieve the attachment ID, MAC object, switch type and configuration, emulation, and enabled state:
 
 ```bash
 doas sylve vms network list --rid 301 --json
 ```
 
-The network ID identifies the VM attachment. The MAC ID identifies a separate network object. Do not interchange them when editing or detaching an interface.
+The network ID identifies the VM attachment. The MAC ID identifies a separate network object. Do not interchange them when editing or detaching an interface. In the `TYPE` column, `standard` and `manual` identify host switches; `slirp` identifies the built-in `SLIRP` switch.
 
 ## Attach an interface with an automatic MAC
 
-Omit `--mac-id` to let Sylve create a MAC object:
+Omit `--mac-id` to let Sylve create a MAC object. Attachments are always created enabled::
 
 ```bash
 doas sylve vms network attach \
@@ -48,7 +50,7 @@ doas sylve vms network attach \
   --json
 ```
 
-The real response from Loki was:
+The real response from Hades was:
 
 ```json
 {
@@ -84,7 +86,7 @@ doas sylve objects create \
   --json
 ```
 
-Loki created MAC object `13`. Supply that object ID when attaching the interface:
+Hades created MAC object `13`. Supply that object ID when attaching the interface:
 
 ```bash
 doas sylve vms network attach \
@@ -96,6 +98,8 @@ doas sylve vms network attach \
 ```
 
 The resulting attachment used network ID `5` and returned an empty `generatedMacObjectIds` array because the supplied object already existed.
+
+A supplied MAC object must exist, have type `Mac`, contain exactly one valid entry, and not be used by another VM or Jail network. Generated MACs are also checked for uniqueness. Standard and manual switches must exist. `SLIRP` is built in for VM user-mode networking; it has no host bridge and rejects VLAN filtering or VLAN policy. VLAN-filtered switches require a valid default access VLAN; VM attachments have no per-VM VLAN policies.
 
 <AsciinemaPlayer
   src="/demos/cli-console-vms-network-attach.cast"
@@ -129,7 +133,7 @@ doas sylve vms network edit \
   --json
 ```
 
-Loki returned both the newly generated object and the previous retained object:
+Hades returned both the newly generated object and the previous retained object:
 
 ```json
 {
@@ -147,7 +151,7 @@ Loki returned both the newly generated object and the previous retained object:
 }
 ```
 
-`--mac-id` and `--generate-mac` are mutually exclusive. Replacing a MAC never silently deletes the previous object.
+`--mac-id` and `--generate-mac` are mutually exclusive. Replacing a MAC never silently deletes the previous object `generatedMacObjectIds` reports new objects and `retainedMacObjectIds` reports previous ones. .
 
 To move an attachment to another existing switch without changing its MAC or emulation, supply only the switch:
 
@@ -166,7 +170,7 @@ The VM network commands manage the virtual interface and switch attachment. They
 
 - Configure DHCP, SLAAC, or static addressing in the guest operating system or through cloud-init.
 - Configure the selected Sylve switch separately when it should provide DHCP or routing services.
-- Configure VLAN behavior on the switch or guest according to the intended topology.
+- Configure VLAN behavior on the switch or guest according to the intended topology. VM attachments have no per-VM VLAN policy. When starting a VM, Sylve validates enabled attachment switches and private bridge port isolation.
 
 This differs from Jail creation, where the host directly configures more of the Jail's network stack.
 
@@ -200,7 +204,7 @@ MAC objects have an independent lifecycle. This allows them to be inspected or r
 
 <AsciinemaPlayer
   src="/demos/cli-console-vms-network-manage.cast"
-  title="A real MAC replacement, explicit interface disable, and safe detach on Loki."
+  title="A real MAC replacement, explicit interface disable, and safe detach on Hades."
 />
 
 ## Use the interactive console
@@ -222,6 +226,7 @@ Direct and console commands build the same typed operation payloads and use the 
 - Network listing may run while the VM is powered on.
 - Attach, edit, and detach require a powered-off VM.
 - `virtio` and `e1000` are the supported adapter types.
+- Attachments connect to standard or manual switches or the built-in VM-only `SLIRP` switch.
 - Omitting `--mac-id` during attach generates a MAC object.
 - `--generate-mac` replaces the attachment's object but retains the previous one.
 - Detach removes only the VM attachment and retains its MAC object.
