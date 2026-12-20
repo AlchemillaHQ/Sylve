@@ -9,13 +9,15 @@ VM deletion separates registration removal from storage and MAC cleanup. The def
 
 ## Understand the two commands
 
-Use `delete` for a normally registered VM. It can remove the libvirt domain, database registration, runtime files, selected managed storage, and selected MAC objects.
+Use `delete` for a normally registered VM. It can remove the libvirt domain, database registration, runtime files, selected managed storage, and selected MAC objects.  A running VM is force-stopped first; if domain removal fails, deletion aborts before removing the registration.
 
-Use `purge` only when a Sylve registration remains but its local libvirt domain is already missing. Purge removes registration and runtime metadata, but deliberately leaves disks alone.
+Use `purge` only when a Sylve registration remains but its local libvirt domain is already missing. Purge removes registration and runtime metadata, but deliberately leaves disks alone. Purge is also rejected while a backup job or replication policy still references the VM.
 
 :::caution[Do not use purge as ordinary deletion]
 Purge verifies that the local domain is absent. It rejects a healthy registered VM with `vm_not_orphaned`.
 :::
+
+The CLI and console do not expose a forced removal flag. The HTTP API accepts `force=true` for best-effort forced removal, returns cleanup warnings, and defaults `deletemacs=true`.
 
 ## Preview before deleting
 
@@ -25,7 +27,7 @@ Purge verifies that the local domain is absent. It rejects a healthy registered 
 doas sylve vms delete --rid 302 --dry-run --json
 ```
 
-The default preview on Loki retained MAC object `16` and every managed dataset:
+The default preview on Hades retained MAC object `16` and every managed dataset:
 
 ```json
 {
@@ -74,11 +76,11 @@ doas sylve vms delete \
   --json
 ```
 
-Loki's second preview moved raw datasets `raw-11` and `raw-13`, ZVOL `zvol-12`, the VM root, and MAC object `16` into the corresponding deletion lists. Its `retainedDatasets` list was empty.
+Hades's second preview moved raw datasets `raw-11` and `raw-13`, ZVOL `zvol-12`, the VM root, and MAC object `16` into the corresponding deletion lists. Its `retainedDatasets` list was empty.
 
 <AsciinemaPlayer
   src="/demos/cli-console-vms-deletion-preview.cast"
-  title="Real conservative and full-cleanup deletion previews for VM 302 on Loki."
+  title="Real conservative and full-cleanup deletion previews for VM 302 on Hades."
 />
 
 ## Delete the VM
@@ -150,7 +152,7 @@ doas sylve vms purge --rid 304 --delete-macs --json
 
 Purge never deletes VM disks. Inspect and recover or remove orphaned datasets separately after confirming their identity.
 
-On Loki, VM `304` was healthy, so the safety check rejected the test without changing anything:
+On Hades, VM `304` was healthy, so the safety check rejected the test without changing anything:
 
 ```json
 {
