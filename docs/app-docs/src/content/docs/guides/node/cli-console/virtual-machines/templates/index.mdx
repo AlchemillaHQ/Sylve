@@ -39,7 +39,7 @@ doas sylve vms templates capture \
   --json
 ```
 
-Loki queued the copy as task `32`:
+Hades queued the copy as task `32`:
 
 ```json
 {
@@ -60,7 +60,7 @@ A successful task has `"status": "success"`. Capture performs preflight before i
 
 <AsciinemaPlayer
   src="/demos/cli-console-vms-templates-capture.cast"
-  title="A real template capture and its three managed storage mappings on Loki."
+  title="A real template capture and its three managed storage mappings on Hades."
 />
 
 ## List and inspect templates
@@ -90,11 +90,11 @@ Use JSON to see the complete saved configuration, networks, template dataset pat
 doas sylve vms templates get --template-id 1 --json
 ```
 
-The Loki template contains raw mappings `5` and `7`, ZVOL mapping `8`, and the standard switch `TTT`. Its Alpine installer image is absent because image storage is not cloneable template storage.
+The Hades template contains raw mappings `5` and `7`, ZVOL mapping `8`, and the standard switch `TTT`. Its Alpine installer image is absent because image storage is not cloneable template storage.
 
 ## Create one VM
 
-Single mode requires an unused RID. The name is optional:
+Single mode requires an unused RID. The name is optional, and `--start-rid`, `--count`, and `--name-prefix` are incompatible with single mode::
 
 ```bash
 doas sylve vms templates create \
@@ -105,7 +105,7 @@ doas sylve vms templates create \
   --json
 ```
 
-The request queued task `33`. After it succeeded, Loki reported:
+The request queued task `33`. After it succeeded, Hades reported:
 
 ```text
 RID:  302
@@ -119,7 +119,7 @@ If `--name` is omitted, Sylve tries `<source-name>-<RID>` and falls back to `vm-
 
 ## Create a batch
 
-Multiple mode creates a contiguous RID range. It accepts between 1 and 200 targets:
+Multiple mode creates a contiguous RID range. It accepts between 1 and 200 targets and rejects `--rid` and `--name`::
 
 ```bash
 doas sylve vms templates create \
@@ -135,7 +135,7 @@ Task `34` created `docs-batch-303` and `docs-batch-304`. Every RID and generated
 
 <AsciinemaPlayer
   src="/demos/cli-console-vms-templates-create.cast"
-  title="Real single and two-VM batch creation from template 1 on Loki."
+  title="Real single and two-VM batch creation from template 1 on Hades."
 />
 
 ## Override storage placement
@@ -208,4 +208,5 @@ The same preflight, task, storage placement, and cleanup behavior applies in dir
 3. Use `templates get --json` to record source storage mapping IDs.
 4. Confirm every requested RID, name, switch, and target pool before batch creation.
 5. Rewrite cloud-init identity when the template contains cloud-init configuration.
-6. Keep the template until no further guests need to be created from it.
+6. Remember that network enabled state is copied while MACs, VNC ports, and VNC passwords are generated per target.
+7. Keep the template until no further guests need to be created from it.
