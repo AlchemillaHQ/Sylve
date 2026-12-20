@@ -7,7 +7,7 @@ import AsciinemaPlayer from '../../../../../../components/AsciinemaPlayer.astro'
 
 Lifecycle commands may return before their work finishes. When a response contains `taskId`, retain that ID and inspect the task until it reaches a terminal state.
 
-Tasks span VMs, jails, and template operations. The task commands are read-only: they inspect current and historical work but do not cancel or retry it.
+Tasks cover VM, Jail, and container lifecycle actions, template capture or creation, and Jail package operations. The task commands are read-only: they inspect current and historical work but do not cancel or retry it.
 
 ## Understand task states
 
@@ -36,13 +36,13 @@ Use JSON for automation:
 doas sylve tasks active --json
 ```
 
-Loki had no active work during the documentation run:
+An empty active queue returns:
 
 ```json
 []
 ```
 
-The readable output for the same state is `No lifecycle tasks found.`
+The readable output for the same state is `No lifecycle tasks found.` Tasks are listed newest first.
 
 ## List recent tasks
 
@@ -56,7 +56,7 @@ doas sylve tasks recent --limit 6
 
 <AsciinemaPlayer
   src="/demos/cli-console-tasks-list.cast"
-  title="The real empty active queue and recent lifecycle history on Loki."
+  title="Empty active queue and recent lifecycle history."
 />
 
 ## Filter task history
@@ -75,18 +75,21 @@ Known guest types are:
 
 - `vm`
 - `jail`
+- `container`
 - `vm-template`
 - `jail-template`
 
-Filters may be used independently. A guest-type-only query is useful for reviewing all VM-template work:
+For container tasks, `guestId` is the container OCID. Filters may be used independently. A guest-type-only query is useful for reviewing all VM-template work:
 
 ```bash
 doas sylve tasks recent --guest-type vm-template --limit 5 --json
 ```
 
 :::note[Template guest IDs depend on the action]
-For a VM-template capture task, `guestId` is the source VM RID. For creation from a template, it is the template ID. Inspect `action` and `payload` alongside the ID.
+For template capture or conversion, `guestId` is the source guest ID. For creation from a template, it is the template ID. Inspect `action` and `payload` alongside the ID.
 :::
+
+When a `stop` is requested during an active VM `shutdown`, Sylve does not create a second task. It marks the existing shutdown task with `overrideRequested: true`, sets the outcome to `force_stop_requested`, and returns that task ID. See [VM Lifecycle](/guides/node/cli-console/virtual-machines/lifecycle/) for the response fields.
 
 ## Inspect one task
 
@@ -124,12 +127,12 @@ Important fields include:
 - `source` and `requestedBy` identify how it was requested.
 - `status`, `message`, and `error` describe the result.
 - `payload` contains the serialized request for operations that need one.
-- `createdAt`, `startedAt`, and `finishedAt` show queue and execution timing.
+- `createdAt`, `startedAt`, and `finishedAt` show queue and execution timing. Unreached timestamps and empty message or error fields are omitted from the readable output.
 - `overrideRequested` records whether an applicable lifecycle override was requested.
 
 <AsciinemaPlayer
   src="/demos/cli-console-tasks-get.cast"
-  title="Readable and complete JSON inspection of real VM-template task 34."
+  title="Readable and JSON inspection of a template creation task that failed without cluster consensus."
 />
 
 ## Poll safely from a script
