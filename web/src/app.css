@@ -41,6 +41,9 @@
 	--zen-highlight: #dceafb;
 	--zen-highlight-foreground: #1d5fae;
 	--zen-contrast: #eb6834;
+	--selection: oklch(0.85 0.004 90);
+	--selection-hover: oklch(0.81 0.005 90);
+	--selection-foreground: var(--foreground);
 	--sidebar: oklch(0.955 0.003 90);
 	--sidebar-foreground: oklch(0.25 0 0);
 	--sidebar-primary: oklch(0.3 0 0);
@@ -83,6 +86,9 @@
 	--zen-highlight: #213854;
 	--zen-highlight-foreground: #8fbcf4;
 	--zen-contrast: #d95926;
+	--selection: oklch(0.53 0 0);
+	--selection-hover: oklch(0.56 0 0);
+	--selection-foreground: oklch(1 0 0);
 	--sidebar: oklch(0.26 0 0);
 	--sidebar-foreground: oklch(0.94 0 0);
 	--sidebar-primary: oklch(0.488 0.243 264.376);
@@ -96,6 +102,31 @@
 	--cp-text-color: var(--foreground);
 	--cp-input-color: var(--input);
 	--cp-button-hover-color: var(--accent);
+}
+
+:root.high-contrast:not(.dark) {
+	--border: oklch(0.7 0.005 90);
+	--input: oklch(0.6 0.005 90);
+	--ring: oklch(0.25 0 0);
+	--accent: oklch(0.86 0.004 90);
+	--muted: oklch(0.88 0.004 90);
+	--sidebar-border: oklch(0.7 0.005 90);
+	--sidebar-ring: oklch(0.25 0 0);
+	--sidebar-accent: oklch(0.86 0.004 90);
+	--selection: oklch(0.8 0.075 250);
+	--selection-hover: oklch(0.76 0.085 250);
+	--selection-foreground: oklch(0.4 0.13 255);
+}
+
+:root.high-contrast.dark {
+	--border: oklch(0.46 0 0);
+	--input: oklch(0.58 0 0);
+	--ring: oklch(0.94 0 0);
+	--sidebar-border: oklch(0.5 0 0);
+	--sidebar-ring: oklch(0.94 0 0);
+	--selection: oklch(0.5 0.09 255);
+	--selection-hover: oklch(0.54 0.1 255);
+	--selection-foreground: oklch(0.95 0.05 250);
 }
 
 .zen {
@@ -123,6 +154,9 @@ html.throbbing {
 	--color-zen-highlight: var(--zen-highlight);
 	--color-zen-highlight-foreground: var(--zen-highlight-foreground);
 	--color-zen-contrast: var(--zen-contrast);
+	--color-selection: var(--selection);
+	--color-selection-hover: var(--selection-hover);
+	--color-selection-foreground: var(--selection-foreground);
 	--color-card: var(--card);
 	--color-card-foreground: var(--card-foreground);
 	--color-popover: var(--popover);

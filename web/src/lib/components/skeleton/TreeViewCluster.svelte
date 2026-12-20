@@ -118,7 +118,8 @@
 		return null;
 	}
 
-	const sidebarActive = 'rounded-md bg-muted font-inter font-medium';
+	const sidebarCurrent = 'rounded-md bg-selection text-selection-foreground font-inter font-medium';
+	const sidebarAncestor = 'rounded-md hover:bg-muted font-inter font-medium';
 
 	function isItemActive(menuItem: ResourceTreeItem, currentUrl: string): boolean {
 		if (menuItem.href) {
@@ -140,6 +141,9 @@
 	let isStack = $derived(item.resourceType === 'stack');
 	// An open stack leaves the highlight to the member being viewed.
 	let isActive = $derived((!isStack || !isOpen) && isItemActive(item, activeUrl));
+	let isCurrent = $derived(
+		isActive && !(isOpen && item.children?.some((child) => isItemActive(child, activeUrl)))
+	);
 	let stackTitle = $derived.by(() => {
 		const running = (item.children ?? []).filter((child) => child.state === 'active').length;
 		return `${item.label} · ${running} of ${item.children?.length ?? 0} running`;
@@ -530,7 +534,7 @@
 			<ContextMenu.Trigger
 				role="button"
 				tabindex={0}
-				class={`${rowSpacingClass} data-[state=open]:bg-muted flex w-full cursor-pointer items-center justify-between px-1.5 ${rowPaddingClass} ${isActive ? sidebarActive : 'hover:bg-muted dark:hover:bg-muted rounded-md'}${lastActiveUrl === item.label ? 'text-primary!' : ' '}`}
+				class={`${rowSpacingClass} data-[state=open]:bg-muted flex w-full cursor-pointer items-center justify-between px-1.5 ${rowPaddingClass} ${isCurrent ? sidebarCurrent : isActive ? sidebarAncestor : 'hover:bg-muted dark:hover:bg-muted rounded-md'}${lastActiveUrl === item.label ? 'text-primary!' : ' '}`}
 				onclick={handleLabelClick}
 				onkeydown={(e) => (e.key === 'Enter' || e.key === ' ' ? handleLabelClick(e) : null)}
 			>
@@ -841,7 +845,7 @@
 		<div
 			role="button"
 			tabindex="0"
-			class={`${rowSpacingClass} flex w-full cursor-pointer items-center justify-between px-1.5 ${rowPaddingClass} ${isActive ? sidebarActive : 'hover:bg-muted dark:hover:bg-muted rounded-md'}${lastActiveUrl === item.label ? 'text-primary!' : ' '}${isOfflineNode ? ' opacity-60' : ''}`}
+			class={`${rowSpacingClass} flex w-full cursor-pointer items-center justify-between px-1.5 ${rowPaddingClass} ${isCurrent ? sidebarCurrent : isActive ? sidebarAncestor : 'hover:bg-muted dark:hover:bg-muted rounded-md'}${lastActiveUrl === item.label ? 'text-primary!' : ' '}${isOfflineNode ? ' opacity-60' : ''}`}
 			onclick={handleLabelClick}
 			onkeydown={(e) => (e.key === 'Enter' || e.key === ' ' ? handleLabelClick(e) : null)}
 		>

@@ -18,7 +18,7 @@ under sponsorship from the FreeBSD Foundation.
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
 	import * as Sidebar from '$lib/components/ui/sidebar/index.js';
 	import { isDemoMode } from '$lib/demo/runtime';
-	import { setInterface } from '$lib/stores/interface.svelte';
+	import { setInterface, toggleHighContrast, ui } from '$lib/stores/interface.svelte';
 	import { resolveNodeHostname } from '$lib/utils/enabled-services';
 	import { mode, toggleMode } from 'mode-watcher';
 	import { loadLocale } from 'wuchale/load-utils';
@@ -88,13 +88,12 @@ under sponsorship from the FreeBSD Foundation.
 				{/snippet}
 			</DropdownMenu.Trigger>
 			<DropdownMenu.Content class="w-56" align="end">
-				<DropdownMenu.Item class="cursor-pointer" onclick={toggleMode}>
-					<span class="icon-[lucide--sun-moon] size-4"></span>
-					<span>Color Theme</span>
-					<span class="text-muted-foreground ml-auto text-xs">
-						{#if mode.current === 'dark'}Dark{:else}Light{/if}
-					</span>
-				</DropdownMenu.Item>
+				{#if !isDemoMode}
+					<DropdownMenu.Item class="cursor-pointer" onclick={() => (twoFactorOpen = true)}>
+						<span class="icon-[lucide--shield-check] size-4"></span>
+						<span>2FA</span>
+					</DropdownMenu.Item>
+				{/if}
 
 				<DropdownMenu.Sub
 					bind:open={
@@ -126,16 +125,28 @@ under sponsorship from the FreeBSD Foundation.
 					</DropdownMenu.SubContent>
 				</DropdownMenu.Sub>
 
+				<DropdownMenu.Item class="cursor-pointer" onclick={toggleMode}>
+					<span class="icon-[lucide--sun-moon] size-4"></span>
+					<span>Color Theme</span>
+					<span class="text-muted-foreground ml-auto text-xs">
+						{#if mode.current === 'dark'}Dark{:else}Light{/if}
+					</span>
+				</DropdownMenu.Item>
+
+				<DropdownMenu.Item class="cursor-pointer" onclick={toggleHighContrast}>
+					<span class="icon-[lucide--contrast] size-4"></span>
+					<span>High Contrast</span>
+					<span class="text-muted-foreground ml-auto text-xs">
+						{ui.highContrast ? 'On' : 'Off'}
+					</span>
+				</DropdownMenu.Item>
+
 				<DropdownMenu.Item class="cursor-pointer" onclick={() => setInterface('classic')}>
 					<span class="icon-[lucide--arrow-left-right] size-4"></span>
 					<span>Commander Mode</span>
 				</DropdownMenu.Item>
 
 				{#if !isDemoMode}
-					<DropdownMenu.Item class="cursor-pointer" onclick={() => (twoFactorOpen = true)}>
-						<span class="icon-[lucide--shield-check] size-4"></span>
-						<span>2FA</span>
-					</DropdownMenu.Item>
 					<DropdownMenu.Separator />
 					<DropdownMenu.Item class="cursor-pointer" onclick={() => logOut()}>
 						<span class="icon-[lucide--log-out] size-4"></span>

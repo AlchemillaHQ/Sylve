@@ -72,6 +72,10 @@
 	});
 	let showZenThrobber = $derived(entering.zen || (loading.throbber && ui.zen));
 
+	$effect(() => {
+		document.documentElement.classList.toggle('high-contrast', ui.highContrast);
+	});
+
 	function handleDemoMessage(event: MessageEvent) {
 		if (
 			!isDemoMode ||

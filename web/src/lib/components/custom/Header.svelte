@@ -18,7 +18,7 @@
 	import { resource } from 'runed';
 	import { isDemoMode } from '$lib/demo/runtime';
 	import { allowed } from '$lib/stores/permissions.svelte';
-	import { setInterface } from '$lib/stores/interface.svelte';
+	import { setInterface, toggleHighContrast, ui } from '$lib/stores/interface.svelte';
 	import type { ActiveLifecycleGuest } from '$lib/types/task/lifecycle';
 
 	interface Props {
@@ -295,15 +295,17 @@
 				</DropdownMenu.Trigger>
 				<DropdownMenu.Content class="w-56">
 					<DropdownMenu.Group>
-						<DropdownMenu.Item class="cursor-pointer" onclick={toggleMode}>
-							<span class="icon-[mdi--palette] mr-2 h-4 w-4"></span>
-							<span>Color Theme</span>
-						</DropdownMenu.Item>
+						{#if !isDemoMode}
+							<DropdownMenu.Item class="cursor-pointer" onclick={() => (twoFactorOpen = true)}>
+								<span class="icon-[mdi--shield-key] mr-2 h-4 w-4"></span>
+								<span>2FA</span>
+							</DropdownMenu.Item>
+						{/if}
 
 						<DropdownMenu.Sub>
 							<DropdownMenu.Root>
 								<DropdownMenu.Trigger
-									class=" hover:bg-accent h-6.5 flex w-full cursor-pointer items-center justify-start px-2.5 py-4 text-left"
+									class="hover:bg-accent flex w-full cursor-pointer items-center rounded-sm px-2 py-1.5 text-left text-sm"
 								>
 									<span class="icon-[meteor-icons--language] mr-4 h-4 w-4"></span>
 									Language
@@ -331,13 +333,22 @@
 							<span class="icon-[lucide--arrow-left-right] mr-2 h-4 w-4"></span>
 							<span>Zen Mode</span>
 						</DropdownMenu.Item>
+
+						<DropdownMenu.Item class="cursor-pointer" onclick={toggleMode}>
+							<span class="icon-[mdi--palette] mr-2 h-4 w-4"></span>
+							<span>Color Theme</span>
+						</DropdownMenu.Item>
+
+						<DropdownMenu.Item class="cursor-pointer" onclick={toggleHighContrast}>
+							<span class="icon-[mdi--contrast-box] mr-2 h-4 w-4"></span>
+							<span>High Contrast</span>
+							<span class="text-muted-foreground ml-auto text-xs">
+								{ui.highContrast ? 'On' : 'Off'}
+							</span>
+						</DropdownMenu.Item>
 					</DropdownMenu.Group>
 
 					{#if !isDemoMode}
-						<DropdownMenu.Item class="cursor-pointer" onclick={() => (twoFactorOpen = true)}>
-							<span class="icon-[mdi--shield-key] mr-2 h-4 w-4"></span>
-							<span>2FA</span>
-						</DropdownMenu.Item>
 						<DropdownMenu.Separator />
 						<DropdownMenu.Item class="cursor-pointer" onclick={() => logOut()}>
 							<span class="icon-[ic--twotone-logout] mr-2 h-4 w-4"></span>
