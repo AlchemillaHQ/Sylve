@@ -5,7 +5,7 @@ description: Create, inspect, roll back, and delete crash-consistent VM snapshot
 
 import AsciinemaPlayer from '../../../../../../../components/AsciinemaPlayer.astro';
 
-Sylve snapshots the managed ZFS roots that contain a VM's raw disks and ZVOLs. Each snapshot record stores its parent, ZFS snapshot name, and captured root datasets so later rollback and deletion operate on the same storage set.
+Sylve snapshots the managed ZFS roots that contain a VM's raw disks and ZVOLs. Each recursive ZFS snapshot also captures the VM runtime state stored under `.sylve/` in those roots, including `vm.json`, UEFI variable files, and TPM state. Each snapshot record stores its parent, ZFS snapshot name, and captured root datasets so later rollback and deletion operate on the same storage set. Snapshot commands run synchronously and return their result directly rather than creating lifecycle tasks.
 
 ## Understand consistency and coverage
 
@@ -55,7 +55,7 @@ doas sylve vms snapshots create \
   --json
 ```
 
-The real response from Loki was:
+The real response from Hades was:
 
 ```json
 {
@@ -74,7 +74,7 @@ The real response from Loki was:
 }
 ```
 
-Names are required and limited to 128 characters. Descriptions are optional and limited to 4096 characters.
+Names are required and limited to 128 characters. Descriptions are optional and limited to 4096 characters. Creation requires at least one managed raw disk or ZVOL root and the node's mutation ownership; the source VM does not need to be powered off.
 
 Create a second snapshot:
 
@@ -104,7 +104,7 @@ doas sylve vms snapshots rollback \
   --json
 ```
 
-Because snapshot `2` was newer, Loki rejected the request without changing storage:
+Because snapshot `2` was newer, Hades rejected the request without changing storage:
 
 ```json
 {
@@ -112,7 +112,7 @@ Because snapshot `2` was newer, Loki rejected the request without changing stora
 }
 ```
 
-Rollback to an older ZFS state inherently removes snapshots that came after the target. Authorize that destruction explicitly:
+Rollback to an older ZFS state inherently removes snapshots that came after the target. Authorize that destruction explicitly with `--destroy-newer`:
 
 ```bash
 doas sylve vms snapshots rollback \
@@ -137,7 +137,7 @@ The successful response reported exactly what happened:
 ```
 
 :::caution[Rollback can destroy administrator-created snapshots]
-The acknowledgement covers newer Sylve snapshots and newer ZFS snapshots created outside Sylve under the recorded roots. Inspect the ZFS lineage before using `--destroy-newer` on important storage.
+`newerSnapshotsDestroyed` counts newer Sylve snapshot records, but `--destroy-newer` also destroys newer ZFS snapshots created outside Sylve under the recorded roots. Inspect the ZFS lineage before using it on important storage.
 :::
 
 If the VM is running, rollback stops it before changing storage and attempts to restore its prior running state afterward. Inspect `wasRunning`, `restarted`, and `warnings` in the response.
@@ -153,7 +153,7 @@ doas sylve vms snapshots delete \
   --json
 ```
 
-Loki returned:
+Hades returned:
 
 ```json
 {
