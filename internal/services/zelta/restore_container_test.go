@@ -24,6 +24,7 @@ import (
 	clusterModels "github.com/alchemillahq/sylve/internal/db/models/cluster"
 	containerModels "github.com/alchemillahq/sylve/internal/db/models/container"
 	containerServiceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services/container"
+	"github.com/alchemillahq/sylve/internal/testutil"
 	"github.com/alchemillahq/sylve/internal/testutil/zfstest"
 )
 
@@ -175,6 +176,41 @@ func TestContainerRestoreRootsComeFromOneContainerOrStack(t *testing.T) {
 		if (err == nil) != test.ok {
 			t.Errorf("roots %v: err = %v, want ok=%v", test.roots, err, test.ok)
 		}
+	}
+}
+
+func TestContainerRestoreFencesEveryStackMember(t *testing.T) {
+	svc := &Service{DB: testutil.NewSQLiteTestDB(t, &clusterModels.ReplicationGuestOperation{})}
+	svc.Cluster = newTestClusterService(svc.DB, "")
+
+	tokens := map[string]uint{}
+	fences := make([]*restoreGuestFence, 0, 64)
+	for ocid := uint(9001); ocid <= 9064; ocid++ {
+		fence, err := svc.acquireRestoreGuestFence(t.Context(), clusterModels.BackupJobModeContainer, ocid, 4)
+		if err != nil {
+			t.Fatalf("acquire restore fence for container %d: %v", ocid, err)
+		}
+		if fence == nil {
+			t.Fatalf("no restore fence for container %d", ocid)
+		}
+		if other, ok := tokens[fence.token]; ok {
+			t.Fatalf("containers %d and %d share restore token %q", other, ocid, fence.token)
+		}
+		tokens[fence.token] = ocid
+		fences = append(fences, fence)
+	}
+	for _, fence := range fences {
+		if err := fence.release(); err != nil {
+			t.Fatalf("release restore fence for container %d: %v", fence.guestID, err)
+		}
+	}
+
+	var count int64
+	if err := svc.DB.Model(&clusterModels.ReplicationGuestOperation{}).Count(&count).Error; err != nil {
+		t.Fatalf("count restore fences: %v", err)
+	}
+	if count != 0 {
+		t.Fatalf("released restore fences were retained: %d", count)
 	}
 }
 

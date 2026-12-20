@@ -773,7 +773,7 @@ func (s *Service) acquireRestoreGuestFence(
 		service:   s,
 		guestType: guestType,
 		guestID:   guestID,
-		token:     fmt.Sprintf("restore:%s:%d:%s", ownerNodeID, eventID, compactNowToken()),
+		token:     fmt.Sprintf("restore:%s:%d:%s:%d:%s", ownerNodeID, eventID, guestType, guestID, compactNowToken()),
 	}
 	acquire := clusterModels.ReplicationGuestOperationAcquire{
 		GuestType:   guestType,
