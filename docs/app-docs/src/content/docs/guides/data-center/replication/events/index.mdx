@@ -5,7 +5,7 @@ description: Trace synchronization, transitions, progress, and replication failu
 
 **Data Center → Replication → Events** records policy synchronization and workload transitions. Use it alongside the policy table when you need to confirm a replica is current, investigate a failed target, or follow a failover.
 
-![Replication Events page with target results, policy and node filters, and successful, degraded, failed, and failover event records.](./replication-events-overview.png)
+![Replication Events page filtered to node hera, with Ready target results and successful and degraded replication runs of the HA Minimal policy.](./replication-events-overview.webp)
 
 ## Read target results
 
@@ -29,13 +29,13 @@ The event table records status, type, policy, workload, source-to-target path, m
 
 Select a local event and choose **Progress** to open its live status. The dialog shows the current state, transferred and total bytes when available, and calculated progress. It refreshes while the operation is running, demoting, catching up, or promoting. Transition events do not expose this per-transfer progress view.
 
-![Replication Progress dialog showing a completed synchronization at 100 percent.](./replication-event-progress.png)
+![Replication Progress dialog showing a completed synchronization at 100 percent.](./replication-event-progress.webp)
 
 ## Read output and errors
 
 Select an event and choose **Output** to view its full transfer or workflow output. Choose **Error** when the event has failed. Both dialogs provide a **Copy** button so the complete text can be included in a support request or used while troubleshooting from the terminal.
 
-![Event Output dialog displaying detailed replication transfer output and a Copy button.](./replication-event-details.png)
+![Event Output dialog displaying detailed replication transfer output and a Copy button.](./replication-event-details.webp)
 
 :::note
 A successful event means the recorded operation completed. Before a maintenance or recovery decision, also confirm the policy's protection state and target readiness on the Policies page and in Target Results.
