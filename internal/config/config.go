@@ -329,6 +329,14 @@ func ResetForcePasswordReset() error {
 	return writeConfig()
 }
 
+func ClearAdminPassword() error {
+	if ParsedConfig == nil || ParsedConfig.Admin.Password == "" {
+		return nil
+	}
+	ParsedConfig.Admin.Password = ""
+	return writeConfig()
+}
+
 func writeConfig() error {
 	directory := filepath.Dir(ConfigPath)
 	file, err := os.CreateTemp(directory, ".sylve-config-*")

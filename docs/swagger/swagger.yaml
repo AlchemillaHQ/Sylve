@@ -12229,6 +12229,17 @@ definitions:
     required:
     - password
     type: object
+  internal_handlers_auth.ChangePasswordRequest:
+    properties:
+      currentPassword:
+        maxLength: 128
+        type: string
+      newPassword:
+        type: string
+    required:
+    - currentPassword
+    - newPassword
+    type: object
   internal_handlers_auth.CreateGroupRequest:
     properties:
       members:
@@ -15507,6 +15518,60 @@ paths:
       security:
       - BearerAuth: []
       summary: Finish passkey registration
+      tags:
+      - Authentication
+  /auth/password:
+    post:
+      consumes:
+      - application/json
+      description: Check the signed-in user's current password and replace it. Only
+        Sylve accounts have a password to change here; all of the user's sessions
+        end, this one included.
+      parameters:
+      - description: Current and new password
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers_auth.ChangePasswordRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Change password
       tags:
       - Authentication
   /auth/permissions:

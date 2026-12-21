@@ -16,6 +16,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/alchemillahq/sylve/internal/config"
 	"github.com/alchemillahq/sylve/internal/db/models"
 	clusterModels "github.com/alchemillahq/sylve/internal/db/models/cluster"
 	serviceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services"
@@ -426,6 +427,48 @@ func (s *Service) EditUser(userID uint, opts EditUserOpts) error {
 			delete(s.loginAttempts, opts.Username)
 		}
 		s.loginMu.Unlock()
+	}
+	return nil
+}
+
+// Only Sylve's own accounts have a password here to change; PAM passwords belong to the host and realm
+// users have none.
+func (s *Service) ChangeOwnPassword(userID uint, current, password, remoteIP string) error {
+	user, err := s.GetUserByID(userID)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return userNotFoundError("user_not_found")
+		}
+		return userInternalError("user_lookup_failed", err)
+	}
+	if user.Source != "local" {
+		return userConflictError("password_managed_externally")
+	}
+	if user.DisablePassword {
+		return userConflictError("password_auth_disabled")
+	}
+	if err := s.reauthenticate(user, current, remoteIP, "password_change"); err != nil {
+		return err
+	}
+
+	if err := s.EditUser(userID, EditUserOpts{
+		FullName:            user.FullName,
+		Username:            user.Username,
+		Password:            password,
+		Email:               user.Email,
+		Admin:               &user.Admin,
+		ConfirmGuestActions: &user.ConfirmGuestActions,
+		Locked:              user.Locked,
+	}); err != nil {
+		return err
+	}
+
+	// The configured admin password has done its job once replaced; left in config.json it would
+	// sit there in plain text and be reported as ignored on every start.
+	if user.Username == "admin" {
+		if err := config.ClearAdminPassword(); err != nil {
+			logger.L.Warn().Err(err).Msg("admin_config_password_clear_failed")
+		}
 	}
 	return nil
 }

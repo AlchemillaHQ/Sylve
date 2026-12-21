@@ -97,6 +97,7 @@ var routeRules = map[string]routeRule{
 	"POST /api/auth/2fa/enroll/finish":               anyUser,
 	"POST /api/auth/2fa/recovery-codes":              anyUser,
 	"POST /api/auth/2fa/disable":                     anyUser,
+	"POST /api/auth/password":                        anyUser,
 	"GET /api/auth/permissions":                      anyUser,
 	"GET /api/auth/roles":                            anyUser,
 	"GET /api/health/http":                           anyUser,

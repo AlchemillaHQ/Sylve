@@ -11,7 +11,7 @@ import {
 	type UserCapabilities,
 	type UserMutationResult
 } from '$lib/types/auth';
-import type { APIResponse } from '$lib/types/common';
+import { APIResponseSchema, type APIResponse } from '$lib/types/common';
 import { apiRequest, type NodeAPIRequestOptions } from '$lib/utils/http';
 import { z } from 'zod/v4';
 import { authMutation } from './mutations';
@@ -86,6 +86,19 @@ export async function editUser(
 		'PUT',
 		{ ...payload, auxGroupIds: payload.auxGroupIds ? [...payload.auxGroupIds] : undefined },
 		{ ...options, preserveErrors: true }
+	);
+}
+
+export async function changePassword(
+	currentPassword: string,
+	newPassword: string
+): Promise<APIResponse> {
+	return await apiRequest(
+		'/auth/password',
+		APIResponseSchema,
+		'POST',
+		{ currentPassword, newPassword },
+		{ preserveErrors: true, sensitive: true }
 	);
 }
 

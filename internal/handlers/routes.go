@@ -948,6 +948,7 @@ func RegisterRoutes(r *gin.Engine,
 		authSession.POST("/download-tickets", systemHandlers.CreateDownloadTicket(authService))
 		authSession.GET("/preferences", authHandlers.GetUserPreferencesHandler(authService))
 		authSession.GET("/permissions", authHandlers.PermissionsHandler(authService))
+		authSession.POST("/password", authHandlers.ChangePasswordHandler(authService))
 		authSession.GET("/2fa", authHandlers.TwoFactorStatusHandler(authService))
 		authSession.POST("/2fa/enroll/begin", authHandlers.BeginTOTPEnrollmentHandler(authService))
 		authSession.POST("/2fa/enroll/finish", authHandlers.FinishTOTPEnrollmentHandler(authService))

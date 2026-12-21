@@ -1113,6 +1113,7 @@ msgstr "Enter your username"
 #: src/lib/components/custom/Container/RegistryForm.svelte
 #: src/lib/components/custom/DirectoryServices/ActiveDirectory.svelte
 #: src/lib/components/custom/DirectoryServices/Membership.svelte
+#: src/lib/components/custom/Header.svelte
 #: src/lib/components/custom/Login.svelte
 #: src/lib/components/custom/VM/Hardware/VNC.svelte
 #: src/lib/components/zen/Containers/Registries/Login.svelte
@@ -1126,6 +1127,7 @@ msgstr "Enter your username"
 #: src/lib/components/zen/Directory/ActiveDirectory/SignInDialog.svelte
 #: src/lib/components/zen/System/Authentication/Users/Editor.svelte
 #: src/lib/components/zen/System/Notifications/TransportEditor.svelte
+#: src/lib/components/zen/Topbar.svelte
 #: src/lib/components/zen/VMs/Create/Create.svelte
 #: src/lib/components/zen/VMs/VM/Hardware/Display.svelte
 #: src/lib/components/zen/VMs/VM/Hardware/Hardware.svelte
@@ -1740,6 +1742,7 @@ msgid "Reset"
 msgstr "Reset"
 
 #: src/lib/components/custom/About.svelte
+#: src/lib/components/custom/Authentication/ChangePassword.svelte
 #: src/lib/components/custom/Authentication/TwoFactor.svelte
 #: src/lib/components/custom/Cluster/RemovePeer.svelte
 #: src/lib/components/custom/Cluster/RemovePeer.svelte
@@ -4521,6 +4524,7 @@ msgstr "Keep {0}"
 
 #: src/lib/components/custom/Authentication/UsersPage.svelte
 #: src/lib/components/custom/DataCenter/Backups/Jobs/Page.svelte
+#: src/lib/components/custom/Header.svelte
 #: src/lib/components/zen/Directory/ActiveDirectory/ActiveDirectory.svelte
 #: src/lib/components/zen/Directory/ActiveDirectory/ActiveDirectory.svelte
 #: src/lib/components/zen/Jails/Jail/Options/Options.svelte
@@ -4537,6 +4541,7 @@ msgstr "Keep {0}"
 #: src/lib/components/zen/System/Authentication/Users/Details.svelte
 #: src/lib/components/zen/System/Notifications/Transports.svelte
 #: src/lib/components/zen/System/Notifications/Transports.svelte
+#: src/lib/components/zen/Topbar.svelte
 #: src/lib/components/zen/VMs/Templates/Details.svelte
 #: src/lib/components/zen/VMs/Templates/Details.svelte
 #: src/lib/components/zen/VMs/VM/Hardware/Hardware.svelte
@@ -11734,6 +11739,7 @@ msgstr "On ({0})"
 
 #: src/lib/components/custom/Authentication/TwoFactor.svelte
 #: src/lib/components/custom/Authentication/UsersPage.svelte
+#: src/lib/components/custom/Header.svelte
 #: src/lib/components/custom/Network/Firewall/NAT/NAT.svelte
 #: src/lib/components/zen/Directory/ActiveDirectory/ActiveDirectory.svelte
 #: src/lib/components/zen/Directory/ActiveDirectory/ActiveDirectory.svelte
@@ -11747,6 +11753,7 @@ msgstr "On ({0})"
 #: src/lib/components/zen/System/Authentication/Users/Details.svelte
 #: src/lib/components/zen/System/Notifications/Transports.svelte
 #: src/lib/components/zen/System/Notifications/Transports.svelte
+#: src/lib/components/zen/Topbar.svelte
 #: src/lib/components/zen/VMs/Templates/Details.svelte
 #: src/lib/components/zen/VMs/Templates/Details.svelte
 #: src/lib/components/zen/VMs/VM/Hardware/Hardware.svelte
@@ -47464,6 +47471,7 @@ msgstr "admin can’t be renamed"
 msgid "Optional. Shown in the user list."
 msgstr "Optional. Shown in the user list."
 
+#: src/lib/components/custom/Authentication/ChangePassword.svelte
 #: src/lib/components/zen/Datacenter/Permissions/Users/Editor.svelte
 #: src/lib/components/zen/System/Authentication/Users/Editor.svelte
 msgid "New Password"
@@ -54945,3 +54953,69 @@ msgstr "Apply to Everything Inside"
 #: src/lib/components/zen/Storage/Explorer/Properties.svelte
 msgid "Gives everything inside the same owner and group, and makes the same permission changes to it. Execute is only added to folders and to files that are already executable. Other mounted file systems inside aren’t changed."
 msgstr "Gives everything inside the same owner and group, and makes the same permission changes to it. Execute is only added to folders and to files that are already executable. Other mounted file systems inside aren’t changed."
+
+#: src/lib/components/custom/Header.svelte
+#: src/lib/components/zen/Topbar.svelte
+msgid "High Contrast"
+msgstr "High Contrast"
+
+#: src/lib/components/custom/Authentication/ChangePassword.svelte
+msgid "Your password couldn’t be changed."
+msgstr "Your password couldn’t be changed."
+
+#: src/lib/components/custom/Authentication/ChangePassword.svelte
+msgid "Your current password isn’t right."
+msgstr "Your current password isn’t right."
+
+#: src/lib/components/custom/Authentication/ChangePassword.svelte
+msgid "Too many attempts. Try again later."
+msgstr "Too many attempts. Try again later."
+
+#: src/lib/components/custom/Authentication/ChangePassword.svelte
+msgid "The new password has to be 8 to 72 characters."
+msgstr "The new password has to be 8 to 72 characters."
+
+#: src/lib/components/custom/Authentication/ChangePassword.svelte
+msgid "This account’s password is managed outside Sylve."
+msgstr "This account’s password is managed outside Sylve."
+
+#: src/lib/components/custom/Authentication/ChangePassword.svelte
+msgid "Password sign-in is turned off for this account."
+msgstr "Password sign-in is turned off for this account."
+
+#: src/lib/components/custom/Authentication/ChangePassword.svelte
+msgid "Password changed. Sign in with your new password."
+msgstr "Password changed. Sign in with your new password."
+
+#: src/lib/components/custom/Authentication/ChangePassword.svelte
+#: src/lib/components/custom/Authentication/ChangePassword.svelte
+msgid "<0/> Change Password"
+msgstr "<0/> Change Password"
+
+#: src/lib/components/custom/Authentication/ChangePassword.svelte
+msgid "Change Password"
+msgstr "Change Password"
+
+#: src/lib/components/custom/Authentication/ChangePassword.svelte
+msgid "Enter your current password, then your new one twice."
+msgstr "Enter your current password, then your new one twice."
+
+#: src/lib/components/custom/Authentication/ChangePassword.svelte
+msgid "Current Password"
+msgstr "Current Password"
+
+#: src/lib/components/custom/Authentication/ChangePassword.svelte
+msgid "Your current password"
+msgstr "Your current password"
+
+#: src/lib/components/custom/Authentication/ChangePassword.svelte
+msgid "Confirm New Password"
+msgstr "Confirm New Password"
+
+#: src/lib/components/custom/Authentication/ChangePassword.svelte
+msgid "(Doesn’t Match)"
+msgstr "(Doesn’t Match)"
+
+#: src/lib/components/custom/Authentication/ChangePassword.svelte
+msgid "Repeat the new password"
+msgstr "Repeat the new password"

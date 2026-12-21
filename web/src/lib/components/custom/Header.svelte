@@ -2,6 +2,7 @@
 	import { page } from '$app/state';
 	import { getJWTClaims, logOut } from '$lib/api/auth';
 	import TwoFactor from '$lib/components/custom/Authentication/TwoFactor.svelte';
+	import ChangePassword from '$lib/components/custom/Authentication/ChangePassword.svelte';
 	import ReplicationActivity from '$lib/components/custom/DataCenter/Replication/Activity.svelte';
 	import TaskActivity from '$lib/components/custom/Task/Activity.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -45,6 +46,10 @@
 	let jwt = $state(getJWTClaims());
 	let mobileMenuOpen = $state(false);
 	let twoFactorOpen = $state(false);
+	let passwordOpen = $state(false);
+	let hasSylvePassword = $derived(
+		['sylve', 'sylve-passkey'].includes(jwt?.custom_claims.authType ?? '')
+	);
 
 	let activeNode = $derived(
 		resolveNodeHostname(page.url.pathname) || storage.localHostname || storage.hostname || ''
@@ -329,6 +334,13 @@
 							</DropdownMenu.Root></DropdownMenu.Sub
 						>
 
+						{#if hasSylvePassword}
+							<DropdownMenu.Item class="cursor-pointer" onclick={() => (passwordOpen = true)}>
+								<span class="icon-[mdi--key] mr-2 h-4 w-4"></span>
+								<span>Password</span>
+							</DropdownMenu.Item>
+						{/if}
+
 						<DropdownMenu.Item class="cursor-pointer" onclick={() => setInterface('zen')}>
 							<span class="icon-[lucide--arrow-left-right] mr-2 h-4 w-4"></span>
 							<span>Zen Mode</span>
@@ -363,4 +375,8 @@
 
 {#if twoFactorOpen}
 	<TwoFactor onClose={() => (twoFactorOpen = false)} />
+{/if}
+
+{#if passwordOpen}
+	<ChangePassword onClose={() => (passwordOpen = false)} />
 {/if}

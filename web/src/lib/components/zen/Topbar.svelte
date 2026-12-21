@@ -13,6 +13,7 @@ under sponsorship from the FreeBSD Foundation.
 	import { languageArr, storage } from '$lib';
 	import { getJWTClaims, logOut } from '$lib/api/auth';
 	import TwoFactor from '$lib/components/custom/Authentication/TwoFactor.svelte';
+	import ChangePassword from '$lib/components/custom/Authentication/ChangePassword.svelte';
 	import TaskActivity from '$lib/components/custom/Task/Activity.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
@@ -27,7 +28,9 @@ under sponsorship from the FreeBSD Foundation.
 	import NodeSwitcher from './NodeSwitcher.svelte';
 	import { isDatacenterScope } from './sitemap';
 
-	const username = getJWTClaims()?.custom_claims.username;
+	const claims = getJWTClaims()?.custom_claims;
+	const username = claims?.username;
+	const hasSylvePassword = ['sylve', 'sylve-passkey'].includes(claims?.authType ?? '');
 	let node = $derived(
 		resolveNodeHostname(page.url.pathname) || storage.hostname || storage.localHostname || ''
 	);
@@ -35,6 +38,7 @@ under sponsorship from the FreeBSD Foundation.
 	let languages = $state(false);
 	let picked = false;
 	let twoFactorOpen = $state(false);
+	let passwordOpen = $state(false);
 
 	void loadCluster();
 </script>
@@ -125,6 +129,13 @@ under sponsorship from the FreeBSD Foundation.
 					</DropdownMenu.SubContent>
 				</DropdownMenu.Sub>
 
+				{#if hasSylvePassword}
+					<DropdownMenu.Item class="cursor-pointer" onclick={() => (passwordOpen = true)}>
+						<span class="icon-[lucide--key-round] size-4"></span>
+						<span>Password</span>
+					</DropdownMenu.Item>
+				{/if}
+
 				<DropdownMenu.Item class="cursor-pointer" onclick={toggleMode}>
 					<span class="icon-[lucide--sun-moon] size-4"></span>
 					<span>Color Theme</span>
@@ -160,4 +171,8 @@ under sponsorship from the FreeBSD Foundation.
 
 {#if twoFactorOpen}
 	<TwoFactor onClose={() => (twoFactorOpen = false)} />
+{/if}
+
+{#if passwordOpen}
+	<ChangePassword onClose={() => (passwordOpen = false)} />
 {/if}
