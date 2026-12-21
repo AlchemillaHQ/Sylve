@@ -28,6 +28,8 @@ export function deselectAllRows(table: Tabulator | null) {
 }
 
 function rowsBetween(from: RowComponent, to: RowComponent): RowComponent[] {
+	if (from === to) return [from];
+
 	for (const step of ['getNextRow', 'getPrevRow'] as const) {
 		const rows = [from];
 		for (let row = from[step](); row; row = row[step]()) {
@@ -39,16 +41,98 @@ function rowsBetween(from: RowComponent, to: RowComponent): RowComponent[] {
 	return [];
 }
 
-export function selectRangeOnShiftClick(table: Tabulator) {
+function pageRows(row: RowComponent): RowComponent[] {
+	let first = row;
+	for (let prev = row.getPrevRow(); prev; prev = prev.getPrevRow()) first = prev;
+
+	const rows = [first];
+	for (let next = first.getNextRow(); next; next = next.getNextRow()) rows.push(next);
+	return rows;
+}
+
+function isTyping(target: EventTarget | null): boolean {
+	return (
+		target instanceof HTMLElement &&
+		(target.isContentEditable || ['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName))
+	);
+}
+
+export function addRowSelectionControls(table: Tabulator, multiple: boolean) {
 	let anchor: RowComponent | null = null;
+	let cursor: RowComponent | null = null;
+	let base: RowComponent[] = [];
+
+	const setAnchor = (row: RowComponent) => {
+		anchor = cursor = row;
+		base = table.getSelectedRows();
+	};
+
+	table.on('dataProcessed', () => {
+		anchor = cursor = null;
+		base = [];
+	});
 
 	table.on('rowClick', (event, row) => {
-		if (event instanceof MouseEvent && event.shiftKey && anchor && anchor !== row) {
+		if (multiple && event instanceof MouseEvent && event.shiftKey && anchor && anchor !== row) {
 			const range = rowsBetween(anchor, row);
 			if (range.length) table.selectRow(range);
 			window.getSelection()?.removeAllRanges();
+			cursor = row;
+		} else {
+			setAnchor(row);
 		}
-		anchor = row;
+	});
+
+	table.element.addEventListener('keydown', (event) => {
+		if (isTyping(event.target) || event.altKey) return;
+
+		const current = cursor ?? table.getSelectedRows().at(-1) ?? null;
+		const ctrl = event.ctrlKey || event.metaKey;
+
+		if (multiple && ctrl && event.key.toLowerCase() === 'a') {
+			const start = current ?? table.getRows('visible')[0];
+			if (!start) return;
+			event.preventDefault();
+			table.selectRow(pageRows(start));
+			return;
+		}
+
+		if (ctrl) return;
+
+		if (event.key === ' ' && current) {
+			event.preventDefault();
+			current.toggleSelect();
+			setAnchor(current);
+			return;
+		}
+
+		if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+		event.preventDefault();
+
+		const next = current
+			? event.key === 'ArrowDown'
+				? current.getNextRow()
+				: current.getPrevRow()
+			: table.getRows('visible')[0];
+		if (!next) return;
+
+		if (multiple && event.shiftKey) {
+			const start = anchor ?? current ?? next;
+			if (!anchor) setAnchor(start);
+			const target = new Set([...base, ...rowsBetween(start, next)]);
+			table
+				.getSelectedRows()
+				.filter((row) => !target.has(row))
+				.forEach((row) => row.deselect());
+			table.selectRow([...target]);
+			cursor = next;
+		} else {
+			table.deselectRow();
+			next.select();
+			setAnchor(next);
+		}
+
+		void table.scrollToRow(next, 'nearest', false);
 	});
 }
 

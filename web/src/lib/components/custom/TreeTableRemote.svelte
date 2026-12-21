@@ -3,7 +3,7 @@
 	import { api, nodePath, pageNode } from '$lib/api/common';
 	import { isDemoMode } from '$lib/demo/runtime';
 	import type { Column, Row, TreeTableState } from '$lib/types/components/tree-table';
-	import { selectRangeOnShiftClick } from '$lib/utils/table';
+	import { addRowSelectionControls } from '$lib/utils/table';
 	import { findRow, getAllRows } from '$lib/utils/tree-table';
 	import { watch, Debounced } from 'runed';
 	import { onDestroy, onMount, untrack } from 'svelte';
@@ -287,7 +287,7 @@
 
 		table?.on('rowSelected', updateParentActiveRows);
 		table?.on('rowDeselected', updateParentActiveRows);
-		if (table && multipleSelect) selectRangeOnShiftClick(table);
+		if (table) addRowSelectionControls(table, multipleSelect);
 
 		table?.on('rowDblClick', (_event: UIEvent, row: RowComponent) => {
 			row.toggleSelect();

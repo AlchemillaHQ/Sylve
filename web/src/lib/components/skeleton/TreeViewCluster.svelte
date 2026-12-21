@@ -32,6 +32,7 @@
 	import { handleAPIError, isAPIResponse, removeCache } from '$lib/utils/http';
 	import { useSafeGoto } from '$lib/hooks/navigation.svelte';
 	import { getGuestNavigationHref } from '$lib/guest-navigation';
+	import { matches } from '$lib/components/zen/navigation';
 	import {
 		isResourceTreeGroup,
 		type ResourceTreeDensity,
@@ -123,11 +124,11 @@
 
 	function isItemActive(menuItem: ResourceTreeItem, currentUrl: string): boolean {
 		if (menuItem.href) {
-			if (currentUrl.startsWith(menuItem.href)) {
+			if (matches(menuItem.href, currentUrl)) {
 				return true;
 			}
 			const basePath = menuItem.href.replace(/\/summary$/, '');
-			if (basePath !== menuItem.href && currentUrl.startsWith(basePath)) {
+			if (basePath !== menuItem.href && matches(basePath, currentUrl)) {
 				return true;
 			}
 		}
@@ -216,7 +217,7 @@
 		const hostname = item.nodeHostname;
 		if (!hostname) return;
 		const viewing = (item.children ?? []).some(
-			(member) => member.href && activeUrl.startsWith(member.href.replace(/\/summary$/, ''))
+			(member) => member.href && matches(member.href.replace(/\/summary$/, ''), activeUrl)
 		);
 		for (const member of item.children ?? []) {
 			if (member.resourceId === undefined) continue;
@@ -499,7 +500,7 @@
 			await removeStaleCacheByRID(rid, hostname);
 			toast.success('VM entry removed (datasets preserved)', { position: 'bottom-center' });
 
-			if (item.href && activeUrl.startsWith(item.href.replace(/\/summary$/, ''))) {
+			if (item.href && matches(item.href.replace(/\/summary$/, ''), activeUrl)) {
 				useSafeGoto(`/${hostname}/summary`, { replaceState: false, noScroll: false });
 			}
 		} finally {

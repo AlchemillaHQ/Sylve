@@ -5,6 +5,7 @@
 	import SylveIcon from './SylveIcon.svelte';
 	import { watch } from 'runed';
 	import { useSafeGoto } from '$lib/hooks/navigation.svelte';
+	import { matches } from '$lib/components/zen/navigation';
 
 	interface SidebarProps {
 		label: string;
@@ -36,7 +37,7 @@
 	const sidebarAncestor = 'rounded-md hover:bg-muted font-inter font-medium';
 
 	function isItemActive(menuItem: SidebarProps, currentUrl: string): boolean {
-		if (menuItem.href && currentUrl.startsWith(menuItem.href)) {
+		if (menuItem.href && matches(menuItem.href, currentUrl)) {
 			return true;
 		}
 		if (menuItem.children) {

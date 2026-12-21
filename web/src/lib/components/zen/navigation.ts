@@ -20,7 +20,7 @@ export interface NavigationItem {
 	defaultOpen?: boolean;
 }
 
-function matches(href: string, pathname: string): boolean {
+export function matches(href: string, pathname: string): boolean {
 	return pathname === href || pathname.startsWith(`${href}/`);
 }
 
