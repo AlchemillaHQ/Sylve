@@ -3,11 +3,11 @@ title: Rocky Linux Jail
 description: Create a Rocky Linux 10 jail with Sylve and FreeBSD Linux compatibility.
 ---
 
-import rockyStorage from "./storage.png";
-import rockyNetwork from "./network.png";
-import rockyAdvanced from "./advanced.png";
-import rockyConsole from "./console.png";
-import rockyDownloader from "./rocky-linux-downloader.png";
+import rockyStorage from "./storage.webp";
+import rockyNetwork from "./network.webp";
+import rockyAdvanced from "./advanced.webp";
+import rockyConsole from "./console.webp";
+import rockyDownloader from "./rocky-linux-downloader.webp";
 
 Rocky Linux is a glibc-based Linux distribution that works well for experimenting with FreeBSD's Linux binary compatibility layer, commonly called Linuxulator. Sylve runs the Rocky Linux userland inside a FreeBSD jail while the processes continue to use the FreeBSD host kernel.
 
@@ -21,10 +21,10 @@ Do not bootstrap a FreeBSD jail base. A Linux jail needs an extracted Linux root
 
 ## Choose a Rocky Linux root filesystem
 
-This guide uses the [Rocky Linux 10 amd64 root filesystem built on August 23, 2026](https://images.linuxcontainers.org/images/rockylinux/10/amd64/default/20260823_02%3A06/rootfs.tar.xz):
+This guide uses the [Rocky Linux 10 amd64 root filesystem built on December 19, 2026](https://images.linuxcontainers.org/images/rockylinux/10/amd64/default/20261219_02%3A06/rootfs.tar.xz):
 
 ```text
-https://images.linuxcontainers.org/images/rockylinux/10/amd64/default/20260823_02%3A06/rootfs.tar.xz
+https://images.linuxcontainers.org/images/rockylinux/10/amd64/default/20261219_02%3A06/rootfs.tar.xz
 ```
 
 You can use that tested URL directly. To choose a newer build, open the [Linux Containers Rocky Linux 10 image directory](https://images.linuxcontainers.org/images/rockylinux/10/amd64/default/), select the newest timestamped folder, and copy the URL for its `rootfs.tar.xz` file.
@@ -52,10 +52,10 @@ Open **Utilities → Downloader**, select **New**, and configure the download:
 
 <img
   src={rockyDownloader.src}
-  alt="Downloader dialog containing the August 23 Rocky Linux 10 rootfs URL, rocky-linux-10.tar.xz as the optional filename, automatic extraction enabled, and conversion and TLS-error options disabled"
+  alt="Downloader dialog containing the December 19 Rocky Linux 10 rootfs URL, rocky-linux-10.tar.xz as the optional filename, Base / RootFS as the download type, automatic extraction enabled, and conversion and TLS-error options disabled"
 />
 
-The screenshot was captured before changing **Download Type**. Select **Base / RootFS** instead of the displayed **Uncategorized** value before selecting **Download**. This classification makes the extracted directory available in the jail's **Base** selector.
+**Base / RootFS** makes the extracted directory available in the jail's **Base** selector.
 
 Select **Download**. The item moves from **Pending** to **Processing** while Sylve downloads and extracts the archive. Wait until its state is **Done** before creating the jail.
 
@@ -98,14 +98,15 @@ Select the Standard Switch prepared earlier. Linux jails cannot use **DHCP** or 
 2. Select or enter the matching **IPv4 Gateway**.
 3. Optionally configure static IPv6 using **IPv6 Network** and **IPv6 Gateway**.
 4. Leave **MAC Address** empty to generate one, or select an unused managed MAC object.
-5. Keep **VLAN** at `0` unless the upstream network requires a VLAN.
-6. Enable **Populate DNS Resolver Configuration** and choose a suitable preset or provide your own resolver content.
+5. Enable **Populate DNS Resolver Configuration** and choose a suitable preset or provide your own resolver content.
+
+A VLAN policy appears only when the selected switch filters VLANs.
 
 The small create action beside an address, gateway, or MAC selector can create a [Network Object](/guides/node/network/objects/) without leaving the jail wizard.
 
 <img
   src={rockyNetwork.src}
-  alt="Create Jail Network tab with static IPv4 and IPv6 addresses, matching gateways, a managed MAC address, DHCP and SLAAC disabled, and DNS resolver configuration enabled"
+  alt="Create Jail Network tab with the WAN switch selected, a static IPv4 address and gateway, the IPv6 and MAC fields empty, DHCP and SLAAC disabled, and DNS resolver configuration enabled with the Cloudflare preset"
 />
 
 Use addresses appropriate for your network. Do not copy the example addresses from the screenshot unless they belong to your subnet and are unused.
@@ -116,13 +117,13 @@ The Simple Jail starting point of one CPU core and 1 GiB of memory is sufficient
 
 ### Advanced
 
-Set **Type** to **Linux**. Changing the type applies Sylve's Linux capability defaults and leaves the normal FreeBSD start and stop scripts disabled.
+Set **Type** to **Linux (Experimental)**. Changing the type applies Sylve's Linux capability defaults and leaves the normal FreeBSD start and stop scripts disabled.
 
 Keep **Clean Environment** enabled and leave the lifecycle hooks disabled unless the workload requires a deliberate custom startup command. Do not add `/bin/sh /etc/rc`, which is a FreeBSD service startup command and is not appropriate for this Rocky Linux root filesystem.
 
 <img
   src={rockyAdvanced.src}
-  alt="Create Jail Advanced tab with Linux selected, the default Linux allowed options retained, Clean Environment enabled, and lifecycle hooks disabled"
+  alt="Create Jail Advanced tab with Linux (Experimental) selected, the default Linux allowed options retained, Clean Environment enabled, and lifecycle hooks disabled"
 />
 
 Review every tab and select **Create Jail**. Wait for creation to finish before opening the new jail.
@@ -140,8 +141,8 @@ cat /etc/rocky-release
 Check the static network configuration injected by Sylve:
 
 ```sh
-ip address
-ip route
+ip -4 address
+ip -4 route
 cat /etc/resolv.conf
 ```
 
@@ -159,10 +160,10 @@ dnf upgrade -y
 
 <img
   src={rockyConsole.src}
-  alt="Sylve console connected to a running Rocky Linux jail with a root shell and successful DNF package activity"
+  alt="Sylve console connected to the running RockyLinux jail, showing Rocky Linux 10.3, its static IPv4 address and routes, the Cloudflare resolvers and a successful dnf makecache"
 />
 
-If `dnf makecache` cannot reach the repositories, inspect the address, default route, and `/etc/resolv.conf` separately. If the jail does not start, check its lifecycle logs and confirm that the Downloader item is fully extracted, **Simple Linux** fstab entries are present, and **Linux** is selected.
+If `dnf makecache` cannot reach the repositories, inspect the address, default route, and `/etc/resolv.conf` separately. If the jail does not start, check its lifecycle logs and confirm that the Downloader item is fully extracted, **Simple Linux** fstab entries are present, and **Linux (Experimental)** is selected.
 
 ## Understand the limitations
 
