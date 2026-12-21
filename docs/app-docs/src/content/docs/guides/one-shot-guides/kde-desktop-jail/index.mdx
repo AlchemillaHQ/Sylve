@@ -41,7 +41,7 @@ Choose an unused **Jail ID**.
 
 ### Storage
 
-Use a FreeBSD 15.1 Base bootstrap on a FreeBSD 15.1 or newer host. The script installs the complete `kde` package rather than a minimal Plasma set, plus the Rocky Linux compatibility userland used by downloaded Linux applications. Allow at least **12 GiB of free space** in the jail dataset.
+Use a FreeBSD 15.1 or newer Base bootstrap, no newer than the host. The script installs the complete `kde` package rather than a minimal Plasma set, plus the Rocky Linux compatibility userland used by downloaded Linux applications. Allow at least **12 GiB of free space** in the jail dataset.
 
 Package counts and sizes change as the FreeBSD repository changes. A tested FreeBSD 15.1 quarterly installation downloaded about 1 GiB and added about 7 GiB across 600 packages.
 
@@ -55,7 +55,7 @@ XRDP listens on TCP port `3389` inside the jail. Confirm that the upstream netwo
 
 Use **4 CPU cores and 8 GiB of memory** for a comfortable full KDE desktop. Two cores and 4 GiB can work for light use, but package installation, web browsers, and software rendering will be slower.
 
-Keep **Start On Boot** and **Resource Limits** enabled. Leave **Custom DevFS Ruleset** disabled for the simple software-rendered setup.
+Keep **Start On Boot** and **Resource Limits** enabled. Leave **Custom Devfs Ruleset** disabled for the simple software-rendered setup.
 
 #### Optional iGPU acceleration
 
@@ -65,7 +65,7 @@ The installed `xorgxrdp` driver supports DRI3 and glamor acceleration through `/
 ls -l /dev/dri /dev/drm
 ```
 
-Continue only if the host graphics driver has created `/dev/dri/renderD128`. Enable **Custom DevFS Ruleset** for the jail and enter:
+Continue only if the host graphics driver has created `/dev/dri/renderD128`. Enable **Custom Devfs Ruleset** for the jail and enter:
 
 ```text
 add path 'dri' unhide
@@ -80,7 +80,7 @@ Keep **Type** set to **FreeBSD**, **Clean Environment** enabled, and the lifecyc
 
 Create and start the jail, verify its network connection, and create a [Snapshot](/guides/node/jails/snapshots/) before installing the desktop. A snapshot provides a quick return to the small base jail if the desktop is no longer wanted.
 
-Leave **FSTab Entries** empty during this initial creation. A clean FreeBSD bootstrap does not yet contain the `/compat/linux` mount targets. The main installer creates them, and this guide returns to the jail options immediately afterward to add the Linux mounts before the first RDP connection.
+Leave **FStab Additions** disabled during this initial creation. A clean FreeBSD bootstrap does not yet contain the `/compat/linux` mount targets. The main installer creates them, and this guide returns to the jail options immediately afterward to add the Linux mounts before the first RDP connection.
 
 ## Download the installer
 
