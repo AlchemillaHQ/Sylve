@@ -27,6 +27,31 @@ export function deselectAllRows(table: Tabulator | null) {
 	}
 }
 
+function rowsBetween(from: RowComponent, to: RowComponent): RowComponent[] {
+	for (const step of ['getNextRow', 'getPrevRow'] as const) {
+		const rows = [from];
+		for (let row = from[step](); row; row = row[step]()) {
+			rows.push(row);
+			if (row === to) return rows;
+		}
+	}
+
+	return [];
+}
+
+export function selectRangeOnShiftClick(table: Tabulator) {
+	let anchor: RowComponent | null = null;
+
+	table.on('rowClick', (event, row) => {
+		if (event instanceof MouseEvent && event.shiftKey && anchor && anchor !== row) {
+			const range = rowsBetween(anchor, row);
+			if (range.length) table.selectRow(range);
+			window.getSelection()?.removeAllRanges();
+		}
+		anchor = row;
+	});
+}
+
 export function getTable(id: string): Tabulator | null {
 	const table = TabulatorFull.findTable(`#${id}`);
 	if (table) {

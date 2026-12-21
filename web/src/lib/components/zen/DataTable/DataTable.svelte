@@ -192,6 +192,20 @@ under sponsorship from the FreeBSD Foundation.
 	let message = $derived(loading ? 'Loading…' : query ? 'No matching results.' : emptyMessage);
 	let element = $state<HTMLDivElement>();
 	let unfilteredHeight = $state<number>();
+	let selectionAnchor: string | null = null;
+
+	function handleCheckboxClick(event: MouseEvent, row: Row<DataTableFeatures, TData>) {
+		const from = pageRows.findIndex((pageRow) => pageRow.id === selectionAnchor);
+		selectionAnchor = row.id;
+		if (!event.shiftKey || from === -1) return;
+
+		event.preventDefault();
+		const to = pageRows.indexOf(row);
+		const selected = !row.getIsSelected();
+		for (const pageRow of pageRows.slice(Math.min(from, to), Math.max(from, to) + 1)) {
+			if (pageRow.getCanSelect()) pageRow.toggleSelected(selected);
+		}
+	}
 
 	function search(value: string) {
 		if (preserveHeightOnFilter && !query && value) {
@@ -243,6 +257,7 @@ under sponsorship from the FreeBSD Foundation.
 			class={className}
 			checked={row.getIsSelected()}
 			onCheckedChange={(checked) => row.toggleSelected(checked)}
+			onclick={(event) => handleCheckboxClick(event, row)}
 			disabled={loading}
 			aria-label="Select {getRowLabel(row.original)}"
 		/>
