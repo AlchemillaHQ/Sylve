@@ -3,20 +3,20 @@ title: Simple Samba Share
 description: Create a private Samba share and connect to it from GNOME and macOS.
 ---
 
-import sambaServiceEnabled from './simple-samba-service-enabled.png';
-import sambaSettings from './simple-samba-settings.png';
-import createPamUser from './simple-samba-create-pam-user.png';
-import createPamUserGroups from './simple-samba-create-pam-user-groups.png';
-import importPamUser from './simple-samba-import-pam-user.png';
-import importCreateCredential from './simple-samba-import-create-credential.png';
-import createFilesystem from './simple-samba-create-filesystem.png';
-import shareDetails from './simple-samba-share-details.png';
-import shareAccess from './simple-samba-share-access.png';
-import shareOptions from './simple-samba-share-options.png';
-import shareReady from './simple-samba-share-ready.png';
-import gnomeConnect from './simple-samba-gnome-connect.png';
-import gnomeAuthentication from './simple-samba-gnome-authentication.png';
-import gnomeMounted from './simple-samba-gnome-mounted.png';
+import sambaServiceEnabled from './simple-samba-service-enabled.webp';
+import sambaSettings from './simple-samba-settings.webp';
+import createPamUser from './simple-samba-create-pam-user.webp';
+import createPamUserGroups from './simple-samba-create-pam-user-groups.webp';
+import importPamUser from './simple-samba-import-pam-user.webp';
+import importCreateCredential from './simple-samba-import-create-credential.webp';
+import createFilesystem from './simple-samba-create-filesystem.webp';
+import shareDetails from './simple-samba-share-details.webp';
+import shareAccess from './simple-samba-share-access.webp';
+import shareOptions from './simple-samba-share-options.webp';
+import shareReady from './simple-samba-share-ready.webp';
+import gnomeConnect from './simple-samba-gnome-connect.webp';
+import gnomeAuthentication from './simple-samba-gnome-authentication.webp';
+import gnomeMounted from './simple-samba-gnome-mounted.webp';
 import macosConnect from './simple-samba-macos-connect.png';
 import macosAuthentication from './simple-samba-macos-authentication.png';
 import macosMounted from './simple-samba-macos-mounted.png';
@@ -56,7 +56,7 @@ If the node is already initialized, open **System → Services**, select **Samba
 
 Open **Storage → Samba → Settings** and review the server identity and selected interfaces. The defaults are suitable for a simple share. Keep **Advertise Samba (mDNS)** enabled if you want compatible clients to discover the server automatically. Direct connections by IP address work without discovery.
 
-<img src={sambaSettings.src} alt="Update Samba Configuration dialog using the WORKGROUP workgroup, lo0 and bridge0 interfaces, interface binding, Apple extensions, mDNS advertising, and an optional extra global directive" />
+<img src={sambaSettings.src} alt="Update Samba Configuration dialog using the WORKGROUP workgroup, lo0 and WAN (bridge0) interfaces, interface binding, Apple extensions, mDNS advertising, and an optional extra global directive" />
 
 The screenshot includes an example under **Extra Global Configuration**. This advanced field is optional and can remain empty for the share created in this guide.
 
@@ -76,14 +76,15 @@ A Local user alone is not enough. Use **Authentication → Users** and either cr
 
 Select **New** and configure the **Identity** tab:
 
-1. Enter the person's full name and a username. This guide uses `alex`.
-2. Enter and confirm a password of at least 8 characters and no more than 72 UTF-8 bytes.
-3. Leave **Admin** disabled unless this person must administer Sylve.
-4. Enable **Samba User**.
+1. Enter the person's full name, a username and, optionally, an e-mail address. This guide uses `alex`.
+2. Enter and confirm a **Unix/PAM + Sylve Password** of at least 8 characters and no more than 72 UTF-8 bytes.
+3. Enable **Samba User**.
+
+**Fat Finger Protection** only asks this user to confirm stopping, shutting down and restarting VMs and jails. It does not affect Samba.
 
 The submitted password becomes the Unix/PAM password, Sylve password, and initial Samba password. Samba keeps its own credential, so later password changes are not synchronized automatically.
 
-<img src={createPamUser.src} alt="Create PAM User dialog on the Identity tab with the alex username, matching masked passwords, Admin disabled, and Samba User enabled" />
+<img src={createPamUser.src} alt="Create PAM User dialog on the Identity tab for Alex Rivera with the alex username, an e-mail address, matching masked passwords, Fat Finger Protection disabled, and Samba User enabled" />
 
 On the **Groups** tab, enable **Create new primary group** for a simple per-user account. Keep the default UID, `/nonexistent` home directory, `/bin/sh` shell, and Security settings unless the account also needs an interactive Unix login. Select **Create**.
 
@@ -95,7 +96,7 @@ Continue to [Create the filesystem](#create-the-filesystem).
 
 If `alex` already exists on FreeBSD, select **Import**, choose the account, and select **Import**. The optional **Sylve Password** controls Sylve sign-in only. It does not set the Unix password and does not create a Samba credential.
 
-<img src={importPamUser.src} alt="Import Unix User dialog with alex selected, Unix account details shown, the optional Sylve password empty, and Admin disabled" />
+<img src={importPamUser.src} alt="Import Unix User dialog with alex selected, the optional Sylve password empty, and Fat Finger Protection disabled" />
 
 After importing, select `alex` in the PAM Users table and choose **Edit**. On the **Identity** tab:
 
@@ -105,7 +106,7 @@ After importing, select `alex` in the PAM Users table and choose **Edit**. On th
 
 This creates the missing Samba credential without replacing the existing Unix account, groups, or home directory. The password entered while editing also updates the managed Unix/PAM and Sylve password for this account.
 
-<img src={importCreateCredential.src} alt="Edit PAM User dialog for alex with matching masked passwords, Create or update Samba user selected, and Admin disabled" />
+<img src={importCreateCredential.src} alt="Edit PAM User dialog for alex with matching masked passwords, Create or update Samba user selected as the Samba action, and Fat Finger Protection disabled" />
 
 For several people, create or import each PAM user with a Samba credential, add them to a managed group, and grant the group access to the share. See [Groups](/guides/node/authentication/groups/) for that workflow.
 
@@ -115,14 +116,14 @@ Open **Storage → ZFS → Datasets → File Systems** and select **New**. Confi
 
 1. Enter `shared` as **Name**.
 2. Select `zroot`, or your chosen pool or parent filesystem, as **Parent**.
-3. Keep **Compression** enabled.
-4. Leave **Deduplication** off.
+3. Keep **Compression** at **Inherit (On)**.
+4. Leave **Deduplication** at **Inherit (Off)**.
 5. Leave **Custom Mount Point** empty so ZFS chooses the normal mount point.
 6. Keep the remaining defaults and select **Create**.
 
 The result in this example is `zroot/shared`. Use a dedicated filesystem rather than the pool root. A dedicated filesystem can have its own quota, snapshots, encryption policy, and permissions.
 
-<img src={createFilesystem.src} alt="Create Filesystem dialog for shared under zroot with compression enabled, deduplication and encryption disabled, passthrough ACL settings, the default 128K record size, and no custom mount point" />
+<img src={createFilesystem.src} alt="Create Filesystem dialog for shared under zroot with compression and deduplication inherited, encryption off, inherited ACL settings, the default 128K record size, and no custom mount point" />
 
 If you enable encryption, store the passphrase safely. The filesystem must be unlocked and mounted before Samba can publish it. See [Filesystems](/guides/node/storage/zfs/datasets/filesystems/) for every property.
 
@@ -148,15 +149,15 @@ The share name is what clients see. A mounted filesystem can be assigned to only
 
 Authenticated access requires at least one user or group. Adding `alex` to **Write Users** permits reading and writing. If a principal appears in both read and write selections, write access takes precedence.
 
-<img src={shareAccess.src} alt="Create Samba Share dialog on the Access tab with Authenticated access selected and alex selected as the only write user" />
+<img src={shareAccess.src} alt="Create Samba Share dialog on the Access tab with Authenticated access selected and the Write Users list open with only alex checked" />
 
 ### Options
 
-For a normal private file share, leave **Time Machine** and **Audit logging** disabled. Keep **Create Mask** at `0664` and **Directory Mask** at `2775`, then select **Create Share**.
+For a normal private file share, leave **Time Machine** and **Audit logging** disabled and **Extra Share Configuration** empty. The `smb encrypt = required` text in the screenshot is only a placeholder. Leave **Advanced Permissions** at its defaults of `0664` for files and `2775` for directories, then select **Create Share**.
 
 Sylve applies the required NFSv4 ACL properties and access entries to the selected filesystem, validates the generated Samba configuration, and reloads Samba. Do not manually change the Sylve-managed share section in `smb4.conf`.
 
-<img src={shareOptions.src} alt="Create Samba Share Options tab with Time Machine and auditing disabled, default permission masks, and the Shared authenticated-share summary" />
+<img src={shareOptions.src} alt="Create Samba Share Options tab with Time Machine and audit logging disabled, an empty extra share configuration, the default 0664 and 2775 permissions, and a summary for Shared on zroot/shared" />
 
 Confirm that the Shares table shows `Shared` as enabled, with `alex` under write access and the expected mount point.
 
@@ -167,20 +168,22 @@ Confirm that the Shares table shows `Shared` as enabled, with `alex` under write
 These steps use the Files application included with GNOME:
 
 1. Open **Files**.
-2. Select **Other Locations** in the sidebar.
-3. In **Connect to Server**, enter `smb://10.10.30.103/Shared` using your node's address and share name.
+2. Select **Network** in the sidebar.
+3. In the address field at the bottom of the window, enter `smb://10.10.30.103/Shared` using your node's address and share name.
 4. Select **Connect**.
 5. Choose **Registered User**, enter `alex` and the Samba password, then connect.
 
 If the dialog asks for a domain, use the Samba workgroup shown under **Storage → Samba → Settings**. The default is commonly `WORKGROUP`.
 
-<img src={gnomeConnect.src} alt="GNOME Files Network page with smb://10.10.30.103/Shared entered in the server address field" />
+The GNOME screenshots connect to a node at `192.168.200.1`.
 
-<img src={gnomeAuthentication.src} alt="GNOME Files authentication dialog for the Shared share with Registered User selected, alex as the username, WORKGROUP as the domain, and a masked password" />
+<img src={gnomeConnect.src} alt="GNOME Files Network page with smb://192.168.200.1/Shared entered in the address field at the bottom" />
+
+<img src={gnomeAuthentication.src} alt="GNOME Files authentication dialog for the share on 192.168.200.1 with Registered User selected, alex as the username, WORKGROUP as the domain, and a masked password" />
 
 The share appears in the Files sidebar after it mounts. Create a small test folder or file to confirm that `alex` has write access.
 
-<img src={gnomeMounted.src} alt="GNOME Files displaying the mounted Shared share with a Test folder and TEST_FILE.txt visible" />
+<img src={gnomeMounted.src} alt="GNOME Files displaying the share mounted from 192.168.200.1 with a Test folder and TEST_FILE.txt visible" />
 
 ## Connect from macOS
 
