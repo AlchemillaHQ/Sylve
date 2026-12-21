@@ -4,18 +4,21 @@ description: Create a FreeBSD jail in Sylve and use it to run AdGuard Home.
 ---
 
 import HostBridgeDiagram from "../simple-virtual-machine/HostBridgeDiagram.svelte";
-import jailBootstrap from "../../node/jails/creation/jail-create-bootstrap.webp";
-import jailStorage from "../../node/jails/creation/jail-create-storage.webp";
-import jailCreateBasic from "./simple-jail-create-basic.png";
-import jailCreateNetwork from "./simple-jail-create-network.png";
-import jailCreateHardware from "./simple-jail-create-hardware.png";
-import jailCreateAdvanced from "./simple-jail-create-advanced.png";
-import jailCreatedSummary from "./simple-jail-created-summary.png";
-import jailConsoleNetwork from "./simple-jail-console-network.png";
-import adGuardHomeSetup from "./simple-jail-adguard-home-setup.png";
-import adGuardHomeDashboard from "./simple-jail-adguard-home-dashboard.png";
-import standardSwitchCreate from "./simple-jail-standard-switch-create.png";
-import standardSwitchExternalConfigurationWarning from "./simple-jail-standard-switch-address-warning.png";
+import jailBootstrap from "./simple-jail-bootstrap.webp";
+import jailStorage from "./simple-jail-create-storage.webp";
+import jailCreateBasic from "./simple-jail-create-basic.webp";
+import jailCreateNetwork from "./simple-jail-create-network.webp";
+import jailCreateHardware from "./simple-jail-create-hardware.webp";
+import jailCreateAdvanced from "./simple-jail-create-advanced.webp";
+import jailCreatedSummary from "./simple-jail-created-summary.webp";
+import jailConsoleNetwork from "./simple-jail-console-network.webp";
+import adGuardHomeSetup from "./simple-jail-adguard-home-setup.webp";
+import adGuardHomeDashboard from "./simple-jail-adguard-home-dashboard.webp";
+import standardSwitchGeneral from "./simple-jail-standard-switch-tab-general.webp";
+import standardSwitchPorts from "./simple-jail-standard-switch-tab-ports.webp";
+import standardSwitchIPv4 from "./simple-jail-standard-switch-tab-ipv4.webp";
+import standardSwitchIPv6 from "./simple-jail-standard-switch-tab-ipv6.webp";
+import standardSwitchExternalConfigurationWarning from "./simple-jail-standard-switch-address-warning.webp";
 
 This guide is written for people starting from absolute zero and walks through the entire process from installation onward. If you have already completed some of the setup, use the page outline on the right to jump directly to the section relevant to you.
 
@@ -124,27 +127,44 @@ The web connection may drop when the live address moves from the physical interf
 Open **Network → Switches → Standard**, select **New**, and configure the switch:
 
 1. Enter `WAN` as the switch name.
-2. Leave **MTU** and **VLAN** at their defaults unless your physical network requires different values.
-3. If `em0` currently uses DHCP, enable **DHCP**. Enable **Use DHCP Default Route** because this is the node's uplink.
-4. If `em0` has a static address, enter that same host address in CIDR notation under **IPv4 Network**, enter its next-hop router under **IPv4 Gateway**, and enable **IPv4 Default Route**.
+2. Leave **MTU** on the **General** tab and **VLAN child** on the **Ports & VLANs** tab at their defaults unless your physical network requires different values.
+3. If `em0` currently uses DHCP, enable **DHCP** on the **IPv4** tab. Enable **Use DHCP Default Route** because this is the node's uplink.
+4. If `em0` has a static address, enter that same host address in CIDR notation under **IPv4 Addresses**, enter its next-hop router under **IPv4 Gateway**, and enable **IPv4 Default Route**.
 5. Select `em0`, or your equivalent physical interface, under **Ports**.
 6. Under **Bridge MAC source**, select **Use port MAC**, then select `em0` as the **MAC source port**. Confirm that an **Effective MAC** is shown.
 7. Leave **Private** disabled so guests can communicate through the physical network.
 8. Leave **Disable Bridge Offloads** enabled.
 9. Select **Create**.
 
+The node in the screenshots below uses `vtnet0` as its physical interface.
+
 <img
-  src={standardSwitchCreate.src}
-  alt="Create Standard Switch dialog for WAN with em0 selected as the port and bridge MAC source, DHCP and its default route enabled, and bridge offloads disabled"
+  src={standardSwitchGeneral.src}
+  alt="Create Standard Switch dialog on the General tab with WAN as the name, MTU 1500, Private disabled, and Disable Bridge Offloads enabled"
+/>
+
+<img
+  src={standardSwitchPorts.src}
+  alt="Create Standard Switch dialog on the Ports & VLANs tab with vtnet0 selected as the port, Use port MAC selected, and vtnet0 as the MAC source port"
+/>
+
+<img
+  src={standardSwitchIPv4.src}
+  alt="Create Standard Switch dialog on the IPv4 tab with DHCP and Use DHCP Default Route enabled"
+/>
+
+<img
+  src={standardSwitchIPv6.src}
+  alt="Create Standard Switch dialog on the IPv6 tab with no addresses and Disable IPv6, SLAAC, and IPv6 Default Route unchecked"
 />
 
 Because `em0` still has its live management address, Sylve warns that converting it to a bridge member will remove that address. Confirm that the replacement configuration is present on the switch, then select **Continue**.
 
-If a second warning says that `em0` has configuration outside Sylve's managed Standard Switches, select **Cancel** and check `rc.conf` again. Do not continue until DHCP, static addresses, aliases, `accept_rtadv`, and ownership by any other bridge have been removed from the physical port. Sylve's confirmation does not rewrite that external configuration. The example below reports that `em0` is still assigned to `bridge0`.
+If a second warning says that `em0` has configuration outside Sylve's managed Standard Switches, select **Cancel** and check `rc.conf` again. Do not continue until DHCP, static addresses, aliases, `accept_rtadv`, and ownership by any other bridge have been removed from the physical port. Sylve's confirmation does not rewrite that external configuration. The example below reports that `vtnet0` is still assigned to `bridge0`.
 
 <img
   src={standardSwitchExternalConfigurationWarning.src}
-  alt="Standard Switch warning that em0 has configuration outside Sylve and is already assigned to bridge0"
+  alt="Standard Switch warning that vtnet0 has configuration outside Sylve and is also assigned to bridge bridge0"
 />
 
 When the switch is created, Sylve clears the live addresses from `em0`, attaches it to a managed FreeBSD bridge, and applies the selected network configuration to that bridge. Keep layer-3 configuration off `em0`, and do not add the Sylve-managed bridge to `rc.conf`. Sylve manages the bridge from the saved Standard Switch configuration.
@@ -165,14 +185,14 @@ Select **Create Jail**, open the **Storage** tab, and select the ZFS pool that w
 
 Choose the newest **Base** release that is not newer than the host:
 
-- On a FreeBSD 15.1 or newer host, select **Bootstrap** beside **FreeBSD 15.1 Base**.
-- On a FreeBSD 15.0 host, select **Bootstrap** beside **FreeBSD 15.0 Base**.
+- On a FreeBSD 15.2 or newer host, select **Bootstrap** beside **FreeBSD 15.2 Base**.
+- On a FreeBSD 15.1 host, select **Bootstrap** beside **FreeBSD 15.1 Base**.
 
-The dialog only lists releases supported by Sylve and compatible with the current host. This guide uses the **Base** variant because its broader userland is a comfortable starting point for a first jail. The **Minimal** variant uses less storage and is useful when you already know which components the workload needs.
+The dialog only lists releases supported by Sylve that are not newer than the current host. Each entry shows the date its FreeBSD support ends, and a release past that date is no longer offered unless it is already installed. This guide uses the **Base** variant because its broader userland is a comfortable starting point for a first jail. The **Minimal** variant uses less storage and is useful when you already know which components the workload needs.
 
 <img
   src={jailBootstrap.src}
-  alt="Bootstrap Jail Bases dialog showing FreeBSD 15.1 Base installing while the other compatible Base and Minimal choices remain available"
+  alt="Bootstrap Jail Bases dialog on a FreeBSD 15.2 host with FreeBSD 15.1 Base, 15.1 Minimal and 15.2 Base installed and FreeBSD 15.2 Minimal installing packages"
 />
 
 Bootstrapping creates a dataset below `<pool>/sylve/bootstraps`, retrieves the signed pkgbase repository metadata, installs the selected FreeBSD set and `pkg`, and writes the initial jail files. The package installation can take several minutes.
@@ -183,7 +203,7 @@ Close the bootstrap dialog, then select the installed FreeBSD Base in the **Base
 
 <img
   src={jailStorage.src}
-  alt="Create Jail Storage tab with the ZFS pool and completed FreeBSD 15.1 Base bootstrap selected"
+  alt="Create Jail Storage tab with zroot as the pool and the installed FreeBSD 15.2 Base bootstrap selected"
 />
 
 :::note[Reuse the bootstrap]
@@ -223,7 +243,7 @@ Sylve creates the jail root at `<pool>/sylve/jails/<Jail ID>` and copies the sel
 
 <img
   src={jailStorage.src}
-  alt="Create Jail Storage tab with the ZFS pool and completed FreeBSD 15.1 Base bootstrap selected and FStab Additions disabled"
+  alt="Create Jail Storage tab with zroot as the pool, the installed FreeBSD 15.2 Base bootstrap selected, and FStab Additions disabled"
 />
 
 ### Network
@@ -235,8 +255,9 @@ Connect the jail to the Standard Switch created earlier:
 3. Enable **SLAAC**.
 4. Leave **IPv4 Network**, **IPv4 Gateway**, **IPv6 Network**, and **IPv6 Gateway** empty.
 5. Leave **MAC Address** empty so Sylve generates a unique managed MAC object.
-6. Keep **VLAN** set to `0`.
-7. Leave **Populate DNS Resolver Configuration** disabled.
+6. Leave **Populate DNS Resolver Configuration** disabled.
+
+A VLAN policy appears only when the selected switch filters VLANs. The `WAN` switch in this guide does not, so there is nothing to set.
 
 DHCP asks the upstream network for an IPv4 address, gateway, and DNS resolver information when the jail starts. Because this setup receives DNS servers through DHCP, Sylve does not need to write a separate resolver configuration into the jail. SLAAC allows the jail to configure IPv6 automatically when the upstream router advertises an IPv6 prefix.
 
@@ -244,7 +265,7 @@ If your network does not provide DHCP or IPv6 router advertisements, use static 
 
 <img
   src={jailCreateNetwork.src}
-  alt="Create Jail Network tab with WAN selected, DHCP and SLAAC enabled, address fields empty, VLAN set to 0, and DNS resolver configuration disabled"
+  alt="Create Jail Network tab with the WAN switch selected, the address, gateway and MAC fields empty, DHCP and SLAAC enabled, and Populate DNS Resolver Configuration disabled"
 />
 
 ### Hardware
