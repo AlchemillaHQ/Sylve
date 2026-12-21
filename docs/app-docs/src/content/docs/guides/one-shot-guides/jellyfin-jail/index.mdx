@@ -24,6 +24,7 @@ On the **Basic** tab, use these Jellyfin-specific values:
 - **Jail Name:** `Jellyfin`
 - **Hostname:** `jellyfin`
 - **Description:** `Jellyfin media server`
+- **Type:** `FreeBSD`
 
 Choose an unused **Jail ID**. Leave the other fields as described in [Simple Jail: Basic](/guides/one-shot-guides/simple-jail/#basic).
 
@@ -35,7 +36,7 @@ Jellyfin needs more headroom than the AdGuard Home example. A reasonable startin
 2. Set **Memory Size** to at least `2 GiB`.
 3. Keep **Boot Order** set to `1`.
 4. Keep **Start On Boot** enabled.
-5. Keep **Resource Limits** enabled initially.
+1. Keep **Limit CPU and Memory** enabled.
 
 Library size, concurrent streams, subtitles, and software transcoding can increase CPU and memory use substantially. Monitor the jail and adjust its [Hardware](/guides/node/jails/hardware/) limits when necessary. Disabling limits lets Jellyfin compete for all host CPU and memory, which can affect Sylve and other guests.
 
@@ -188,7 +189,7 @@ root@jellyfin:~ #
 ```
 
 :::caution
-An invalid source path, destination path, or missing destination directory can prevent the jail from starting. If startup fails after this change, remove or correct the fstab entry from the jail's Options page.
+An invalid source path, destination path, or missing destination directory can prevent the jail from starting. If startup fails after this change, remove or correct the fstab entry from **Options → Mounts**.
 :::
 
 ### Grant media access
