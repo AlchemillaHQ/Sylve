@@ -626,13 +626,14 @@ func TestSeedReplicationStagingScriptValidatesBeforeCopyAndSupportsRaw(t *testin
 		"tank/target_gen-run-next",
 		"ha_base",
 		"100",
+		7,
 		expectedCurrent,
 		receiveProperties,
 	)
 
-	sendIndex := strings.Index(script, "zfs send --raw")
-	if sendIndex < 0 {
-		t.Fatalf("encrypted target-local seed must use a raw recursive send:\n%s", script)
+	firstMutation := strings.Index(script, "\nseed_mode=copy\n")
+	if firstMutation < 0 {
+		t.Fatalf("seed mode selection missing:\n%s", script)
 	}
 	for _, guard := range []string{
 		"replication_staging_seed_path_exists",
@@ -645,26 +646,34 @@ func TestSeedReplicationStagingScriptValidatesBeforeCopyAndSupportsRaw(t *testin
 		"common_snapshot_guid_mismatch",
 	} {
 		guardIndex := strings.Index(script, guard)
-		if guardIndex < 0 || guardIndex > sendIndex {
-			t.Fatalf("expected guard %q before target-local send:\n%s", guard, script)
+		if guardIndex < 0 || guardIndex > firstMutation {
+			t.Fatalf("expected guard %q before the seed creates anything:\n%s", guard, script)
 		}
 	}
 	for _, expected := range []string{
 		"zfs send --raw -P -R \"$current@$snap\"",
 		"zfs send -P -R -L -c -e \"$current@$snap\"",
 		"zfs recv -u -x mountpoint -o canmount=noauto -o readonly=on",
+		"zfs clone $clone_args",
+		"zfs promote \"$promote_ds\"",
+		"$2 !~ /^ha_/",
+		"replication_staging_seed_clone_failed_copying",
 		"replication_staging_seed_encryption_detection_failed",
 		replicationPropertyRunID + "=run-next",
 		replicationPropertyState + "=" + replicationStateReceiving,
 		"replication_staging_seed_snapshot_guid_mismatch",
+		"replication_staging_seed_mode:$seed_mode",
 		"replication_staging_seeded:$snap:$expected_guid",
 	} {
 		if !strings.Contains(script, expected) {
 			t.Fatalf("expected %q in target-local seed script:\n%s", expected, script)
 		}
 	}
-	if strings.Contains(script, "zfs destroy") || strings.Contains(script, "zfs recv -F") {
-		t.Fatalf("the seed primitive must not destroy or force-receive datasets:\n%s", script)
+	if strings.Contains(script, "zfs recv -F") || strings.Contains(script, "destroy -R") {
+		t.Fatalf("the seed primitive must not force-receive or destroy dependents:\n%s", script)
+	}
+	if destroys := strings.Count(script, "zfs destroy"); destroys != 1 || !strings.Contains(script, "zfs destroy -r \"$stage\" || return 1") {
+		t.Fatalf("the seed may only destroy the stage it created itself:\n%s", script)
 	}
 	requireValidShellScript(t, script)
 }

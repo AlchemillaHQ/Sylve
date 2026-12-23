@@ -3647,6 +3647,9 @@ func (s *Service) replicatePolicyGenerationToTarget(
 		return result, fmt.Errorf("no_source_datasets_found")
 	}
 	result.sourceDatasets = append([]string(nil), sourceDatasets...)
+	if strings.TrimSpace(transitionRunID) == "" && !transitionStateInProgress(policy.TransitionState) {
+		s.cleanupLocalRetiredReplicationLineage(ctx, policy.ID, sourceDatasets)
+	}
 	snapshotErr := s.CreateReplicationSnapshotGroup(ctx, sourceDatasets, snapshotName)
 	snapshotCreatedHere := snapshotErr == nil
 	generationVerifiedOnTarget := false
@@ -7129,7 +7132,18 @@ func (s *Service) cleanupLocalReplicationDatasetsByProvenance(
 	}
 	selected := selectProvenanceDatasets(append(filesystems, volumes...), properties, policyID, protectedRoots)
 	for i := len(selected) - 1; i >= 0; i-- {
-		if err := s.destroyLocalDatasetIncludingDependentsWithRetry(ctx, selected[i], 20, 500*time.Millisecond); err != nil {
+		if _, siblingRoot, ok := replicationLineageSibling(selected[i]); ok && siblingRoot == selected[i] {
+			lineageErr := s.destroyLocalRetiredReplicationLineage(ctx, selected[i], policyID)
+			if lineageErr == nil {
+				continue
+			}
+			logger.L.Warn().
+				Err(lineageErr).
+				Uint("policy_id", policyID).
+				Str("dataset", selected[i]).
+				Msg("replication_lineage_destroy_fell_back")
+		}
+		if err := s.destroyLocalDatasetIncludingDependentsWithRetry(ctx, selected[i], 20, 500*time.Millisecond, protectedRoots); err != nil {
 			return fmt.Errorf("destroy_proven_replication_dataset_%s_failed: %w", selected[i], err)
 		}
 	}
@@ -7366,6 +7380,16 @@ func (s *Service) CleanupReplicationPolicyDeleteLocalBestEffort(
 
 	// Never remove the active owner's primary dataset during policy delete.
 	if localNodeID == ownerNodeID {
+		if err := s.reclaimLocalReplicationLineage(ctx, datasets, policy.ID); err != nil {
+			cleanupErrs = append(cleanupErrs, fmt.Sprintf("reclaim_replication_lineage_failed: %v", err))
+		}
+		// Historical `_gen-*` siblings are not deleted by name. Only the
+		// provenance-aware remote generation primitives may remove them; an
+		// unknown local sibling could be user-owned data with a coincidental
+		// name. Leaving such residue is safer than destructive guessing.
+		if err := s.cleanupLocalReplicationDatasetsByProvenance(ctx, policy.ID, datasets); err != nil {
+			cleanupErrs = append(cleanupErrs, fmt.Sprintf("cleanup_proven_replication_datasets_failed: %v", err))
+		}
 		if err := s.cleanupLocalReplicationPolicySnapshots(
 			ctx,
 			policy.ID,
@@ -7375,13 +7399,6 @@ func (s *Service) CleanupReplicationPolicyDeleteLocalBestEffort(
 		); err != nil {
 			cleanupErrs = append(cleanupErrs, fmt.Sprintf("cleanup_policy_snapshots_failed: %v", err))
 		}
-		// Historical `_gen-*` siblings are not deleted by name. Only the
-		// provenance-aware remote generation primitives may remove them; an
-		// unknown local sibling could be user-owned data with a coincidental
-		// name. Leaving such residue is safer than destructive guessing.
-		if err := s.cleanupLocalReplicationDatasetsByProvenance(ctx, policy.ID, datasets); err != nil {
-			cleanupErrs = append(cleanupErrs, fmt.Sprintf("cleanup_proven_replication_datasets_failed: %v", err))
-		}
 	} else {
 		driver, driverErr := s.replicationGuestDriver(policy.GuestType)
 		if driverErr != nil {
@@ -7390,14 +7407,14 @@ func (s *Service) CleanupReplicationPolicyDeleteLocalBestEffort(
 			cleanupErrs = append(cleanupErrs, fmt.Sprintf("demote_before_cleanup_failed: %v", demoteErr))
 		}
 
+		if err := s.cleanupLocalReplicationDatasetsByProvenance(ctx, policy.ID, nil); err != nil {
+			cleanupErrs = append(cleanupErrs, fmt.Sprintf("cleanup_proven_replication_datasets_failed: %v", err))
+		}
 		for _, dataset := range datasets {
-			if err := s.destroyLocalDatasetIncludingDependentsWithRetry(ctx, dataset, 20, 500*time.Millisecond); err != nil {
+			if err := s.destroyLocalDatasetIncludingDependentsWithRetry(ctx, dataset, 20, 500*time.Millisecond, nil); err != nil {
 				cleanupErrs = append(cleanupErrs, fmt.Sprintf("destroy_local_replica_dataset_%s_failed: %v", dataset, err))
 				continue
 			}
-		}
-		if err := s.cleanupLocalReplicationDatasetsByProvenance(ctx, policy.ID, nil); err != nil {
-			cleanupErrs = append(cleanupErrs, fmt.Sprintf("cleanup_proven_replication_datasets_failed: %v", err))
 		}
 
 		switch strings.TrimSpace(policy.GuestType) {
@@ -7897,6 +7914,11 @@ func (s *Service) activateReplicationPolicy(
 	driver, err := s.replicationGuestDriver(policy.GuestType)
 	if err != nil {
 		return err
+	}
+	if datasets, findErr := s.findLocalGuestDatasets(ctx, policy.GuestType, policy.GuestID); findErr == nil {
+		if reclaimErr := s.reclaimLocalReplicationLineage(ctx, datasets, policy.ID); reclaimErr != nil {
+			return fmt.Errorf("replication_activation_lineage_reclaim_failed: %w", reclaimErr)
+		}
 	}
 	running, stateErr := s.isReplicationGuestRunning(policy.GuestType, policy.GuestID)
 	if stateErr != nil {
