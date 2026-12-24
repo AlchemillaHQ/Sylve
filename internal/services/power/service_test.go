@@ -224,7 +224,7 @@ func newHarness(t *testing.T) *harness {
 	h.service.pollInterval = 5 * time.Millisecond
 	h.service.proposalRetry = time.Millisecond
 	h.service.cancelGrace = 50 * time.Millisecond
-	h.service.budgetProbe = 50 * time.Millisecond
+	h.service.budgetProbe = 5 * time.Second
 	h.service.hostname = func() (string, error) { return "testhost", nil }
 	h.service.command = func(name string, args ...string) (string, error) {
 		if name == "/usr/sbin/sysrc" {
@@ -1141,6 +1141,7 @@ func TestStartGuestsOnlyStartsGuestsTheOperationStopped(t *testing.T) {
 
 func TestAutomaticShutdownBudgetDoesntWaitForAStuckInventory(t *testing.T) {
 	h := newHarness(t)
+	h.service.budgetProbe = 50 * time.Millisecond
 	h.service.sysctlInt = func(string) (int64, error) { return 300, nil }
 	release := make(chan struct{})
 	defer close(release)
