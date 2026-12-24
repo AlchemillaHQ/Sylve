@@ -210,7 +210,9 @@ under sponsorship from the FreeBSD Foundation.
 				? 'SLAAC'
 				: network.ipv6Id
 					? ipGatewayFormatter(network.ipv6Obj, network.ipv6GwObj)
-					: '-'
+					: network.ipv6LinkLocal
+						? 'Link-Local'
+						: '-'
 		}));
 		return { rows, columns };
 	});

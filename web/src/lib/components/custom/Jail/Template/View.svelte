@@ -288,7 +288,7 @@
 															<Badge variant="outline">{network.switchType}</Badge>
 														{/if}
 													</div>
-													<div class="grid grid-cols-3 gap-2 text-xs text-muted-foreground">
+													<div class="grid grid-cols-4 gap-2 text-xs text-muted-foreground">
 														<div class="flex flex-col">
 															<span class="font-medium">Switch ID</span>
 															<span>{network.switchId}</span>
@@ -300,6 +300,10 @@
 														<div class="flex flex-col">
 															<span class="font-medium">SLAAC</span>
 															<span>{network.slaac ? 'Yes' : 'No'}</span>
+														</div>
+														<div class="flex flex-col">
+															<span class="font-medium">IPv6 Link-Local</span>
+															<span>{network.ipv6LinkLocal ? 'Yes' : 'No'}</span>
 														</div>
 													</div>
 												</div>

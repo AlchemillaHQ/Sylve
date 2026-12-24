@@ -1138,6 +1138,7 @@ function fullJail(jail: DemoJail) {
 			ipv6GwId: null,
 			dhcp: true,
 			slaac: false,
+			ipv6LinkLocal: false,
 			defaultGateway: true,
 			vlanPolicy: { mode: '', taggedVlans: [] }
 		}
@@ -2040,6 +2041,7 @@ function createDemoJail(config: DemoRequestConfig, hostname: string): DemoClient
 		primaryNetwork.ipv6GwId = numberField(payload, 'ipv6Gw') || null;
 		primaryNetwork.dhcp = booleanField(payload, 'dhcp');
 		primaryNetwork.slaac = booleanField(payload, 'slaac');
+		primaryNetwork.ipv6LinkLocal = booleanField(payload, 'ipv6LinkLocal');
 		primaryNetwork.defaultGateway = true;
 		primaryNetwork.vlanPolicy =
 			typeof payload.vlanPolicy === 'object' && payload.vlanPolicy !== null
@@ -2124,6 +2126,7 @@ function attachDemoJailNetwork(jail: DemoJail, payload: Record<string, unknown>)
 		ipv6GwId: numberField(payload, 'ip6gw') || null,
 		dhcp: booleanField(payload, 'dhcp'),
 		slaac: booleanField(payload, 'slaac'),
+		ipv6LinkLocal: booleanField(payload, 'ipv6LinkLocal'),
 		defaultGateway: booleanField(payload, 'defaultGateway'),
 		vlanPolicy:
 			typeof payload.vlanPolicy === 'object' && payload.vlanPolicy !== null
@@ -3344,6 +3347,7 @@ export async function handleDemoRequest<T = unknown>(
 			['ip6gw', 'ipv6GwId'],
 			['dhcp', 'dhcp'],
 			['slaac', 'slaac'],
+			['ipv6LinkLocal', 'ipv6LinkLocal'],
 			['defaultGateway', 'defaultGateway']
 		]) {
 			if (payload[payloadKey] !== undefined) network[recordKey] = payload[payloadKey];

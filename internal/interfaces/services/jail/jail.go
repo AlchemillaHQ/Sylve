@@ -68,8 +68,9 @@ type CreateJailRequest struct {
 	InheritIPv4 *bool `json:"inheritIPv4"`
 	InheritIPv6 *bool `json:"inheritIPv6"`
 
-	DHCP  *bool `json:"dhcp"`
-	SLAAC *bool `json:"slaac"`
+	DHCP          *bool `json:"dhcp"`
+	SLAAC         *bool `json:"slaac"`
+	IPv6LinkLocal *bool `json:"ipv6LinkLocal"`
 
 	IPv4      *int   `json:"ipv4"`
 	IPv4Gw    *int   `json:"ipv4Gw"`
@@ -191,6 +192,7 @@ type AddJailNetworkRequest struct {
 	IP6GwRaw       string                 `json:"ip6gwRaw"`
 	DHCP           *bool                  `json:"dhcp"`
 	SLAAC          *bool                  `json:"slaac"`
+	IPv6LinkLocal  *bool                  `json:"ipv6LinkLocal"`
 	DefaultGateway *bool                  `json:"defaultGateway"`
 	VLANPolicy     *bridgevlan.PortPolicy `json:"vlanPolicy"`
 }
@@ -211,6 +213,7 @@ type EditJailNetworkRequest struct {
 	IP6GwRaw       *string                `json:"ip6gwRaw"`
 	DHCP           *bool                  `json:"dhcp"`
 	SLAAC          *bool                  `json:"slaac"`
+	IPv6LinkLocal  *bool                  `json:"ipv6LinkLocal"`
 	DefaultGateway *bool                  `json:"defaultGateway"`
 	VLANPolicy     *bridgevlan.PortPolicy `json:"vlanPolicy"`
 }

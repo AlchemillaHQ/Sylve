@@ -398,6 +398,7 @@ under sponsorship from the FreeBSD Foundation.
 		const describe = (mode: AddressMode, value: string, auto: string, family: string) => {
 			if (mode === 'off') return '';
 			if (mode === 'auto') return auto;
+			if (mode === 'linklocal') return `${family} Link-Local`;
 			const object = objects.find((entry) => `obj:${entry.id}` === value);
 			return `${family} ${object ? object.name : value}`;
 		};

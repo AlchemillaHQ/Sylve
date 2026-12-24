@@ -86,7 +86,7 @@ export const FIELD_STEP: Record<Field, Step> = {
 	hooks: 'advanced'
 };
 
-export type AddressMode = 'off' | 'auto' | 'static';
+export type AddressMode = 'off' | 'auto' | 'static' | 'linklocal';
 
 export type Draft = {
 	name: string;
@@ -290,6 +290,7 @@ export const ADDRESS_MODES: Record<4 | 6, { value: AddressMode; label: string; l
 		6: [
 			{ value: 'auto', label: 'SLAAC', linux: false },
 			{ value: 'static', label: 'Static', linux: true },
+			{ value: 'linklocal', label: 'Link-Local', linux: true },
 			{ value: 'off', label: 'None', linux: true }
 		]
 	};
@@ -516,6 +517,7 @@ export function createRequest(draft: Draft, hostname: string): CreateData {
 			ipv6GatewayRaw: ipv6 ? rawValue(draft.ipv6Gateway) : '',
 			dhcp: onSwitch && draft.ipv4Mode === 'auto',
 			slaac: onSwitch && draft.ipv6Mode === 'auto',
+			ipv6LinkLocal: onSwitch && draft.ipv6Mode === 'linklocal',
 			resolvConf: draft.dns ? draft.resolvConf : '',
 			vlanFiltering: onSwitch && draft.vlanMode !== '',
 			vlanPolicyMode: onSwitch ? draft.vlanMode : '',

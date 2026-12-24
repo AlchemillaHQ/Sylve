@@ -124,6 +124,7 @@ under sponsorship from the FreeBSD Foundation.
 			name: selectedNetwork?.name || '',
 			dhcp: selectedNetwork?.dhcp ?? false,
 			slaac: selectedNetwork?.slaac ?? false,
+			ipv6LinkLocal: selectedNetwork?.ipv6LinkLocal ?? false,
 			defaultGateway: selectedNetwork?.defaultGateway ?? false,
 			vlanPolicyMode: selectedNetwork?.vlanPolicy.mode ?? ('' as '' | 'access' | 'trunk'),
 			vlanPolicyUntagged:
@@ -162,6 +163,7 @@ under sponsorship from the FreeBSD Foundation.
 		selectedConfiguredSwitch !== null && isSwitchRuntimeAvailable(selectedConfiguredSwitch)
 	);
 	let isHostInterface = $derived(properties.kind === 'host_interface');
+	let ipv6LinkLocalImplied = $derived(properties.slaac || values.ipv6.trim() !== '');
 	let hostInterfaces = $state<JailHostInterfaceTarget[]>([]);
 	let hostInterfaceOptions = $derived(
 		hostInterfaces
@@ -335,6 +337,7 @@ under sponsorship from the FreeBSD Foundation.
 			ip6gwRaw: ipv6Gateway.raw,
 			dhcp: properties.dhcp,
 			slaac: properties.slaac,
+			ipv6LinkLocal: properties.ipv6LinkLocal,
 			defaultGateway: properties.defaultGateway
 		};
 		if (isHostInterface) {
@@ -575,6 +578,23 @@ under sponsorship from the FreeBSD Foundation.
 					<CustomCheckbox
 						bind:checked={properties.slaac}
 						label="SLAAC"
+						classes="flex items-center gap-2"
+						disabled={locked}
+					/>
+				{/if}
+				{#if ipv6LinkLocalImplied}
+					<CustomCheckbox
+						checked={true}
+						label="IPv6 Link-Local"
+						title="SLAAC and static IPv6 addresses already include a link-local address."
+						classes="flex items-center gap-2"
+						disabled={true}
+					/>
+				{:else}
+					<CustomCheckbox
+						bind:checked={properties.ipv6LinkLocal}
+						label="IPv6 Link-Local"
+						title="Enable an IPv6 link-local (fe80::) address on this interface without SLAAC or a static IPv6 address."
 						classes="flex items-center gap-2"
 						disabled={locked}
 					/>

@@ -43259,6 +43259,9 @@
                 "dhcp": {
                     "type": "boolean"
                 },
+                "ipv6LinkLocal": {
+                    "type": "boolean"
+                },
                 "name": {
                     "type": "string"
                 },
@@ -43326,6 +43329,9 @@
                 },
                 "ipv6Id": {
                     "type": "integer"
+                },
+                "ipv6LinkLocal": {
+                    "type": "boolean"
                 },
                 "ipv6Obj": {
                     "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_db_models_network.Object"
@@ -47743,6 +47749,9 @@
                 "ip6gwRaw": {
                     "type": "string"
                 },
+                "ipv6LinkLocal": {
+                    "type": "boolean"
+                },
                 "macId": {
                     "type": "integer"
                 },
@@ -47947,6 +47956,9 @@
                 "ipv6GwRaw": {
                     "type": "string"
                 },
+                "ipv6LinkLocal": {
+                    "type": "boolean"
+                },
                 "ipv6Raw": {
                     "type": "string"
                 },
@@ -48052,6 +48064,9 @@
                 },
                 "ip6gwRaw": {
                     "type": "string"
+                },
+                "ipv6LinkLocal": {
+                    "type": "boolean"
                 },
                 "macId": {
                     "type": "integer"

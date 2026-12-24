@@ -47,6 +47,7 @@ export interface CreateData {
 		ipv6GatewayRaw: string;
 		dhcp: boolean;
 		slaac: boolean;
+		ipv6LinkLocal: boolean;
 		resolvConf: string;
 		vlanFiltering: boolean;
 		vlanPolicyMode: '' | 'access' | 'trunk';
@@ -128,6 +129,7 @@ export const NetworkSchema = z.object({
 	ipv6GwObj: NetworkObjectSchema.nullish(),
 	dhcp: z.boolean().nullable().default(false),
 	slaac: z.boolean().nullable().default(false),
+	ipv6LinkLocal: z.boolean().default(false),
 	defaultGateway: z.boolean().default(false),
 	vlanPolicy: VLANPortPolicySchema
 });
@@ -168,6 +170,7 @@ export const JailTemplateNetworkSchema = z.object({
 	switchType: z.enum(['standard', 'manual']),
 	dhcp: z.boolean().default(false),
 	slaac: z.boolean().default(false),
+	ipv6LinkLocal: z.boolean().default(false),
 	defaultGateway: z.boolean().default(false),
 	vlanPolicy: VLANPortPolicySchema
 });

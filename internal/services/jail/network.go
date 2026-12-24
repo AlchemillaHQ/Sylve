@@ -848,6 +848,7 @@ func (s *Service) AddNetwork(ctID uint, req jailServiceInterfaces.AddJailNetwork
 		Name:           strings.TrimSpace(req.Name),
 		DHCP:           req.DHCP != nil && *req.DHCP,
 		SLAAC:          req.SLAAC != nil && *req.SLAAC,
+		IPv6LinkLocal:  req.IPv6LinkLocal != nil && *req.IPv6LinkLocal,
 		DefaultGateway: req.DefaultGateway != nil && *req.DefaultGateway,
 	}
 	if hostInterface != "" {
@@ -1102,6 +1103,9 @@ func (s *Service) EditNetwork(ctID uint, networkID uint, req jailServiceInterfac
 	}
 	if req.SLAAC != nil {
 		network.SLAAC = *req.SLAAC
+	}
+	if req.IPv6LinkLocal != nil {
+		network.IPv6LinkLocal = *req.IPv6LinkLocal
 	}
 	if req.DefaultGateway != nil {
 		network.DefaultGateway = *req.DefaultGateway
@@ -1391,7 +1395,7 @@ func (s *Service) SyncNetwork(ctID uint, jail jailModels.Jail) error {
 			if strings.HasPrefix(trimmed, "exec.prestart") && strings.Contains(trimmed, fmt.Sprintf("\"%s\"", preStartPath)) {
 				continue
 			}
-			if jail.Type == jailModels.JailTypeLinux && postStartPath != "" && strings.HasPrefix(trimmed, "exec.poststart") && strings.Contains(trimmed, fmt.Sprintf("\"%s\"", postStartPath)) {
+			if postStartPath != "" && strings.HasPrefix(trimmed, "exec.poststart") && strings.Contains(trimmed, fmt.Sprintf("\"%s\"", postStartPath)) {
 				continue
 			}
 			filtered = append(filtered, line)
@@ -1468,10 +1472,13 @@ func (s *Service) SyncNetwork(ctID uint, jail jailModels.Jail) error {
 					if network.DefaultGateway && ipv6Gateway != "" {
 						postStartBuilder.WriteString(fmt.Sprintf("route -6 -j %s add default %s\n", ctidHash, ipv6Gateway))
 					}
+				} else if network.IPv6LinkLocal {
+					postStartBuilder.WriteString(fmt.Sprintf("ifconfig -j %s %s inet6 -ifdisabled auto_linklocal up\n", ctidHash, ifName))
 				}
-				if ipv4 != "" || ipv6 != "" {
-					postStartBuilder.WriteString("\n")
+				if ipv4 == "" && ipv6 == "" && !network.IPv6LinkLocal {
+					postStartBuilder.WriteString(fmt.Sprintf("ifconfig -j %s %s up\n", ctidHash, ifName))
 				}
+				postStartBuilder.WriteString("\n")
 				continue
 			}
 
@@ -1510,13 +1517,19 @@ func (s *Service) SyncNetwork(ctID uint, jail jailModels.Jail) error {
 				if network.DefaultGateway && ipv6Gateway != "" {
 					rcConfLines = append(rcConfLines, fmt.Sprintf("ipv6_defaultrouter=\"%s\"", ipv6Gateway))
 				}
+			} else if network.IPv6LinkLocal {
+				rcConfLines = append(rcConfLines, fmt.Sprintf("ifconfig_%s_ipv6=\"inet6 auto_linklocal\"", rcName))
+			}
+			if !network.DHCP && ipv4 == "" && !network.SLAAC && ipv6 == "" && !network.IPv6LinkLocal {
+				postStartBuilder.WriteString(fmt.Sprintf("ifconfig -j %s %s up\n", ctidHash, ifName))
 			}
 		}
 		preStartNetwork = preStartBuilder.String()
 		postStartNetwork = postStartBuilder.String()
-		if jail.Type == jailModels.JailTypeLinux && (strings.TrimSpace(postStartNetwork) != "" || jailHookHasCommands(hookContents["post-start"])) {
+		if strings.TrimSpace(postStartNetwork) != "" || jailHookHasCommands(hookContents["post-start"]) {
 			if postStartPath == "" {
-				return fmt.Errorf("hook_script_not_found: post-start")
+				postStartPath = filepath.Join(filepath.Dir(preStartPath), "post-start.sh")
+				hookPaths["post-start"] = postStartPath
 			}
 			jailCfgBuilder.WriteString(fmt.Sprintf("\texec.poststart += \"%s\";\n", postStartPath))
 		}
@@ -1542,7 +1555,7 @@ func (s *Service) SyncNetwork(ctID uint, jail jailModels.Jail) error {
 	}
 	if path := hookPaths["post-start"]; path != "" {
 		content := hookContents["post-start"]
-		if jail.Type == jailModels.JailTypeLinux && strings.TrimSpace(postStartNetwork) != "" {
+		if strings.TrimSpace(postStartNetwork) != "" {
 			content = s.AddSylveNetworkToHookAtEnd(content, postStartNetwork)
 		}
 		if err := utils.AtomicWriteFile(path, []byte(content), 0o755); err != nil {

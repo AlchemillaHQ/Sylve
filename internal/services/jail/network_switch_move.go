@@ -82,6 +82,7 @@ func jailNetworkEditIsSwitchOnly(previous, updated jailModels.Network, createdOb
 		previous.HostInterface == updated.HostInterface &&
 		previous.DHCP == updated.DHCP &&
 		previous.SLAAC == updated.SLAAC &&
+		previous.IPv6LinkLocal == updated.IPv6LinkLocal &&
 		sameJailDefaultRoute(previous, updated) &&
 		sameJailNetworkObject(previous.MacID, updated.MacID) &&
 		sameJailNetworkObject(previous.IPv4ID, updated.IPv4ID) &&

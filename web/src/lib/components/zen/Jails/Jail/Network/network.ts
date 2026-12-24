@@ -56,6 +56,9 @@ export function addressOf(network: JailNetwork, family: 4 | 6): Address {
 	}
 	const object = family === 4 ? network.ipv4Obj : network.ipv6Obj;
 	const gateway = family === 4 ? network.ipv4GwObj : network.ipv6GwObj;
+	if (!object && family === 6 && network.ipv6LinkLocal) {
+		return { mode: 'auto', label: 'Link-Local', detail: '' };
+	}
 	if (!object) return { mode: 'off', label: 'None', detail: '' };
 	return {
 		mode: 'static',

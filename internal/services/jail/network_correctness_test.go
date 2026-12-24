@@ -926,6 +926,221 @@ func TestSyncNetworkPreservesLinuxUserStartHooks(t *testing.T) {
 	}
 }
 
+func (f *jailNetworkSyncFixture) readHook(t *testing.T, name string) (string, string) {
+	t.Helper()
+	path, err := f.service.GetHookScriptPath(f.jail.CTID, name)
+	if err != nil {
+		t.Fatalf("get %s hook: %v", name, err)
+	}
+	content, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read %s hook: %v", name, err)
+	}
+	return path, string(content)
+}
+
+func (f *jailNetworkSyncFixture) readRCConf(t *testing.T) string {
+	t.Helper()
+	content, err := os.ReadFile(filepath.Join(f.mountPoint, "etc", "rc.conf"))
+	if err != nil {
+		t.Fatalf("read rc.conf: %v", err)
+	}
+	return string(content)
+}
+
+func (f *jailNetworkSyncFixture) readConfig(t *testing.T) string {
+	t.Helper()
+	config, err := f.service.GetJailConfig(f.jail.CTID)
+	if err != nil {
+		t.Fatalf("read jail config: %v", err)
+	}
+	return config
+}
+
+func TestSyncNetworkBringsUpUnconfiguredFreeBSDInterface(t *testing.T) {
+	fixture := newJailNetworkSyncFixture(t, jailModels.JailTypeFreeBSD, 7213)
+	bareMAC := fixture.addObject(t, "Mac", "02:00:00:00:72:09")
+	dhcpMAC := fixture.addObject(t, "Mac", "02:00:00:00:72:0a")
+	bare := fixture.addNetwork(t, jailModels.Network{Name: "bare", MacID: &bareMAC})
+	dhcp := fixture.addNetwork(t, jailModels.Network{Name: "dhcp", MacID: &dhcpMAC, DHCP: true})
+
+	if err := fixture.service.SyncNetwork(fixture.jail.CTID, fixture.jail); err != nil {
+		t.Fatalf("sync unconfigured interface: %v", err)
+	}
+	hash := fixture.service.GetCTIDHash(fixture.jail.CTID)
+	bareEpairB := fmt.Sprintf("%s_net%db", hash, bare.ID)
+	dhcpEpairB := fmt.Sprintf("%s_net%db", hash, dhcp.ID)
+	bareUp := fmt.Sprintf("ifconfig -j %s %s up", hash, bareEpairB)
+
+	postStartPath, postStart := fixture.readHook(t, "post-start")
+	if got := strings.Count(postStart, bareUp); got != 1 {
+		t.Fatalf("post-start up command count = %d, want 1:\n%s", got, postStart)
+	}
+	if strings.Contains(postStart, dhcpEpairB) {
+		t.Fatalf("post-start touches the DHCP interface rc already brings up:\n%s", postStart)
+	}
+	config := fixture.readConfig(t)
+	poststartLine := fmt.Sprintf(`exec.poststart += "%s";`, postStartPath)
+	if got := strings.Count(config, poststartLine); got != 1 {
+		t.Fatalf("poststart wiring count = %d, want 1:\n%s", got, config)
+	}
+	rcConf := fixture.readRCConf(t)
+	if strings.Contains(rcConf, "ifconfig_"+bareEpairB) {
+		t.Fatalf("rc.conf configures the unconfigured interface, overriding ifconfig_DEFAULT:\n%s", rcConf)
+	}
+
+	if err := fixture.service.SyncNetwork(fixture.jail.CTID, fixture.jail); err != nil {
+		t.Fatalf("repeat unconfigured interface sync: %v", err)
+	}
+	if _, repeated := fixture.readHook(t, "post-start"); repeated != postStart {
+		t.Fatalf("repeating sync changed post-start hook:\nfirst:\n%s\nsecond:\n%s", postStart, repeated)
+	}
+	if repeated := fixture.readConfig(t); repeated != config {
+		t.Fatalf("repeating sync changed jail config:\nfirst:\n%s\nsecond:\n%s", config, repeated)
+	}
+
+	fixture.jail.Networks[0].DHCP = true
+	if err := fixture.service.SyncNetwork(fixture.jail.CTID, fixture.jail); err != nil {
+		t.Fatalf("sync configured interfaces: %v", err)
+	}
+	if _, configured := fixture.readHook(t, "post-start"); strings.Contains(configured, "Sylve-Managed Network") {
+		t.Fatalf("post-start kept network commands after every interface was configured:\n%s", configured)
+	}
+	if configured := fixture.readConfig(t); strings.Contains(configured, "exec.poststart") {
+		t.Fatalf("jail config kept an empty post-start hook wired:\n%s", configured)
+	}
+}
+
+func TestSyncNetworkRendersFreeBSDLinkLocalOnlyWhenNoOtherIPv6(t *testing.T) {
+	fixture := newJailNetworkSyncFixture(t, jailModels.JailTypeFreeBSD, 7214)
+	linkLocalMAC := fixture.addObject(t, "Mac", "02:00:00:00:72:0b")
+	slaacMAC := fixture.addObject(t, "Mac", "02:00:00:00:72:0c")
+	staticMAC := fixture.addObject(t, "Mac", "02:00:00:00:72:0d")
+	staticIPv6 := fixture.addObject(t, "Network", "2001:db8::20/64")
+	linkLocal := fixture.addNetwork(t, jailModels.Network{Name: "link-local", MacID: &linkLocalMAC, IPv6LinkLocal: true})
+	slaac := fixture.addNetwork(t, jailModels.Network{Name: "slaac", MacID: &slaacMAC, SLAAC: true, IPv6LinkLocal: true})
+	static := fixture.addNetwork(t, jailModels.Network{Name: "static", MacID: &staticMAC, IPv6ID: &staticIPv6, IPv6LinkLocal: true})
+
+	if err := fixture.service.SyncNetwork(fixture.jail.CTID, fixture.jail); err != nil {
+		t.Fatalf("sync link-local interfaces: %v", err)
+	}
+	hash := fixture.service.GetCTIDHash(fixture.jail.CTID)
+	rcConf := fixture.readRCConf(t)
+	for _, test := range []struct {
+		network jailModels.Network
+		want    string
+	}{
+		{linkLocal, "inet6 auto_linklocal"},
+		{slaac, "inet6 accept_rtadv"},
+		{static, "inet6 2001:db8::20/64"},
+	} {
+		key := fmt.Sprintf("ifconfig_%s_net%db_ipv6=", hash, test.network.ID)
+		if got := strings.Count(rcConf, key); got != 1 {
+			t.Fatalf("%s IPv6 line count = %d, want 1:\n%s", test.network.Name, got, rcConf)
+		}
+		if line := key + `"` + test.want + `"`; !strings.Contains(rcConf, line) {
+			t.Fatalf("%s IPv6 line missing %q:\n%s", test.network.Name, line, rcConf)
+		}
+	}
+	if _, postStart := fixture.readHook(t, "post-start"); strings.Contains(postStart, "Sylve-Managed Network") {
+		t.Fatalf("post-start brings up interfaces rc already configures:\n%s", postStart)
+	}
+	if config := fixture.readConfig(t); strings.Contains(config, "exec.poststart") {
+		t.Fatalf("jail config wires an empty post-start hook:\n%s", config)
+	}
+}
+
+func TestSyncNetworkRendersLinuxUnconfiguredAndLinkLocalInterfaces(t *testing.T) {
+	fixture := newJailNetworkSyncFixture(t, jailModels.JailTypeLinux, 7215)
+	bareMAC := fixture.addObject(t, "Mac", "02:00:00:00:72:0e")
+	linkLocalMAC := fixture.addObject(t, "Mac", "02:00:00:00:72:0f")
+	staticMAC := fixture.addObject(t, "Mac", "02:00:00:00:72:10")
+	staticIPv4 := fixture.addObject(t, "Network", "192.0.2.30/24")
+	bare := fixture.addNetwork(t, jailModels.Network{Name: "bare", MacID: &bareMAC})
+	linkLocal := fixture.addNetwork(t, jailModels.Network{Name: "link-local", MacID: &linkLocalMAC, IPv6LinkLocal: true})
+	static := fixture.addNetwork(t, jailModels.Network{Name: "static", MacID: &staticMAC, IPv4ID: &staticIPv4})
+
+	if err := fixture.service.SyncNetwork(fixture.jail.CTID, fixture.jail); err != nil {
+		t.Fatalf("sync Linux interfaces: %v", err)
+	}
+	hash := fixture.service.GetCTIDHash(fixture.jail.CTID)
+	epairB := func(network jailModels.Network) string {
+		return fmt.Sprintf("%s_net%db", hash, network.ID)
+	}
+	_, postStart := fixture.readHook(t, "post-start")
+	for _, command := range []string{
+		fmt.Sprintf("ifconfig -j %s %s up\n", hash, epairB(bare)),
+		fmt.Sprintf("ifconfig -j %s %s inet6 -ifdisabled auto_linklocal up\n", hash, epairB(linkLocal)),
+		fmt.Sprintf("ifconfig -j %s %s inet 192.0.2.30/24\n", hash, epairB(static)),
+	} {
+		if got := strings.Count(postStart, command); got != 1 {
+			t.Fatalf("Linux command %q count = %d, want 1:\n%s", command, got, postStart)
+		}
+	}
+	for _, network := range []jailModels.Network{linkLocal, static} {
+		if plainUp := fmt.Sprintf("ifconfig -j %s %s up\n", hash, epairB(network)); strings.Contains(postStart, plainUp) {
+			t.Fatalf("Linux post-start adds a redundant up for %s:\n%s", network.Name, postStart)
+		}
+	}
+}
+
+func TestSyncNetworkCreatesMissingPostStartHook(t *testing.T) {
+	fixture := newJailNetworkSyncFixture(t, jailModels.JailTypeFreeBSD, 7216)
+	macID := fixture.addObject(t, "Mac", "02:00:00:00:72:11")
+	network := fixture.addNetwork(t, jailModels.Network{Name: "bare", MacID: &macID})
+	postStartPath, _ := fixture.readHook(t, "post-start")
+	if err := os.Remove(postStartPath); err != nil {
+		t.Fatalf("remove post-start hook: %v", err)
+	}
+
+	if err := fixture.service.SyncNetwork(fixture.jail.CTID, fixture.jail); err != nil {
+		t.Fatalf("sync without post-start hook: %v", err)
+	}
+	_, postStart := fixture.readHook(t, "post-start")
+	hash := fixture.service.GetCTIDHash(fixture.jail.CTID)
+	if !strings.HasPrefix(postStart, "#!/bin/sh\n") {
+		t.Fatalf("recreated post-start hook has no shebang:\n%s", postStart)
+	}
+	if up := fmt.Sprintf("ifconfig -j %s %s_net%db up", hash, hash, network.ID); !strings.Contains(postStart, up) {
+		t.Fatalf("recreated post-start hook is missing %q:\n%s", up, postStart)
+	}
+	if config := fixture.readConfig(t); !strings.Contains(config, fmt.Sprintf(`exec.poststart += "%s";`, postStartPath)) {
+		t.Fatalf("recreated post-start hook is not wired:\n%s", config)
+	}
+}
+
+func TestSyncNetworkKeepsUserPostStartHookWired(t *testing.T) {
+	fixture := newJailNetworkSyncFixture(t, jailModels.JailTypeFreeBSD, 7217)
+	macID := fixture.addObject(t, "Mac", "02:00:00:00:72:12")
+	fixture.addNetwork(t, jailModels.Network{Name: "dhcp", MacID: &macID, DHCP: true})
+	postStartPath, _ := fixture.readHook(t, "post-start")
+	userHook := "#!/bin/sh\necho user-post-start\n"
+	if err := os.WriteFile(postStartPath, []byte(userHook), 0o755); err != nil {
+		t.Fatalf("seed post-start hook: %v", err)
+	}
+	poststartLine := fmt.Sprintf(`exec.poststart += "%s";`, postStartPath)
+	config, err := fixture.service.AppendToConfig(fixture.jail.CTID, fixture.readConfig(t), "\t"+poststartLine+"\n")
+	if err != nil {
+		t.Fatalf("wire post-start hook: %v", err)
+	}
+	if err := fixture.service.SaveJailConfig(fixture.jail.CTID, config); err != nil {
+		t.Fatalf("save post-start wiring: %v", err)
+	}
+
+	for _, dhcp := range []bool{true, false} {
+		fixture.jail.Networks[0].DHCP = dhcp
+		if err := fixture.service.SyncNetwork(fixture.jail.CTID, fixture.jail); err != nil {
+			t.Fatalf("sync with user post-start hook (dhcp=%t): %v", dhcp, err)
+		}
+		if got := strings.Count(fixture.readConfig(t), poststartLine); got != 1 {
+			t.Fatalf("user post-start wiring count = %d with dhcp=%t, want 1", got, dhcp)
+		}
+		if _, postStart := fixture.readHook(t, "post-start"); !strings.Contains(postStart, "echo user-post-start") {
+			t.Fatalf("user post-start command lost with dhcp=%t:\n%s", dhcp, postStart)
+		}
+	}
+}
+
 func TestJailNetworkLabelNeutralizesShellAndMarkerCharacters(t *testing.T) {
 	for name, want := range map[string]string{
 		"vlan10":                             "vlan10",

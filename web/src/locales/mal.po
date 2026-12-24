@@ -5051,6 +5051,7 @@ msgstr "പരിശോധിക്കുക"
 #: src/lib/components/custom/Jail/Create/Network.svelte
 #: src/lib/components/custom/Jail/Create/Network.svelte
 #: src/lib/components/custom/Jail/Create/Network.svelte
+#: src/lib/components/custom/Jail/Create/Network.svelte
 #: src/lib/components/custom/NFS/Config.svelte
 #: src/lib/components/custom/NFS/Settings.svelte
 #: src/lib/components/custom/NFS/Settings.svelte
@@ -5468,6 +5469,7 @@ msgstr "ഫെയ്‌ൽബാക്ക്"
 #: src/lib/components/custom/Jail/Template/View.svelte
 #: src/lib/components/custom/Jail/Template/View.svelte
 #: src/lib/components/custom/Jail/Template/View.svelte
+#: src/lib/components/custom/Jail/Template/View.svelte
 #: src/lib/components/custom/Network/DHCP/Settings.svelte
 #: src/lib/components/custom/Network/MDNS/Records.svelte
 #: src/lib/components/custom/Samba/Settings.svelte
@@ -5517,6 +5519,7 @@ msgstr "അതെ"
 #: src/lib/components/custom/Jail/Packages/Details.svelte
 #: src/lib/components/custom/Jail/Packages/Page.svelte
 #: src/lib/components/custom/Jail/Packages/Page.svelte
+#: src/lib/components/custom/Jail/Template/View.svelte
 #: src/lib/components/custom/Jail/Template/View.svelte
 #: src/lib/components/custom/Jail/Template/View.svelte
 #: src/lib/components/custom/Jail/Template/View.svelte
@@ -6012,6 +6015,7 @@ msgstr "ഹോസ്റ്റിൽ നിന്ന് നെറ്റ്‌വ�
 msgid "No network switch will be allocated now, you can add it later"
 msgstr "ഇപ്പോൾ നെറ്റ്‌വർക്ക് സ്വിച്ച് ഒന്നും അനുവദിക്കില്ല, നിങ്ങൾക്ക് അത് പിന്നീട് ചേർക്കാവുന്നതാണ്"
 
+#: src/lib/components/custom/Jail/Create/Network.svelte
 #: src/lib/components/custom/Jail/Create/Network.svelte
 #: src/lib/components/custom/Jail/Create/Network.svelte
 #: src/lib/components/custom/Jail/Create/Network.svelte
@@ -45130,6 +45134,7 @@ msgstr ""
 msgid "Network addresses reported for {0}."
 msgstr ""
 
+#: src/lib/components/custom/Jail/Network/Page.svelte
 #: src/lib/components/zen/Network/Switches/Standard/Editor.svelte
 #: src/lib/components/zen/VMs/VM/Addresses.svelte
 msgid "Link-Local"
@@ -56648,4 +56653,22 @@ msgstr ""
 
 #: src/lib/components/zen/System/Updates/Packages.svelte
 msgid "Reboot Now…"
+msgstr ""
+
+#: src/lib/components/custom/Jail/Create/Network.svelte
+#: src/lib/components/custom/Jail/Create/Network.svelte
+#: src/lib/components/custom/Jail/Network/Form.svelte
+#: src/lib/components/custom/Jail/Network/Form.svelte
+#: src/lib/components/custom/Jail/Template/View.svelte
+msgid "IPv6 Link-Local"
+msgstr ""
+
+#: src/lib/components/custom/Jail/Create/Network.svelte
+#: src/lib/components/custom/Jail/Network/Form.svelte
+msgid "SLAAC and static IPv6 addresses already include a link-local address."
+msgstr ""
+
+#: src/lib/components/custom/Jail/Create/Network.svelte
+#: src/lib/components/custom/Jail/Network/Form.svelte
+msgid "Enable an IPv6 link-local (fe80::) address on this interface without SLAAC or a static IPv6 address."
 msgstr ""

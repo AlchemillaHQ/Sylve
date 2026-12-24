@@ -87,9 +87,10 @@ under sponsorship from the FreeBSD Foundation.
 		? [current.dhcp ? 'DHCP' : '', current.slaac ? 'SLAAC' : ''].filter(Boolean).join(' and ')
 		: '';
 
-	function modeOf(auto: boolean | null, object: number | null): AddressMode {
+	function modeOf(auto: boolean | null, object: number | null, linkLocal = false): AddressMode {
 		if (auto) return 'auto';
-		return object ? 'static' : 'off';
+		if (object) return 'static';
+		return linkLocal ? 'linklocal' : 'off';
 	}
 
 	function ref(value: number | null | undefined): string {
@@ -108,7 +109,9 @@ under sponsorship from the FreeBSD Foundation.
 			: ((linux ? 'static' : 'auto') as AddressMode),
 		ipv4: current && !current.dhcp ? ref(current.ipv4Id) : '',
 		ipv4Gateway: current && !current.dhcp ? ref(current.ipv4GwId) : '',
-		ipv6Mode: current ? modeOf(current.slaac, current.ipv6Id) : ('off' as AddressMode),
+		ipv6Mode: current
+			? modeOf(current.slaac, current.ipv6Id, current.ipv6LinkLocal)
+			: ('off' as AddressMode),
 		ipv6: current && !current.slaac ? ref(current.ipv6Id) : '',
 		ipv6Gateway: current && !current.slaac ? ref(current.ipv6GwId) : '',
 		mac: ref(current?.macId),
@@ -308,6 +311,7 @@ under sponsorship from the FreeBSD Foundation.
 			ip6gwRaw: v6 ? rawValue(draft.ipv6Gateway) : '',
 			dhcp: draft.ipv4Mode === 'auto',
 			slaac: draft.ipv6Mode === 'auto',
+			ipv6LinkLocal: draft.ipv6Mode === 'linklocal',
 			defaultGateway: draft.gateway && !gatewayBlock
 		};
 		if (draft.kind === 'interface') {

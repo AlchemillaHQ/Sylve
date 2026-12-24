@@ -109,6 +109,7 @@ under sponsorship from the FreeBSD Foundation.
 			ipv6GatewayRaw: '',
 			dhcp: false,
 			slaac: false,
+			ipv6LinkLocal: false,
 			resolvConf: '',
 			vlanFiltering: false,
 			vlanPolicyMode: '' as '' | 'access' | 'trunk',
@@ -675,6 +676,7 @@ under sponsorship from the FreeBSD Foundation.
 												bind:ipv6GatewayRaw={modal.network.ipv6GatewayRaw}
 												bind:dhcp={modal.network.dhcp}
 												bind:slaac={modal.network.slaac}
+												bind:ipv6LinkLocal={modal.network.ipv6LinkLocal}
 												bind:resolvConf={modal.network.resolvConf}
 												bind:vlanFiltering={modal.network.vlanFiltering}
 												bind:vlanPolicyMode={modal.network.vlanPolicyMode}

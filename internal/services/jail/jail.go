@@ -1520,6 +1520,7 @@ func (s *Service) createJail(ctx context.Context, data jailServiceInterfaces.Cre
 			IPv6GwID:       ipv6GwID,
 			DHCP:           dhcp,
 			SLAAC:          slaac,
+			IPv6LinkLocal:  data.IPv6LinkLocal != nil && *data.IPv6LinkLocal,
 			DefaultGateway: true,
 		}
 		if data.VLANPolicy != nil {

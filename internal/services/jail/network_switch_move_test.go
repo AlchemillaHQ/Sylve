@@ -186,6 +186,7 @@ func TestJailNetworkEditIsSwitchOnly(t *testing.T) {
 		{name: "address removed", change: func(n *jailModels.Network) { n.IPv4ID = nil }},
 		{name: "dhcp", change: func(n *jailModels.Network) { n.DHCP = true }},
 		{name: "slaac", change: func(n *jailModels.Network) { n.SLAAC = true }},
+		{name: "ipv6 link-local", change: func(n *jailModels.Network) { n.IPv6LinkLocal = true }},
 		{name: "default gateway", change: func(n *jailModels.Network) { n.DefaultGateway = true }},
 		{name: "created object", change: func(*jailModels.Network) {}, created: []uint{9}},
 	} {
@@ -689,6 +690,10 @@ func TestEditNetworkRunningJailRejectsOtherChanges(t *testing.T) {
 			on := true
 			req.DHCP = &on
 		}},
+		{name: "ipv6 link-local", change: func(req *jailServiceInterfaces.EditJailNetworkRequest) {
+			on := true
+			req.IPv6LinkLocal = &on
+		}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			req := fixture.switchOnlyRequest(fixture.target.Name)
@@ -715,6 +720,34 @@ func TestEditNetworkRunningJailRejectsOtherChanges(t *testing.T) {
 	}
 	if hook := fixture.preStartHook(t); hook != hookBefore {
 		t.Fatalf("rejected edits rewrote the pre-start hook:\n%s", hook)
+	}
+}
+
+func TestEditNetworkTogglesIPv6LinkLocalOnStoppedJail(t *testing.T) {
+	fixture := newRunningJailNetworkFixture(t, 7408, jailModels.Network{})
+	setJailEpairRuntimeState(t, func(*Service, uint) (bool, error) { return false, nil })
+	hash := fixture.service.GetCTIDHash(fixture.jail.CTID)
+	epairB := fmt.Sprintf("%s_net%db", hash, fixture.lan.ID)
+	linkLocalLine := fmt.Sprintf(`ifconfig_%s_ipv6="inet6 auto_linklocal"`, epairB)
+	upCommand := fmt.Sprintf("ifconfig -j %s %s up", hash, epairB)
+
+	for _, enabled := range []bool{true, false} {
+		value := enabled
+		updated, err := fixture.service.EditNetwork(
+			fixture.jail.CTID, fixture.lan.ID, jailServiceInterfaces.EditJailNetworkRequest{IPv6LinkLocal: &value},
+		)
+		if err != nil {
+			t.Fatalf("set IPv6 link-local to %t: %v", enabled, err)
+		}
+		if updated.IPv6LinkLocal != enabled || fixture.storedNetwork(t).IPv6LinkLocal != enabled {
+			t.Fatalf("IPv6 link-local = %t (stored %t), want %t", updated.IPv6LinkLocal, fixture.storedNetwork(t).IPv6LinkLocal, enabled)
+		}
+		if rcConf := fixture.readRCConf(t); strings.Contains(rcConf, linkLocalLine) != enabled {
+			t.Fatalf("rc.conf link-local line present = %t, want %t:\n%s", !enabled, enabled, rcConf)
+		}
+		if _, postStart := fixture.readHook(t, "post-start"); strings.Contains(postStart, upCommand) == enabled {
+			t.Fatalf("post-start up command present = %t, want %t:\n%s", enabled, !enabled, postStart)
+		}
 	}
 }
 
