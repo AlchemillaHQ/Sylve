@@ -3560,7 +3560,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Initiate a system reboot",
+                "description": "Initiate a system reboot. Once the node is set up, running guests are stopped first, as with POST /system/power/operations.",
                 "produces": [
                     "application/json"
                 ],
@@ -3577,6 +3577,12 @@
                     },
                     "403": {
                         "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "409": {
+                        "description": "Blocked by running work",
                         "schema": {
                             "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
                         }
@@ -6507,7 +6513,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Get all nodes in the cluster",
+                "description": "Get all nodes in the cluster, with the maintenance entry of each node that is in maintenance",
                 "consumes": [
                     "application/json"
                 ],
@@ -6522,7 +6528,7 @@
                     "200": {
                         "description": "Success",
                         "schema": {
-                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-array_github_com_alchemillahq_sylve_internal_db_models_cluster_ClusterNode"
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-array_internal_handlers_cluster_ClusterNodeView"
                         }
                     },
                     "401": {
@@ -26899,6 +26905,542 @@
                 }
             }
         },
+        "/system/power": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Whether this node can be rebooted or shut down from Sylve, the running power operation if any, and the console shutdown settings",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "System"
+                ],
+                "summary": "Get Host Power Status",
+                "responses": {
+                    "200": {
+                        "description": "Success",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_services_power_Status"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    }
+                }
+            }
+        },
+        "/system/power/maintenance/enter": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Start a maintenance operation: mark this node as in maintenance across the cluster, hand cluster leadership to another node, hand protected guests to other nodes one at a time, then stop the remaining guests. While the node is in maintenance, failovers, failbacks and migrations don't pick it, forced promotion of the guests it owns is held back, crash recovery stands down, and guests can't be started or created on it. Same as POST /system/power/operations with action \"maintenance\".",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "System"
+                ],
+                "summary": "Put This Node Into Maintenance",
+                "parameters": [
+                    {
+                        "description": "Optional reason, up to 512 bytes",
+                        "name": "request",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers_system.MaintenanceRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "Accepted",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_services_power_Operation"
+                        }
+                    },
+                    "400": {
+                        "description": "Reason too long",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "409": {
+                        "description": "Blocked (already in maintenance, a member runs an older Sylve, ...), not clustered, or another operation is running",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    }
+                }
+            }
+        },
+        "/system/power/maintenance/exit": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Clear a node's maintenance mark. Without nodeId (or with this node's ID) it clears this node's mark, and guests set to start at boot that waited because Sylve started while the node was in maintenance start now. With another node's ID or hostname it clears that node's mark, which is only allowed while that node is offline (an online node is taken out of maintenance through /nodes/\u003chost\u003e/...); this needs Sys.PowerMgmt on that node too.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "System"
+                ],
+                "summary": "Take A Node Out Of Maintenance",
+                "parameters": [
+                    {
+                        "description": "Optional node ID or hostname",
+                        "name": "request",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers_system.MaintenanceExitRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Success",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "404": {
+                        "description": "Unknown node",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "409": {
+                        "description": "Not in maintenance, the other node is online, or a maintenance operation is running",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    }
+                }
+            }
+        },
+        "/system/power/operations": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Reboots, shutdowns and guest drains on this node, one page at a time, newest first unless sorted otherwise",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "System"
+                ],
+                "summary": "List Host Power Operations",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Page, from 1",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Operations per page (1-500, default 100)",
+                        "name": "size",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "id, action, status, requestedBy, createdAt, startedAt or finishedAt",
+                        "name": "sort[0][field]",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "asc or desc",
+                        "name": "sort[0][dir]",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Success",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_services_power_HistoryPage"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Stop every guest on this node in reverse start order, then reboot or power off the host. With maintenance (or action \"maintenance\"), first mark the node as in maintenance, move cluster leadership away, hand protected guests to other nodes and migrate the guests listed with plan \"migrate\" (needs Guest.Migrate on each). Refused with the blockers when something is still running.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "System"
+                ],
+                "summary": "Reboot, Shut Down Or Maintain The Host",
+                "parameters": [
+                    {
+                        "description": "reboot, poweroff or maintenance, with maintenance options",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers_system.PowerActionRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "Accepted",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_services_power_Operation"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "409": {
+                        "description": "Blocked or already running",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    }
+                }
+            }
+        },
+        "/system/power/operations/{id}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The operation with every guest it stopped or is stopping",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "System"
+                ],
+                "summary": "Get A Host Power Operation",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Operation ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Success",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_services_power_Operation"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    }
+                }
+            }
+        },
+        "/system/power/operations/{id}/cancel": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Stop before the next group of guests. Guests already stopped stay stopped. Not possible once the host command has run.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "System"
+                ],
+                "summary": "Cancel A Host Power Operation",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Operation ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "Accepted",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_services_power_Operation"
+                        }
+                    },
+                    "409": {
+                        "description": "Not cancellable",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    }
+                }
+            }
+        },
+        "/system/power/operations/{id}/force-stop": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Stop waiting for guests to shut down and power off the ones still running",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "System"
+                ],
+                "summary": "Force-Stop The Remaining Guests",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Operation ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "Accepted",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_services_power_Operation"
+                        }
+                    },
+                    "409": {
+                        "description": "Not running",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    }
+                }
+            }
+        },
+        "/system/power/operations/{id}/resume": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "After a guest couldn't be stopped: retry it, skip it, or abort the operation",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "System"
+                ],
+                "summary": "Decide How A Paused Operation Continues",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Operation ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "retry, skip or abort",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers_system.PowerDecisionRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "Accepted",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_services_power_Operation"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "409": {
+                        "description": "No decision pending",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    }
+                }
+            }
+        },
+        "/system/power/operations/{id}/start-guests": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Queue a start for every guest the operation found running, in startup order. Guests the caller can't power on are reported as permission_denied.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "System"
+                ],
+                "summary": "Start The Guests An Operation Stopped",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Operation ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "Accepted",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-array_github_com_alchemillahq_sylve_internal_services_power_StartedGuest"
+                        }
+                    },
+                    "409": {
+                        "description": "Operation still running",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    }
+                }
+            }
+        },
+        "/system/power/preflight": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "List the guests that would be stopped, handed off or migrated, in order, and anything that blocks the action right now. With maintenance, each protected guest lists the nodes it can be handed to, and targetNodes lists the nodes guests can migrate to.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "System"
+                ],
+                "summary": "Check A Host Power Action",
+                "parameters": [
+                    {
+                        "description": "reboot, poweroff or maintenance",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers_system.PowerActionRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Success",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_services_power_Preflight"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    }
+                }
+            }
+        },
         "/system/ppt-devices": {
             "get": {
                 "security": [
@@ -35881,26 +36423,6 @@
                 }
             }
         },
-        "github_com_alchemillahq_sylve_internal.APIResponse-array_github_com_alchemillahq_sylve_internal_db_models_cluster_ClusterNode": {
-            "type": "object",
-            "properties": {
-                "data": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_db_models_cluster.ClusterNode"
-                    }
-                },
-                "error": {
-                    "type": "string"
-                },
-                "message": {
-                    "type": "string"
-                },
-                "status": {
-                    "type": "string"
-                }
-            }
-        },
         "github_com_alchemillahq_sylve_internal.APIResponse-array_github_com_alchemillahq_sylve_internal_db_models_cluster_ClusterNote": {
             "type": "object",
             "properties": {
@@ -37241,6 +37763,26 @@
                 }
             }
         },
+        "github_com_alchemillahq_sylve_internal.APIResponse-array_github_com_alchemillahq_sylve_internal_services_power_StartedGuest": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_services_power.StartedGuest"
+                    }
+                },
+                "error": {
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_alchemillahq_sylve_internal.APIResponse-array_github_com_alchemillahq_sylve_internal_services_samba_ShareDataset": {
             "type": "object",
             "properties": {
@@ -37428,6 +37970,26 @@
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/internal_handlers_auth.PublicUser"
+                    }
+                },
+                "error": {
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_alchemillahq_sylve_internal.APIResponse-array_internal_handlers_cluster_ClusterNodeView": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_handlers_cluster.ClusterNodeView"
                     }
                 },
                 "error": {
@@ -39371,6 +39933,74 @@
                 }
             }
         },
+        "github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_services_power_HistoryPage": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_services_power.HistoryPage"
+                },
+                "error": {
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_services_power_Operation": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_services_power.Operation"
+                },
+                "error": {
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_services_power_Preflight": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_services_power.Preflight"
+                },
+                "error": {
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_services_power_Status": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_services_power.Status"
+                },
+                "error": {
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_services_samba_SambaPrincipals": {
             "type": "object",
             "properties": {
@@ -40650,6 +41280,124 @@
                 }
             }
         },
+        "github_com_alchemillahq_sylve_internal_db_models.PowerOperation": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "type": "string"
+                },
+                "createdAt": {
+                    "type": "string"
+                },
+                "deadline": {
+                    "type": "string"
+                },
+                "error": {
+                    "type": "string"
+                },
+                "exitAfterBoot": {
+                    "type": "boolean"
+                },
+                "finishedAt": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "maintenance": {
+                    "type": "boolean"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "phase": {
+                    "type": "string"
+                },
+                "reason": {
+                    "type": "string"
+                },
+                "requestedBy": {
+                    "type": "string"
+                },
+                "source": {
+                    "type": "string"
+                },
+                "startedAt": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "updatedAt": {
+                    "type": "string"
+                },
+                "uuid": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_alchemillahq_sylve_internal_db_models.PowerOperationGuest": {
+            "type": "object",
+            "properties": {
+                "error": {
+                    "type": "string"
+                },
+                "finishedAt": {
+                    "type": "string"
+                },
+                "guestId": {
+                    "type": "integer"
+                },
+                "guestType": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "operationId": {
+                    "type": "integer"
+                },
+                "plan": {
+                    "type": "string"
+                },
+                "policyId": {
+                    "type": "integer"
+                },
+                "result": {
+                    "type": "string"
+                },
+                "startAtBoot": {
+                    "type": "boolean"
+                },
+                "startOrder": {
+                    "type": "integer"
+                },
+                "startedAt": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "step": {
+                    "type": "integer"
+                },
+                "targetNodeId": {
+                    "type": "string"
+                },
+                "taskId": {
+                    "type": "integer"
+                },
+                "timeoutSeconds": {
+                    "type": "integer"
+                },
+                "wasRunning": {
+                    "type": "boolean"
+                }
+            }
+        },
         "github_com_alchemillahq_sylve_internal_db_models_cluster.ACLGrant": {
             "type": "object",
             "properties": {
@@ -41082,65 +41830,6 @@
                 }
             }
         },
-        "github_com_alchemillahq_sylve_internal_db_models_cluster.ClusterNode": {
-            "type": "object",
-            "properties": {
-                "api": {
-                    "type": "string"
-                },
-                "cpu": {
-                    "type": "integer"
-                },
-                "cpuUsage": {
-                    "type": "number"
-                },
-                "createdAt": {
-                    "type": "string"
-                },
-                "disk": {
-                    "type": "integer"
-                },
-                "diskUsage": {
-                    "type": "number"
-                },
-                "guestIDs": {
-                    "type": "array",
-                    "items": {
-                        "type": "integer"
-                    }
-                },
-                "hostname": {
-                    "type": "string"
-                },
-                "id": {
-                    "type": "integer"
-                },
-                "memory": {
-                    "type": "integer"
-                },
-                "memoryUsage": {
-                    "type": "number"
-                },
-                "nodeUUID": {
-                    "type": "string"
-                },
-                "protocol": {
-                    "type": "integer"
-                },
-                "status": {
-                    "type": "string"
-                },
-                "sylveCommit": {
-                    "type": "string"
-                },
-                "sylveVersion": {
-                    "type": "string"
-                },
-                "updatedAt": {
-                    "type": "string"
-                }
-            }
-        },
         "github_com_alchemillahq_sylve_internal_db_models_cluster.ClusterNote": {
             "type": "object",
             "properties": {
@@ -41157,6 +41846,38 @@
                     "type": "integer"
                 },
                 "title": {
+                    "type": "string"
+                },
+                "updatedAt": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_alchemillahq_sylve_internal_db_models_cluster.NodeMaintenance": {
+            "type": "object",
+            "properties": {
+                "bootId": {
+                    "type": "string"
+                },
+                "exitAfterBoot": {
+                    "type": "boolean"
+                },
+                "nodeId": {
+                    "type": "string"
+                },
+                "operationUuid": {
+                    "type": "string"
+                },
+                "reason": {
+                    "type": "string"
+                },
+                "requestedAt": {
+                    "type": "string"
+                },
+                "requestedBy": {
+                    "type": "string"
+                },
+                "state": {
                     "type": "string"
                 },
                 "updatedAt": {
@@ -52745,6 +53466,315 @@
                 }
             }
         },
+        "github_com_alchemillahq_sylve_internal_services_power.Blocker": {
+            "type": "object",
+            "properties": {
+                "guestId": {
+                    "type": "integer"
+                },
+                "guestType": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_alchemillahq_sylve_internal_services_power.ConsoleInfo": {
+            "type": "object",
+            "properties": {
+                "script": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_alchemillahq_sylve_internal_services_power.GuestPlacement": {
+            "type": "object",
+            "properties": {
+                "guestId": {
+                    "type": "integer"
+                },
+                "guestType": {
+                    "type": "string"
+                },
+                "plan": {
+                    "type": "string"
+                },
+                "targetNodeId": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_alchemillahq_sylve_internal_services_power.HistoryPage": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_db_models.PowerOperation"
+                    }
+                },
+                "last_page": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_alchemillahq_sylve_internal_services_power.MoveBackGuest": {
+            "type": "object",
+            "properties": {
+                "automatic": {
+                    "type": "boolean"
+                },
+                "currentNodeId": {
+                    "type": "string"
+                },
+                "guestId": {
+                    "type": "integer"
+                },
+                "guestType": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "policyId": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_alchemillahq_sylve_internal_services_power.Operation": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "type": "string"
+                },
+                "createdAt": {
+                    "type": "string"
+                },
+                "deadline": {
+                    "type": "string"
+                },
+                "error": {
+                    "type": "string"
+                },
+                "exitAfterBoot": {
+                    "type": "boolean"
+                },
+                "finishedAt": {
+                    "type": "string"
+                },
+                "guests": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_db_models.PowerOperationGuest"
+                    }
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "maintenance": {
+                    "type": "boolean"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "moveBack": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_services_power.MoveBackGuest"
+                    }
+                },
+                "phase": {
+                    "type": "string"
+                },
+                "reason": {
+                    "type": "string"
+                },
+                "requestedBy": {
+                    "type": "string"
+                },
+                "source": {
+                    "type": "string"
+                },
+                "startedAt": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "updatedAt": {
+                    "type": "string"
+                },
+                "uuid": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_alchemillahq_sylve_internal_services_power.PlannedGuest": {
+            "type": "object",
+            "properties": {
+                "guestId": {
+                    "type": "integer"
+                },
+                "guestType": {
+                    "type": "string"
+                },
+                "handoffTargets": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "name": {
+                    "type": "string"
+                },
+                "note": {
+                    "type": "string"
+                },
+                "plan": {
+                    "type": "string"
+                },
+                "policyId": {
+                    "type": "integer"
+                },
+                "running": {
+                    "type": "boolean"
+                },
+                "startAtBoot": {
+                    "type": "boolean"
+                },
+                "startOrder": {
+                    "type": "integer"
+                },
+                "step": {
+                    "type": "integer"
+                },
+                "targetNodeId": {
+                    "type": "string"
+                },
+                "timeoutSeconds": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_alchemillahq_sylve_internal_services_power.Preflight": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "type": "string"
+                },
+                "blockers": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_services_power.Blocker"
+                    }
+                },
+                "clustered": {
+                    "type": "boolean"
+                },
+                "estimatedSeconds": {
+                    "type": "integer"
+                },
+                "guests": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_services_power.PlannedGuest"
+                    }
+                },
+                "maintenance": {
+                    "type": "boolean"
+                },
+                "reason": {
+                    "type": "string"
+                },
+                "supported": {
+                    "type": "boolean"
+                },
+                "targetNodes": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_services_power.TargetNode"
+                    }
+                },
+                "warnings": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_services_power.Warning"
+                    }
+                }
+            }
+        },
+        "github_com_alchemillahq_sylve_internal_services_power.StartedGuest": {
+            "type": "object",
+            "properties": {
+                "error": {
+                    "type": "string"
+                },
+                "guestId": {
+                    "type": "integer"
+                },
+                "guestType": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "taskId": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_alchemillahq_sylve_internal_services_power.Status": {
+            "type": "object",
+            "properties": {
+                "activeOperation": {
+                    "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_services_power.Operation"
+                },
+                "clustered": {
+                    "type": "boolean"
+                },
+                "console": {
+                    "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_services_power.ConsoleInfo"
+                },
+                "maintenance": {
+                    "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_db_models_cluster.NodeMaintenance"
+                },
+                "reason": {
+                    "type": "string"
+                },
+                "supported": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "github_com_alchemillahq_sylve_internal_services_power.TargetNode": {
+            "type": "object",
+            "properties": {
+                "hostname": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_alchemillahq_sylve_internal_services_power.Warning": {
+            "type": "object",
+            "properties": {
+                "kind": {
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_alchemillahq_sylve_internal_services_samba.SambaConnection": {
             "type": "object",
             "properties": {
@@ -54948,6 +55978,68 @@
                 }
             }
         },
+        "internal_handlers_cluster.ClusterNodeView": {
+            "type": "object",
+            "properties": {
+                "api": {
+                    "type": "string"
+                },
+                "cpu": {
+                    "type": "integer"
+                },
+                "cpuUsage": {
+                    "type": "number"
+                },
+                "createdAt": {
+                    "type": "string"
+                },
+                "disk": {
+                    "type": "integer"
+                },
+                "diskUsage": {
+                    "type": "number"
+                },
+                "guestIDs": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "hostname": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "maintenance": {
+                    "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_db_models_cluster.NodeMaintenance"
+                },
+                "memory": {
+                    "type": "integer"
+                },
+                "memoryUsage": {
+                    "type": "number"
+                },
+                "nodeUUID": {
+                    "type": "string"
+                },
+                "protocol": {
+                    "type": "integer"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "sylveCommit": {
+                    "type": "string"
+                },
+                "sylveVersion": {
+                    "type": "string"
+                },
+                "updatedAt": {
+                    "type": "string"
+                }
+            }
+        },
         "internal_handlers_cluster.CreateClusterRequest": {
             "type": "object",
             "required": [
@@ -56746,6 +57838,53 @@
                 },
                 "retryable": {
                     "type": "boolean"
+                }
+            }
+        },
+        "internal_handlers_system.MaintenanceExitRequest": {
+            "type": "object",
+            "properties": {
+                "nodeId": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_handlers_system.MaintenanceRequest": {
+            "type": "object",
+            "properties": {
+                "reason": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_handlers_system.PowerActionRequest": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "type": "string"
+                },
+                "exitAfterBoot": {
+                    "type": "boolean"
+                },
+                "guests": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_services_power.GuestPlacement"
+                    }
+                },
+                "maintenance": {
+                    "type": "boolean"
+                },
+                "reason": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_handlers_system.PowerDecisionRequest": {
+            "type": "object",
+            "properties": {
+                "decision": {
+                    "type": "string"
                 }
             }
         },

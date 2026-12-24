@@ -34,6 +34,7 @@ msgstr "सारांश"
 #: src/lib/components/zen/VMs/Templates/Details.svelte
 #: src/lib/components/zen/VMs/VM/Summary.svelte
 #: src/lib/components/zen/VMs/VM/VM.svelte
+#: src/lib/stores/power.svelte.ts
 #: src/routes/[node]/+layout.svelte
 msgid "Console"
 msgstr "कंसोल"
@@ -378,6 +379,7 @@ msgstr "डाउनलोडर"
 #: src/lib/components/zen/Jails/Jails.svelte
 #: src/lib/components/zen/Jails/Templates/Templates.svelte
 #: src/lib/components/zen/System/Passthrough/Passthrough.svelte
+#: src/lib/components/zen/System/Power/History.svelte
 #: src/lib/components/zen/System/Services/Services.svelte
 #: src/lib/components/zen/System/Tunables/Tunables.svelte
 #: src/lib/components/zen/VMs/VM/Summary.svelte
@@ -698,6 +700,7 @@ msgstr "जेल - विवरण अपडेट करें"
 #: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
 #: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
 #: src/lib/components/zen/Jails/Templates/MakeTemplate.svelte
+#: src/lib/stores/power.svelte.ts
 msgid "Jail"
 msgstr "जेल"
 
@@ -749,6 +752,7 @@ msgstr "लॉगिन - बनाएं"
 #: src/lib/components/custom/DataCenter/Replication/Activity.svelte
 #: src/lib/components/custom/DataCenter/Replication/Events.svelte
 #: src/lib/components/custom/Notifications/RulesPage.svelte
+#: src/lib/components/custom/System/Power/HistoryPage.svelte
 #: src/lib/components/custom/System/Updates/HistoryPage.svelte
 #: src/lib/components/custom/Task/Activity.svelte
 #: src/lib/components/skeleton/BottomPanel.svelte
@@ -759,6 +763,7 @@ msgstr "लॉगिन - बनाएं"
 #: src/lib/components/zen/Datacenter/Replication/Events/Events.svelte
 #: src/lib/components/zen/Storage/Disks/SelfTest.svelte
 #: src/lib/components/zen/Storage/Pools/ScanActivity.svelte
+#: src/lib/components/zen/System/Power/History.svelte
 #: src/lib/components/zen/System/Updates/History.svelte
 msgid "Started"
 msgstr "शुरू किया गया"
@@ -848,6 +853,7 @@ msgstr "उपयोगकर्ता"
 #: src/lib/components/custom/Network/Firewall/Traffic/Traffic.svelte
 #: src/lib/components/custom/Notifications/Bell.svelte
 #: src/lib/components/custom/Samba/AuditLogs.svelte
+#: src/lib/components/custom/System/Power/HistoryPage.svelte
 #: src/lib/components/custom/System/Updates/HistoryPage.svelte
 #: src/lib/components/custom/System/Updates/Operation.svelte
 #: src/lib/components/skeleton/BottomPanel.svelte
@@ -889,6 +895,7 @@ msgstr "कार्रवाई"
 #: src/lib/components/custom/Services/Certificates/Page.svelte
 #: src/lib/components/custom/Services/DynamicDNS/Page.svelte
 #: src/lib/components/custom/Services/Guard/Settings.svelte
+#: src/lib/components/custom/System/Power/HistoryPage.svelte
 #: src/lib/components/custom/System/Updates/HistoryPage.svelte
 #: src/lib/components/custom/System/Updates/PackagesPage.svelte
 #: src/lib/components/custom/VM/Network/Page.svelte
@@ -1869,6 +1876,8 @@ msgstr "रीसेट करें"
 #: src/lib/components/zen/Storage/Volumes/FlashImage.svelte
 #: src/lib/components/zen/Storage/Volumes/VolumeEditor.svelte
 #: src/lib/components/zen/System/Authentication/Users/Details.svelte
+#: src/lib/components/zen/System/Power/Confirm.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
 #: src/lib/components/zen/System/Tunables/Value.svelte
 #: src/lib/components/zen/System/Updates/Details.svelte
 #: src/lib/components/zen/System/Updates/Operation.svelte
@@ -2186,6 +2195,7 @@ msgstr "स्टेजिंग"
 #: src/lib/components/zen/Shares/Samba/Shares.svelte
 #: src/lib/components/zen/System/Updates/Sylve.svelte
 #: src/lib/components/zen/VMs/VM/Summary.svelte
+#: src/lib/stores/power.svelte.ts
 msgid "Unknown"
 msgstr "अज्ञात"
 
@@ -2649,6 +2659,7 @@ msgstr "क्या आप निश्चित हैं?"
 #: src/lib/components/custom/Jail/Summary/Page.svelte
 #: src/lib/components/custom/Network/Routes/Form.svelte
 #: src/lib/components/custom/Notifications/Bell.svelte
+#: src/lib/components/custom/System/Power/Operation.svelte
 #: src/lib/components/custom/VM/Console/Page.svelte
 #: src/lib/components/custom/VM/Extra/CPUSelector.svelte
 #: src/lib/components/custom/VM/Layout.svelte
@@ -2671,6 +2682,7 @@ msgstr "क्या आप निश्चित हैं?"
 #: src/lib/components/zen/Shares/iSCSI/TargetEditor.svelte
 #: src/lib/components/zen/Storage/Explorer/Transfer.svelte
 #: src/lib/components/zen/Storage/Pools/Create.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
 msgid "Cancel"
 msgstr "रद्द करें"
 
@@ -3032,6 +3044,8 @@ msgstr "सबसे पहले संशोधित"
 #: src/lib/components/custom/Services/Certificates/Form.svelte
 #: src/lib/components/custom/Services/Certificates/Page.svelte
 #: src/lib/components/custom/Services/DynamicDNS/Page.svelte
+#: src/lib/components/custom/System/Power/Confirm.svelte
+#: src/lib/components/custom/System/Power/Operation.svelte
 #: src/lib/components/custom/System/TunablesPage.svelte
 #: src/lib/components/custom/System/Updates/PackagesPage.svelte
 #: src/lib/components/zen/Containers/Container/Storage.svelte
@@ -4234,16 +4248,20 @@ msgstr "जबरन हटाएँ"
 #: src/lib/components/custom/VM/Summary/Page.svelte
 #: src/lib/components/custom/VM/Summary/Page.svelte
 #: src/lib/components/zen/Network/WireGuard/Server/Server.svelte
+#: src/lib/stores/power.svelte.ts
 msgid "Running"
 msgstr "चल रहा है"
 
 #: src/lib/components/custom/Dialog/GuestAction.svelte
 #: src/lib/components/custom/Initialization/Reboot.svelte
+#: src/lib/components/custom/System/Power/Confirm.svelte
 #: src/lib/components/custom/VM/Layout.svelte
 #: src/lib/components/custom/VM/Summary/Page.svelte
 #: src/lib/components/zen/GuestAction.svelte
+#: src/lib/components/zen/System/Power/Confirm.svelte
 #: src/lib/components/zen/VMs/VM/VM.svelte
 #: src/lib/components/zen/VMs/VMs.svelte
+#: src/lib/stores/power.svelte.ts
 msgid "Reboot"
 msgstr "रीबूट"
 
@@ -4317,6 +4335,7 @@ msgstr "सफल"
 #: src/lib/components/custom/DataCenter/Replication/Policies.svelte
 #: src/lib/components/custom/DataCenter/Replication/Policies.svelte
 #: src/lib/components/custom/Jail/Packages/Operation.svelte
+#: src/lib/components/custom/System/Power/Operation.svelte
 #: src/lib/components/custom/System/Updates/HistoryPage.svelte
 #: src/lib/components/custom/System/Updates/Operation.svelte
 #: src/lib/components/custom/Task/Activity.svelte
@@ -4325,19 +4344,28 @@ msgstr "सफल"
 #: src/lib/components/skeleton/BottomPanel.svelte
 #: src/lib/components/zen/Jails/Jail/Packages/Operation.svelte
 #: src/lib/components/zen/Shares/Samba/AuditLog.svelte
+#: src/lib/components/zen/System/Power/History.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
 #: src/lib/components/zen/System/Updates/History.svelte
 #: src/lib/components/zen/System/Updates/History.svelte
 #: src/lib/components/zen/System/Updates/Operation.svelte
 #: src/lib/components/zen/System/Updates/Operation.svelte
+#: src/lib/stores/power.svelte.ts
+#: src/lib/stores/power.svelte.ts
 msgid "Failed"
 msgstr "विफल"
 
 #: src/lib/components/custom/DataCenter/Backups/Events/Page.svelte
+#: src/lib/components/custom/System/Power/Operation.svelte
 #: src/lib/components/custom/System/Updates/HistoryPage.svelte
 #: src/lib/components/custom/System/Updates/Operation.svelte
+#: src/lib/components/zen/System/Power/History.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
 #: src/lib/components/zen/System/Updates/History.svelte
 #: src/lib/components/zen/System/Updates/History.svelte
 #: src/lib/components/zen/System/Updates/Operation.svelte
+#: src/lib/stores/power.svelte.ts
 msgid "Interrupted"
 msgstr "बाधित"
 
@@ -4452,6 +4480,7 @@ msgstr "बैकअप"
 #: src/lib/components/custom/System/Updates/Operation.svelte
 #: src/lib/components/zen/System/Updates/History.svelte
 #: src/lib/components/zen/System/Updates/History.svelte
+#: src/lib/stores/power.svelte.ts
 msgid "Completed"
 msgstr "पूर्ण"
 
@@ -4499,6 +4528,8 @@ msgid "Total"
 msgstr "कुल"
 
 #: src/lib/components/custom/DataCenter/Replication/Events.svelte
+#: src/lib/components/custom/System/Power/Operation.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
 #: src/lib/components/zen/System/Updates/Operation.svelte
 msgid "Progress"
 msgstr "प्रगति"
@@ -4768,6 +4799,7 @@ msgid "Message"
 msgstr "संदेश"
 
 #: src/lib/components/custom/DataCenter/Replication/Events.svelte
+#: src/lib/components/custom/System/Power/HistoryPage.svelte
 #: src/lib/components/custom/System/Updates/HistoryPage.svelte
 #: src/lib/components/custom/Task/Activity.svelte
 #: src/lib/components/zen/Datacenter/Backups/Events/Event.svelte
@@ -5441,6 +5473,7 @@ msgstr "फेलबैक"
 #: src/lib/components/custom/Samba/Settings.svelte
 #: src/lib/components/custom/Samba/Settings.svelte
 #: src/lib/components/custom/Samba/Settings.svelte
+#: src/lib/components/custom/System/Power/Confirm.svelte
 #: src/lib/components/custom/System/TunablesPage.svelte
 #: src/lib/components/custom/System/Updates/Details.svelte
 #: src/lib/components/custom/System/Updates/PackagesPage.svelte
@@ -5463,6 +5496,7 @@ msgstr "फेलबैक"
 #: src/lib/components/zen/Jails/Jail/Packages/Details.svelte
 #: src/lib/components/zen/Jails/Jail/Summary.svelte
 #: src/lib/components/zen/Jails/Templates/Details.svelte
+#: src/lib/components/zen/System/Power/Confirm.svelte
 #: src/lib/components/zen/System/Updates/Details.svelte
 #: src/lib/components/zen/VMs/VM/Hardware/Hardware.svelte
 #: src/lib/components/zen/VMs/VM/Options/Options.svelte
@@ -5492,6 +5526,7 @@ msgstr "हाँ"
 #: src/lib/components/custom/Samba/Settings.svelte
 #: src/lib/components/custom/Samba/Settings.svelte
 #: src/lib/components/custom/Samba/Settings.svelte
+#: src/lib/components/custom/System/Power/Confirm.svelte
 #: src/lib/components/custom/System/TunablesPage.svelte
 #: src/lib/components/custom/System/Updates/Details.svelte
 #: src/lib/components/custom/System/Updates/PackagesPage.svelte
@@ -5518,6 +5553,7 @@ msgstr "हाँ"
 #: src/lib/components/zen/Jails/Jail/Summary.svelte
 #: src/lib/components/zen/Jails/Templates/Details.svelte
 #: src/lib/components/zen/System/Authentication/Users/Details.svelte
+#: src/lib/components/zen/System/Power/Confirm.svelte
 #: src/lib/components/zen/System/Updates/Details.svelte
 #: src/lib/components/zen/VMs/Templates/Details.svelte
 #: src/lib/components/zen/VMs/VM/Hardware/Hardware.svelte
@@ -5529,10 +5565,12 @@ msgstr "नहीं"
 #: src/lib/components/custom/Container/Catalog.svelte
 #: src/lib/components/custom/Container/Create.svelte
 #: src/lib/components/custom/Disk/SmartSelfTest.svelte
+#: src/lib/components/custom/System/Power/Operation.svelte
 #: src/lib/components/custom/ZFS/pools/Scrub.svelte
 #: src/lib/components/zen/Containers/Create/Create.svelte
 #: src/lib/components/zen/Datacenter/Replication/Policies/Editor.svelte
 #: src/lib/components/zen/Jails/Create/Create.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
 #: src/lib/components/zen/VMs/Create/Create.svelte
 msgid "Back"
 msgstr "पीछे"
@@ -7975,8 +8013,10 @@ msgid "Rolling Back"
 msgstr "रोलबैक किया जा रहा है"
 
 #. 0: dateToAgo(jail.current.startedAt)
+#. 0: convertDbTime(op.startedAt)
 #. 0: dateToAgo(vm.current.startedAt)
 #: src/lib/components/custom/Jail/Summary/Page.svelte
+#: src/lib/components/custom/System/Power/Operation.svelte
 #: src/lib/components/custom/VM/Summary/Page.svelte
 msgid "Started {0}"
 msgstr "{0} शुरू हुआ"
@@ -8037,6 +8077,7 @@ msgstr "वार्षिक"
 #: src/lib/components/custom/VM/Summary/Page.svelte
 #: src/lib/components/zen/Containers/Container/Summary.svelte
 #: src/lib/components/zen/Network/WireGuard/Server/Server.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
 #: src/lib/components/zen/System/Updates/History.svelte
 #: src/lib/components/zen/System/Updates/History.svelte
 #: src/lib/components/zen/System/Updates/Operation.svelte
@@ -9729,6 +9770,7 @@ msgstr ""
 #: src/lib/components/custom/VM/Layout.svelte
 #: src/lib/components/custom/VM/Summary/Page.svelte
 #: src/lib/components/zen/GuestAction.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
 #: src/lib/components/zen/VMs/VM/VM.svelte
 #: src/lib/components/zen/VMs/VMs.svelte
 msgid "Force Stop"
@@ -11424,6 +11466,7 @@ msgstr ""
 #: src/lib/components/custom/Jail/Packages/Page.svelte
 #: src/lib/components/custom/NFS/Share.svelte
 #: src/lib/components/custom/Network/Firewall/Logs/Logs.svelte
+#: src/lib/components/custom/System/Power/HistoryPage.svelte
 #: src/lib/components/custom/System/Updates/HistoryPage.svelte
 #: src/lib/components/custom/System/Updates/PackagesPage.svelte
 #: src/lib/components/custom/ZFS/pools/Scrub.svelte
@@ -12459,11 +12502,13 @@ msgstr ""
 #: src/lib/components/custom/Disk/SmartSelfTest.svelte
 #: src/lib/components/custom/Jail/Create/Bootstrap.svelte
 #: src/lib/components/custom/Jail/Create/Bootstrap.svelte
+#: src/lib/components/custom/System/Power/Operation.svelte
 #: src/lib/components/custom/VM/Summary/Page.svelte
 #: src/lib/components/custom/iSCSI/ExtraConfig.svelte
 #: src/lib/components/zen/Containers/Container/Options.svelte
 #: src/lib/components/zen/Datacenter/Cluster/Remove.svelte
 #: src/lib/components/zen/Notes/Notes.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
 #: src/lib/components/zen/Tools/Downloader/Upload.svelte
 msgid "Retry"
 msgstr ""
@@ -13705,6 +13750,7 @@ msgstr ""
 
 #: src/lib/components/custom/Dialog/AuditDetailModal.svelte
 #: src/lib/components/skeleton/BottomPanel.svelte
+#: src/lib/components/zen/System/Power/History.svelte
 msgid "In Progress"
 msgstr ""
 
@@ -14425,6 +14471,8 @@ msgstr ""
 msgid "The VM will be <0>stopped</0> on the source node, its datasets transferred over the network, and then <1>started</1> on the target node. There will be a brief downtime during the transfer."
 msgstr ""
 
+#: src/lib/components/custom/System/Power/Confirm.svelte
+#: src/lib/components/custom/System/Power/Operation.svelte
 #: src/lib/components/custom/System/Updates/Operation.svelte
 #: src/lib/components/custom/VM/MigrateModal.svelte
 #: src/lib/components/zen/Containers/Images/Pull.svelte
@@ -14437,6 +14485,8 @@ msgstr ""
 #: src/lib/components/zen/Jails/Templates/CreateJails.svelte
 #: src/lib/components/zen/Jails/Templates/MakeTemplate.svelte
 #: src/lib/components/zen/Storage/Disks/SelfTest.svelte
+#: src/lib/components/zen/System/Power/Confirm.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
 #: src/lib/components/zen/System/Updates/Operation.svelte
 #: src/lib/components/zen/System/Updates/Operation.svelte
 #: src/lib/components/zen/Tools/Downloader/New.svelte
@@ -14451,8 +14501,12 @@ msgid "Finalizing…"
 msgstr ""
 
 #: src/lib/components/custom/Notifications/RulesPage.svelte
+#: src/lib/components/custom/System/Power/Operation.svelte
 #: src/lib/components/custom/VM/MigrateModal.svelte
 #: src/lib/components/custom/VM/MigrateModal.svelte
+#: src/lib/components/zen/System/Power/History.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
+#: src/lib/stores/power.svelte.ts
 msgid "Cancelled"
 msgstr ""
 
@@ -15512,10 +15566,14 @@ msgid "The device returned a self-test log with an invalid checksum."
 msgstr ""
 
 #: src/lib/components/custom/Disk/SmartSelfTest.svelte
+#: src/lib/components/custom/System/Power/HistoryPage.svelte
+#: src/lib/components/custom/System/Power/Operation.svelte
 #: src/lib/components/custom/VM/Hardware/Storage/OperationPreview.svelte
 #: src/lib/components/custom/ZFS/pools/Scrub.svelte
 #: src/lib/components/zen/Storage/Disks/SelfTest.svelte
 #: src/lib/components/zen/Storage/Pools/ScrubHistory.svelte
+#: src/lib/components/zen/System/Power/History.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
 #: src/lib/components/zen/System/Updates/History.svelte
 msgid "Result"
 msgstr ""
@@ -16222,6 +16280,7 @@ msgstr ""
 #: src/lib/components/zen/Storage/Pools/ScanActivity.svelte
 #: src/lib/components/zen/Storage/Pools/ScrubHistory.svelte
 #: src/lib/components/zen/Storage/Pools/ScrubHistory.svelte
+#: src/lib/components/zen/System/Power/History.svelte
 #: src/lib/components/zen/System/Updates/History.svelte
 msgid "Duration"
 msgstr ""
@@ -16588,6 +16647,7 @@ msgstr ""
 #: src/lib/components/custom/Samba/Share.svelte
 #: src/lib/components/custom/Samba/Share.svelte
 #: src/lib/components/custom/Samba/Share.svelte
+#: src/lib/stores/power.svelte.ts
 msgid "Needs attention"
 msgstr ""
 
@@ -17260,9 +17320,12 @@ msgstr ""
 #: src/lib/components/custom/Utilities/Downloader/UploadModal.svelte
 #: src/lib/components/zen/Jails/Jail/Packages/Operation.svelte
 #: src/lib/components/zen/Storage/Explorer/Upload.svelte
+#: src/lib/components/zen/System/Power/History.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
 #: src/lib/components/zen/System/Updates/Operation.svelte
 #: src/lib/components/zen/Terminal/Guest.svelte
 #: src/lib/components/zen/Tools/Downloader/Upload.svelte
+#: src/lib/stores/power.svelte.ts
 msgid "Done"
 msgstr ""
 
@@ -18657,6 +18720,7 @@ msgstr ""
 
 #: src/lib/components/custom/FileExplorer/Explorer.svelte
 #: src/lib/components/zen/Storage/Explorer/Transfer.svelte
+#: src/lib/stores/power.svelte.ts
 msgid "Moving"
 msgstr ""
 
@@ -19551,7 +19615,9 @@ msgstr ""
 msgid "Stage"
 msgstr ""
 
+#: src/lib/components/custom/System/Power/Operation.svelte
 #: src/lib/components/skeleton/BottomPanel.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
 msgid "Abort"
 msgstr ""
 
@@ -20165,6 +20231,8 @@ msgid "Remove Peer"
 msgstr ""
 
 #: src/lib/components/custom/Cluster/RemovePeer.svelte
+#: src/lib/components/custom/System/Power/Confirm.svelte
+#: src/lib/components/custom/System/Power/Operation.svelte
 #: src/lib/components/zen/Datacenter/Replication/Events/Event.svelte
 #: src/lib/components/zen/Datacenter/Replication/Policies/Editor.svelte
 #: src/lib/components/zen/Datacenter/Replication/Policies/Editor.svelte
@@ -20174,6 +20242,8 @@ msgstr ""
 #: src/lib/components/zen/Datacenter/Replication/Policies/Policies.svelte
 #: src/lib/components/zen/Jails/Jail/Summary.svelte
 #: src/lib/components/zen/Shares/Samba/Connections.svelte
+#: src/lib/components/zen/System/Power/Confirm.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
 #: src/lib/components/zen/VMs/VM/Options/Options.svelte
 #: src/lib/components/zen/VMs/VM/Summary.svelte
 msgid "Guest"
@@ -22652,8 +22722,10 @@ msgstr ""
 
 #: src/lib/components/custom/Dialog/GuestAction.svelte
 #: src/lib/components/zen/GuestAction.svelte
+#: src/lib/components/zen/System/Power/Confirm.svelte
 #: src/lib/components/zen/VMs/VM/VM.svelte
 #: src/lib/components/zen/VMs/VMs.svelte
+#: src/lib/stores/power.svelte.ts
 msgid "Shut Down"
 msgstr ""
 
@@ -24626,6 +24698,7 @@ msgstr ""
 #: src/lib/components/custom/Jail/Packages/Operation.svelte
 #: src/lib/components/custom/Jail/Packages/Operation.svelte
 #: src/lib/components/custom/System/Updates/Controls.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
 #: src/lib/components/zen/System/Updates/Operation.svelte
 msgid "In progress"
 msgstr ""
@@ -24975,9 +25048,11 @@ msgid "History"
 msgstr ""
 
 #: src/lib/components/custom/System/Updates/HistoryPage.svelte
+#: src/lib/components/zen/System/Power/History.svelte
 msgid "Operation"
 msgstr ""
 
+#: src/lib/components/custom/System/Power/HistoryPage.svelte
 #: src/lib/components/custom/System/Updates/HistoryPage.svelte
 msgid "Requested by"
 msgstr ""
@@ -25893,6 +25968,7 @@ msgstr ""
 #: src/lib/components/zen/Datacenter/Backups/Events/Event.svelte
 #: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
 #: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
+#: src/lib/stores/power.svelte.ts
 msgid "Container"
 msgstr ""
 
@@ -27165,6 +27241,7 @@ msgid "No output recorded."
 msgstr ""
 
 #: src/lib/components/custom/Jail/Packages/Operation.svelte
+#: src/lib/components/custom/System/Power/Operation.svelte
 #: src/lib/components/custom/System/Updates/Operation.svelte
 msgid "Operation unavailable"
 msgstr ""
@@ -28928,6 +29005,7 @@ msgstr ""
 #: src/lib/components/zen/System/Notifications/Rules.svelte
 #: src/lib/components/zen/System/Notifications/Transports.svelte
 #: src/lib/components/zen/System/Passthrough/Passthrough.svelte
+#: src/lib/components/zen/System/Power/History.svelte
 #: src/lib/components/zen/System/Services/Services.svelte
 #: src/lib/components/zen/System/Tunables/Tunables.svelte
 #: src/lib/components/zen/System/Updates/History.svelte
@@ -30700,6 +30778,7 @@ msgstr ""
 
 #: src/lib/components/zen/Network/Firewall/Logs/Logs.svelte
 #: src/lib/components/zen/Shares/Samba/AuditLog.svelte
+#: src/lib/components/zen/System/Power/History.svelte
 #: src/lib/components/zen/System/Updates/History.svelte
 msgid "Filter by action"
 msgstr ""
@@ -30707,6 +30786,7 @@ msgstr ""
 #: src/lib/components/zen/Network/Firewall/Logs/Logs.svelte
 #: src/lib/components/zen/Network/Firewall/Logs/Logs.svelte
 #: src/lib/components/zen/Shares/Samba/AuditLog.svelte
+#: src/lib/components/zen/System/Power/History.svelte
 #: src/lib/components/zen/System/Updates/History.svelte
 msgid "All Actions"
 msgstr ""
@@ -30733,6 +30813,7 @@ msgstr ""
 #: src/lib/components/zen/Network/Firewall/Logs/Logs.svelte
 #: src/lib/components/zen/Shares/Samba/AuditLog.svelte
 #: src/lib/components/zen/Shares/Samba/AuditLog.svelte
+#: src/lib/components/zen/System/Power/History.svelte
 #: src/lib/components/zen/System/Updates/History.svelte
 msgid "Clear Filters"
 msgstr ""
@@ -30750,6 +30831,7 @@ msgstr ""
 #: src/lib/components/zen/Datacenter/Replication/Events/Events.svelte
 #: src/lib/components/zen/Network/Firewall/Logs/Logs.svelte
 #: src/lib/components/zen/Shares/Samba/AuditLog.svelte
+#: src/lib/components/zen/System/Power/History.svelte
 #: src/lib/components/zen/System/Updates/History.svelte
 msgid "No filters are set"
 msgstr ""
@@ -36369,6 +36451,7 @@ msgstr ""
 msgid "Upgrading pkg"
 msgstr ""
 
+#: src/lib/components/custom/System/Power/Operation.svelte
 #: src/lib/components/custom/System/Updates/Operation.svelte
 msgid "Couldn’t load the operation. Retrying…"
 msgstr ""
@@ -36906,6 +36989,7 @@ msgstr ""
 #: src/lib/components/zen/Containers/Container/Summary.svelte
 #: src/lib/components/zen/Jails/Jail/Packages/Operation.svelte
 #: src/lib/components/zen/Jails/Jail/Summary.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
 #: src/lib/components/zen/System/Updates/Operation.svelte
 #: src/lib/components/zen/System/Updates/Sylve.svelte
 #: src/lib/components/zen/VMs/VM/Summary.svelte
@@ -38560,6 +38644,7 @@ msgstr ""
 msgid "Wait until this node finishes leaving"
 msgstr ""
 
+#: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
 #: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
 msgid "Wait until the member status loads"
 msgstr ""
@@ -41401,6 +41486,7 @@ msgid "Host IP settings can only be changed on {0} itself"
 msgstr ""
 
 #: src/lib/components/zen/Network/Interfaces/Interfaces.svelte
+#: src/lib/stores/power.svelte.ts
 msgid "Waiting"
 msgstr ""
 
@@ -43577,6 +43663,7 @@ msgid "Last Audit"
 msgstr ""
 
 #: src/lib/components/zen/System/Updates/Audit.svelte
+#: src/lib/stores/power.svelte.ts
 msgid "MMM d, HH:mm"
 msgstr ""
 
@@ -43814,7 +43901,9 @@ msgstr ""
 msgid "Cancel Prepare"
 msgstr ""
 
+#: src/lib/components/custom/System/Power/Operation.svelte
 #: src/lib/components/zen/System/Passthrough/Passthrough.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
 msgid "Cancelling…"
 msgstr ""
 
@@ -43859,6 +43948,7 @@ msgstr ""
 msgid "Checks and Audits"
 msgstr ""
 
+#: src/lib/components/zen/System/Power/History.svelte
 #: src/lib/components/zen/System/Updates/History.svelte
 msgid "All Results"
 msgstr ""
@@ -43885,14 +43975,17 @@ msgstr ""
 msgid "Reboot recommended"
 msgstr ""
 
+#: src/lib/components/zen/System/Power/History.svelte
 #: src/lib/components/zen/System/Updates/History.svelte
 msgid "Filter by result"
 msgstr ""
 
+#: src/lib/components/zen/System/Power/History.svelte
 #: src/lib/components/zen/System/Updates/History.svelte
 msgid "Clear filters"
 msgstr ""
 
+#: src/lib/components/zen/System/Power/History.svelte
 #: src/lib/components/zen/System/Updates/History.svelte
 msgid "Clear filters: No filters are set"
 msgstr ""
@@ -43902,10 +43995,12 @@ msgstr ""
 msgid "History · {0}"
 msgstr ""
 
+#: src/lib/components/zen/System/Power/History.svelte
 #: src/lib/components/zen/System/Updates/History.svelte
 msgid "Refresh history"
 msgstr ""
 
+#: src/lib/components/zen/System/Power/History.svelte
 #: src/lib/components/zen/System/Updates/History.svelte
 msgid "The history couldn’t be refreshed."
 msgstr ""
@@ -43922,6 +44017,7 @@ msgstr ""
 msgid "No update jobs in the last 30 days."
 msgstr ""
 
+#: src/lib/components/zen/System/Power/Operation.svelte
 #: src/lib/components/zen/System/Updates/Operation.svelte
 msgid "Not started"
 msgstr ""
@@ -43947,6 +44043,7 @@ msgstr ""
 msgid "Sylve Is Restarting. Reconnecting…"
 msgstr ""
 
+#: src/lib/components/zen/System/Power/Operation.svelte
 #: src/lib/components/zen/System/Updates/Operation.svelte
 msgid "Connection Lost. Reconnecting…"
 msgstr ""
@@ -45499,6 +45596,8 @@ msgstr ""
 msgid "Couldn’t be added ({0})"
 msgstr ""
 
+#: src/lib/components/custom/System/Power/Operation.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
 #: src/lib/components/zen/Tools/Downloader/Upload.svelte
 msgid "Retrying…"
 msgstr ""
@@ -45851,6 +45950,7 @@ msgid "It hasn’t made a backup yet"
 msgstr ""
 
 #: src/lib/components/zen/Datacenter/Backups/Jobs/JobList.svelte
+#: src/lib/stores/power.svelte.ts
 msgid "It couldn’t be started."
 msgstr ""
 
@@ -55014,4 +55114,1538 @@ msgstr ""
 
 #: src/lib/components/custom/Authentication/ChangePassword.svelte
 msgid "Repeat the new password"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Menu.svelte
+#: src/lib/components/zen/System/Power/History.svelte
+#: src/routes/[node]/+layout.svelte
+msgid "Power"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Shutting down from the host’s shell (shutdown -r now, poweroff) won’t stop guests first. Upgrade the sylve package to fix this."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Shutting down from the host’s shell (shutdown -r now, poweroff) won’t stop guests first, because the rc.d script is out of date. To fix it, run this on the host:"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Something on this node has to finish first. See the list below."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+#: src/lib/stores/power.svelte.ts
+msgid "Another reboot or shutdown is already running on this node."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Sylve runs inside a jail here, so it can’t reboot or shut down the host."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "This operation has already finished."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Force Stop works only while guests are being stopped."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "It’s too late to cancel: the host is already going down."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "This operation isn’t waiting for a decision anymore."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Wait for the operation to finish first."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "This operation no longer exists."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "The request was invalid. Refresh and try again."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Stopped because a guest couldn’t be shut down. The host was left running."
+msgstr ""
+
+#. 0: detail
+#: src/lib/stores/power.svelte.ts
+msgid "These guests were still running, so the host was left running: {0}."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Some guests were still running, so the host was left running."
+msgstr ""
+
+#. 0: detail
+#: src/lib/stores/power.svelte.ts
+msgid "The host refused the command: {0}"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "The host refused the command."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+#: src/lib/stores/power.svelte.ts
+msgid "You don’t have permission to do this."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Sylve restarted while this guest was stopping."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Cancelled while it was moving. The move may still finish."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "The host started shutting down before it could be moved."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Sylve didn’t get a result for this guest."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Guests can’t be started right now. Try again shortly."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "The node is rebooting or shutting down."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "This node isn’t part of the cluster anymore."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Maintenance is only for nodes in a cluster."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "A cluster member runs an older Sylve without maintenance support. Upgrade it first."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "This node is already in maintenance."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "This node isn’t in maintenance anymore."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "This node is in maintenance, so guests can’t be started on it."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "The reason is too long. Keep it under 512 characters."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "This node is online, so take it out of maintenance on the node itself."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "The plan for a guest changed while you were choosing. Check it and try again."
+msgstr ""
+
+#. 0: detail
+#: src/lib/stores/power.svelte.ts
+msgid "The cluster didn’t accept the maintenance mark: {0}"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "The cluster didn’t accept the maintenance mark."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Every guest was moved or stopped, but the cluster didn’t record the node as in maintenance."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+#: src/lib/stores/power.svelte.ts
+msgid "No other node can take this guest right now."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "The cluster leader didn’t start the hand-off."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "The hand-off took too long."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Sylve stopped waiting for the hand-off."
+msgstr ""
+
+#. 0: detail
+#: src/lib/stores/power.svelte.ts
+msgid "The hand-off was rolled back, so the guest stays here: {0}"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "The hand-off was rolled back, so the guest stays here."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "The hand-off failed."
+msgstr ""
+
+#. 0: detail
+#: src/lib/stores/power.svelte.ts
+msgid "It can’t be migrated: {0}"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "It can’t be migrated."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "The migration took too long."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Sylve stopped waiting for the migration."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+#: src/lib/stores/power.svelte.ts
+msgid "Its replication policy no longer exists."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "The node it would move to is in maintenance."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "The node it would move to is offline."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Sylve couldn’t connect to the node it would move to."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Another move of this guest is already running."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "The cluster has no quorum right now."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "The cluster leader changed. Retry in a few seconds."
+msgstr ""
+
+#. 0: since; 1: by
+#: src/lib/stores/power.svelte.ts
+msgid "Entering since {0} by {1}"
+msgstr ""
+
+#. 0: since
+#: src/lib/stores/power.svelte.ts
+msgid "Entering since {0}"
+msgstr ""
+
+#. 0: since; 1: by
+#: src/lib/stores/power.svelte.ts
+msgid "Since {0} by {1}"
+msgstr ""
+
+#. 0: since
+#: src/lib/stores/power.svelte.ts
+msgid "Since {0}"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Menu.svelte
+#: src/lib/stores/power.svelte.ts
+msgid "You don’t have permission to manage this node’s power"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Wait until it finishes entering maintenance"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "A host update is running."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "This node is leaving the cluster or changing its address."
+msgstr ""
+
+#. 0: guest
+#: src/lib/stores/power.svelte.ts
+msgid "A task for {0} is running."
+msgstr ""
+
+#. 0: guest
+#: src/lib/stores/power.svelte.ts
+msgid "A migration of {0} is running."
+msgstr ""
+
+#. 0: guest
+#: src/lib/stores/power.svelte.ts
+msgid "A restore of {0} is running."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "A restore is running on this node."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "A backup is running on this node."
+msgstr ""
+
+#. 0: guest
+#: src/lib/stores/power.svelte.ts
+msgid "Replication of {0} is running."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "A replication run is in progress."
+msgstr ""
+
+#. 0: guest
+#: src/lib/stores/power.svelte.ts
+msgid "A failover of {0} is in progress."
+msgstr ""
+
+#. 0: guest
+#: src/lib/stores/power.svelte.ts
+msgid "A package operation is running in {0}."
+msgstr ""
+
+#. 0: host
+#: src/lib/stores/power.svelte.ts
+msgid "Upgrade {0} first: it runs an older Sylve without maintenance support."
+msgstr ""
+
+#. 0: name
+#: src/lib/stores/power.svelte.ts
+msgid "No other node can take {0} right now, so it stays here."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Some guests couldn’t be listed, so they may not be shut down first."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "This node leads the cluster. Leadership moves to another node first."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "While this node is down, the cluster has no quorum, so cluster changes stop until it’s back."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Protected guests owned here stay down until the node is back. Maintenance would hand them to another node first."
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
+#: src/lib/stores/power.svelte.ts
+msgid "No guests were running."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Handed off 1 guest."
+msgstr ""
+
+#. 0: handedOff
+#: src/lib/stores/power.svelte.ts
+msgid "Handed off {0} guests."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Migrated 1 guest."
+msgstr ""
+
+#. 0: migrated
+#: src/lib/stores/power.svelte.ts
+msgid "Migrated {0} guests."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Forced off 1 guest."
+msgstr ""
+
+#. 0: stopped; 1: forced
+#: src/lib/stores/power.svelte.ts
+msgid "Stopped {0} guests, {1} of them forced off."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Stopped 1 guest."
+msgstr ""
+
+#. 0: stopped
+#: src/lib/stores/power.svelte.ts
+msgid "Stopped {0} guests."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Skipped 1 guest."
+msgstr ""
+
+#. 0: skipped
+#: src/lib/stores/power.svelte.ts
+msgid "Skipped {0} guests."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "The host went down"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "The host went down before every guest was stopped."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Sylve restarted"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Sylve restarted before the operation finished; the host wasn’t restarted."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "The node stays in maintenance. Start maintenance again to move or stop the remaining guests."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Cancelled. Guests already moved or stopped stay that way, and the node stays in maintenance."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Cancelled. Guests that were already stopped stay stopped."
+msgstr ""
+
+#. 0: name; 1: nodeName(guest.targetNodeId)
+#: src/lib/stores/power.svelte.ts
+msgid "Couldn’t hand off {0} to {1}"
+msgstr ""
+
+#. 0: name; 1: nodeName(guest.targetNodeId)
+#: src/lib/stores/power.svelte.ts
+msgid "Couldn’t migrate {0} to {1}"
+msgstr ""
+
+#. 0: name
+#: src/lib/stores/power.svelte.ts
+msgid "Couldn’t stop {0}"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "You don’t have permission to start this guest."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Console Shutdown"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Stop All Guests"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Confirm.svelte
+#: src/lib/stores/power.svelte.ts
+msgid "Enter Maintenance"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Reboot with Maintenance"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Shut Down with Maintenance"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Host console shutdown"
+msgstr ""
+
+#. 0: op.requestedBy
+#: src/lib/stores/power.svelte.ts
+msgid "Console ({0})"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Protected guests move to other nodes and the rest shut down. Until you exit maintenance, nothing starts here and the cluster doesn’t move guests here."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Enters maintenance first: protected guests move to other nodes and the rest shut down, then the host reboots."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Enters maintenance first: protected guests move to other nodes and the rest shut down, then the host powers off. It stays off until someone powers it on."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "No guests are running, so the host reboots right away."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Guests set to start at boot start again."
+msgstr ""
+
+#. 0: after
+#: src/lib/stores/power.svelte.ts
+msgid "Stops every running guest, then reboots the host. {0}"
+msgstr ""
+
+#. 0: after
+#: src/lib/stores/power.svelte.ts
+msgid "Stops 1 running guest, then reboots the host. {0}"
+msgstr ""
+
+#. 0: count; 1: after
+#: src/lib/stores/power.svelte.ts
+msgid "Stops {0} running guests, then reboots the host. {1}"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "It stays off until someone powers it on."
+msgstr ""
+
+#. 0: after
+#: src/lib/stores/power.svelte.ts
+msgid "No guests are running, so the host powers off right away. {0}"
+msgstr ""
+
+#. 0: after
+#: src/lib/stores/power.svelte.ts
+msgid "Stops every running guest, then powers off the host. {0}"
+msgstr ""
+
+#. 0: after
+#: src/lib/stores/power.svelte.ts
+msgid "Stops 1 running guest, then powers off the host. {0}"
+msgstr ""
+
+#. 0: count; 1: after
+#: src/lib/stores/power.svelte.ts
+msgid "Stops {0} running guests, then powers off the host. {1}"
+msgstr ""
+
+#. 0: powerDuration(preflight.estimatedSeconds)
+#: src/lib/stores/power.svelte.ts
+msgid "Shutting guests down takes up to {0}; any still running after their timeout are forced off."
+msgstr ""
+
+#. 0: stops
+#: src/lib/stores/power.svelte.ts
+msgid "Hand-offs and migrations run one at a time. {0}"
+msgstr ""
+
+#. 0: target
+#: src/lib/stores/power.svelte.ts
+msgid "Migrating to {0}"
+msgstr ""
+
+#. 0: target
+#: src/lib/stores/power.svelte.ts
+msgid "Handing off to {0}"
+msgstr ""
+
+#. 0: target
+#: src/lib/stores/power.svelte.ts
+msgid "Handed off to {0}"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+#: src/lib/stores/power.svelte.ts
+msgid "Handed off"
+msgstr ""
+
+#. 0: target
+#: src/lib/stores/power.svelte.ts
+msgid "Migrated to {0}"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+#: src/lib/stores/power.svelte.ts
+msgid "Migrated"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Not moved"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+#: src/lib/stores/power.svelte.ts
+msgid "Shutting down"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Confirm.svelte
+#: src/lib/stores/power.svelte.ts
+#: src/lib/stores/power.svelte.ts
+msgid "Shut down"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Forced off"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Already stopped"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Not stopped"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Checking guests"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Entering maintenance"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Moving cluster leadership to another node"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Handing off protected guests"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Migrating guests"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Stopping containers"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Stopping VMs"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Stopping jails"
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Cluster.svelte
+#: src/lib/components/custom/System/Power/Operation.svelte
+#: src/lib/components/custom/System/Power/StatusChip.svelte
+#: src/lib/components/skeleton/TreeViewCluster.svelte
+#: src/lib/components/skeleton/TreeViewCluster.svelte
+#: src/lib/components/zen/NodeSwitcher.svelte
+#: src/lib/components/zen/NodeSwitcher.svelte
+#: src/lib/stores/power.svelte.ts
+msgid "In maintenance"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Rebooting the host"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Powering off the host"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "The host is shutting down"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Finishing"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Hand off protected guests"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Migrate guests"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Stop containers"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Stop VMs"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Stop jails"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Reboot the host"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Host is back"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Power off the host"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Host shuts down"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Confirm.svelte
+#: src/lib/stores/power.svelte.ts
+msgid "Enter maintenance"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Node is in maintenance"
+msgstr ""
+
+#. 0: node
+#: src/lib/stores/power.svelte.ts
+msgid "Rebooting {0}. This page reloads when it’s back."
+msgstr ""
+
+#. 0: node
+#: src/lib/stores/power.svelte.ts
+msgid "Rebooting {0}"
+msgstr ""
+
+#. 0: node
+#: src/lib/stores/power.svelte.ts
+msgid "Shutting down {0}. This page reloads if it starts again."
+msgstr ""
+
+#. 0: node
+#: src/lib/stores/power.svelte.ts
+msgid "Shutting Down {0}"
+msgstr ""
+
+#. 0: name(id)
+#: src/lib/stores/power.svelte.ts
+msgid "Hand off to {0}"
+msgstr ""
+
+#. 0: name(id)
+#: src/lib/stores/power.svelte.ts
+msgid "Hand off to {0}, stopped"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Shut down here"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Leave here, stopped"
+msgstr ""
+
+#. 0: node.hostname
+#: src/lib/stores/power.svelte.ts
+msgid "Migrate to {0}"
+msgstr ""
+
+#. 0: this.node
+#: src/lib/stores/power.svelte.ts
+msgid "No answer from {0}. Retrying…"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+#: src/lib/stores/power.svelte.ts
+msgid "The check couldn’t run."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+#: src/lib/stores/power.svelte.ts
+msgid "The operation couldn’t start."
+msgstr ""
+
+#. 0: node
+#: src/lib/stores/power.svelte.ts
+msgid "No answer from {0}."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "A maintenance operation is still running on this node. Wait for it to finish first."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+#: src/lib/stores/power.svelte.ts
+msgid "Maintenance couldn’t be ended."
+msgstr ""
+
+#. 0: node
+#: src/lib/stores/power.svelte.ts
+msgid "Maintenance ended on {0}"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Sylve stopped checking because you signed out."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "It took too long."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "It couldn’t be moved back."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "The failover back failed."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "The failover back was rolled back."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "The node it’s on isn’t in the cluster anymore."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "The migration back failed."
+msgstr ""
+
+#. 0: node
+#: src/lib/stores/power.svelte.ts
+msgid "The cluster’s node list doesn’t include {0}."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "The cluster’s node list couldn’t be loaded."
+msgstr ""
+
+#. 0: node
+#: src/lib/stores/power.svelte.ts
+msgid "Moved 1 guest back to {0}"
+msgstr ""
+
+#. 0: queue.length; 1: node
+#: src/lib/stores/power.svelte.ts
+msgid "Moved {0} guests back to {1}"
+msgstr ""
+
+#. 0: failed[0].name; 1: node
+#: src/lib/stores/power.svelte.ts
+msgid "Couldn’t move {0} back to {1}"
+msgstr ""
+
+#. 0: failed.length; 1: node
+#: src/lib/stores/power.svelte.ts
+msgid "Couldn’t move {0} guests back to {1}"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Waiting to move back"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+#: src/lib/stores/power.svelte.ts
+msgid "Moving back…"
+msgstr ""
+
+#. 0: this.node
+#: src/lib/stores/power.svelte.ts
+msgid "Back on {0}"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Comes back by itself after maintenance"
+msgstr ""
+
+#. 0: this.nodeName(found.currentNodeId)
+#: src/lib/stores/power.svelte.ts
+msgid "Now on {0}"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+#: src/lib/stores/power.svelte.ts
+msgid "This operation couldn’t be read."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "The remaining guests couldn’t be forced off."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "The operation couldn’t be cancelled."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "The decision couldn’t be sent."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "The guests couldn’t be started."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+#: src/lib/stores/power.svelte.ts
+msgid "The history couldn’t be loaded."
+msgstr ""
+
+#: src/lib/components/skeleton/BottomPanel.svelte
+msgid "Host Power - Reboot, Shut Down or Maintenance"
+msgstr ""
+
+#: src/lib/components/skeleton/BottomPanel.svelte
+msgid "Host Power - Force Stop Guests"
+msgstr ""
+
+#: src/lib/components/skeleton/BottomPanel.svelte
+msgid "Host Power - Cancel"
+msgstr ""
+
+#: src/lib/components/skeleton/BottomPanel.svelte
+msgid "Host Power - Decide After Failure"
+msgstr ""
+
+#: src/lib/components/skeleton/BottomPanel.svelte
+msgid "Host Power - Start Guests"
+msgstr ""
+
+#: src/lib/components/skeleton/BottomPanel.svelte
+msgid "Host Power - Enter Maintenance"
+msgstr ""
+
+#: src/lib/components/skeleton/BottomPanel.svelte
+msgid "Host Power - Exit Maintenance"
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Cluster.svelte
+#: src/lib/components/custom/DataCenter/Cluster.svelte
+#: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
+#: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
+#: src/lib/components/zen/System/Power/Banner.svelte
+#: src/lib/components/zen/System/Power/Menu.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Exit Maintenance"
+msgstr ""
+
+#. 0: offlineExitName
+#: src/lib/components/custom/DataCenter/Cluster.svelte
+msgid "Take {0} out of maintenance?"
+msgstr ""
+
+#. 0: offlineExitName
+#. 0: member.hostname
+#: src/lib/components/custom/DataCenter/Cluster.svelte
+#: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
+msgid "Once {0} leaves maintenance, the cluster may start the protected guests it still owns on other nodes, because it’s offline."
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Cluster.svelte
+#: src/lib/components/custom/System/Power/Operation.svelte
+#: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
+#: src/lib/components/zen/System/Power/Banner.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Exiting…"
+msgstr ""
+
+#: src/lib/components/custom/Task/Activity.svelte
+msgid "Part of a host reboot or shutdown"
+msgstr ""
+
+#: src/lib/components/custom/Task/Activity.svelte
+msgid "Host power"
+msgstr ""
+
+#. 0: node
+#: src/lib/components/custom/System/Power/Confirm.svelte
+msgid "Put {0} in maintenance?"
+msgstr ""
+
+#. 0: node
+#. 0: node
+#: src/lib/components/custom/System/Power/Confirm.svelte
+#: src/lib/components/zen/System/Power/Confirm.svelte
+msgid "Reboot {0}?"
+msgstr ""
+
+#. 0: node
+#: src/lib/components/custom/System/Power/Confirm.svelte
+msgid "Shut down {0}?"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Confirm.svelte
+msgid "Enter maintenance first"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Confirm.svelte
+#: src/lib/components/zen/System/Power/Confirm.svelte
+msgid "Protected guests move to other nodes instead of going down, and the cluster keeps new guests off this node until maintenance ends."
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Confirm.svelte
+msgid "Leave maintenance when it’s back"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Confirm.svelte
+msgid "Turn this off to check the node first and end maintenance yourself."
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Confirm.svelte
+msgid "Reason (optional)"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Confirm.svelte
+#: src/lib/components/zen/System/Power/Confirm.svelte
+msgid "For example, replacing a disk"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Confirm.svelte
+#: src/lib/components/zen/System/Power/Confirm.svelte
+msgid "Checking guests and running tasks…"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Confirm.svelte
+msgid "Can’t enter maintenance yet"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Confirm.svelte
+msgid "Can’t reboot yet"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Confirm.svelte
+msgid "Can’t shut down yet"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Confirm.svelte
+msgid "Wait for these to finish. This list updates every few seconds."
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Confirm.svelte
+#: src/lib/components/custom/System/Power/Operation.svelte
+#: src/lib/components/zen/System/Power/Confirm.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Step"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Confirm.svelte
+#: src/lib/components/zen/System/Power/Confirm.svelte
+msgid "Plan"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Confirm.svelte
+msgid "Waits up to"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Confirm.svelte
+msgid "Starts at boot"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Confirm.svelte
+#: src/lib/components/custom/System/Power/Confirm.svelte
+#: src/lib/components/zen/System/Power/Confirm.svelte
+#: src/lib/components/zen/System/Power/Confirm.svelte
+msgid "Protected by replication"
+msgstr ""
+
+#. 0: guest.name || guest.guestId
+#. 0: guest.name || guest.guestId
+#: src/lib/components/custom/System/Power/Confirm.svelte
+#: src/lib/components/zen/System/Power/Confirm.svelte
+msgid "Plan for {0}"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Confirm.svelte
+#: src/lib/components/custom/System/Power/Menu.svelte
+#: src/lib/components/custom/System/Power/Operation.svelte
+msgid "You don’t have permission to power this node off."
+msgstr ""
+
+#: src/lib/components/custom/System/Power/HistoryPage.svelte
+msgid "View the selected operation and its guests"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/HistoryPage.svelte
+msgid "This node hasn’t been rebooted or shut down from Sylve yet"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Menu.svelte
+msgid "Reboot or shut down this node"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Menu.svelte
+msgid "<0/>Show progress"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Menu.svelte
+msgid "<0/>Reboot…"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Menu.svelte
+msgid "<0/>Shut down…"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Menu.svelte
+#: src/lib/components/custom/System/Power/StatusChip.svelte
+msgid "<0/>Exit maintenance"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Menu.svelte
+msgid "<0/>Enter maintenance…"
+msgstr ""
+
+#. 0: node
+#: src/lib/components/custom/System/Power/Operation.svelte
+msgid "This view picks up again when {0} answers. It stays in maintenance until you exit it."
+msgstr ""
+
+#. 0: node
+#: src/lib/components/custom/System/Power/Operation.svelte
+msgid "This view picks up again when {0} answers. Guests set to start at boot start then."
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+msgid "Nothing starts here until you exit maintenance. After that, Move back brings the guests that were moved to other nodes back here."
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+msgid "Move back brings the guests that were moved to other nodes back here, one at a time."
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Nothing starts here until you exit maintenance."
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Guests set to start at boot were started again. Start Guests starts the others that were running before."
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+msgid "Start Guests starts every guest that was running before, in startup order. Guests already running are left alone."
+msgstr ""
+
+#. 0: node
+#: src/lib/components/custom/System/Power/Operation.svelte
+msgid "Waiting for {0} to come back…"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+msgid "Powered off"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+msgid "Connection lost. Reconnecting…"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+msgid "Waiting for your decision"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Rebooted"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+msgid "All guests stopped"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+msgid "Out of maintenance"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+msgid "Powered off and started again"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+msgid "Host Power"
+msgstr ""
+
+#. 0: node; 1: id; 2: op ? ` · ${powerSourceLabel(op)}` \\: ''
+#: src/lib/components/custom/System/Power/Operation.svelte
+msgid "{0} · Operation {1}{2}"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Loading the operation…"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+msgid "Retry it, skip it and carry on with the other guests, or abort."
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Retry it, skip it (it’s shut down with the other guests instead), or abort."
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Aborting leaves the host running and the node in maintenance; guests already moved or stopped stay that way."
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+msgid "Aborting leaves the host running and the guests already stopped stay stopped."
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Task"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Started guests"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Every guest that was running is running again."
+msgstr ""
+
+#. 0: guest.taskId
+#: src/lib/components/custom/System/Power/Operation.svelte
+msgid "Start queued (task {0})"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+msgid "Power off the guests that are still running, without waiting? Unsaved data in them may be lost."
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Forcing…"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+msgid "Force stop"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Aborting…"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Skipping…"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Skip"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+msgid "Force stop now"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+msgid "Exit maintenance"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+msgid "Start guests"
+msgstr ""
+
+#. 0: node
+#: src/lib/components/custom/System/Power/Operation.svelte
+msgid "Exit maintenance on {0} first."
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+msgid "Move back"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/StatusChip.svelte
+msgid "Show progress"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/StatusChip.svelte
+#: src/lib/components/zen/System/Power/Banner.svelte
+msgid "Ends by itself once the node is back from the reboot."
+msgstr ""
+
+#: src/lib/components/custom/System/Updates/Layout.svelte
+msgid "Reboot now…"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
+#: src/lib/components/zen/System/Power/Confirm.svelte
+#: src/lib/components/zen/System/Power/Menu.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "You don’t have permission to power this node off"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
+#: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
+msgid "This node is offline"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
+msgid "Entering Maintenance"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
+#: src/lib/components/zen/System/Power/History.svelte
+msgid "Maintenance"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
+#: src/lib/components/zen/System/Power/Menu.svelte
+msgid "Reboot…"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
+#: src/lib/components/zen/System/Power/Menu.svelte
+msgid "Shut Down…"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
+#: src/lib/components/zen/System/Power/Menu.svelte
+msgid "Enter Maintenance…"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
+msgid "Power History"
+msgstr ""
+
+#. 0: member.hostname
+#: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
+msgid "Take {0} Out of Maintenance?"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Banner.svelte
+msgid "Decide"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Banner.svelte
+#: src/lib/components/zen/System/Power/Menu.svelte
+msgid "Show Progress"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Replication/Policies/Move.svelte
+#: src/lib/components/zen/System/Power/Banner.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "In Maintenance"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Confirm.svelte
+msgid "Still checking the node"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Confirm.svelte
+msgid "Wait for the items listed to finish"
+msgstr ""
+
+#. 0: node
+#: src/lib/components/zen/System/Power/Confirm.svelte
+msgid "Enter Maintenance on {0}?"
+msgstr ""
+
+#. 0: node
+#: src/lib/components/zen/System/Power/Confirm.svelte
+msgid "Shut Down {0}?"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Confirm.svelte
+msgid "Can’t Enter Maintenance Yet"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Confirm.svelte
+msgid "Can’t Reboot Yet"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Confirm.svelte
+msgid "Can’t Shut Down Yet"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Confirm.svelte
+msgid "Enter Maintenance First"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Confirm.svelte
+msgid "Leave Maintenance When It’s Back"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Confirm.svelte
+msgid "Once the host is back and has rejoined the cluster, maintenance ends by itself and guests set to start at boot start. Turn this off to check the node first and end maintenance yourself."
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Confirm.svelte
+msgid "Reason <0>(Optional)</0>"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Confirm.svelte
+msgid "This list updates every few seconds."
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Confirm.svelte
+msgid "Waits Up To"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Confirm.svelte
+msgid "Starts at Boot"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/History.svelte
+msgid "Reboots"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/History.svelte
+msgid "Shutdowns"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/History.svelte
+msgid "Console Shutdowns"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/History.svelte
+msgid "Guest Drains"
+msgstr ""
+
+#. 0: node
+#: src/lib/components/zen/System/Power/History.svelte
+msgid "Power · {0}"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/History.svelte
+msgid "Search operations, people or results…"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/History.svelte
+msgid "No operations match these filters."
+msgstr ""
+
+#: src/lib/components/zen/System/Power/History.svelte
+msgid "This node hasn’t been rebooted or shut down from Sylve yet."
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Menu.svelte
+msgid "<0/> Power <1/>"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Needs a decision"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "This Operation Isn’t Available"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Couldn’t Load the Operation. Retrying…"
+msgstr ""
+
+#. 0: node
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Waiting for {0} to Come Back…"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Powered Off"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Shutting Down"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Waiting for Your Decision"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "All Guests Stopped"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Out of Maintenance"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Powered Off and Started Again"
+msgstr ""
+
+#. 0: node
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "This picks up again when {0} answers. It stays in maintenance until you exit it."
+msgstr ""
+
+#. 0: node
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "This picks up again when {0} answers. Guests set to start at boot start then."
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "It stays off until someone powers it on. Guests set to start at boot start then."
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Guests that don’t shut down in time are forced off."
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Nothing starts here until you exit maintenance. After that, Move Back brings the guests that were moved to other nodes back here."
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Move Back brings the guests that were moved to other nodes back here, one at a time."
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Start Guests starts every guest that was running before, in startup order."
+msgstr ""
+
+#. 0: id; 1: op ? ` · ${powerSourceLabel(op)}` \\: ''; 2: op?.finishedAt ? ` · Finished ${when(op.finishedAt)}` \\: op?.startedAt ? ` · Started ${when(op.startedAt)}` \\: ''
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Operation {0}{1}{2}"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Retry it, skip it and carry on with the others, or abort."
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Aborting leaves the host running; guests already stopped stay stopped."
+msgstr ""
+
+#. 0: guest.taskId
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Start queued as task {0}"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "<0/> Power off the guests that are still running, without waiting? Unsaved data in them may be lost."
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Force Stop Now"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Start Guests"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Move Back"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Moving Back…"
+msgstr ""
+
+#. 0: node
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Exit maintenance on {0} first"
+msgstr ""
+
+#: src/lib/components/zen/System/Updates/Packages.svelte
+msgid "Reboot Now…"
 msgstr ""
