@@ -369,6 +369,29 @@ func validateCPUPins(
 	return nil
 }
 
+func (s *Service) checkVNCPortFreeForNewVM(port int) error {
+	var count int64
+	if err := s.DB.Model(&vmModels.VM{}).
+		Where("vnc_port = ?", port).
+		Count(&count).Error; err != nil {
+		return fmt.Errorf("failed_to_check_vnc_port_usage: %w", err)
+	}
+	if count > 0 {
+		return fmt.Errorf("vnc_port_already_in_use_by_another_vm")
+	}
+	return nil
+}
+
+func (s *Service) claimNewVMVNCPort(requested int) (int, error) {
+	if requested == 0 {
+		return s.getNextFreeVNCPort()
+	}
+	if err := s.checkVNCPortFreeForNewVM(requested); err != nil {
+		return 0, err
+	}
+	return requested, nil
+}
+
 func (s *Service) validateCreate(data libvirtServiceInterfaces.CreateVMRequest, ctx context.Context) error {
 	bootROM, err := parseBootROMValue(data.BootROM)
 	if err != nil {
@@ -571,21 +594,13 @@ func (s *Service) validateCreate(data libvirtServiceInterfaces.CreateVMRequest, 
 			return err
 		}
 
-		if data.VNCPort < 1 || data.VNCPort > 65535 {
+		if data.VNCPort < 0 || data.VNCPort > 65535 {
 			return fmt.Errorf("vnc_port_must_be_between_1_and_65535")
-		} else {
-			var count int64
-
-			if err := s.DB.Model(&vmModels.VM{}).
-				Where("vnc_port = ?", data.VNCPort).
-				Count(&count).Error; err != nil {
-				return fmt.Errorf("failed_to_check_vnc_port_usage: %w", err)
+		}
+		if data.VNCPort != 0 {
+			if err := s.checkVNCPortFreeForNewVM(data.VNCPort); err != nil {
+				return err
 			}
-
-			if count > 0 {
-				return fmt.Errorf("vnc_port_already_in_use_by_another_vm")
-			}
-
 			if utils.IsTCPPortInUse(data.VNCPort) {
 				return fmt.Errorf("vnc_port_already_in_use_by_another_service")
 			}
@@ -1192,11 +1207,28 @@ func (s *Service) CreateVM(data libvirtServiceInterfaces.CreateVMRequest, ctx co
 		})
 	}
 
-	if err := s.DB.
-		Session(&gorm.Session{FullSaveAssociations: true}).
-		Create(vm).Error; err != nil {
-		logger.L.Debug().Err(err).Msg("create_vm: failed to create vm with associations")
-		return fmt.Errorf("failed_to_create_vm_with_associations: %w", err)
+	err = func() error {
+		s.vncPortMu.Lock()
+		defer s.vncPortMu.Unlock()
+
+		if vm.VNCEnabled {
+			port, err := s.claimNewVMVNCPort(vm.VNCPort)
+			if err != nil {
+				return err
+			}
+			vm.VNCPort = port
+		}
+
+		if err := s.DB.
+			Session(&gorm.Session{FullSaveAssociations: true}).
+			Create(vm).Error; err != nil {
+			logger.L.Debug().Err(err).Msg("create_vm: failed to create vm with associations")
+			return fmt.Errorf("failed_to_create_vm_with_associations: %w", err)
+		}
+		return nil
+	}()
+	if err != nil {
+		return err
 	}
 	cleanupRIDArtifacts = true
 	if unlockSwitchLifecycle != nil {

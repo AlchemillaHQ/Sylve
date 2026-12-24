@@ -12,6 +12,7 @@
 	import type { Download } from '$lib/types/utilities/downloader';
 	import { buildPassablePCI } from '$lib/utils/system/pci';
 	import { generatePassword } from '$lib/utils/string';
+	import { freeVNCPort } from '$lib/utils/vm/vnc';
 	import {
 		getVMCreateErrorMessage,
 		handleCSMWrapCPUError,
@@ -85,7 +86,7 @@
 		advanced: {
 			vncEnabled: true,
 			serial: isDemoMode,
-			vncPort: isDemoMode ? Math.floor(Math.random() * (5999 - 5900 + 1)) + 5900 : 0,
+			vncPort: 0,
 			vncBind: '127.0.0.1',
 			vncPassword: generatePassword(),
 			vncWait: false,
@@ -207,6 +208,17 @@
 		},
 		{ initialValue: [] }
 	);
+
+	let autoVNCPort = 0;
+
+	function suggestVNCPort() {
+		const port = Number(modal.advanced.vncPort);
+		if (port && port !== autoVNCPort) return;
+		autoVNCPort = freeVNCPort(vms.current);
+		modal.advanced.vncPort = autoVNCPort;
+	}
+
+	watch(() => vms.current, suggestVNCPort);
 
 	const clusterNodes = resource(
 		() => 'cluster-nodes',
@@ -396,6 +408,7 @@
 		const data: CreateData = $state.snapshot(modal);
 		const maxVCPUs = isDemoMode ? 1 : (selectedNodeCPUInfo?.maxVCPUs ?? 0);
 		if (!isValidCreateData(data, downloads.current || [], maxVCPUs)) return;
+		if (Number(data.advanced.vncPort) === autoVNCPort) data.advanced.vncPort = 0;
 
 		loading = true;
 		try {
@@ -422,6 +435,7 @@
 
 	function resetModal() {
 		modal = options;
+		suggestVNCPort();
 		reconcileBootROM(selectedNodeArchitecture);
 		if (isDemoMode) {
 			demoProfileId = defaultDemoProfile.id;

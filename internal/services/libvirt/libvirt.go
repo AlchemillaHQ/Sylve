@@ -51,10 +51,10 @@ type Service struct {
 	Conn        *libvirt.Libvirt
 	uri         string
 
-	actionMutex              sync.Mutex
-	crudMutex                sync.Mutex
-	vmTemplateTargetCreateMu sync.Mutex
-	startAdmitFn             func() error
+	actionMutex  sync.Mutex
+	crudMutex    sync.Mutex
+	vncPortMu    sync.Mutex
+	startAdmitFn func() error
 
 	vmUsageSource        vmUsageDomainSource
 	metricsCache         metrics.Cache[metrics.VM]

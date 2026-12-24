@@ -49,7 +49,7 @@ type CreateVMRequest struct {
 
 	Serial        *bool  `json:"serial"`
 	VNCEnabled    *bool  `json:"vncEnabled"`
-	VNCPort       int    `json:"vncPort"`
+	VNCPort       int    `json:"vncPort"` // 1-65535, or 0 to let the node pick a free port from 5900
 	VNCBind       string `json:"vncBind"`
 	VNCPassword   string `json:"vncPassword"`
 	VNCResolution string `json:"vncResolution"`

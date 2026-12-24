@@ -1006,8 +1006,8 @@ func (s *Service) createVMFromTemplateTarget(
 	var vm vmModels.VM
 
 	err = func() error {
-		s.vmTemplateTargetCreateMu.Lock()
-		defer s.vmTemplateTargetCreateMu.Unlock()
+		s.vncPortMu.Lock()
+		defer s.vncPortMu.Unlock()
 
 		vncPort, err := s.getNextFreeVNCPort()
 		if err != nil {

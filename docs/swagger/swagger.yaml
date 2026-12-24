@@ -8156,6 +8156,7 @@ definitions:
       vncPassword:
         type: string
       vncPort:
+        description: 1-65535, or 0 to let the node pick a free port from 5900
         type: integer
       vncResolution:
         type: string

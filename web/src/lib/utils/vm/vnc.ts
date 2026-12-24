@@ -35,3 +35,10 @@ export const resolutions = [
 	{ label: '2560x1080', value: '2560x1080' },
 	{ label: '3440x1440', value: '3440x1440' }
 ];
+
+export function freeVNCPort(vms: { vncPort: number }[]): number {
+	const used = new Set(vms.map((vm) => vm.vncPort));
+	let port = 5900;
+	while (used.has(port) && port < 65535) port += 1;
+	return port;
+}

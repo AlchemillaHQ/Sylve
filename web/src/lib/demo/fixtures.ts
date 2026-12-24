@@ -15,6 +15,7 @@ import { handleDemoStorageRequest } from './storage-fixtures';
 import { handleDemoDirectoryRequest } from './directory-fixtures';
 import { handleDemoGuardRequest } from './guard-fixtures';
 import { DomainState, type VMBootRom } from '$lib/types/vm/vm';
+import { freeVNCPort } from '$lib/utils/vm/vnc';
 import { demoPackages } from './package-fixtures';
 import { demoHostUpdates } from './host-update-fixtures';
 import {
@@ -1914,7 +1915,7 @@ function createDemoVM(config: DemoRequestConfig, hostname: string): DemoClientRe
 		id: nextGuestDatabaseId(),
 		name,
 		rid,
-		vncPort: numberField(payload, 'vncPort', 5900),
+		vncPort: numberField(payload, 'vncPort') || freeVNCPort(virtualMachines[hostname]),
 		state: 5,
 		cpuPinning: null,
 		iso: profile.media.uuid,

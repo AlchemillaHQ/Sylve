@@ -16,6 +16,7 @@ import type { CPUPin, CreateVMRequest, VM, VMBootRom } from '$lib/types/vm/vm';
 import { parseSizeInputToBytes } from '$lib/utils/bytes';
 import { generatePassword, isValidIPv4, isValidIPv6 } from '$lib/utils/string';
 import { getInstallMedia } from '$lib/utils/utilities/downloader';
+import { freeVNCPort } from '$lib/utils/vm/vnc';
 
 export type Step = 'basics' | 'hardware' | 'storage' | 'network' | 'console' | 'extras';
 
@@ -126,13 +127,6 @@ export type TextKey = { [K in keyof Draft]: string extends Draft[K] ? K : never 
 
 export function defaultBootRom(architecture: Architecture | undefined): VMBootRom {
 	return architecture === 'arm64' ? 'uboot' : 'uefi';
-}
-
-export function freeVNCPort(vms: VM[]): number {
-	const used = new Set(vms.map((vm) => vm.vncPort));
-	let port = 5900;
-	while (used.has(port) && port < 65535) port += 1;
-	return port;
 }
 
 export function initialDraft(vms: VM[], architecture: Architecture | undefined): Draft {
@@ -408,8 +402,9 @@ export function problems(draft: Draft, context: Context): Partial<Record<Field, 
 	return issues;
 }
 
-export function createRequest(draft: Draft): CreateVMRequest {
+export function createRequest(draft: Draft, autoVNCPort: string): CreateVMRequest {
 	const disk = draft.diskType !== 'none';
+	const vncPort = draft.vncPort.trim();
 	return {
 		name: draft.name.trim(),
 		rid: Number(draft.rid.trim()),
@@ -431,7 +426,7 @@ export function createRequest(draft: Draft): CreateVMRequest {
 		tpmEmulation: draft.tpm,
 		serial: draft.serial,
 		vncEnabled: draft.vnc,
-		vncPort: draft.vnc ? Number(draft.vncPort.trim()) : 0,
+		vncPort: draft.vnc && vncPort !== autoVNCPort ? Number(vncPort) : 0,
 		vncBind: draft.vncBind.trim(),
 		vncPassword: draft.vncPassword,
 		vncWait: draft.vnc && draft.vncWait,
