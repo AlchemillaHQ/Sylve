@@ -79,6 +79,23 @@ func TestEmbeddedRCScriptMatchesInstaller(t *testing.T) {
 	}
 }
 
+func TestPortRCScriptMatchesEmbedded(t *testing.T) {
+	port, err := os.ReadFile("../../../contrib/port/sysutils/sylve/files/sylve.in")
+	if err != nil {
+		t.Fatal(err)
+	}
+	expanded := strings.NewReplacer("%%PREFIX%%", "/usr/local", "%%ETCDIR%%", "/usr/local/etc/sylve").Replace(string(port))
+	embedded := string(rcScript)
+	if start := strings.Index(embedded, "#\n# Vendored by"); start >= 0 {
+		if end := strings.Index(embedded[start:], "\n\n"); end >= 0 {
+			embedded = embedded[:start] + embedded[start+end+1:]
+		}
+	}
+	if expanded != embedded {
+		t.Fatal("contrib/port/sysutils/sylve/files/sylve.in differs from internal/services/power/rcd/sylve")
+	}
+}
+
 func TestRCScriptStates(t *testing.T) {
 	for _, test := range []struct {
 		name    string
