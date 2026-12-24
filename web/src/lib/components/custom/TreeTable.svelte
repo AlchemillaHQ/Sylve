@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Column, Row, TreeTableState } from '$lib/types/components/tree-table';
-	import { hasRowsChanged, matchAny } from '$lib/utils/table';
+	import { addRowSelectionControls, hasRowsChanged, matchAny } from '$lib/utils/table';
 	import { getAllRows, pruneEmptyChildren } from '$lib/utils/tree-table';
 	import { deepEqual } from 'fast-equals';
 	import { watch, Debounced } from 'runed';
@@ -276,6 +276,7 @@
 
 		table?.on('rowSelected', updateParentActiveRows);
 		table?.on('rowDeselected', updateParentActiveRows);
+		if (table) addRowSelectionControls(table, multipleSelect);
 
 		if (movable) {
 			table?.on('rowMoved', () => {

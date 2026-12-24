@@ -303,6 +303,24 @@ func TestProcessWolTask_TableDriven(t *testing.T) {
 	}
 }
 
+func TestProcessWolTaskRefusedWhileStartsAreClosed(t *testing.T) {
+	svc, db := newWoLTaskTestService(t)
+	mac := "f6:94:a4:b3:aa:31"
+	macID := wolSeedMACObject(t, db, "vm-closed-mac", mac)
+	wolSeedVMWithMACObject(t, db, 311, "vm-closed", true, macID)
+	starts := 0
+	svc.wolStartVMFn = func(vmModels.VM) error {
+		starts++
+		return nil
+	}
+	svc.SetGuestStartAdmission(func() error { return errors.New("node_in_maintenance") })
+
+	status := svc.processWolTask(utilitiesModels.WoL{Mac: mac, Status: "pending"})
+	if status != "start_refused: node_in_maintenance" || starts != 0 {
+		t.Fatalf("status = %q, starts = %d", status, starts)
+	}
+}
+
 func TestProcessQueuedWolTask_UpdatesStatus(t *testing.T) {
 	svc, db := newWoLTaskTestService(t)
 

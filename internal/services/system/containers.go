@@ -15,9 +15,22 @@ type ContainerRuntime interface {
 	Reconcile(context.Context) error
 }
 
-func containerServiceSet(services []models.AvailableService) error {
-	if slices.Contains(services, models.Containers) && !slices.Contains(services, models.Firewall) {
-		return errors.New("container_firewall_required")
+var firewallDependents = []struct {
+	service models.AvailableService
+	code    string
+}{
+	{models.Containers, "container_firewall_required"},
+	{models.Guard, "guard_firewall_required"},
+}
+
+func firewallRequired(services []models.AvailableService, service models.AvailableService) error {
+	if !slices.Contains(services, service) || slices.Contains(services, models.Firewall) {
+		return nil
+	}
+	for _, dependent := range firewallDependents {
+		if dependent.service == service {
+			return errors.New(dependent.code)
+		}
 	}
 	return nil
 }
@@ -38,7 +51,7 @@ func (s *Service) setContainersEnabled(ctx context.Context, enabled bool, extern
 			return nil
 		}
 		services := servicesWithState(basic.Services, models.Containers, enabled)
-		if err := containerServiceSet(services); err != nil {
+		if err := firewallRequired(services, models.Containers); err != nil {
 			conflict = newSettingsError(SettingsErrorConflict, err.Error(), string(models.Containers), nil)
 			return nil
 		}

@@ -127,10 +127,7 @@ quality:
 	npm run check --prefix web
 
 quality-fix:
-	git ls-files -z --cached --others --exclude-standard -- '*.go' | \
-		xargs -0 sh -c 'for file do [ -f "$$file" ] && printf "./%s\000" "$$file"; done' sh | \
-		xargs -0 gofmt -w
-	npm run lint:fix --prefix web
+	DEPTH="$(DEPTH)" ALL="$(ALL)" ./scripts/quality-fix.sh
 
 test: csmwrap-assets
 	go test -tags=nosqlite $(GO_TEST_FLAGS) -short ./... ./internal/testutil/zfstest ./internal/assets/csmwrap

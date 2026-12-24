@@ -12,6 +12,7 @@ import { fileExplorerDownloadQuery } from '$lib/api/system/file-explorer';
 import type { APIResponse } from '$lib/types/common';
 import type { FileNode } from '$lib/types/system/file-explorer';
 import { formatBytesBinary } from '$lib/utils/bytes';
+import { nodeKindChar, parseMode, protectionReason, symbolicMode } from '$lib/utils/explorer';
 import { getAPIErrorText } from '$lib/utils/http';
 import { getFileIcon } from '$lib/utils/icons';
 
@@ -124,32 +125,6 @@ export function downloadBlock(node: FileNode): string {
 	return '';
 }
 
-export function protectionReason(reason: string | undefined, mount?: string): string {
-	switch (reason) {
-		case undefined:
-		case '':
-			return '';
-		case 'root':
-			return 'The root folder can’t be changed.';
-		case 'system_folder':
-			return 'Items directly under / belong to the operating system.';
-		case 'base_system':
-			return 'It’s part of the FreeBSD base system.';
-		case 'mount_point':
-			return mount ? `${mount} is mounted here.` : 'Another file system is mounted here.';
-		case 'contains_mount_point':
-			return 'Another file system is mounted inside it.';
-		case 'jail_root':
-			return 'It’s the root folder of a jail.';
-		case 'sylve_data':
-			return 'Sylve keeps its own data here.';
-		case 'contains_sylve_data':
-			return 'Sylve’s own data is inside it.';
-		default:
-			return 'It’s protected.';
-	}
-}
-
 export function changeBlock(node: FileNode): string {
 	return protectionReason(node.protected, node.mount);
 }
@@ -252,31 +227,8 @@ export function transferErrorMessage(
 }
 
 export function permissionString(node: FileNode): string {
-	const mode = node.mode ? parseInt(node.mode, 8) : NaN;
-	if (!Number.isFinite(mode)) return '';
-	const kind = isFolder(node)
-		? 'd'
-		: node.special === 'fifo'
-			? 'p'
-			: node.special === 'socket'
-				? 's'
-				: node.special === 'device'
-					? 'c'
-					: '-';
-	const triplet = (shift: number, special: boolean, mark: string) => {
-		const execute = (mode & (1 << shift)) !== 0;
-		return (
-			(mode & (4 << shift) ? 'r' : '-') +
-			(mode & (2 << shift) ? 'w' : '-') +
-			(special ? (execute ? mark : mark.toUpperCase()) : execute ? 'x' : '-')
-		);
-	};
-	return (
-		kind +
-		triplet(6, (mode & 0o4000) !== 0, 's') +
-		triplet(3, (mode & 0o2000) !== 0, 's') +
-		triplet(0, (mode & 0o1000) !== 0, 't')
-	);
+	const mode = parseMode(node.mode);
+	return mode === null ? '' : symbolicMode(mode, nodeKindChar(node));
 }
 
 export function ownerLabel(node: FileNode): string {
@@ -309,6 +261,9 @@ const errorMessages: [RegExp, string][] = [
 	[/restore_in_progress/, 'A jail restore is running there. Try again when it finishes.'],
 	[/file_explorer_busy/, 'It’s busy. Something may still be using it.'],
 	[/file_explorer_no_space/, 'There isn’t enough free space.'],
+	[/file_explorer_unknown_user/, 'No user with that name or ID exists on this node.'],
+	[/file_explorer_unknown_group/, 'No group with that name or ID exists on this node.'],
+	[/file_explorer_invalid_mode/, 'That isn’t a valid permission mode.'],
 	[/superuser_required/, 'Only administrators can change files.']
 ];
 

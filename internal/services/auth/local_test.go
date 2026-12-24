@@ -10,9 +10,12 @@ package auth
 
 import (
 	"errors"
+	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/alchemillahq/sylve/internal"
+	"github.com/alchemillahq/sylve/internal/config"
 	"github.com/alchemillahq/sylve/internal/db/models"
 	clusterModels "github.com/alchemillahq/sylve/internal/db/models/cluster"
 
@@ -51,6 +54,7 @@ func newLocalTestService(t *testing.T) *Service {
 		&clusterModels.ACLGrant{},
 		&clusterModels.ACLRole{},
 		&clusterModels.SylveUser{},
+		&clusterModels.SylveUserMFA{},
 		&clusterModels.ACLGroup{},
 	)
 
@@ -280,6 +284,107 @@ func TestEditUserCanChangeAdminPassword(t *testing.T) {
 	}
 	if !updated.Admin {
 		t.Fatal("admin flag dropped by an edit that left it out")
+	}
+}
+
+func TestChangeOwnPasswordKeepsProfile(t *testing.T) {
+	svc := newLocalTestService(t)
+	u := seedUser(t, svc, models.User{
+		Username:            "alice",
+		Password:            "test-hash:old-password",
+		FullName:            "Alice Example",
+		Email:               "alice@example.com",
+		ConfirmGuestActions: true,
+		Source:              "local",
+	})
+
+	if err := svc.ChangeOwnPassword(u.ID, "old-password", "new-password", "192.0.2.1"); err != nil {
+		t.Fatalf("change password: %v", err)
+	}
+
+	var updated models.User
+	if err := svc.DB.First(&updated, u.ID).Error; err != nil {
+		t.Fatalf("reload user: %v", err)
+	}
+	if !svc.passwordHasher.Verify("new-password", updated.Password) {
+		t.Fatal("new password does not verify")
+	}
+	if updated.FullName != u.FullName || updated.Email != u.Email || !updated.ConfirmGuestActions {
+		t.Fatalf("profile changed: %+v", updated)
+	}
+}
+
+func TestChangeOwnPasswordChecksCurrentPassword(t *testing.T) {
+	svc := newLocalTestService(t)
+	u := seedUser(t, svc, models.User{Username: "alice", Password: "test-hash:old-password", Source: "local"})
+
+	for range maxLoginAttempts {
+		err := svc.ChangeOwnPassword(u.ID, "wrong-password", "new-password", "192.0.2.1")
+		if err == nil || err.Error() != "password_incorrect" {
+			t.Fatalf("wrong current password: %v", err)
+		}
+	}
+	var rateLimited *LoginRateLimitError
+	if err := svc.ChangeOwnPassword(u.ID, "old-password", "new-password", "192.0.2.1"); !errors.As(err, &rateLimited) {
+		t.Fatalf("after %d wrong attempts: %v", maxLoginAttempts, err)
+	}
+
+	var stored models.User
+	if err := svc.DB.First(&stored, u.ID).Error; err != nil {
+		t.Fatalf("reload user: %v", err)
+	}
+	if stored.Password != u.Password {
+		t.Fatal("password changed without the current password")
+	}
+}
+
+func TestChangeOwnPasswordOnlyForSylveAccounts(t *testing.T) {
+	for _, tt := range []struct {
+		user models.User
+		want string
+	}{
+		{models.User{Username: "pammy", Password: "test-hash:old-password", Source: "pam"}, "password_managed_externally"},
+		{models.User{Username: "keyonly", Password: "test-hash:old-password", Source: "local", DisablePassword: true}, "password_auth_disabled"},
+	} {
+		t.Run(tt.user.Username, func(t *testing.T) {
+			svc := newLocalTestService(t)
+			u := seedUser(t, svc, tt.user)
+			err := svc.ChangeOwnPassword(u.ID, "old-password", "new-password", "192.0.2.1")
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Fatalf("expected %s, got: %v", tt.want, err)
+			}
+		})
+	}
+}
+
+func TestChangeOwnPasswordClearsConfiguredAdminPassword(t *testing.T) {
+	previousConfig, previousPath := config.ParsedConfig, config.ConfigPath
+	t.Cleanup(func() {
+		config.ParsedConfig, config.ConfigPath = previousConfig, previousPath
+	})
+	config.ParsedConfig = &internal.SylveConfig{Admin: internal.BaseConfigAdmin{Password: "configured-password"}}
+	config.ConfigPath = filepath.Join(t.TempDir(), "config.json")
+
+	svc := newLocalTestService(t)
+	alice := seedUser(t, svc, models.User{Username: "alice", Password: "test-hash:old-password", Source: "local"})
+	admin := seedUser(t, svc, models.User{Username: "admin", Password: "test-hash:configured-password", Admin: true, Source: "local"})
+
+	if err := svc.ChangeOwnPassword(alice.ID, "old-password", "new-password", "192.0.2.1"); err != nil {
+		t.Fatalf("change alice's password: %v", err)
+	}
+	if config.ParsedConfig.Admin.Password != "configured-password" {
+		t.Fatal("another user's password change cleared the configured admin password")
+	}
+
+	if err := svc.ChangeOwnPassword(admin.ID, "configured-password", "new-admin-password", "192.0.2.1"); err != nil {
+		t.Fatalf("change admin password: %v", err)
+	}
+	written, err := config.ReadConfig(config.ConfigPath)
+	if err != nil {
+		t.Fatalf("read config: %v", err)
+	}
+	if config.ParsedConfig.Admin.Password != "" || written.Admin.Password != "" {
+		t.Fatalf("configured admin password left behind: %q / %q", config.ParsedConfig.Admin.Password, written.Admin.Password)
 	}
 }
 

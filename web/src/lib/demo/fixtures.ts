@@ -13,9 +13,18 @@ import { handleDemoAdminRequest } from './admin-fixtures';
 import { handleDemoNetworkRequest } from './network-fixtures';
 import { handleDemoStorageRequest } from './storage-fixtures';
 import { handleDemoDirectoryRequest } from './directory-fixtures';
-import type { VMBootRom } from '$lib/types/vm/vm';
+import { handleDemoGuardRequest } from './guard-fixtures';
+import { DomainState, type VMBootRom } from '$lib/types/vm/vm';
+import { freeVNCPort } from '$lib/utils/vm/vnc';
 import { demoPackages } from './package-fixtures';
 import { demoHostUpdates } from './host-update-fixtures';
+import {
+	demoNodeMaintenance,
+	demoPower,
+	demoPowerRoutes,
+	type DemoPowerGuest,
+	type DemoPowerPeer
+} from './power-fixtures';
 
 type DemoRequestConfig = {
 	url: string;
@@ -247,7 +256,8 @@ function liveNodes() {
 		...node,
 		cpuUsage: demoUsagePercent(node.hostname, 'cpu'),
 		memoryUsage: demoUsagePercent(node.hostname, 'memory'),
-		diskUsage: demoCapacityPercent(node.hostname, node.diskUsage)
+		diskUsage: demoCapacityPercent(node.hostname, node.diskUsage),
+		maintenance: demoNodeMaintenance(node.hostname)
 	}));
 }
 
@@ -793,20 +803,6 @@ const demoPools = [
 const demoBootstraps = [
 	{
 		pool: 'atlas',
-		name: 'freebsd-15.0',
-		label: 'FreeBSD 15.0-RELEASE',
-		dataset: 'atlas/sylve/bootstrap/freebsd-15.0',
-		mountPoint: '/atlas/sylve/bootstrap/freebsd-15.0',
-		major: 15,
-		minor: 0,
-		type: 'freebsd',
-		exists: true,
-		status: 'completed',
-		phase: '',
-		error: ''
-	},
-	{
-		pool: 'atlas',
 		name: 'freebsd-15.1',
 		label: 'FreeBSD 15.1-RELEASE',
 		dataset: 'atlas/sylve/bootstrap/freebsd-15.1',
@@ -814,10 +810,28 @@ const demoBootstraps = [
 		major: 15,
 		minor: 1,
 		type: 'freebsd',
+		exists: true,
+		status: 'completed',
+		phase: '',
+		error: '',
+		supportEnds: '2027-03-31',
+		endOfLife: false
+	},
+	{
+		pool: 'atlas',
+		name: 'freebsd-15.2',
+		label: 'FreeBSD 15.2-RELEASE',
+		dataset: 'atlas/sylve/bootstrap/freebsd-15.2',
+		mountPoint: '/atlas/sylve/bootstrap/freebsd-15.2',
+		major: 15,
+		minor: 2,
+		type: 'freebsd',
 		exists: false,
 		status: '',
 		phase: '',
-		error: ''
+		error: '',
+		supportEnds: '2027-09-30',
+		endOfLife: false
 	}
 ];
 
@@ -1124,6 +1138,7 @@ function fullJail(jail: DemoJail) {
 			ipv6GwId: null,
 			dhcp: true,
 			slaac: false,
+			ipv6LinkLocal: false,
 			defaultGateway: true,
 			vlanPolicy: { mode: '', taggedVlans: [] }
 		}
@@ -1901,7 +1916,7 @@ function createDemoVM(config: DemoRequestConfig, hostname: string): DemoClientRe
 		id: nextGuestDatabaseId(),
 		name,
 		rid,
-		vncPort: numberField(payload, 'vncPort', 5900),
+		vncPort: numberField(payload, 'vncPort') || freeVNCPort(virtualMachines[hostname]),
 		state: 5,
 		cpuPinning: null,
 		iso: profile.media.uuid,
@@ -2026,6 +2041,7 @@ function createDemoJail(config: DemoRequestConfig, hostname: string): DemoClient
 		primaryNetwork.ipv6GwId = numberField(payload, 'ipv6Gw') || null;
 		primaryNetwork.dhcp = booleanField(payload, 'dhcp');
 		primaryNetwork.slaac = booleanField(payload, 'slaac');
+		primaryNetwork.ipv6LinkLocal = booleanField(payload, 'ipv6LinkLocal');
 		primaryNetwork.defaultGateway = true;
 		primaryNetwork.vlanPolicy =
 			typeof payload.vlanPolicy === 'object' && payload.vlanPolicy !== null
@@ -2110,6 +2126,7 @@ function attachDemoJailNetwork(jail: DemoJail, payload: Record<string, unknown>)
 		ipv6GwId: numberField(payload, 'ip6gw') || null,
 		dhcp: booleanField(payload, 'dhcp'),
 		slaac: booleanField(payload, 'slaac'),
+		ipv6LinkLocal: booleanField(payload, 'ipv6LinkLocal'),
 		defaultGateway: booleanField(payload, 'defaultGateway'),
 		vlanPolicy:
 			typeof payload.vlanPolicy === 'object' && payload.vlanPolicy !== null
@@ -2142,6 +2159,35 @@ function createDemoJailSnapshot(jail: DemoJail, payload: Record<string, unknown>
 	return snapshot;
 }
 
+function demoPowerGuests(hostname: string): DemoPowerGuest[] {
+	return [
+		...(virtualMachines[hostname] ?? []).map(
+			(vm): DemoPowerGuest => ({
+				guestType: 'vm',
+				guestId: vm.rid,
+				name: vm.name,
+				running: vm.state === DomainState.DomainRunning,
+				startAtBoot: vm.startAtBoot ?? false,
+				startOrder: vm.startOrder ?? 0
+			})
+		),
+		...(jails[hostname] ?? []).map(
+			(jail): DemoPowerGuest => ({
+				guestType: 'jail',
+				guestId: jail.ctId,
+				name: jail.name,
+				running: jail.state === 'ACTIVE',
+				startAtBoot: jail.startAtBoot ?? false,
+				startOrder: jail.startOrder ?? 0
+			})
+		)
+	];
+}
+
+function demoPowerPeers(): DemoPowerPeer[] {
+	return nodes.map((node) => ({ id: node.nodeUUID, hostname: node.hostname }));
+}
+
 export async function handleDemoRequest<T = unknown>(
 	config: DemoRequestConfig
 ): Promise<DemoClientResponse<T>> {
@@ -2151,13 +2197,35 @@ export async function handleDemoRequest<T = unknown>(
 	const path = nodeRoute ?? apiPath;
 	const method = (config.method || 'GET').toUpperCase();
 	const hostname = hostnameFor(node && decodeURIComponent(node));
+	const powerRoute = demoPowerRoutes(
+		path,
+		method,
+		requestPayload(config),
+		hostname,
+		demoPowerPeers(),
+		Object.fromEntries(nodes.map((entry) => [entry.hostname, demoPowerGuests(entry.hostname)]))
+	);
+	if (powerRoute) return powerRoute as DemoClientResponse<T>;
 	const directoryResponse = handleDemoDirectoryRequest<T>(config, parsed, path, method, hostname);
 	if (directoryResponse) return directoryResponse;
+	const guardResponse = handleDemoGuardRequest<T>(config, path, method, hostname);
+	if (guardResponse) return guardResponse;
 	const networkResponse = handleDemoNetworkRequest<T>(config, parsed, path, method, hostname);
 	if (networkResponse) return networkResponse;
 	const storageResponse = handleDemoStorageRequest<T>(config, parsed, path, method, hostname);
 	if (storageResponse) return storageResponse;
 	const adminResponse = handleDemoAdminRequest<T>(config, parsed, path, method, hostname);
+	if (path === '/system/power' || path.startsWith('/system/power/')) {
+		return demoPower(
+			hostname,
+			path.slice('/system/power'.length).replace(/^\//, ''),
+			method,
+			requestPayload(config),
+			parsed.searchParams,
+			demoPowerGuests(hostname),
+			demoPowerPeers()
+		) as DemoClientResponse<T>;
+	}
 	if (path === '/system/updates' || path.startsWith('/system/updates/')) {
 		return demoHostUpdates(
 			hostname,
@@ -2503,7 +2571,8 @@ export async function handleDemoRequest<T = unknown>(
 				'firewall',
 				'wireguard',
 				'iscsi',
-				'mdns'
+				'mdns',
+				'guard'
 			],
 			initialized: true
 		}) as DemoClientResponse<T>;
@@ -2569,7 +2638,9 @@ export async function handleDemoRequest<T = unknown>(
 				exists: true,
 				status: 'completed',
 				phase: '',
-				error: ''
+				error: '',
+				supportEnds: '',
+				endOfLife: false
 			};
 			demoBootstraps.push(entry);
 		} else {
@@ -3276,6 +3347,7 @@ export async function handleDemoRequest<T = unknown>(
 			['ip6gw', 'ipv6GwId'],
 			['dhcp', 'dhcp'],
 			['slaac', 'slaac'],
+			['ipv6LinkLocal', 'ipv6LinkLocal'],
 			['defaultGateway', 'defaultGateway']
 		]) {
 			if (payload[payloadKey] !== undefined) network[recordKey] = payload[payloadKey];

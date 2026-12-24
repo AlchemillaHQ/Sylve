@@ -10,10 +10,41 @@ package engine
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 )
+
+func TestWriteSecretFileIsRootOnly(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		existing bool
+	}{
+		{name: "new file"},
+		{name: "existing world-readable file", existing: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "config.json")
+			if tc.existing {
+				if err := os.WriteFile(path, []byte("{}\n"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := writeSecretFile(path, "{\"admin\":{}}\n"); err != nil {
+				t.Fatal(err)
+			}
+			info, err := os.Stat(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := info.Mode().Perm(); got != 0o600 {
+				t.Fatalf("mode = %o, want 600", got)
+			}
+		})
+	}
+}
 
 func TestParseSizeString(t *testing.T) {
 	cases := []struct {

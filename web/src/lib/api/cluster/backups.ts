@@ -14,6 +14,7 @@ import {
 	type SnapshotPage
 } from '$lib/types/cluster/backups';
 import { APIResponseSchema, type APIResponse } from '$lib/types/common';
+import { parseGuestFromDatasetPath } from '$lib/utils/backup-jobs-page-state';
 import {
 	apiRequest,
 	apiRequestData,
@@ -38,13 +39,14 @@ export type BackupJobInput = {
 	name: string;
 	targetId: number;
 	runnerNodeId: string;
-	mode: 'dataset' | 'jail' | 'vm';
+	mode: 'dataset' | 'jail' | 'vm' | 'container';
 	sourceDataset?: string;
 	jailRootDataset?: string;
 	pruneKeepLast: number;
 	pruneKeepGenerations: number;
 	pruneTarget: boolean;
 	stopBeforeBackup: boolean;
+	includeImages?: boolean;
 	recursive: boolean;
 	encrypted?: boolean;
 	cronExpr: string;
@@ -61,6 +63,9 @@ export type RestoreFromTargetInput = {
 	encryptionKey?: string;
 	encryptionKeyFormat?: 'passphrase';
 	rememberEncryptionKey?: boolean;
+	containerCopy?: boolean;
+	containerStack?: string;
+	containerSubnet?: string;
 };
 
 export type BackupJobSnapshotsResult = {
@@ -119,6 +124,15 @@ export async function listBackupJobsResult(
 	targetId?: number,
 	guest?: BackupGuestFilter
 ): Promise<BackupJob[] | APIResponse> {
+	if (guest?.kind === 'container' && (guest.members?.length ?? 0) > 1) {
+		const jobs = await listBackupJobsResult(targetId);
+		if (isAPIResponse(jobs)) return jobs;
+		return jobs.filter(
+			(job) =>
+				job.mode === 'container' &&
+				guest.members?.includes(parseGuestFromDatasetPath(job.sourceDataset).id)
+		);
+	}
 	const params = new URLSearchParams();
 	if (targetId && targetId > 0) {
 		params.set('targetId', String(targetId));

@@ -509,6 +509,49 @@ func EditUserHandler(authService *auth.Service) gin.HandlerFunc {
 	}
 }
 
+type ChangePasswordRequest struct {
+	CurrentPassword string `json:"currentPassword" binding:"required,max=128"`
+	NewPassword     string `json:"newPassword" binding:"required"`
+}
+
+// @Summary Change password
+// @Description Check the signed-in user's current password and replace it. Only Sylve accounts have a password to change here; all of the user's sessions end, this one included.
+// @Tags Authentication
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Param request body ChangePasswordRequest true "Current and new password"
+// @Success 200 {object} internal.APIResponse[any] "Success"
+// @Failure 400 {object} internal.APIResponse[any] "Bad Request"
+// @Failure 403 {object} internal.APIResponse[any] "Forbidden"
+// @Failure 404 {object} internal.APIResponse[any] "Not Found"
+// @Failure 409 {object} internal.APIResponse[any] "Conflict"
+// @Failure 413 {object} internal.APIResponse[any] "Request Entity Too Large"
+// @Failure 429 {object} internal.APIResponse[any] "Too Many Requests"
+// @Failure 500 {object} internal.APIResponse[any] "Internal Server Error"
+// @Router /auth/password [post]
+func ChangePasswordHandler(authService *auth.Service) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		setSensitiveAuthResponseHeaders(c)
+		var req ChangePasswordRequest
+		if err := c.ShouldBindJSON(&req); err != nil {
+			writeUserBindingError(c, err, ChangePasswordRequest{})
+			return
+		}
+
+		err := authService.ChangeOwnPassword(c.GetUint("UserID"), req.CurrentPassword, req.NewPassword, c.ClientIP())
+		var rateLimitErr *auth.LoginRateLimitError
+		switch {
+		case err == nil:
+			c.JSON(http.StatusOK, internal.APIResponse[any]{Status: "success", Message: "password_changed"})
+		case errors.As(err, &rateLimitErr) || err.Error() == "password_incorrect":
+			writeTwoFactorError(c, "change_password", err)
+		default:
+			writeUserServiceError(c, "failed_to_change_password", err)
+		}
+	}
+}
+
 type NextUIDResult struct {
 	NextUID int `json:"nextUID"`
 }

@@ -177,7 +177,8 @@ func (s *Service) prepareBackupJobRunnerRebind(
 	guestType = strings.ToLower(strings.TrimSpace(guestType))
 	newRunnerNodeID = strings.TrimSpace(newRunnerNodeID)
 	token = strings.TrimSpace(token)
-	if (guestType != clusterModels.BackupJobModeVM && guestType != clusterModels.BackupJobModeJail) ||
+	if (guestType != clusterModels.BackupJobModeVM && guestType != clusterModels.BackupJobModeJail &&
+		guestType != clusterModels.BackupJobModeContainer) ||
 		guestID == 0 || newRunnerNodeID == "" || token == "" {
 		return fmt.Errorf("backup_job_runner_rebind_input_invalid")
 	}
@@ -367,6 +368,13 @@ func validateBackupJobRunnerRebindConfiguration(db *gorm.DB, job *clusterModels.
 		}
 		if !job.Recursive {
 			return permanentBackupJobRebindFailure("vm_backup_requires_recursive")
+		}
+	case clusterModels.BackupJobModeContainer:
+		if clusterModels.ContainerBackupRootID(job.SourceDataset) == 0 {
+			return permanentBackupJobRebindFailure("source_dataset_required")
+		}
+		if !job.Recursive {
+			return permanentBackupJobRebindFailure("container_backup_requires_recursive")
 		}
 	default:
 		return permanentBackupJobRebindFailure("invalid_backup_job_mode")

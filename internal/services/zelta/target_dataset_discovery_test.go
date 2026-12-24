@@ -21,13 +21,23 @@ backup/pool/sylve/jails/102/j-abc	off
 backup/pool/sylve/jails/102/j-abc/active	aes-256-gcm
 backup/pool/sylve/jails/102/j-abc/active/child	off
 backup/pool/sylve/jails/102/j-abc/active_gen-old	aes-256-gcm
+backup/pool/sylve/containers/301	off
+backup/pool/sylve/containers/301/j-xyz	off
+backup/pool/sylve/containers/301/j-xyz/active	off
+backup/pool/sylve/containers/302	off
+backup/pool/sylve/containers/302/j-xyz	off
+backup/pool/sylve/containers/302/j-xyz/active	off
 backup/legacy	off
 backup/legacy/tree	off
 `
 	datasets := buildBackupTargetDatasetInfos(
 		"backup",
 		filesystemOutput,
-		"backup/pool/sylve/jails/102/j-abc/active\t42\n",
+		"backup/pool/sylve/jails/102/j-abc/active\tsylve:backup_job_id\t42\n"+
+			"backup/pool/sylve/containers/301/j-xyz/active\tsylve:backup_job_id\t43\n"+
+			"backup/pool/sylve/containers/301/j-xyz/active\tsylve:container_stack\tshop\n"+
+			"backup/pool/sylve/containers/302/j-xyz/active\tsylve:backup_job_id\t43\n"+
+			"backup/pool/sylve/containers/302/j-xyz/active\tsylve:container_stack\tbad/name\n",
 	)
 
 	names := make(map[string]BackupTargetDatasetInfo, len(datasets))
@@ -62,6 +72,12 @@ backup/legacy/tree	off
 	if got := names["backup/pool/sylve/jails/102/j-abc/active_gen-old"].Lineage; got != "rotated" {
 		t.Fatalf("rotated lineage = %q", got)
 	}
+	if got := names["backup/pool/sylve/containers/301/j-xyz/active"]; got.ContainerOCID != 301 || got.ContainerStack != "shop" {
+		t.Fatalf("container 301 = %#v", got)
+	}
+	if got := names["backup/pool/sylve/containers/302/j-xyz/active"].ContainerStack; got != "" {
+		t.Fatalf("an invalid stack name was kept: %q", got)
+	}
 }
 
 func TestListRemoteTargetDatasetsDoesNotEnumerateSnapshots(t *testing.T) {
@@ -70,8 +86,8 @@ func TestListRemoteTargetDatasetsDoesNotEnumerateSnapshots(t *testing.T) {
 		"zfs list -t filesystem -r -Hp -o name,encryption backup": {{
 			Stdout: "backup\toff\nbackup/data/j-1/active\toff\n",
 		}},
-		"zfs get -H -p -r -t filesystem -s local -o name,value sylve:backup_job_id backup": {{
-			Stdout: "backup/data/j-1/active\t1\n",
+		"zfs get -H -p -r -t filesystem -s local -o name,property,value sylve:backup_job_id,sylve:container_stack backup": {{
+			Stdout: "backup/data/j-1/active\tsylve:backup_job_id\t1\n",
 		}},
 	}})
 

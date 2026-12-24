@@ -49,8 +49,23 @@ export async function migrateJail(
 	);
 }
 
+export async function migrateContainer(
+	ocId: number,
+	targetNodeUuid: string,
+	targetPools: Record<string, string>,
+	hostname?: string
+): Promise<MigrationTaskResponse | APIResponse> {
+	return await apiRequest(
+		`/container/${ocId}/migrations`,
+		MigrationTaskResponseSchema,
+		'POST',
+		{ targetNodeUuid, targetPools },
+		{ hostname }
+	);
+}
+
 export async function validateMigration(
-	guestType: 'vm' | 'jail',
+	guestType: 'vm' | 'jail' | 'container',
 	guestId: number,
 	targetNodeUuid: string,
 	targetPools: Record<string, string>,

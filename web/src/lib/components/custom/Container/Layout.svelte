@@ -1,6 +1,8 @@
 <script lang="ts">
+	import { invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import { storage } from '$lib';
+	import { getNodesResult } from '$lib/api/cluster/cluster';
 	import {
 		containerAction,
 		deleteContainer,
@@ -10,6 +12,7 @@
 		updateContainerOptions
 	} from '$lib/api/container/container';
 	import { getActiveLifecycleTaskForGuest } from '$lib/api/task/lifecycle';
+	import MigrateModal from '$lib/components/custom/VM/MigrateModal.svelte';
 	import SimpleSelect from '$lib/components/custom/SimpleSelect.svelte';
 	import SpanWithIcon from '$lib/components/custom/SpanWithIcon.svelte';
 	import * as AlertDialog from '$lib/components/ui/alert-dialog/index.js';
@@ -19,6 +22,7 @@
 	import { useSafeGoto } from '$lib/hooks/navigation.svelte';
 	import { reload } from '$lib/stores/api.svelte';
 	import { confirmGuestAction } from '$lib/stores/guest-actions.svelte';
+	import type { ClusterNode } from '$lib/types/cluster/cluster';
 	import type { GFSStep } from '$lib/types/common';
 	import {
 		containerActionLabel,
@@ -45,7 +49,13 @@
 		[() => data.node, () => data.ocId],
 		async ([hostname, ocId], _, { signal }) => {
 			const result = await getContainer(ocId, { hostname, signal });
-			if (isAPIResponse(result)) throw new Error(getAPIErrorText(result));
+			if (isAPIResponse(result)) {
+				if (result.message === 'container_not_found') {
+					await removeCache(`container-${ocId}`, hostname);
+					void invalidateAll();
+				}
+				throw new Error(getAPIErrorText(result));
+			}
 			await updateCache(`container-${ocId}`, result, hostname);
 			return result;
 		}
@@ -62,6 +72,37 @@
 	let running = $derived(runtimeState === 'running');
 	let canPower = $derived(allowed('Guest.PowerMgmt', `/container/${data.ocId}`));
 	let canAllocate = $derived(allowed('Guest.Allocate', `/container/${data.ocId}`));
+	let canMigrate = $derived(
+		allowed('Guest.Migrate', `/container/${data.ocId}`) &&
+			allowed('Sys.Audit', '/') &&
+			allowed('Sys.Modify', '/')
+	);
+	let migrateOpen = $state(false);
+	const clusterNodes = resource(
+		() => data.node,
+		async () => {
+			const result = await getNodesResult();
+			return isAPIResponse(result) ? [] : result;
+		},
+		{ initialValue: [] as ClusterNode[] }
+	);
+	let migrationTargets = $derived(
+		clusterNodes.current.filter(
+			(node) =>
+				node.nodeUUID &&
+				node.status === 'online' &&
+				node.hostname.toLowerCase() !== data.node.toLowerCase()
+		).length
+	);
+	const migrateMembers = resource(
+		() => (migrateOpen && current.stack ? data.node : ''),
+		async (hostname) => {
+			if (!hostname) return [];
+			const result = await getContainers(hostname);
+			return result.filter((item) => item.stack === current.stack);
+		},
+		{ initialValue: [] }
+	);
 
 	let webUrl = $derived.by(() => {
 		if (!running || !current.webPort) return '';
@@ -293,6 +334,24 @@
 						/>
 					</Button>
 				{/if}
+				{#if migrationTargets > 0}
+					<Button
+						onclick={() => (migrateOpen = true)}
+						disabled={inFlight ||
+							current.creationPending ||
+							(!!pendingAction && pendingAction !== 'migrate') ||
+							!canMigrate}
+						size="sm"
+						class="bg-muted-foreground/40 dark:bg-muted disabled:pointer-events-auto! h-6 text-black hover:bg-purple-600 disabled:hover:bg-neutral-600 dark:text-white"
+					>
+						{#if pendingAction === 'migrate'}
+							<span class="icon-[mdi--loading] mr-1 h-4 w-4 animate-spin text-purple-500"></span>
+						{:else}
+							<span class="icon-[mdi--swap-horizontal] mr-1 h-4 w-4"></span>
+						{/if}
+						<span>Migrate</span>
+					</Button>
+				{/if}
 				<Button
 					size="sm"
 					onclick={() => (summaryBar.showLogs = true)}
@@ -332,6 +391,22 @@
 		{/key}
 	</div>
 </div>
+
+<MigrateModal
+	bind:open={migrateOpen}
+	guestType="container"
+	guestId={current.ocId}
+	guestName={current.stack ? current.stackTitle || current.stack : containerTitle(current)}
+	guestLabel={current.stack ? 'stack' : undefined}
+	taskGuestId={migrateMembers.current.length
+		? Math.min(...migrateMembers.current.map((member) => member.ocId))
+		: current.ocId}
+	node={data.node}
+	onSuccess={(target: string) => {
+		reload.leftPanel = true;
+		if (target) useSafeGoto(`/${target}/container/${current.ocId}/summary`);
+	}}
+/>
 
 <AlertDialog.Root bind:open={deleteDialog.open}>
 	<AlertDialog.Content onInteractOutside={(e) => e.preventDefault()} class="p-5">

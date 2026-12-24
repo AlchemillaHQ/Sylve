@@ -208,10 +208,18 @@
 		'/api/auth/passkeys/register/finish': 'Passkey - Register - Finish',
 		'/api/auth/oidc/callback': 'Login - OpenID',
 		'/api/auth/oidc': 'Login - OpenID - Start',
+		'/api/auth/login/2fa': 'Login - Two-Factor',
 		'/api/auth/login': 'Login',
+		'/api/auth/2fa/enroll/begin': 'Two-Factor - Setup',
+		'/api/auth/2fa/enroll/finish': 'Two-Factor - Enable',
+		'/api/auth/2fa/recovery-codes': 'Two-Factor - New Recovery Codes',
+		'/api/auth/2fa/disable': 'Two-Factor - Disable',
 		'/api/info/notes': 'Notes',
 		'/api/mdns/config': 'mDNS Config',
 		'/api/mdns/records': 'mDNS Record',
+		'/api/guard/config': 'Guard Settings',
+		'/api/guard/protections': 'Guard Protection',
+		'/api/guard/bans': 'Guard Ban',
 		'/api/network/switch/standard': 'Standard Switch',
 		'/api/network/switch': 'Network Switches',
 		'/api/vnc': 'VNC',
@@ -226,6 +234,7 @@
 		'/api/system/file-explorer/delete': 'File Explorer - Delete',
 		'/api/system/file-explorer/copy-or-move-batch': 'File Explorer - Batch Copy/Move',
 		'/api/system/file-explorer/rename': 'File Explorer - Rename',
+		'/api/system/file-explorer/permissions': 'File Explorer - Permissions',
 		'/api/system/file-explorer/upload': 'File Explorer - Upload',
 		'/api/system/file-explorer': 'File Explorer',
 		'/api/system/ppt-devices/prepare': 'PCI Passthrough - Prepare',
@@ -370,6 +379,7 @@
 		DELETE: {
 			'/api/cluster/reset-node': 'Cluster - Leave Cluster',
 			'/api/cluster/reset-node/force': 'Cluster - Force Local Reset',
+			'/api/auth/users/:id/2fa': 'Two-Factor - Reset',
 			'/api/vm/templates/:id': 'VM Template - Delete',
 			'/api/jail/templates/:id': 'Jail Template - Delete',
 			'/api/vm/:id/snapshots/:id': 'VM Snapshot - Delete',
@@ -410,6 +420,10 @@
 			'/api/network/dhcp/lease/:id': 'DHCP Lease - Delete Static'
 		},
 		POST: {
+			'/api/auth/users/:id/2fa/enroll/begin': 'Two-Factor - Setup for User',
+			'/api/auth/users/:id/2fa/enroll/finish': 'Two-Factor - Enable for User',
+			'/api/auth/users/:id/2fa/recovery-codes': 'Two-Factor - New Recovery Codes for User',
+			'/api/auth/users/:id/2fa/unlock': 'Sign-In - Unlock User',
 			'/api/cluster/remove-node': 'Cluster - Remove Node',
 			'/api/cluster/remove-node/force': 'Cluster - Force Remove Node',
 			'/api/auth/login': 'Login',
@@ -427,6 +441,13 @@
 			'/api/system/updates/actions/packages-apply': 'Host Updates - Install Packages',
 			'/api/system/updates/actions/sylve-preview': 'Host Updates - Sylve Preview',
 			'/api/system/updates/actions/sylve-apply': 'Host Updates - Install Sylve',
+			'/api/system/power/operations': 'Host Power - Reboot, Shut Down or Maintenance',
+			'/api/system/power/operations/:id/force-stop': 'Host Power - Force Stop Guests',
+			'/api/system/power/operations/:id/cancel': 'Host Power - Cancel',
+			'/api/system/power/operations/:id/resume': 'Host Power - Decide After Failure',
+			'/api/system/power/operations/:id/start-guests': 'Host Power - Start Guests',
+			'/api/system/power/maintenance/enter': 'Host Power - Enter Maintenance',
+			'/api/system/power/maintenance/exit': 'Host Power - Exit Maintenance',
 			'/api/vm/:id/storage/from-image': 'VM Storage - Create From Image',
 			'/api/vm/:id/storage': 'VM Storage - Attach',
 			'/api/vm/:id/networks': 'VM Network - Attach',
@@ -545,6 +566,7 @@
 		['iscsi', 'iSCSI'],
 		['nfs', 'NFS'],
 		['mdns', 'mDNS'],
+		['guard', 'Guard'],
 		['containers', 'Containers']
 	]);
 
@@ -846,15 +868,24 @@
 
 	function containerActionLabel(path: string, method: string, response: unknown): string | null {
 		const verb = method.toUpperCase();
-		let match = path.match(/^\/api\/container\/(\d+)(?:\/(options|console)|\/actions\/(\w+))?$/);
+		let match = path.match(
+			/^\/api\/container\/(\d+)(?:\/(options|console|migrations)|\/actions\/(\w+))?$/
+		);
 		if (match) {
 			const identity = containerIdentityLabel(Number(match[1]));
 			if (match[3]) return `Container - ${toTitleCase(match[3])} - ${identity}`;
+			if (match[2] === 'migrations') return `Container - Migrate - ${identity}`;
 			if (match[2] === 'console') return `Container Console - Session - ${identity}`;
 			if (match[2] === 'options') return `Container - Update Options - ${identity}`;
 			if (verb === 'PUT') return `Container - Update - ${identity}`;
 			if (verb === 'DELETE') return `Container - Delete - ${identity}`;
 			return null;
+		}
+		match = path.match(/^\/api\/container\/(\d+)\/snapshots(?:\/\d+(\/rollback)?)?$/);
+		if (match && verb !== 'GET') {
+			const identity = containerIdentityLabel(Number(match[1]));
+			if (match[2]) return `Container Snapshot - Rollback - ${identity}`;
+			return `Container Snapshot - ${verb === 'DELETE' ? 'Delete' : 'Create'} - ${identity}`;
 		}
 		if (verb === 'POST' && (path === '/api/container' || path === '/api/container/stack')) {
 			const result = auditObject(response);

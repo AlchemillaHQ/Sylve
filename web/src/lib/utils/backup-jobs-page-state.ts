@@ -44,7 +44,8 @@ export function isPositiveSafeInteger(value: number): boolean {
 export function parseGuestFromDatasetPath(dataset: string): BackupGuestRef {
 	for (const [kind, segment] of [
 		['jail', 'jails'],
-		['vm', 'virtual-machines']
+		['vm', 'virtual-machines'],
+		['container', 'containers']
 	] as const) {
 		const match = dataset.match(new RegExp(`(?:^|/)${segment}/(\\d+)(?:$|[/.])`));
 		const id = match ? Number.parseInt(match[1], 10) : 0;

@@ -256,12 +256,18 @@ func formatBootstraps(entries []jailServiceInterfaces.BootstrapEntry) string {
 		return "No supported bootstraps found."
 	}
 
-	headers := []string{"Name", "Version", "Type", "Status", "Phase", "Error"}
+	headers := []string{"Name", "Version", "Type", "Status", "Support", "Phase", "Error"}
 	rows := make([][]string, 0, len(entries))
 	for _, entry := range entries {
 		status := entry.Status
 		if status == "" {
 			status = "not installed"
+		}
+		support := "-"
+		if entry.EndOfLife {
+			support = "ended " + entry.SupportEnds
+		} else if entry.SupportEnds != "" {
+			support = "until " + entry.SupportEnds
 		}
 		phase := entry.Phase
 		if phase == "" {
@@ -276,6 +282,7 @@ func formatBootstraps(entries []jailServiceInterfaces.BootstrapEntry) string {
 			fmt.Sprintf("%d.%d", entry.Major, entry.Minor),
 			entry.Type,
 			status,
+			support,
 			phase,
 			errMsg,
 		})
@@ -668,7 +675,7 @@ func handleJailBootstrap(ctx *Context, args []string, jsonMode bool) {
 	if len(args) == 0 {
 		printSubHelp(ctx, "jails bootstrap", []cmdHelp{
 			{"list <pool>", "List supported bootstraps and their install status"},
-			{"create <pool> <version> <type> [--wait]", "Start a bootstrap installation (for example, 15.0)"},
+			{"create <pool> <version> <type> [--wait]", "Start a bootstrap installation (for example, 15.2)"},
 			{"delete <pool> <name>", "Delete a bootstrap"},
 		})
 		return

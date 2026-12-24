@@ -54,7 +54,7 @@ func (s *Service) filterRestorableTargetSnapshots(
 		if err != nil {
 			return 0, false
 		}
-		return jobID, required || datasetKind != clusterModels.BackupJobModeVM
+		return jobID, required || datasetKind != clusterModels.BackupJobModeVM && datasetKind != clusterModels.BackupJobModeContainer
 	})
 }
 

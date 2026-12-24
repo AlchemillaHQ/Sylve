@@ -35,6 +35,7 @@ import (
 
 const (
 	firewallCounterSampleInterval = 30 * time.Second
+	firewallCounterReadInterval   = 2 * time.Second
 	firewallCounterFlushInterval  = 60 * time.Second
 	firewallTelemetryRetention    = 7 * 24 * time.Hour
 	firewallLiveHitRetention      = 6 * time.Hour
@@ -491,7 +492,7 @@ func (s *Service) ensureFirewallCountersFresh() {
 	rt.mu.RLock()
 	updatedAt := rt.countersUpdatedAt
 	rt.mu.RUnlock()
-	if !updatedAt.IsZero() && time.Since(updatedAt) < firewallCounterSampleInterval {
+	if !updatedAt.IsZero() && time.Since(updatedAt) < firewallCounterReadInterval {
 		return
 	}
 
@@ -500,7 +501,7 @@ func (s *Service) ensureFirewallCountersFresh() {
 	rt.mu.RLock()
 	updatedAt = rt.countersUpdatedAt
 	rt.mu.RUnlock()
-	if !updatedAt.IsZero() && time.Since(updatedAt) < firewallCounterSampleInterval {
+	if !updatedAt.IsZero() && time.Since(updatedAt) < firewallCounterReadInterval {
 		return
 	}
 	s.sampleFirewallCountersLocked()

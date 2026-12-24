@@ -43,6 +43,7 @@ type PublicUser struct {
 	Shared              bool                 `json:"shared"`
 	NameTaken           bool                 `json:"nameTaken"`
 	PasskeyEligible     bool                 `json:"passkeyEligible"`
+	TwoFactorEnabled    bool                 `json:"twoFactorEnabled"`
 	CreatedAt           time.Time            `json:"createdAt"`
 	UpdatedAt           time.Time            `json:"updatedAt"`
 	LastLoginTime       time.Time            `json:"lastLoginTime"`
@@ -100,6 +101,7 @@ func publicUserFromModel(user models.User) PublicUser {
 		ExternallyManaged:   user.ExternallyManaged,
 		Shared:              user.Shared,
 		PasskeyEligible:     auth.IsPasskeyRegistrationEligible(user),
+		TwoFactorEnabled:    user.TOTP != "",
 		CreatedAt:           user.CreatedAt,
 		UpdatedAt:           user.UpdatedAt,
 		LastLoginTime:       user.LastLoginTime,

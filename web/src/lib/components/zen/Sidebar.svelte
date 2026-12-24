@@ -13,6 +13,8 @@ under sponsorship from the FreeBSD Foundation.
 	import { page } from '$app/state';
 	import { storage } from '$lib';
 	import SylveIcon from '$lib/components/custom/SylveIcon.svelte';
+	import { Button } from '$lib/components/ui/button/index.js';
+	import { Input } from '$lib/components/ui/input/index.js';
 	import { ScrollArea } from '$lib/components/ui/scroll-area/index.js';
 	import * as Sidebar from '$lib/components/ui/sidebar/index.js';
 	import * as Tooltip from '$lib/components/ui/tooltip/index.js';
@@ -34,6 +36,21 @@ under sponsorship from the FreeBSD Foundation.
 			onclick: () => setInterface('classic')
 		}
 	];
+	const treeActions: { label: string; icon: string; onclick: () => void }[] = [
+		{
+			label: 'Expand All',
+			icon: 'icon-[lucide--unfold-vertical]',
+			onclick: () => navigation?.expandAll()
+		},
+		{
+			label: 'Collapse All',
+			icon: 'icon-[lucide--fold-vertical]',
+			onclick: () => navigation?.collapseAll()
+		}
+	];
+
+	let query = $state('');
+	let navigation = $state<ReturnType<typeof Navigation>>();
 
 	let node = $derived(
 		resolveNodeHostname(page.url.pathname) || storage.hostname || storage.localHostname || ''
@@ -51,7 +68,8 @@ under sponsorship from the FreeBSD Foundation.
 				services.includes('nfs'),
 				services.includes('iscsi'),
 				services.includes('dhcp-server'),
-				services.includes('mdns')
+				services.includes('mdns'),
+				services.includes('guard')
 			)
 		);
 	});
@@ -76,6 +94,47 @@ under sponsorship from the FreeBSD Foundation.
 		</a>
 	</Sidebar.Header>
 
+	<div class="flex items-center gap-1.5 px-3 pt-3 group-data-[collapsible=icon]:hidden">
+		<div class="relative min-w-0 flex-1">
+			<span
+				class="icon-[lucide--search] text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2"
+				aria-hidden="true"
+			></span>
+			<Input
+				class="bg-background h-8 pl-8 text-[13px] shadow-none md:text-[13px] {query
+					? 'pr-7'
+					: 'pr-2'}"
+				placeholder="Filter pages…"
+				aria-label="Filter pages"
+				bind:value={query}
+				onkeydown={(event) => {
+					if (event.key === 'Escape') query = '';
+				}}
+			/>
+			{#if query}
+				<button
+					type="button"
+					class="text-muted-foreground hover:text-foreground absolute top-1/2 right-1.5 flex size-4 -translate-y-1/2 items-center justify-center"
+					aria-label="Clear filter"
+					onclick={() => (query = '')}
+				>
+					<span class="icon-[lucide--x] size-3.5" aria-hidden="true"></span>
+				</button>
+			{/if}
+		</div>
+		{#each treeActions as action (action.label)}
+			<Button
+				variant="outline"
+				size="icon"
+				class="text-muted-foreground hover:text-foreground size-8 shrink-0 shadow-none"
+				aria-label={action.label}
+				onclick={action.onclick}
+			>
+				<span class="{action.icon} size-4" aria-hidden="true"></span>
+			</Button>
+		{/each}
+	</div>
+
 	<Sidebar.Content class="overflow-hidden">
 		<ScrollArea
 			class="h-full min-h-0 w-full flex-1"
@@ -91,7 +150,9 @@ under sponsorship from the FreeBSD Foundation.
 		>
 			<Sidebar.Group class="p-3">
 				<Navigation
+					bind:this={navigation}
 					{items}
+					{query}
 					pathname={page.url.pathname}
 					label={datacenter ? 'Data Center navigation' : 'Node navigation'}
 				/>

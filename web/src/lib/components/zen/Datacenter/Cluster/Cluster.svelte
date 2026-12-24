@@ -34,6 +34,15 @@ under sponsorship from the FreeBSD Foundation.
 	import { connection, planClusterLeaveRestart, reload } from '$lib/stores/api.svelte';
 	import { isSuperuser } from '$lib/stores/permissions.svelte';
 	import {
+		canManagePower,
+		canReadPower,
+		endNodeMaintenance,
+		openPowerConfirm,
+		openPowerHistory,
+		powerDialogs,
+		powerExitBlock
+	} from '$lib/stores/power.svelte';
+	import {
 		PeerRemovalConflictSchema,
 		type ClusterDetails,
 		type ClusterJoinStatus,
@@ -62,6 +71,7 @@ under sponsorship from the FreeBSD Foundation.
 		type LeaveResult,
 		type Member
 	} from './cluster';
+	import Confirm from '../Backups/Confirm.svelte';
 	import Create from './Create.svelte';
 	import ForceReset from './ForceReset.svelte';
 	import Join from './Join.svelte';
@@ -87,6 +97,7 @@ under sponsorship from the FreeBSD Foundation.
 	let loadFailed = $state(false);
 	let dialog = $state<Dialog | null>(null);
 	let removing = $state.raw<Member | null>(null);
+	let exitingOffline = $state.raw<Member | null>(null);
 
 	let joinTimer: ReturnType<typeof setTimeout> | null = null;
 	let leaveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -337,6 +348,13 @@ under sponsorship from the FreeBSD Foundation.
 		toast.success('Leave cancelled', { position: 'bottom-center' });
 	}
 
+	function powerBlock(member: Member): string {
+		if (!canManagePower(member.hostname)) return 'You don’t have permission to power this node off';
+		if (!nodesKnown) return 'Wait until the member status loads';
+		if (!member.online) return 'This node is offline';
+		return '';
+	}
+
 	function removeBlock(member: Member): string {
 		if (superBlock) return superBlock;
 		if (leaving) return 'Wait until this node finishes leaving';
@@ -443,9 +461,20 @@ under sponsorship from the FreeBSD Foundation.
 				>
 			{/if}
 		</span>
-		<span class="text-muted-foreground truncate font-mono text-xs" title={member.id}
-			>{member.id}</span
-		>
+		<span class="flex min-w-0 items-center gap-2">
+			<span class="text-muted-foreground truncate font-mono text-xs" title={member.id}
+				>{member.id}</span
+			>
+			{#if member.maintenance}
+				<span
+					class="inline-flex shrink-0 items-center gap-1 rounded bg-amber-500/15 px-1.5 text-[11px] leading-5 font-medium text-amber-700 dark:text-amber-400"
+					title={member.maintenance.reason || undefined}
+				>
+					<span class="icon-[lucide--wrench] size-3" aria-hidden="true"></span>
+					{member.maintenance.state === 'entering' ? 'Entering Maintenance' : 'Maintenance'}
+				</span>
+			{/if}
+		</span>
 	</div>
 {/snippet}
 
@@ -509,9 +538,51 @@ under sponsorship from the FreeBSD Foundation.
 				align="end"
 				class="w-56"
 				onCloseAutoFocus={(event) => {
-					if (removing) event.preventDefault();
+					if (removing || exitingOffline || powerDialogs.confirm) event.preventDefault();
 				}}
 			>
+				{#if member.hostname}
+					<MenuAction
+						label="Reboot…"
+						icon="icon-[lucide--rotate-ccw]"
+						blocked={powerBlock(member)}
+						onSelect={() => openPowerConfirm(member.hostname, 'reboot')}
+					/>
+					<MenuAction
+						label="Shut Down…"
+						icon="icon-[lucide--power]"
+						destructive
+						blocked={powerBlock(member)}
+						onSelect={() => openPowerConfirm(member.hostname, 'poweroff')}
+					/>
+					{#if member.maintenance}
+						<MenuAction
+							label="Exit Maintenance"
+							icon="icon-[lucide--wrench]"
+							blocked={powerExitBlock(member.hostname, member.online, member.maintenance)}
+							onSelect={() => {
+								if (member.online) void endNodeMaintenance(member.hostname);
+								else exitingOffline = member;
+							}}
+						/>
+					{:else}
+						<MenuAction
+							label="Enter Maintenance…"
+							icon="icon-[lucide--wrench]"
+							blocked={powerBlock(member)}
+							onSelect={() => openPowerConfirm(member.hostname, 'maintenance')}
+						/>
+					{/if}
+					{#if canReadPower(member.hostname)}
+						<MenuAction
+							label="Power History"
+							icon="icon-[lucide--history]"
+							blocked={member.online ? '' : 'This node is offline'}
+							onSelect={() => openPowerHistory(member.hostname)}
+						/>
+					{/if}
+					<DropdownMenu.Separator />
+				{/if}
 				<MenuAction
 					label="Remove from Cluster"
 					icon="icon-[lucide--user-x]"
@@ -982,4 +1053,24 @@ under sponsorship from the FreeBSD Foundation.
 
 {#if removing}
 	<Remove member={removing} onClose={() => (removing = null)} onDone={reloadAll} />
+{/if}
+
+{#if exitingOffline}
+	{@const member = exitingOffline}
+	<Confirm
+		title="Take {member.hostname} Out of Maintenance?"
+		icon="icon-[lucide--wrench]"
+		action="Exit Maintenance"
+		busy="Exiting…"
+		onConfirm={async () => {
+			await endNodeMaintenance(member.hostname, member.id);
+			return { error: '' };
+		}}
+		onClose={() => (exitingOffline = null)}
+	>
+		<span class="block">
+			Once {member.hostname} leaves maintenance, the cluster may start the protected guests it still owns
+			on other nodes, because it’s offline.
+		</span>
+	</Confirm>
 {/if}

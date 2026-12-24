@@ -27,6 +27,7 @@ func newAuthTestService(t *testing.T) *Service {
 		&models.PAMIdentity{},
 		&models.Token{},
 		&models.SystemSecrets{},
+		&models.WebAuthnChallenge{},
 	)
 
 	return newAuthService(db, fakePasswordHasher{})

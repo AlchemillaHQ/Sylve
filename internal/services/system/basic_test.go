@@ -44,6 +44,7 @@ func TestNormalizeInitializeRequestAcceptsAllServices(t *testing.T) {
 		models.ISCSI,
 		models.NFS,
 		models.Mdns,
+		models.Guard,
 	}
 
 	normalized, errs := normalizeInitializeRequest(systemServiceInterfaces.InitializeRequest{

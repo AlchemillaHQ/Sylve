@@ -126,6 +126,7 @@ var jailCreateBadRequestCodes = map[string]struct{}{
 	"bootstrap_dataset_does_not_exist":               {},
 	"bootstrap_mount_does_not_exist":                 {},
 	"bootstrap_not_found":                            {},
+	"bootstrap_version_eol":                          {},
 	"bootstrap_version_newer_than_host":              {},
 	"devfs_management_disabled":                      {},
 	"download_is_not_base_or_rootfs":                 {},

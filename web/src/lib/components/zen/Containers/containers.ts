@@ -12,6 +12,7 @@ import { storage } from '$lib';
 import { containerAction, getContainer, getContainers } from '$lib/api/container/container';
 import { getActiveLifecycleTasks } from '$lib/api/task/lifecycle';
 import { confirmGuestAction } from '$lib/stores/guest-actions.svelte';
+import type { ClusterNode } from '$lib/types/cluster/cluster';
 import type { APIResponse } from '$lib/types/common';
 import type {
 	ContainerAction,
@@ -138,7 +139,11 @@ const PENDING: Record<string, { label: string; verb: string }> = {
 	update: { label: 'Applying Changes…', verb: 'applying its changes' },
 	upgrade: { label: 'Updating…', verb: 'updating' },
 	'upgrade-stack': { label: 'Updating Stack…', verb: 'updating its stack' },
-	delete: { label: 'Deleting…', verb: 'being deleted' }
+	delete: { label: 'Deleting…', verb: 'being deleted' },
+	snapshot: { label: 'Taking Snapshot…', verb: 'taking a snapshot' },
+	rollback: { label: 'Rolling Back…', verb: 'rolling back' },
+	'delete-snapshot': { label: 'Deleting Snapshot…', verb: 'deleting a snapshot' },
+	migrate: { label: 'Migrating…', verb: 'migrating' }
 };
 
 export function isRunning(container: Item): boolean {
@@ -274,6 +279,41 @@ export function stackDeleteBlock(
 ): string {
 	if (!canAllocate) return 'You can’t delete all of its containers';
 	return stackBusy(members, live);
+}
+
+function migrationBlock(nodes: ClusterNode[], hostname: string, clustered: boolean | null): string {
+	if (clustered === false) return 'This node isn’t in a cluster';
+	const target = nodes.some(
+		(node) =>
+			node.nodeUUID &&
+			node.status === 'online' &&
+			node.hostname.toLowerCase() !== hostname.toLowerCase()
+	);
+	return target ? '' : 'No other node in the cluster is online';
+}
+
+export function migrateBlock(
+	container: Item,
+	live: Live | undefined,
+	nodes: ClusterNode[],
+	hostname: string,
+	canMigrate: boolean,
+	clustered: boolean | null
+): string {
+	if (!canMigrate) return 'You can’t migrate this container';
+	return migrationBlock(nodes, hostname, clustered) || busyBlock(container, live);
+}
+
+export function stackMigrateBlock(
+	members: Item[],
+	live: Map<number, Live>,
+	nodes: ClusterNode[],
+	hostname: string,
+	canMigrate: boolean,
+	clustered: boolean | null
+): string {
+	if (!canMigrate) return 'You can’t migrate all of its containers';
+	return migrationBlock(nodes, hostname, clustered) || stackBusy(members, live);
 }
 
 export function webUrl(container: Item, live: Live | undefined, hostname: string): string {

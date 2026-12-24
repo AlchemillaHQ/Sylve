@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { createBackupJob, updateBackupJob, type BackupJobInput } from '$lib/api/cluster/backups';
+	import { getContainers } from '$lib/api/container/container';
 	import { getJails } from '$lib/api/jail/jail';
 	import { getVMs } from '$lib/api/vm/vm';
 	import { getDatasetsResult } from '$lib/api/zfs/datasets';
@@ -18,6 +19,7 @@
 		BackupTarget
 	} from '$lib/types/cluster/backups';
 	import { parseGuestFromDatasetPath } from '$lib/utils/backup-jobs-page-state';
+	import { containerTitle, type ContainerListItem } from '$lib/types/container/container';
 	import type { Jail } from '$lib/types/jail/jail';
 	import type { VM } from '$lib/types/vm/vm';
 	import { handleAPIError, isAPIResponse, updateCache } from '$lib/utils/http';
@@ -47,12 +49,14 @@
 		sourceDataset: string;
 		selectedJailId: string;
 		selectedVmId: string;
+		selectedContainerId: string;
 		pruneKeepLast: string;
 		pruneKeepGenerations: string;
 		pruneTarget: boolean;
 		cronExpr: string;
 		enabled: boolean;
 		stopBeforeBackup: boolean;
+		includeImages: boolean;
 		recursive: boolean;
 	};
 
@@ -78,6 +82,9 @@
 	let vms = $state<VM[]>([]);
 	let vmsLoading = $state(false);
 	let vmsLoadedForNode = $state('');
+	let containers = $state<ContainerListItem[]>([]);
+	let containersLoading = $state(false);
+	let containersLoadedForNode = $state('');
 	let lastRunnerNodeId = $state('');
 	let srcEncryptionState = $state<SourceEncryptionState>('idle');
 	let srcEncryptionGeneration = 0;
@@ -91,12 +98,14 @@
 		sourceDataset: '',
 		selectedJailId: '',
 		selectedVmId: '',
+		selectedContainerId: '',
 		pruneKeepLast: '0',
 		pruneKeepGenerations: '0',
 		pruneTarget: false,
 		cronExpr: '0 * * * *',
 		enabled: true,
 		stopBeforeBackup: false,
+		includeImages: false,
 		recursive: false
 	});
 
@@ -134,9 +143,17 @@
 		const hostname = normalizedNodeHostname(scopedGuest.hostname);
 		return nodes.find((node) => normalizedNodeHostname(node.hostname) === hostname) || null;
 	});
-	let scopedGuestLabel = $derived(scopedGuest?.kind === 'vm' ? 'VM' : 'jail');
+	let scopedGuestLabel = $derived(
+		scopedGuest?.kind === 'vm' ? 'VM' : scopedGuest?.kind === 'container' ? 'container' : 'jail'
+	);
 	let scopedGuestLoading = $derived(
-		scopedGuest?.kind === 'vm' ? vmsLoading : scopedGuest?.kind === 'jail' ? jailsLoading : false
+		scopedGuest?.kind === 'vm'
+			? vmsLoading
+			: scopedGuest?.kind === 'jail'
+				? jailsLoading
+				: scopedGuest?.kind === 'container'
+					? containersLoading
+					: false
 	);
 	let scopedRebindPending = $derived(
 		edit &&
@@ -163,7 +180,8 @@
 	const modeOptions: Array<{ value: BackupJobMode; label: string }> = [
 		{ value: 'dataset', label: 'Single Dataset' },
 		{ value: 'jail', label: 'Jail' },
-		{ value: 'vm', label: 'Virtual Machine' }
+		{ value: 'vm', label: 'Virtual Machine' },
+		{ value: 'container', label: 'Container or Stack' }
 	];
 	const sourceSelectClasses = {
 		parent: 'min-w-0 space-y-1',
@@ -187,6 +205,32 @@
 				label: `${vm.name} (RID ${vm.rid})${poolLabel}`
 			};
 		})
+	);
+
+	function stackMembers(container: ContainerListItem): ContainerListItem[] {
+		return container.stack
+			? containers.filter((entry) => entry.stack === container.stack)
+			: [container];
+	}
+
+	let containerOptions = $derived(
+		containers
+			.slice()
+			.sort((a, b) => a.ocId - b.ocId)
+			.filter(
+				(container, index, sorted) =>
+					!container.stack || sorted.findIndex((entry) => entry.stack === container.stack) === index
+			)
+			.map((container) => ({
+				value: String(container.ocId),
+				label: container.stack
+					? `${container.stackTitle || container.stack} (stack, ${stackMembers(container).length} containers)`
+					: `${containerTitle(container)} (OCID ${container.ocId})`
+			}))
+	);
+
+	let selectedContainer = $derived(
+		containers.find((container) => String(container.ocId) === form.selectedContainerId) || null
 	);
 
 	let selectedJail = $derived.by(
@@ -310,6 +354,21 @@
 		}
 	}
 
+	async function loadContainers(force: boolean = false) {
+		const hostname = selectedRunnerHostname();
+		if (containersLoading) return;
+		if (!force && containers.length > 0 && containersLoadedForNode === hostname) return;
+		containersLoading = true;
+		try {
+			containers = await getContainers(hostname || undefined);
+			containersLoadedForNode = hostname;
+		} catch {
+			containers = [];
+		} finally {
+			containersLoading = false;
+		}
+	}
+
 	async function applyDefaults() {
 		form.name = '';
 		form.targetId = targets[0]?.id ? String(targets[0].id) : '';
@@ -320,11 +379,13 @@
 		form.sourceDataset = '';
 		form.selectedJailId = '';
 		form.selectedVmId = '';
+		form.selectedContainerId = '';
 		form.pruneKeepLast = '0';
 		form.pruneKeepGenerations = '0';
 		form.pruneTarget = false;
 		form.stopBeforeBackup = false;
-		form.recursive = scopedGuest?.kind === 'vm';
+		form.includeImages = false;
+		form.recursive = scopedGuest?.kind === 'vm' || scopedGuest?.kind === 'container';
 		form.cronExpr = '0 * * * *';
 		form.enabled = true;
 		lastRunnerNodeId = form.runnerNodeId;
@@ -337,6 +398,12 @@
 			await loadJails(true);
 			const scopedJail = jails.find((jail) => jail.ctId === scopedGuest.id);
 			form.selectedJailId = scopedJail ? String(scopedJail.id) : '';
+		} else if (scopedGuest?.kind === 'container') {
+			await loadContainers(true);
+			const scoped = containers.find((entry) => entry.ocId === scopedGuest.id);
+			form.selectedContainerId = scoped
+				? String(Math.min(...stackMembers(scoped).map((entry) => entry.ocId)))
+				: '';
 		}
 	}
 
@@ -349,14 +416,22 @@
 		form.sourceDataset = job.sourceDataset || '';
 		form.selectedJailId = '';
 		form.selectedVmId = '';
+		form.selectedContainerId = '';
 		form.pruneKeepLast = String(job.pruneKeepLast ?? 0);
 		form.pruneKeepGenerations = String(job.pruneKeepGenerations ?? 0);
 		form.pruneTarget = !!job.pruneTarget;
 		form.stopBeforeBackup = !!job.stopBeforeBackup;
+		form.includeImages = !!job.includeImages;
 		form.recursive = !!job.recursive;
 		form.cronExpr = job.cronExpr;
 		form.enabled = job.enabled;
 		lastRunnerNodeId = form.runnerNodeId;
+
+		if (form.mode === 'container') {
+			await loadContainers(true);
+			const parsedGuest = parseGuestFromDatasetPath(job.sourceDataset || '');
+			form.selectedContainerId = parsedGuest.kind === 'container' ? String(parsedGuest.id) : '';
+		}
 
 		if (form.mode === 'jail') {
 			await loadJails(true);
@@ -504,6 +579,7 @@
 		form.mode = value as BackupJobMode;
 		form.selectedJailId = '';
 		form.selectedVmId = '';
+		form.selectedContainerId = '';
 		if (form.mode !== 'dataset') {
 			form.sourceDataset = '';
 		}
@@ -512,6 +588,9 @@
 		}
 		if (form.mode === 'vm') {
 			await loadVMs();
+		}
+		if (form.mode === 'container') {
+			await loadContainers();
 		}
 	}
 
@@ -534,6 +613,10 @@
 		}
 		if (!edit && form.mode === 'vm' && !form.selectedVmId) {
 			toast.error('VM selection is required for VM mode', { position: 'bottom-center' });
+			return;
+		}
+		if (!edit && form.mode === 'container' && !selectedContainer) {
+			toast.error('Select a container or stack', { position: 'bottom-center' });
 			return;
 		}
 
@@ -602,12 +685,21 @@
 					: form.runnerNodeId,
 			mode: form.mode,
 			sourceDataset:
-				form.mode === 'dataset' ? form.sourceDataset : form.mode === 'vm' ? vmDataset : '',
+				form.mode === 'dataset'
+					? form.sourceDataset
+					: form.mode === 'vm'
+						? vmDataset
+						: form.mode === 'container'
+							? selectedContainer
+								? `${selectedContainer.pool}/sylve/containers/${selectedContainer.ocId}`
+								: selectedJob?.sourceDataset || ''
+							: '',
 			jailRootDataset: form.mode === 'jail' ? jailDataset : '',
 			pruneKeepLast,
 			pruneKeepGenerations,
 			pruneTarget: form.pruneTarget,
 			stopBeforeBackup: form.stopBeforeBackup,
+			includeImages: form.mode === 'container' && form.includeImages,
 			recursive: form.recursive,
 			...(encrypted === undefined ? {} : { encrypted }),
 			cronExpr: form.cronExpr,
@@ -661,6 +753,7 @@
 		lastRunnerNodeId = runnerNodeId;
 		form.selectedJailId = '';
 		form.selectedVmId = '';
+		form.selectedContainerId = '';
 		if (mode !== 'dataset') {
 			form.sourceDataset = '';
 		}
@@ -670,6 +763,9 @@
 		}
 		if (mode === 'vm') {
 			void loadVMs(true);
+		}
+		if (mode === 'container') {
+			void loadContainers(true);
 		}
 	});
 
@@ -696,11 +792,14 @@
 			} else {
 				disableStopBeforeBackup = false;
 			}
-			if (mode === 'vm') {
+			if (mode === 'vm' || mode === 'container') {
 				form.recursive = true;
 				disableRecursiveBackup = true;
 			} else {
 				disableRecursiveBackup = false;
+			}
+			if (mode !== 'container') {
+				form.includeImages = false;
 			}
 		}
 	);
@@ -735,7 +834,7 @@
 				</div>
 			{/if}
 
-			{#if edit && scopedGuest && selectedJob?.mode === scopedGuest.kind}
+			{#if edit && scopedGuest && scopedGuest.kind !== 'container' && selectedJob?.mode === scopedGuest.kind}
 				{#if scopedRebindPending}
 					<div class="rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-sm">
 						<p class="font-medium text-amber-700 dark:text-amber-300">
@@ -848,6 +947,23 @@
 						classes={sourceSelectClasses}
 						disabled={edit || jailsLoading || jails.length === 0 || scopedGuest?.kind === 'jail'}
 					/>
+				{:else if form.mode === 'container'}
+					<SimpleSelect
+						label="Container or Stack"
+						placeholder={containersLoading
+							? 'Loading containers...'
+							: containers.length === 0
+								? 'No containers available'
+								: 'Select container or stack'}
+						options={containerOptions}
+						bind:value={form.selectedContainerId}
+						onChange={() => {}}
+						classes={sourceSelectClasses}
+						disabled={edit ||
+							containersLoading ||
+							containers.length === 0 ||
+							scopedGuest?.kind === 'container'}
+					/>
 				{:else}
 					<SimpleSelect
 						label="Virtual Machine"
@@ -904,9 +1020,11 @@
 					disabled={disableRecursiveBackup}
 					title={form.mode === 'vm'
 						? 'VM backups must include all child disk datasets'
-						: edit
-							? 'Changing recursive scope may archive the active generation and trigger a full reseed'
-							: ''}
+						: form.mode === 'container'
+							? 'Container backups always include every volume'
+							: edit
+								? 'Changing recursive scope may archive the active generation and trigger a full reseed'
+								: ''}
 				/>
 
 				<CustomCheckbox
@@ -921,9 +1039,18 @@
 					classes="flex items-center gap-2"
 					disabled={disableStopBeforeBackup}
 					title={form.mode === 'dataset'
-						? 'This option is only applicable for jail and VM backups'
+						? 'This option is only applicable for jail, VM and container backups'
 						: ''}
 				/>
+
+				{#if form.mode === 'container'}
+					<CustomCheckbox
+						label="Include images"
+						bind:checked={form.includeImages}
+						classes="flex items-center gap-2"
+						title="Save each container's image in the backup, so it can be restored without its registry"
+					/>
+				{/if}
 			</div>
 
 			{#if Number.parseInt(form.pruneKeepLast || '0', 10) <= 0}
@@ -955,6 +1082,26 @@
 						<li>
 							CT ID: <code class="rounded bg-background px-1"
 								>{selectedJail?.ctId || '(unknown)'}</code
+							>
+						</li>
+					{:else if form.mode === 'container'}
+						<li>
+							{selectedContainer?.stack ? 'Stack' : 'Container'}
+							<code class="rounded bg-background px-1"
+								>{selectedContainer
+									? selectedContainer.stack
+										? selectedContainer.stackTitle || selectedContainer.stack
+										: containerTitle(selectedContainer)
+									: selectedJob?.friendlySrc || '(not selected)'}</code
+							>
+							will be backed up{selectedContainer?.stack
+								? `, with all ${stackMembers(selectedContainer).length} of its containers`
+								: ''}
+						</li>
+						<li>
+							Images:
+							<code class="rounded bg-background px-1"
+								>{form.includeImages ? 'Included' : 'Pulled again on restore'}</code
 							>
 						</li>
 					{:else if form.mode === 'vm'}
@@ -1017,7 +1164,7 @@
 						>
 					</li>
 
-					{#if form.mode !== 'jail' && form.mode !== 'vm'}
+					{#if form.mode === 'dataset'}
 						{#if srcEncryptionState === 'checking'}
 							<li>
 								<span

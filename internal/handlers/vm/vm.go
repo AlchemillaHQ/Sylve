@@ -23,6 +23,7 @@ import (
 	vmModels "github.com/alchemillahq/sylve/internal/db/models/vm"
 	"github.com/alchemillahq/sylve/internal/handlers/middleware"
 	libvirtServiceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services/libvirt"
+	powerServiceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services/power"
 	"github.com/alchemillahq/sylve/internal/logger"
 	"github.com/alchemillahq/sylve/internal/services/auth"
 	"github.com/alchemillahq/sylve/internal/services/cluster"
@@ -1206,6 +1207,11 @@ func VMActionHandler(
 					Data:    nil,
 					Error:   err.Error(),
 				})
+				return
+			}
+
+			if code, refused := powerServiceInterfaces.Refusal(err); refused {
+				c.JSON(http.StatusConflict, internal.APIResponse[any]{Status: "error", Message: code, Data: nil, Error: err.Error()})
 				return
 			}
 

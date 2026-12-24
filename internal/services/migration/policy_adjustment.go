@@ -25,10 +25,12 @@ func (s *Service) phaseOwnershipTransfer(
 		return fmt.Errorf("migration_identity_ownership_guard_unavailable")
 	}
 
-	if err := s.WorkloadGuard.MoveGuestIdentityOwner(
-		ctx, task.GuestType, task.GuestID, mp.TargetNodeUUID, operationToken,
-	); err != nil {
-		return fmt.Errorf("migration_identity_ownership_transfer_failed: %w", err)
+	for _, guard := range migrationGuards(task, mp, operationToken) {
+		if err := s.WorkloadGuard.MoveGuestIdentityOwner(
+			ctx, task.GuestType, guard.id, mp.TargetNodeUUID, guard.token,
+		); err != nil {
+			return fmt.Errorf("migration_identity_ownership_transfer_failed: %w", err)
+		}
 	}
 
 	return nil
@@ -44,10 +46,12 @@ func (s *Service) phasePolicyAdjustment(
 		return fmt.Errorf("migration_ownership_reassignment_guard_unavailable")
 	}
 
-	if err := s.WorkloadGuard.MigrateGuestOwnership(
-		ctx, task.GuestType, task.GuestID, mp.TargetNodeUUID, operationToken,
-	); err != nil {
-		return fmt.Errorf("migration_ownership_reassignment_failed: %w", err)
+	for _, guard := range migrationGuards(task, mp, operationToken) {
+		if err := s.WorkloadGuard.MigrateGuestOwnership(
+			ctx, task.GuestType, guard.id, mp.TargetNodeUUID, guard.token,
+		); err != nil {
+			return fmt.Errorf("migration_ownership_reassignment_failed: %w", err)
+		}
 	}
 
 	return nil

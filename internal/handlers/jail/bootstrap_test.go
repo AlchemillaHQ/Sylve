@@ -170,6 +170,7 @@ func TestBootstrapErrorsUseStableCodesAndStatuses(t *testing.T) {
 		wantCode   string
 	}{
 		{err: "unsupported_bootstrap_version: 99.0", wantStatus: http.StatusBadRequest, wantCode: "unsupported_bootstrap_version"},
+		{err: "bootstrap_version_eol: FreeBSD 15.0 reached end of life on 2026-09-30", wantStatus: http.StatusBadRequest, wantCode: "bootstrap_version_eol"},
 		{err: "pool_not_found", wantStatus: http.StatusNotFound, wantCode: "pool_not_found"},
 		{err: "bootstrap_already_in_progress", wantStatus: http.StatusConflict, wantCode: "bootstrap_already_in_progress"},
 		{err: "pkg_not_found", wantStatus: http.StatusServiceUnavailable, wantCode: "pkg_not_found"},

@@ -65,6 +65,55 @@ const REASON_MESSAGES: Record<string, string | ReasonFormatter> = {
 		'A protected guest operation is already in progress. Wait for it to finish, then retry.',
 	migration_recovery_pending:
 		'The migration passed cutover and is being retried safely. The guest remains protected while recovery continues.',
+	migration_already_in_progress: 'A migration is already in progress for this guest.',
+	target_missing_switch: (d) =>
+		`The network switch${d ? ` “${d}”` : ''} does not exist on the target node.`,
+	target_incompatible_switch: (d) =>
+		`The network switch${d ? ` “${d}”` : ''} is set up differently on the target node.`,
+	target_pool_merge_not_supported: (d) =>
+		`Containers can’t be moved from several pools into one target pool${d ? ` (${d})` : ''}. Choose different target pools.`,
+	container_not_found: 'The container could not be found.',
+	container_source_check_failed: (d) =>
+		`Could not read this container’s settings${d ? `: ${d}` : ''}.`,
+	container_creation_pending: (d) => `${d || 'A container'} is still being created.`,
+	container_path_mount_not_migrated: (d) => {
+		const [name, path] = splitDetail(d);
+		return `${name} mounts the host folder ${path}, which can’t move with it. Remove the mount first.`;
+	},
+	container_dataset_mount_not_migrated: (d) => {
+		const [name, dataset] = splitDetail(d);
+		return `${name} mounts the dataset ${dataset}, which stays on this node. Move its data into a volume or remove the mount first.`;
+	},
+	container_volume_used_outside_stack: (d) => {
+		const [name, dataset] = splitDetail(d);
+		return `${name} mounts ${dataset}, which would move away from it. Remove that mount first.`;
+	},
+	target_containers_disabled: 'Containers are not enabled on the target node.',
+	target_container_name_in_use: (d) => `The target node already has a container named “${d}”.`,
+	target_container_stack_exists: (d) => `The target node already has a stack named “${d}”.`,
+	target_container_port_in_use: (d) => `Port ${d} is already in use on the target node.`,
+	target_container_address_in_use: (d) => {
+		const [network, address] = splitDetail(d);
+		return `The address ${address} on the network “${network}” is already used on the target node.`;
+	},
+	target_container_address_outside_subnet: (d) => {
+		const [network, address] = splitDetail(d);
+		return `The network “${network}” on the target node has another subnet, which doesn’t include the fixed address ${address}.`;
+	},
+	target_container_subnet_in_use: (d) => {
+		const [network, subnet] = splitDetail(d);
+		return `The network “${network}” would be created on the target node with ${subnet}, which is already in use there.`;
+	},
+	target_container_network_mismatch: (d) =>
+		`The network “${d}” on the target node uses a different switch.`,
+	target_container_network_invalid: (d) => `The network “${d}” has an invalid subnet.`,
+	target_container_network_check_failed: (d) =>
+		`Could not check the network on the target node${d ? `: ${d}` : ''}.`,
+	target_container_image_unavailable: (d) => {
+		const [image, reason] = splitDetail(d);
+		return `The target node can’t pull ${image}${reason ? ` (${reason})` : ''}. Add the registry login on the target node, or use an image it can reach.`;
+	},
+	target_container_prepare_failed: (d) => `Could not prepare the target node${d ? `: ${d}` : ''}.`,
 
 	// --- Warnings (migration proceeds) ---
 	warning_pci_passthrough_not_migrated:
@@ -94,6 +143,14 @@ const REASON_MESSAGES: Record<string, string | ReasonFormatter> = {
 		'Cluster ownership could not be updated yet. The migration remains protected and will retry safely.',
 	warning_ownership_reassignment_skipped_no_guard:
 		'Cluster ownership (replication/HA) was not reassigned because the cluster service was unavailable.',
+	warning_target_container_subnet_changes: (d) => {
+		const [network, subnet] = splitDetail(d);
+		return `The network “${network}” uses ${subnet}, which the target node already uses, so it gets a free subnet there. Containers keep their names; only their addresses change.`;
+	},
+	warning_container_network_subnet_changed: (d) => {
+		const [network, subnet] = splitDetail(d);
+		return `The network “${network}” is on ${subnet} on the target node, as its old subnet was in use there.`;
+	},
 	warning_migration_snapshot_cleanup_failed: (d) =>
 		`The guest was migrated, but its temporary migration snapshots could not be removed on the target${d ? `: ${d}` : ''}. Remove the sylve-migrate snapshots manually.`
 };
@@ -105,6 +162,11 @@ const PREFIX_MESSAGES: Array<{ prefix: string; format: ReasonFormatter }> = [
 		format: (d) => `Could not verify the guest on the target node${d ? `: ${d}` : ''}.`
 	}
 ];
+
+function splitDetail(detail: string): [string, string] {
+	const idx = detail.indexOf(': ');
+	return idx >= 0 ? [detail.slice(0, idx), detail.slice(idx + 2)] : [detail, ''];
+}
 
 function humanize(code: string): string {
 	return code.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());

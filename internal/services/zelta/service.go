@@ -29,6 +29,7 @@ import (
 	jailModels "github.com/alchemillahq/sylve/internal/db/models/jail"
 	vmModels "github.com/alchemillahq/sylve/internal/db/models/vm"
 	"github.com/alchemillahq/sylve/internal/downloadstorage"
+	containerServiceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services/container"
 	jailServiceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services/jail"
 	libvirtServiceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services/libvirt"
 	networkServiceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services/network"
@@ -129,17 +130,21 @@ const (
 )
 
 type Service struct {
-	DB           *gorm.DB
-	TelemetryDB  *gorm.DB
-	Cluster      *cluster.Service
-	Jail         jailServiceInterfaces.JailServiceInterface
-	Network      networkServiceInterfaces.NetworkServiceInterface
-	VM           libvirtServiceInterfaces.LibvirtServiceInterface
-	GZFS         *gzfs.Client
-	startedAt    time.Time
-	mutationGate interface {
+	DB                 *gorm.DB
+	TelemetryDB        *gorm.DB
+	Cluster            *cluster.Service
+	Jail               jailServiceInterfaces.JailServiceInterface
+	Container          containerServiceInterfaces.BackupService
+	ContainerMigration containerServiceInterfaces.MigrationService
+	Network            networkServiceInterfaces.NetworkServiceInterface
+	VM                 libvirtServiceInterfaces.LibvirtServiceInterface
+	GZFS               *gzfs.Client
+	startedAt          time.Time
+	mutationGate       interface {
 		EnterMutation(context.Context) (context.Context, func(), error)
 	}
+	hostPowerAdmitFn func() error
+	hostPowerHoldFn  func(guestType string, guestID uint) bool
 
 	DownloadStorage *downloadstorage.Resolver
 
@@ -212,6 +217,25 @@ func (s *Service) SetMutationAdmission(gate interface {
 	EnterMutation(context.Context) (context.Context, func(), error)
 }) {
 	s.mutationGate = gate
+}
+
+func (s *Service) SetHostPowerAdmission(fn func() error) {
+	s.hostPowerAdmitFn = fn
+}
+
+func (s *Service) admitHostPower() error {
+	if s.hostPowerAdmitFn == nil {
+		return nil
+	}
+	return s.hostPowerAdmitFn()
+}
+
+func (s *Service) SetHostPowerHold(fn func(guestType string, guestID uint) bool) {
+	s.hostPowerHoldFn = fn
+}
+
+func (s *Service) heldStoppedByHostPower(guestType string, guestID uint) bool {
+	return s.hostPowerHoldFn != nil && s.hostPowerHoldFn(guestType, guestID)
 }
 
 func (s *Service) enterMutation(ctx context.Context) (context.Context, func(), error) {
@@ -449,6 +473,10 @@ func (s *Service) RegisterJobs() {
 }
 
 func (s *Service) handleBackupJobQueue(ctx context.Context, payload backupJobPayload) (retErr error) {
+	if err := s.admitHostPower(); err != nil {
+		s.releaseReservedJob(payload.JobID)
+		return err
+	}
 	admittedCtx, release, err := s.enterMutation(ctx)
 	if err != nil {
 		// Give the reservation back, or the scheduler won't queue the job again until a restart.
@@ -585,6 +613,7 @@ func (s *Service) syncTargetBackupJobMetadata(
 	job *clusterModels.BackupJob,
 	sourceDataset string,
 	destSuffix string,
+	extra ...string,
 ) error {
 	if job == nil {
 		return nil
@@ -617,19 +646,23 @@ func (s *Service) syncTargetBackupJobMetadata(
 	}
 	sourceDataset = parsedSource.String()
 
-	props := []string{
+	props := append([]string{
 		fmt.Sprintf("sylve:backup_job_id=%d", job.ID),
 		fmt.Sprintf("sylve:backup_mode=%s", strings.TrimSpace(job.Mode)),
 		fmt.Sprintf("sylve:backup_source=%s", sourceDataset),
-	}
+	}, extra...)
 	props, err = canonicalZFSPropertyAssignments(props)
 	if err != nil {
 		return err
 	}
+	names := make([]string, len(props))
+	for i, prop := range props {
+		names[i], _, _ = strings.Cut(prop, "=")
+	}
 	// A zfs set waits for a transaction group even when it changes nothing.
 	current, err := s.runTargetSSH(
 		ctx, target, "zfs", "get", "-H", "-p", "-s", "local", "-o", "property,value",
-		"sylve:backup_job_id,sylve:backup_mode,sylve:backup_source", remoteDataset,
+		strings.Join(names, ","), remoteDataset,
 	)
 	if err == nil {
 		var have []string
@@ -1008,6 +1041,10 @@ func jobLineageTail(destSuffix string) string {
 	return ""
 }
 
+func containerDestSuffixForSource(configuredSuffix, source string) string {
+	return jailDestSuffixForSource(configuredSuffix, source)
+}
+
 func jailDestSuffixForSource(configuredSuffix, jailSourceDataset string) string {
 	configuredSuffix = normalizeDatasetPath(configuredSuffix)
 	jailSourceDataset = normalizeDatasetPath(jailSourceDataset)
@@ -1227,6 +1264,15 @@ func (s *Service) stopVMIfPresentForTransitionContext(
 	rid uint,
 	transitionRunID string,
 ) error {
+	return s.haltVMIfPresentForTransitionContext(ctx, rid, transitionRunID, "stop")
+}
+
+func (s *Service) haltVMIfPresentForTransitionContext(
+	ctx context.Context,
+	rid uint,
+	transitionRunID string,
+	action string,
+) error {
 	if rid == 0 || s.VM == nil {
 		return nil
 	}
@@ -1253,9 +1299,9 @@ func (s *Service) stopVMIfPresentForTransitionContext(
 	transitionRunID = strings.TrimSpace(transitionRunID)
 	var stopErr error
 	if transitionRunID == "" {
-		stopErr = s.vmActionContext(ctx, *vm, "stop")
+		stopErr = s.vmActionContext(ctx, *vm, action)
 	} else {
-		stopErr = s.vmActionForReplicationContext(ctx, *vm, "stop", transitionRunID)
+		stopErr = s.vmActionForReplicationContext(ctx, *vm, action, transitionRunID)
 	}
 	if stopErr != nil {
 		lower := strings.ToLower(stopErr.Error())
@@ -1885,7 +1931,7 @@ func workloadOperationKey(guestType string, guestID uint) string {
 	if guestType == clusterModels.BackupJobModeDataset {
 		return fmt.Sprintf("dataset:%s", strconv.FormatUint(uint64(guestID), 16))
 	}
-	if guestType != clusterModels.BackupJobModeVM && guestType != clusterModels.BackupJobModeJail {
+	if !clusterModels.ValidGuestIdentityKind(guestType) {
 		return ""
 	}
 	return fmt.Sprintf("%s:%d", guestType, guestID)

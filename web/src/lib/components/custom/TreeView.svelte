@@ -5,6 +5,7 @@
 	import SylveIcon from './SylveIcon.svelte';
 	import { watch } from 'runed';
 	import { useSafeGoto } from '$lib/hooks/navigation.svelte';
+	import { matches } from '$lib/components/zen/navigation';
 
 	interface SidebarProps {
 		label: string;
@@ -32,10 +33,11 @@
 		}
 	};
 
-	const sidebarActive = 'rounded-md bg-muted dark:bg-muted font-inter font-medium';
+	const sidebarCurrent = 'rounded-md bg-selection text-selection-foreground font-inter font-medium';
+	const sidebarAncestor = 'rounded-md hover:bg-muted font-inter font-medium';
 
 	function isItemActive(menuItem: SidebarProps, currentUrl: string): boolean {
-		if (menuItem.href && currentUrl.startsWith(menuItem.href)) {
+		if (menuItem.href && matches(menuItem.href, currentUrl)) {
 			return true;
 		}
 		if (menuItem.children) {
@@ -46,6 +48,9 @@
 
 	let activeUrl = $derived(page.url.pathname);
 	let isActive = $derived(isItemActive(item, activeUrl));
+	let isCurrent = $derived(
+		isActive && !(isOpen && item.children?.some((child) => isItemActive(child, activeUrl)))
+	);
 	let lastActiveUrl = $derived.by(() => {
 		const segments = activeUrl.split('/');
 		return segments[segments.length - 1];
@@ -59,7 +64,7 @@
 
 <li class="w-full">
 	<a
-		class={`my-0.5 flex w-full items-center justify-between px-1.5 py-0.5 ${isActive ? sidebarActive : 'hover:bg-muted dark:hover:bg-muted rounded-md'}${lastActiveUrl === item.label ? 'text-primary!' : ' '}`}
+		class={`my-0.5 flex w-full items-center justify-between px-1.5 py-0.5 ${isCurrent ? sidebarCurrent : isActive ? sidebarAncestor : 'hover:bg-muted dark:hover:bg-muted rounded-md'}${lastActiveUrl === item.label ? 'text-primary!' : ' '}`}
 		href={item.href}
 		onclick={toggle}
 	>

@@ -20,6 +20,7 @@ import (
 	"github.com/alchemillahq/sylve/internal"
 	taskModels "github.com/alchemillahq/sylve/internal/db/models/task"
 	migrationIface "github.com/alchemillahq/sylve/internal/interfaces/services/migration"
+	powerServiceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services/power"
 	"github.com/alchemillahq/sylve/internal/logger"
 	"github.com/alchemillahq/sylve/internal/services/lifecycle"
 	migrationService "github.com/alchemillahq/sylve/internal/services/migration"
@@ -53,6 +54,11 @@ type migrationLifecycleRequestService interface {
 type migrateGuestOptions struct {
 	paramName, idName, invalidFormat    string
 	guestType, auditType, queuedMessage string
+	anchor                              func(context.Context, uint) (uint, error)
+}
+
+type containerMigrationAnchor interface {
+	ContainerAnchor(ctx context.Context, ocid uint) (uint, error)
 }
 
 // @Summary Queue a Virtual Machine migration
@@ -111,6 +117,38 @@ func MigrateJail(
 	})
 }
 
+// @Summary Queue a Container migration
+// @Description Validate and queue an asynchronous migration of a container, together with the rest of its stack, to another cluster node
+// @Tags Container
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Param ocid path int true "Container OCID" minimum(1)
+// @Param request body MigrateGuestRequest true "Migration target"
+// @Success 202 {object} internal.APIResponse[MigrationTaskResponse] "Accepted"
+// @Failure 400 {object} internal.APIResponse[any] "Bad Request"
+// @Failure 413 {object} internal.APIResponse[any] "Request Entity Too Large"
+// @Failure 401 {object} internal.APIResponse[any] "Unauthorized"
+// @Failure 403 {object} internal.APIResponse[any] "Forbidden"
+// @Failure 404 {object} internal.APIResponse[any] "Not Found"
+// @Failure 409 {object} internal.APIResponse[any] "Conflict"
+// @Failure 500 {object} internal.APIResponse[any] "Internal Server Error"
+// @Failure 503 {object} internal.APIResponse[any] "Service Unavailable"
+// @Router /container/{ocid}/migrations [post]
+func MigrateContainer(
+	migrationService migrationIface.MigrationServiceInterface,
+	lifecycleService migrationLifecycleRequestService,
+) gin.HandlerFunc {
+	options := migrateGuestOptions{
+		paramName: "ocid", idName: "Container OCID", invalidFormat: "invalid_ocid_format",
+		guestType: taskModels.GuestTypeContainer, auditType: "container_migrate", queuedMessage: "container_migration_queued",
+	}
+	if anchor, ok := migrationService.(containerMigrationAnchor); ok {
+		options.anchor = anchor.ContainerAnchor
+	}
+	return migrateGuest(migrationService, lifecycleService, options)
+}
+
 func migrateGuest(
 	migrationService migrationIface.MigrationServiceInterface,
 	lifecycleService migrationLifecycleRequestService,
@@ -131,6 +169,14 @@ func migrateGuest(
 				Status: "error", Message: options.invalidFormat, Error: options.idName + " must be a positive integer",
 			})
 			return
+		}
+		if options.anchor != nil {
+			if guestID, err = options.anchor(c.Request.Context(), guestID); err != nil {
+				c.JSON(http.StatusNotFound, internal.APIResponse[any]{
+					Status: "error", Message: options.guestType + "_not_found", Error: err.Error(),
+				})
+				return
+			}
 		}
 
 		var req MigrateGuestRequest
@@ -277,6 +323,7 @@ func classifyMigrationValidationResult(
 		code := migrationReasonCode(reason)
 		switch {
 		case code == "replication_policy_lookup_failed",
+			code == "target_maintenance_lookup_failed",
 			code == "active_task_lookup_failed",
 			code == "replication_event_lookup_failed",
 			code == "jail_lookup_failed",
@@ -301,12 +348,15 @@ func classifyMigrationValidationResult(
 				status = http.StatusForbidden
 				message = "replication_lease_not_owned"
 			}
-		case code == "vm_not_found", code == "jail_not_found":
+		case code == "vm_not_found", code == "jail_not_found", code == "container_source_check_failed" && strings.Contains(reason, "container_not_found"):
 			if status != http.StatusServiceUnavailable && status != http.StatusForbidden {
 				status = http.StatusNotFound
-				if strings.EqualFold(guestType, taskModels.GuestTypeVM) {
+				switch strings.ToLower(guestType) {
+				case taskModels.GuestTypeVM:
 					message = "vm_not_found"
-				} else {
+				case taskModels.GuestTypeContainer:
+					message = "container_not_found"
+				default:
 					message = "jail_not_found"
 				}
 			}
@@ -328,6 +378,9 @@ func classifyMigrationValidationResult(
 func classifyMigrationRequestError(err error) (int, string) {
 	if err == nil {
 		return http.StatusInternalServerError, "migration_request_failed"
+	}
+	if code, refused := powerServiceInterfaces.Refusal(err); refused {
+		return http.StatusConflict, code
 	}
 
 	switch {
@@ -398,11 +451,11 @@ func classifyCancelMigrationError(err error) (int, string) {
 }
 
 // @Summary Validate a guest migration
-// @Description Run a side-effect-free migration preflight for one VM or jail and target node UUID
+// @Description Run a side-effect-free migration preflight for one VM, jail or container (with its stack) and target node UUID
 // @Tags Tasks
 // @Produce json
 // @Security BearerAuth
-// @Param guestType query string true "Guest type" Enums(vm,jail)
+// @Param guestType query string true "Guest type" Enums(vm,jail,container)
 // @Param guestId query int true "Positive guest ID" minimum(1)
 // @Param targetNodeUuid query string true "Target cluster node UUID"
 // @Param targetPools query object false "Source pool to target pool, as targetPools[source]=target"
@@ -423,8 +476,8 @@ func ValidateMigration(migrationService migrationIface.MigrationServiceInterface
 			c.JSON(http.StatusBadRequest, internal.APIResponse[any]{Status: "error", Message: "invalid_request", Error: "guestType, guestId, and targetNodeUuid query params are required"})
 			return
 		}
-		if guestType != taskModels.GuestTypeVM && guestType != taskModels.GuestTypeJail {
-			c.JSON(http.StatusBadRequest, internal.APIResponse[any]{Status: "error", Message: "invalid_guest_type", Error: "guestType must be vm or jail"})
+		if guestType != taskModels.GuestTypeVM && guestType != taskModels.GuestTypeJail && guestType != taskModels.GuestTypeContainer {
+			c.JSON(http.StatusBadRequest, internal.APIResponse[any]{Status: "error", Message: "invalid_guest_type", Error: "guestType must be vm, jail or container"})
 			return
 		}
 

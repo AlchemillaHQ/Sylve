@@ -21,6 +21,7 @@ import (
 	clusterModels "github.com/alchemillahq/sylve/internal/db/models/cluster"
 	jailModels "github.com/alchemillahq/sylve/internal/db/models/jail"
 	vmModels "github.com/alchemillahq/sylve/internal/db/models/vm"
+	containerServiceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services/container"
 	libvirtServiceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services/libvirt"
 	systemServiceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services/system"
 	"github.com/alchemillahq/sylve/internal/logger"
@@ -40,16 +41,22 @@ func RegisterCalls(
 	zeltaService *zelta.Service,
 	libvirtService *libvirt.Service,
 	jailService *jail.Service,
+	containerService containerServiceInterfaces.MigrationService,
 	systemService systemServiceInterfaces.SystemServiceInterface,
 ) {
 	cluster.OnNode(clusterService, "migration-import-vm", targetMigrationImport(vmImportOperations(zeltaService, libvirtService)))
 	cluster.OnNode(clusterService, "migration-import-jail", targetMigrationImport(jailImportOperations(zeltaService, jailService)))
+	cluster.OnNode(clusterService, "migration-import-container", importMigratedContainers(zeltaService, containerService))
 	cluster.OnNode(clusterService, "migration-check-vm-target", checkVMTarget(libvirtService))
 	cluster.OnNode(clusterService, "migration-check-jail-target", checkJailTarget(jailService))
+	cluster.OnNode(clusterService, "migration-check-container-target", checkContainerTarget(containerService))
+	cluster.OnNode(clusterService, "migration-prepare-container-target", prepareContainerTarget(zeltaService, containerService))
 	cluster.OnNode(clusterService, "migration-target-pools", targetPools(systemService))
 	cluster.OnNode(clusterService, "migration-target-dataset", targetDataset(zeltaService))
-	cluster.OnNode(clusterService, "migration-target-prepare", writeTargetDataset(zeltaService, zeltaService.PrepareMigrationReceive))
+	cluster.OnNode(clusterService, "migration-target-prepare", writeTargetDataset(zeltaService,
+		unusedTargetDataset(zeltaService.DB, zeltaService.PrepareMigrationReceive)))
 	cluster.OnNode(clusterService, "migration-target-cleanup", writeTargetDataset(zeltaService, zeltaService.CleanupMigrationSnapshots))
+	cluster.OnNode(clusterService, "migration-target-discard", discardContainerTarget(zeltaService))
 	cluster.OnNodeStream(clusterService, "migration-target-receive", receiveTargetDataset(zeltaService))
 }
 
@@ -84,6 +91,9 @@ func receiveTargetDataset(
 ) func(context.Context, string, migrationService.TargetDatasetRequest, io.Reader) (struct{}, error) {
 	return func(ctx context.Context, _ string, req migrationService.TargetDatasetRequest, stream io.Reader) (struct{}, error) {
 		if err := authorizeTargetDatasetWrite(ctx, zeltaService, req); err != nil {
+			return struct{}{}, err
+		}
+		if err := requireContainerTargetRootUnused(ctx, zeltaService.DB, req.Dataset); err != nil {
 			return struct{}{}, err
 		}
 		return struct{}{}, zeltaService.ReceiveMigrationStream(ctx, req.Dataset, stream)
@@ -124,11 +134,14 @@ func targetPools(
 }
 
 type targetMigrationImportRequest struct {
-	GuestID            uint              `json:"guestId"`
-	OperationToken     string            `json:"operationToken"`
-	StartGuest         *bool             `json:"startGuest"`
-	SourceDatasetRoots []string          `json:"sourceDatasetRoots"`
-	TargetPools        map[string]string `json:"targetPools,omitempty"`
+	GuestID            uint                                          `json:"guestId"`
+	OperationToken     string                                        `json:"operationToken"`
+	StartGuest         *bool                                         `json:"startGuest"`
+	SourceDatasetRoots []string                                      `json:"sourceDatasetRoots"`
+	TargetPools        map[string]string                             `json:"targetPools,omitempty"`
+	Members            []uint                                        `json:"members,omitempty"`
+	Running            []uint                                        `json:"running,omitempty"`
+	Networks           []containerServiceInterfaces.MigrationNetwork `json:"networks,omitempty"`
 }
 
 type targetMigrationImportReceipt struct {
@@ -139,6 +152,8 @@ type targetMigrationImportReceipt struct {
 	StartGuest         *bool             `json:"startGuest"`
 	SourceDatasetRoots []string          `json:"sourceDatasetRoots"`
 	TargetPools        map[string]string `json:"targetPools,omitempty"`
+	Members            []uint            `json:"members,omitempty"`
+	Running            []uint            `json:"running,omitempty"`
 }
 
 type targetMigrationRuntimeState string
@@ -235,7 +250,7 @@ func requireMigrationToThisNode(
 		return fmt.Errorf("migration_target_node_id_unavailable")
 	}
 	if guestID == 0 || operationToken == "" ||
-		!clusterModels.ValidReplicationGuestType(guestType) {
+		!clusterModels.ValidMigrationGuestType(guestType) {
 		return fmt.Errorf("migration_target_guard_input_invalid")
 	}
 

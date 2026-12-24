@@ -13,6 +13,7 @@ under sponsorship from the FreeBSD Foundation.
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
 	import { useSafeGoto } from '$lib/hooks/navigation.svelte';
+	import { reload } from '$lib/stores/api.svelte';
 	import type { ClusterNode } from '$lib/types/cluster/cluster';
 	import { isAPIResponse } from '$lib/utils/http';
 	import { resource } from 'runed';
@@ -20,7 +21,7 @@ under sponsorship from the FreeBSD Foundation.
 	let { node, datacenter = false }: { node: string; datacenter?: boolean } = $props();
 
 	const nodes = resource(
-		() => 'zen-nodes',
+		() => reload.datacenterNodesPulse,
 		async () => {
 			const details = await getDetails();
 			if (isAPIResponse(details) || !details.cluster.enabled) return [];
@@ -31,11 +32,18 @@ under sponsorship from the FreeBSD Foundation.
 	);
 
 	let clustered = $derived(nodes.current.length > 0);
+	let currentInMaintenance = $derived(
+		nodes.current.some((item) => item.hostname === node && !!item.maintenance)
+	);
 	let entries = $derived(
 		clustered
-			? nodes.current.map((item) => ({ hostname: item.hostname, online: item.status === 'online' }))
+			? nodes.current.map((item) => ({
+					hostname: item.hostname,
+					online: item.status === 'online',
+					maintenance: !!item.maintenance
+				}))
 			: node
-				? [{ hostname: node, online: true }]
+				? [{ hostname: node, online: true, maintenance: false }]
 				: []
 	);
 </script>
@@ -50,9 +58,12 @@ under sponsorship from the FreeBSD Foundation.
 				{...props}
 			>
 				<span
-					class="text-muted-foreground size-4 shrink-0 {datacenter
-						? 'icon-[carbon--assembly-cluster]'
-						: 'icon-[lucide--server]'}"
+					class="size-4 shrink-0 {datacenter
+						? 'icon-[carbon--assembly-cluster] text-muted-foreground'
+						: currentInMaintenance
+							? 'icon-[lucide--server] text-amber-500 dark:text-amber-400'
+							: 'icon-[lucide--server] text-muted-foreground'}"
+					title={!datacenter && currentInMaintenance ? 'In maintenance' : undefined}
 					aria-hidden="true"
 				></span>
 				<span class="grid min-w-0 max-w-48 gap-0.5 text-left leading-tight">
@@ -81,7 +92,12 @@ under sponsorship from the FreeBSD Foundation.
 				disabled={!entry.online}
 				onSelect={() => useSafeGoto(`/${entry.hostname}/summary`)}
 			>
-				<span class="icon-[lucide--server] size-4"></span>
+				<span
+					class="icon-[lucide--server] size-4 {entry.maintenance
+						? 'text-amber-500 dark:text-amber-400'
+						: ''}"
+					title={entry.maintenance ? 'In maintenance' : undefined}
+				></span>
 				<span class="truncate">{entry.hostname}</span>
 				{#if !entry.online}
 					<span class="text-muted-foreground ml-auto text-xs">Offline</span>

@@ -120,7 +120,11 @@
 		restart: 'Restarting',
 		kill: 'Killing',
 		update: 'Updating',
-		delete: 'Deleting'
+		delete: 'Deleting',
+		snapshot: 'Taking Snapshot',
+		rollback: 'Rolling Back',
+		'delete-snapshot': 'Deleting Snapshot',
+		migrate: 'Migrating'
 	};
 	let status = $derived(
 		pendingLabels[container.pendingAction] ??

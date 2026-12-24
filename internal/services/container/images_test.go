@@ -3,8 +3,15 @@
 package container
 
 import (
+	"context"
 	"encoding/json"
+	"reflect"
+	"slices"
+	"strings"
 	"testing"
+
+	containerModels "github.com/alchemillahq/sylve/internal/db/models/container"
+	containerServiceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services/container"
 )
 
 func TestImagesListTheContainersUsingThem(t *testing.T) {
@@ -43,5 +50,38 @@ func TestImagesListTheContainersUsingThem(t *testing.T) {
 	}
 	if err := json.Unmarshal(data, &unused); err != nil || unused.Containers == nil || len(unused.Containers) != 0 {
 		t.Fatalf("unused image = %s, want containers: []", data)
+	}
+}
+
+func TestImagesShowTheSnapshotsKeepingThem(t *testing.T) {
+	images := imagesOf([]podmanImage{
+		{ID: "pinned", Digest: "sha256:aa", RepoDigests: []string{"docker.io/library/app@sha256:aa", "docker.io/library/app@sha256:bb"}},
+		{ID: "loose", Digest: "sha256:cc"},
+	}, nil)
+	if !slices.Equal(images[0].Digests, []string{"sha256:aa", "sha256:bb"}) || !slices.Equal(images[1].Digests, []string{"sha256:cc"}) {
+		t.Fatalf("digests = %v, %v", images[0].Digests, images[1].Digests)
+	}
+
+	service := newTestService(t)
+	service.readImagesFn = func(context.Context, string) ([]containerServiceInterfaces.Image, error) { return images, nil }
+	for _, snapshot := range []containerModels.Snapshot{
+		{OCID: 7, Stack: "web", Members: []uint{7, 8}, Name: "Before update", SnapshotName: "scs_a", Images: []containerModels.SnapshotImage{{OCID: 8, Digest: "sha256:bb"}}},
+		{OCID: 9, Name: "Manual", SnapshotName: "scs_b", Images: []containerModels.SnapshotImage{{OCID: 9, Digest: "sha256:dd"}}},
+	} {
+		if err := service.DB.Create(&snapshot).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	listed, err := service.ListImages(t.Context(), "tank")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []containerServiceInterfaces.ImageSnapshot{{ID: 1, OCID: 7, Stack: "web", Name: "Before update"}}
+	if !reflect.DeepEqual(listed[0].Snapshots, want) || listed[1].Snapshots == nil || len(listed[1].Snapshots) != 0 {
+		t.Fatalf("snapshots = %+v, %+v", listed[0].Snapshots, listed[1].Snapshots)
+	}
+	data, err := json.Marshal(listed[0])
+	if err != nil || strings.Contains(string(data), "sha256:") {
+		t.Fatalf("listed image = %s, %v", data, err)
 	}
 }

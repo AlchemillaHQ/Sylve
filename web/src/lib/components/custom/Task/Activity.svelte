@@ -22,19 +22,29 @@
 	import { getAPIErrorText, isAPIResponse } from '$lib/utils/http';
 	import { convertDbTime } from '$lib/utils/time';
 	import { resource, useInterval, watch } from 'runed';
+	import type { Snippet } from 'svelte';
 	import { prefersReducedMotion } from 'svelte/motion';
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import { fade } from 'svelte/transition';
+
+	interface TaskTrigger {
+		open: () => void;
+		expanded: boolean;
+		active: number;
+		failed: boolean;
+		label: string;
+	}
 
 	interface Props {
 		hostname: string;
 		clustered?: boolean;
 		onActiveGuestsChange?: (activeGuests: ActiveLifecycleGuest[]) => void;
+		trigger?: Snippet<[TaskTrigger]>;
 	}
 
 	type LifecycleGuestNames = Partial<Record<LifecycleTask['guestType'], Map<number, string>>>;
 
-	let { hostname, clustered = false, onActiveGuestsChange }: Props = $props();
+	let { hostname, clustered = false, onActiveGuestsChange, trigger }: Props = $props();
 	let open = $state(false);
 	let selectedHostname = $state('');
 	let tasksLoading = $state(false);
@@ -333,6 +343,8 @@
 		if (task.action === 'convert') return 'Create Template';
 		if (task.action === 'upgrade') return 'Update Image';
 		if (task.action === 'upgrade-stack') return 'Update Stack';
+		if (task.action === 'snapshot') return 'Take Snapshot';
+		if (task.action === 'rollback') return 'Roll Back Snapshot';
 		if (task.action === 'create' && task.guestType.endsWith('-template')) {
 			return 'Create from Template';
 		}
@@ -358,6 +370,12 @@
 				return 'icon-[mdi--content-copy]';
 			case 'migrate':
 				return 'icon-[mdi--swap-horizontal]';
+			case 'snapshot':
+				return 'icon-[mdi--camera-outline]';
+			case 'rollback':
+				return 'icon-[mdi--history]';
+			case 'delete-snapshot':
+				return 'icon-[mdi--delete-outline]';
 			default:
 				return 'icon-[mdi--cog-outline]';
 		}
@@ -378,6 +396,15 @@
 		}
 	}
 
+	function payloadText(task: LifecycleTask, key: string): string {
+		try {
+			const value = JSON.parse(task.payload || '{}')?.[key];
+			return typeof value === 'string' ? value : '';
+		} catch {
+			return '';
+		}
+	}
+
 	function lifecycleGuestLabel(task: LifecycleTask, names: LifecycleGuestNames): string {
 		const guestType =
 			task.action === 'convert'
@@ -386,6 +413,7 @@
 					: 'jail'
 				: task.guestType;
 		let name = names[guestType]?.get(task.guestId) || '';
+		if (task.action === 'migrate') name = payloadText(task, 'guestName') || name;
 		if (
 			(task.guestType === 'jail' || task.guestType === 'container') &&
 			(task.action === 'create' || task.action === 'create-stack')
@@ -423,34 +451,46 @@
 	}
 </script>
 
-<Button
-	size="sm"
-	variant="outline"
-	class="h-6 shrink-0 gap-2"
-	title={activeError ? 'Task status unavailable' : `Tasks on ${effectiveHostname}`}
-	aria-label={activeError
-		? 'Open tasks; task status unavailable'
-		: `Open tasks (${activeCount} active on ${effectiveHostname})`}
-	aria-haspopup="dialog"
-	aria-expanded={open}
-	onclick={() => (open = true)}
->
-	<span
-		class={activeError
-			? 'icon-[mdi--alert-circle-outline] text-destructive h-4 w-4'
-			: activeCount > 0
-				? 'icon-[mdi--loading] h-4 w-4 animate-spin motion-reduce:animate-none'
-				: 'icon-[mdi--progress-clock] h-4 w-4'}
-	></span>
-	<span class="hidden sm:inline">Tasks</span>
-	{#if activeCount > 0}
+{#if trigger}
+	{@render trigger({
+		open: () => (open = true),
+		expanded: open,
+		active: activeCount,
+		failed: Boolean(activeError),
+		label: activeError
+			? 'Open tasks; task status unavailable'
+			: `Open tasks (${activeCount} active on ${effectiveHostname})`
+	})}
+{:else}
+	<Button
+		size="sm"
+		variant="outline"
+		class="h-6 shrink-0 gap-2"
+		title={activeError ? 'Task status unavailable' : `Tasks on ${effectiveHostname}`}
+		aria-label={activeError
+			? 'Open tasks; task status unavailable'
+			: `Open tasks (${activeCount} active on ${effectiveHostname})`}
+		aria-haspopup="dialog"
+		aria-expanded={open}
+		onclick={() => (open = true)}
+	>
 		<span
-			class="bg-primary text-primary-foreground inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full px-1 text-[10px]"
-		>
-			{activeCount > 99 ? '99+' : activeCount}
-		</span>
-	{/if}
-</Button>
+			class={activeError
+				? 'icon-[mdi--alert-circle-outline] text-destructive h-4 w-4'
+				: activeCount > 0
+					? 'icon-[mdi--loading] h-4 w-4 animate-spin motion-reduce:animate-none'
+					: 'icon-[mdi--progress-clock] h-4 w-4'}
+		></span>
+		<span class="hidden sm:inline">Tasks</span>
+		{#if activeCount > 0}
+			<span
+				class="bg-primary text-primary-foreground inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full px-1 text-[10px]"
+			>
+				{activeCount > 99 ? '99+' : activeCount}
+			</span>
+		{/if}
+	</Button>
+{/if}
 
 {#snippet timeBadge(label: string, icon: string, value: string)}
 	<Badge variant="outline" class={timeBadgeClass} title={`${label}: ${convertDbTime(value)}`}>
@@ -517,6 +557,16 @@
 				<span class="icon-[mdi--account-outline] h-3 w-3 shrink-0"></span>
 				<span>{task.requestedBy || task.source || '-'}</span>
 			</span>
+			{#if task.source === 'power'}
+				<span class="shrink-0" aria-hidden="true">·</span>
+				<span
+					class="inline-flex shrink-0 items-center gap-1"
+					title="Part of a host reboot or shutdown"
+				>
+					<span class="icon-[mdi--power] h-3 w-3 shrink-0" aria-hidden="true"></span>
+					<span>Host power</span>
+				</span>
+			{/if}
 			<div class="ml-auto flex shrink-0 items-center gap-1">
 				{@render timeBadge('Created', 'icon-[mdi--calendar-plus]', task.createdAt)}
 				{#if task.startedAt}

@@ -881,6 +881,11 @@ func (s *Service) lvVMAction(vm vmModels.VM, action, transitionRunID string) err
 // between stopping the guest, mutating its storage, redefining it, and
 // restoring its prior running state.
 func (s *Service) lvVMActionLocked(vm vmModels.VM, action, transitionRunID string) error {
+	if action == "start" || action == "reboot" {
+		if err := s.admitStart(); err != nil {
+			return err
+		}
+	}
 	if s.conn() == nil {
 		return fmt.Errorf("libvirt_connection_unavailable")
 	}
@@ -1161,7 +1166,7 @@ func (s *Service) canMutateProtectedVMForAction(rid uint, action, transitionRunI
 
 func canNodePerformVMAction(db *gorm.DB, rid uint, action, nodeID string) (bool, error) {
 	switch strings.TrimSpace(action) {
-	case "stop":
+	case "stop", "shutdown":
 		return clusterService.CanNodeStopGuestForMigration(
 			db,
 			clusterModels.ReplicationGuestTypeVM,

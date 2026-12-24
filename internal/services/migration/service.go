@@ -9,11 +9,13 @@
 package migration
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -22,9 +24,11 @@ import (
 
 	"github.com/alchemillahq/gzfs"
 	clusterModels "github.com/alchemillahq/sylve/internal/db/models/cluster"
+	containerModels "github.com/alchemillahq/sylve/internal/db/models/container"
 	jailModels "github.com/alchemillahq/sylve/internal/db/models/jail"
 	taskModels "github.com/alchemillahq/sylve/internal/db/models/task"
 	vmModels "github.com/alchemillahq/sylve/internal/db/models/vm"
+	containerServiceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services/container"
 	libvirtServiceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services/libvirt"
 	migrationIface "github.com/alchemillahq/sylve/internal/interfaces/services/migration"
 	"github.com/alchemillahq/sylve/internal/logger"
@@ -51,11 +55,12 @@ const (
 )
 
 var (
-	ErrMigrationInProgress   = fmt.Errorf("migration_in_progress")
-	ErrTargetNodeOffline     = fmt.Errorf("target_node_offline")
-	ErrTargetAlreadyHasGuest = fmt.Errorf("target_already_has_guest")
-	ErrCancelNotAllowed      = fmt.Errorf("cancel_not_allowed_in_current_phase")
-	ErrNotMigrationTask      = fmt.Errorf("not_a_migration_task")
+	ErrMigrationInProgress     = fmt.Errorf("migration_in_progress")
+	ErrTargetNodeOffline       = fmt.Errorf("target_node_offline")
+	ErrTargetNodeInMaintenance = fmt.Errorf("target_node_in_maintenance")
+	ErrTargetAlreadyHasGuest   = fmt.Errorf("target_already_has_guest")
+	ErrCancelNotAllowed        = fmt.Errorf("cancel_not_allowed_in_current_phase")
+	ErrNotMigrationTask        = fmt.Errorf("not_a_migration_task")
 
 	errMigrationCancelled = errors.New("migration_cancelled")
 )
@@ -69,6 +74,35 @@ type migrationPayload struct {
 	PhaseMessage       string            `json:"phaseMessage"`
 	Warnings           []string          `json:"warnings,omitempty"`
 	SourceDatasetRoots []string          `json:"sourceDatasetRoots,omitempty"`
+	Members            []uint            `json:"members,omitempty"`
+	Stack              string            `json:"stack,omitempty"`
+	Running            []uint            `json:"running,omitempty"`
+	GuestName          string            `json:"guestName,omitempty"`
+}
+
+func (s *Service) guestName(ctx context.Context, task taskModels.GuestLifecycleTask) string {
+	query := s.DB.WithContext(ctx).Limit(1)
+	switch task.GuestType {
+	case taskModels.GuestTypeVM:
+		var vm vmModels.VM
+		if query.Select("name").Where("rid = ?", task.GuestID).Find(&vm).Error == nil {
+			return vm.Name
+		}
+	case taskModels.GuestTypeJail:
+		var jail jailModels.Jail
+		if query.Select("name").Where("ct_id = ?", task.GuestID).Find(&jail).Error == nil {
+			return jail.Name
+		}
+	case taskModels.GuestTypeContainer:
+		var record containerModels.Container
+		if query.Where("oc_id = ?", task.GuestID).Find(&record).Error == nil {
+			if record.Stack != "" {
+				return cmp.Or(record.StackTitle, record.Stack)
+			}
+			return cmp.Or(record.Title, record.Name)
+		}
+	}
+	return ""
 }
 
 type guestWorkloadGurad interface {
@@ -91,6 +125,7 @@ type Service struct {
 	Cluster       *cluster.Service
 	Libvirt       *libvirt.Service
 	Jail          *jail.Service
+	Container     containerServiceInterfaces.MigrationService
 	GZFS          *gzfs.Client
 	WorkloadGuard guestWorkloadGurad
 
@@ -177,7 +212,7 @@ func (s *Service) getActiveTaskForGuest(guestType string, guestID uint) (*taskMo
 
 func (s *Service) ValidateMigration(ctx context.Context, req migrationIface.MigrateRequest) (*migrationIface.ValidateResult, error) {
 	result := &migrationIface.ValidateResult{Allowed: true}
-	if !clusterModels.ValidReplicationGuestType(req.GuestType) {
+	if !clusterModels.ValidMigrationGuestType(req.GuestType) {
 		result.Allowed = false
 		result.Reasons = append(result.Reasons, "unsupported_guest_type")
 		return result, nil
@@ -218,6 +253,12 @@ func (s *Service) ValidateMigration(ctx context.Context, req migrationIface.Migr
 	if strings.ToLower(targetNode.Status) != "online" {
 		result.Allowed = false
 		result.Reasons = append(result.Reasons, "target_node_offline")
+		return result, nil
+	}
+
+	if err := s.requireTargetNotInMaintenance(req.TargetNodeUUID); err != nil {
+		result.Allowed = false
+		result.Reasons = append(result.Reasons, err.Error())
 		return result, nil
 	}
 
@@ -285,6 +326,15 @@ func (s *Service) ValidateMigration(ctx context.Context, req migrationIface.Migr
 		reasons = s.validateVMPreflight(ctx, req.GuestID, targetNode)
 	case taskModels.GuestTypeJail:
 		reasons = s.validateJailPreflight(ctx, req.GuestID, targetNode)
+	case taskModels.GuestTypeContainer:
+		members, err := s.migrationGuestIDs(ctx, req.GuestType, req.GuestID)
+		if err != nil {
+			result.Allowed = false
+			result.Reasons = append(result.Reasons, fmt.Sprintf("container_source_check_failed: %v", err))
+			return result, nil
+		}
+		reasons = append(s.containerMemberReasons(ctx, members, req.GuestID, targetNode),
+			s.validateContainerPreflight(ctx, req.GuestID, targetNode, req.TargetPools)...)
 	}
 	poolReasons, guestPools, nodePools := s.targetPoolPreflight(ctx, req.GuestType, req.GuestID, targetNode, req.TargetPools)
 	result.GuestPools, result.TargetNodePools = guestPools, nodePools
@@ -409,6 +459,17 @@ var resolveMigrationJailNetworkAttachment = func(
 ) (networkAttachment.Contract, error) {
 	contract, _, err := jail.ResolveEffectiveNetworkAttachment(db, network)
 	return contract, err
+}
+
+func (s *Service) requireTargetNotInMaintenance(targetNodeUUID string) error {
+	maintenance, err := clusterModels.NodeMaintenanceFor(s.DB, targetNodeUUID)
+	if err != nil {
+		return fmt.Errorf("target_maintenance_lookup_failed: %w", err)
+	}
+	if maintenance != nil {
+		return ErrTargetNodeInMaintenance
+	}
+	return nil
 }
 
 func (s *Service) requireTargetGuestRecordAbsent(
@@ -711,6 +772,9 @@ func (s *Service) phaseFinalCutoverRevalidation(
 	if !strings.EqualFold(strings.TrimSpace(targetNode.Status), "online") {
 		return ErrTargetNodeOffline
 	}
+	if err := s.requireTargetNotInMaintenance(mp.TargetNodeUUID); err != nil {
+		return err
+	}
 	if err := s.Cluster.CheckGuestBackupTargetsForMigration(
 		ctx, task.GuestType, task.GuestID, mp.TargetNodeUUID,
 	); err != nil {
@@ -733,6 +797,9 @@ func (s *Service) phaseFinalCutoverRevalidation(
 		reasons = append(reasons, s.vmTargetPreflightReasons(ctx, vm, targetNode)...)
 	case taskModels.GuestTypeJail:
 		reasons = append(reasons, s.validateJailPreflight(ctx, task.GuestID, targetNode)...)
+	case taskModels.GuestTypeContainer:
+		reasons = append(reasons, s.containerMemberReasons(ctx, mp.Members, task.GuestID, targetNode)...)
+		reasons = append(reasons, s.validateContainerPreflight(ctx, task.GuestID, targetNode, mp.TargetPools)...)
 	default:
 		return fmt.Errorf("unsupported_guest_type: %s", task.GuestType)
 	}
@@ -743,15 +810,13 @@ func (s *Service) phaseFinalCutoverRevalidation(
 	}
 
 	for _, root := range TargetDatasetRoots(roots, mp.TargetPools) {
-		if !isCanonicalMigrationGuestDataset(root.Source, task.GuestType, task.GuestID) {
+		if !migrationRootAllowed(task, mp, root.Source) {
 			return fmt.Errorf("migration_cutover_dataset_root_invalid: %s", root.Source)
 		}
 		if _, err := s.GZFS.ZFS.Get(ctx, root.Source, false); err != nil {
 			return fmt.Errorf("migration_cutover_source_dataset_unavailable_%s: %w", root.Source, err)
 		}
-		info, err := s.targetDataset(ctx, targetNode.NodeUUID, TargetDatasetRequest{
-			GuestType: task.GuestType, GuestID: task.GuestID, Dataset: root.Receive,
-		})
+		info, err := s.targetDataset(ctx, targetNode.NodeUUID, migrationTargetRequest(task, "", root.Receive))
 		if err != nil {
 			return fmt.Errorf("migration_cutover_target_dataset_check_failed_%s: %w", root.Receive, err)
 		}
@@ -896,6 +961,16 @@ func (s *Service) ExecuteMigration(ctx context.Context, taskID uint) (retErr err
 		if len(mp.SourceDatasetRoots) == 0 {
 			return fmt.Errorf("migration_recovery_source_dataset_roots_missing")
 		}
+		releaseMembers, err := s.lockMembers(task, &mp)
+		if err != nil {
+			return err
+		}
+		defer releaseMembers()
+		if task.GuestType == taskModels.GuestTypeContainer && mp.Phase != PhaseFinalize {
+			if err := s.sealMembers(ctx, task, &mp, operationToken); err != nil {
+				return err
+			}
+		}
 		return s.executeSealedMigration(ctx, task, &mp, operationToken)
 	}
 
@@ -926,18 +1001,24 @@ func (s *Service) ExecuteMigration(ctx context.Context, taskID uint) (retErr err
 		s.updateTaskFailed(taskID, err.Error())
 		return err
 	}
+	releaseMembers, err := s.lockMembers(task, &mp)
+	if err != nil {
+		s.updateTaskFailed(taskID, err.Error())
+		return err
+	}
+	defer releaseMembers()
+	if err := s.persistTaskPhase(taskID, mp); err != nil {
+		s.updateTaskFailed(taskID, err.Error())
+		return fmt.Errorf("migration_preflight_checkpoint_failed: %w", err)
+	}
 
 	if err := s.checkCancelled(taskID); err != nil {
 		return s.handleCancel(taskID, mp)
 	}
-	if err := s.WorkloadGuard.AcquireGuestMigrationInterlock(
-		ctx, task.GuestType, task.GuestID, mp.TargetNodeUUID, taskID, operationToken,
-	); err != nil {
-		s.updateTaskFailed(taskID, err.Error())
-		return fmt.Errorf("migration_interlock_acquire_failed: %w", err)
-	}
+	guards := migrationGuards(task, &mp, operationToken)
+	var acquired []migrationGuard
 	defer func() {
-		if interlockSealed {
+		if interlockSealed || len(acquired) == 0 {
 			return
 		}
 		abortCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
@@ -952,30 +1033,45 @@ func (s *Service) ExecuteMigration(ctx context.Context, taskID uint) (retErr err
 				return
 			}
 		}
-		if err := s.abortPreCutoverInterlockConvergently(
-			abortCtx, task.GuestType, task.GuestID, operationToken,
-		); err != nil {
-			logger.L.Error().Err(err).
-				Str("guest_type", task.GuestType).
-				Uint("guest_id", task.GuestID).
-				Uint("task_id", taskID).
-				Msg("migration_pre_cutover_interlock_abort_failed")
+		for _, guard := range acquired {
+			if err := s.abortPreCutoverInterlockConvergently(
+				abortCtx, task.GuestType, guard.id, guard.token,
+			); err != nil {
+				logger.L.Error().Err(err).
+					Str("guest_type", task.GuestType).
+					Uint("guest_id", guard.id).
+					Uint("task_id", taskID).
+					Msg("migration_pre_cutover_interlock_abort_failed")
+			}
 		}
 	}()
-	if err := s.WorkloadGuard.WaitGuestMigrationInterlockAcquired(
-		ctx, task.GuestType, task.GuestID, mp.TargetNodeUUID, operationToken,
-	); err != nil {
-		s.updateTaskFailed(taskID, err.Error())
-		return fmt.Errorf("migration_interlock_acquire_barrier_failed: %w", err)
+	for _, guard := range guards {
+		if err := s.WorkloadGuard.AcquireGuestMigrationInterlock(
+			ctx, task.GuestType, guard.id, mp.TargetNodeUUID, taskID, guard.token,
+		); err != nil {
+			s.updateTaskFailed(taskID, err.Error())
+			return fmt.Errorf("migration_interlock_acquire_failed: %w", err)
+		}
+		acquired = append(acquired, guard)
+	}
+	for _, guard := range guards {
+		if err := s.WorkloadGuard.WaitGuestMigrationInterlockAcquired(
+			ctx, task.GuestType, guard.id, mp.TargetNodeUUID, guard.token,
+		); err != nil {
+			s.updateTaskFailed(taskID, err.Error())
+			return fmt.Errorf("migration_interlock_acquire_barrier_failed: %w", err)
+		}
 	}
 	if err := s.checkCancelled(taskID); err != nil {
 		return s.handleCancel(taskID, mp)
 	}
-	if err := s.WorkloadGuard.PrepareGuestBackupJobRunnerRebind(
-		ctx, task.GuestType, task.GuestID, mp.TargetNodeUUID, operationToken,
-	); err != nil {
-		s.updateTaskFailed(taskID, err.Error())
-		return fmt.Errorf("migration_backup_job_rebind_plan_failed: %w", err)
+	for _, guard := range guards {
+		if err := s.WorkloadGuard.PrepareGuestBackupJobRunnerRebind(
+			ctx, task.GuestType, guard.id, mp.TargetNodeUUID, guard.token,
+		); err != nil {
+			s.updateTaskFailed(taskID, err.Error())
+			return fmt.Errorf("migration_backup_job_rebind_plan_failed: %w", err)
+		}
 	}
 
 	roots, err := s.resolveGuestDatasets(ctx, task.GuestType, task.GuestID)
@@ -990,7 +1086,7 @@ func (s *Service) ExecuteMigration(ctx context.Context, taskID uint) (retErr err
 		return err
 	}
 	for _, root := range roots {
-		if !isCanonicalMigrationGuestDataset(root, task.GuestType, task.GuestID) {
+		if !migrationRootAllowed(task, &mp, root) {
 			err := fmt.Errorf("migration_initial_dataset_root_invalid: %s", root)
 			s.updateTaskFailed(taskID, err.Error())
 			return err
@@ -1051,12 +1147,10 @@ func (s *Service) ExecuteMigration(ctx context.Context, taskID uint) (retErr err
 		return fmt.Errorf("migration_interlock_seal_failed: %w", err)
 	}
 	interlockSealed = true
-	if err := s.WorkloadGuard.WaitGuestMigrationInterlockApplied(
-		ctx, task.GuestType, task.GuestID, mp.TargetNodeUUID, operationToken,
-	); err != nil {
+	if err := s.sealMembers(ctx, task, &mp, operationToken); err != nil {
 		s.cutoverMu.Unlock()
 		s.updateTaskFailed(taskID, err.Error())
-		return fmt.Errorf("migration_interlock_apply_barrier_failed: %w", err)
+		return err
 	}
 	mp.Phase = PhaseStopSource
 	mp.PhaseMessage = "stopping_guest_on_source"
@@ -1168,7 +1262,13 @@ func (s *Service) executeSealedMigration(
 			s.updateTaskFailed(task.ID, err.Error())
 			return fmt.Errorf("migration_source_cleanup_failed: %w", err)
 		}
-		if err := s.verifyMigrationSourceCleanup(ctx, task.GuestType, task.GuestID, mp.SourceDatasetRoots); err != nil {
+		verify := func() error {
+			return s.verifyMigrationSourceCleanup(ctx, task.GuestType, task.GuestID, mp.SourceDatasetRoots)
+		}
+		if task.GuestType == taskModels.GuestTypeContainer {
+			verify = func() error { return s.verifyContainerSourceCleanup(ctx, task, mp) }
+		}
+		if err := verify(); err != nil {
 			s.updateTaskFailed(task.ID, err.Error())
 			return fmt.Errorf("migration_source_cleanup_unverified: %w", err)
 		}
@@ -1179,18 +1279,21 @@ func (s *Service) executeSealedMigration(
 	if err := s.persistTaskPhase(task.ID, *mp); err != nil {
 		return fmt.Errorf("migration_finalize_checkpoint_failed: %w", err)
 	}
-	if err := s.WorkloadGuard.CompleteGuestMigrationInterlock(
-		ctx, task.GuestType, task.GuestID, mp.TargetNodeUUID, operationToken,
-	); err != nil {
-		s.updateTaskFailed(task.ID, err.Error())
-		return fmt.Errorf("migration_interlock_complete_failed: %w", err)
-	}
-	releaseCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
-	defer cancel()
-	if err := s.waitForExactMigrationOperationAbsent(
-		releaseCtx, task.GuestType, task.GuestID, operationToken,
-	); err != nil {
-		return fmt.Errorf("migration_interlock_complete_unconfirmed: %w", err)
+	guards := migrationGuards(task, mp, operationToken)
+	slices.Reverse(guards)
+	for _, guard := range guards {
+		if err := s.WorkloadGuard.CompleteGuestMigrationInterlock(
+			ctx, task.GuestType, guard.id, mp.TargetNodeUUID, guard.token,
+		); err != nil {
+			s.updateTaskFailed(task.ID, err.Error())
+			return fmt.Errorf("migration_interlock_complete_failed: %w", err)
+		}
+		releaseCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+		err := s.waitForExactMigrationOperationAbsent(releaseCtx, task.GuestType, guard.id, guard.token)
+		cancel()
+		if err != nil {
+			return fmt.Errorf("migration_interlock_complete_unconfirmed: %w", err)
+		}
 	}
 
 	finishedAt := time.Now().UTC()
@@ -1425,6 +1528,10 @@ func (s *Service) backupEventReferencesGuest(event clusterModels.BackupEvent, gu
 		}
 	}
 
+	if guestType == taskModels.GuestTypeContainer && event.Mode == clusterModels.BackupJobModeContainer {
+		return clusterModels.ContainerBackupRootID(event.SourceDataset) == guestID
+	}
+
 	return false
 }
 
@@ -1434,6 +1541,8 @@ func (s *Service) resolveGuestDatasets(ctx context.Context, guestType string, gu
 		return s.resolveVMDatasets(ctx, guestID)
 	case taskModels.GuestTypeJail:
 		return s.resolveJailDatasets(ctx, guestID)
+	case taskModels.GuestTypeContainer:
+		return s.resolveContainerDatasets(ctx, guestID)
 	default:
 		return nil, fmt.Errorf("unsupported_guest_type: %s", guestType)
 	}
@@ -1500,7 +1609,9 @@ func (s *Service) verifyMigrationSourceCleanup(ctx context.Context, guestType st
 		return fmt.Errorf("migration_source_guest_metadata_still_present")
 	}
 	if len(expectedRoots) != 0 {
-		if err := verifyMigrationDatasetRootsAbsent(ctx, guestType, guestID, expectedRoots[0]); err != nil {
+		if err := verifyMigrationDatasetRootsAbsent(ctx, expectedRoots[0], func(root string) bool {
+			return isCanonicalMigrationGuestDataset(root, guestType, guestID)
+		}); err != nil {
 			return err
 		}
 	}
@@ -1526,14 +1637,14 @@ func (s *Service) verifyMigrationSourceCleanup(ctx context.Context, guestType st
 	return nil
 }
 
-func verifyMigrationDatasetRootsAbsent(ctx context.Context, guestType string, guestID uint, roots []string) error {
+func verifyMigrationDatasetRootsAbsent(ctx context.Context, roots []string, allowed func(string) bool) error {
 	roots = filterParentDatasets(append([]string(nil), roots...))
 	if len(roots) == 0 {
 		return fmt.Errorf("migration_source_dataset_roots_missing")
 	}
 	for _, root := range roots {
 		root = strings.TrimSpace(root)
-		if !isCanonicalMigrationGuestDataset(root, guestType, guestID) {
+		if !allowed(root) {
 			return fmt.Errorf("migration_source_dataset_root_invalid: %s", root)
 		}
 		pool := strings.SplitN(root, "/", 2)[0]

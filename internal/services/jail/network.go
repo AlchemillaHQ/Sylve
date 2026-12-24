@@ -43,7 +43,7 @@ var (
 	errJailNetworkSwitchNotFound = errors.New("switch_not_found")
 	jailValidateFilteredBridge   = bridgevlan.ValidateFilteredBridge
 	jailInspectBridgeVLAN        = bridgevlan.InspectBridge
-	jailSetFilteredMemberDown    = func(member string) error {
+	jailSetMemberDown            = func(member string) error {
 		_, err := utils.RunCommand("/sbin/ifconfig", member, "down")
 		return err
 	}
@@ -75,7 +75,7 @@ func (s *Service) configureJailFilteredMembers(jail jailModels.Jail) error {
 		}
 
 		member := fmt.Sprintf("%s_net%da", ctidHash, network.ID)
-		if err := jailSetFilteredMemberDown(member); err != nil {
+		if err := jailSetMemberDown(member); err != nil {
 			return fmt.Errorf("lower_filtered_jail_member_%s: %w", member, err)
 		}
 		if err := jailConfigureFilteredMember(
@@ -151,31 +151,39 @@ func loadJailNetwork(db *gorm.DB, jailID, networkID uint) (*jailModels.Network, 
 	return &network, nil
 }
 
-func (s *Service) ensureJailNetworkMutationAllowedLocked(ctID uint) (*jailModels.Jail, error) {
+func (s *Service) loadJailNetworkMutationTargetLocked(ctID uint) (*jailModels.Jail, bool, error) {
 	if ctID == 0 {
-		return nil, fmt.Errorf("invalid_ct_id")
+		return nil, false, fmt.Errorf("invalid_ct_id")
 	}
 	allowed, err := s.canMutateProtectedJail(ctID)
 	if err != nil {
-		return nil, fmt.Errorf("replication_lease_check_failed: %w", err)
+		return nil, false, fmt.Errorf("replication_lease_check_failed: %w", err)
 	}
 	if !allowed {
-		return nil, fmt.Errorf("replication_lease_not_owned")
+		return nil, false, fmt.Errorf("replication_lease_not_owned")
 	}
 	restoring, err := s.jailRestoreInProgress(ctID)
 	if err != nil {
-		return nil, fmt.Errorf("restore_fence_check_failed: %w", err)
+		return nil, false, fmt.Errorf("restore_fence_check_failed: %w", err)
 	}
 	if restoring {
-		return nil, fmt.Errorf("restore_in_progress")
+		return nil, false, fmt.Errorf("restore_in_progress")
 	}
 	jail, err := loadJailForNetwork(s.DB, ctID)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	running, err := s.IsJailRunning(ctID)
+	running, err := jailEpairRuntimeState(s, ctID)
 	if err != nil {
-		return nil, fmt.Errorf("failed_to_get_jail_state: %w", err)
+		return nil, false, fmt.Errorf("failed_to_get_jail_state: %w", err)
+	}
+	return jail, running, nil
+}
+
+func (s *Service) ensureJailNetworkMutationAllowedLocked(ctID uint) (*jailModels.Jail, error) {
+	jail, running, err := s.loadJailNetworkMutationTargetLocked(ctID)
+	if err != nil {
+		return nil, err
 	}
 	if running {
 		return nil, fmt.Errorf("jail_network_change_requires_inactive")
@@ -840,6 +848,7 @@ func (s *Service) AddNetwork(ctID uint, req jailServiceInterfaces.AddJailNetwork
 		Name:           strings.TrimSpace(req.Name),
 		DHCP:           req.DHCP != nil && *req.DHCP,
 		SLAAC:          req.SLAAC != nil && *req.SLAAC,
+		IPv6LinkLocal:  req.IPv6LinkLocal != nil && *req.IPv6LinkLocal,
 		DefaultGateway: req.DefaultGateway != nil && *req.DefaultGateway,
 	}
 	if hostInterface != "" {
@@ -1010,9 +1019,12 @@ func (s *Service) EditNetwork(ctID uint, networkID uint, req jailServiceInterfac
 	s.actionMutex.Lock()
 	defer s.actionMutex.Unlock()
 
-	jail, err := s.ensureJailNetworkMutationAllowedLocked(ctID)
+	jail, running, err := s.loadJailNetworkMutationTargetLocked(ctID)
 	if err != nil {
 		return nil, err
+	}
+	if s.NetworkService == nil {
+		return nil, fmt.Errorf("network_service_unavailable")
 	}
 	if jail.InheritIPv4 || jail.InheritIPv6 {
 		return nil, fmt.Errorf("cannot_edit_network_when_inheriting_network")
@@ -1023,6 +1035,9 @@ func (s *Service) EditNetwork(ctID uint, networkID uint, req jailServiceInterfac
 	}
 	previous := *existing
 	hostInterface := isHostInterfaceNetwork(*existing)
+	if running && hostInterface {
+		return nil, fmt.Errorf("jail_network_change_requires_inactive")
+	}
 	if (hostInterface && req.SwitchName != nil) || (!hostInterface && req.HostInterface != nil) {
 		return nil, fmt.Errorf("jail_network_attachment_type_change_unsupported")
 	}
@@ -1088,6 +1103,9 @@ func (s *Service) EditNetwork(ctID uint, networkID uint, req jailServiceInterfac
 	}
 	if req.SLAAC != nil {
 		network.SLAAC = *req.SLAAC
+	}
+	if req.IPv6LinkLocal != nil {
+		network.IPv6LinkLocal = *req.IPv6LinkLocal
 	}
 	if req.DefaultGateway != nil {
 		network.DefaultGateway = *req.DefaultGateway
@@ -1178,6 +1196,21 @@ func (s *Service) EditNetwork(ctID uint, networkID uint, req jailServiceInterfac
 	if err := validateJailNetworkUniqueness(tx, jail.ID, networkID, network.Name, network.DefaultGateway); err != nil {
 		return rollback(err)
 	}
+	var move *jailSwitchMove
+	if running {
+		if !jailNetworkEditIsSwitchOnly(previous, network, createdObjectIDs) {
+			return rollback(fmt.Errorf("jail_network_change_requires_inactive"))
+		}
+		if !jailNetworkAttachmentChanged(previous, network) {
+			tx.Rollback()
+			return loadJailNetwork(s.DB, jail.ID, networkID)
+		}
+		planned, err := s.planJailSwitchMove(tx, ctID, previous, network)
+		if err != nil {
+			return rollback(err)
+		}
+		move = &planned
+	}
 	if err := saveJailNetworkRow(tx, &network); err != nil {
 		return rollback(fmt.Errorf("failed_to_update_network: %w", err))
 	}
@@ -1207,7 +1240,11 @@ func (s *Service) EditNetwork(ctID uint, networkID uint, req jailServiceInterfac
 	if err := s.SyncNetwork(ctID, *updatedJail); err != nil {
 		return nil, jailNetworkMutationFailure(err, snapshots, compensate)
 	}
-	if err := s.cleanupJailNetworkRuntime(ctID, previous); err != nil {
+	if move != nil {
+		if err := move.apply(); err != nil {
+			return nil, jailNetworkMutationFailure(err, snapshots, compensate)
+		}
+	} else if err := s.cleanupJailNetworkRuntime(ctID, previous); err != nil {
 		return nil, jailNetworkMutationFailure(err, snapshots, compensate)
 	}
 	updatedNetwork, err := loadJailNetwork(s.DB, jail.ID, networkID)
@@ -1358,7 +1395,7 @@ func (s *Service) SyncNetwork(ctID uint, jail jailModels.Jail) error {
 			if strings.HasPrefix(trimmed, "exec.prestart") && strings.Contains(trimmed, fmt.Sprintf("\"%s\"", preStartPath)) {
 				continue
 			}
-			if jail.Type == jailModels.JailTypeLinux && postStartPath != "" && strings.HasPrefix(trimmed, "exec.poststart") && strings.Contains(trimmed, fmt.Sprintf("\"%s\"", postStartPath)) {
+			if postStartPath != "" && strings.HasPrefix(trimmed, "exec.poststart") && strings.Contains(trimmed, fmt.Sprintf("\"%s\"", postStartPath)) {
 				continue
 			}
 			filtered = append(filtered, line)
@@ -1435,10 +1472,13 @@ func (s *Service) SyncNetwork(ctID uint, jail jailModels.Jail) error {
 					if network.DefaultGateway && ipv6Gateway != "" {
 						postStartBuilder.WriteString(fmt.Sprintf("route -6 -j %s add default %s\n", ctidHash, ipv6Gateway))
 					}
+				} else if network.IPv6LinkLocal {
+					postStartBuilder.WriteString(fmt.Sprintf("ifconfig -j %s %s inet6 -ifdisabled auto_linklocal up\n", ctidHash, ifName))
 				}
-				if ipv4 != "" || ipv6 != "" {
-					postStartBuilder.WriteString("\n")
+				if ipv4 == "" && ipv6 == "" && !network.IPv6LinkLocal {
+					postStartBuilder.WriteString(fmt.Sprintf("ifconfig -j %s %s up\n", ctidHash, ifName))
 				}
+				postStartBuilder.WriteString("\n")
 				continue
 			}
 
@@ -1477,13 +1517,19 @@ func (s *Service) SyncNetwork(ctID uint, jail jailModels.Jail) error {
 				if network.DefaultGateway && ipv6Gateway != "" {
 					rcConfLines = append(rcConfLines, fmt.Sprintf("ipv6_defaultrouter=\"%s\"", ipv6Gateway))
 				}
+			} else if network.IPv6LinkLocal {
+				rcConfLines = append(rcConfLines, fmt.Sprintf("ifconfig_%s_ipv6=\"inet6 auto_linklocal\"", rcName))
+			}
+			if !network.DHCP && ipv4 == "" && !network.SLAAC && ipv6 == "" && !network.IPv6LinkLocal {
+				postStartBuilder.WriteString(fmt.Sprintf("ifconfig -j %s %s up\n", ctidHash, ifName))
 			}
 		}
 		preStartNetwork = preStartBuilder.String()
 		postStartNetwork = postStartBuilder.String()
-		if jail.Type == jailModels.JailTypeLinux && (strings.TrimSpace(postStartNetwork) != "" || jailHookHasCommands(hookContents["post-start"])) {
+		if strings.TrimSpace(postStartNetwork) != "" || jailHookHasCommands(hookContents["post-start"]) {
 			if postStartPath == "" {
-				return fmt.Errorf("hook_script_not_found: post-start")
+				postStartPath = filepath.Join(filepath.Dir(preStartPath), "post-start.sh")
+				hookPaths["post-start"] = postStartPath
 			}
 			jailCfgBuilder.WriteString(fmt.Sprintf("\texec.poststart += \"%s\";\n", postStartPath))
 		}
@@ -1509,7 +1555,7 @@ func (s *Service) SyncNetwork(ctID uint, jail jailModels.Jail) error {
 	}
 	if path := hookPaths["post-start"]; path != "" {
 		content := hookContents["post-start"]
-		if jail.Type == jailModels.JailTypeLinux && strings.TrimSpace(postStartNetwork) != "" {
+		if strings.TrimSpace(postStartNetwork) != "" {
 			content = s.AddSylveNetworkToHookAtEnd(content, postStartNetwork)
 		}
 		if err := utils.AtomicWriteFile(path, []byte(content), 0o755); err != nil {

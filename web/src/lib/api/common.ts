@@ -112,6 +112,7 @@ const NODELESS_ROUTES = [
 	'/auth/sse-tokens',
 	'/auth/download-tickets',
 	'/auth/preferences',
+	'/auth/2fa',
 	'/basic',
 	'/cluster',
 	'/health',

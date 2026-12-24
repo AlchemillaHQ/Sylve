@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	clusterModels "github.com/alchemillahq/sylve/internal/db/models/cluster"
 	taskModels "github.com/alchemillahq/sylve/internal/db/models/task"
 	"github.com/alchemillahq/sylve/internal/remoteexec"
 	"github.com/alchemillahq/sylve/internal/services/cluster"
@@ -27,6 +28,11 @@ type TargetDatasetRequest struct {
 	GuestID        uint   `json:"guestId"`
 	OperationToken string `json:"operationToken,omitempty"`
 	Dataset        string `json:"dataset"`
+}
+
+type TargetDiscardRequest struct {
+	TargetDatasetRequest
+	SnapshotGUIDs []string `json:"snapshotGuids"`
 }
 
 type TargetDatasetInfo struct {
@@ -51,6 +57,8 @@ func (req TargetDatasetRequest) Valid() bool {
 		return parts[2] == "virtual-machines" && root == id && (!merged || err == nil && n > 0 && strconv.Itoa(n) == merge)
 	case taskModels.GuestTypeJail:
 		return parts[2] == "jails" && parts[3] == id
+	case taskModels.GuestTypeContainer:
+		return parts[2] == "containers" && parts[3] == id || clusterModels.ContainerStackRootName(req.Dataset) != ""
 	}
 	return false
 }
@@ -67,5 +75,12 @@ func (s *Service) writeTargetDataset(ctx context.Context, nodeID, name string, r
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 	defer cancel()
 	_, err := cluster.CallNode[TargetDatasetRequest, struct{}](ctx, s.Cluster, nodeID, name, req)
+	return err
+}
+
+func (s *Service) discardTargetDataset(ctx context.Context, nodeID string, req TargetDiscardRequest) error {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
+	defer cancel()
+	_, err := cluster.CallNode[TargetDiscardRequest, struct{}](ctx, s.Cluster, nodeID, "migration-target-discard", req)
 	return err
 }

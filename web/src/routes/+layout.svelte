@@ -7,13 +7,16 @@
 	import { preloadData, onNavigate } from '$app/navigation';
 	import {
 		finishOIDCLogin,
+		finishSecondFactor,
 		isTokenValid,
 		login,
 		loginWithPasskey,
 		isInitialized,
 		OIDC_CALLBACK_PATH,
-		takeOIDCReturnPath
+		takeOIDCReturnPath,
+		type SecondFactorChallenge
 	} from '$lib/api/auth';
+	import type { SecondFactorMethod } from '$lib/api/auth/twoFactor';
 	import { toast } from 'svelte-sonner';
 	import Login from '$lib/components/custom/Login.svelte';
 	import Throbber from '$lib/components/custom/Throbber.svelte';
@@ -31,8 +34,6 @@
 	import { sleep } from '$lib/utils';
 	import '../app.css';
 	import { storage } from '$lib';
-	import { loadLocale } from 'wuchale/load-utils';
-	import type { Locales } from '$lib/types/common.js';
 	import { page } from '$app/state';
 	import Reboot from '$lib/components/custom/Initialization/Reboot.svelte';
 	import { getLocalBasicSettings } from '$lib/api/system/settings.js';
@@ -58,7 +59,7 @@
 	initializeDemoRuntime();
 	let DemoHostRuntimeComponent = $state<Component<{ hostname?: string }> | null>(null);
 
-	let initialized = $state<boolean | null>(null);
+	let initialized = $state<boolean | null>(isDemoMode ? true : null);
 	let rebooted = $state<boolean>(isDemoMode);
 
 	let loading = $state({
@@ -68,6 +69,10 @@
 		initialization: false
 	});
 	let showZenThrobber = $derived(entering.zen || (loading.throbber && ui.zen));
+
+	$effect(() => {
+		document.documentElement.classList.toggle('high-contrast', ui.highContrast);
+	});
 
 	function handleDemoMessage(event: MessageEvent) {
 		if (
@@ -83,7 +88,6 @@
 	}
 
 	onMount(async () => {
-		const localeReady = loadLocale((storage.language || 'en') as Locales);
 		addTabulatorFilters();
 
 		if (isDemoMode) {
@@ -91,10 +95,6 @@
 				(module) => (DemoHostRuntimeComponent = module.default)
 			);
 			window.addEventListener('message', handleDemoMessage);
-			// Render after the catalog loads: translated labels used as {#each}
-			// keys collide before it does and production builds throw
-			// each_key_duplicate.
-			await localeReady;
 			initialized = true;
 			rebooted = true;
 
@@ -255,6 +255,22 @@
 		return signedIn;
 	}
 
+	let secondFactor = $state<{ challenge: SecondFactorChallenge; path: string } | null>(null);
+
+	async function handleSecondFactor(method: SecondFactorMethod, code: string) {
+		if (!secondFactor || loading.login) return;
+		loading.login = true;
+		const pending = secondFactor;
+		const outcome = await finishSecondFactor(pending.challenge.requestId, method, code);
+		if (outcome === 'restart') {
+			secondFactor = null;
+		}
+		loading.login = false;
+		if (outcome === 'ok') {
+			await afterLogin(pending.path);
+		}
+	}
+
 	async function handleLogin(
 		username: string,
 		password: string,
@@ -266,7 +282,14 @@
 		loading.login = true;
 
 		try {
-			if (await login(username, password, type, remember)) {
+			const result = await login(username, password, type, remember);
+			if (typeof result === 'object') {
+				isError = true;
+				secondFactor = { challenge: result, path: toLoginPath };
+				loading.login = false;
+				return;
+			}
+			if (result) {
 				loading.login = false;
 				await afterLogin(toLoginPath);
 				return;
@@ -294,7 +317,14 @@
 		loading.passkey = true;
 
 		try {
-			if (await loginWithPasskey(remember)) {
+			const result = await loginWithPasskey(remember);
+			if (typeof result === 'object') {
+				isError = true;
+				secondFactor = { challenge: result, path: toLoginPath };
+				loading.passkey = false;
+				return;
+			}
+			if (result) {
 				loading.passkey = false;
 				await afterLogin(toLoginPath);
 				return;
@@ -438,7 +468,9 @@
 									: 'icon-[mdi--connection] h-16 w-16'}
 							></span>
 							<p class="text-xl font-semibold text-foreground">
-								{restartPlanned ? 'Restarting Sylve' : 'Connection lost'}
+								{restartPlanned
+									? (connection.plannedRestart?.title ?? 'Restarting Sylve')
+									: 'Connection lost'}
 							</p>
 							<p class="text-sm text-muted-foreground">
 								{connection.plannedRestart?.message ?? 'Trying to reconnect to the server…'}
@@ -466,10 +498,13 @@
 			</div>
 		{/if}
 	{:else}
-		<div transition:fade|global={{ duration: 400 }}>
+		<div transition:fade|global={{ duration: 400 }} onoutroend={() => (secondFactor = null)}>
 			<Login
 				onLogin={handleLogin}
 				onPasskeyLogin={handlePasskeyLogin}
+				onSecondFactor={handleSecondFactor}
+				onCancelSecondFactor={() => (secondFactor = null)}
+				secondFactor={secondFactor?.challenge ?? null}
 				loading={loading.login}
 				loadingPasskey={loading.passkey}
 			/>

@@ -31,6 +31,7 @@ const (
 	podmanBinary   = "/usr/local/bin/podman"
 	cniPlugins     = "/usr/local/libexec/cni"
 	aardvarkBinary = "/usr/local/bin/aardvark-dns"
+	dnsmasqBinary  = "/usr/local/sbin/dnsmasq"
 	runDir         = "/var/run/sylve/podman"
 	dnsnameDir     = "/run/containers/cni/dnsname"
 	commandPath    = "/sbin:/bin:/usr/sbin:/usr/bin:/usr/local/sbin:/usr/local/bin"
@@ -166,8 +167,8 @@ func (s *Service) send(ctx context.Context, pool, method, path string, body any)
 }
 
 func newRequest(ctx context.Context, method, path string, body any) (*http.Request, error) {
-	var payload io.Reader
-	if body != nil {
+	payload, raw := body.(io.Reader)
+	if body != nil && !raw {
 		data, err := json.Marshal(body)
 		if err != nil {
 			return nil, err
@@ -182,7 +183,9 @@ func newRequest(ctx context.Context, method, path string, body any) (*http.Reque
 	if err != nil {
 		return nil, err
 	}
-	if body != nil {
+	if raw {
+		request.Header.Set("Content-Type", "application/x-tar")
+	} else if body != nil {
 		request.Header.Set("Content-Type", "application/json")
 	}
 	return request, nil
@@ -443,8 +446,11 @@ short-name-mode = "permissive"
 `
 	policy := `{"default":[{"type":"insecureAcceptAnything"}]}
 `
-	bridge := fmt.Sprintf("#!/bin/sh\nPATH=%s:%s exec %s \"$@\"\n", s.path("cni", "shims"), commandPath, filepath.Join(cniPlugins, "bridge"))
+	plugin := func(name string) string {
+		return fmt.Sprintf("#!/bin/sh\nPATH=%s:%s exec %s \"$@\"\n", s.path("cni", "shims"), commandPath, filepath.Join(cniPlugins, name))
+	}
 	sysctl := "#!/bin/sh\n[ \"$*\" = \"net.link.bridge.pfil_member=1\" ] && exit 0\nexec /sbin/sysctl \"$@\"\n"
+	dnsmasq := fmt.Sprintf("#!/bin/sh\nexec %s --except-interface='lo*' \"$@\"\n", dnsmasqBinary)
 
 	for name, content := range map[string]string{
 		s.path("home", ".config", "containers", "registries.conf"): registries,
@@ -455,8 +461,10 @@ short-name-mode = "permissive"
 		}
 	}
 	for name, content := range map[string]string{
-		s.path("cni", "plugins", "bridge"): bridge,
-		s.path("cni", "shims", "sysctl"):   sysctl,
+		s.path("cni", "plugins", "bridge"):  plugin("bridge"),
+		s.path("cni", "plugins", "dnsname"): plugin("dnsname"),
+		s.path("cni", "shims", "sysctl"):    sysctl,
+		s.path("cni", "shims", "dnsmasq"):   dnsmasq,
 	} {
 		if err := writeFile(name, content, 0o700); err != nil {
 			return err

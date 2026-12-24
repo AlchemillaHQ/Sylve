@@ -396,3 +396,39 @@ func TestFSMDispatcherReplicationPolicyDuplicateNames(t *testing.T) {
 }
 
 func ptr[T any](v T) *T { return &v }
+
+func TestUpsertReplicationPolicyKeepsZeroSettings(t *testing.T) {
+	db := newClusterModelTestDB(t,
+		&ReplicationPolicy{}, &ReplicationPolicyTarget{}, &ReplicationLease{}, &ReplicationGuestOperation{},
+		&ReplicationGuestOperationReceipt{}, &ReplicationEvent{}, &GuestIdentityClaim{},
+	)
+	policy := replicationGuestOperationPolicy(1, 101, true)
+	policy.CrashRecovery, policy.CrashRestartMax, policy.PoolHealthCheck, policy.PoolCapacityPct = false, 0, false, 0
+	if err := upsertReplicationPolicy(db, &policy, nil); err != nil {
+		t.Fatal(err)
+	}
+	check := func(when string, crash bool, restarts int, pool bool, capacity int) {
+		t.Helper()
+		var stored ReplicationPolicy
+		if err := db.First(&stored, policy.ID).Error; err != nil {
+			t.Fatal(err)
+		}
+		if stored.CrashRecovery != crash || stored.CrashRestartMax != restarts || stored.PoolHealthCheck != pool || stored.PoolCapacityPct != capacity {
+			t.Fatalf("%s: crashRecovery=%v crashRestartMax=%d poolHealthCheck=%v poolCapacityPct=%d", when,
+				stored.CrashRecovery, stored.CrashRestartMax, stored.PoolHealthCheck, stored.PoolCapacityPct)
+		}
+	}
+	check("create", false, 0, false, 0)
+
+	policy.CrashRecovery, policy.CrashRestartMax, policy.PoolHealthCheck, policy.PoolCapacityPct = true, 5, true, 80
+	if err := upsertReplicationPolicy(db, &policy, nil); err != nil {
+		t.Fatal(err)
+	}
+	check("upsert on", true, 5, true, 80)
+
+	policy.CrashRecovery, policy.PoolHealthCheck = false, false
+	if err := upsertReplicationPolicy(db, &policy, nil); err != nil {
+		t.Fatal(err)
+	}
+	check("upsert off", false, 5, false, 80)
+}

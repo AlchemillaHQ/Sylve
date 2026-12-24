@@ -49,6 +49,9 @@ func removeClusterMemberTxn(tx *gorm.DB, p *ClusterMemberRemoval) error {
 	if err := tx.Where("node_uuid = ?", nodeID).Delete(&ClusterSSHIdentity{}).Error; err != nil {
 		return err
 	}
+	if err := tx.Where("node_id = ?", nodeID).Delete(&NodeMaintenance{}).Error; err != nil {
+		return err
+	}
 	// A removal rotates the join key: one taken before can't bring a node back.
 	return setClusterJoinKeyTxn(tx, &ClusterJoinKey{})
 }

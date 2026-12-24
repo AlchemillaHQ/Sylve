@@ -128,6 +128,15 @@ export const SERVICES: Info[] = [
 		off: 'Bonjour announcements stop now, including Samba and Time Machine shares.'
 	},
 	{
+		key: 'guard',
+		group: 'network',
+		label: 'Guard',
+		icon: 'icon-[mdi--shield-lock-outline]',
+		description: 'Ban addresses that keep failing to sign in to Sylve or SSH. Needs the Firewall.',
+		link: { label: 'Guard', path: 'services/guard/bans' },
+		off: 'Guard stops banning now and lifts current bans. Bans that haven’t expired come back if you turn it on again.'
+	},
+	{
 		key: 'samba-server',
 		group: 'sharing',
 		label: 'Samba',
@@ -158,11 +167,16 @@ export const SERVICES: Info[] = [
 
 export function blockOf(info: Info, settings: BasicSettings, ad: ActiveDirectory | null): string {
 	const on = settings.services.includes(info.key);
-	if (info.key === 'containers' && !on && !settings.services.includes('firewall')) {
+	const firewallOn = settings.services.includes('firewall');
+	if ((info.key === 'containers' || info.key === 'guard') && !on && !firewallOn) {
 		return 'Turn on the Firewall first';
 	}
-	if (info.key === 'firewall' && on && settings.services.includes('containers')) {
-		return 'Containers need the Firewall';
+	if (info.key === 'firewall' && on) {
+		const dependents = [
+			settings.services.includes('containers') && 'Containers',
+			settings.services.includes('guard') && 'Guard'
+		].filter(Boolean);
+		if (dependents.length) return `${dependents.join(' and ')} need the Firewall`;
 	}
 	if (
 		info.key === 'samba-server' &&
@@ -185,6 +199,9 @@ export function serviceProblem(response: APIResponse, info: Info, enable: boolea
 			: 'Containers need the Firewall.';
 	}
 	if (text.includes('containers_exist')) return 'Delete every container first.';
+	if (text.includes('guard_firewall_required')) {
+		return enable ? 'Guard needs the Firewall. Turn it on first.' : 'Guard needs the Firewall.';
+	}
 	if (text.includes('samba_required_by_active_directory')) {
 		return 'Active Directory needs Samba while it’s on or joined.';
 	}

@@ -516,6 +516,59 @@ func TestFileExplorerCopyOrMoveMapsMissingAndConflictingTargets(t *testing.T) {
 	}
 }
 
+func TestFileExplorerPermissionsChangesModeAndMapsErrors(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "file")
+	if err := os.WriteFile(path, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	gin.SetMode(gin.TestMode)
+	router := gin.New()
+	router.POST("/system/file-explorer/permissions", SetFilePermissions(&system.Service{}))
+	router.GET("/system/file-explorer/properties", FileProperties(&system.Service{}))
+
+	for _, test := range []struct {
+		name       string
+		id         string
+		change     systemServiceInterfaces.FilePermissionsChange
+		wantStatus int
+		wantCode   string
+	}{
+		{"mode", path, systemServiceInterfaces.FilePermissionsChange{Mode: "0640"}, http.StatusOK, ""},
+		{"invalid mode", path, systemServiceInterfaces.FilePermissionsChange{Mode: "rwx"}, http.StatusBadRequest, system.ErrFileExplorerInvalidMode.Error()},
+		{"unknown user", path, systemServiceInterfaces.FilePermissionsChange{Owner: "no-such-sylve-user"}, http.StatusBadRequest, system.ErrFileExplorerUnknownUser.Error()},
+		{"missing", filepath.Join(root, "missing"), systemServiceInterfaces.FilePermissionsChange{Mode: "0640"}, http.StatusNotFound, system.ErrFileExplorerNotFound.Error()},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			request, err := json.Marshal(SetFilePermissionsRequest{ID: test.id, FilePermissionsChange: test.change})
+			if err != nil {
+				t.Fatal(err)
+			}
+			response := testutil.PerformJSONRequest(t, router, http.MethodPost, "/system/file-explorer/permissions", request)
+			if response.Code != test.wantStatus {
+				t.Fatalf("status = %d; want %d; body = %s", response.Code, test.wantStatus, response.Body.String())
+			}
+			body := testutil.DecodeJSONResponse[internal.APIResponse[systemServiceInterfaces.FilePermissionsResult]](t, response)
+			if body.Error != test.wantCode {
+				t.Fatalf("error = %v; want %q", body.Error, test.wantCode)
+			}
+			if test.wantStatus == http.StatusOK && body.Data.Updated != 1 {
+				t.Fatalf("data = %+v; want one update", body.Data)
+			}
+		})
+	}
+
+	response := testutil.PerformJSONRequest(t, router, http.MethodGet, "/system/file-explorer/properties?id="+url.QueryEscape(path), nil)
+	if response.Code != http.StatusOK {
+		t.Fatalf("properties status = %d; body = %s", response.Code, response.Body.String())
+	}
+	body := testutil.DecodeJSONResponse[internal.APIResponse[systemServiceInterfaces.FileProperties]](t, response)
+	if body.Data.Mode != "0640" || body.Data.ID != path {
+		t.Fatalf("properties = %+v; want mode 0640", body.Data)
+	}
+}
+
 func TestFileExplorerErrorStatus(t *testing.T) {
 	tests := []struct {
 		err        error
@@ -537,6 +590,9 @@ func TestFileExplorerErrorStatus(t *testing.T) {
 		{system.ErrFileExplorerNameTooLong, http.StatusBadRequest},
 		{system.ErrFileExplorerNoSpace, http.StatusInsufficientStorage},
 		{system.ErrFileExplorerMoveIncomplete, http.StatusInternalServerError},
+		{system.ErrFileExplorerUnknownUser, http.StatusBadRequest},
+		{system.ErrFileExplorerUnknownGroup, http.StatusBadRequest},
+		{system.ErrFileExplorerInvalidMode, http.StatusBadRequest},
 		{&system.FileExplorerProtectedError{Path: "/etc", Reason: system.FileExplorerProtectedSystemFolder}, http.StatusForbidden},
 		{errors.New("internal details"), http.StatusInternalServerError},
 	}

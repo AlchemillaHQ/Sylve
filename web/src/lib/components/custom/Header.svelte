@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { getJWTClaims, logOut } from '$lib/api/auth';
+	import TwoFactor from '$lib/components/custom/Authentication/TwoFactor.svelte';
+	import ChangePassword from '$lib/components/custom/Authentication/ChangePassword.svelte';
 	import ReplicationActivity from '$lib/components/custom/DataCenter/Replication/Activity.svelte';
 	import TaskActivity from '$lib/components/custom/Task/Activity.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -17,7 +19,7 @@
 	import { resource } from 'runed';
 	import { isDemoMode } from '$lib/demo/runtime';
 	import { allowed } from '$lib/stores/permissions.svelte';
-	import { setInterface } from '$lib/stores/interface.svelte';
+	import { setInterface, toggleHighContrast, ui } from '$lib/stores/interface.svelte';
 	import type { ActiveLifecycleGuest } from '$lib/types/task/lifecycle';
 
 	interface Props {
@@ -43,6 +45,11 @@
 	let properties = $state(options);
 	let jwt = $state(getJWTClaims());
 	let mobileMenuOpen = $state(false);
+	let twoFactorOpen = $state(false);
+	let passwordOpen = $state(false);
+	let hasSylvePassword = $derived(
+		['sylve', 'sylve-passkey'].includes(jwt?.custom_claims.authType ?? '')
+	);
 
 	let activeNode = $derived(
 		resolveNodeHostname(page.url.pathname) || storage.localHostname || storage.hostname || ''
@@ -293,15 +300,17 @@
 				</DropdownMenu.Trigger>
 				<DropdownMenu.Content class="w-56">
 					<DropdownMenu.Group>
-						<DropdownMenu.Item class="cursor-pointer" onclick={toggleMode}>
-							<span class="icon-[mdi--palette] mr-2 h-4 w-4"></span>
-							<span>Color Theme</span>
-						</DropdownMenu.Item>
+						{#if !isDemoMode}
+							<DropdownMenu.Item class="cursor-pointer" onclick={() => (twoFactorOpen = true)}>
+								<span class="icon-[mdi--shield-key] mr-2 h-4 w-4"></span>
+								<span>2FA</span>
+							</DropdownMenu.Item>
+						{/if}
 
 						<DropdownMenu.Sub>
 							<DropdownMenu.Root>
 								<DropdownMenu.Trigger
-									class=" hover:bg-accent h-6.5 flex w-full cursor-pointer items-center justify-start px-2.5 py-4 text-left"
+									class="hover:bg-accent flex w-full cursor-pointer items-center rounded-sm px-2 py-1.5 text-left text-sm"
 								>
 									<span class="icon-[meteor-icons--language] mr-4 h-4 w-4"></span>
 									Language
@@ -325,9 +334,29 @@
 							</DropdownMenu.Root></DropdownMenu.Sub
 						>
 
+						{#if hasSylvePassword}
+							<DropdownMenu.Item class="cursor-pointer" onclick={() => (passwordOpen = true)}>
+								<span class="icon-[mdi--key] mr-2 h-4 w-4"></span>
+								<span>Password</span>
+							</DropdownMenu.Item>
+						{/if}
+
 						<DropdownMenu.Item class="cursor-pointer" onclick={() => setInterface('zen')}>
 							<span class="icon-[lucide--arrow-left-right] mr-2 h-4 w-4"></span>
 							<span>Zen Mode</span>
+						</DropdownMenu.Item>
+
+						<DropdownMenu.Item class="cursor-pointer" onclick={toggleMode}>
+							<span class="icon-[mdi--palette] mr-2 h-4 w-4"></span>
+							<span>Color Theme</span>
+						</DropdownMenu.Item>
+
+						<DropdownMenu.Item class="cursor-pointer" onclick={toggleHighContrast}>
+							<span class="icon-[mdi--contrast-box] mr-2 h-4 w-4"></span>
+							<span>High Contrast</span>
+							<span class="text-muted-foreground ml-auto text-xs">
+								{ui.highContrast ? 'On' : 'Off'}
+							</span>
 						</DropdownMenu.Item>
 					</DropdownMenu.Group>
 
@@ -343,3 +372,11 @@
 		</div>
 	</div>
 </header>
+
+{#if twoFactorOpen}
+	<TwoFactor onClose={() => (twoFactorOpen = false)} />
+{/if}
+
+{#if passwordOpen}
+	<ChangePassword onClose={() => (passwordOpen = false)} />
+{/if}

@@ -118,27 +118,49 @@ func (p *fileExplorerProtection) reason(path string) string {
 		return FileExplorerProtectedSystemFolder
 	}
 
-	insideJail := false
-	for root := range p.jailRoots {
-		if utils.CleanPathWithin(path, root) {
-			if utils.CleanPathWithin(path, root+"/.sylve") {
-				return FileExplorerProtectedSylveData
-			}
-			insideJail = true
-			break
-		}
-	}
-	if !insideJail {
-		for _, root := range p.sylveRoots {
-			if utils.CleanPathWithin(path, root) {
-				return FileExplorerProtectedSylveData
-			}
-		}
+	if p.sylveData(path) {
+		return FileExplorerProtectedSylveData
 	}
 	if utils.IsBaseSystemPath(path) {
 		return FileExplorerProtectedBaseSystem
 	}
 	return p.enclosing[path]
+}
+
+func (p *fileExplorerProtection) sylveData(path string) bool {
+	for root := range p.jailRoots {
+		if utils.CleanPathWithin(path, root) {
+			return utils.CleanPathWithin(path, root+"/.sylve")
+		}
+	}
+	for _, root := range p.sylveRoots {
+		if utils.CleanPathWithin(path, root) {
+			return true
+		}
+	}
+	return false
+}
+
+func (p *fileExplorerProtection) permissionsReason(path string, recursive bool) string {
+	path = filepath.Clean(path)
+	switch reason := p.reason(path); reason {
+	case FileExplorerProtectedMountPoint:
+		switch {
+		case filepath.Dir(path) == string(filepath.Separator):
+			return FileExplorerProtectedSystemFolder
+		case p.sylveData(path):
+			return FileExplorerProtectedSylveData
+		case utils.IsBaseSystemPath(path):
+			return FileExplorerProtectedBaseSystem
+		}
+	case FileExplorerProtectedContainsMount, FileExplorerProtectedContainsSylve:
+	default:
+		return reason
+	}
+	if recursive && p.enclosing[path] == FileExplorerProtectedContainsSylve {
+		return FileExplorerProtectedContainsSylve
+	}
+	return ""
 }
 
 func (p *fileExplorerProtection) mountSource(path string) string {

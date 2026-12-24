@@ -51,26 +51,43 @@ var proposable = map[string]func(data json.RawMessage) string{
 		}
 		return strings.TrimSpace(identity.NodeUUID)
 	},
-	"guest_identity/claim":   guestIdentityClaimOwner,
-	"guest_identity/release": guestIdentityClaimOwner,
-	"acl_grant/set":          nil,
-	"acl_grant/delete":       nil,
-	"acl_role/set":           nil,
-	"acl_role/delete":        nil,
-	"acl_group/set":          nil,
-	"acl_group/delete":       nil,
-	"acl_subject/delete":     nil,
-	"acl_subject/rename":     nil,
-	"sylve_user/create":      nil,
-	"sylve_user/update":      nil,
-	"sylve_user/rename":      nil,
-	"sylve_user/delete":      nil,
-	"auth_realm/set":         nil,
-	"auth_realm/delete":      nil,
-	"oidc_user/create":       nil,
-	"oidc_user/login":        nil,
-	"oidc_user/update":       nil,
-	"oidc_user/delete":       nil,
+	"guest_identity/claim":             guestIdentityClaimOwner,
+	"guest_identity/release":           guestIdentityClaimOwner,
+	"acl_grant/set":                    nil,
+	"acl_grant/delete":                 nil,
+	"acl_role/set":                     nil,
+	"acl_role/delete":                  nil,
+	"acl_group/set":                    nil,
+	"acl_group/delete":                 nil,
+	"acl_subject/delete":               nil,
+	"acl_subject/rename":               nil,
+	"sylve_user/create":                nil,
+	"sylve_user/update":                nil,
+	"sylve_user/rename":                nil,
+	"sylve_user/delete":                nil,
+	"sylve_user/create_with_mfa":       nil,
+	"sylve_user_mfa/set":               nil,
+	"sylve_user_mfa/clear":             nil,
+	"sylve_user_mfa/use_recovery_code": nil,
+	"auth_realm/set":                   nil,
+	"auth_realm/delete":                nil,
+	"oidc_user/create":                 nil,
+	"oidc_user/login":                  nil,
+	"oidc_user/update":                 nil,
+	"oidc_user/delete":                 nil,
+	"node_maintenance/enter":           maintenanceNode,
+	"node_maintenance/set_state":       maintenanceNode,
+	"node_maintenance/exit":            nil,
+}
+
+func maintenanceNode(data json.RawMessage) string {
+	var entry struct {
+		NodeID string `json:"nodeId"`
+	}
+	if json.Unmarshal(data, &entry) != nil {
+		return ""
+	}
+	return strings.TrimSpace(entry.NodeID)
 }
 
 func guestIdentityClaimOwner(data json.RawMessage) string {
@@ -93,6 +110,9 @@ var proposalErrors = []struct {
 	{"cluster_consensus_unavailable", raft.ErrRaftShutdown},
 	{"cluster_apply_timeout", raft.ErrEnqueueTimeout},
 	{"cluster_protocol_outdated", ErrClusterProtocolOutdated},
+	{"recovery_code_not_found", clusterModels.ErrRecoveryCodeNotFound},
+	{"node_already_in_maintenance", clusterModels.ErrNodeAlreadyInMaintenance},
+	{"node_not_in_maintenance", clusterModels.ErrNodeNotInMaintenance},
 	{"node_readdress_fenced", ErrNodeReaddressFenced},
 	{"node_leave_fenced", ErrNodeLeaveFenced},
 	{"guest_id_already_in_use", clusterModels.ErrGuestIdentityAlreadyInUse},

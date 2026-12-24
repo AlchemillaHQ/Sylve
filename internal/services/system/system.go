@@ -76,6 +76,7 @@ type Service struct {
 	ensureBootstrapPoolFn      func(context.Context, string) (bool, error)
 
 	MdnsRebuild           func() error
+	GuardRebuild          func() error
 	OnUsablePoolsChanged  func(context.Context) error
 	WithUsablePoolsChange func(context.Context, []string, func(*gorm.DB) error) error
 }

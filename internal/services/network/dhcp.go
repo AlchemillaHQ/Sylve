@@ -12,6 +12,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"net"
 	"net/netip"
 	"os"
 	"regexp"
@@ -439,6 +440,22 @@ func (s *Service) ApplyDHCPServiceState(enabled bool) error {
 
 var dhcpInterfaceNameRegex = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,63}$`)
 
+var dhcpLoopbacks = func() []string {
+	ifaces, err := net.Interfaces()
+	if err != nil {
+		logger.L.Warn().Err(err).Msg("dhcp_loopback_interfaces_unavailable")
+		return nil
+	}
+	var names []string
+	for _, iface := range ifaces {
+		if iface.Flags&net.FlagLoopback != 0 {
+			names = append(names, iface.Name)
+		}
+	}
+	slices.Sort(names)
+	return names
+}
+
 func dhcpContainerBridge(name string) bool {
 	return strings.HasPrefix(name, managedContainerBridgePrefix)
 }
@@ -485,6 +502,11 @@ func renderDHCPConfig(db *gorm.DB) ([]byte, error) {
 	}
 	config.WriteString("bind-interfaces\n")
 	fmt.Fprintf(&config, "except-interface=%s*\n", managedContainerBridgePrefix)
+	for _, loopback := range dhcpLoopbacks() {
+		if !slices.Contains(interfaces, loopback) && dhcpInterfaceNameRegex.MatchString(loopback) {
+			fmt.Fprintf(&config, "except-interface=%s\n", loopback)
+		}
+	}
 	config.WriteString("\n")
 
 	for _, dns := range current.DNSServers {

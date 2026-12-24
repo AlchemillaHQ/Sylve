@@ -50,6 +50,7 @@ under sponsorship from the FreeBSD Foundation.
 		ipv6GatewayRaw: string;
 		dhcp: boolean;
 		slaac: boolean;
+		ipv6LinkLocal: boolean;
 		resolvConf: string;
 		vlanFiltering: boolean;
 		vlanPolicyMode: '' | 'access' | 'trunk';
@@ -80,6 +81,7 @@ under sponsorship from the FreeBSD Foundation.
 		ipv6GatewayRaw = $bindable(),
 		dhcp = $bindable(),
 		slaac = $bindable(),
+		ipv6LinkLocal = $bindable(),
 		resolvConf = $bindable(),
 		vlanFiltering = $bindable(),
 		vlanPolicyMode = $bindable(),
@@ -146,6 +148,8 @@ under sponsorship from the FreeBSD Foundation.
 		resolvConf: false
 	});
 
+	let ipv6LinkLocalImplied = $derived(checkBoxes.slaac || comboBoxes.ipv6.value.trim() !== '');
+
 	watch(
 		() => resolvConf,
 		(current) => {
@@ -189,6 +193,7 @@ under sponsorship from the FreeBSD Foundation.
 				ipv6GatewayRaw = '';
 				dhcp = false;
 				slaac = false;
+				ipv6LinkLocal = false;
 				checkBoxes.dhcp = false;
 				checkBoxes.slaac = false;
 			} else if (current !== 'Inherit') {
@@ -535,36 +540,51 @@ under sponsorship from the FreeBSD Foundation.
 				idPrefix="create-jail"
 			/>
 		{/if}
-
-		{#if jailType === 'freebsd'}
-			<div class="mt-1 flex flex-row gap-4">
-				<CustomCheckbox
-					label="DHCP"
-					bind:checked={checkBoxes.dhcp}
-					classes="flex items-center gap-2"
-				></CustomCheckbox>
-				<CustomCheckbox
-					label="SLAAC"
-					bind:checked={checkBoxes.slaac}
-					classes="flex items-center gap-2"
-				></CustomCheckbox>
-			</div>
-		{/if}
-	{:else if nwSwitch === 'Inherit'}
-		<div class="mt-1 flex flex-row gap-4">
-			<CustomCheckbox label="IPv4" bind:checked={inheritIPv4} classes="flex items-center gap-2"
-			></CustomCheckbox>
-			<CustomCheckbox label="IPv6" bind:checked={inheritIPv6} classes="flex items-center gap-2"
-			></CustomCheckbox>
-		</div>
 	{/if}
 
 	<div class="mt-1">
-		<CustomCheckbox
-			label="Populate DNS Resolver Configuration"
-			bind:checked={checkBoxes.resolvConf}
-			classes="flex items-center gap-2"
-		/>
+		<div class="flex flex-row flex-wrap gap-4">
+			{#if nwSwitch !== 'None' && nwSwitch !== 'Inherit'}
+				{#if jailType === 'freebsd'}
+					<CustomCheckbox
+						label="DHCP"
+						bind:checked={checkBoxes.dhcp}
+						classes="flex items-center gap-2"
+					></CustomCheckbox>
+					<CustomCheckbox
+						label="SLAAC"
+						bind:checked={checkBoxes.slaac}
+						classes="flex items-center gap-2"
+					></CustomCheckbox>
+				{/if}
+				{#if ipv6LinkLocalImplied}
+					<CustomCheckbox
+						label="IPv6 Link-Local"
+						checked={true}
+						title="SLAAC and static IPv6 addresses already include a link-local address."
+						classes="flex items-center gap-2"
+						disabled={true}
+					></CustomCheckbox>
+				{:else}
+					<CustomCheckbox
+						label="IPv6 Link-Local"
+						bind:checked={ipv6LinkLocal}
+						title="Enable an IPv6 link-local (fe80::) address on this interface without SLAAC or a static IPv6 address."
+						classes="flex items-center gap-2"
+					></CustomCheckbox>
+				{/if}
+			{:else if nwSwitch === 'Inherit'}
+				<CustomCheckbox label="IPv4" bind:checked={inheritIPv4} classes="flex items-center gap-2"
+				></CustomCheckbox>
+				<CustomCheckbox label="IPv6" bind:checked={inheritIPv6} classes="flex items-center gap-2"
+				></CustomCheckbox>
+			{/if}
+			<CustomCheckbox
+				label="Populate DNS Resolver Configuration"
+				bind:checked={checkBoxes.resolvConf}
+				classes="flex items-center gap-2"
+			/>
+		</div>
 
 		{#if checkBoxes.resolvConf}
 			<div class="mt-2 space-y-2">

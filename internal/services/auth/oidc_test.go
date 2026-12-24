@@ -180,7 +180,7 @@ func newOIDCHarness(t *testing.T, configure func(*clusterModels.AuthRealm)) *oid
 	db := testutil.NewSQLiteTestDB(t,
 		&models.User{}, &models.Group{}, &models.Token{}, &models.SystemSecrets{}, &models.Migrations{},
 		&models.WebAuthnCredential{}, &models.WebAuthnChallenge{}, &clusterModels.ACLGrant{}, &clusterModels.ACLRole{},
-		&clusterModels.ACLGroup{}, &clusterModels.SylveUser{}, &clusterModels.AuthRealm{}, &clusterModels.OIDCUser{},
+		&clusterModels.ACLGroup{}, &clusterModels.SylveUser{}, &clusterModels.SylveUserMFA{}, &clusterModels.AuthRealm{}, &clusterModels.OIDCUser{},
 	)
 	seedRows := []any{
 		&models.SystemSecrets{Name: "JWTSecret", Data: "oidc-test-signing-secret"},

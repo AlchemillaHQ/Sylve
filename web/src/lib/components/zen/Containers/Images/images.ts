@@ -64,6 +64,18 @@ export function usersOf(
 	return { known, others: row.containers.length - known.length };
 }
 
+export function unusedImage(row: Row): boolean {
+	return row.containers.length === 0 && row.snapshots.length === 0;
+}
+
+export function snapshotLabels(row: Row, containers: ContainerListItem[]): string[] {
+	return row.snapshots.map((snapshot) => {
+		const owner = containers.find((container) => container.ocId === snapshot.ocId);
+		const origin = snapshot.stack || (owner ? containerTitle(owner) : `Container ${snapshot.ocId}`);
+		return `${snapshot.name} · ${origin}`;
+	});
+}
+
 export function newerBuild(row: Row, containers: ContainerListItem[]): boolean {
 	if (untagged(row)) return false;
 	return containers.some(

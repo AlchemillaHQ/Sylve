@@ -68,7 +68,7 @@ function pulseLeftPanelReload() {
 	});
 }
 
-function scheduleLeftPanelReload() {
+export function scheduleLeftPanelReload() {
 	if (leftPanelPulseTimer) {
 		return;
 	}

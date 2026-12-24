@@ -18,6 +18,7 @@ import (
 	"github.com/alchemillahq/sylve/internal"
 	jailModels "github.com/alchemillahq/sylve/internal/db/models/jail"
 	taskModels "github.com/alchemillahq/sylve/internal/db/models/task"
+	powerServiceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services/power"
 	"github.com/alchemillahq/sylve/internal/services/lifecycle"
 
 	"github.com/gin-gonic/gin"
@@ -156,6 +157,11 @@ func JailAction(
 					Error:   err.Error(),
 					Data:    nil,
 				})
+				return
+			}
+
+			if code, refused := powerServiceInterfaces.Refusal(err); refused {
+				c.JSON(http.StatusConflict, internal.APIResponse[any]{Status: "error", Message: code, Error: err.Error(), Data: nil})
 				return
 			}
 

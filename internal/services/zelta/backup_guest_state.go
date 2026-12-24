@@ -26,7 +26,7 @@ func guestStateRecoveryContext(ctx context.Context) (context.Context, context.Ca
 func (s *Service) quiesceBackupGuestContext(
 	ctx context.Context,
 	job *clusterModels.BackupJob,
-	vmRID uint,
+	guestID uint,
 ) (backupGuestRestore, bool, error) {
 	if job == nil || !job.StopBeforeBackup {
 		return nil, false, nil
@@ -58,26 +58,43 @@ func (s *Service) quiesceBackupGuestContext(
 		}, true, nil
 
 	case clusterModels.BackupJobModeVM:
-		if vmRID == 0 {
+		if guestID == 0 {
 			return nil, false, fmt.Errorf("invalid_vm_rid_for_stop")
 		}
 		if s.VM == nil {
 			return nil, false, fmt.Errorf("vm_service_unavailable")
 		}
-		wasShutOff, err := s.VM.IsDomainShutOff(vmRID)
+		wasShutOff, err := s.VM.IsDomainShutOff(guestID)
 		if err != nil {
 			return nil, false, fmt.Errorf("failed_to_check_vm_state_before_backup: %w", err)
 		}
 		if wasShutOff {
 			return nil, false, nil
 		}
-		if err := s.stopVMIfPresentContext(ctx, vmRID); err != nil {
+		if err := s.stopVMIfPresentContext(ctx, guestID); err != nil {
 			return nil, false, fmt.Errorf("failed_to_stop_vm: %w", err)
 		}
 		return func() error {
 			restoreCtx, cancel := guestStateRecoveryContext(ctx)
 			defer cancel()
-			return s.startVMIfPresentContext(restoreCtx, vmRID)
+			return s.startVMIfPresentContext(restoreCtx, guestID)
+		}, true, nil
+
+	case clusterModels.BackupJobModeContainer:
+		if guestID == 0 {
+			return nil, false, fmt.Errorf("invalid_container_ocid_for_stop")
+		}
+		if s.Container == nil {
+			return nil, false, fmt.Errorf("container_service_unavailable")
+		}
+		resume, err := s.Container.StopForBackup(ctx, guestID)
+		if err != nil {
+			return nil, false, fmt.Errorf("failed_to_stop_containers: %w", err)
+		}
+		return func() error {
+			restoreCtx, cancel := guestStateRecoveryContext(ctx)
+			defer cancel()
+			return resume(restoreCtx)
 		}, true, nil
 	}
 

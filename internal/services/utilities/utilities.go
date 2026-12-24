@@ -58,8 +58,9 @@ type Service struct {
 		EnterMutation(context.Context) (context.Context, func(), error)
 	}
 
-	wolStartVMFn   func(vm vmModels.VM) error
-	wolStartJailFn func(ctid int) error
+	wolStartVMFn    func(vm vmModels.VM) error
+	wolStartJailFn  func(ctid int) error
+	guestStartAdmit func() error
 
 	httpRspMu     sync.Mutex
 	httpResponses map[string]*grab.Response
@@ -103,6 +104,10 @@ func (s *Service) SetMutationAdmission(gate interface {
 	EnterMutation(context.Context) (context.Context, func(), error)
 }) {
 	s.mutationGate = gate
+}
+
+func (s *Service) SetGuestStartAdmission(admit func() error) {
+	s.guestStartAdmit = admit
 }
 
 func NewUtilitiesService(

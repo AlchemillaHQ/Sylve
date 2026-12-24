@@ -9,7 +9,7 @@
 	import type { VM } from '$lib/types/vm/vm';
 	import { handleAPIError } from '$lib/utils/http';
 	import { generatePassword, isValidIPv4, isValidIPv6 } from '$lib/utils/string';
-	import { resolutions } from '$lib/utils/vm/vnc';
+	import { freeVNCPort, resolutions } from '$lib/utils/vm/vnc';
 	import { toast } from 'svelte-sonner';
 
 	interface Props {
@@ -24,7 +24,10 @@
 
 	// svelte-ignore state_referenced_locally
 	let options = {
-		port: vm?.vncPort || 5900,
+		port:
+			vm?.vncEnabled && vm.vncPort
+				? vm.vncPort
+				: freeVNCPort(vms.filter((other) => other.id !== vm?.id)),
 		bind: vm?.vncBind || '127.0.0.1',
 		resolution: vm?.vncResolution || '640x480',
 		password: vm?.vncPassword ?? '',

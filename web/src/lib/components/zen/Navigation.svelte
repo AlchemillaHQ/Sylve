@@ -18,6 +18,8 @@ under sponsorship from the FreeBSD Foundation.
 		activeAncestors,
 		containsCurrent,
 		currentHref,
+		filterNavigation,
+		groupIds,
 		isCurrent,
 		type NavigationItem
 	} from './navigation';
@@ -25,8 +27,9 @@ under sponsorship from the FreeBSD Foundation.
 	let {
 		items,
 		pathname,
-		label = 'Node navigation'
-	}: { items: NavigationItem[]; pathname: string; label?: string } = $props();
+		label = 'Node navigation',
+		query = ''
+	}: { items: NavigationItem[]; pathname: string; label?: string; query?: string } = $props();
 	const sidebar = Sidebar.useSidebar();
 	let match = $derived(currentHref(items, pathname));
 	const id = $props.id();
@@ -36,6 +39,9 @@ under sponsorship from the FreeBSD Foundation.
 		'data-[active=true]:bg-zen-highlight data-[active=true]:text-zen-highlight-foreground';
 	let rail = $derived(sidebar.state === 'collapsed' && !sidebar.isMobile);
 	let flyout = $state<string | null>(null);
+	let filtering = $derived(!rail && query.trim() !== '');
+	let shown = $derived(filtering ? filterNavigation(items, query) : items);
+	let filterOpen = $state<Record<string, boolean>>({});
 
 	watch(
 		() => pathname,
@@ -52,6 +58,32 @@ under sponsorship from the FreeBSD Foundation.
 		},
 		{ lazy: true }
 	);
+	watch(
+		() => query,
+		() => {
+			filterOpen = {};
+		},
+		{ lazy: true }
+	);
+
+	function toggle(itemId: string, open: boolean) {
+		if (filtering) filterOpen[itemId] = !open;
+		else expanded.current[itemId] = !open;
+	}
+
+	function setAll(open: boolean) {
+		const all = Object.fromEntries(groupIds(shown).map((itemId) => [itemId, open]));
+		if (filtering) filterOpen = all;
+		else expanded.current = { ...expanded.current, ...all };
+	}
+
+	export function expandAll() {
+		setAll(true);
+	}
+
+	export function collapseAll() {
+		setAll(false);
+	}
 
 	function navigate() {
 		flyout = null;
@@ -71,7 +103,9 @@ under sponsorship from the FreeBSD Foundation.
 	{#each list as item (item.id)}
 		{@const current = isCurrent(item, match)}
 		{@const inBranch = containsCurrent(item, match)}
-		{@const open = expanded.current[item.id] ?? (inBranch || item.defaultOpen || false)}
+		{@const open = filtering
+			? (filterOpen[item.id] ?? true)
+			: (expanded.current[item.id] ?? (inBranch || item.defaultOpen || false))}
 		<Sidebar.MenuItem data-nav-depth={depth}>
 			{#if item.children?.length}
 				{#if depth === 0 && rail}
@@ -123,7 +157,7 @@ under sponsorship from the FreeBSD Foundation.
 						class="{buttonClass} {inBranch ? 'text-zen-accent' : ''}"
 						aria-expanded={open}
 						aria-controls="{id}-{item.id}"
-						onclick={() => (expanded.current[item.id] = !open)}
+						onclick={() => toggle(item.id, open)}
 					>
 						{@render itemIcon(item.icon)}
 						<span class="min-w-0 flex-1 truncate">{item.label}</span>
@@ -185,5 +219,9 @@ under sponsorship from the FreeBSD Foundation.
 {/snippet}
 
 <nav aria-label={label}>
-	<Sidebar.Menu>{@render branches(items, 0)}</Sidebar.Menu>
+	{#if filtering && shown.length === 0}
+		<p class="text-muted-foreground px-2 py-6 text-center text-[13px]">No pages match.</p>
+	{:else}
+		<Sidebar.Menu>{@render branches(shown, 0)}</Sidebar.Menu>
+	{/if}
 </nav>

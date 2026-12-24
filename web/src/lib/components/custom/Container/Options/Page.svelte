@@ -73,6 +73,11 @@
 			id: 'boot',
 			property: 'Start At Boot / Start Order',
 			value: `${current.startAtBoot ? 'Yes' : 'No'} / ${current.startOrder}`
+		},
+		{
+			id: 'autoSnapshot',
+			property: 'Snapshot Before Image Updates',
+			value: current.autoSnapshot ? 'Yes (keeps the last 3)' : 'No'
 		}
 	]);
 
@@ -80,6 +85,10 @@
 		title: ['Title', 'icon-[mdi--label-outline]'],
 		name: ['Name', 'icon-[mdi--rename]'],
 		boot: ['Start At Boot / Start Order', 'icon-[basil--power-button-solid]'],
+		autoSnapshot: [
+			'Snapshot Before Image Updates',
+			'icon-[carbon--ibm-cloud-vpc-block-storage-snapshots]'
+		],
 		image: ['Image', 'icon-[mdi--layers-triple-outline]'],
 		command: ['Command', 'icon-[mdi--console-line]'],
 		environment: ['Environment', 'icon-[mdi--variable]'],
@@ -94,7 +103,8 @@
 		title: '',
 		name: '',
 		startAtBoot: false,
-		startOrder: 0
+		startOrder: 0,
+		autoSnapshot: true
 	});
 	let section = $derived(sections[dialog.id]);
 	let [title, icon] = $derived(titles[section ?? dialog.id] ?? ['', '']);
@@ -107,13 +117,16 @@
 			title: current.title,
 			name: current.name,
 			startAtBoot: current.startAtBoot,
-			startOrder: current.startOrder
+			startOrder: current.startOrder,
+			autoSnapshot: current.autoSnapshot
 		};
 	}
 
 	async function save() {
 		if (section) return container.update(dialog.spec);
 		if (dialog.id === 'title') return container.setOptions({ title: dialog.title });
+		if (dialog.id === 'autoSnapshot')
+			return container.setOptions({ autoSnapshot: dialog.autoSnapshot });
 		if (dialog.id === 'name') {
 			if (dialog.name.trim() === current.name) return true;
 			return container.update({ ...dialog.spec, name: dialog.name.trim() });
@@ -151,6 +164,17 @@
 				hint="Its hostname, unless one is set, and the name other containers on its network reach it by. Saving recreates the container."
 				bind:value={dialog.name}
 			/>
+		{:else if dialog.id === 'autoSnapshot'}
+			<div class="flex flex-col gap-2">
+				<CustomCheckbox
+					label="Take a snapshot before updating the image"
+					bind:checked={dialog.autoSnapshot}
+				/>
+				<p class="text-muted-foreground text-xs">
+					Covers the whole stack if the container is in one. The last 3 automatic snapshots are
+					kept.
+				</p>
+			</div>
 		{:else}
 			<div class="flex flex-col gap-4">
 				<CustomValueInput

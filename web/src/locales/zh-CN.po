@@ -34,6 +34,7 @@ msgstr "概览"
 #: src/lib/components/zen/VMs/Templates/Details.svelte
 #: src/lib/components/zen/VMs/VM/Summary.svelte
 #: src/lib/components/zen/VMs/VM/VM.svelte
+#: src/lib/stores/power.svelte.ts
 #: src/routes/[node]/+layout.svelte
 msgid "Console"
 msgstr "控制台"
@@ -152,6 +153,8 @@ msgstr "硬件"
 msgid "Network"
 msgstr "网络"
 
+#: src/lib/components/zen/Containers/Container/Container.svelte
+#: src/lib/components/zen/Containers/Container/Options.svelte
 #: src/lib/components/zen/Jails/Jail/Jail.svelte
 #: src/lib/components/zen/Storage/Snapshots/Schedules.svelte
 #: src/lib/components/zen/Storage/Snapshots/Snapshots.svelte
@@ -243,6 +246,7 @@ msgstr "交换机"
 #: src/lib/components/custom/System/Updates/Details.svelte
 #: src/lib/components/custom/System/Updates/SylvePage.svelte
 #: src/lib/components/zen/Network/Switches/Manual/Manual.svelte
+#: src/lib/components/zen/Services/Guard/Bans/Bans.svelte
 #: src/routes/[node]/+layout.svelte
 msgid "Manual"
 msgstr "手动"
@@ -338,9 +342,11 @@ msgstr "共享"
 #: src/lib/components/zen/Jails/Jail/Options/Options.svelte
 #: src/lib/components/zen/Network/DHCP/Settings/Settings.svelte
 #: src/lib/components/zen/Network/MDNS/Settings/Settings.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Settings.svelte
 #: src/lib/components/zen/Shares/NFS/Settings.svelte
 #: src/lib/components/zen/Shares/Samba/Settings.svelte
 #: src/lib/components/zen/Shares/iSCSI/Settings.svelte
+#: src/routes/[node]/+layout.svelte
 #: src/routes/[node]/+layout.svelte
 #: src/routes/[node]/+layout.svelte
 #: src/routes/[node]/+layout.svelte
@@ -373,6 +379,7 @@ msgstr "下载器"
 #: src/lib/components/zen/Jails/Jails.svelte
 #: src/lib/components/zen/Jails/Templates/Templates.svelte
 #: src/lib/components/zen/System/Passthrough/Passthrough.svelte
+#: src/lib/components/zen/System/Power/History.svelte
 #: src/lib/components/zen/System/Services/Services.svelte
 #: src/lib/components/zen/System/Tunables/Tunables.svelte
 #: src/lib/components/zen/VMs/VM/Summary.svelte
@@ -473,6 +480,7 @@ msgstr "集群"
 
 #: src/lib/components/custom/DataCenter/Layout.svelte
 #: src/lib/components/custom/ZFS/datasets/snapshots/Snapshots.svelte
+#: src/lib/components/zen/Containers/Container/Container.svelte
 #: src/lib/components/zen/Datacenter/Backups/Events/Events.svelte
 #: src/lib/components/zen/Datacenter/Backups/Jobs/Jobs.svelte
 #: src/lib/components/zen/Datacenter/Backups/Targets/Targets.svelte
@@ -688,9 +696,11 @@ msgstr "Jail - 更新描述"
 #: src/lib/components/skeleton/BottomPanel.svelte
 #: src/lib/components/skeleton/TreeViewCluster.svelte
 #: src/lib/components/zen/Datacenter/Backups/Events/Event.svelte
+#: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
 #: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
 #: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
 #: src/lib/components/zen/Jails/Templates/MakeTemplate.svelte
+#: src/lib/stores/power.svelte.ts
 msgid "Jail"
 msgstr "Jail"
 
@@ -742,6 +752,7 @@ msgstr "登录 - 创建"
 #: src/lib/components/custom/DataCenter/Replication/Activity.svelte
 #: src/lib/components/custom/DataCenter/Replication/Events.svelte
 #: src/lib/components/custom/Notifications/RulesPage.svelte
+#: src/lib/components/custom/System/Power/HistoryPage.svelte
 #: src/lib/components/custom/System/Updates/HistoryPage.svelte
 #: src/lib/components/custom/Task/Activity.svelte
 #: src/lib/components/skeleton/BottomPanel.svelte
@@ -752,6 +763,7 @@ msgstr "登录 - 创建"
 #: src/lib/components/zen/Datacenter/Replication/Events/Events.svelte
 #: src/lib/components/zen/Storage/Disks/SelfTest.svelte
 #: src/lib/components/zen/Storage/Pools/ScanActivity.svelte
+#: src/lib/components/zen/System/Power/History.svelte
 #: src/lib/components/zen/System/Updates/History.svelte
 msgid "Started"
 msgstr "已启动"
@@ -841,6 +853,7 @@ msgstr "用户"
 #: src/lib/components/custom/Network/Firewall/Traffic/Traffic.svelte
 #: src/lib/components/custom/Notifications/Bell.svelte
 #: src/lib/components/custom/Samba/AuditLogs.svelte
+#: src/lib/components/custom/System/Power/HistoryPage.svelte
 #: src/lib/components/custom/System/Updates/HistoryPage.svelte
 #: src/lib/components/custom/System/Updates/Operation.svelte
 #: src/lib/components/skeleton/BottomPanel.svelte
@@ -881,6 +894,8 @@ msgstr "操作"
 #: src/lib/components/custom/Samba/Shares.svelte
 #: src/lib/components/custom/Services/Certificates/Page.svelte
 #: src/lib/components/custom/Services/DynamicDNS/Page.svelte
+#: src/lib/components/custom/Services/Guard/Settings.svelte
+#: src/lib/components/custom/System/Power/HistoryPage.svelte
 #: src/lib/components/custom/System/Updates/HistoryPage.svelte
 #: src/lib/components/custom/System/Updates/PackagesPage.svelte
 #: src/lib/components/custom/VM/Network/Page.svelte
@@ -1105,6 +1120,7 @@ msgstr "请输入您的用户名"
 #: src/lib/components/custom/Container/RegistryForm.svelte
 #: src/lib/components/custom/DirectoryServices/ActiveDirectory.svelte
 #: src/lib/components/custom/DirectoryServices/Membership.svelte
+#: src/lib/components/custom/Header.svelte
 #: src/lib/components/custom/Login.svelte
 #: src/lib/components/custom/VM/Hardware/VNC.svelte
 #: src/lib/components/zen/Containers/Registries/Login.svelte
@@ -1118,6 +1134,7 @@ msgstr "请输入您的用户名"
 #: src/lib/components/zen/Directory/ActiveDirectory/SignInDialog.svelte
 #: src/lib/components/zen/System/Authentication/Users/Editor.svelte
 #: src/lib/components/zen/System/Notifications/TransportEditor.svelte
+#: src/lib/components/zen/Topbar.svelte
 #: src/lib/components/zen/VMs/Create/Create.svelte
 #: src/lib/components/zen/VMs/VM/Hardware/Display.svelte
 #: src/lib/components/zen/VMs/VM/Hardware/Hardware.svelte
@@ -1216,6 +1233,8 @@ msgstr "创建笔记失败"
 #: src/lib/components/custom/Container/Options/Page.svelte
 #: src/lib/components/custom/Container/Options/Page.svelte
 #: src/lib/components/custom/Container/Options/Page.svelte
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
 #: src/lib/components/custom/Container/Spec.svelte
 #: src/lib/components/custom/DataCenter/Backups/Jobs/Form.svelte
 #: src/lib/components/custom/DataCenter/Backups/Jobs/Page.svelte
@@ -1234,6 +1253,7 @@ msgstr "创建笔记失败"
 #: src/lib/components/custom/DirectoryServices/Keytab.svelte
 #: src/lib/components/custom/Disk/CreatePartition.svelte
 #: src/lib/components/custom/FileExplorer/ListView.svelte
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
 #: src/lib/components/custom/Jail/Network/Form.svelte
 #: src/lib/components/custom/Jail/Network/Page.svelte
 #: src/lib/components/custom/Jail/Packages/Details.svelte
@@ -1352,6 +1372,7 @@ msgstr "创建笔记失败"
 #: src/lib/components/zen/Snapshots/Take.svelte
 #: src/lib/components/zen/Storage/Explorer/Explorer.svelte
 #: src/lib/components/zen/Storage/Explorer/NameDialog.svelte
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
 #: src/lib/components/zen/Storage/FileSystems/Editor.svelte
 #: src/lib/components/zen/Storage/FileSystems/FileSystems.svelte
 #: src/lib/components/zen/Storage/FileSystems/Snapshot.svelte
@@ -1383,7 +1404,9 @@ msgstr "名称"
 
 #: src/lib/components/custom/Authentication/Passkeys.svelte
 #: src/lib/components/custom/Container/Images/Page.svelte
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
 #: src/lib/components/custom/DataCenter/Notes.svelte
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
 #: src/lib/components/custom/Jail/Snapshots/Page.svelte
 #: src/lib/components/custom/Jail/Template/View.svelte
 #: src/lib/components/custom/Node/Notes.svelte
@@ -1396,6 +1419,7 @@ msgstr "名称"
 #: src/lib/components/zen/Notes/Notes.svelte
 #: src/lib/components/zen/Services/Certificates/Editor.svelte
 #: src/lib/components/zen/Snapshots/Snapshots.svelte
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
 #: src/lib/components/zen/Storage/Snapshots/Snapshots.svelte
 #: src/lib/components/zen/Storage/Snapshots/Snapshots.svelte
 #: src/lib/components/zen/VMs/Templates/Details.svelte
@@ -1438,6 +1462,8 @@ msgstr "查看"
 #: src/lib/components/custom/Container/Layout.svelte
 #: src/lib/components/custom/Container/Networks/Page.svelte
 #: src/lib/components/custom/Container/Registries/Page.svelte
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
 #: src/lib/components/custom/DataCenter/Backups/Jobs/Page.svelte
 #: src/lib/components/custom/DataCenter/Backups/Targets/Page.svelte
 #: src/lib/components/custom/DataCenter/Notes.svelte
@@ -1478,6 +1504,7 @@ msgstr "查看"
 #: src/lib/components/custom/ZFS/datasets/volumes/Volumes.svelte
 #: src/lib/components/custom/ZFS/pools/Pools.svelte
 #: src/lib/components/custom/iSCSI/Initiators.svelte
+#: src/lib/components/skeleton/BottomPanel.svelte
 #: src/lib/components/skeleton/BottomPanel.svelte
 #: src/lib/components/skeleton/BottomPanel.svelte
 #: src/lib/components/skeleton/BottomPanel.svelte
@@ -1574,6 +1601,7 @@ msgstr "删除"
 #: src/lib/components/custom/Notifications/TransportsPage.svelte
 #: src/lib/components/custom/Services/Certificates/Page.svelte
 #: src/lib/components/custom/Services/DynamicDNS/Page.svelte
+#: src/lib/components/custom/Services/Guard/Settings.svelte
 #: src/lib/components/custom/Utilities/Cloud-Init/TemplatesPage.svelte
 #: src/lib/components/custom/Utilities/Downloader/DownloaderPage.svelte
 #: src/lib/components/custom/VM/Network/Page.svelte
@@ -1638,6 +1666,7 @@ msgstr "批量删除"
 #: src/lib/components/custom/Authentication/UsersPage.svelte
 #: src/lib/components/custom/Container/Networks/Page.svelte
 #: src/lib/components/custom/Container/Registries/Page.svelte
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
 #: src/lib/components/custom/Container/Storage/Page.svelte
 #: src/lib/components/custom/DataCenter/Backups/Jobs/Page.svelte
 #: src/lib/components/custom/DataCenter/Backups/Targets/Page.svelte
@@ -1679,6 +1708,7 @@ msgstr "批量删除"
 msgid "New"
 msgstr "新建"
 
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
 #: src/lib/components/custom/Jail/Create/CreateJail.svelte
 #: src/lib/components/custom/Jail/Create/CreateJail.svelte
 #: src/lib/components/custom/VM/Create/CreateVM.svelte
@@ -1702,6 +1732,8 @@ msgstr "新建"
 #: src/lib/components/zen/Network/WireGuard/Clients/Editor.svelte
 #: src/lib/components/zen/Network/WireGuard/Server/Peer.svelte
 #: src/lib/components/zen/Network/WireGuard/Server/Settings.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Addresses.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
 #: src/lib/components/zen/Shares/NFS/Editor.svelte
 #: src/lib/components/zen/Shares/NFS/Settings.svelte
 #: src/lib/components/zen/Shares/Samba/Editor.svelte
@@ -1717,6 +1749,8 @@ msgid "Reset"
 msgstr "重置"
 
 #: src/lib/components/custom/About.svelte
+#: src/lib/components/custom/Authentication/ChangePassword.svelte
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
 #: src/lib/components/custom/Cluster/RemovePeer.svelte
 #: src/lib/components/custom/Cluster/RemovePeer.svelte
 #: src/lib/components/custom/DataCenter/Replication/Events.svelte
@@ -1794,6 +1828,8 @@ msgstr "重置"
 #: src/lib/components/zen/Notes/Notes.svelte
 #: src/lib/components/zen/Services/Certificates/Details.svelte
 #: src/lib/components/zen/Services/DynamicDNS/Details.svelte
+#: src/lib/components/zen/Services/Guard/Bans/Editor.svelte
+#: src/lib/components/zen/Services/Guard/Bans/Unban.svelte
 #: src/lib/components/zen/Shares/NFS/Delete.svelte
 #: src/lib/components/zen/Shares/NFS/Editor.svelte
 #: src/lib/components/zen/Shares/NFS/Editor.svelte
@@ -1818,8 +1854,8 @@ msgstr "重置"
 #: src/lib/components/zen/Storage/Disks/Schedules.svelte
 #: src/lib/components/zen/Storage/Disks/SelfTest.svelte
 #: src/lib/components/zen/Storage/Explorer/Delete.svelte
-#: src/lib/components/zen/Storage/Explorer/Details.svelte
 #: src/lib/components/zen/Storage/Explorer/NameDialog.svelte
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
 #: src/lib/components/zen/Storage/Explorer/Transfer.svelte
 #: src/lib/components/zen/Storage/Explorer/Upload.svelte
 #: src/lib/components/zen/Storage/FileSystems/Delete.svelte
@@ -1840,6 +1876,8 @@ msgstr "重置"
 #: src/lib/components/zen/Storage/Volumes/FlashImage.svelte
 #: src/lib/components/zen/Storage/Volumes/VolumeEditor.svelte
 #: src/lib/components/zen/System/Authentication/Users/Details.svelte
+#: src/lib/components/zen/System/Power/Confirm.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
 #: src/lib/components/zen/System/Tunables/Value.svelte
 #: src/lib/components/zen/System/Updates/Details.svelte
 #: src/lib/components/zen/System/Updates/Operation.svelte
@@ -1922,6 +1960,8 @@ msgstr "这是一条笔记"
 #: src/lib/components/custom/Samba/Config.svelte
 #: src/lib/components/custom/Services/Certificates/Form.svelte
 #: src/lib/components/custom/Services/DynamicDNS/Form.svelte
+#: src/lib/components/custom/Services/Guard/NeverBanForm.svelte
+#: src/lib/components/custom/Services/Guard/ProtectionForm.svelte
 #: src/lib/components/custom/System/Updates/Monitoring.svelte
 #: src/lib/components/custom/Utilities/Downloader/DownloaderPage.svelte
 #: src/lib/components/custom/VM/Hardware/CPU.svelte
@@ -2080,6 +2120,7 @@ msgstr "节点 ID"
 #: src/lib/components/custom/DataCenter/Cluster.svelte
 #: src/lib/components/custom/Network/Routes/Form.svelte
 #: src/lib/components/custom/Network/WireGuard/Client/Form.svelte
+#: src/lib/components/custom/Services/Guard/Bans.svelte
 #: src/lib/components/custom/iSCSI/Targets.svelte
 #: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
 #: src/lib/components/zen/Jails/Create/Create.svelte
@@ -2094,6 +2135,7 @@ msgstr "节点 ID"
 #: src/lib/components/zen/Services/DynamicDNS/DynamicDNS.svelte
 #: src/lib/components/zen/Services/DynamicDNS/Editor.svelte
 #: src/lib/components/zen/Services/DynamicDNS/Editor.svelte
+#: src/lib/components/zen/Services/Guard/Bans/Bans.svelte
 #: src/lib/components/zen/System/Passthrough/Passthrough.svelte
 msgid "Address"
 msgstr "地址"
@@ -2153,6 +2195,7 @@ msgstr "准备中"
 #: src/lib/components/zen/Shares/Samba/Shares.svelte
 #: src/lib/components/zen/System/Updates/Sylve.svelte
 #: src/lib/components/zen/VMs/VM/Summary.svelte
+#: src/lib/stores/power.svelte.ts
 msgid "Unknown"
 msgstr "未知"
 
@@ -2402,6 +2445,7 @@ msgstr "输入或生成密码"
 #: src/lib/components/skeleton/BottomPanel.svelte
 #: src/lib/components/skeleton/BottomPanel.svelte
 #: src/lib/components/skeleton/BottomPanel.svelte
+#: src/lib/components/skeleton/BottomPanel.svelte
 #: src/lib/components/zen/Storage/Explorer/NameDialog.svelte
 msgid "Create"
 msgstr "创建"
@@ -2570,6 +2614,7 @@ msgstr "浅色"
 msgid "Log out"
 msgstr "退出登录"
 
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
 #: src/lib/components/custom/Dialog/Alert.svelte
 #: src/lib/components/custom/Jail/Layout.svelte
 #: src/lib/components/custom/Network/Switch/Standard/Standard.svelte
@@ -2614,6 +2659,7 @@ msgstr "您确定吗？"
 #: src/lib/components/custom/Jail/Summary/Page.svelte
 #: src/lib/components/custom/Network/Routes/Form.svelte
 #: src/lib/components/custom/Notifications/Bell.svelte
+#: src/lib/components/custom/System/Power/Operation.svelte
 #: src/lib/components/custom/VM/Console/Page.svelte
 #: src/lib/components/custom/VM/Extra/CPUSelector.svelte
 #: src/lib/components/custom/VM/Layout.svelte
@@ -2636,6 +2682,7 @@ msgstr "您确定吗？"
 #: src/lib/components/zen/Shares/iSCSI/TargetEditor.svelte
 #: src/lib/components/zen/Storage/Explorer/Transfer.svelte
 #: src/lib/components/zen/Storage/Pools/Create.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
 msgid "Cancel"
 msgstr "取消"
 
@@ -2678,6 +2725,9 @@ msgstr "创建分区"
 #: src/lib/components/custom/Container/Images/Page.svelte
 #: src/lib/components/custom/Disk/CreatePartition.svelte
 #: src/lib/components/custom/FileExplorer/ListView.svelte
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
 #: src/lib/components/custom/FileExplorer/Toolbar.svelte
 #: src/lib/components/custom/Jail/Packages/Page.svelte
 #: src/lib/components/custom/System/Updates/PackagesPage.svelte
@@ -2698,9 +2748,10 @@ msgstr "创建分区"
 #: src/lib/components/zen/Storage/Disks/Details.svelte
 #: src/lib/components/zen/Storage/Disks/Disks.svelte
 #: src/lib/components/zen/Storage/Disks/Disks.svelte
-#: src/lib/components/zen/Storage/Explorer/Details.svelte
 #: src/lib/components/zen/Storage/Explorer/Explorer.svelte
 #: src/lib/components/zen/Storage/Explorer/Explorer.svelte
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
 #: src/lib/components/zen/Storage/Pools/Topology.svelte
 #: src/lib/components/zen/Storage/Pools/Topology.svelte
 #: src/lib/components/zen/Storage/Volumes/Details.svelte
@@ -2756,6 +2807,7 @@ msgstr "大小"
 #: src/lib/components/zen/Notes/Notes.svelte
 #: src/lib/components/zen/Services/Certificates/Certificates.svelte
 #: src/lib/components/zen/Services/DynamicDNS/DynamicDNS.svelte
+#: src/lib/components/zen/Services/Guard/Bans/Bans.svelte
 #: src/lib/components/zen/Shares/NFS/Shares.svelte
 #: src/lib/components/zen/Shares/Samba/Shares.svelte
 #: src/lib/components/zen/Shares/iSCSI/Initiators.svelte
@@ -2814,6 +2866,7 @@ msgstr "保存分区"
 #: src/lib/components/custom/FileExplorer/CreateFileOrFolderModal.svelte
 #: src/lib/components/custom/FileExplorer/Explorer.svelte
 #: src/lib/components/custom/FileExplorer/Explorer.svelte
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
 #: src/lib/components/zen/Storage/Explorer/NameDialog.svelte
 #: src/lib/components/zen/Storage/Explorer/NameDialog.svelte
 msgid "Folder"
@@ -2822,6 +2875,7 @@ msgstr "文件夹"
 #: src/lib/components/custom/FileExplorer/CreateFileOrFolderModal.svelte
 #: src/lib/components/custom/FileExplorer/Explorer.svelte
 #: src/lib/components/custom/FileExplorer/Explorer.svelte
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
 #: src/lib/components/custom/ZFS/datasets/volumes/FlashFile.svelte
 #: src/lib/components/zen/Storage/Explorer/NameDialog.svelte
 #: src/lib/components/zen/Storage/Explorer/NameDialog.svelte
@@ -2843,12 +2897,14 @@ msgstr "<0/> 上传文件"
 msgid "<0/> Open"
 msgstr "<0/> 打开"
 
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
 #: src/lib/components/custom/FileExplorer/GridView.svelte
 #: src/lib/components/custom/FileExplorer/ListView.svelte
 #: src/lib/components/zen/Network/WireGuard/Server/Config.svelte
 msgid "<0/> Download"
 msgstr "<0/> 下载"
 
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
 #: src/lib/components/custom/Dialog/DetailBlock.svelte
 #: src/lib/components/custom/FileExplorer/GridView.svelte
 #: src/lib/components/custom/FileExplorer/ListView.svelte
@@ -2891,9 +2947,10 @@ msgid "MMM d, yyyy"
 msgstr "yyyy年M月d日"
 
 #: src/lib/components/custom/FileExplorer/ListView.svelte
-#: src/lib/components/zen/Storage/Explorer/Details.svelte
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
 #: src/lib/components/zen/Storage/Explorer/Explorer.svelte
 #: src/lib/components/zen/Storage/Explorer/Explorer.svelte
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
 msgid "Modified"
 msgstr "修改时间"
 
@@ -2966,6 +3023,7 @@ msgstr "最早修改"
 #: src/lib/components/custom/DataCenter/Permissions/Roles.svelte
 #: src/lib/components/custom/DataCenter/Replication/Events.svelte
 #: src/lib/components/custom/Disk/SmartSelfTest.svelte
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
 #: src/lib/components/custom/FileExplorer/Toolbar.svelte
 #: src/lib/components/custom/Jail/Create/Advanced.svelte
 #: src/lib/components/custom/Jail/Template/View.svelte
@@ -2986,6 +3044,8 @@ msgstr "最早修改"
 #: src/lib/components/custom/Services/Certificates/Form.svelte
 #: src/lib/components/custom/Services/Certificates/Page.svelte
 #: src/lib/components/custom/Services/DynamicDNS/Page.svelte
+#: src/lib/components/custom/System/Power/Confirm.svelte
+#: src/lib/components/custom/System/Power/Operation.svelte
 #: src/lib/components/custom/System/TunablesPage.svelte
 #: src/lib/components/custom/System/Updates/PackagesPage.svelte
 #: src/lib/components/zen/Containers/Container/Storage.svelte
@@ -3014,7 +3074,7 @@ msgstr "最早修改"
 #: src/lib/components/zen/Storage/Disks/Disks.svelte
 #: src/lib/components/zen/Storage/Disks/Disks.svelte
 #: src/lib/components/zen/Storage/Disks/SelfTest.svelte
-#: src/lib/components/zen/Storage/Explorer/Details.svelte
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
 #: src/lib/components/zen/System/Notifications/TransportEditor.svelte
 #: src/lib/components/zen/System/Notifications/Transports.svelte
 #: src/lib/components/zen/System/Tunables/Tunables.svelte
@@ -3217,6 +3277,7 @@ msgstr "搜索..."
 #: src/lib/components/custom/Jail/Summary/Page.svelte
 #: src/lib/components/custom/TreeTable/Search.svelte
 #: src/lib/components/custom/VM/Summary/Page.svelte
+#: src/lib/components/zen/Sidebar.svelte
 #: src/lib/components/zen/Storage/Explorer/Explorer.svelte
 msgid "Escape"
 msgstr "Esc"
@@ -3309,6 +3370,7 @@ msgstr "启动 Jail 时出错"
 #: src/lib/components/zen/Jails/Jail/Packages/Operation.svelte
 #: src/lib/components/zen/Jails/Jails.svelte
 #: src/lib/components/zen/Storage/Explorer/Delete.svelte
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
 #: src/lib/components/zen/System/Updates/Operation.svelte
 msgid "Stop"
 msgstr "停止"
@@ -3350,6 +3412,8 @@ msgstr "型号"
 
 #: src/lib/components/custom/Container/Create.svelte
 #: src/lib/components/custom/Container/GuestInformation.svelte
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
 #: src/lib/components/custom/Container/Summary/Page.svelte
 #: src/lib/components/custom/DataCenter/Backups/Targets/Form.svelte
 #: src/lib/components/custom/DataCenter/Backups/Targets/Page.svelte
@@ -3652,6 +3716,10 @@ msgstr "ZFS 存储池"
 #: src/lib/components/custom/Services/DynamicDNS/Form.svelte
 #: src/lib/components/custom/Services/DynamicDNS/Page.svelte
 #: src/lib/components/custom/Services/DynamicDNS/Page.svelte
+#: src/lib/components/custom/Services/Guard/ProtectionForm.svelte
+#: src/lib/components/custom/Services/Guard/ProtectionForm.svelte
+#: src/lib/components/custom/Services/Guard/Settings.svelte
+#: src/lib/components/custom/System/ServicesPage.svelte
 #: src/lib/components/custom/System/ServicesPage.svelte
 #: src/lib/components/custom/System/ServicesPage.svelte
 #: src/lib/components/custom/System/ServicesPage.svelte
@@ -3726,6 +3794,8 @@ msgstr "已启用"
 #: src/lib/components/custom/Samba/Shares.svelte
 #: src/lib/components/custom/Services/DynamicDNS/Page.svelte
 #: src/lib/components/custom/Services/DynamicDNS/Page.svelte
+#: src/lib/components/custom/Services/Guard/Settings.svelte
+#: src/lib/components/custom/System/ServicesPage.svelte
 #: src/lib/components/custom/System/ServicesPage.svelte
 #: src/lib/components/custom/System/ServicesPage.svelte
 #: src/lib/components/custom/System/ServicesPage.svelte
@@ -4178,16 +4248,20 @@ msgstr "强制删除"
 #: src/lib/components/custom/VM/Summary/Page.svelte
 #: src/lib/components/custom/VM/Summary/Page.svelte
 #: src/lib/components/zen/Network/WireGuard/Server/Server.svelte
+#: src/lib/stores/power.svelte.ts
 msgid "Running"
 msgstr "正在运行"
 
 #: src/lib/components/custom/Dialog/GuestAction.svelte
 #: src/lib/components/custom/Initialization/Reboot.svelte
+#: src/lib/components/custom/System/Power/Confirm.svelte
 #: src/lib/components/custom/VM/Layout.svelte
 #: src/lib/components/custom/VM/Summary/Page.svelte
 #: src/lib/components/zen/GuestAction.svelte
+#: src/lib/components/zen/System/Power/Confirm.svelte
 #: src/lib/components/zen/VMs/VM/VM.svelte
 #: src/lib/components/zen/VMs/VMs.svelte
+#: src/lib/stores/power.svelte.ts
 msgid "Reboot"
 msgstr "重启"
 
@@ -4261,6 +4335,7 @@ msgstr "成功"
 #: src/lib/components/custom/DataCenter/Replication/Policies.svelte
 #: src/lib/components/custom/DataCenter/Replication/Policies.svelte
 #: src/lib/components/custom/Jail/Packages/Operation.svelte
+#: src/lib/components/custom/System/Power/Operation.svelte
 #: src/lib/components/custom/System/Updates/HistoryPage.svelte
 #: src/lib/components/custom/System/Updates/Operation.svelte
 #: src/lib/components/custom/Task/Activity.svelte
@@ -4269,19 +4344,28 @@ msgstr "成功"
 #: src/lib/components/skeleton/BottomPanel.svelte
 #: src/lib/components/zen/Jails/Jail/Packages/Operation.svelte
 #: src/lib/components/zen/Shares/Samba/AuditLog.svelte
+#: src/lib/components/zen/System/Power/History.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
 #: src/lib/components/zen/System/Updates/History.svelte
 #: src/lib/components/zen/System/Updates/History.svelte
 #: src/lib/components/zen/System/Updates/Operation.svelte
 #: src/lib/components/zen/System/Updates/Operation.svelte
+#: src/lib/stores/power.svelte.ts
+#: src/lib/stores/power.svelte.ts
 msgid "Failed"
 msgstr "失败"
 
 #: src/lib/components/custom/DataCenter/Backups/Events/Page.svelte
+#: src/lib/components/custom/System/Power/Operation.svelte
 #: src/lib/components/custom/System/Updates/HistoryPage.svelte
 #: src/lib/components/custom/System/Updates/Operation.svelte
+#: src/lib/components/zen/System/Power/History.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
 #: src/lib/components/zen/System/Updates/History.svelte
 #: src/lib/components/zen/System/Updates/History.svelte
 #: src/lib/components/zen/System/Updates/Operation.svelte
+#: src/lib/stores/power.svelte.ts
 msgid "Interrupted"
 msgstr "已中断"
 
@@ -4363,8 +4447,10 @@ msgstr "目标"
 
 #: src/lib/components/custom/DataCenter/Backups/Jobs/Form.svelte
 #: src/lib/components/custom/Disk/SmartSelfTest.svelte
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
 #: src/lib/components/custom/Network/Routes/Form.svelte
 #: src/lib/components/zen/Network/DHCP/Ranges/Editor.svelte
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
 msgid "Mode"
 msgstr "模式"
 
@@ -4394,6 +4480,7 @@ msgstr "备份"
 #: src/lib/components/custom/System/Updates/Operation.svelte
 #: src/lib/components/zen/System/Updates/History.svelte
 #: src/lib/components/zen/System/Updates/History.svelte
+#: src/lib/stores/power.svelte.ts
 msgid "Completed"
 msgstr "已完成"
 
@@ -4441,6 +4528,8 @@ msgid "Total"
 msgstr "总计"
 
 #: src/lib/components/custom/DataCenter/Replication/Events.svelte
+#: src/lib/components/custom/System/Power/Operation.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
 #: src/lib/components/zen/System/Updates/Operation.svelte
 msgid "Progress"
 msgstr "进度"
@@ -4464,7 +4553,9 @@ msgstr "清理"
 msgid "Keep {0}"
 msgstr "保留 {0}"
 
+#: src/lib/components/custom/Authentication/UsersPage.svelte
 #: src/lib/components/custom/DataCenter/Backups/Jobs/Page.svelte
+#: src/lib/components/custom/Header.svelte
 #: src/lib/components/zen/Directory/ActiveDirectory/ActiveDirectory.svelte
 #: src/lib/components/zen/Directory/ActiveDirectory/ActiveDirectory.svelte
 #: src/lib/components/zen/Jails/Jail/Options/Options.svelte
@@ -4475,10 +4566,13 @@ msgstr "保留 {0}"
 #: src/lib/components/zen/Network/WireGuard/Server/Server.svelte
 #: src/lib/components/zen/Network/WireGuard/Server/Settings.svelte
 #: src/lib/components/zen/Network/WireGuard/Server/Settings.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
+#: src/lib/components/zen/System/Authentication/Users/Details.svelte
 #: src/lib/components/zen/System/Authentication/Users/Details.svelte
 #: src/lib/components/zen/System/Authentication/Users/Details.svelte
 #: src/lib/components/zen/System/Notifications/Transports.svelte
 #: src/lib/components/zen/System/Notifications/Transports.svelte
+#: src/lib/components/zen/Topbar.svelte
 #: src/lib/components/zen/VMs/Templates/Details.svelte
 #: src/lib/components/zen/VMs/Templates/Details.svelte
 #: src/lib/components/zen/VMs/VM/Hardware/Hardware.svelte
@@ -4550,6 +4644,8 @@ msgstr "带外还原"
 #: src/lib/components/custom/Notifications/RulesPage.svelte
 #: src/lib/components/custom/Services/Certificates/Page.svelte
 #: src/lib/components/custom/Services/DynamicDNS/Page.svelte
+#: src/lib/components/custom/Services/Guard/Bans.svelte
+#: src/lib/components/custom/Services/Guard/Settings.svelte
 #: src/lib/components/custom/Task/Activity.svelte
 #: src/lib/components/custom/Task/Activity.svelte
 #: src/lib/components/zen/System/Updates/Audit.svelte
@@ -4691,7 +4787,8 @@ msgstr "工作负载"
 #: src/lib/components/custom/DataCenter/Replication/Events.svelte
 #: src/lib/components/custom/Samba/AuditLogs.svelte
 #: src/lib/components/zen/Shares/Samba/AuditLog.svelte
-#: src/lib/components/zen/Storage/Explorer/Details.svelte
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
 msgid "Path"
 msgstr "路径"
 
@@ -4702,6 +4799,7 @@ msgid "Message"
 msgstr "消息"
 
 #: src/lib/components/custom/DataCenter/Replication/Events.svelte
+#: src/lib/components/custom/System/Power/HistoryPage.svelte
 #: src/lib/components/custom/System/Updates/HistoryPage.svelte
 #: src/lib/components/custom/Task/Activity.svelte
 #: src/lib/components/zen/Datacenter/Backups/Events/Event.svelte
@@ -4950,6 +5048,7 @@ msgstr "检查"
 #: src/lib/components/custom/DataCenter/Replication/Policies.svelte
 #: src/lib/components/custom/DataCenter/Replication/Policies.svelte
 #: src/lib/components/custom/Jail/Create/CreateJail.svelte
+#: src/lib/components/custom/Jail/Create/Network.svelte
 #: src/lib/components/custom/Jail/Create/Network.svelte
 #: src/lib/components/custom/Jail/Create/Network.svelte
 #: src/lib/components/custom/Jail/Create/Network.svelte
@@ -5370,11 +5469,13 @@ msgstr "故障恢复"
 #: src/lib/components/custom/Jail/Template/View.svelte
 #: src/lib/components/custom/Jail/Template/View.svelte
 #: src/lib/components/custom/Jail/Template/View.svelte
+#: src/lib/components/custom/Jail/Template/View.svelte
 #: src/lib/components/custom/Network/DHCP/Settings.svelte
 #: src/lib/components/custom/Network/MDNS/Records.svelte
 #: src/lib/components/custom/Samba/Settings.svelte
 #: src/lib/components/custom/Samba/Settings.svelte
 #: src/lib/components/custom/Samba/Settings.svelte
+#: src/lib/components/custom/System/Power/Confirm.svelte
 #: src/lib/components/custom/System/TunablesPage.svelte
 #: src/lib/components/custom/System/Updates/Details.svelte
 #: src/lib/components/custom/System/Updates/PackagesPage.svelte
@@ -5397,6 +5498,7 @@ msgstr "故障恢复"
 #: src/lib/components/zen/Jails/Jail/Packages/Details.svelte
 #: src/lib/components/zen/Jails/Jail/Summary.svelte
 #: src/lib/components/zen/Jails/Templates/Details.svelte
+#: src/lib/components/zen/System/Power/Confirm.svelte
 #: src/lib/components/zen/System/Updates/Details.svelte
 #: src/lib/components/zen/VMs/VM/Hardware/Hardware.svelte
 #: src/lib/components/zen/VMs/VM/Options/Options.svelte
@@ -5404,6 +5506,7 @@ msgstr "故障恢复"
 msgid "Yes"
 msgstr "是"
 
+#: src/lib/components/custom/Container/Options/Page.svelte
 #: src/lib/components/custom/Container/Options/Page.svelte
 #: src/lib/components/custom/DataCenter/Permissions/Grants.svelte
 #: src/lib/components/custom/DataCenter/Permissions/Realms.svelte
@@ -5420,11 +5523,13 @@ msgstr "是"
 #: src/lib/components/custom/Jail/Template/View.svelte
 #: src/lib/components/custom/Jail/Template/View.svelte
 #: src/lib/components/custom/Jail/Template/View.svelte
+#: src/lib/components/custom/Jail/Template/View.svelte
 #: src/lib/components/custom/Network/DHCP/Settings.svelte
 #: src/lib/components/custom/Network/MDNS/Records.svelte
 #: src/lib/components/custom/Samba/Settings.svelte
 #: src/lib/components/custom/Samba/Settings.svelte
 #: src/lib/components/custom/Samba/Settings.svelte
+#: src/lib/components/custom/System/Power/Confirm.svelte
 #: src/lib/components/custom/System/TunablesPage.svelte
 #: src/lib/components/custom/System/Updates/Details.svelte
 #: src/lib/components/custom/System/Updates/PackagesPage.svelte
@@ -5451,6 +5556,7 @@ msgstr "是"
 #: src/lib/components/zen/Jails/Jail/Summary.svelte
 #: src/lib/components/zen/Jails/Templates/Details.svelte
 #: src/lib/components/zen/System/Authentication/Users/Details.svelte
+#: src/lib/components/zen/System/Power/Confirm.svelte
 #: src/lib/components/zen/System/Updates/Details.svelte
 #: src/lib/components/zen/VMs/Templates/Details.svelte
 #: src/lib/components/zen/VMs/VM/Hardware/Hardware.svelte
@@ -5462,10 +5568,12 @@ msgstr "否"
 #: src/lib/components/custom/Container/Catalog.svelte
 #: src/lib/components/custom/Container/Create.svelte
 #: src/lib/components/custom/Disk/SmartSelfTest.svelte
+#: src/lib/components/custom/System/Power/Operation.svelte
 #: src/lib/components/custom/ZFS/pools/Scrub.svelte
 #: src/lib/components/zen/Containers/Create/Create.svelte
 #: src/lib/components/zen/Datacenter/Replication/Policies/Editor.svelte
 #: src/lib/components/zen/Jails/Create/Create.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
 #: src/lib/components/zen/VMs/Create/Create.svelte
 msgid "Back"
 msgstr "返回"
@@ -5783,8 +5891,6 @@ msgstr "Postgres"
 
 #: src/lib/components/custom/DataCenter/Backups/Jobs/OOBRestore.svelte
 #: src/lib/components/custom/Jail/Create/Basic.svelte
-#: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
-#: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
 msgid "Jail ID"
 msgstr "Jail ID"
 
@@ -5909,6 +6015,7 @@ msgstr "从主机继承网络"
 msgid "No network switch will be allocated now, you can add it later"
 msgstr "目前不分配网络交换机，您可以稍后添加"
 
+#: src/lib/components/custom/Jail/Create/Network.svelte
 #: src/lib/components/custom/Jail/Create/Network.svelte
 #: src/lib/components/custom/Jail/Create/Network.svelte
 #: src/lib/components/custom/Jail/Create/Network.svelte
@@ -6390,6 +6497,8 @@ msgstr "默认网关"
 #: src/lib/components/zen/Network/WireGuard/Server/Settings.svelte
 #: src/lib/components/zen/Services/Certificates/Editor.svelte
 #: src/lib/components/zen/Services/DynamicDNS/Editor.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Addresses.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
 #: src/lib/components/zen/Shares/NFS/Editor.svelte
 #: src/lib/components/zen/Shares/NFS/Settings.svelte
 #: src/lib/components/zen/Shares/Samba/Editor.svelte
@@ -6397,6 +6506,7 @@ msgstr "默认网关"
 #: src/lib/components/zen/Shares/iSCSI/InitiatorEditor.svelte
 #: src/lib/components/zen/Shares/iSCSI/Settings.svelte
 #: src/lib/components/zen/Shares/iSCSI/TargetEditor.svelte
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
 #: src/lib/components/zen/Storage/FileSystems/Editor.svelte
 #: src/lib/components/zen/Storage/Pools/Edit.svelte
 #: src/lib/components/zen/Storage/Snapshots/ScheduleEditor.svelte
@@ -7806,11 +7916,13 @@ msgstr "删除网络失败"
 msgid "Network deleted"
 msgstr "网络已删除"
 
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
 #: src/lib/components/custom/Jail/Snapshots/Page.svelte
 #: src/lib/components/custom/VM/Snapshots/Page.svelte
 msgid "ZFS Snapshot Name"
 msgstr "ZFS 快照名称"
 
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
 #: src/lib/components/custom/Jail/Snapshots/Page.svelte
 #: src/lib/components/custom/VM/Snapshots/Page.svelte
 msgid "Snapshot name is required"
@@ -7837,6 +7949,7 @@ msgstr "创建快照失败"
 msgid "Failed to rollback snapshot"
 msgstr "回滚快照失败"
 
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
 #: src/lib/components/custom/Jail/Snapshots/Page.svelte
 #: src/lib/components/custom/VM/Snapshots/Page.svelte
 msgid "Snapshot deleted"
@@ -7849,6 +7962,8 @@ msgstr "快照已删除"
 msgid "Failed to delete snapshot"
 msgstr "删除快照失败"
 
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
 #: src/lib/components/custom/DirectoryServices/Recovery.svelte
 #: src/lib/components/custom/Jail/Snapshots/Page.svelte
 #: src/lib/components/custom/Jail/Snapshots/Page.svelte
@@ -7869,6 +7984,7 @@ msgstr "新建 Jail 快照"
 msgid "Clean Slate"
 msgstr "初始状态"
 
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
 #: src/lib/components/custom/Jail/Snapshots/Page.svelte
 #: src/lib/components/custom/VM/Snapshots/Page.svelte
 msgid "Optional note about why this snapshot was taken"
@@ -7891,14 +8007,18 @@ msgstr "正在创建..."
 msgid "Create Snapshot"
 msgstr "创建快照"
 
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
+#: src/lib/components/custom/Container/Summary/Page.svelte
 #: src/lib/components/custom/Jail/Snapshots/Page.svelte
 #: src/lib/components/custom/VM/Snapshots/Page.svelte
 msgid "Rolling Back"
 msgstr "正在回滚"
 
 #. 0: dateToAgo(jail.current.startedAt)
+#. 0: convertDbTime(op.startedAt)
 #. 0: dateToAgo(vm.current.startedAt)
 #: src/lib/components/custom/Jail/Summary/Page.svelte
+#: src/lib/components/custom/System/Power/Operation.svelte
 #: src/lib/components/custom/VM/Summary/Page.svelte
 msgid "Started {0}"
 msgstr "已启动 {0}"
@@ -7959,6 +8079,7 @@ msgstr "每年"
 #: src/lib/components/custom/VM/Summary/Page.svelte
 #: src/lib/components/zen/Containers/Container/Summary.svelte
 #: src/lib/components/zen/Network/WireGuard/Server/Server.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
 #: src/lib/components/zen/System/Updates/History.svelte
 #: src/lib/components/zen/System/Updates/History.svelte
 #: src/lib/components/zen/System/Updates/Operation.svelte
@@ -9650,6 +9771,7 @@ msgstr "虚拟机重启已排队"
 #: src/lib/components/custom/VM/Layout.svelte
 #: src/lib/components/custom/VM/Summary/Page.svelte
 #: src/lib/components/zen/GuestAction.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
 #: src/lib/components/zen/VMs/VM/VM.svelte
 #: src/lib/components/zen/VMs/VMs.svelte
 msgid "Force Stop"
@@ -10680,6 +10802,8 @@ msgstr "此虚拟机当前由另一个节点拥有"
 #: src/lib/components/custom/Samba/Share.svelte
 #: src/lib/components/custom/Services/Certificates/Form.svelte
 #: src/lib/components/custom/Services/DynamicDNS/Form.svelte
+#: src/lib/components/custom/Services/Guard/NeverBanForm.svelte
+#: src/lib/components/custom/Services/Guard/ProtectionForm.svelte
 #: src/lib/components/custom/System/Updates/Monitoring.svelte
 #: src/lib/components/custom/VM/Hardware/Network.svelte
 msgid "Saving..."
@@ -10725,6 +10849,7 @@ msgstr "选择一个 base/rootfs 以添加 FStab 条目"
 msgid "Copied \"{0}\" to clipboard"
 msgstr "已将 \"{0}\" 复制到剪贴板"
 
+#: src/lib/components/custom/Container/Images/Page.svelte
 #: src/lib/components/custom/Disk/Disks.svelte
 #: src/lib/components/zen/Containers/Images/Images.svelte
 #: src/lib/components/zen/Containers/Images/Images.svelte
@@ -11061,6 +11186,8 @@ msgstr "通过"
 #: src/lib/components/custom/Network/Firewall/Traffic/Form.svelte
 #: src/lib/components/zen/Network/Firewall/Traffic/Editor.svelte
 #: src/lib/components/zen/Network/Firewall/Traffic/Traffic.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
 #: src/lib/utils/network/firewall-format.svelte.ts
 msgid "Block"
 msgstr "阻止"
@@ -11340,6 +11467,7 @@ msgstr "规则"
 #: src/lib/components/custom/Jail/Packages/Page.svelte
 #: src/lib/components/custom/NFS/Share.svelte
 #: src/lib/components/custom/Network/Firewall/Logs/Logs.svelte
+#: src/lib/components/custom/System/Power/HistoryPage.svelte
 #: src/lib/components/custom/System/Updates/HistoryPage.svelte
 #: src/lib/components/custom/System/Updates/PackagesPage.svelte
 #: src/lib/components/custom/ZFS/pools/Scrub.svelte
@@ -11608,6 +11736,8 @@ msgstr "对等节点公钥"
 #: src/lib/components/zen/Network/WireGuard/Server/Server.svelte
 #: src/lib/components/zen/Network/WireGuard/Server/Server.svelte
 #: src/lib/components/zen/Network/WireGuard/Server/Settings.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Addresses.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Addresses.svelte
 #: src/lib/components/zen/VMs/VM/Summary.svelte
 msgid "Addresses"
 msgstr "地址"
@@ -11651,6 +11781,9 @@ msgstr "客户端"
 msgid "On ({0})"
 msgstr "开启 ({0})"
 
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+#: src/lib/components/custom/Authentication/UsersPage.svelte
+#: src/lib/components/custom/Header.svelte
 #: src/lib/components/custom/Network/Firewall/NAT/NAT.svelte
 #: src/lib/components/zen/Directory/ActiveDirectory/ActiveDirectory.svelte
 #: src/lib/components/zen/Directory/ActiveDirectory/ActiveDirectory.svelte
@@ -11658,10 +11791,13 @@ msgstr "开启 ({0})"
 #: src/lib/components/zen/Jails/Templates/Details.svelte
 #: src/lib/components/zen/Network/Interfaces/Details.svelte
 #: src/lib/components/zen/Network/Interfaces/HostIPEditor.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
+#: src/lib/components/zen/System/Authentication/Users/Details.svelte
 #: src/lib/components/zen/System/Authentication/Users/Details.svelte
 #: src/lib/components/zen/System/Authentication/Users/Details.svelte
 #: src/lib/components/zen/System/Notifications/Transports.svelte
 #: src/lib/components/zen/System/Notifications/Transports.svelte
+#: src/lib/components/zen/Topbar.svelte
 #: src/lib/components/zen/VMs/Templates/Details.svelte
 #: src/lib/components/zen/VMs/Templates/Details.svelte
 #: src/lib/components/zen/VMs/VM/Hardware/Hardware.svelte
@@ -12367,11 +12503,13 @@ msgstr "未知错误"
 #: src/lib/components/custom/Disk/SmartSelfTest.svelte
 #: src/lib/components/custom/Jail/Create/Bootstrap.svelte
 #: src/lib/components/custom/Jail/Create/Bootstrap.svelte
+#: src/lib/components/custom/System/Power/Operation.svelte
 #: src/lib/components/custom/VM/Summary/Page.svelte
 #: src/lib/components/custom/iSCSI/ExtraConfig.svelte
 #: src/lib/components/zen/Containers/Container/Options.svelte
 #: src/lib/components/zen/Datacenter/Cluster/Remove.svelte
 #: src/lib/components/zen/Notes/Notes.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
 #: src/lib/components/zen/Tools/Downloader/Upload.svelte
 msgid "Retry"
 msgstr "重试"
@@ -12848,6 +12986,7 @@ msgstr "向上"
 
 #: src/lib/components/custom/Authentication/PamUserForm.svelte
 #: src/lib/components/custom/Authentication/PamUserForm.svelte
+#: src/lib/components/zen/Containers/Container/Backups/Backups.svelte
 #: src/lib/components/zen/Containers/Container/Console.svelte
 #: src/lib/components/zen/Containers/Container/Options.svelte
 #: src/lib/components/zen/Containers/Images/Images.svelte
@@ -12881,6 +13020,8 @@ msgstr "向上"
 #: src/lib/components/zen/Shares/NFS/AccountPicker.svelte
 #: src/lib/components/zen/Shares/Samba/Editor.svelte
 #: src/lib/components/zen/Shares/Samba/Editor.svelte
+#: src/lib/components/zen/Storage/Explorer/AccountPicker.svelte
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
 #: src/lib/components/zen/System/Authentication/Groups/Groups.svelte
 #: src/lib/components/zen/System/Authentication/Users/Editor.svelte
 #: src/lib/components/zen/System/Authentication/Users/Import.svelte
@@ -13549,6 +13690,8 @@ msgstr ""
 #: src/lib/components/zen/Network/WireGuard/Server/Peer.svelte
 #: src/lib/components/zen/Network/WireGuard/Server/Settings.svelte
 #: src/lib/components/zen/Services/Certificates/Editor.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Addresses.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
 #: src/lib/components/zen/Shares/NFS/Editor.svelte
 #: src/lib/components/zen/Shares/NFS/Settings.svelte
 #: src/lib/components/zen/Shares/Samba/Editor.svelte
@@ -13608,6 +13751,7 @@ msgstr ""
 
 #: src/lib/components/custom/Dialog/AuditDetailModal.svelte
 #: src/lib/components/skeleton/BottomPanel.svelte
+#: src/lib/components/zen/System/Power/History.svelte
 msgid "In Progress"
 msgstr ""
 
@@ -13906,10 +14050,6 @@ msgid "Select a dataset to view encryption information"
 msgstr ""
 
 #: src/lib/components/custom/DataCenter/Backups/Jobs/Form.svelte
-msgid "This option is only applicable for jail and VM backups"
-msgstr ""
-
-#: src/lib/components/custom/DataCenter/Backups/Jobs/Form.svelte
 msgid "Source is encrypted"
 msgstr ""
 
@@ -14176,9 +14316,11 @@ msgstr ""
 msgid "Demotion"
 msgstr ""
 
+#: src/lib/components/custom/Container/Layout.svelte
 #: src/lib/components/custom/Jail/Layout.svelte
 #: src/lib/components/custom/VM/MigrateModal.svelte
 #: src/lib/components/custom/VM/Summary/Page.svelte
+#: src/lib/components/skeleton/TreeViewCluster.svelte
 #: src/lib/components/zen/Jails/Jail/Jail.svelte
 #: src/lib/components/zen/VMs/VM/VM.svelte
 msgid "Migrate"
@@ -14224,6 +14366,7 @@ msgstr ""
 msgid "Target node is valid for migration."
 msgstr ""
 
+#: src/lib/components/skeleton/TreeViewCluster.svelte
 #: src/lib/components/skeleton/TreeViewCluster.svelte
 #: src/lib/components/skeleton/TreeViewCluster.svelte
 msgid "<0/> Migrate"
@@ -14299,7 +14442,7 @@ msgstr ""
 msgid "Ready to migrate"
 msgstr ""
 
-#. 0: guestTypeLabel()
+#. 0: guestNoun()
 #: src/lib/components/custom/VM/MigrateModal.svelte
 msgid "Select which node to migrate this {0} to."
 msgstr ""
@@ -14329,6 +14472,8 @@ msgstr ""
 msgid "The VM will be <0>stopped</0> on the source node, its datasets transferred over the network, and then <1>started</1> on the target node. There will be a brief downtime during the transfer."
 msgstr ""
 
+#: src/lib/components/custom/System/Power/Confirm.svelte
+#: src/lib/components/custom/System/Power/Operation.svelte
 #: src/lib/components/custom/System/Updates/Operation.svelte
 #: src/lib/components/custom/VM/MigrateModal.svelte
 #: src/lib/components/zen/Containers/Images/Pull.svelte
@@ -14341,6 +14486,8 @@ msgstr ""
 #: src/lib/components/zen/Jails/Templates/CreateJails.svelte
 #: src/lib/components/zen/Jails/Templates/MakeTemplate.svelte
 #: src/lib/components/zen/Storage/Disks/SelfTest.svelte
+#: src/lib/components/zen/System/Power/Confirm.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
 #: src/lib/components/zen/System/Updates/Operation.svelte
 #: src/lib/components/zen/System/Updates/Operation.svelte
 #: src/lib/components/zen/Tools/Downloader/New.svelte
@@ -14355,8 +14502,12 @@ msgid "Finalizing…"
 msgstr ""
 
 #: src/lib/components/custom/Notifications/RulesPage.svelte
+#: src/lib/components/custom/System/Power/Operation.svelte
 #: src/lib/components/custom/VM/MigrateModal.svelte
 #: src/lib/components/custom/VM/MigrateModal.svelte
+#: src/lib/components/zen/System/Power/History.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
+#: src/lib/stores/power.svelte.ts
 msgid "Cancelled"
 msgstr ""
 
@@ -14469,8 +14620,10 @@ msgstr ""
 msgid "Tunable {0} updated"
 msgstr ""
 
+#. 0: protectionLabel(protection.name)
 #. 0: serviceName
 #. 0: editModal.name
+#: src/lib/components/custom/Services/Guard/ProtectionForm.svelte
 #: src/lib/components/custom/System/ServicesPage.svelte
 #: src/lib/components/custom/System/TunablesPage.svelte
 msgid "Failed to update {0}"
@@ -14943,6 +15096,8 @@ msgid "Preview"
 msgstr ""
 
 #: src/lib/components/custom/Network/Firewall/Advanced/Advanced.svelte
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
 msgid "On Disk"
 msgstr ""
 
@@ -15412,10 +15567,14 @@ msgid "The device returned a self-test log with an invalid checksum."
 msgstr ""
 
 #: src/lib/components/custom/Disk/SmartSelfTest.svelte
+#: src/lib/components/custom/System/Power/HistoryPage.svelte
+#: src/lib/components/custom/System/Power/Operation.svelte
 #: src/lib/components/custom/VM/Hardware/Storage/OperationPreview.svelte
 #: src/lib/components/custom/ZFS/pools/Scrub.svelte
 #: src/lib/components/zen/Storage/Disks/SelfTest.svelte
 #: src/lib/components/zen/Storage/Pools/ScrubHistory.svelte
+#: src/lib/components/zen/System/Power/History.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
 #: src/lib/components/zen/System/Updates/History.svelte
 msgid "Result"
 msgstr ""
@@ -15817,6 +15976,7 @@ msgstr ""
 msgid "Unprotected"
 msgstr ""
 
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
 #: src/lib/components/custom/Container/Summary/Page.svelte
 #: src/lib/components/custom/DataCenter/Replication/Policies.svelte
 #: src/lib/components/custom/Jail/Snapshots/Page.svelte
@@ -15840,9 +16000,14 @@ msgid "Protected"
 msgstr ""
 
 #: src/lib/components/custom/DataCenter/Replication/Policies.svelte
+#: src/lib/components/custom/Services/Guard/BanForm.svelte
+#: src/lib/components/custom/Services/Guard/Bans.svelte
+#: src/lib/components/custom/Services/Guard/Settings.svelte
 #: src/lib/components/zen/Datacenter/Replication/Policies/Policies.svelte
 #: src/lib/components/zen/Datacenter/Replication/Policies/Policies.svelte
-#: src/lib/components/zen/Storage/Explorer/Details.svelte
+#: src/lib/components/zen/Services/Guard/Bans/Bans.svelte
+#: src/lib/components/zen/Services/Guard/Bans/Editor.svelte
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
 msgid "Protection"
 msgstr ""
 
@@ -16108,6 +16273,7 @@ msgstr ""
 
 #: src/lib/components/custom/DataCenter/Backups/Events/Page.svelte
 #: src/lib/components/custom/Dialog/AuditDetailModal.svelte
+#: src/lib/components/custom/Services/Guard/BanForm.svelte
 #: src/lib/components/custom/ZFS/pools/Scrub.svelte
 #: src/lib/components/zen/Datacenter/Backups/Events/Events.svelte
 #: src/lib/components/zen/Datacenter/Replication/Events/Events.svelte
@@ -16115,6 +16281,7 @@ msgstr ""
 #: src/lib/components/zen/Storage/Pools/ScanActivity.svelte
 #: src/lib/components/zen/Storage/Pools/ScrubHistory.svelte
 #: src/lib/components/zen/Storage/Pools/ScrubHistory.svelte
+#: src/lib/components/zen/System/Power/History.svelte
 #: src/lib/components/zen/System/Updates/History.svelte
 msgid "Duration"
 msgstr ""
@@ -16481,6 +16648,7 @@ msgstr ""
 #: src/lib/components/custom/Samba/Share.svelte
 #: src/lib/components/custom/Samba/Share.svelte
 #: src/lib/components/custom/Samba/Share.svelte
+#: src/lib/stores/power.svelte.ts
 msgid "Needs attention"
 msgstr ""
 
@@ -16578,6 +16746,7 @@ msgid "Share summary"
 msgstr ""
 
 #: src/lib/components/custom/Container/Storage/Page.svelte
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
 #: src/lib/components/custom/NFS/Share.svelte
 #: src/lib/components/custom/NFS/Shares.svelte
 #: src/lib/components/custom/Samba/Share.svelte
@@ -16598,7 +16767,7 @@ msgstr ""
 #: src/lib/components/zen/Shares/Samba/Editor.svelte
 #: src/lib/components/zen/Shares/Samba/Shares.svelte
 #: src/lib/components/zen/Shares/Samba/Shares.svelte
-#: src/lib/components/zen/Storage/Explorer/Details.svelte
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
 msgid "Access"
 msgstr ""
 
@@ -16715,8 +16884,10 @@ msgid "Certificate deleted"
 msgstr ""
 
 #: src/lib/components/custom/Services/Certificates/Page.svelte
+#: src/lib/components/custom/Services/Guard/Bans.svelte
 #: src/lib/components/zen/Network/DHCP/Leases/Leases.svelte
 #: src/lib/components/zen/Network/DHCP/Leases/Leases.svelte
+#: src/lib/components/zen/Services/Guard/Bans/Bans.svelte
 msgid "Expires"
 msgstr ""
 
@@ -17146,12 +17317,16 @@ msgstr ""
 msgid "Added {0} file{1} to the downloader"
 msgstr ""
 
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
 #: src/lib/components/custom/Utilities/Downloader/UploadModal.svelte
 #: src/lib/components/zen/Jails/Jail/Packages/Operation.svelte
 #: src/lib/components/zen/Storage/Explorer/Upload.svelte
+#: src/lib/components/zen/System/Power/History.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
 #: src/lib/components/zen/System/Updates/Operation.svelte
 #: src/lib/components/zen/Terminal/Guest.svelte
 #: src/lib/components/zen/Tools/Downloader/Upload.svelte
+#: src/lib/stores/power.svelte.ts
 msgid "Done"
 msgstr ""
 
@@ -18533,7 +18708,9 @@ msgid "Failed to {0} {1}"
 msgstr ""
 
 #. 0: id.split('/').pop() || id
+#. 0: current
 #: src/lib/components/custom/FileExplorer/Explorer.svelte
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
 msgid "Failed to rename \"{0}\""
 msgstr ""
 
@@ -18544,6 +18721,7 @@ msgstr ""
 
 #: src/lib/components/custom/FileExplorer/Explorer.svelte
 #: src/lib/components/zen/Storage/Explorer/Transfer.svelte
+#: src/lib/stores/power.svelte.ts
 msgid "Moving"
 msgstr ""
 
@@ -19438,7 +19616,9 @@ msgstr ""
 msgid "Stage"
 msgstr ""
 
+#: src/lib/components/custom/System/Power/Operation.svelte
 #: src/lib/components/skeleton/BottomPanel.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
 msgid "Abort"
 msgstr ""
 
@@ -19746,6 +19926,7 @@ msgid "Filter resources"
 msgstr ""
 
 #: src/lib/components/skeleton/ResourceTreeToolbar.svelte
+#: src/lib/components/zen/Sidebar.svelte
 msgid "Clear filter"
 msgstr ""
 
@@ -20051,6 +20232,8 @@ msgid "Remove Peer"
 msgstr ""
 
 #: src/lib/components/custom/Cluster/RemovePeer.svelte
+#: src/lib/components/custom/System/Power/Confirm.svelte
+#: src/lib/components/custom/System/Power/Operation.svelte
 #: src/lib/components/zen/Datacenter/Replication/Events/Event.svelte
 #: src/lib/components/zen/Datacenter/Replication/Policies/Editor.svelte
 #: src/lib/components/zen/Datacenter/Replication/Policies/Editor.svelte
@@ -20060,6 +20243,8 @@ msgstr ""
 #: src/lib/components/zen/Datacenter/Replication/Policies/Policies.svelte
 #: src/lib/components/zen/Jails/Jail/Summary.svelte
 #: src/lib/components/zen/Shares/Samba/Connections.svelte
+#: src/lib/components/zen/System/Power/Confirm.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
 #: src/lib/components/zen/VMs/VM/Options/Options.svelte
 #: src/lib/components/zen/VMs/VM/Summary.svelte
 msgid "Guest"
@@ -20273,6 +20458,7 @@ msgstr ""
 #: src/lib/components/custom/NFS/Settings.svelte
 #: src/lib/components/custom/Notifications/CreateOrEdit.svelte
 #: src/lib/components/custom/Notifications/CreateOrEdit.svelte
+#: src/lib/components/custom/Services/Guard/BanForm.svelte
 #: src/lib/components/zen/Containers/Container/General.svelte
 #: src/lib/components/zen/Containers/Container/General.svelte
 #: src/lib/components/zen/Containers/Container/Limit.svelte
@@ -20287,6 +20473,7 @@ msgstr ""
 #: src/lib/components/zen/Containers/Images/Pull.svelte
 #: src/lib/components/zen/Containers/Networks/Create.svelte
 #: src/lib/components/zen/Containers/Registries/Login.svelte
+#: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
 #: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
 #: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
 #: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
@@ -20392,6 +20579,9 @@ msgstr ""
 #: src/lib/components/zen/Network/WireGuard/Server/Settings.svelte
 #: src/lib/components/zen/Services/Certificates/Editor.svelte
 #: src/lib/components/zen/Services/DynamicDNS/Editor.svelte
+#: src/lib/components/zen/Services/Guard/Bans/Editor.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Addresses.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
 #: src/lib/components/zen/Snapshots/Take.svelte
 #: src/lib/components/zen/Snapshots/Take.svelte
 #: src/lib/components/zen/System/Authentication/Groups/Editor.svelte
@@ -20897,10 +21087,12 @@ msgstr ""
 msgid "{0} {1} loaded"
 msgstr ""
 
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
 #: src/lib/components/custom/DataCenter/Backups/Jobs/OOBRestore.svelte
 #: src/lib/components/custom/DataCenter/Backups/Jobs/Restore.svelte
 #: src/lib/components/custom/ThrobberOverlay.svelte
 #: src/lib/components/zen/Containers/Container/Container.svelte
+#: src/lib/components/zen/Containers/Container/Snapshots/Snapshots.svelte
 #: src/lib/components/zen/Jails/Jail/Jail.svelte
 #: src/lib/components/zen/Jails/Jail/Snapshots/Snapshots.svelte
 #: src/lib/components/zen/Jails/Jail/Snapshots/Snapshots.svelte
@@ -22531,8 +22723,10 @@ msgstr ""
 
 #: src/lib/components/custom/Dialog/GuestAction.svelte
 #: src/lib/components/zen/GuestAction.svelte
+#: src/lib/components/zen/System/Power/Confirm.svelte
 #: src/lib/components/zen/VMs/VM/VM.svelte
 #: src/lib/components/zen/VMs/VMs.svelte
+#: src/lib/stores/power.svelte.ts
 msgid "Shut Down"
 msgstr ""
 
@@ -22604,10 +22798,13 @@ msgid "Tasks on {0}"
 msgstr ""
 
 #: src/lib/components/custom/Task/Activity.svelte
+#: src/lib/components/custom/Task/Activity.svelte
 msgid "Open tasks; task status unavailable"
 msgstr ""
 
 #. 0: activeCount; 1: effectiveHostname
+#. 0: activeCount; 1: effectiveHostname
+#: src/lib/components/custom/Task/Activity.svelte
 #: src/lib/components/custom/Task/Activity.svelte
 msgid "Open tasks ({0} active on {1})"
 msgstr ""
@@ -24502,6 +24699,7 @@ msgstr ""
 #: src/lib/components/custom/Jail/Packages/Operation.svelte
 #: src/lib/components/custom/Jail/Packages/Operation.svelte
 #: src/lib/components/custom/System/Updates/Controls.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
 #: src/lib/components/zen/System/Updates/Operation.svelte
 msgid "In progress"
 msgstr ""
@@ -24851,9 +25049,11 @@ msgid "History"
 msgstr ""
 
 #: src/lib/components/custom/System/Updates/HistoryPage.svelte
+#: src/lib/components/zen/System/Power/History.svelte
 msgid "Operation"
 msgstr ""
 
+#: src/lib/components/custom/System/Power/HistoryPage.svelte
 #: src/lib/components/custom/System/Updates/HistoryPage.svelte
 msgid "Requested by"
 msgstr ""
@@ -25702,6 +25902,7 @@ msgid "NFS needs attention{0}"
 msgstr ""
 
 #: src/routes/[node]/container/[ocid]/+layout.ts
+#: src/routes/[node]/container/[ocid]/backups/+page.ts
 msgid "Invalid container ID"
 msgstr ""
 
@@ -25756,10 +25957,19 @@ msgstr ""
 
 #: src/lib/components/custom/Container/Console/Page.svelte
 #: src/lib/components/custom/Container/GuestInformation.svelte
+#: src/lib/components/custom/DataCenter/Backups/Events/Page.svelte
+#: src/lib/components/custom/DataCenter/Backups/Jobs/Form.svelte
+#: src/lib/components/custom/DataCenter/Backups/Jobs/OOBRestore.svelte
+#: src/lib/components/custom/DataCenter/Backups/Jobs/Restore.svelte
 #: src/lib/components/custom/Task/Activity.svelte
+#: src/lib/components/custom/VM/MigrateModal.svelte
 #: src/lib/components/skeleton/BottomPanel.svelte
 #: src/lib/components/zen/Containers/Container/Network.svelte
 #: src/lib/components/zen/Containers/Spec/Network.svelte
+#: src/lib/components/zen/Datacenter/Backups/Events/Event.svelte
+#: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
+#: src/lib/stores/power.svelte.ts
 msgid "Container"
 msgstr ""
 
@@ -25937,9 +26147,11 @@ msgstr ""
 
 #: src/lib/components/custom/Container/Catalog.svelte
 #: src/lib/components/custom/Container/GuestInformation.svelte
+#: src/lib/components/custom/DataCenter/Backups/Jobs/Form.svelte
 #: src/lib/components/zen/Containers/Container/Summary.svelte
 #: src/lib/components/zen/Containers/Create/Catalog.svelte
 #: src/lib/components/zen/Containers/Networks/Networks.svelte
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
 msgid "Stack"
 msgstr ""
 
@@ -26007,7 +26219,9 @@ msgid "Invalid memory size: {0}"
 msgstr ""
 
 #. 0: form.name
+#. 0: snapshot.ocId
 #: src/lib/components/custom/Container/Create.svelte
+#: src/lib/components/custom/Container/Images/Page.svelte
 msgid "Container {0}"
 msgstr ""
 
@@ -26016,7 +26230,9 @@ msgid "Choose a pool and the first container ID"
 msgstr ""
 
 #. 0: plan.stack
+#. 0: source.name || source.id
 #: src/lib/components/custom/Container/Create.svelte
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Restore.svelte
 msgid "Stack {0}"
 msgstr ""
 
@@ -26042,6 +26258,7 @@ msgid "Edit a container to change its image, ports, environment, storage or reso
 msgstr ""
 
 #: src/lib/components/custom/Container/Create.svelte
+#: src/lib/components/custom/DataCenter/Backups/Jobs/OOBRestore.svelte
 msgid "Container ID"
 msgstr ""
 
@@ -26511,11 +26728,6 @@ msgstr ""
 msgid "No usable pools"
 msgstr ""
 
-#. 0: pool
-#: src/lib/components/custom/Container/Images/Page.svelte
-msgid "Remove every image on {0} that no container uses?"
-msgstr ""
-
 #. 0: registry
 #: src/lib/components/custom/Container/Registries/Page.svelte
 msgid "Credentials for {0} deleted"
@@ -26785,7 +26997,7 @@ msgstr ""
 msgid "Stopping…"
 msgstr ""
 
-#. 0: guestTypeLabel()
+#. 0: guestNoun()
 #: src/lib/components/custom/VM/MigrateModal.svelte
 msgid "Choose the target node pool for each pool this {0} uses."
 msgstr ""
@@ -26844,8 +27056,11 @@ msgid "Holds {0}. Leave empty for a ZFS dataset per folder under the stack; a ho
 msgstr ""
 
 #: src/lib/components/custom/Container/Catalog.svelte
+#: src/lib/components/custom/DataCenter/Backups/Jobs/OOBRestore.svelte
 #: src/lib/components/zen/Containers/Create/AppSettings.svelte
 #: src/lib/components/zen/Containers/RenameStack.svelte
+#: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
+#: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
 msgid "Stack Name"
 msgstr ""
 
@@ -27027,6 +27242,7 @@ msgid "No output recorded."
 msgstr ""
 
 #: src/lib/components/custom/Jail/Packages/Operation.svelte
+#: src/lib/components/custom/System/Power/Operation.svelte
 #: src/lib/components/custom/System/Updates/Operation.svelte
 msgid "Operation unavailable"
 msgstr ""
@@ -27129,6 +27345,7 @@ msgid "You don't have permission to do this"
 msgstr ""
 
 #: src/lib/components/custom/DataCenter/Layout.svelte
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
 #: src/lib/components/zen/Containers/Container/Container.svelte
 #: src/lib/components/zen/Datacenter/Permissions/Grants/Grants.svelte
 #: src/lib/components/zen/Datacenter/Permissions/Groups/Groups.svelte
@@ -27136,7 +27353,6 @@ msgstr ""
 #: src/lib/components/zen/Datacenter/Permissions/Roles/Roles.svelte
 #: src/lib/components/zen/Datacenter/Permissions/Users/Users.svelte
 #: src/lib/components/zen/Jails/Jail/Jail.svelte
-#: src/lib/components/zen/Storage/Explorer/Details.svelte
 #: src/lib/components/zen/Storage/Explorer/Explorer.svelte
 #: src/lib/components/zen/Storage/Explorer/Explorer.svelte
 #: src/lib/components/zen/VMs/VM/VM.svelte
@@ -27192,13 +27408,14 @@ msgstr ""
 #: src/lib/components/custom/DataCenter/Permissions/Grants.svelte
 #: src/lib/components/custom/DataCenter/Permissions/Grants.svelte
 #: src/lib/components/custom/DataCenter/Permissions/Grants.svelte
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
 #: src/lib/components/custom/Permissions/GuestGrants.svelte
 #: src/lib/components/custom/Permissions/GuestGrants.svelte
 #: src/lib/components/custom/Permissions/GuestGrants.svelte
 #: src/lib/components/zen/Datacenter/Permissions/Grants/Editor.svelte
 #: src/lib/components/zen/Datacenter/Permissions/Groups/Groups.svelte
 #: src/lib/components/zen/Shares/NFS/Editor.svelte
-#: src/lib/components/zen/Storage/Explorer/Details.svelte
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
 #: src/lib/components/zen/System/Authentication/Groups/Groups.svelte
 msgid "Group"
 msgstr ""
@@ -27285,9 +27502,13 @@ msgstr ""
 msgid "Role deleted"
 msgstr ""
 
+#: src/lib/components/custom/Container/Layout.svelte
 #: src/lib/components/custom/DataCenter/Layout.svelte
 #: src/lib/components/custom/DataCenter/Layout.svelte
 #: src/lib/components/zen/Containers/Container/Container.svelte
+#: src/lib/components/zen/Containers/Container/Container.svelte
+#: src/lib/components/zen/Containers/Container/Container.svelte
+#: src/lib/components/zen/Containers/Containers.svelte
 #: src/lib/components/zen/Jails/Jail/Jail.svelte
 #: src/lib/components/zen/Jails/Jail/Jail.svelte
 #: src/lib/components/zen/Jails/Jail/Jail.svelte
@@ -27318,6 +27539,8 @@ msgstr ""
 #: src/routes/[node]/network/switches/standard/+page.svelte
 #: src/routes/[node]/network/vpn/wireguard/clients/+page.svelte
 #: src/routes/[node]/network/vpn/wireguard/server/+page.svelte
+#: src/routes/[node]/services/guard/bans/+page.svelte
+#: src/routes/[node]/services/guard/settings/+page.svelte
 #: src/routes/[node]/storage/disks/+page.svelte
 #: src/routes/[node]/storage/iscsi/initiators/+page.svelte
 #: src/routes/[node]/storage/iscsi/settings/+page.svelte
@@ -27430,9 +27653,13 @@ msgstr ""
 msgid "Guest.Clone"
 msgstr ""
 
+#: src/lib/components/custom/Container/Layout.svelte
 #: src/lib/components/custom/Jail/Layout.svelte
 #: src/lib/components/custom/VM/Summary/Page.svelte
 #: src/lib/components/skeleton/TreeViewCluster.svelte
+#: src/lib/components/skeleton/TreeViewCluster.svelte
+#: src/lib/components/zen/Containers/Container/Container.svelte
+#: src/lib/components/zen/Containers/Containers.svelte
 #: src/lib/components/zen/Jails/Jail/Jail.svelte
 #: src/lib/components/zen/VMs/VM/VM.svelte
 msgid "Guest.Migrate"
@@ -27599,12 +27826,15 @@ msgstr ""
 msgid "Inherit network from the host · Needs Sys.Modify on this node"
 msgstr ""
 
+#: src/lib/components/custom/Container/Layout.svelte
 #: src/lib/components/custom/Jail/Create/Network.svelte
 #: src/lib/components/custom/Jail/Create/Storage.svelte
 #: src/lib/components/custom/Jail/Network/Page.svelte
 #: src/lib/components/custom/iSCSI/Targets.svelte
 #: src/lib/components/custom/iSCSI/Targets.svelte
+#: src/lib/components/zen/Containers/Container/Container.svelte
 #: src/lib/components/zen/Containers/Container/SpecDialog.svelte
+#: src/lib/components/zen/Containers/Containers.svelte
 #: src/lib/components/zen/Containers/Containers.svelte
 #: src/lib/components/zen/Containers/Create/Create.svelte
 #: src/lib/components/zen/Containers/Networks/Networks.svelte
@@ -27638,6 +27868,8 @@ msgstr ""
 #: src/lib/components/zen/Notes/Notes.svelte
 #: src/lib/components/zen/Services/Certificates/Certificates.svelte
 #: src/lib/components/zen/Services/DynamicDNS/DynamicDNS.svelte
+#: src/lib/components/zen/Services/Guard/Bans/Bans.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Settings.svelte
 #: src/lib/components/zen/Shares/NFS/Settings.svelte
 #: src/lib/components/zen/Shares/NFS/Shares.svelte
 #: src/lib/components/zen/Shares/Samba/Settings.svelte
@@ -27689,15 +27921,19 @@ msgstr ""
 msgid "Network.Use"
 msgstr ""
 
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
 #: src/lib/components/custom/Jail/Snapshots/Page.svelte
 #: src/lib/components/custom/VM/Snapshots/Page.svelte
+#: src/lib/components/zen/Containers/Container/Snapshots/Snapshots.svelte
 #: src/lib/components/zen/Jails/Jail/Snapshots/Snapshots.svelte
 #: src/lib/components/zen/VMs/VM/Snapshots/Snapshots.svelte
 msgid "Guest.Snapshot"
 msgstr ""
 
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
 #: src/lib/components/custom/Jail/Snapshots/Page.svelte
 #: src/lib/components/custom/VM/Snapshots/Page.svelte
+#: src/lib/components/zen/Containers/Container/Snapshots/Snapshots.svelte
 #: src/lib/components/zen/Jails/Jail/Snapshots/Snapshots.svelte
 #: src/lib/components/zen/VMs/VM/Snapshots/Snapshots.svelte
 msgid "Guest.Snapshot.Rollback"
@@ -28190,6 +28426,7 @@ msgstr ""
 msgid "Failed to update user"
 msgstr ""
 
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
 #: src/lib/components/custom/DataCenter/Permissions/Users.svelte
 #: src/lib/components/zen/Datacenter/Permissions/Users/Users.svelte
 #: src/lib/components/zen/System/Authentication/Users/Users.svelte
@@ -28633,6 +28870,7 @@ msgstr ""
 
 #: src/lib/components/zen/DataTable/DataTable.svelte
 #: src/lib/components/zen/DataTable/DataTable.svelte
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
 msgid "Items"
 msgstr ""
 
@@ -28663,6 +28901,8 @@ msgstr ""
 msgid "Datasets couldn’t be loaded."
 msgstr ""
 
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+#: src/lib/components/zen/Containers/Container/Backups/Backups.svelte
 #: src/lib/components/zen/Containers/Container/Container.svelte
 #: src/lib/components/zen/Containers/Containers.svelte
 #: src/lib/components/zen/Containers/Create/Catalog.svelte
@@ -28728,6 +28968,9 @@ msgstr ""
 #: src/lib/components/zen/Services/Certificates/Certificates.svelte
 #: src/lib/components/zen/Services/Certificates/Certificates.svelte
 #: src/lib/components/zen/Services/DynamicDNS/DynamicDNS.svelte
+#: src/lib/components/zen/Services/Guard/Bans/Bans.svelte
+#: src/lib/components/zen/Services/Guard/Bans/Unban.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Settings.svelte
 #: src/lib/components/zen/Shares/DatasetPicker.svelte
 #: src/lib/components/zen/Shares/NFS/Delete.svelte
 #: src/lib/components/zen/Shares/NFS/Preview.svelte
@@ -28763,6 +29006,7 @@ msgstr ""
 #: src/lib/components/zen/System/Notifications/Rules.svelte
 #: src/lib/components/zen/System/Notifications/Transports.svelte
 #: src/lib/components/zen/System/Passthrough/Passthrough.svelte
+#: src/lib/components/zen/System/Power/History.svelte
 #: src/lib/components/zen/System/Services/Services.svelte
 #: src/lib/components/zen/System/Tunables/Tunables.svelte
 #: src/lib/components/zen/System/Updates/History.svelte
@@ -28800,6 +29044,7 @@ msgstr ""
 #: src/lib/components/zen/Shares/Samba/InterfacePicker.svelte
 #: src/lib/components/zen/Shares/Samba/PrincipalPicker.svelte
 #: src/lib/components/zen/Shares/iSCSI/PortalAddressPicker.svelte
+#: src/lib/components/zen/Storage/Explorer/AccountPicker.svelte
 #: src/lib/components/zen/System/Authentication/Users/GroupPicker.svelte
 msgid "(selected)"
 msgstr ""
@@ -28847,6 +29092,7 @@ msgstr ""
 #. 0: note.title
 #. 0: certificate.name
 #. 0: entry.hostname
+#. 0: ban.address
 #. 0: share.name
 #. 0: initiator.nickname
 #. 0: target.targetName
@@ -28903,6 +29149,7 @@ msgstr ""
 #: src/lib/components/zen/Notes/Notes.svelte
 #: src/lib/components/zen/Services/Certificates/Certificates.svelte
 #: src/lib/components/zen/Services/DynamicDNS/DynamicDNS.svelte
+#: src/lib/components/zen/Services/Guard/Bans/Bans.svelte
 #: src/lib/components/zen/Shares/Samba/Shares.svelte
 #: src/lib/components/zen/Shares/iSCSI/Initiators.svelte
 #: src/lib/components/zen/Shares/iSCSI/Targets.svelte
@@ -29572,7 +29819,9 @@ msgid "Type a {0} name to use it."
 msgstr ""
 
 #. 0: custom
+#. 0: custom
 #: src/lib/components/zen/Shares/NFS/AccountPicker.svelte
+#: src/lib/components/zen/Storage/Explorer/AccountPicker.svelte
 msgid "Use “{0}”"
 msgstr ""
 
@@ -29809,6 +30058,7 @@ msgstr ""
 msgid "Every client user acts as the user you choose"
 msgstr ""
 
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
 #: src/lib/components/zen/Containers/Container/Options.svelte
 #: src/lib/components/zen/Containers/Container/Options.svelte
 #: src/lib/components/zen/Network/Interfaces/Details.svelte
@@ -29822,7 +30072,6 @@ msgstr ""
 #: src/lib/components/zen/Shares/iSCSI/InitiatorEditor.svelte
 #: src/lib/components/zen/Shares/iSCSI/TargetEditor.svelte
 #: src/lib/components/zen/Shares/iSCSI/TargetEditor.svelte
-#: src/lib/components/zen/Storage/Explorer/Details.svelte
 #: src/lib/components/zen/Storage/Pools/Create.svelte
 msgid "General"
 msgstr ""
@@ -29916,6 +30165,9 @@ msgstr ""
 #. 0: label
 #. 0: label
 #. 0: label
+#. 0: text
+#. 0: text
+#. 0: label
 #. 0: label
 #. 0: label
 #. 0: label
@@ -29950,6 +30202,9 @@ msgstr ""
 #: src/lib/components/zen/Network/WireGuard/Server/Config.svelte
 #: src/lib/components/zen/Network/WireGuard/Server/Peer.svelte
 #: src/lib/components/zen/Network/WireGuard/Server/Settings.svelte
+#: src/lib/components/zen/Services/Guard/Bans/Editor.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Addresses.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
 #: src/lib/components/zen/Shares/NFS/Editor.svelte
 #: src/lib/components/zen/Shares/NFS/Settings.svelte
 #: src/lib/components/zen/Shares/Samba/Editor.svelte
@@ -30017,6 +30272,7 @@ msgstr ""
 msgid "NFS trusts clients by address. List the hosts and networks that may mount this share."
 msgstr ""
 
+#: src/lib/components/custom/Services/Guard/NeverBanForm.svelte
 #: src/lib/components/zen/Shares/NFS/Editor.svelte
 msgid "Addresses and Networks"
 msgstr ""
@@ -30192,6 +30448,8 @@ msgstr ""
 #: src/lib/components/zen/Network/MDNS/Settings/Settings.svelte
 #: src/lib/components/zen/Network/MDNS/Settings/Settings.svelte
 #: src/lib/components/zen/Network/WireGuard/Server/Settings.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Addresses.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Addresses.svelte
 #: src/lib/components/zen/Shares/NFS/Settings.svelte
 #: src/lib/components/zen/Shares/NFS/Settings.svelte
 #: src/lib/components/zen/Shares/Samba/Settings.svelte
@@ -30289,6 +30547,7 @@ msgstr ""
 
 #: src/lib/components/zen/Network/DHCP/Settings/Settings.svelte
 #: src/lib/components/zen/Network/MDNS/Settings/Settings.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Settings.svelte
 #: src/lib/components/zen/Shares/NFS/Settings.svelte
 #: src/lib/components/zen/Shares/Samba/Settings.svelte
 msgid "Refresh settings"
@@ -30296,6 +30555,7 @@ msgstr ""
 
 #: src/lib/components/zen/Network/DHCP/Settings/Settings.svelte
 #: src/lib/components/zen/Network/MDNS/Settings/Settings.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Settings.svelte
 #: src/lib/components/zen/Shares/NFS/Settings.svelte
 #: src/lib/components/zen/Shares/Samba/Settings.svelte
 msgid "Settings could not be refreshed. Showing the last saved values."
@@ -30303,6 +30563,7 @@ msgstr ""
 
 #: src/lib/components/zen/Network/DHCP/Settings/Settings.svelte
 #: src/lib/components/zen/Network/MDNS/Settings/Settings.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Settings.svelte
 #: src/lib/components/zen/Shares/NFS/Settings.svelte
 #: src/lib/components/zen/Shares/Samba/Settings.svelte
 msgid "Settings could not be loaded. Please try again."
@@ -30335,6 +30596,7 @@ msgstr ""
 #: src/lib/components/zen/Network/DHCP/Settings/Settings.svelte
 #: src/lib/components/zen/Network/Interfaces/Interfaces.svelte
 #: src/lib/components/zen/Network/MDNS/Settings/Settings.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Settings.svelte
 #: src/lib/components/zen/Shares/NFS/Settings.svelte
 #: src/lib/components/zen/Shares/Samba/Settings.svelte
 msgid "You can view these settings but not change them."
@@ -30517,6 +30779,7 @@ msgstr ""
 
 #: src/lib/components/zen/Network/Firewall/Logs/Logs.svelte
 #: src/lib/components/zen/Shares/Samba/AuditLog.svelte
+#: src/lib/components/zen/System/Power/History.svelte
 #: src/lib/components/zen/System/Updates/History.svelte
 msgid "Filter by action"
 msgstr ""
@@ -30524,6 +30787,7 @@ msgstr ""
 #: src/lib/components/zen/Network/Firewall/Logs/Logs.svelte
 #: src/lib/components/zen/Network/Firewall/Logs/Logs.svelte
 #: src/lib/components/zen/Shares/Samba/AuditLog.svelte
+#: src/lib/components/zen/System/Power/History.svelte
 #: src/lib/components/zen/System/Updates/History.svelte
 msgid "All Actions"
 msgstr ""
@@ -30550,6 +30814,7 @@ msgstr ""
 #: src/lib/components/zen/Network/Firewall/Logs/Logs.svelte
 #: src/lib/components/zen/Shares/Samba/AuditLog.svelte
 #: src/lib/components/zen/Shares/Samba/AuditLog.svelte
+#: src/lib/components/zen/System/Power/History.svelte
 #: src/lib/components/zen/System/Updates/History.svelte
 msgid "Clear Filters"
 msgstr ""
@@ -30567,6 +30832,7 @@ msgstr ""
 #: src/lib/components/zen/Datacenter/Replication/Events/Events.svelte
 #: src/lib/components/zen/Network/Firewall/Logs/Logs.svelte
 #: src/lib/components/zen/Shares/Samba/AuditLog.svelte
+#: src/lib/components/zen/System/Power/History.svelte
 #: src/lib/components/zen/System/Updates/History.svelte
 msgid "No filters are set"
 msgstr ""
@@ -31938,6 +32204,7 @@ msgstr ""
 msgid "Create {0} Partitions"
 msgstr ""
 
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
 #: src/lib/components/zen/Storage/Disks/Details.svelte
 #: src/lib/components/zen/Storage/Disks/Disks.svelte
 #: src/lib/components/zen/Storage/Pools/Details.svelte
@@ -31963,9 +32230,6 @@ msgstr ""
 #: src/lib/components/zen/Storage/Disks/Disks.svelte
 #: src/lib/components/zen/Storage/Disks/Disks.svelte
 #: src/lib/components/zen/Storage/Disks/Smart.svelte
-#: src/lib/components/zen/Storage/Explorer/Details.svelte
-#: src/lib/components/zen/Storage/Explorer/Details.svelte
-#: src/lib/components/zen/Storage/Explorer/Details.svelte
 #: src/lib/components/zen/Storage/Explorer/Explorer.svelte
 #: src/lib/components/zen/Storage/Explorer/Explorer.svelte
 #: src/lib/components/zen/Storage/FileSystems/Details.svelte
@@ -32438,6 +32702,7 @@ msgid "Test stopped on {0}"
 msgstr ""
 
 #: src/lib/components/zen/Storage/Disks/SelfTest.svelte
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
 msgid "Not Recorded"
 msgstr ""
 
@@ -32724,27 +32989,25 @@ msgstr ""
 msgid "Delete {0} Items"
 msgstr ""
 
-#: src/lib/components/zen/Storage/Explorer/Details.svelte
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
 msgid "Link Target"
 msgstr ""
 
-#: src/lib/components/zen/Storage/Explorer/Details.svelte
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
 msgid "Mounted Here"
 msgstr ""
 
-#: src/lib/components/zen/Storage/Explorer/Details.svelte
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
 #: src/lib/components/zen/Storage/Explorer/Explorer.svelte
 #: src/lib/components/zen/Storage/Explorer/Explorer.svelte
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
 msgid "Owner"
 msgstr ""
 
-#. 0: entry.id
-#: src/lib/components/zen/Storage/Explorer/Details.svelte
-msgid "Details of {0}."
-msgstr ""
-
-#. 0: protection
-#: src/lib/components/zen/Storage/Explorer/Details.svelte
+#. 0: renameBlock
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
 msgid "{0} It can’t be renamed, moved or deleted here."
 msgstr ""
 
@@ -32754,6 +33017,7 @@ msgid "Rename {0}"
 msgstr ""
 
 #: src/lib/components/zen/Storage/Explorer/NameDialog.svelte
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
 msgid "It could not be renamed."
 msgstr ""
 
@@ -32763,7 +33027,9 @@ msgid "The {0} could not be created."
 msgstr ""
 
 #. 0: value
+#. 0: value
 #: src/lib/components/zen/Storage/Explorer/NameDialog.svelte
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
 msgid "Renamed to {0}"
 msgstr ""
 
@@ -32840,7 +33106,6 @@ msgstr ""
 #: src/lib/components/zen/Network/Switches/Standard/Standard.svelte
 #: src/lib/components/zen/Network/WireGuard/Clients/Clients.svelte
 #: src/lib/components/zen/Network/WireGuard/Server/Server.svelte
-#: src/lib/components/zen/Storage/Explorer/Explorer.svelte
 msgid "View Details"
 msgstr ""
 
@@ -33251,6 +33516,8 @@ msgstr ""
 msgid "<0/>Properties"
 msgstr ""
 
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+#: src/lib/components/zen/Storage/Explorer/Explorer.svelte
 #: src/lib/components/zen/Storage/FileSystems/Details.svelte
 #: src/lib/components/zen/Storage/Volumes/Details.svelte
 msgid "Properties"
@@ -33417,6 +33684,10 @@ msgstr ""
 msgid "<0/>View Details"
 msgstr ""
 
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
+#: src/lib/components/custom/Task/Activity.svelte
+#: src/lib/components/zen/Snapshots/Snapshots.svelte
+#: src/lib/components/zen/Snapshots/Snapshots.svelte
 #: src/lib/components/zen/Snapshots/Take.svelte
 #: src/lib/components/zen/Storage/FileSystems/FileSystems.svelte
 #: src/lib/components/zen/Storage/FileSystems/Snapshot.svelte
@@ -33434,10 +33705,12 @@ msgstr ""
 msgid "Encrypted, key not loaded"
 msgstr ""
 
+#: src/lib/components/zen/Sidebar.svelte
 #: src/lib/components/zen/Storage/FileSystems/FileSystems.svelte
 msgid "Expand All"
 msgstr ""
 
+#: src/lib/components/zen/Sidebar.svelte
 #: src/lib/components/zen/Storage/FileSystems/FileSystems.svelte
 msgid "Collapse All"
 msgstr ""
@@ -34559,6 +34832,7 @@ msgstr ""
 msgid "Snapshot schedule"
 msgstr ""
 
+#: src/lib/components/custom/Container/Images/Page.svelte
 #: src/lib/components/zen/Storage/Snapshots/DeleteSchedules.svelte
 #: src/lib/components/zen/Storage/Snapshots/DeleteSchedules.svelte
 #: src/lib/components/zen/Storage/Snapshots/DeleteSchedules.svelte
@@ -35782,10 +36056,6 @@ msgstr ""
 msgid ", and about {0} is freed"
 msgstr ""
 
-#: src/lib/components/zen/Snapshots/Delete.svelte
-msgid "You can’t roll back to it anymore. <0/> itself doesn’t change<1/>."
-msgstr ""
-
 #. 0: target.name
 #: src/lib/components/zen/Snapshots/Rollback.svelte
 msgid "Roll back to {0}?"
@@ -35833,14 +36103,6 @@ msgid "The snapshots couldn’t be loaded."
 msgstr ""
 
 #: src/lib/components/zen/Snapshots/Snapshots.svelte
-msgid "<0/> Take Snapshot <1/>"
-msgstr ""
-
-#: src/lib/components/zen/Snapshots/Snapshots.svelte
-msgid "<0/> Take Snapshot"
-msgstr ""
-
-#: src/lib/components/zen/Snapshots/Snapshots.svelte
 msgid "No snapshots yet."
 msgstr ""
 
@@ -35864,6 +36126,7 @@ msgstr ""
 msgid "Take a snapshot of {0}’s {1}."
 msgstr ""
 
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
 #: src/lib/components/zen/Snapshots/Take.svelte
 msgid "Taking…"
 msgstr ""
@@ -36189,6 +36452,7 @@ msgstr ""
 msgid "Upgrading pkg"
 msgstr ""
 
+#: src/lib/components/custom/System/Power/Operation.svelte
 #: src/lib/components/custom/System/Updates/Operation.svelte
 msgid "Couldn’t load the operation. Retrying…"
 msgstr ""
@@ -36319,6 +36583,7 @@ msgid "This container no longer exists on {0}."
 msgstr ""
 
 #: src/lib/components/zen/Containers/Container/Container.svelte
+#: src/lib/components/zen/Containers/Container/Container.svelte
 msgid "Back to Containers"
 msgstr ""
 
@@ -36369,6 +36634,7 @@ msgstr ""
 msgid "Renaming {0} to {1}…"
 msgstr ""
 
+#: src/lib/components/zen/Containers/Container/AutoSnapshot.svelte
 #: src/lib/components/zen/Containers/Container/General.svelte
 #: src/lib/components/zen/Containers/Container/Startup.svelte
 #: src/lib/components/zen/Directory/ActiveDirectory/ActiveDirectory.svelte
@@ -36377,6 +36643,7 @@ msgstr ""
 msgid "Saved"
 msgstr ""
 
+#: src/lib/components/zen/Containers/Container/AutoSnapshot.svelte
 #: src/lib/components/zen/Containers/Container/General.svelte
 #: src/lib/components/zen/Containers/Container/SpecDialog.svelte
 #: src/lib/components/zen/Containers/Container/Startup.svelte
@@ -36517,6 +36784,7 @@ msgstr ""
 msgid "None. The container is only reachable from the node and its network."
 msgstr ""
 
+#: src/lib/components/zen/Containers/Container/Options.svelte
 #: src/lib/components/zen/Containers/Container/Options.svelte
 #: src/lib/components/zen/Containers/Container/Options.svelte
 #: src/lib/components/zen/Containers/Container/Options.svelte
@@ -36722,6 +36990,7 @@ msgstr ""
 #: src/lib/components/zen/Containers/Container/Summary.svelte
 #: src/lib/components/zen/Jails/Jail/Packages/Operation.svelte
 #: src/lib/components/zen/Jails/Jail/Summary.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
 #: src/lib/components/zen/System/Updates/Operation.svelte
 #: src/lib/components/zen/System/Updates/Sylve.svelte
 #: src/lib/components/zen/VMs/VM/Summary.svelte
@@ -37297,6 +37566,7 @@ msgstr ""
 msgid "Tag"
 msgstr ""
 
+#: src/lib/components/custom/Container/Images/Page.svelte
 #: src/lib/components/zen/Containers/Images/Images.svelte
 #: src/lib/components/zen/Containers/Networks/Networks.svelte
 #: src/lib/components/zen/Containers/Registries/Registries.svelte
@@ -37337,10 +37607,6 @@ msgstr ""
 #: src/lib/components/zen/Containers/Images/Images.svelte
 #: src/lib/components/zen/Containers/Images/Images.svelte
 msgid "Old Build"
-msgstr ""
-
-#: src/lib/components/zen/Containers/Images/Images.svelte
-msgid "A newer pull took this tag. Remove Unused deletes this build once no container uses it."
 msgstr ""
 
 #: src/lib/components/zen/Containers/Images/Images.svelte
@@ -37398,15 +37664,6 @@ msgstr ""
 
 #: src/lib/components/zen/Containers/Images/Images.svelte
 msgid "Remove Unused Images?"
-msgstr ""
-
-#. 0: count(prunable.length, 'image', 'images'); 1: prunable.length === 1 ? 'is' \\: 'are'
-#: src/lib/components/zen/Containers/Images/Images.svelte
-msgid "{0} that no container uses {1} deleted, freeing up to <0/>."
-msgstr ""
-
-#: src/lib/components/zen/Containers/Images/Images.svelte
-msgid "Images that containers use are kept. You can pull any of these again later."
 msgstr ""
 
 #: src/lib/components/zen/Containers/Images/Images.svelte
@@ -38082,10 +38339,6 @@ msgid "Choose a target"
 msgstr ""
 
 #: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
-msgid "Everything backed up to this target, including backups whose job was deleted. VMs and jails come back as new guests."
-msgstr ""
-
-#: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
 msgid "Choose a backup"
 msgstr ""
 
@@ -38236,10 +38489,6 @@ msgid "Restore From Target"
 msgstr ""
 
 #: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
-msgid "Restore any backup on a target into a dataset or as a new guest."
-msgstr ""
-
-#: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
 msgid "Restore To"
 msgstr ""
 
@@ -38365,6 +38614,7 @@ msgstr ""
 msgid "Only superusers can change the cluster"
 msgstr ""
 
+#: src/lib/components/zen/Containers/Container/Backups/Backups.svelte
 #: src/lib/components/zen/Datacenter/Backups/Events/Events.svelte
 #: src/lib/components/zen/Datacenter/Backups/Jobs/Jobs.svelte
 #: src/lib/components/zen/Datacenter/Backups/Targets/Targets.svelte
@@ -38395,6 +38645,7 @@ msgstr ""
 msgid "Wait until this node finishes leaving"
 msgstr ""
 
+#: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
 #: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
 msgid "Wait until the member status loads"
 msgstr ""
@@ -39026,6 +39277,8 @@ msgstr ""
 msgid "More Active Directory actions"
 msgstr ""
 
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
 #: src/lib/components/zen/Directory/ActiveDirectory/ActiveDirectory.svelte
 #: src/lib/components/zen/Services/DynamicDNS/DynamicDNS.svelte
 #: src/lib/components/zen/System/Notifications/Transports.svelte
@@ -39035,6 +39288,8 @@ msgstr ""
 msgid "Turn Off"
 msgstr ""
 
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
 #: src/lib/components/zen/Directory/ActiveDirectory/ActiveDirectory.svelte
 #: src/lib/components/zen/Services/DynamicDNS/DynamicDNS.svelte
 #: src/lib/components/zen/System/Notifications/Transports.svelte
@@ -40973,6 +41228,7 @@ msgstr ""
 #: src/lib/components/zen/Jails/Jail/Hardware/Limits.svelte
 #: src/lib/components/zen/Jails/Jail/Network/Share.svelte
 #: src/lib/components/zen/Network/Firewall/Reorder.svelte
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
 msgid "<0/> Saving…"
 msgstr ""
 
@@ -41231,6 +41487,7 @@ msgid "Host IP settings can only be changed on {0} itself"
 msgstr ""
 
 #: src/lib/components/zen/Network/Interfaces/Interfaces.svelte
+#: src/lib/stores/power.svelte.ts
 msgid "Waiting"
 msgstr ""
 
@@ -43407,6 +43664,7 @@ msgid "Last Audit"
 msgstr ""
 
 #: src/lib/components/zen/System/Updates/Audit.svelte
+#: src/lib/stores/power.svelte.ts
 msgid "MMM d, HH:mm"
 msgstr ""
 
@@ -43644,7 +43902,9 @@ msgstr ""
 msgid "Cancel Prepare"
 msgstr ""
 
+#: src/lib/components/custom/System/Power/Operation.svelte
 #: src/lib/components/zen/System/Passthrough/Passthrough.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
 msgid "Cancelling…"
 msgstr ""
 
@@ -43689,6 +43949,7 @@ msgstr ""
 msgid "Checks and Audits"
 msgstr ""
 
+#: src/lib/components/zen/System/Power/History.svelte
 #: src/lib/components/zen/System/Updates/History.svelte
 msgid "All Results"
 msgstr ""
@@ -43715,14 +43976,17 @@ msgstr ""
 msgid "Reboot recommended"
 msgstr ""
 
+#: src/lib/components/zen/System/Power/History.svelte
 #: src/lib/components/zen/System/Updates/History.svelte
 msgid "Filter by result"
 msgstr ""
 
+#: src/lib/components/zen/System/Power/History.svelte
 #: src/lib/components/zen/System/Updates/History.svelte
 msgid "Clear filters"
 msgstr ""
 
+#: src/lib/components/zen/System/Power/History.svelte
 #: src/lib/components/zen/System/Updates/History.svelte
 msgid "Clear filters: No filters are set"
 msgstr ""
@@ -43732,10 +43996,12 @@ msgstr ""
 msgid "History · {0}"
 msgstr ""
 
+#: src/lib/components/zen/System/Power/History.svelte
 #: src/lib/components/zen/System/Updates/History.svelte
 msgid "Refresh history"
 msgstr ""
 
+#: src/lib/components/zen/System/Power/History.svelte
 #: src/lib/components/zen/System/Updates/History.svelte
 msgid "The history couldn’t be refreshed."
 msgstr ""
@@ -43752,6 +44018,7 @@ msgstr ""
 msgid "No update jobs in the last 30 days."
 msgstr ""
 
+#: src/lib/components/zen/System/Power/Operation.svelte
 #: src/lib/components/zen/System/Updates/Operation.svelte
 msgid "Not started"
 msgstr ""
@@ -43777,6 +44044,7 @@ msgstr ""
 msgid "Sylve Is Restarting. Reconnecting…"
 msgstr ""
 
+#: src/lib/components/zen/System/Power/Operation.svelte
 #: src/lib/components/zen/System/Updates/Operation.svelte
 msgid "Connection Lost. Reconnecting…"
 msgstr ""
@@ -44863,6 +45131,7 @@ msgstr ""
 msgid "Network addresses reported for {0}."
 msgstr ""
 
+#: src/lib/components/custom/Jail/Network/Page.svelte
 #: src/lib/components/zen/Network/Switches/Standard/Editor.svelte
 #: src/lib/components/zen/VMs/VM/Addresses.svelte
 msgid "Link-Local"
@@ -44960,6 +45229,7 @@ msgstr ""
 msgid "No Recent Sample"
 msgstr ""
 
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
 #: src/lib/components/zen/VMs/VM/Summary.svelte
 msgid "Socket"
 msgstr ""
@@ -45328,6 +45598,8 @@ msgstr ""
 msgid "Couldn’t be added ({0})"
 msgstr ""
 
+#: src/lib/components/custom/System/Power/Operation.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
 #: src/lib/components/zen/Tools/Downloader/Upload.svelte
 msgid "Retrying…"
 msgstr ""
@@ -45512,7 +45784,7 @@ msgstr ""
 msgid "Runs On"
 msgstr ""
 
-#. 0: scope.kind === 'vm' ? 'VM' \\: 'jail'
+#. 0: scopeNoun(scope)
 #: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
 msgid "New jobs on this tab back up this {0} from the node it’s on."
 msgstr ""
@@ -45524,14 +45796,6 @@ msgstr ""
 
 #: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
 msgid "What to back up"
-msgstr ""
-
-#: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
-msgid "The node that takes and sends the backups. VMs and jails can only be backed up from the node they’re on. Only voting members can run backups."
-msgstr ""
-
-#: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
-msgid "A file system or volume on this node. Datasets Sylve manages for VMs and jails aren’t listed; choose VM or Jail for those."
 msgstr ""
 
 #: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
@@ -45613,23 +45877,11 @@ msgid "Stop Guest First"
 msgstr ""
 
 #: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
-msgid "Stop the VM or jail while its snapshot is taken, then start it again. The copy is consistent, at the cost of a short outage."
-msgstr ""
-
-#: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
-msgid "Only for VM and jail backups"
-msgstr ""
-
-#: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
 msgid "Only enabled jobs run on their schedule. You can still run a disabled job by hand."
 msgstr ""
 
 #: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
 msgid "Change the schedule, retention and options of this backup job."
-msgstr ""
-
-#: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
-msgid "Back up a dataset, VM or jail to a backup target on a schedule."
 msgstr ""
 
 #: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
@@ -45644,6 +45896,7 @@ msgstr ""
 msgid "Retention and Options"
 msgstr ""
 
+#: src/lib/components/zen/Containers/Container/Backups/Backups.svelte
 #: src/lib/components/zen/Datacenter/Backups/Jobs/JobList.svelte
 #: src/lib/components/zen/Datacenter/Backups/Jobs/Jobs.svelte
 #: src/lib/components/zen/Jails/Jail/Backups/Backups.svelte
@@ -45699,6 +45952,7 @@ msgid "It hasn’t made a backup yet"
 msgstr ""
 
 #: src/lib/components/zen/Datacenter/Backups/Jobs/JobList.svelte
+#: src/lib/stores/power.svelte.ts
 msgid "It couldn’t be started."
 msgstr ""
 
@@ -45746,7 +46000,7 @@ msgstr ""
 msgid "Search names, sources, nodes or targets…"
 msgstr ""
 
-#. 0: guest.kind === 'vm' ? 'VM' \\: 'jail'
+#. 0: noun
 #: src/lib/components/zen/Datacenter/Backups/Jobs/JobList.svelte
 msgid "This {0} isn’t backed up by any job yet."
 msgstr ""
@@ -45819,6 +46073,7 @@ msgstr ""
 msgid "Refresh jobs"
 msgstr ""
 
+#: src/lib/components/zen/Containers/Container/Backups/Backups.svelte
 #: src/lib/components/zen/Datacenter/Backups/Jobs/Jobs.svelte
 #: src/lib/components/zen/Jails/Jail/Backups/Backups.svelte
 #: src/lib/components/zen/VMs/VM/Backups/Backups.svelte
@@ -47314,6 +47569,7 @@ msgstr ""
 msgid "Optional. Shown in the user list."
 msgstr ""
 
+#: src/lib/components/custom/Authentication/ChangePassword.svelte
 #: src/lib/components/zen/Datacenter/Permissions/Users/Editor.svelte
 #: src/lib/components/zen/System/Authentication/Users/Editor.svelte
 msgid "New Password"
@@ -48419,6 +48675,7 @@ msgid "Default Route ({0})"
 msgstr ""
 
 #: src/lib/components/zen/Jails/Jail/Network/Network.svelte
+#: src/lib/components/zen/Jails/Jail/Network/Network.svelte
 msgid "Stop the jail first"
 msgstr ""
 
@@ -48558,6 +48815,7 @@ msgstr ""
 msgid "Things the jail’s root user may do that jails can’t by default. Changes apply the next time the jail starts."
 msgstr ""
 
+#: src/lib/components/zen/Containers/Container/Backups/Backups.svelte
 #: src/lib/components/zen/Jails/Jail/Backups/Backups.svelte
 #: src/lib/components/zen/VMs/VM/Backups/Backups.svelte
 msgid "Add or enable a backup target in Data Center › Backups › Targets first"
@@ -48567,11 +48825,13 @@ msgstr ""
 msgid "Checking which node the jail is on…"
 msgstr ""
 
+#: src/lib/components/zen/Containers/Container/Backups/Backups.svelte
 #: src/lib/components/zen/Jails/Jail/Backups/Backups.svelte
 #: src/lib/components/zen/VMs/VM/Backups/Backups.svelte
 msgid "<0/> New Backup Job <1/>"
 msgstr ""
 
+#: src/lib/components/zen/Containers/Container/Backups/Backups.svelte
 #: src/lib/components/zen/Jails/Jail/Backups/Backups.svelte
 #: src/lib/components/zen/VMs/VM/Backups/Backups.svelte
 msgid "<0/> New Backup Job"
@@ -49477,10 +49737,13 @@ msgid "How long a client keeps an address before it must renew. dnsmasq needs at
 msgstr ""
 
 #: src/lib/components/zen/Network/DHCP/Ranges/Editor.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
 msgid "Amount"
 msgstr ""
 
+#: src/lib/components/custom/Services/Guard/DurationField.svelte
 #: src/lib/components/zen/Network/DHCP/Ranges/Editor.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
 msgid "Unit"
 msgstr ""
 
@@ -53112,4 +53375,3297 @@ msgstr ""
 
 #: src/lib/components/zen/Storage/FileSystems/FileSystems.svelte
 msgid "Sylve manages this file system."
+msgstr ""
+
+#. 0: identity
+#: src/lib/components/skeleton/BottomPanel.svelte
+msgid "Container Snapshot - Rollback - {0}"
+msgstr ""
+
+#. 0: verb === 'DELETE' ? 'Delete' \\: 'Create'; 1: identity
+#: src/lib/components/skeleton/BottomPanel.svelte
+msgid "Container Snapshot - {0} - {1}"
+msgstr ""
+
+#: src/lib/components/custom/Task/Activity.svelte
+msgid "Roll Back Snapshot"
+msgstr ""
+
+#. 0: owner.deleteNote ?? ''
+#: src/lib/components/zen/Snapshots/Delete.svelte
+msgid "You can’t roll back to it anymore. <0/> itself doesn’t change<1/>. {0}"
+msgstr ""
+
+#: src/lib/components/custom/Container/Options/Page.svelte
+#: src/lib/components/custom/Container/Options/Page.svelte
+#: src/lib/components/zen/Containers/Container/AutoSnapshot.svelte
+msgid "Snapshot Before Image Updates"
+msgstr ""
+
+#: src/lib/components/custom/Container/Options/Page.svelte
+msgid "Yes (keeps the last 3)"
+msgstr ""
+
+#: src/lib/components/custom/Container/Options/Page.svelte
+msgid "Take a snapshot before updating the image"
+msgstr ""
+
+#: src/lib/components/custom/Container/Options/Page.svelte
+msgid "Covers the whole stack if the container is in one. The last 3 automatic snapshots are kept."
+msgstr ""
+
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
+msgid "Taken From"
+msgstr ""
+
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
+msgid "Snapshot taken"
+msgstr ""
+
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
+msgid "Rolled back"
+msgstr ""
+
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
+msgid "Rolled back, but it couldn’t be started again"
+msgstr ""
+
+#. 0: stack
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
+msgid "New Stack Snapshot — {0}"
+msgstr ""
+
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
+msgid "New Container Snapshot"
+msgstr ""
+
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
+msgid "Before upgrade"
+msgstr ""
+
+#. 0: all; 1: stack
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
+msgid "It captures the volumes and settings of {0} in {1},"
+msgstr ""
+
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
+msgid "It captures the container's volumes and settings,"
+msgstr ""
+
+#. 0: stack ? `It captures the volumes and settings of ${all} in ${stack},` \\: "It captures the container's volumes and settings,"
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
+msgid "{0} not host directories or datasets other guests use. Running containers aren't paused."
+msgstr ""
+
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
+msgid "If it's running, it's stopped, its volumes and settings go back to the snapshot, and it's started again."
+msgstr ""
+
+#. 0: stack ? `${escapeHTML(stack)} ` \\: ''; 1: escapeHTML(selected.name); 2: stack ? `${all.charAt(0).toUpperCase()}${all.slice(1)} go back together\\: running ones are stopped, their volumes and settings go back to the snapshot, and they're started again.` \\: "If it's running, it's stopped, its volumes and settings go back to the snapshot, and it's started again."
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
+msgid "Roll back {0}to <b>{1}</b>? {2} Every newer snapshot of these datasets is destroyed, including ones not listed here."
+msgstr ""
+
+#. 0: all; 1: escapeHTML(stack)
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
+msgid "It's removed for {0} in {1} and"
+msgstr ""
+
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
+msgid "This"
+msgstr ""
+
+#. 0: escapeHTML(selected.name); 1: stack ? `It's removed for ${all} in ${escapeHTML(stack)} and` \\: 'This'
+#: src/lib/components/custom/Container/Snapshots/Page.svelte
+msgid "Delete snapshot <b>{0}</b>? {1} can't be undone."
+msgstr ""
+
+#: src/lib/components/custom/Container/Summary/Page.svelte
+msgid "Taking Snapshot"
+msgstr ""
+
+#: src/lib/components/custom/Container/Summary/Page.svelte
+msgid "Deleting Snapshot"
+msgstr ""
+
+#: src/lib/components/zen/Containers/Container/AutoSnapshot.svelte
+msgid "Edit Snapshots"
+msgstr ""
+
+#: src/lib/components/zen/Containers/Container/AutoSnapshot.svelte
+msgid "Change whether a snapshot is taken before the image is updated."
+msgstr ""
+
+#: src/lib/components/zen/Containers/Container/AutoSnapshot.svelte
+msgid "Take a snapshot of the whole stack before Update Image runs. The last 3 are kept."
+msgstr ""
+
+#: src/lib/components/zen/Containers/Container/AutoSnapshot.svelte
+msgid "Take a snapshot before Update Image runs. The last 3 are kept."
+msgstr ""
+
+#: src/lib/components/zen/Containers/Container/Options.svelte
+msgid "Before Image Updates"
+msgstr ""
+
+#: src/lib/components/zen/Containers/Container/Options.svelte
+msgid "Taken · Last 3 Kept"
+msgstr ""
+
+#: src/lib/components/zen/Containers/Container/Options.svelte
+msgid "Not Taken"
+msgstr ""
+
+#: src/lib/components/zen/Containers/Container/Options.svelte
+msgid "Covers"
+msgstr ""
+
+#: src/lib/components/zen/Containers/Container/Options.svelte
+msgid "The Whole Stack"
+msgstr ""
+
+#: src/lib/components/zen/Containers/Container/Options.svelte
+msgid "This Container"
+msgstr ""
+
+#. 0: used.get(Number(guest))
+#: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
+msgid "In use on {0}; restore it as a copy"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
+msgid "Use letters, digits and dashes"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
+msgid "Use CIDR notation, like 10.89.5.0/24"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
+msgid "Everything backed up to this target, including backups whose job was deleted. VMs, jails and containers come back as new guests."
+msgstr ""
+
+#. 0: entry.members
+#: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
+msgid "Stack · {0} containers"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
+msgid "The pool the containers, their volumes and the stack’s folders are restored to."
+msgstr ""
+
+#. 0: group?.stack ? '\; the stack’s other containers get the next free ones' \\: ''
+#: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
+msgid "The copy gets this ID{0}. It can’t be in use anywhere in the cluster."
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
+msgid "Restored with the IDs it had; none of them can be in use anywhere in the cluster."
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
+msgid "Restore as a Copy"
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Backups/Jobs/OOBRestore.svelte
+#: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
+msgid "Restore next to the original with new IDs and names. The copy is created stopped, without published ports or fixed addresses, and a stack gets a network of its own."
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
+msgid "Its ID is in use, so it can only come back as a copy"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
+msgid "The copy’s stack and network are named after it. Its containers are named after it too."
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
+msgid "Network Subnet"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
+msgid "The subnet of the copy’s own network. Leave it empty to use a free one."
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
+msgid "Free one"
+msgstr ""
+
+#. 0: nodeName(at); 1: stackName.trim() || '…'
+#. 0: nodeName(at); 1: group.stack
+#: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
+#: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
+msgid "Restored on {0} as the stack {1}"
+msgstr ""
+
+#. 0: nodeName(at); 1: guest.trim() || '…'
+#: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
+msgid "Restored on {0} as container {1}"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
+msgid "It’s created stopped, without published ports or fixed addresses. Start it once you’ve checked it."
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
+msgid "It’s created stopped, with the names, addresses and ports it had."
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
+msgid "Folders on the host and datasets the backup left out aren’t restored; they must exist on this node."
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
+msgid "Restore any backup on a target into a dataset, as a new guest, or as a copy of containers."
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Backups/Jobs/Form.svelte
+#: src/lib/components/custom/DataCenter/Backups/Jobs/Form.svelte
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
+msgid "Container or Stack"
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Backups/Jobs/Form.svelte
+msgid "Select a container or stack"
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Backups/Jobs/Form.svelte
+msgid "Loading containers..."
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Backups/Jobs/Form.svelte
+msgid "No containers available"
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Backups/Jobs/Form.svelte
+msgid "Select container or stack"
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Backups/Jobs/Form.svelte
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
+msgid "Container backups always include every volume"
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Backups/Jobs/Form.svelte
+msgid "This option is only applicable for jail, VM and container backups"
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Backups/Jobs/Form.svelte
+msgid "Include images"
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Backups/Jobs/Form.svelte
+msgid "Save each container's image in the backup, so it can be restored without its registry"
+msgstr ""
+
+#. 0: selectedContainer?.stack ? 'Stack' \\: 'Container'; 1: selectedContainer?.stack ? `, with all ${stackMembers(selectedContainer).length} of its containers` \\: ''
+#: src/lib/components/custom/DataCenter/Backups/Jobs/Form.svelte
+msgid "{0} <0/> will be backed up{1}"
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Backups/Jobs/Form.svelte
+msgid "Included"
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Backups/Jobs/Form.svelte
+msgid "Pulled again on restore"
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Backups/Jobs/Form.svelte
+msgid "Images: <0/>"
+msgstr ""
+
+#. 0: id; 1: owner.hostname
+#: src/lib/components/custom/DataCenter/Backups/Jobs/OOBRestore.svelte
+msgid "ID {0} is in use on {1}; restore it as a copy"
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Backups/Jobs/OOBRestore.svelte
+msgid "Without a copy, the container keeps its own ID"
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Backups/Jobs/OOBRestore.svelte
+msgid "The stack name may only use letters, digits and dashes"
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Backups/Jobs/OOBRestore.svelte
+msgid "Use CIDR notation for the subnet, like 10.89.5.0/24"
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Backups/Jobs/OOBRestore.svelte
+msgid "Restore as a copy"
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Backups/Jobs/OOBRestore.svelte
+msgid "Network Subnet (Optional)"
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Backups/Jobs/OOBRestore.svelte
+msgid "A free one if empty"
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Backups/Jobs/OOBRestore.svelte
+msgid "The copy gets new IDs and names, no published ports or fixed addresses, and is created stopped."
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Backups/Jobs/OOBRestore.svelte
+msgid "The container, or its whole stack, comes back with its own IDs and names, which must not be in use anywhere in the cluster. It is created stopped."
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Backups/Jobs/OOBRestore.svelte
+msgid "Folders on the host and datasets the backup left out are not restored and must exist on the restore node."
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Backups/Jobs/Restore.svelte
+msgid "The container, or its whole stack, is stopped; its volumes and settings are replaced with the selected restore point; the containers that were running are started again"
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Backups/Jobs/Restore.svelte
+msgid "Snapshots taken after the restore point are permanently removed"
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Backups/Jobs/Restore.svelte
+msgid "Folders on the host and datasets the backup left out are not changed and must still exist"
+msgstr ""
+
+#. 0: count === 1 ? '1 container' \\: `${count} containers`
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
+msgid "Stack · {0}"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
+msgid "This container has no dataset yet"
+msgstr ""
+
+#. 0: count === 2 ? 'both containers' \\: `all ${count} containers`; 1: stack
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
+msgid "Backs up {0} in {1}."
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
+msgid "Left out of the backup:"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
+msgid "The node that takes and sends the backups. VMs, jails and containers can only be backed up from the node they’re on. Only voting members can run backups."
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
+msgid "A file system or volume on this node. Datasets Sylve manages for VMs, jails and containers aren’t listed; choose one of those types instead."
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
+msgid "The container’s volumes and settings. A stack is backed up whole, with its folders."
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
+msgid "Choose a container or stack"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
+msgid "No containers on this node."
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
+msgid "Stop the VM, jail or containers while the snapshot is taken, then start them again. The copy is consistent, at the cost of a short outage."
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
+msgid "Only for VM, jail and container backups"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
+msgid "Include Images"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
+msgid "Save each container’s image in the backup, so it can be restored without its registry, as for images built on this node. Each image takes extra space once, until it changes."
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
+msgid "Only for container backups"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
+msgid "Back up a dataset, VM, jail or container to a backup target on a schedule."
+msgstr ""
+
+#: src/lib/components/zen/Containers/Container/Backups/Backups.svelte
+msgid "Checking which node the container is on…"
+msgstr ""
+
+#. 0: item.stackTitle || item.stack
+#: src/lib/components/zen/Containers/Container/Backups/Backups.svelte
+msgid "Jobs here back up the whole stack {0}, with all its containers."
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Restore.svelte
+msgid "This backup point can’t be restored: it has no record of what it holds."
+msgstr ""
+
+#. 0: members
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Restore.svelte
+msgid "All {0} containers are"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Restore.svelte
+msgid "Both containers are"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Restore.svelte
+msgid "It’s"
+msgstr ""
+
+#. 0: members > 2 ? `All ${members} containers are` \\: members === 2 ? 'Both containers are' \\: 'It’s'; 1: pointDate( point )
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Restore.svelte
+msgid "{0} stopped, their volumes and settings go back to how they were on {1}, and the ones that were running are started again."
+msgstr ""
+
+#. 0: target
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Restore.svelte
+msgid "Snapshots taken after it are deleted. The backups on {0} stay as they are."
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Restore.svelte
+msgid "Folders on the host and datasets the backup left out aren’t changed; they must still exist."
+msgstr ""
+
+#. 0: member.title
+#: src/lib/components/zen/Containers/Container/Snapshots/Snapshots.svelte
+msgid "Taken from {0}"
+msgstr ""
+
+#. 0: all
+#: src/lib/components/zen/Containers/Container/Snapshots/Snapshots.svelte
+msgid "It captures the volumes and settings of {0} as they are right now."
+msgstr ""
+
+#: src/lib/components/zen/Containers/Container/Snapshots/Snapshots.svelte
+msgid "It captures the volumes and settings as they are right now."
+msgstr ""
+
+#. 0: all; 1: stack
+#: src/lib/components/zen/Containers/Container/Snapshots/Snapshots.svelte
+msgid "Snapshots cover {0} in {1}."
+msgstr ""
+
+#: src/lib/components/zen/Containers/Container/Snapshots/Snapshots.svelte
+msgid "Take Stack Snapshot"
+msgstr ""
+
+#. 0: all
+#: src/lib/components/zen/Containers/Container/Snapshots/Snapshots.svelte
+msgid "It’s removed for {0} in the stack."
+msgstr ""
+
+#: src/lib/components/zen/Containers/Container/Snapshots/Snapshots.svelte
+msgid "You can’t take snapshots of this container"
+msgstr ""
+
+#: src/lib/components/zen/Containers/Container/Snapshots/Snapshots.svelte
+msgid "You can’t roll this container back"
+msgstr ""
+
+#: src/lib/components/zen/Containers/Container/Snapshots/Snapshots.svelte
+msgid "You can’t delete snapshots of this container"
+msgstr ""
+
+#. 0: identity
+#: src/lib/components/skeleton/BottomPanel.svelte
+msgid "Container - Migrate - {0}"
+msgstr ""
+
+#: src/lib/components/skeleton/TreeViewCluster.svelte
+msgid "Migrate Stack"
+msgstr ""
+
+#: src/lib/components/zen/Containers/Container/Container.svelte
+#: src/lib/components/zen/Containers/Containers.svelte
+#: src/lib/components/zen/Containers/Containers.svelte
+msgid "Migrate…"
+msgstr ""
+
+#: src/lib/components/zen/Containers/Container/Container.svelte
+#: src/lib/components/zen/Containers/Containers.svelte
+msgid "Migrate Stack…"
+msgstr ""
+
+#. 0: members.map((member) => member.name).join(', ')
+#. 0: target.members.map((member) => member.name).join(', ')
+#: src/lib/components/zen/Containers/Container/Container.svelte
+#: src/lib/components/zen/Containers/Containers.svelte
+msgid "The whole stack moves: {0}."
+msgstr ""
+
+#: src/lib/components/custom/Container/Summary/Page.svelte
+msgid "Migrating"
+msgstr ""
+
+#: src/lib/components/custom/Container/Images/Page.svelte
+msgid "container"
+msgstr ""
+
+#. 0: snapshotNames(selected)
+#: src/lib/components/custom/Container/Images/Page.svelte
+msgid "Snapshots still use it: {0}. Rolling back to them pulls the image again, which fails if its registry no longer has it."
+msgstr ""
+
+#. 0: pool
+#: src/lib/components/custom/Container/Images/Page.svelte
+msgid "Remove every image on {0} that no container or snapshot uses?"
+msgstr ""
+
+#: src/lib/components/zen/Containers/Images/Images.svelte
+msgid "A newer pull took this tag. Remove Unused deletes this build once no container or snapshot uses it."
+msgstr ""
+
+#. 0: count(row.snapshots.length, 'snapshot', 'snapshots')
+#: src/lib/components/zen/Containers/Images/Images.svelte
+msgid "Kept for {0}"
+msgstr ""
+
+#: src/lib/components/zen/Containers/Images/Images.svelte
+msgid "Rolling back to these runs this image again:"
+msgstr ""
+
+#. 0: count(prunable.length, 'image', 'images'); 1: prunable.length === 1 ? 'is' \\: 'are'
+#: src/lib/components/zen/Containers/Images/Images.svelte
+msgid "{0} that no container or snapshot uses {1} deleted, freeing up to <0/>."
+msgstr ""
+
+#: src/lib/components/zen/Containers/Images/Images.svelte
+msgid "Images that containers or snapshots use are kept. You can pull any of these again later."
+msgstr ""
+
+#. 0: count(row.snapshots.length, 'snapshot still uses', 'snapshots still use'); 1: row.snapshots.length === 1 ? 'it' \\: 'one'
+#: src/lib/components/zen/Containers/Images/Images.svelte
+msgid "{0} it. Rolling back to {1} pulls the image again, which fails if its registry no longer has it."
+msgstr ""
+
+#. 0: holder; 1: holder
+#: src/routes/[node]/container/[ocid]/+layout.ts
+msgid "This container is now on {0}. Open it under {1} in the sidebar."
+msgstr ""
+
+#: src/lib/components/custom/System/ServicesPage.svelte
+#: src/lib/components/custom/System/ServicesPage.svelte
+#: src/lib/components/custom/System/ServicesPage.svelte
+#: src/lib/components/skeleton/BottomPanel.svelte
+#: src/lib/components/zen/Services/Guard/Bans/Bans.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Settings.svelte
+#: src/routes/[node]/+layout.svelte
+msgid "Guard"
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Bans/Bans.svelte
+#: src/routes/[node]/+layout.svelte
+msgid "Bans"
+msgstr ""
+
+#: src/lib/components/skeleton/BottomPanel.svelte
+msgid "Guard Settings"
+msgstr ""
+
+#: src/lib/components/skeleton/BottomPanel.svelte
+msgid "Guard Protection"
+msgstr ""
+
+#: src/lib/components/skeleton/BottomPanel.svelte
+msgid "Guard Ban"
+msgstr ""
+
+#: src/lib/components/custom/Initialization/Initialize.svelte
+msgid "Needs the Firewall"
+msgstr ""
+
+#: src/lib/components/custom/System/ServicesPage.svelte
+msgid "Guard stops banning now and lifts current bans. Bans that haven’t expired come back if you turn it on again."
+msgstr ""
+
+#: src/lib/components/custom/System/ServicesPage.svelte
+msgid "Guard starts banning addresses that keep failing to sign in to Sylve or SSH."
+msgstr ""
+
+#: src/lib/components/custom/System/ServicesPage.svelte
+msgid "Guard requires the Firewall service"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/BanForm.svelte
+msgid "Address is required"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/BanForm.svelte
+msgid "Failed to ban the address"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/BanForm.svelte
+#: src/lib/components/zen/Services/Guard/Bans/Bans.svelte
+msgid "Ban an Address"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/BanForm.svelte
+#: src/lib/components/zen/Services/Guard/Bans/Editor.svelte
+msgid "Address or Network"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/BanForm.svelte
+msgid "Banning..."
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/BanForm.svelte
+#: src/lib/components/custom/Services/Guard/Bans.svelte
+#: src/lib/components/custom/Services/Guard/Bans.svelte
+msgid "Ban"
+msgstr ""
+
+#. 0: ban.address
+#: src/lib/components/custom/Services/Guard/Bans.svelte
+msgid "Failed to unban {0}"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/Bans.svelte
+msgid "Ban lifted"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/Bans.svelte
+#: src/lib/components/zen/Services/Guard/Bans/Bans.svelte
+msgid "Reason"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/Bans.svelte
+#: src/lib/components/zen/Services/Guard/Bans/Bans.svelte
+msgid "Failures"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/Bans.svelte
+#: src/lib/components/zen/Services/Guard/Bans/Bans.svelte
+msgid "Banned"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/Bans.svelte
+msgid "Until removed"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/Bans.svelte
+msgid "Turn on a protection in Guard Settings first"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/Bans.svelte
+#: src/lib/components/custom/Services/Guard/Bans.svelte
+#: src/lib/components/zen/Services/Guard/Bans/Bans.svelte
+#: src/lib/components/zen/Services/Guard/Bans/Unban.svelte
+msgid "Unban"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/Bans.svelte
+msgid "Lift the ban?"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/Bans.svelte
+msgid "Unbanning..."
+msgstr ""
+
+#. 0: problems.ipv6Prefix
+#: src/lib/components/custom/Services/Guard/NeverBanForm.svelte
+msgid "IPv6 prefix: {0}"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/NeverBanForm.svelte
+msgid "Failed to update Guard settings"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/NeverBanForm.svelte
+msgid "Guard settings updated"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/NeverBanForm.svelte
+#: src/lib/components/custom/Services/Guard/Settings.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Addresses.svelte
+msgid "Never Ban"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/NeverBanForm.svelte
+msgid "One per line. Loopback, this node’s addresses, trusted proxies and cluster peers are never banned anyway."
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/NeverBanForm.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Addresses.svelte
+msgid "IPv6 Prefix"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/NeverBanForm.svelte
+msgid "IPv6 failures and bans cover this size of network, 32–128."
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/ProtectionForm.svelte
+msgid "Max failures"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/ProtectionForm.svelte
+#: src/lib/components/custom/Services/Guard/ProtectionForm.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
+msgid "Window"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/ProtectionForm.svelte
+msgid "Ban time"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/ProtectionForm.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
+msgid "Longest ban"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/ProtectionForm.svelte
+#: src/lib/components/custom/Services/Guard/ProtectionForm.svelte
+#: src/lib/components/custom/Services/Guard/Settings.svelte
+msgid "Blocks"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/ProtectionForm.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
+msgid "All Traffic from the Address"
+msgstr ""
+
+#. 0: protectionLabel(protection.name)
+#: src/lib/components/custom/Services/Guard/ProtectionForm.svelte
+msgid "Edit {0} Protection"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/ProtectionForm.svelte
+msgid "Max Failures"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/ProtectionForm.svelte
+msgid "Failures allowed within the window, 1–100."
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/ProtectionForm.svelte
+#: src/lib/components/custom/Services/Guard/Settings.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
+msgid "Ban Time"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/ProtectionForm.svelte
+msgid "Longest Ban"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/ProtectionForm.svelte
+msgid "Each new ban of the same address doubles, up to this."
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/ProtectionForm.svelte
+msgid "Ban repeat offenders for longer"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/Settings.svelte
+msgid "Bans After"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/Settings.svelte
+msgid "Repeat Bans"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/Settings.svelte
+msgid "Active Bans"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/Settings.svelte
+msgid "Last Failure"
+msgstr ""
+
+#. 0: durationText(protection.maxBanTime)
+#: src/lib/components/custom/Services/Guard/Settings.svelte
+msgid "Double, up to {0}"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/Settings.svelte
+msgid "Same length"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/Settings.svelte
+msgid "All traffic"
+msgstr ""
+
+#. 0: protection.ports.length === 1 ? '' \\: 's'; 1: protection.ports.join(', ')
+#: src/lib/components/custom/Services/Guard/Settings.svelte
+msgid "Port{0} {1}"
+msgstr ""
+
+#: src/lib/components/custom/Services/Guard/Settings.svelte
+msgid "The protected ports"
+msgstr ""
+
+#: src/lib/components/zen/Containers/Container/Container.svelte
+msgid "Moved Container"
+msgstr ""
+
+#. 0: movedTo
+#: src/lib/components/zen/Containers/Container/Container.svelte
+msgid "This container is now on {0}."
+msgstr ""
+
+#. 0: movedTo
+#: src/lib/components/zen/Containers/Container/Container.svelte
+msgid "Open on {0}"
+msgstr ""
+
+#. 0: settings.error
+#: src/lib/components/zen/Services/Guard/Status.svelte
+msgid "Guard isn’t running: {0}"
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Status.svelte
+msgid "Guard isn’t running."
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Status.svelte
+msgid "Every protection is off, so Guard isn’t watching anything. Turn one on in Settings."
+msgstr ""
+
+#. 0: settings.error
+#: src/lib/components/zen/Services/Guard/Status.svelte
+msgid "Guard hit a problem: {0}"
+msgstr ""
+
+#: src/routes/[node]/services/guard/bans/+page.svelte
+msgid "Guard Requires Host Access"
+msgstr ""
+
+#: src/routes/[node]/services/guard/bans/+page.svelte
+#: src/routes/[node]/services/guard/settings/+page.svelte
+msgid "You do not have permission to read Guard on this node."
+msgstr ""
+
+#: src/routes/[node]/services/guard/settings/+page.svelte
+msgid "Guard Settings Require Host Access"
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Bans/Bans.svelte
+msgid "Guard’s protections couldn’t be loaded. Refresh and try again."
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Bans/Bans.svelte
+msgid "Every protection is off. Turn one on in Guard Settings first."
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Bans/Bans.svelte
+msgid "Banned by hand"
+msgstr ""
+
+#. 0: ban.offences
+#: src/lib/components/zen/Services/Guard/Bans/Bans.svelte
+msgid "This address has been banned {0} times, so this ban lasts longer."
+msgstr ""
+
+#. 0: hostname
+#: src/lib/components/zen/Services/Guard/Bans/Bans.svelte
+msgid "Guard Bans · {0}"
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Bans/Bans.svelte
+msgid "Refresh bans"
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Bans/Bans.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Settings.svelte
+msgid "Guard is off on this node."
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Bans/Bans.svelte
+msgid "The bans could not be refreshed. Showing the last loaded state."
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Bans/Bans.svelte
+msgid "The bans could not be loaded. Please try again."
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Bans/Bans.svelte
+msgid "Search addresses, protections or reasons…"
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Bans/Bans.svelte
+msgid "Nothing is banned. Addresses that keep failing to sign in show up here."
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Bans/Editor.svelte
+#: src/lib/components/zen/Services/Guard/Bans/Editor.svelte
+msgid "The address couldn’t be banned."
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Bans/Editor.svelte
+msgid "<0/> Ban an Address"
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Bans/Editor.svelte
+msgid "Ban an address or network by hand."
+msgstr ""
+
+#. 0: ipv6Prefix
+#: src/lib/components/zen/Services/Guard/Bans/Editor.svelte
+msgid " An IPv6 address bans its whole /{0} network."
+msgstr ""
+
+#. 0: ipv6Prefix ? ` An IPv6 address bans its whole /${ipv6Prefix} network.` \\: ''
+#: src/lib/components/zen/Services/Guard/Bans/Editor.svelte
+msgid "One address, like 203.0.113.5, or a network, like 203.0.113.0/24.{0}"
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Bans/Editor.svelte
+msgid "Which protection the ban belongs to. It blocks what that protection blocks. Only protections that are on can ban."
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Bans/Editor.svelte
+msgid "Ban For"
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Bans/Editor.svelte
+msgid "How long the ban lasts."
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Bans/Editor.svelte
+msgid "<0/> Banning…"
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Bans/Editor.svelte
+msgid "Ban Address"
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Bans/Unban.svelte
+#: src/lib/components/zen/Services/Guard/Bans/Unban.svelte
+msgid "The ban couldn’t be lifted."
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Bans/Unban.svelte
+msgid "<0/> Unban Address?"
+msgstr ""
+
+#. 0: protectionLabel(ban.protection)
+#: src/lib/components/zen/Services/Guard/Bans/Unban.svelte
+msgid "<0/> is let back in to {0} on <1/> right away. If it keeps failing to sign in, Guard bans it again."
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Bans/Unban.svelte
+msgid "<0/> Unbanning…"
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Settings/Addresses.svelte
+msgid "Guard settings saved"
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Settings/Addresses.svelte
+msgid "Which addresses Guard leaves alone, and how it groups IPv6."
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Settings/Addresses.svelte
+msgid "Addresses and networks Guard never bans, like 192.168.1.10 or 192.168.1.0/24. Put each on its own line."
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Settings/Addresses.svelte
+msgid "One Address or Network per Line"
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Settings/Addresses.svelte
+msgid "Failures and bans for an IPv6 address cover its whole network of this size, so moving to another address in it doesn’t help. 64 suits most networks. 32–128."
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Settings/Addresses.svelte
+msgid "<0>Unsaved changes to Addresses.</0> Saving applies them right away."
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
+msgid "Counts failed SSH logins, read from /var/log/auth.log."
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
+msgid "Counts wrong passwords and unknown users when signing in to Sylve."
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
+msgid "Banned addresses can still reach everything else on this node."
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
+msgid "Banned addresses can’t reach anything on this node."
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
+msgid "The protection couldn’t be saved."
+msgstr ""
+
+#. 0: info?.watches ?? label
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
+msgid "Watch {0}"
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
+msgid "Turning this off lifts its bans until you turn it back on."
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
+msgid "Failures Before a Ban"
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
+msgid "How many failures from one address within the window lead to a ban. 1–100."
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
+msgid "Failures older than this stop counting. 1 minute to 1 day."
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
+msgid "How long a first ban lasts. 1 minute to 365 days."
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
+msgid "Ban Repeat Offenders for Longer"
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
+msgid "Up To"
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
+msgid "Each new ban for the same address lasts twice as long as the one before, up to the longest ban next to this: at least the ban time, at most 365 days."
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
+msgid "What a ban blocks in the Firewall. Sylve sign-ins are refused either way."
+msgstr ""
+
+#. 0: label
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
+msgid "Unsaved changes to {0}."
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
+msgid "Saving applies them right away."
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
+msgid "Saving turns it on right away."
+msgstr ""
+
+#: src/lib/components/zen/Services/Guard/Settings/Protection.svelte
+msgid "Saving turns it off and lifts its bans until it’s back on."
+msgstr ""
+
+#. 0: hostname
+#: src/lib/components/zen/Services/Guard/Settings/Settings.svelte
+msgid "Guard Settings · {0}"
+msgstr ""
+
+#. 0: entry.supportEnds
+#: src/lib/components/custom/Jail/Create/Bootstrap.svelte
+msgid "FreeBSD security support ended on {0}. New jails can't use it. Bootstrap a newer release."
+msgstr ""
+
+#. 0: entry.supportEnds
+#: src/lib/components/custom/Jail/Create/Bootstrap.svelte
+msgid "Supported until {0}"
+msgstr ""
+
+#. 0: b.supportEnds
+#: src/lib/components/custom/Jail/Create/Storage.svelte
+msgid "Support ended on {0}"
+msgstr ""
+
+#: src/lib/components/zen/Navigation.svelte
+msgid "No pages match."
+msgstr ""
+
+#: src/lib/components/zen/Sidebar.svelte
+msgid "Filter pages…"
+msgstr ""
+
+#: src/lib/components/zen/Sidebar.svelte
+msgid "Filter pages"
+msgstr ""
+
+#: src/lib/components/custom/Network/Objects/CreateOrEdit.svelte
+msgid "The firewall does not have room for this many addresses"
+msgstr ""
+
+#: src/lib/components/skeleton/BottomPanel.svelte
+msgid "Login - Two-Factor"
+msgstr ""
+
+#: src/lib/components/skeleton/BottomPanel.svelte
+msgid "Two-Factor - Setup"
+msgstr ""
+
+#: src/lib/components/skeleton/BottomPanel.svelte
+msgid "Two-Factor - Enable"
+msgstr ""
+
+#: src/lib/components/skeleton/BottomPanel.svelte
+msgid "Two-Factor - New Recovery Codes"
+msgstr ""
+
+#: src/lib/components/skeleton/BottomPanel.svelte
+msgid "Two-Factor - Disable"
+msgstr ""
+
+#: src/lib/components/skeleton/BottomPanel.svelte
+msgid "Two-Factor - Reset"
+msgstr ""
+
+#: src/lib/components/skeleton/BottomPanel.svelte
+msgid "Two-Factor - Setup for User"
+msgstr ""
+
+#: src/lib/components/skeleton/BottomPanel.svelte
+msgid "Two-Factor - Enable for User"
+msgstr ""
+
+#: src/lib/components/skeleton/BottomPanel.svelte
+msgid "Two-Factor - New Recovery Codes for User"
+msgstr ""
+
+#: src/lib/components/skeleton/BottomPanel.svelte
+msgid "Sign-In - Unlock User"
+msgstr ""
+
+#: src/lib/components/custom/Header.svelte
+#: src/lib/components/zen/Topbar.svelte
+msgid "2FA"
+msgstr ""
+
+#: src/lib/components/custom/Login.svelte
+msgid "Enter your code"
+msgstr ""
+
+#: src/lib/components/custom/Login.svelte
+#: src/lib/components/custom/Login.svelte
+msgid "Use a recovery code"
+msgstr ""
+
+#: src/lib/components/custom/Login.svelte
+msgid "Open your authenticator app and enter the 6-digit code."
+msgstr ""
+
+#: src/lib/components/custom/Login.svelte
+msgid "Enter one of the recovery codes you saved when you set up 2FA."
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+#: src/lib/components/custom/Login.svelte
+msgid "Code"
+msgstr ""
+
+#: src/lib/components/custom/Login.svelte
+msgid "Recovery code"
+msgstr ""
+
+#: src/lib/components/custom/Login.svelte
+msgid "Verify"
+msgstr ""
+
+#: src/lib/components/custom/Login.svelte
+msgid "<0/> Back"
+msgstr ""
+
+#: src/lib/components/custom/Login.svelte
+msgid "Use your authenticator app"
+msgstr ""
+
+#. 0: name
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "This applies when {0} signs in to any node in the cluster."
+msgstr ""
+
+#. 0: name; 1: other.node || 'this node'
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "This applies when {0} signs in to {1}."
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "This applies when you sign in to any node in the cluster."
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "This applies when you sign in to this node. Other nodes keep their own setting for this account."
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Two-factor authentication couldn’t be set up."
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Two-factor authentication couldn’t be turned on."
+msgstr ""
+
+#. 0: name
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Two-factor authentication is on for {0}. They were signed out."
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Two-factor authentication is on. Your other sessions were signed out."
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "New recovery codes couldn’t be created."
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Two-factor authentication couldn’t be reset."
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Two-factor authentication couldn’t be turned off."
+msgstr ""
+
+#. 0: name
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Two-factor authentication reset for {0}. They were signed out."
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Two-factor authentication is off. Your other sessions were signed out."
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Their sign-in couldn’t be unlocked."
+msgstr ""
+
+#. 0: name; 1: node ? `@${node}` \\: ''
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Sylve recovery codes for {0}{1}"
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Each code signs you in once."
+msgstr ""
+
+#. 0: other ? ` · ${name}` \\: ''
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Two-Factor Authentication{0}"
+msgstr ""
+
+#. 0: name
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Set up, reset or unlock two-factor authentication for {0}."
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Turn two-factor authentication on or off for your account."
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "The status couldn’t be loaded."
+msgstr ""
+
+#. 0: blockedText(blockedUntil)
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Sign-in is blocked until {0} after too many failed attempts."
+msgstr ""
+
+#. 0: status.recoveryCodesLeft; 1: status.recoveryCodesLeft === 1 ? 'recovery code' \\: 'recovery codes'
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "· {0} {1} left"
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "New Recovery Codes"
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Your account can’t"
+msgstr ""
+
+#. 0: other ? `${name} can’t` \\: 'Your account can’t'
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "{0} use two-factor authentication. Accounts from an identity provider use the provider’s sign-in checks, and accounts without password sign-in don’t need it."
+msgstr ""
+
+#. 0: name
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "{0} doesn’t use two-factor authentication. You can set it up for them: you’ll see their key and recovery codes, so pass them on securely."
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "<0/> Set Up"
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "After your password, sign-ins will ask for a code from an authenticator app or a hardware token."
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Existing Password"
+msgstr ""
+
+#. 0: other ? 'their' \\: 'your'
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Scan with {0} authenticator app, then enter its code."
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Can’t scan it? Enter this key instead"
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Copy key"
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Key"
+msgstr ""
+
+#. 0: name
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Give these recovery codes to {0}. Each one signs them in once if they lose their authenticator. They won’t be shown again."
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Save these recovery codes somewhere safe. Each one signs you in once if you lose your authenticator. They won’t be shown again."
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Codes"
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "I’ve passed these codes on"
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "I’ve saved these codes"
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Enter a code from your authenticator app. Your current recovery codes will stop working."
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Create Codes"
+msgstr ""
+
+#. 0: name
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "{0} is signed out right away and can sign in with just their password until two-factor authentication is set up again. Use this when they’ve lost their authenticator and their recovery codes."
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Reset 2FA"
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Enter a code from your authenticator app to turn two-factor authentication off."
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Enter one of your recovery codes to turn two-factor authentication off."
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Use a recovery code instead"
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Use your authenticator app instead"
+msgstr ""
+
+#: src/lib/components/custom/Authentication/TwoFactor.svelte
+msgid "Recovery Code"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Permissions/Users/Users.svelte
+#: src/lib/components/zen/System/Authentication/Users/Users.svelte
+msgid "Two-factor authentication for your own account isn’t available in the demo"
+msgstr ""
+
+#. 0: node
+#. 0: host
+#: src/lib/components/zen/Datacenter/Permissions/Users/Users.svelte
+#: src/lib/components/zen/System/Authentication/Users/Users.svelte
+msgid "Sign in to {0} to change two-factor authentication for this account"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Permissions/Users/Users.svelte
+msgid "Password + 2FA"
+msgstr ""
+
+#: src/lib/components/zen/System/Authentication/Users/Details.svelte
+msgid "Two-Factor Authentication"
+msgstr ""
+
+#. 0: selectedSwitchIsFiltered ? ' and its VLAN policy' \\: ''
+#. 0: filtering ? ' and its VLANs' \\: ''
+#: src/lib/components/custom/Jail/Network/Form.svelte
+#: src/lib/components/zen/Jails/Jail/Network/Edit.svelte
+msgid "The jail is running, so only the switch{0} can change."
+msgstr ""
+
+#. 0: learned
+#. 0: learned
+#: src/lib/components/custom/Jail/Network/Form.svelte
+#: src/lib/components/zen/Jails/Jail/Network/Edit.svelte
+msgid "Its {0} addresses stay until they expire or the jail restarts."
+msgstr ""
+
+#: src/lib/components/zen/Jails/Jail/Network/Edit.svelte
+msgid "Stop the jail to change it"
+msgstr ""
+
+#: src/lib/components/skeleton/BottomPanel.svelte
+msgid "File Explorer - Permissions"
+msgstr ""
+
+#: src/lib/components/custom/FileExplorer/GridView.svelte
+#: src/lib/components/custom/FileExplorer/ListView.svelte
+msgid "<0/> Properties"
+msgstr ""
+
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+msgid "This is a symbolic link. Change the item it points to instead."
+msgstr ""
+
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+msgid "Enter a name"
+msgstr ""
+
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+msgid "Not a valid name"
+msgstr ""
+
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+msgid "Could not be calculated"
+msgstr ""
+
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+msgid "Calculating..."
+msgstr ""
+
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+msgid "Location"
+msgstr ""
+
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
+msgid "Contents"
+msgstr ""
+
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+msgid "Size on Disk"
+msgstr ""
+
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+msgid "Not recorded"
+msgstr ""
+
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
+msgid "Accessed"
+msgstr ""
+
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+msgid "Broken symbolic link"
+msgstr ""
+
+#. 0: kind.toLowerCase()
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+msgid "Symbolic link to {0}"
+msgstr ""
+
+#. 0: current
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+msgid "Failed to read the properties of \"{0}\""
+msgstr ""
+
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+msgid "Path copied to clipboard"
+msgstr ""
+
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+msgid "Failed to copy the path"
+msgstr ""
+
+#. 0: current
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+msgid "Failed to change the permissions of \"{0}\""
+msgstr ""
+
+#. 0: result.updated.toLocaleString(); 1: result.updated === 1 ? 'item' \\: 'items'
+#. 0: result.updated.toLocaleString(); 1: result.updated === 1 ? 'item' \\: 'items'
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
+msgid "Permissions applied to {0} {1}"
+msgstr ""
+
+#. 0: current
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+msgid "Permissions of \"{0}\" changed"
+msgstr ""
+
+#. 0: trimmedName
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+msgid "Renamed to \"{0}\""
+msgstr ""
+
+#. 0: target.id
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+msgid "Properties of {0}"
+msgstr ""
+
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+msgid "Copy path"
+msgstr ""
+
+#. 0: renameBlock
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+msgid "{0} It cannot be renamed, moved or deleted."
+msgstr ""
+
+#. 0: permissionsBlock
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+msgid "{0} Its owner, group and permissions cannot be changed."
+msgstr ""
+
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+msgid "Select or type a user"
+msgstr ""
+
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+msgid "Select or type a group"
+msgstr ""
+
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
+msgid "Use up to 4 octal digits, like 0755"
+msgstr ""
+
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+msgid "Apply to all subfolders and files"
+msgstr ""
+
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+msgid "Gives everything inside the same owner and group, and makes the same permission changes to it. Execute is only added to folders and to files that are already executable. Other mounted file systems are skipped."
+msgstr ""
+
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+msgid "<0/> Applying..."
+msgstr ""
+
+#: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+msgid "OK"
+msgstr ""
+
+#: src/lib/components/zen/Storage/Explorer/AccountPicker.svelte
+msgid "Search, or type a user or ID…"
+msgstr ""
+
+#: src/lib/components/zen/Storage/Explorer/AccountPicker.svelte
+msgid "Search, or type a group or ID…"
+msgstr ""
+
+#. 0: kind
+#: src/lib/components/zen/Storage/Explorer/AccountPicker.svelte
+msgid "Type a {0} name or numeric ID to use it."
+msgstr ""
+
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
+msgid "It’s a symbolic link. Change what it points to instead."
+msgstr ""
+
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
+msgid "The properties could not be read."
+msgstr ""
+
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
+msgid "Its contents couldn’t be measured."
+msgstr ""
+
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
+msgid "Path copied"
+msgstr ""
+
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
+msgid "The path couldn’t be copied"
+msgstr ""
+
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
+msgid "The permissions could not be changed."
+msgstr ""
+
+#. 0: current
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
+msgid "Permissions of {0} changed"
+msgstr ""
+
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
+msgid "Stopped. Anything already changed stays changed."
+msgstr ""
+
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
+msgid "Copy the path"
+msgstr ""
+
+#. 0: usage.mounts === 1 ? 'the file system' \\: `the ${usage.mounts} file systems`
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
+msgid "Doesn’t include {0} mounted inside it."
+msgstr ""
+
+#. 0: usage.unreadable.toLocaleString(); 1: usage.unreadable === 1 ? 'item' \\: 'items'
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
+msgid "{0} {1} couldn’t be read."
+msgstr ""
+
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
+msgid "<0/> Counting what’s inside… Large folders can take a while."
+msgstr ""
+
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
+msgid "Everyone else"
+msgstr ""
+
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
+msgid "For a folder, Read lists what’s in it, Write adds and removes items, and Execute opens it."
+msgstr ""
+
+#. 0: target.id
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
+msgid "Properties of {0}."
+msgstr ""
+
+#. 0: permissionsBlock
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
+msgid "{0} Its owner, group and permissions can’t be changed here."
+msgstr ""
+
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
+msgid "Apply to Everything Inside"
+msgstr ""
+
+#: src/lib/components/zen/Storage/Explorer/Properties.svelte
+msgid "Gives everything inside the same owner and group, and makes the same permission changes to it. Execute is only added to folders and to files that are already executable. Other mounted file systems inside aren’t changed."
+msgstr ""
+
+#: src/lib/components/custom/Header.svelte
+#: src/lib/components/zen/Topbar.svelte
+msgid "High Contrast"
+msgstr ""
+
+#: src/lib/components/custom/Authentication/ChangePassword.svelte
+msgid "Your password couldn’t be changed."
+msgstr ""
+
+#: src/lib/components/custom/Authentication/ChangePassword.svelte
+msgid "Your current password isn’t right."
+msgstr ""
+
+#: src/lib/components/custom/Authentication/ChangePassword.svelte
+msgid "Too many attempts. Try again later."
+msgstr ""
+
+#: src/lib/components/custom/Authentication/ChangePassword.svelte
+msgid "The new password has to be 8 to 72 characters."
+msgstr ""
+
+#: src/lib/components/custom/Authentication/ChangePassword.svelte
+msgid "This account’s password is managed outside Sylve."
+msgstr ""
+
+#: src/lib/components/custom/Authentication/ChangePassword.svelte
+msgid "Password sign-in is turned off for this account."
+msgstr ""
+
+#: src/lib/components/custom/Authentication/ChangePassword.svelte
+msgid "Password changed. Sign in with your new password."
+msgstr ""
+
+#: src/lib/components/custom/Authentication/ChangePassword.svelte
+#: src/lib/components/custom/Authentication/ChangePassword.svelte
+msgid "<0/> Change Password"
+msgstr ""
+
+#: src/lib/components/custom/Authentication/ChangePassword.svelte
+msgid "Change Password"
+msgstr ""
+
+#: src/lib/components/custom/Authentication/ChangePassword.svelte
+msgid "Enter your current password, then your new one twice."
+msgstr ""
+
+#: src/lib/components/custom/Authentication/ChangePassword.svelte
+msgid "Current Password"
+msgstr ""
+
+#: src/lib/components/custom/Authentication/ChangePassword.svelte
+msgid "Your current password"
+msgstr ""
+
+#: src/lib/components/custom/Authentication/ChangePassword.svelte
+msgid "Confirm New Password"
+msgstr ""
+
+#: src/lib/components/custom/Authentication/ChangePassword.svelte
+msgid "(Doesn’t Match)"
+msgstr ""
+
+#: src/lib/components/custom/Authentication/ChangePassword.svelte
+msgid "Repeat the new password"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Menu.svelte
+#: src/lib/components/zen/System/Power/History.svelte
+#: src/routes/[node]/+layout.svelte
+msgid "Power"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Shutting down from the host’s shell (shutdown -r now, poweroff) won’t stop guests first. Upgrade the sylve package to fix this."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Shutting down from the host’s shell (shutdown -r now, poweroff) won’t stop guests first, because the rc.d script is out of date. To fix it, run this on the host:"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Something on this node has to finish first. See the list below."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+#: src/lib/stores/power.svelte.ts
+msgid "Another reboot or shutdown is already running on this node."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Sylve runs inside a jail here, so it can’t reboot or shut down the host."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "This operation has already finished."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Force Stop works only while guests are being stopped."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "It’s too late to cancel: the host is already going down."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "This operation isn’t waiting for a decision anymore."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Wait for the operation to finish first."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "This operation no longer exists."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "The request was invalid. Refresh and try again."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Stopped because a guest couldn’t be shut down. The host was left running."
+msgstr ""
+
+#. 0: detail
+#: src/lib/stores/power.svelte.ts
+msgid "These guests were still running, so the host was left running: {0}."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Some guests were still running, so the host was left running."
+msgstr ""
+
+#. 0: detail
+#: src/lib/stores/power.svelte.ts
+msgid "The host refused the command: {0}"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "The host refused the command."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+#: src/lib/stores/power.svelte.ts
+msgid "You don’t have permission to do this."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Sylve restarted while this guest was stopping."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Cancelled while it was moving. The move may still finish."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "The host started shutting down before it could be moved."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Sylve didn’t get a result for this guest."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Guests can’t be started right now. Try again shortly."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "The node is rebooting or shutting down."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "This node isn’t part of the cluster anymore."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Maintenance is only for nodes in a cluster."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "A cluster member runs an older Sylve without maintenance support. Upgrade it first."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "This node is already in maintenance."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "This node isn’t in maintenance anymore."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "This node is in maintenance, so guests can’t be started on it."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "The reason is too long. Keep it under 512 characters."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "This node is online, so take it out of maintenance on the node itself."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "The plan for a guest changed while you were choosing. Check it and try again."
+msgstr ""
+
+#. 0: detail
+#: src/lib/stores/power.svelte.ts
+msgid "The cluster didn’t accept the maintenance mark: {0}"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "The cluster didn’t accept the maintenance mark."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Every guest was moved or stopped, but the cluster didn’t record the node as in maintenance."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+#: src/lib/stores/power.svelte.ts
+msgid "No other node can take this guest right now."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "The cluster leader didn’t start the hand-off."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "The hand-off took too long."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Sylve stopped waiting for the hand-off."
+msgstr ""
+
+#. 0: detail
+#: src/lib/stores/power.svelte.ts
+msgid "The hand-off was rolled back, so the guest stays here: {0}"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "The hand-off was rolled back, so the guest stays here."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "The hand-off failed."
+msgstr ""
+
+#. 0: detail
+#: src/lib/stores/power.svelte.ts
+msgid "It can’t be migrated: {0}"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "It can’t be migrated."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "The migration took too long."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Sylve stopped waiting for the migration."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+#: src/lib/stores/power.svelte.ts
+msgid "Its replication policy no longer exists."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "The node it would move to is in maintenance."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "The node it would move to is offline."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Sylve couldn’t connect to the node it would move to."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Another move of this guest is already running."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "The cluster has no quorum right now."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "The cluster leader changed. Retry in a few seconds."
+msgstr ""
+
+#. 0: since; 1: by
+#: src/lib/stores/power.svelte.ts
+msgid "Entering since {0} by {1}"
+msgstr ""
+
+#. 0: since
+#: src/lib/stores/power.svelte.ts
+msgid "Entering since {0}"
+msgstr ""
+
+#. 0: since; 1: by
+#: src/lib/stores/power.svelte.ts
+msgid "Since {0} by {1}"
+msgstr ""
+
+#. 0: since
+#: src/lib/stores/power.svelte.ts
+msgid "Since {0}"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Menu.svelte
+#: src/lib/stores/power.svelte.ts
+msgid "You don’t have permission to manage this node’s power"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Wait until it finishes entering maintenance"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "A host update is running."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "This node is leaving the cluster or changing its address."
+msgstr ""
+
+#. 0: guest
+#: src/lib/stores/power.svelte.ts
+msgid "A task for {0} is running."
+msgstr ""
+
+#. 0: guest
+#: src/lib/stores/power.svelte.ts
+msgid "A migration of {0} is running."
+msgstr ""
+
+#. 0: guest
+#: src/lib/stores/power.svelte.ts
+msgid "A restore of {0} is running."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "A restore is running on this node."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "A backup is running on this node."
+msgstr ""
+
+#. 0: guest
+#: src/lib/stores/power.svelte.ts
+msgid "Replication of {0} is running."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "A replication run is in progress."
+msgstr ""
+
+#. 0: guest
+#: src/lib/stores/power.svelte.ts
+msgid "A failover of {0} is in progress."
+msgstr ""
+
+#. 0: guest
+#: src/lib/stores/power.svelte.ts
+msgid "A package operation is running in {0}."
+msgstr ""
+
+#. 0: host
+#: src/lib/stores/power.svelte.ts
+msgid "Upgrade {0} first: it runs an older Sylve without maintenance support."
+msgstr ""
+
+#. 0: name
+#: src/lib/stores/power.svelte.ts
+msgid "No other node can take {0} right now, so it stays here."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Some guests couldn’t be listed, so they may not be shut down first."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "This node leads the cluster. Leadership moves to another node first."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "While this node is down, the cluster has no quorum, so cluster changes stop until it’s back."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Protected guests owned here stay down until the node is back. Maintenance would hand them to another node first."
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
+#: src/lib/stores/power.svelte.ts
+msgid "No guests were running."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Handed off 1 guest."
+msgstr ""
+
+#. 0: handedOff
+#: src/lib/stores/power.svelte.ts
+msgid "Handed off {0} guests."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Migrated 1 guest."
+msgstr ""
+
+#. 0: migrated
+#: src/lib/stores/power.svelte.ts
+msgid "Migrated {0} guests."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Forced off 1 guest."
+msgstr ""
+
+#. 0: stopped; 1: forced
+#: src/lib/stores/power.svelte.ts
+msgid "Stopped {0} guests, {1} of them forced off."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Stopped 1 guest."
+msgstr ""
+
+#. 0: stopped
+#: src/lib/stores/power.svelte.ts
+msgid "Stopped {0} guests."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Skipped 1 guest."
+msgstr ""
+
+#. 0: skipped
+#: src/lib/stores/power.svelte.ts
+msgid "Skipped {0} guests."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "The host went down"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "The host went down before every guest was stopped."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Sylve restarted"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Sylve restarted before the operation finished; the host wasn’t restarted."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "The node stays in maintenance. Start maintenance again to move or stop the remaining guests."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Cancelled. Guests already moved or stopped stay that way, and the node stays in maintenance."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Cancelled. Guests that were already stopped stay stopped."
+msgstr ""
+
+#. 0: name; 1: nodeName(guest.targetNodeId)
+#: src/lib/stores/power.svelte.ts
+msgid "Couldn’t hand off {0} to {1}"
+msgstr ""
+
+#. 0: name; 1: nodeName(guest.targetNodeId)
+#: src/lib/stores/power.svelte.ts
+msgid "Couldn’t migrate {0} to {1}"
+msgstr ""
+
+#. 0: name
+#: src/lib/stores/power.svelte.ts
+msgid "Couldn’t stop {0}"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "You don’t have permission to start this guest."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Console Shutdown"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Stop All Guests"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Confirm.svelte
+#: src/lib/stores/power.svelte.ts
+msgid "Enter Maintenance"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Reboot with Maintenance"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Shut Down with Maintenance"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Host console shutdown"
+msgstr ""
+
+#. 0: op.requestedBy
+#: src/lib/stores/power.svelte.ts
+msgid "Console ({0})"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Protected guests move to other nodes and the rest shut down. Until you exit maintenance, nothing starts here and the cluster doesn’t move guests here."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Enters maintenance first: protected guests move to other nodes and the rest shut down, then the host reboots."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Enters maintenance first: protected guests move to other nodes and the rest shut down, then the host powers off. It stays off until someone powers it on."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "No guests are running, so the host reboots right away."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Guests set to start at boot start again."
+msgstr ""
+
+#. 0: after
+#: src/lib/stores/power.svelte.ts
+msgid "Stops every running guest, then reboots the host. {0}"
+msgstr ""
+
+#. 0: after
+#: src/lib/stores/power.svelte.ts
+msgid "Stops 1 running guest, then reboots the host. {0}"
+msgstr ""
+
+#. 0: count; 1: after
+#: src/lib/stores/power.svelte.ts
+msgid "Stops {0} running guests, then reboots the host. {1}"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "It stays off until someone powers it on."
+msgstr ""
+
+#. 0: after
+#: src/lib/stores/power.svelte.ts
+msgid "No guests are running, so the host powers off right away. {0}"
+msgstr ""
+
+#. 0: after
+#: src/lib/stores/power.svelte.ts
+msgid "Stops every running guest, then powers off the host. {0}"
+msgstr ""
+
+#. 0: after
+#: src/lib/stores/power.svelte.ts
+msgid "Stops 1 running guest, then powers off the host. {0}"
+msgstr ""
+
+#. 0: count; 1: after
+#: src/lib/stores/power.svelte.ts
+msgid "Stops {0} running guests, then powers off the host. {1}"
+msgstr ""
+
+#. 0: powerDuration(preflight.estimatedSeconds)
+#: src/lib/stores/power.svelte.ts
+msgid "Shutting guests down takes up to {0}; any still running after their timeout are forced off."
+msgstr ""
+
+#. 0: stops
+#: src/lib/stores/power.svelte.ts
+msgid "Hand-offs and migrations run one at a time. {0}"
+msgstr ""
+
+#. 0: target
+#: src/lib/stores/power.svelte.ts
+msgid "Migrating to {0}"
+msgstr ""
+
+#. 0: target
+#: src/lib/stores/power.svelte.ts
+msgid "Handing off to {0}"
+msgstr ""
+
+#. 0: target
+#: src/lib/stores/power.svelte.ts
+msgid "Handed off to {0}"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+#: src/lib/stores/power.svelte.ts
+msgid "Handed off"
+msgstr ""
+
+#. 0: target
+#: src/lib/stores/power.svelte.ts
+msgid "Migrated to {0}"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+#: src/lib/stores/power.svelte.ts
+msgid "Migrated"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Not moved"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+#: src/lib/stores/power.svelte.ts
+msgid "Shutting down"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Confirm.svelte
+#: src/lib/stores/power.svelte.ts
+#: src/lib/stores/power.svelte.ts
+msgid "Shut down"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Forced off"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Already stopped"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Not stopped"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Checking guests"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Entering maintenance"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Moving cluster leadership to another node"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Handing off protected guests"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Migrating guests"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Stopping containers"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Stopping VMs"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Stopping jails"
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Cluster.svelte
+#: src/lib/components/custom/System/Power/Operation.svelte
+#: src/lib/components/custom/System/Power/StatusChip.svelte
+#: src/lib/components/skeleton/TreeViewCluster.svelte
+#: src/lib/components/skeleton/TreeViewCluster.svelte
+#: src/lib/components/zen/NodeSwitcher.svelte
+#: src/lib/components/zen/NodeSwitcher.svelte
+#: src/lib/stores/power.svelte.ts
+msgid "In maintenance"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Rebooting the host"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Powering off the host"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "The host is shutting down"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Finishing"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Hand off protected guests"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Migrate guests"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Stop containers"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Stop VMs"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Stop jails"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Reboot the host"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Host is back"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Power off the host"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Host shuts down"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Confirm.svelte
+#: src/lib/stores/power.svelte.ts
+msgid "Enter maintenance"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Node is in maintenance"
+msgstr ""
+
+#. 0: node
+#: src/lib/stores/power.svelte.ts
+msgid "Rebooting {0}. This page reloads when it’s back."
+msgstr ""
+
+#. 0: node
+#: src/lib/stores/power.svelte.ts
+msgid "Rebooting {0}"
+msgstr ""
+
+#. 0: node
+#: src/lib/stores/power.svelte.ts
+msgid "Shutting down {0}. This page reloads if it starts again."
+msgstr ""
+
+#. 0: node
+#: src/lib/stores/power.svelte.ts
+msgid "Shutting Down {0}"
+msgstr ""
+
+#. 0: name(id)
+#: src/lib/stores/power.svelte.ts
+msgid "Hand off to {0}"
+msgstr ""
+
+#. 0: name(id)
+#: src/lib/stores/power.svelte.ts
+msgid "Hand off to {0}, stopped"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Shut down here"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Leave here, stopped"
+msgstr ""
+
+#. 0: node.hostname
+#: src/lib/stores/power.svelte.ts
+msgid "Migrate to {0}"
+msgstr ""
+
+#. 0: this.node
+#: src/lib/stores/power.svelte.ts
+msgid "No answer from {0}. Retrying…"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+#: src/lib/stores/power.svelte.ts
+msgid "The check couldn’t run."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+#: src/lib/stores/power.svelte.ts
+msgid "The operation couldn’t start."
+msgstr ""
+
+#. 0: node
+#: src/lib/stores/power.svelte.ts
+msgid "No answer from {0}."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "A maintenance operation is still running on this node. Wait for it to finish first."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+#: src/lib/stores/power.svelte.ts
+msgid "Maintenance couldn’t be ended."
+msgstr ""
+
+#. 0: node
+#: src/lib/stores/power.svelte.ts
+msgid "Maintenance ended on {0}"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Sylve stopped checking because you signed out."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "It took too long."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "It couldn’t be moved back."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "The failover back failed."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "The failover back was rolled back."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "The node it’s on isn’t in the cluster anymore."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "The migration back failed."
+msgstr ""
+
+#. 0: node
+#: src/lib/stores/power.svelte.ts
+msgid "The cluster’s node list doesn’t include {0}."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "The cluster’s node list couldn’t be loaded."
+msgstr ""
+
+#. 0: node
+#: src/lib/stores/power.svelte.ts
+msgid "Moved 1 guest back to {0}"
+msgstr ""
+
+#. 0: queue.length; 1: node
+#: src/lib/stores/power.svelte.ts
+msgid "Moved {0} guests back to {1}"
+msgstr ""
+
+#. 0: failed[0].name; 1: node
+#: src/lib/stores/power.svelte.ts
+msgid "Couldn’t move {0} back to {1}"
+msgstr ""
+
+#. 0: failed.length; 1: node
+#: src/lib/stores/power.svelte.ts
+msgid "Couldn’t move {0} guests back to {1}"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Waiting to move back"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+#: src/lib/stores/power.svelte.ts
+msgid "Moving back…"
+msgstr ""
+
+#. 0: this.node
+#: src/lib/stores/power.svelte.ts
+msgid "Back on {0}"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "Comes back by itself after maintenance"
+msgstr ""
+
+#. 0: this.nodeName(found.currentNodeId)
+#: src/lib/stores/power.svelte.ts
+msgid "Now on {0}"
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+#: src/lib/stores/power.svelte.ts
+msgid "This operation couldn’t be read."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "The remaining guests couldn’t be forced off."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "The operation couldn’t be cancelled."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "The decision couldn’t be sent."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+msgid "The guests couldn’t be started."
+msgstr ""
+
+#: src/lib/stores/power.svelte.ts
+#: src/lib/stores/power.svelte.ts
+msgid "The history couldn’t be loaded."
+msgstr ""
+
+#: src/lib/components/skeleton/BottomPanel.svelte
+msgid "Host Power - Reboot, Shut Down or Maintenance"
+msgstr ""
+
+#: src/lib/components/skeleton/BottomPanel.svelte
+msgid "Host Power - Force Stop Guests"
+msgstr ""
+
+#: src/lib/components/skeleton/BottomPanel.svelte
+msgid "Host Power - Cancel"
+msgstr ""
+
+#: src/lib/components/skeleton/BottomPanel.svelte
+msgid "Host Power - Decide After Failure"
+msgstr ""
+
+#: src/lib/components/skeleton/BottomPanel.svelte
+msgid "Host Power - Start Guests"
+msgstr ""
+
+#: src/lib/components/skeleton/BottomPanel.svelte
+msgid "Host Power - Enter Maintenance"
+msgstr ""
+
+#: src/lib/components/skeleton/BottomPanel.svelte
+msgid "Host Power - Exit Maintenance"
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Cluster.svelte
+#: src/lib/components/custom/DataCenter/Cluster.svelte
+#: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
+#: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
+#: src/lib/components/zen/System/Power/Banner.svelte
+#: src/lib/components/zen/System/Power/Menu.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Exit Maintenance"
+msgstr ""
+
+#. 0: offlineExitName
+#: src/lib/components/custom/DataCenter/Cluster.svelte
+msgid "Take {0} out of maintenance?"
+msgstr ""
+
+#. 0: offlineExitName
+#. 0: member.hostname
+#: src/lib/components/custom/DataCenter/Cluster.svelte
+#: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
+msgid "Once {0} leaves maintenance, the cluster may start the protected guests it still owns on other nodes, because it’s offline."
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Cluster.svelte
+#: src/lib/components/custom/System/Power/Operation.svelte
+#: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
+#: src/lib/components/zen/System/Power/Banner.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Exiting…"
+msgstr ""
+
+#: src/lib/components/custom/Task/Activity.svelte
+msgid "Part of a host reboot or shutdown"
+msgstr ""
+
+#: src/lib/components/custom/Task/Activity.svelte
+msgid "Host power"
+msgstr ""
+
+#. 0: node
+#: src/lib/components/custom/System/Power/Confirm.svelte
+msgid "Put {0} in maintenance?"
+msgstr ""
+
+#. 0: node
+#. 0: node
+#: src/lib/components/custom/System/Power/Confirm.svelte
+#: src/lib/components/zen/System/Power/Confirm.svelte
+msgid "Reboot {0}?"
+msgstr ""
+
+#. 0: node
+#: src/lib/components/custom/System/Power/Confirm.svelte
+msgid "Shut down {0}?"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Confirm.svelte
+msgid "Enter maintenance first"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Confirm.svelte
+#: src/lib/components/zen/System/Power/Confirm.svelte
+msgid "Protected guests move to other nodes instead of going down, and the cluster keeps new guests off this node until maintenance ends."
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Confirm.svelte
+msgid "Leave maintenance when it’s back"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Confirm.svelte
+msgid "Turn this off to check the node first and end maintenance yourself."
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Confirm.svelte
+msgid "Reason (optional)"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Confirm.svelte
+#: src/lib/components/zen/System/Power/Confirm.svelte
+msgid "For example, replacing a disk"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Confirm.svelte
+#: src/lib/components/zen/System/Power/Confirm.svelte
+msgid "Checking guests and running tasks…"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Confirm.svelte
+msgid "Can’t enter maintenance yet"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Confirm.svelte
+msgid "Can’t reboot yet"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Confirm.svelte
+msgid "Can’t shut down yet"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Confirm.svelte
+msgid "Wait for these to finish. This list updates every few seconds."
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Confirm.svelte
+#: src/lib/components/custom/System/Power/Operation.svelte
+#: src/lib/components/zen/System/Power/Confirm.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Step"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Confirm.svelte
+#: src/lib/components/zen/System/Power/Confirm.svelte
+msgid "Plan"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Confirm.svelte
+msgid "Waits up to"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Confirm.svelte
+msgid "Starts at boot"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Confirm.svelte
+#: src/lib/components/custom/System/Power/Confirm.svelte
+#: src/lib/components/zen/System/Power/Confirm.svelte
+#: src/lib/components/zen/System/Power/Confirm.svelte
+msgid "Protected by replication"
+msgstr ""
+
+#. 0: guest.name || guest.guestId
+#. 0: guest.name || guest.guestId
+#: src/lib/components/custom/System/Power/Confirm.svelte
+#: src/lib/components/zen/System/Power/Confirm.svelte
+msgid "Plan for {0}"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Confirm.svelte
+#: src/lib/components/custom/System/Power/Menu.svelte
+#: src/lib/components/custom/System/Power/Operation.svelte
+msgid "You don’t have permission to power this node off."
+msgstr ""
+
+#: src/lib/components/custom/System/Power/HistoryPage.svelte
+msgid "View the selected operation and its guests"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/HistoryPage.svelte
+msgid "This node hasn’t been rebooted or shut down from Sylve yet"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Menu.svelte
+msgid "Reboot or shut down this node"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Menu.svelte
+msgid "<0/>Show progress"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Menu.svelte
+msgid "<0/>Reboot…"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Menu.svelte
+msgid "<0/>Shut down…"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Menu.svelte
+#: src/lib/components/custom/System/Power/StatusChip.svelte
+msgid "<0/>Exit maintenance"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Menu.svelte
+msgid "<0/>Enter maintenance…"
+msgstr ""
+
+#. 0: node
+#: src/lib/components/custom/System/Power/Operation.svelte
+msgid "This view picks up again when {0} answers. It stays in maintenance until you exit it."
+msgstr ""
+
+#. 0: node
+#: src/lib/components/custom/System/Power/Operation.svelte
+msgid "This view picks up again when {0} answers. Guests set to start at boot start then."
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+msgid "Nothing starts here until you exit maintenance. After that, Move back brings the guests that were moved to other nodes back here."
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+msgid "Move back brings the guests that were moved to other nodes back here, one at a time."
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Nothing starts here until you exit maintenance."
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Guests set to start at boot were started again. Start Guests starts the others that were running before."
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+msgid "Start Guests starts every guest that was running before, in startup order. Guests already running are left alone."
+msgstr ""
+
+#. 0: node
+#: src/lib/components/custom/System/Power/Operation.svelte
+msgid "Waiting for {0} to come back…"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+msgid "Powered off"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+msgid "Connection lost. Reconnecting…"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+msgid "Waiting for your decision"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Rebooted"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+msgid "All guests stopped"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+msgid "Out of maintenance"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+msgid "Powered off and started again"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+msgid "Host Power"
+msgstr ""
+
+#. 0: node; 1: id; 2: op ? ` · ${powerSourceLabel(op)}` \\: ''
+#: src/lib/components/custom/System/Power/Operation.svelte
+msgid "{0} · Operation {1}{2}"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Loading the operation…"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+msgid "Retry it, skip it and carry on with the other guests, or abort."
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Retry it, skip it (it’s shut down with the other guests instead), or abort."
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Aborting leaves the host running and the node in maintenance; guests already moved or stopped stay that way."
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+msgid "Aborting leaves the host running and the guests already stopped stay stopped."
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Task"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Started guests"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Every guest that was running is running again."
+msgstr ""
+
+#. 0: guest.taskId
+#: src/lib/components/custom/System/Power/Operation.svelte
+msgid "Start queued (task {0})"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+msgid "Power off the guests that are still running, without waiting? Unsaved data in them may be lost."
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Forcing…"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+msgid "Force stop"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Aborting…"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Skipping…"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Skip"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+msgid "Force stop now"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+msgid "Exit maintenance"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+msgid "Start guests"
+msgstr ""
+
+#. 0: node
+#: src/lib/components/custom/System/Power/Operation.svelte
+msgid "Exit maintenance on {0} first."
+msgstr ""
+
+#: src/lib/components/custom/System/Power/Operation.svelte
+msgid "Move back"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/StatusChip.svelte
+msgid "Show progress"
+msgstr ""
+
+#: src/lib/components/custom/System/Power/StatusChip.svelte
+#: src/lib/components/zen/System/Power/Banner.svelte
+msgid "Ends by itself once the node is back from the reboot."
+msgstr ""
+
+#: src/lib/components/custom/System/Updates/Layout.svelte
+msgid "Reboot now…"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
+#: src/lib/components/zen/System/Power/Confirm.svelte
+#: src/lib/components/zen/System/Power/Menu.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "You don’t have permission to power this node off"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
+#: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
+msgid "This node is offline"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
+msgid "Entering Maintenance"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
+#: src/lib/components/zen/System/Power/History.svelte
+msgid "Maintenance"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
+#: src/lib/components/zen/System/Power/Menu.svelte
+msgid "Reboot…"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
+#: src/lib/components/zen/System/Power/Menu.svelte
+msgid "Shut Down…"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
+#: src/lib/components/zen/System/Power/Menu.svelte
+msgid "Enter Maintenance…"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
+msgid "Power History"
+msgstr ""
+
+#. 0: member.hostname
+#: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
+msgid "Take {0} Out of Maintenance?"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Banner.svelte
+msgid "Decide"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Banner.svelte
+#: src/lib/components/zen/System/Power/Menu.svelte
+msgid "Show Progress"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Replication/Policies/Move.svelte
+#: src/lib/components/zen/System/Power/Banner.svelte
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "In Maintenance"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Confirm.svelte
+msgid "Still checking the node"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Confirm.svelte
+msgid "Wait for the items listed to finish"
+msgstr ""
+
+#. 0: node
+#: src/lib/components/zen/System/Power/Confirm.svelte
+msgid "Enter Maintenance on {0}?"
+msgstr ""
+
+#. 0: node
+#: src/lib/components/zen/System/Power/Confirm.svelte
+msgid "Shut Down {0}?"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Confirm.svelte
+msgid "Can’t Enter Maintenance Yet"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Confirm.svelte
+msgid "Can’t Reboot Yet"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Confirm.svelte
+msgid "Can’t Shut Down Yet"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Confirm.svelte
+msgid "Enter Maintenance First"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Confirm.svelte
+msgid "Leave Maintenance When It’s Back"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Confirm.svelte
+msgid "Once the host is back and has rejoined the cluster, maintenance ends by itself and guests set to start at boot start. Turn this off to check the node first and end maintenance yourself."
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Confirm.svelte
+msgid "Reason <0>(Optional)</0>"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Confirm.svelte
+msgid "This list updates every few seconds."
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Confirm.svelte
+msgid "Waits Up To"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Confirm.svelte
+msgid "Starts at Boot"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/History.svelte
+msgid "Reboots"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/History.svelte
+msgid "Shutdowns"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/History.svelte
+msgid "Console Shutdowns"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/History.svelte
+msgid "Guest Drains"
+msgstr ""
+
+#. 0: node
+#: src/lib/components/zen/System/Power/History.svelte
+msgid "Power · {0}"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/History.svelte
+msgid "Search operations, people or results…"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/History.svelte
+msgid "No operations match these filters."
+msgstr ""
+
+#: src/lib/components/zen/System/Power/History.svelte
+msgid "This node hasn’t been rebooted or shut down from Sylve yet."
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Menu.svelte
+msgid "<0/> Power <1/>"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Needs a decision"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "This Operation Isn’t Available"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Couldn’t Load the Operation. Retrying…"
+msgstr ""
+
+#. 0: node
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Waiting for {0} to Come Back…"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Powered Off"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Shutting Down"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Waiting for Your Decision"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "All Guests Stopped"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Out of Maintenance"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Powered Off and Started Again"
+msgstr ""
+
+#. 0: node
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "This picks up again when {0} answers. It stays in maintenance until you exit it."
+msgstr ""
+
+#. 0: node
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "This picks up again when {0} answers. Guests set to start at boot start then."
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "It stays off until someone powers it on. Guests set to start at boot start then."
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Guests that don’t shut down in time are forced off."
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Nothing starts here until you exit maintenance. After that, Move Back brings the guests that were moved to other nodes back here."
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Move Back brings the guests that were moved to other nodes back here, one at a time."
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Start Guests starts every guest that was running before, in startup order."
+msgstr ""
+
+#. 0: id; 1: op ? ` · ${powerSourceLabel(op)}` \\: ''; 2: op?.finishedAt ? ` · Finished ${when(op.finishedAt)}` \\: op?.startedAt ? ` · Started ${when(op.startedAt)}` \\: ''
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Operation {0}{1}{2}"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Retry it, skip it and carry on with the others, or abort."
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Aborting leaves the host running; guests already stopped stay stopped."
+msgstr ""
+
+#. 0: guest.taskId
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Start queued as task {0}"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "<0/> Power off the guests that are still running, without waiting? Unsaved data in them may be lost."
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Force Stop Now"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Start Guests"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Move Back"
+msgstr ""
+
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Moving Back…"
+msgstr ""
+
+#. 0: node
+#: src/lib/components/zen/System/Power/Operation.svelte
+msgid "Exit maintenance on {0} first"
+msgstr ""
+
+#: src/lib/components/zen/System/Updates/Packages.svelte
+msgid "Reboot Now…"
+msgstr ""
+
+#: src/lib/components/custom/Jail/Create/Network.svelte
+#: src/lib/components/custom/Jail/Create/Network.svelte
+#: src/lib/components/custom/Jail/Network/Form.svelte
+#: src/lib/components/custom/Jail/Network/Form.svelte
+#: src/lib/components/custom/Jail/Template/View.svelte
+msgid "IPv6 Link-Local"
+msgstr ""
+
+#: src/lib/components/custom/Jail/Create/Network.svelte
+#: src/lib/components/custom/Jail/Network/Form.svelte
+msgid "SLAAC and static IPv6 addresses already include a link-local address."
+msgstr ""
+
+#: src/lib/components/custom/Jail/Create/Network.svelte
+#: src/lib/components/custom/Jail/Network/Form.svelte
+msgid "Enable an IPv6 link-local (fe80::) address on this interface without SLAAC or a static IPv6 address."
 msgstr ""

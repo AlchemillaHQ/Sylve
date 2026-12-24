@@ -375,6 +375,24 @@ func (s *Service) CleanupMigrationSnapshots(ctx context.Context, dataset string)
 	return s.destroyDatasetMigrationSnapshots(ctx, dataset)
 }
 
+func (s *Service) DiscardMigrationReceive(ctx context.Context, dataset string, guids []string) error {
+	exists, err := s.localDatasetExists(ctx, dataset)
+	if err != nil || !exists {
+		return err
+	}
+	snapshots, err := s.GZFS.ZFS.ListWithPrefix(ctx, gzfs.DatasetTypeSnapshot, dataset, false)
+	if err != nil {
+		return err
+	}
+	if slices.ContainsFunc(snapshots, func(snapshot *gzfs.Dataset) bool {
+		name, found := strings.CutPrefix(snapshot.Name, dataset+"@")
+		return found && isGeneratedMigrationSnapshotName(name) && snapshot.GUID != "" && slices.Contains(guids, snapshot.GUID)
+	}) {
+		return s.PrepareMigrationReceive(ctx, dataset)
+	}
+	return s.destroyDatasetMigrationSnapshots(ctx, dataset)
+}
+
 func (s *Service) ValidateMigratedVMRoots(ctx context.Context, rid uint, roots []string) ([]string, error) {
 	return s.validateMigratedGuestRoots(ctx, "virtual-machines", rid, roots)
 }
@@ -594,4 +612,13 @@ func isGeneratedMigrationSnapshotName(shortName string) bool {
 		}
 	}
 	return false
+}
+
+func (s *Service) requireReplicatedGuestIdentityPlacement(ctx context.Context, guestKind string, guestID uint) error {
+	if s != nil && s.Cluster != nil {
+		if err := s.Cluster.ReclaimReplicatedGuestIdentity(ctx, guestKind, guestID); err != nil {
+			return fmt.Errorf("guest_identity_reclaim_failed: %w", err)
+		}
+	}
+	return s.requireLocalGuestIdentityPlacement(ctx, guestKind, guestID)
 }

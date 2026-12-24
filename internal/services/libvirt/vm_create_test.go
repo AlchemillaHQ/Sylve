@@ -628,6 +628,49 @@ func TestValidateCreate_AllowsDisabledVNCWithZeroPort(t *testing.T) {
 	}
 }
 
+func TestValidateCreateLeavesAZeroVNCPortToCreate(t *testing.T) {
+	t.Setenv("SYLVE_DATA_PATH", t.TempDir())
+	db := testutil.NewSQLiteTestDB(t, &vmModels.VM{}, &vmModels.VMStorageDataset{})
+	svc := newVMCreatePrecheckTestService(db, nil, nil)
+
+	req := testCreateRequest(521, 0)
+	req.VNCBind = "127.0.0.1"
+	if err := svc.validateCreate(req, context.Background()); err != nil {
+		t.Fatalf("VNC on with port 0: %v", err)
+	}
+
+	req.VNCPort = -1
+	if err := svc.validateCreate(req, context.Background()); err == nil || err.Error() != "vnc_port_must_be_between_1_and_65535" {
+		t.Fatalf("VNC on with port -1: %v", err)
+	}
+}
+
+func TestClaimNewVMVNCPort(t *testing.T) {
+	db := testutil.NewSQLiteTestDB(t, &vmModels.VM{})
+	svc := &Service{DB: db}
+	for _, vm := range []vmModels.VM{
+		{RID: 1, Name: "running", VNCEnabled: true, VNCPort: 5900},
+		{RID: 2, Name: "stopped", VNCEnabled: true, VNCPort: 5901},
+	} {
+		if err := db.Create(&vm).Error; err != nil {
+			t.Fatalf("seed VM %s: %v", vm.Name, err)
+		}
+	}
+
+	port, err := svc.claimNewVMVNCPort(0)
+	if err != nil || port <= 5901 || port > 65535 {
+		t.Fatalf("auto port = %d, %v; want a free port above 5901", port, err)
+	}
+
+	if _, err := svc.claimNewVMVNCPort(5901); err == nil || err.Error() != "vnc_port_already_in_use_by_another_vm" {
+		t.Fatalf("taken port error = %v, want vnc_port_already_in_use_by_another_vm", err)
+	}
+
+	if port, err := svc.claimNewVMVNCPort(6100); err != nil || port != 6100 {
+		t.Fatalf("free requested port = %d, %v; want 6100", port, err)
+	}
+}
+
 func TestValidateCreate_FailsWhenVNCBindInvalid(t *testing.T) {
 	db := testutil.NewSQLiteTestDB(t, &vmModels.VM{}, &vmModels.VMStorageDataset{})
 	svc := newVMCreatePrecheckTestService(db, nil, nil)

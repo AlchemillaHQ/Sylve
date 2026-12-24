@@ -78,6 +78,7 @@ const (
 
 	replicationControlDefaultTimeout       = 30 * time.Second
 	replicationControlCatchupTimeout       = 2 * time.Hour
+	replicationMaintenanceDemoteTimeout    = time.Hour + time.Minute
 	replicationPromotionRecoveryWindow     = 2 * time.Minute
 	replicationTerminalEventRecreateWindow = 10 * time.Minute
 
@@ -532,6 +533,9 @@ func (s *Service) registerReplicationJob() {
 }
 
 func (s *Service) handleReplicationJob(ctx context.Context, payload replicationJobPayload) error {
+	if err := s.admitHostPower(); err != nil {
+		return err
+	}
 	admittedCtx, release, err := s.enterMutation(ctx)
 	if err != nil {
 		return err
@@ -3647,6 +3651,9 @@ func (s *Service) replicatePolicyGenerationToTarget(
 		return result, fmt.Errorf("no_source_datasets_found")
 	}
 	result.sourceDatasets = append([]string(nil), sourceDatasets...)
+	if strings.TrimSpace(transitionRunID) == "" && !transitionStateInProgress(policy.TransitionState) {
+		s.cleanupLocalRetiredReplicationLineage(ctx, policy.ID, sourceDatasets)
+	}
 	snapshotErr := s.CreateReplicationSnapshotGroup(ctx, sourceDatasets, snapshotName)
 	snapshotCreatedHere := snapshotErr == nil
 	generationVerifiedOnTarget := false
@@ -4790,6 +4797,10 @@ func (s *Service) runFailoverControllerLeaderTick(
 	if err != nil {
 		return err
 	}
+	maintenance, err := s.nodesInMaintenance()
+	if err != nil {
+		return err
+	}
 	var forceQuorumChecked bool
 	var forceQuorumOK bool
 	var forceQuorumErr error
@@ -4835,6 +4846,26 @@ func (s *Service) runFailoverControllerLeaderTick(
 		} else if failoverMode != clusterModels.ReplicationFailoverAutoForce &&
 			!(transitionRunning && policy.TransitionAllowUnsafe) {
 			s.resetForcedPromotionObservation(policy.ID)
+		}
+
+		if _, ownerInMaintenance := maintenance[owner]; ownerInMaintenance && status != "online" && !transitionRunning {
+			s.resetForcedPromotionObservation(policy.ID)
+			s.downMissesReset(policy.ID)
+			if failoverMode != clusterModels.ReplicationFailoverManual {
+				s.createFailoverWarningOnce(policy.ID, owner, clusterModels.ReplicationEvent{
+					PolicyID:     &policy.ID,
+					EventType:    "failover",
+					Status:       replicationEventStatusDegraded,
+					Message:      "owner_in_maintenance_promotion_suppressed",
+					Error:        "owner_node_in_maintenance",
+					SourceNodeID: owner,
+					GuestType:    policy.GuestType,
+					GuestID:      policy.GuestID,
+					StartedAt:    now,
+					CompletedAt:  &now,
+				})
+			}
+			continue
 		}
 
 		var forceDecision replicationForcedPromotionDecision
@@ -4887,6 +4918,9 @@ func (s *Service) runFailoverControllerLeaderTick(
 				sourceOnline := false
 				if sourceNode, ok := nodeByID[strings.TrimSpace(policy.SourceNodeID)]; ok {
 					sourceOnline = strings.ToLower(strings.TrimSpace(sourceNode.Status)) == "online"
+				}
+				if _, sourceInMaintenance := maintenance[strings.TrimSpace(policy.SourceNodeID)]; sourceInMaintenance {
+					sourceOnline = false
 				}
 				if sourceOnline {
 					fbVal := s.failbackHitsIncr(policy.ID)
@@ -5152,6 +5186,10 @@ func (s *Service) selectFailoverTargetWithReadiness(
 	if policy == nil {
 		return "", fmt.Errorf("policy_required")
 	}
+	maintenance, err := s.nodesInMaintenance()
+	if err != nil {
+		return "", err
+	}
 
 	targets := append([]clusterModels.ReplicationPolicyTarget{}, policy.Targets...)
 	sort.SliceStable(targets, func(i, j int) bool {
@@ -5190,6 +5228,9 @@ func (s *Service) selectFailoverTargetWithReadiness(
 			continue
 		}
 		if strings.ToLower(strings.TrimSpace(node.Status)) != "online" {
+			continue
+		}
+		if _, inMaintenance := maintenance[nodeID]; inMaintenance {
 			continue
 		}
 		if requireCompleteGeneration && !replicationTargetEligibleForPromotion(
@@ -5366,6 +5407,9 @@ func (s *Service) EnqueueReplicationPolicyFailover(
 	}
 	if !nodeOnlineByID(nodeByID, targetNodeID) {
 		return fmt.Errorf("replication_target_node_offline")
+	}
+	if err := s.requireNodeNotInMaintenance(targetNodeID); err != nil {
+		return err
 	}
 	if unsafeFailover {
 		if err := s.validateUnsafeFailoverTargetGeneration(policy, targetNodeID); err != nil {
@@ -5568,6 +5612,9 @@ func (s *Service) requestReplicationPolicyFailover(
 	if !nodeOnlineByID(nodeByID, targetNodeID) {
 		return fmt.Errorf("replication_target_node_offline")
 	}
+	if err := s.requireNodeNotInMaintenance(targetNodeID); err != nil {
+		return err
+	}
 	if unsafeFailover {
 		if err := s.validateUnsafeFailoverTargetGeneration(policy, targetNodeID); err != nil {
 			return err
@@ -5669,6 +5716,8 @@ func (s *Service) runPolicyOwnershipTransition(
 		options.MovePinnedSource = policy.TransitionMovePinnedSource
 		options.TriggerValidationRun = policy.TransitionTriggerValidationRun
 		requireDemoteAck = !options.AllowUnsafe
+	} else if err := s.requireNodeNotInMaintenance(targetNodeID); err != nil {
+		return err
 	}
 	nextEpoch := currentEpoch + 1
 	rotatedTargets := rotatedReplicationPolicyTargets(policy, previousOwner, targetNodeID, nextEpoch)
@@ -6056,7 +6105,17 @@ func (s *Service) runPolicyOwnershipTransition(
 		if transition.DemotedAt == nil {
 			updateTransitionEvent(replicationEventStatusDemoting, reason+"_demote_requested", nil, false)
 			var demoteErr error
-			if strings.TrimSpace(previousOwner) == strings.TrimSpace(s.Cluster.LocalNodeID()) {
+			ownerLocal := strings.TrimSpace(previousOwner) == strings.TrimSpace(s.Cluster.LocalNodeID())
+			if s.nodeInMaintenance(previousOwner) {
+				demoteErr = s.withReplicationTransitionLeaseKeeper(ctx, policy, previousOwner, currentEpoch, reason,
+					func(operationCtx context.Context) error {
+						if ownerLocal {
+							return s.DemoteReplicationPolicyForTransition(operationCtx, policy.ID, currentEpoch, transition.RunID)
+						}
+						return s.forwardDemoteReplicationPolicyWithin(operationCtx, previousOwner, policy.ID, currentEpoch,
+							transition.RunID, replicationMaintenanceDemoteTimeout)
+					})
+			} else if ownerLocal {
 				demoteErr = s.DemoteReplicationPolicyForTransition(
 					ctx,
 					policy.ID,
@@ -6419,9 +6478,20 @@ func (s *Service) forwardActivateReplicationPolicy(
 }
 
 func (s *Service) forwardDemoteReplicationPolicy(nodeID string, policyID uint, ownerEpoch uint64, transitionRunID string) error {
-	return s.callNodeWithRetry(context.Background(), nodeID, "replication-demote", transitionRequest{
+	return s.forwardDemoteReplicationPolicyWithin(context.Background(), nodeID, policyID, ownerEpoch, transitionRunID, replicationControlDefaultTimeout)
+}
+
+func (s *Service) forwardDemoteReplicationPolicyWithin(
+	ctx context.Context,
+	nodeID string,
+	policyID uint,
+	ownerEpoch uint64,
+	transitionRunID string,
+	timeout time.Duration,
+) error {
+	return s.callNodeWithRetry(ctx, nodeID, "replication-demote", transitionRequest{
 		PolicyID: policyID, OwnerEpoch: ownerEpoch, TransitionRunID: strings.TrimSpace(transitionRunID),
-	}, replicationControlDefaultTimeout)
+	}, timeout)
 }
 
 func (s *Service) forwardCatchupReplicationPolicy(
@@ -7129,7 +7199,18 @@ func (s *Service) cleanupLocalReplicationDatasetsByProvenance(
 	}
 	selected := selectProvenanceDatasets(append(filesystems, volumes...), properties, policyID, protectedRoots)
 	for i := len(selected) - 1; i >= 0; i-- {
-		if err := s.destroyLocalDatasetIncludingDependentsWithRetry(ctx, selected[i], 20, 500*time.Millisecond); err != nil {
+		if _, siblingRoot, ok := replicationLineageSibling(selected[i]); ok && siblingRoot == selected[i] {
+			lineageErr := s.destroyLocalRetiredReplicationLineage(ctx, selected[i], policyID)
+			if lineageErr == nil {
+				continue
+			}
+			logger.L.Warn().
+				Err(lineageErr).
+				Uint("policy_id", policyID).
+				Str("dataset", selected[i]).
+				Msg("replication_lineage_destroy_fell_back")
+		}
+		if err := s.destroyLocalDatasetIncludingDependentsWithRetry(ctx, selected[i], 20, 500*time.Millisecond, protectedRoots); err != nil {
 			return fmt.Errorf("destroy_proven_replication_dataset_%s_failed: %w", selected[i], err)
 		}
 	}
@@ -7366,6 +7447,16 @@ func (s *Service) CleanupReplicationPolicyDeleteLocalBestEffort(
 
 	// Never remove the active owner's primary dataset during policy delete.
 	if localNodeID == ownerNodeID {
+		if err := s.reclaimLocalReplicationLineage(ctx, datasets, policy.ID); err != nil {
+			cleanupErrs = append(cleanupErrs, fmt.Sprintf("reclaim_replication_lineage_failed: %v", err))
+		}
+		// Historical `_gen-*` siblings are not deleted by name. Only the
+		// provenance-aware remote generation primitives may remove them; an
+		// unknown local sibling could be user-owned data with a coincidental
+		// name. Leaving such residue is safer than destructive guessing.
+		if err := s.cleanupLocalReplicationDatasetsByProvenance(ctx, policy.ID, datasets); err != nil {
+			cleanupErrs = append(cleanupErrs, fmt.Sprintf("cleanup_proven_replication_datasets_failed: %v", err))
+		}
 		if err := s.cleanupLocalReplicationPolicySnapshots(
 			ctx,
 			policy.ID,
@@ -7375,13 +7466,6 @@ func (s *Service) CleanupReplicationPolicyDeleteLocalBestEffort(
 		); err != nil {
 			cleanupErrs = append(cleanupErrs, fmt.Sprintf("cleanup_policy_snapshots_failed: %v", err))
 		}
-		// Historical `_gen-*` siblings are not deleted by name. Only the
-		// provenance-aware remote generation primitives may remove them; an
-		// unknown local sibling could be user-owned data with a coincidental
-		// name. Leaving such residue is safer than destructive guessing.
-		if err := s.cleanupLocalReplicationDatasetsByProvenance(ctx, policy.ID, datasets); err != nil {
-			cleanupErrs = append(cleanupErrs, fmt.Sprintf("cleanup_proven_replication_datasets_failed: %v", err))
-		}
 	} else {
 		driver, driverErr := s.replicationGuestDriver(policy.GuestType)
 		if driverErr != nil {
@@ -7390,14 +7474,14 @@ func (s *Service) CleanupReplicationPolicyDeleteLocalBestEffort(
 			cleanupErrs = append(cleanupErrs, fmt.Sprintf("demote_before_cleanup_failed: %v", demoteErr))
 		}
 
+		if err := s.cleanupLocalReplicationDatasetsByProvenance(ctx, policy.ID, nil); err != nil {
+			cleanupErrs = append(cleanupErrs, fmt.Sprintf("cleanup_proven_replication_datasets_failed: %v", err))
+		}
 		for _, dataset := range datasets {
-			if err := s.destroyLocalDatasetIncludingDependentsWithRetry(ctx, dataset, 20, 500*time.Millisecond); err != nil {
+			if err := s.destroyLocalDatasetIncludingDependentsWithRetry(ctx, dataset, 20, 500*time.Millisecond, nil); err != nil {
 				cleanupErrs = append(cleanupErrs, fmt.Sprintf("destroy_local_replica_dataset_%s_failed: %v", dataset, err))
 				continue
 			}
-		}
-		if err := s.cleanupLocalReplicationDatasetsByProvenance(ctx, policy.ID, nil); err != nil {
-			cleanupErrs = append(cleanupErrs, fmt.Sprintf("cleanup_proven_replication_datasets_failed: %v", err))
 		}
 
 		switch strings.TrimSpace(policy.GuestType) {
@@ -7587,6 +7671,9 @@ func (s *Service) demoteReplicationPolicy(
 	driver, err := s.replicationGuestDriver(policy.GuestType)
 	if err != nil {
 		return err
+	}
+	if policy.GuestType == clusterModels.ReplicationGuestTypeVM && s.demoteGracefully() {
+		return s.haltVMIfPresentForTransitionContext(ctx, policy.GuestID, transitionRunID, "shutdown")
 	}
 	if err := driver.demote(ctx, policy.GuestID, transitionRunID); err != nil {
 		return err
@@ -7897,6 +7984,11 @@ func (s *Service) activateReplicationPolicy(
 	driver, err := s.replicationGuestDriver(policy.GuestType)
 	if err != nil {
 		return err
+	}
+	if datasets, findErr := s.findLocalGuestDatasets(ctx, policy.GuestType, policy.GuestID); findErr == nil {
+		if reclaimErr := s.reclaimLocalReplicationLineage(ctx, datasets, policy.ID); reclaimErr != nil {
+			return fmt.Errorf("replication_activation_lineage_reclaim_failed: %w", reclaimErr)
+		}
 	}
 	running, stateErr := s.isReplicationGuestRunning(policy.GuestType, policy.GuestID)
 	if stateErr != nil {
@@ -8329,7 +8421,7 @@ func (s *Service) activateReplicationJail(
 	transitionRunID string,
 	desiredRunning bool,
 ) error {
-	if err := s.requireLocalGuestIdentityPlacement(ctx, clusterModels.ReplicationGuestTypeJail, ctID); err != nil {
+	if err := s.requireReplicatedGuestIdentityPlacement(ctx, clusterModels.ReplicationGuestTypeJail, ctID); err != nil {
 		return err
 	}
 	running, stateErr := s.isReplicationGuestRunning(clusterModels.ReplicationGuestTypeJail, ctID)
@@ -8388,7 +8480,7 @@ func (s *Service) activateReplicationVMWithRegistrationRecovery(
 	desiredRunning bool,
 	recoverMissingRegistration bool,
 ) error {
-	if err := s.requireLocalGuestIdentityPlacement(ctx, clusterModels.ReplicationGuestTypeVM, rid); err != nil {
+	if err := s.requireReplicatedGuestIdentityPlacement(ctx, clusterModels.ReplicationGuestTypeVM, rid); err != nil {
 		return err
 	}
 	running, stateErr := s.isReplicationGuestRunning(clusterModels.ReplicationGuestTypeVM, rid)
@@ -10070,10 +10162,16 @@ func (s *Service) isReplicationGuestIntentionallyStopped(guestType string, guest
 }
 
 func (s *Service) recoverCrashedReplicationGuests(ctx context.Context) error {
+	if s.admitHostPower() != nil {
+		return nil
+	}
 
 	localNodeID := strings.TrimSpace(s.Cluster.LocalNodeID())
 	if localNodeID == "" {
 		return nil
+	}
+	if inMaintenance, err := s.localNodeInMaintenance(); err != nil || inMaintenance {
+		return err
 	}
 
 	var policies []clusterModels.ReplicationPolicy
@@ -10113,7 +10211,7 @@ func (s *Service) recoverCrashedReplicationGuests(ctx context.Context) error {
 				Msg("replication_crash_recovery_intentional_stop_check_failed")
 			continue
 		}
-		if intentionallyStopped {
+		if intentionallyStopped || s.heldStoppedByHostPower(policy.GuestType, policy.GuestID) {
 			s.crashMissesReset(policy.ID)
 			continue
 		}

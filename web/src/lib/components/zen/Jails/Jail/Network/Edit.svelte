@@ -56,6 +56,7 @@ under sponsorship from the FreeBSD Foundation.
 		switches,
 		objects,
 		hostAdmin,
+		running = false,
 		onClose,
 		onSaved
 	}: {
@@ -65,6 +66,7 @@ under sponsorship from the FreeBSD Foundation.
 		switches: SwitchChoice[];
 		objects: NetworkObject[];
 		hostAdmin: boolean;
+		running?: boolean;
 		onClose: () => void;
 		onSaved: () => void;
 	} = $props();
@@ -81,10 +83,14 @@ under sponsorship from the FreeBSD Foundation.
 		)
 	);
 	const lifetime = new AbortController();
+	const learned = current
+		? [current.dhcp ? 'DHCP' : '', current.slaac ? 'SLAAC' : ''].filter(Boolean).join(' and ')
+		: '';
 
-	function modeOf(auto: boolean | null, object: number | null): AddressMode {
+	function modeOf(auto: boolean | null, object: number | null, linkLocal = false): AddressMode {
 		if (auto) return 'auto';
-		return object ? 'static' : 'off';
+		if (object) return 'static';
+		return linkLocal ? 'linklocal' : 'off';
 	}
 
 	function ref(value: number | null | undefined): string {
@@ -103,7 +109,9 @@ under sponsorship from the FreeBSD Foundation.
 			: ((linux ? 'static' : 'auto') as AddressMode),
 		ipv4: current && !current.dhcp ? ref(current.ipv4Id) : '',
 		ipv4Gateway: current && !current.dhcp ? ref(current.ipv4GwId) : '',
-		ipv6Mode: current ? modeOf(current.slaac, current.ipv6Id) : ('off' as AddressMode),
+		ipv6Mode: current
+			? modeOf(current.slaac, current.ipv6Id, current.ipv6LinkLocal)
+			: ('off' as AddressMode),
 		ipv6: current && !current.slaac ? ref(current.ipv6Id) : '',
 		ipv6Gateway: current && !current.slaac ? ref(current.ipv6GwId) : '',
 		mac: ref(current?.macId),
@@ -131,6 +139,7 @@ under sponsorship from the FreeBSD Foundation.
 		lifetime.abort();
 	});
 
+	let locked = $derived(running && current !== null);
 	let choice = $derived(switches.find((entry) => entry.value === draft.switch) ?? null);
 	let filtering = $derived(draft.kind === 'switch' && Boolean(choice?.vlanFiltering));
 	let interfaceChoices = $derived(
@@ -302,6 +311,7 @@ under sponsorship from the FreeBSD Foundation.
 			ip6gwRaw: v6 ? rawValue(draft.ipv6Gateway) : '',
 			dhcp: draft.ipv4Mode === 'auto',
 			slaac: draft.ipv6Mode === 'auto',
+			ipv6LinkLocal: draft.ipv6Mode === 'linklocal',
 			defaultGateway: draft.gateway && !gatewayBlock
 		};
 		if (draft.kind === 'interface') {
@@ -358,7 +368,8 @@ under sponsorship from the FreeBSD Foundation.
 	label: string,
 	options: { value: string; label: string; blocked?: string }[],
 	value: string,
-	onChange: (value: string) => void
+	onChange: (value: string) => void,
+	disabled: boolean = false
 )}
 	<div
 		class="bg-muted inline-flex h-9 shrink-0 items-center rounded-md p-0.5"
@@ -392,10 +403,11 @@ under sponsorship from the FreeBSD Foundation.
 					type="button"
 					role="radio"
 					aria-checked={value === option.value}
-					class="h-8 rounded px-3 text-sm transition-colors {value === option.value
+					class="h-8 rounded px-3 text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-60 {value ===
+					option.value
 						? 'bg-background font-medium shadow-sm'
 						: 'text-muted-foreground hover:text-foreground'}"
-					disabled={saving}
+					disabled={saving || disabled}
 					onclick={() => onChange(option.value)}
 				>
 					{option.label}
@@ -422,7 +434,8 @@ under sponsorship from the FreeBSD Foundation.
 				`IPv${family}`,
 				ADDRESS_MODES[family].filter((option) => !linux || option.linux),
 				mode,
-				(value) => setMode(family, value)
+				(value) => setMode(family, value),
+				locked
 			)}
 		</div>
 		{#if mode === 'static'}
@@ -441,7 +454,7 @@ under sponsorship from the FreeBSD Foundation.
 						search="Search or type an address…"
 						empty="No unused networks. Type an address."
 						custom={typedAddress(family, true)}
-						disabled={saving}
+						disabled={saving || locked}
 						invalid={Boolean(problem(field))}
 						describedBy={described(field)}
 						onChange={(value) => {
@@ -465,7 +478,7 @@ under sponsorship from the FreeBSD Foundation.
 						search="Search or type an address…"
 						empty="No hosts. Type an address."
 						custom={typedAddress(family, false)}
-						disabled={saving}
+						disabled={saving || locked}
 						invalid={Boolean(problem(gateway))}
 						describedBy={described(gateway)}
 						onChange={(value) => {
@@ -495,6 +508,28 @@ under sponsorship from the FreeBSD Foundation.
 	onSubmit={() => void submit()}
 	{onClose}
 >
+	{#if locked}
+		<div
+			class="bg-muted/40 flex items-start gap-3 rounded-md border px-3 py-2.5 text-sm"
+			role="note"
+		>
+			<span
+				class="icon-[lucide--info] text-muted-foreground mt-0.5 size-4 shrink-0"
+				aria-hidden="true"
+			></span>
+			<div class="min-w-0 flex-1 space-y-1 leading-relaxed">
+				<p>
+					The jail is running, so only the switch{filtering ? ' and its VLANs' : ''} can change.
+				</p>
+				{#if learned}
+					<p class="text-muted-foreground">
+						Its {learned} addresses stay until they expire or the jail restarts.
+					</p>
+				{/if}
+			</div>
+		</div>
+	{/if}
+
 	<FieldBlock
 		id="{id}-name"
 		label="Name"
@@ -507,7 +542,7 @@ under sponsorship from the FreeBSD Foundation.
 			placeholder="Name"
 			autocomplete="off"
 			spellcheck={false}
-			disabled={saving}
+			disabled={saving || locked}
 			oninput={(event) => {
 				draft.name = event.currentTarget.value;
 				named = true;
@@ -594,7 +629,7 @@ under sponsorship from the FreeBSD Foundation.
 					touched.add('interface');
 					suggest(value);
 				}}
-				disabled={saving || interfaces === null}
+				disabled={saving || interfaces === null || locked}
 			>
 				<Select.Trigger
 					id="{id}-interface"
@@ -645,7 +680,7 @@ under sponsorship from the FreeBSD Foundation.
 				search="Search or type a MAC…"
 				empty="No unused MAC objects. Type a MAC."
 				custom={(typed) => (isValidMACAddress(typed) ? typed : '')}
-				disabled={saving}
+				disabled={saving || locked}
 				invalid={Boolean(problem('mac'))}
 				describedBy={described('mac')}
 				onChange={(value) => {
@@ -673,6 +708,7 @@ under sponsorship from the FreeBSD Foundation.
 						(value) => (draft.vlanMode = value as VLANMode)
 					)}
 					<Input
+						class={draft.vlanMode === 'trunk' ? '' : 'sm:col-span-2'}
 						value={draft.vlanUntagged}
 						placeholder={draft.vlanMode === 'trunk' ? 'Untagged VLAN (Optional)' : 'VLAN'}
 						disabled={saving || !draft.vlanMode}
@@ -702,7 +738,7 @@ under sponsorship from the FreeBSD Foundation.
 			help="The jail sends traffic for other networks through this one. Only one network can be the default route."
 			checked={draft.gateway && !gatewayBlock}
 			disabled={saving}
-			blocked={gatewayBlock}
+			blocked={gatewayBlock || (locked ? 'Stop the jail to change it' : '')}
 			onChange={(value) => (draft.gateway = value)}
 		/>
 		{#if problem('gateway')}

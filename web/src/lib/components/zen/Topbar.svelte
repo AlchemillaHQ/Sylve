@@ -12,25 +12,35 @@ under sponsorship from the FreeBSD Foundation.
 	import { page } from '$app/state';
 	import { languageArr, storage } from '$lib';
 	import { getJWTClaims, logOut } from '$lib/api/auth';
+	import TwoFactor from '$lib/components/custom/Authentication/TwoFactor.svelte';
+	import ChangePassword from '$lib/components/custom/Authentication/ChangePassword.svelte';
+	import TaskActivity from '$lib/components/custom/Task/Activity.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
 	import * as Sidebar from '$lib/components/ui/sidebar/index.js';
 	import { isDemoMode } from '$lib/demo/runtime';
-	import { setInterface } from '$lib/stores/interface.svelte';
+	import { setInterface, toggleHighContrast, ui } from '$lib/stores/interface.svelte';
 	import { resolveNodeHostname } from '$lib/utils/enabled-services';
 	import { mode, toggleMode } from 'mode-watcher';
 	import { loadLocale } from 'wuchale/load-utils';
 	import Alerts from './Alerts.svelte';
+	import { cluster, loadCluster } from './cluster.svelte';
 	import NodeSwitcher from './NodeSwitcher.svelte';
 	import { isDatacenterScope } from './sitemap';
 
-	const username = getJWTClaims()?.custom_claims.username;
+	const claims = getJWTClaims()?.custom_claims;
+	const username = claims?.username;
+	const hasSylvePassword = ['sylve', 'sylve-passkey'].includes(claims?.authType ?? '');
 	let node = $derived(
 		resolveNodeHostname(page.url.pathname) || storage.hostname || storage.localHostname || ''
 	);
 	let datacenter = $derived(isDatacenterScope(page.url.pathname));
 	let languages = $state(false);
 	let picked = false;
+	let twoFactorOpen = $state(false);
+	let passwordOpen = $state(false);
+
+	void loadCluster();
 </script>
 
 <header class="bg-card flex h-14 shrink-0 items-center gap-2 border-b px-3 md:px-4">
@@ -39,6 +49,35 @@ under sponsorship from the FreeBSD Foundation.
 	<NodeSwitcher {node} {datacenter} />
 
 	<div class="ml-auto flex items-center gap-1">
+		<TaskActivity hostname={node} clustered={cluster.enabled}>
+			{#snippet trigger({ open, expanded, active, failed, label })}
+				<Button
+					variant="ghost"
+					size="icon"
+					class="relative"
+					aria-label={label}
+					aria-haspopup="dialog"
+					aria-expanded={expanded}
+					onclick={open}
+				>
+					<span
+						class="{failed
+							? 'icon-[lucide--circle-alert] text-destructive'
+							: active > 0
+								? 'icon-[lucide--loader-circle] animate-spin motion-reduce:animate-none'
+								: 'icon-[lucide--clock]'} size-5"
+						aria-hidden="true"
+					></span>
+					{#if active > 0}
+						<span
+							class="bg-primary text-primary-foreground absolute top-1 right-1 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-medium"
+						>
+							{active > 99 ? '99+' : active}
+						</span>
+					{/if}
+				</Button>
+			{/snippet}
+		</TaskActivity>
 		<Alerts />
 
 		<DropdownMenu.Root>
@@ -53,13 +92,12 @@ under sponsorship from the FreeBSD Foundation.
 				{/snippet}
 			</DropdownMenu.Trigger>
 			<DropdownMenu.Content class="w-56" align="end">
-				<DropdownMenu.Item class="cursor-pointer" onclick={toggleMode}>
-					<span class="icon-[lucide--sun-moon] size-4"></span>
-					<span>Color Theme</span>
-					<span class="text-muted-foreground ml-auto text-xs">
-						{#if mode.current === 'dark'}Dark{:else}Light{/if}
-					</span>
-				</DropdownMenu.Item>
+				{#if !isDemoMode}
+					<DropdownMenu.Item class="cursor-pointer" onclick={() => (twoFactorOpen = true)}>
+						<span class="icon-[lucide--shield-check] size-4"></span>
+						<span>2FA</span>
+					</DropdownMenu.Item>
+				{/if}
 
 				<DropdownMenu.Sub
 					bind:open={
@@ -91,6 +129,29 @@ under sponsorship from the FreeBSD Foundation.
 					</DropdownMenu.SubContent>
 				</DropdownMenu.Sub>
 
+				{#if hasSylvePassword}
+					<DropdownMenu.Item class="cursor-pointer" onclick={() => (passwordOpen = true)}>
+						<span class="icon-[lucide--key-round] size-4"></span>
+						<span>Password</span>
+					</DropdownMenu.Item>
+				{/if}
+
+				<DropdownMenu.Item class="cursor-pointer" onclick={toggleMode}>
+					<span class="icon-[lucide--sun-moon] size-4"></span>
+					<span>Color Theme</span>
+					<span class="text-muted-foreground ml-auto text-xs">
+						{#if mode.current === 'dark'}Dark{:else}Light{/if}
+					</span>
+				</DropdownMenu.Item>
+
+				<DropdownMenu.Item class="cursor-pointer" onclick={toggleHighContrast}>
+					<span class="icon-[lucide--contrast] size-4"></span>
+					<span>High Contrast</span>
+					<span class="text-muted-foreground ml-auto text-xs">
+						{ui.highContrast ? 'On' : 'Off'}
+					</span>
+				</DropdownMenu.Item>
+
 				<DropdownMenu.Item class="cursor-pointer" onclick={() => setInterface('classic')}>
 					<span class="icon-[lucide--arrow-left-right] size-4"></span>
 					<span>Commander Mode</span>
@@ -107,3 +168,11 @@ under sponsorship from the FreeBSD Foundation.
 		</DropdownMenu.Root>
 	</div>
 </header>
+
+{#if twoFactorOpen}
+	<TwoFactor onClose={() => (twoFactorOpen = false)} />
+{/if}
+
+{#if passwordOpen}
+	<ChangePassword onClose={() => (passwordOpen = false)} />
+{/if}

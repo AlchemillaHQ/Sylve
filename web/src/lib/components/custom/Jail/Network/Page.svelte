@@ -143,6 +143,11 @@ under sponsorship from the FreeBSD Foundation.
 			jailState.current.state === 'INACTIVE' &&
 			!jailState.current.pendingAction
 	);
+	let running = $derived(
+		jailState.current?.ctId === data.ctId &&
+			jailState.current.state === 'ACTIVE' &&
+			!jailState.current.pendingAction
+	);
 
 	onMount(() => {
 		if (data.jailError) handleAPIError(data.jailError);
@@ -205,13 +210,16 @@ under sponsorship from the FreeBSD Foundation.
 				? 'SLAAC'
 				: network.ipv6Id
 					? ipGatewayFormatter(network.ipv6Obj, network.ipv6GwObj)
-					: '-'
+					: network.ipv6LinkLocal
+						? 'Link-Local'
+						: '-'
 		}));
 		return { rows, columns };
 	});
 
 	let activeRows: Row[] = $state([]);
 	let activeRow = $derived(activeRows.length === 1 ? activeRows[0] : null);
+	let editable = $derived(inactive || (running && !activeRow?.hostInterface));
 	let query = $state('');
 	let deleting = $state(false);
 
@@ -283,8 +291,8 @@ under sponsorship from the FreeBSD Foundation.
 				size="sm"
 				class="h-6"
 				variant="outline"
-				disabled={!inactive}
-				title={inactive ? 'Edit network' : 'Stop the jail before changing its network'}
+				disabled={!editable}
+				title={editable ? 'Edit network' : 'Stop the jail before changing its network'}
 				onclick={() => {
 					modals.edit.id = Number(activeRow?.id);
 					modals.edit.open = true;
@@ -371,6 +379,7 @@ under sponsorship from the FreeBSD Foundation.
 		networkSwitches={currentSwitches}
 		networkId={modals.edit.id}
 		canUseHostInterface={isHostAdmin}
+		{running}
 		onSaved={reloadNetworkData}
 	/>
 {/if}

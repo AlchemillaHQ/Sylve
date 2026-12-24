@@ -86,7 +86,7 @@ export const FIELD_STEP: Record<Field, Step> = {
 	hooks: 'advanced'
 };
 
-export type AddressMode = 'off' | 'auto' | 'static';
+export type AddressMode = 'off' | 'auto' | 'static' | 'linklocal';
 
 export type Draft = {
 	name: string;
@@ -236,7 +236,7 @@ export function baseChoices(downloads: Download[], bootstraps: BootstrapEntry[])
 				value: `bootstrap:${entry.name}`,
 				label: entry.label,
 				detail: 'Downloaded base',
-				blocked: ''
+				blocked: entry.endOfLife ? `Support ended on ${entry.supportEnds}` : ''
 			})),
 		...downloads
 			.filter((download) => download.uType === 'base-rootfs' && download.status === 'done')
@@ -290,6 +290,7 @@ export const ADDRESS_MODES: Record<4 | 6, { value: AddressMode; label: string; l
 		6: [
 			{ value: 'auto', label: 'SLAAC', linux: false },
 			{ value: 'static', label: 'Static', linux: true },
+			{ value: 'linklocal', label: 'Link-Local', linux: true },
 			{ value: 'off', label: 'None', linux: true }
 		]
 	};
@@ -400,7 +401,9 @@ export function problems(draft: Draft, context: Context): Partial<Record<Field, 
 	else if (pool?.blocked) issues.pool = pool.blocked;
 
 	if (draft.source === 'base') {
+		const base = context.bases.find((entry) => entry.value === draft.base);
 		if (!draft.base) issues.base = 'Required';
+		else if (base?.blocked) issues.base = base.blocked;
 	} else if (!draft.dataset) {
 		issues.dataset = 'Required';
 	} else if (draft.rename && draft.pool && poolOf(draft.dataset) !== draft.pool) {
@@ -514,6 +517,7 @@ export function createRequest(draft: Draft, hostname: string): CreateData {
 			ipv6GatewayRaw: ipv6 ? rawValue(draft.ipv6Gateway) : '',
 			dhcp: onSwitch && draft.ipv4Mode === 'auto',
 			slaac: onSwitch && draft.ipv6Mode === 'auto',
+			ipv6LinkLocal: onSwitch && draft.ipv6Mode === 'linklocal',
 			resolvConf: draft.dns ? draft.resolvConf : '',
 			vlanFiltering: onSwitch && draft.vlanMode !== '',
 			vlanPolicyMode: onSwitch ? draft.vlanMode : '',

@@ -33,11 +33,18 @@ type LoginRequest struct {
 	Remember bool   `json:"remember"`
 }
 
+type SecondFactorLoginRequest struct {
+	RequestID string `json:"requestId" binding:"required,uuid"`
+	Method    string `json:"method" binding:"required,oneof=totp recovery"`
+	Code      string `json:"code" binding:"required,max=32"`
+}
+
 type SuccessfulLogin struct {
-	Token         string               `json:"token"`
-	Hostname      string               `json:"hostname"`
-	NodeID        string               `json:"nodeId"`
-	BasicSettings models.BasicSettings `json:"basicSettings"`
+	Token             string               `json:"token"`
+	Hostname          string               `json:"hostname"`
+	NodeID            string               `json:"nodeId"`
+	BasicSettings     models.BasicSettings `json:"basicSettings"`
+	RecoveryCodesLeft *int                 `json:"recoveryCodesLeft,omitempty"`
 }
 
 type LoginConfig struct {
@@ -95,19 +102,32 @@ func writeLoginServiceError(c *gin.Context, err error) {
 	}
 
 	switch err.Error() {
-	case "invalid_credentials":
-		writeAuthCodeError(c, http.StatusUnauthorized, "invalid_credentials")
+	case "invalid_credentials", "invalid_second_factor", "second_factor_expired":
+		writeAuthCodeError(c, http.StatusUnauthorized, err.Error())
 	case "invalid_auth_type":
 		writeAuthCodeError(c, http.StatusBadRequest, "invalid_auth_type")
 	case "pam_auth_disabled":
 		writeAuthCodeError(c, http.StatusForbidden, "pam_auth_disabled")
-	case "only_admin_allowed", "no_permissions", "account_locked", "password_auth_disabled", "user_not_registered_in_sylve":
+	case "only_admin_allowed", "no_permissions", "account_locked", "password_auth_disabled", "user_not_registered_in_sylve", "realm_disabled":
 		writeAuthCodeError(c, http.StatusForbidden, err.Error())
-	case "pam_auth_error":
+	case "pam_auth_error", "second_factor_unavailable":
 		writeAuthCodeError(c, http.StatusServiceUnavailable, "authentication_service_unavailable")
 	default:
 		writeAuthCodeError(c, http.StatusInternalServerError, "internal_server_error")
 	}
+}
+
+func respondToLogin(c *gin.Context, authService *auth.Service, result auth.LoginResult) {
+	if result.SecondFactor != nil {
+		c.JSON(http.StatusOK, internal.APIResponse[auth.SecondFactorChallenge]{
+			Status:  "success",
+			Message: "second_factor_required",
+			Error:   "",
+			Data:    *result.SecondFactor,
+		})
+		return
+	}
+	completeLogin(c, authService, result.UserID, result.Token, result.RecoveryCodesLeft)
 }
 
 func completeLogin(
@@ -115,6 +135,7 @@ func completeLogin(
 	authService *auth.Service,
 	userID uint,
 	token string,
+	recoveryCodesLeft *int,
 ) {
 	completed := false
 	defer func() {
@@ -149,10 +170,11 @@ func completeLogin(
 		Message: "login_successful",
 		Error:   "",
 		Data: SuccessfulLogin{
-			Token:         token,
-			Hostname:      hostname,
-			NodeID:        nodeID,
-			BasicSettings: basicSettings,
+			Token:             token,
+			Hostname:          hostname,
+			NodeID:            nodeID,
+			BasicSettings:     basicSettings,
+			RecoveryCodesLeft: recoveryCodesLeft,
 		},
 	})
 	completed = true
@@ -184,7 +206,7 @@ func LoginConfigHandler(authService *auth.Service) gin.HandlerFunc {
 }
 
 // @Summary Login
-// @Description Authenticate an administrator and create a local session
+// @Description Authenticate an administrator and create a local session. Accounts with two-factor authentication get a second_factor_required challenge instead, finished at /auth/login/2fa.
 // @Tags Authentication
 // @Param request body LoginRequest true "Login request body"
 // @Accept json
@@ -222,14 +244,58 @@ func LoginHandler(authService *auth.Service) gin.HandlerFunc {
 			return
 		}
 
-		userId, token, err := authService.CreateJWT(r.Username, r.Password, r.AuthType, r.Remember, c.ClientIP())
-
+		result, err := authService.BeginLogin(r.Username, r.Password, r.AuthType, r.Remember, c.ClientIP())
 		if err != nil {
 			writeLoginServiceError(c, err)
 			return
 		}
 
-		completeLogin(c, authService, userId, token)
+		respondToLogin(c, authService, result)
+	}
+}
+
+// @Summary Finish two-factor login
+// @Description Complete a login that returned second_factor_required with a TOTP code or a recovery code
+// @Tags Authentication
+// @Param request body SecondFactorLoginRequest true "Second factor"
+// @Accept json
+// @Produce json
+// @Success 200 {object} internal.APIResponse[SuccessfulLogin] "Success"
+// @Failure 400 {object} internal.APIResponse[any] "Bad Request"
+// @Failure 401 {object} internal.APIResponse[any] "Unauthorized"
+// @Failure 403 {object} internal.APIResponse[any] "Forbidden"
+// @Failure 413 {object} internal.APIResponse[any] "Request Entity Too Large"
+// @Failure 429 {object} internal.APIResponse[any] "Too Many Requests"
+// @Failure 500 {object} internal.APIResponse[any] "Internal Server Error"
+// @Failure 503 {object} internal.APIResponse[any] "Service Unavailable"
+// @Router /auth/login/2fa [post]
+func SecondFactorLoginHandler(authService *auth.Service) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		setSensitiveAuthResponseHeaders(c)
+
+		var r SecondFactorLoginRequest
+		if err := c.ShouldBindJSON(&r); err != nil {
+			var maxBytesError *http.MaxBytesError
+			if errors.As(err, &maxBytesError) {
+				writeAuthCodeError(c, http.StatusRequestEntityTooLarge, "request_body_too_large")
+				return
+			}
+			c.JSON(http.StatusBadRequest, internal.APIResponse[any]{
+				Status:  "error",
+				Message: "invalid_request_payload",
+				Error:   "validation_error",
+				Data:    utils.MapValidationErrors(err, SecondFactorLoginRequest{}),
+			})
+			return
+		}
+
+		result, err := authService.FinishSecondFactor(r.RequestID, r.Method, r.Code, c.ClientIP())
+		if err != nil {
+			writeLoginServiceError(c, err)
+			return
+		}
+
+		respondToLogin(c, authService, result)
 	}
 }
 

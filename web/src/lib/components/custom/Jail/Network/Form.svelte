@@ -43,6 +43,7 @@ under sponsorship from the FreeBSD Foundation.
 		networkSwitches: SwitchList;
 		networkId: number | null;
 		canUseHostInterface: boolean;
+		running?: boolean;
 		onSaved: () => void | Promise<void>;
 	}
 
@@ -54,6 +55,7 @@ under sponsorship from the FreeBSD Foundation.
 		networkSwitches,
 		networkId,
 		canUseHostInterface,
+		running = false,
 		onSaved
 	}: Props = $props();
 
@@ -78,6 +80,12 @@ under sponsorship from the FreeBSD Foundation.
 
 	let selectedNetwork = $derived(
 		networkId === null ? null : jail.networks.find((network) => network.id === networkId) || null
+	);
+	let locked = $derived(running && selectedNetwork !== null);
+	let learned = $derived(
+		[selectedNetwork?.dhcp ? 'DHCP' : '', selectedNetwork?.slaac ? 'SLAAC' : '']
+			.filter(Boolean)
+			.join(' and ')
 	);
 	let selectedSwitchName = $derived.by(() => {
 		if (!selectedNetwork) return '';
@@ -116,6 +124,7 @@ under sponsorship from the FreeBSD Foundation.
 			name: selectedNetwork?.name || '',
 			dhcp: selectedNetwork?.dhcp ?? false,
 			slaac: selectedNetwork?.slaac ?? false,
+			ipv6LinkLocal: selectedNetwork?.ipv6LinkLocal ?? false,
 			defaultGateway: selectedNetwork?.defaultGateway ?? false,
 			vlanPolicyMode: selectedNetwork?.vlanPolicy.mode ?? ('' as '' | 'access' | 'trunk'),
 			vlanPolicyUntagged:
@@ -154,6 +163,7 @@ under sponsorship from the FreeBSD Foundation.
 		selectedConfiguredSwitch !== null && isSwitchRuntimeAvailable(selectedConfiguredSwitch)
 	);
 	let isHostInterface = $derived(properties.kind === 'host_interface');
+	let ipv6LinkLocalImplied = $derived(properties.slaac || values.ipv6.trim() !== '');
 	let hostInterfaces = $state<JailHostInterfaceTarget[]>([]);
 	let hostInterfaceOptions = $derived(
 		hostInterfaces
@@ -327,6 +337,7 @@ under sponsorship from the FreeBSD Foundation.
 			ip6gwRaw: ipv6Gateway.raw,
 			dhcp: properties.dhcp,
 			slaac: properties.slaac,
+			ipv6LinkLocal: properties.ipv6LinkLocal,
 			defaultGateway: properties.defaultGateway
 		};
 		if (isHostInterface) {
@@ -398,7 +409,22 @@ under sponsorship from the FreeBSD Foundation.
 			</Dialog.Title>
 		</Dialog.Header>
 
-		<div class="min-h-0 flex-1 space-y-4 overflow-y-auto pr-2">
+		<div class="-mr-2 min-h-0 flex-1 space-y-4 overflow-y-auto pr-2">
+			{#if locked}
+				<div class="bg-muted/40 space-y-1 rounded-md border px-3 py-2 text-sm">
+					<p>
+						The jail is running, so only the switch{selectedSwitchIsFiltered
+							? ' and its VLAN policy'
+							: ''} can change.
+					</p>
+					{#if learned}
+						<p class="text-muted-foreground">
+							Its {learned} addresses stay until they expire or the jail restarts.
+						</p>
+					{/if}
+				</div>
+			{/if}
+
 			<div
 				class="grid grid-cols-1 items-end gap-4 {canUseHostInterface && !isHostInterface
 					? 'sm:grid-cols-2 md:grid-cols-4'
@@ -409,6 +435,7 @@ under sponsorship from the FreeBSD Foundation.
 					placeholder="Primary Network"
 					bind:value={properties.name}
 					classes="flex-1 space-y-1"
+					disabled={locked}
 				/>
 				{#if canUseHostInterface || isHostInterface}
 					<CustomComboBox
@@ -443,7 +470,7 @@ under sponsorship from the FreeBSD Foundation.
 						classes="flex-1 space-y-1"
 						triggerWidth="w-full"
 						width="w-full"
-						disabled={!canUseHostInterface}
+						disabled={!canUseHostInterface || locked}
 					/>
 				{:else}
 					<CustomComboBox
@@ -474,6 +501,7 @@ under sponsorship from the FreeBSD Foundation.
 						triggerWidth="w-full"
 						width="w-full"
 						allowCustom={true}
+						disabled={locked}
 					/>
 				{/if}
 			</div>
@@ -498,7 +526,7 @@ under sponsorship from the FreeBSD Foundation.
 					classes="w-full flex-1 space-y-1"
 					triggerWidth="w-full"
 					width="w-full"
-					disabled={properties.dhcp}
+					disabled={properties.dhcp || locked}
 					allowCustom={true}
 				/>
 				<CustomComboBox
@@ -510,7 +538,7 @@ under sponsorship from the FreeBSD Foundation.
 					classes="flex-1 space-y-1"
 					triggerWidth="w-full"
 					width="w-full"
-					disabled={properties.dhcp}
+					disabled={properties.dhcp || locked}
 					allowCustom={true}
 				/>
 				<CustomComboBox
@@ -522,7 +550,7 @@ under sponsorship from the FreeBSD Foundation.
 					classes="flex-1 space-y-1"
 					triggerWidth="w-full"
 					width="w-full"
-					disabled={properties.slaac}
+					disabled={properties.slaac || locked}
 					allowCustom={true}
 				/>
 				<CustomComboBox
@@ -534,7 +562,7 @@ under sponsorship from the FreeBSD Foundation.
 					classes="flex-1 space-y-1"
 					triggerWidth="w-full"
 					width="w-full"
-					disabled={properties.slaac}
+					disabled={properties.slaac || locked}
 					allowCustom={true}
 				/>
 			</div>
@@ -545,11 +573,30 @@ under sponsorship from the FreeBSD Foundation.
 						bind:checked={properties.dhcp}
 						label="DHCP"
 						classes="flex items-center gap-2"
+						disabled={locked}
 					/>
 					<CustomCheckbox
 						bind:checked={properties.slaac}
 						label="SLAAC"
 						classes="flex items-center gap-2"
+						disabled={locked}
+					/>
+				{/if}
+				{#if ipv6LinkLocalImplied}
+					<CustomCheckbox
+						checked={true}
+						label="IPv6 Link-Local"
+						title="SLAAC and static IPv6 addresses already include a link-local address."
+						classes="flex items-center gap-2"
+						disabled={true}
+					/>
+				{:else}
+					<CustomCheckbox
+						bind:checked={properties.ipv6LinkLocal}
+						label="IPv6 Link-Local"
+						title="Enable an IPv6 link-local (fe80::) address on this interface without SLAAC or a static IPv6 address."
+						classes="flex items-center gap-2"
+						disabled={locked}
 					/>
 				{/if}
 				{#if jail.type !== 'freebsd' || !(properties.dhcp && properties.slaac)}
@@ -557,7 +604,7 @@ under sponsorship from the FreeBSD Foundation.
 						bind:checked={properties.defaultGateway}
 						label="Default Gateway"
 						classes="flex items-center gap-2"
-						disabled={hasOtherDefaultGateway}
+						disabled={hasOtherDefaultGateway || locked}
 					/>
 				{/if}
 			</div>

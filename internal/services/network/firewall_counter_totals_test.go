@@ -170,7 +170,7 @@ func TestEnsureFirewallCountersFreshSharesConcurrentSample(t *testing.T) {
 
 	rt := svc.getFirewallTelemetryRuntime()
 	rt.mu.Lock()
-	rt.countersUpdatedAt = time.Now().Add(-10 * time.Second)
+	rt.countersUpdatedAt = time.Now().Add(-firewallCounterReadInterval / 4)
 	rt.mu.Unlock()
 	svc.ensureFirewallCountersFresh()
 	if got := calls.Load(); got != 2 {
@@ -178,7 +178,7 @@ func TestEnsureFirewallCountersFreshSharesConcurrentSample(t *testing.T) {
 	}
 
 	rt.mu.Lock()
-	rt.countersUpdatedAt = time.Now().Add(-firewallCounterSampleInterval - time.Second)
+	rt.countersUpdatedAt = time.Now().Add(-firewallCounterReadInterval - time.Second)
 	rt.mu.Unlock()
 	svc.ensureFirewallCountersFresh()
 	if got := calls.Load(); got != 4 {

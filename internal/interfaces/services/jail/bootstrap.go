@@ -8,19 +8,31 @@
 
 package jailServiceInterfaces
 
+import "time"
+
 // SupportedBootstrapVersion describes a FreeBSD major/minor version that can
 // be bootstrapped via pkgbase. Append entries here when new versions gain
 // pkgbase sets (e.g. 16.0 once available).
 type SupportedBootstrapVersion struct {
-	Major int `json:"major"`
-	Minor int `json:"minor"`
+	Major       int       `json:"major"`
+	Minor       int       `json:"minor"`
+	SupportEnds time.Time `json:"supportEnds,omitzero"`
+}
+
+func (v SupportedBootstrapVersion) EndOfLife(now time.Time) bool {
+	return !v.SupportEnds.IsZero() && !now.Before(v.SupportEnds.AddDate(0, 0, 1))
+}
+
+func supportEnds(year int, month time.Month, day int) time.Time {
+	return time.Date(year, month, day, 0, 0, 0, 0, time.UTC)
 }
 
 // SupportedVersions is the authoritative list of FreeBSD versions Sylve can
 // bootstrap. Add new entries here as pkgbase sets become available.
 var SupportedVersions = []SupportedBootstrapVersion{
-	{Major: 15, Minor: 0},
-	{Major: 15, Minor: 1},
+	{Major: 15, Minor: 0, SupportEnds: supportEnds(2026, time.September, 30)},
+	{Major: 15, Minor: 1, SupportEnds: supportEnds(2027, time.March, 31)},
+	{Major: 15, Minor: 2, SupportEnds: supportEnds(2027, time.September, 30)},
 }
 
 // BootstrapTypeSpec describes one pkgbase set within a major/minor version.
@@ -54,18 +66,20 @@ var BootstrapTypes = []BootstrapTypeSpec{
 // BootstrapEntry is the complete state of one (pool, version, type) bootstrap
 // combination as returned by ListBootstraps.
 type BootstrapEntry struct {
-	Pool       string `json:"pool"`
-	Name       string `json:"name"`
-	Label      string `json:"label"`
-	Dataset    string `json:"dataset"`
-	MountPoint string `json:"mountPoint"`
-	Major      int    `json:"major"`
-	Minor      int    `json:"minor"`
-	Type       string `json:"type"`
-	Exists     bool   `json:"exists"`
-	Status     string `json:"status"`
-	Phase      string `json:"phase"`
-	Error      string `json:"error"`
+	Pool        string `json:"pool"`
+	Name        string `json:"name"`
+	Label       string `json:"label"`
+	Dataset     string `json:"dataset"`
+	MountPoint  string `json:"mountPoint"`
+	Major       int    `json:"major"`
+	Minor       int    `json:"minor"`
+	Type        string `json:"type"`
+	Exists      bool   `json:"exists"`
+	Status      string `json:"status"`
+	Phase       string `json:"phase"`
+	Error       string `json:"error"`
+	SupportEnds string `json:"supportEnds"`
+	EndOfLife   bool   `json:"endOfLife"`
 }
 
 // BootstrapCreateResult describes whether a create request queued new work or

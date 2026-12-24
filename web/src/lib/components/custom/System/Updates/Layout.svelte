@@ -3,7 +3,9 @@
 	import { getHostUpdateJob, getHostUpdates, startHostUpdate } from '$lib/api/system/updates';
 	import Monitoring from '$lib/components/custom/System/Updates/Monitoring.svelte';
 	import Operation from '$lib/components/custom/System/Updates/Operation.svelte';
+	import Button from '$lib/components/ui/button/button.svelte';
 	import { isSuperuser } from '$lib/stores/permissions.svelte';
+	import { canManagePower, openPowerConfirm } from '$lib/stores/power.svelte';
 	import type { APIResponse } from '$lib/types/common';
 	import {
 		hostUpdateReason,
@@ -171,11 +173,21 @@
 	{#if requestError}<p class="text-destructive border-b px-3 py-2 text-xs" role="alert">
 			{requestError}
 		</p>{/if}
-	{#if view?.rebootRequired}<p class="border-b px-3 py-2 text-xs" role="status">
-			Reboot this host to finish the update installed {view.rebootRequiredAt
-				? convertDbTime(view.rebootRequiredAt)
-				: 'earlier'}. The running kernel and libraries are still the old ones.
-		</p>{/if}
+	{#if view?.rebootRequired}<div
+			class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-3 py-2 text-xs"
+			role="status"
+		>
+			<p class="min-w-0 flex-1">
+				Reboot this host to finish the update installed {view.rebootRequiredAt
+					? convertDbTime(view.rebootRequiredAt)
+					: 'earlier'}. The running kernel and libraries are still the old ones.
+			</p>
+			{#if canManagePower(node)}<Button
+					size="sm"
+					class="h-6"
+					onclick={() => openPowerConfirm(node, 'reboot')}>Reboot now…</Button
+				>{/if}
+		</div>{/if}
 	{#if view?.reason && view.reason !== 'host_update_in_progress' && !page.url.pathname.endsWith('/system/updates/sylve')}<p
 			class="border-b px-3 py-2 text-xs"
 			role="status"

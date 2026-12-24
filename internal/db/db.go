@@ -23,6 +23,7 @@ import (
 	containerModels "github.com/alchemillahq/sylve/internal/db/models/container"
 	directoryModels "github.com/alchemillahq/sylve/internal/db/models/directoryservices"
 	dynamicDNSModels "github.com/alchemillahq/sylve/internal/db/models/dynamicdns"
+	guardModels "github.com/alchemillahq/sylve/internal/db/models/guard"
 	infoModels "github.com/alchemillahq/sylve/internal/db/models/info"
 	iscsiModels "github.com/alchemillahq/sylve/internal/db/models/iscsi"
 	jailModels "github.com/alchemillahq/sylve/internal/db/models/jail"
@@ -130,6 +131,8 @@ func SetupDatabase(cfg *internal.SylveConfig, isTest bool) *gorm.DB {
 		&models.HostUpdatePlan{},
 		&models.HostUpdateOperation{},
 		&models.HostUpdateEvent{},
+		&models.PowerOperation{},
+		&models.PowerOperationGuest{},
 		&models.DiskSmartCounterAcknowledgement{},
 		&models.DiskSmartSelfTestSchedule{},
 		&models.DiskSmartSelfTestEvent{},
@@ -229,6 +232,10 @@ func SetupDatabase(cfg *internal.SylveConfig, isTest bool) *gorm.DB {
 
 		&mdnsModels.MdnsSettings{},
 		&mdnsModels.MdnsRecord{},
+
+		&guardModels.GuardSettings{},
+		&guardModels.GuardProtection{},
+		&guardModels.GuardBan{},
 
 		&dynamicDNSModels.Entry{},
 

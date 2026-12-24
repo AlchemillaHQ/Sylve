@@ -403,20 +403,24 @@ func (s *Service) passkeySignInRefusal(user *models.User) error {
 	return nil
 }
 
-func (s *Service) FinishPasskeyLogin(requestID string, credentialRaw json.RawMessage, remember bool, rpID, origin string) (models.User, string, error) {
+func passkeyNeedsSecondFactor(user *models.User, credential *webauthn.Credential) bool {
+	return user.TOTP != "" && (credential == nil || !credential.Flags.UserVerified)
+}
+
+func (s *Service) FinishPasskeyLogin(requestID string, credentialRaw json.RawMessage, remember bool, rpID, origin string) (LoginResult, error) {
 	challenge, session, err := s.loadPasskeyChallenge(requestID, passkeyChallengeTypeLogin)
 	if err != nil {
-		return models.User{}, "", err
+		return LoginResult{}, err
 	}
 
 	w, err := s.newWebAuthn(rpID, origin)
 	if err != nil {
-		return models.User{}, "", fmt.Errorf("failed_to_initialize_webauthn")
+		return LoginResult{}, fmt.Errorf("failed_to_initialize_webauthn")
 	}
 
 	request, err := credentialJSONRequest(credentialRaw)
 	if err != nil {
-		return models.User{}, "", err
+		return LoginResult{}, err
 	}
 
 	var loaded *passkeyUser
@@ -438,13 +442,13 @@ func (s *Service) FinishPasskeyLogin(requestID string, credentialRaw json.RawMes
 		request,
 	)
 	if err != nil {
-		return models.User{}, "", fmt.Errorf("invalid_credentials")
+		return LoginResult{}, fmt.Errorf("invalid_credentials")
 	}
 
 	if loaded == nil {
 		u, ok := validatedUser.(*passkeyUser)
 		if !ok || u == nil {
-			return models.User{}, "", fmt.Errorf("failed_to_resolve_user")
+			return LoginResult{}, fmt.Errorf("failed_to_resolve_user")
 		}
 		loaded = u
 	}
@@ -453,19 +457,19 @@ func (s *Service) FinishPasskeyLogin(requestID string, credentialRaw json.RawMes
 		Where("id = ? AND used = ?", challenge.ID, false).
 		Update("used", true)
 	if challengeResult.Error != nil {
-		return models.User{}, "", fmt.Errorf("failed_to_update_challenge")
+		return LoginResult{}, fmt.Errorf("failed_to_update_challenge")
 	}
 	if challengeResult.RowsAffected == 0 {
-		return models.User{}, "", fmt.Errorf("challenge_used")
+		return LoginResult{}, fmt.Errorf("challenge_used")
 	}
 
 	if err := s.passkeySignInRefusal(&loaded.model); err != nil {
-		return models.User{}, "", err
+		return LoginResult{}, err
 	}
 
 	data, err := json.Marshal(validatedCredential)
 	if err != nil {
-		return models.User{}, "", fmt.Errorf("failed_to_encode_credential")
+		return LoginResult{}, fmt.Errorf("failed_to_encode_credential")
 	}
 
 	credentialID := encodeCredentialID(validatedCredential.ID)
@@ -477,18 +481,26 @@ func (s *Service) FinishPasskeyLogin(requestID string, credentialRaw json.RawMes
 			"updated_at": time.Now(),
 		})
 	if result.Error != nil {
-		return models.User{}, "", fmt.Errorf("failed_to_update_credential")
+		return LoginResult{}, fmt.Errorf("failed_to_update_credential")
 	}
 	if result.RowsAffected == 0 {
-		return models.User{}, "", fmt.Errorf("credential_not_found")
+		return LoginResult{}, fmt.Errorf("credential_not_found")
+	}
+
+	if passkeyNeedsSecondFactor(&loaded.model, validatedCredential) {
+		secondFactor, err := s.saveSecondFactorChallenge(loaded.model.ID, AuthTypeSylvePasskey, remember)
+		if err != nil {
+			return LoginResult{}, err
+		}
+		return LoginResult{UserID: loaded.model.ID, SecondFactor: secondFactor}, nil
 	}
 
 	token, err := s.issueJWT(loaded.model, AuthTypeSylvePasskey, remember)
 	if err != nil {
-		return models.User{}, "", err
+		return LoginResult{}, err
 	}
 
-	return loaded.model, token, nil
+	return LoginResult{UserID: loaded.model.ID, Token: token}, nil
 }
 
 func (s *Service) ListUserPasskeys(userID uint) ([]PasskeyCredentialInfo, error) {

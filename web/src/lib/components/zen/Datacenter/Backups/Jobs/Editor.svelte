@@ -10,6 +10,8 @@ under sponsorship from the FreeBSD Foundation.
 
 <script lang="ts">
 	import { createBackupJob, updateBackupJob, type BackupJobInput } from '$lib/api/cluster/backups';
+	import { getContainers } from '$lib/api/container/container';
+	import { getContainerBackupSources } from '$lib/api/container/snapshots';
 	import { getJails } from '$lib/api/jail/jail';
 	import { getVMsResult } from '$lib/api/vm/vm';
 	import { getDatasetsResult } from '$lib/api/zfs/datasets';
@@ -17,6 +19,11 @@ under sponsorship from the FreeBSD Foundation.
 	import * as RadioGroup from '$lib/components/ui/radio-group/index.js';
 	import * as Select from '$lib/components/ui/select/index.js';
 	import type { BackupJob, BackupJobMode, BackupTarget } from '$lib/types/cluster/backups';
+	import {
+		containerTitle,
+		type ContainerBackupSources,
+		type ContainerListItem
+	} from '$lib/types/container/container';
 	import type { Jail } from '$lib/types/jail/jail';
 	import type { VM } from '$lib/types/vm/vm';
 	import { GZFSDatasetTypeSchema, type Dataset } from '$lib/types/zfs/dataset';
@@ -44,6 +51,8 @@ under sponsorship from the FreeBSD Foundation.
 		MODES,
 		nameIssue,
 		PRESETS,
+		scopeNoun,
+		skippedText,
 		sourcePath,
 		sourceText,
 		type Choice,
@@ -94,6 +103,7 @@ under sponsorship from the FreeBSD Foundation.
 		pruneTarget: original?.pruneTarget ?? false,
 		recursive: original?.recursive ?? scope?.kind === 'vm',
 		stopFirst: original?.stopBeforeBackup ?? false,
+		includeImages: original?.includeImages ?? false,
 		enabled: original?.enabled ?? true
 	});
 	const touched = new SvelteSet<Field>();
@@ -106,8 +116,11 @@ under sponsorship from the FreeBSD Foundation.
 	let datasets = $state.raw<Dataset[] | null>(null);
 	let vms = $state.raw<VM[] | null>(null);
 	let jails = $state.raw<Jail[] | null>(null);
+	let containers = $state.raw<ContainerListItem[] | null>(null);
+	let coverage = $state.raw<ContainerBackupSources | null>(null);
 	let listFailed = $state(false);
 	let loadRound = 0;
+	let coverageRound = 0;
 
 	onDestroy(() => (closed = true));
 
@@ -121,7 +134,46 @@ under sponsorship from the FreeBSD Foundation.
 		return base ? `${base.pool}/sylve/jails/${jail.ctId}` : '';
 	}
 
+	function stackOf(ocId: number): ContainerListItem[] {
+		const container = containers?.find((entry) => entry.ocId === ocId);
+		if (!container) return [];
+		if (!container.stack) return [container];
+		return (containers ?? [])
+			.filter((entry) => entry.stack === container.stack)
+			.sort((a, b) => a.ocId - b.ocId);
+	}
+
 	let choices = $derived.by((): Choice[] | null => {
+		if (draft.mode === 'container') {
+			if (!containers) return null;
+			const seen: string[] = [];
+			return containers
+				.slice()
+				.sort((a, b) => a.ocId - b.ocId)
+				.flatMap((container): Choice[] => {
+					if (!container.stack) {
+						return [
+							{
+								value: String(container.ocId),
+								label: containerTitle(container),
+								detail: String(container.ocId),
+								icon: 'icon-[lucide--container]'
+							}
+						];
+					}
+					if (seen.includes(container.stack)) return [];
+					seen.push(container.stack);
+					const count = stackOf(container.ocId).length;
+					return [
+						{
+							value: String(container.ocId),
+							label: container.stackTitle || container.stack,
+							detail: `Stack · ${count === 1 ? '1 container' : `${count} containers`}`,
+							icon: 'icon-[lucide--layers]'
+						}
+					];
+				});
+		}
 		if (draft.mode === 'dataset') {
 			return (
 				datasets
@@ -174,17 +226,32 @@ under sponsorship from the FreeBSD Foundation.
 			const vm = vms?.find((entry) => String(entry.id) === draft.source);
 			return vm ? vmBaseDataset(vm) : '';
 		}
+		if (draft.mode === 'container') {
+			const container = containers?.find((entry) => String(entry.ocId) === draft.source);
+			return container ? `${container.pool}/sylve/containers/${container.ocId}` : '';
+		}
 		const jail = jails?.find((entry) => String(entry.id) === draft.source);
 		return jail ? jailRoot(jail) : '';
 	});
 
+	let covered = $derived(
+		scope?.kind === 'container' && scope.members?.length
+			? new Set(scope.members.map((ocId) => scope.path.replace(/\/\d+$/, `/${ocId}`)))
+			: draft.mode === 'container' && draft.source
+				? new Set(
+						stackOf(Number(draft.source)).map(
+							(container) => `${container.pool}/sylve/containers/${container.ocId}`
+						)
+					)
+				: new Set([path])
+	);
 	let duplicate = $derived(
 		path && draft.targetId
 			? jobs.find(
 					(entry) =>
 						entry.targetId === Number(draft.targetId) &&
 						entry.mode === draft.mode &&
-						sourcePath(entry) === path
+						covered.has(sourcePath(entry))
 				)
 			: undefined
 	);
@@ -197,7 +264,9 @@ under sponsorship from the FreeBSD Foundation.
 			: scope && !path
 				? scope.kind === 'vm'
 					? 'This VM has no disk on a pool'
-					: 'This jail has no root dataset'
+					: scope.kind === 'container'
+						? 'This container has no dataset yet'
+						: 'This jail has no root dataset'
 				: !scope && !draft.source
 					? 'Required'
 					: duplicate
@@ -224,9 +293,14 @@ under sponsorship from the FreeBSD Foundation.
 		datasets = null;
 		vms = null;
 		jails = null;
+		containers = null;
 		listFailed = false;
 		try {
-			if (mode === 'dataset') {
+			if (mode === 'container') {
+				const result = await getContainers(host || undefined);
+				if (round !== loadRound || closed) return;
+				containers = result;
+			} else if (mode === 'dataset') {
 				const [filesystems, volumes] = await Promise.all([
 					getDatasetsResult(GZFSDatasetTypeSchema.enum.FILESYSTEM, host),
 					getDatasetsResult(GZFSDatasetTypeSchema.enum.VOLUME, host)
@@ -257,9 +331,44 @@ under sponsorship from the FreeBSD Foundation.
 
 	function setMode(mode: BackupJobMode) {
 		draft.mode = mode;
-		if (mode === 'vm') draft.recursive = true;
+		if (mode === 'vm' || mode === 'container') draft.recursive = true;
 		if (mode === 'dataset') draft.stopFirst = false;
 	}
+
+	let coveredOCID = $derived(
+		draft.mode !== 'container'
+			? 0
+			: original
+				? Number(original.sourceDataset.split('/').pop())
+				: scope?.kind === 'container'
+					? scope.id
+					: Number(draft.source)
+	);
+
+	watch(
+		() => coveredOCID,
+		(ocId) => {
+			const round = ++coverageRound;
+			coverage = null;
+			if (!ocId) return;
+			const node = original?.runnerNodeId ?? draft.node;
+			const hostname = runners.find((entry) => entry.id === node)?.host || undefined;
+			void getContainerBackupSources(ocId, { hostname }).then((result) => {
+				if (round === coverageRound && !closed && !isAPIResponse(result)) coverage = result;
+			});
+		}
+	);
+
+	let coverageNote = $derived.by(() => {
+		if (!coverage) return '';
+		const count = coverage.members.length;
+		if (count < 2) return '';
+		const container = containers?.find((entry) => entry.ocId === coveredOCID);
+		const stack = container
+			? container.stackTitle || container.stack
+			: scope?.stack || original?.friendlySrc || 'its stack';
+		return `Backs up ${count === 2 ? 'both containers' : `all ${count} containers`} in ${stack}.`;
+	});
 
 	let encrypted = $derived(
 		draft.mode === 'dataset'
@@ -273,8 +382,9 @@ under sponsorship from the FreeBSD Foundation.
 		pruneKeepLast: Number(draft.keepLast.trim()),
 		pruneKeepGenerations: Number(draft.keepGenerations.trim()),
 		pruneTarget: draft.pruneTarget,
-		recursive: draft.mode === 'vm' ? true : draft.recursive,
+		recursive: draft.mode === 'vm' || draft.mode === 'container' ? true : draft.recursive,
 		stopBeforeBackup: draft.mode === 'dataset' ? false : draft.stopFirst,
+		includeImages: draft.mode === 'container' ? draft.includeImages : false,
 		enabled: draft.enabled
 	});
 	let changed = $derived(
@@ -382,6 +492,24 @@ under sponsorship from the FreeBSD Foundation.
 	</FieldBlock>
 {/snippet}
 
+{#snippet coverageInfo()}
+	{#if coverage && (coverageNote || coverage.skipped.length)}
+		<div class="text-muted-foreground space-y-1 text-xs leading-snug">
+			{#if coverageNote}
+				<p>{coverageNote}</p>
+			{/if}
+			{#if coverage.skipped.length}
+				<p>Left out of the backup:</p>
+				<ul class="list-disc space-y-0.5 pl-4">
+					{#each coverage.skipped as skipped (`${skipped.ocId}:${skipped.source}`)}
+						<li class="break-words">{skippedText(skipped)}</li>
+					{/each}
+				</ul>
+			{/if}
+		</div>
+	{/if}
+{/snippet}
+
 {#snippet sourceBody()}
 	{#if original}
 		{@const text = sourceText(original)}
@@ -415,14 +543,13 @@ under sponsorship from the FreeBSD Foundation.
 				/>
 			</dl>
 		</FieldBlock>
+		{@render coverageInfo()}
 	{:else if scope}
 		{@const sourceError = problem('source')}
 		<FieldBlock
 			id="{id}-fixed"
 			label="Source"
-			help="New jobs on this tab back up this {scope.kind === 'vm'
-				? 'VM'
-				: 'jail'} from the node it’s on."
+			help="New jobs on this tab back up this {scopeNoun(scope)} from the node it’s on."
 			error={sourceError}
 			labelFor={false}
 		>
@@ -430,9 +557,19 @@ under sponsorship from the FreeBSD Foundation.
 				class="grid gap-3 rounded-md border px-3 py-2.5 sm:grid-cols-2"
 				aria-labelledby="{id}-fixed-heading"
 			>
-				<Fact label={scope.kind === 'vm' ? 'Virtual Machine' : 'Jail'}>
-					{scope.name}
-					<span class="text-muted-foreground font-mono text-xs">{scope.id}</span>
+				<Fact
+					label={scope.kind === 'vm'
+						? 'Virtual Machine'
+						: scope.kind === 'jail'
+							? 'Jail'
+							: scope.stack
+								? 'Stack'
+								: 'Container'}
+				>
+					{scope.stack || scope.name}
+					{#if !scope.stack}
+						<span class="text-muted-foreground font-mono text-xs">{scope.id}</span>
+					{/if}
 				</Fact>
 				{#if clustered}
 					<Fact
@@ -442,6 +579,7 @@ under sponsorship from the FreeBSD Foundation.
 				{/if}
 			</dl>
 		</FieldBlock>
+		{@render coverageInfo()}
 		{@render select(
 			'target',
 			'Target',
@@ -463,7 +601,7 @@ under sponsorship from the FreeBSD Foundation.
 			value={draft.mode}
 			onValueChange={(value) => setMode(value as BackupJobMode)}
 			disabled={saving}
-			class="grid gap-2 sm:grid-cols-3"
+			class="grid gap-2 sm:grid-cols-2 lg:grid-cols-4"
 			aria-label="What to back up"
 		>
 			{#each MODES as mode (mode.value)}
@@ -489,7 +627,7 @@ under sponsorship from the FreeBSD Foundation.
 				{@render select(
 					'node',
 					'Runs On',
-					'The node that takes and sends the backups. VMs and jails can only be backed up from the node they’re on. Only voting members can run backups.',
+					'The node that takes and sends the backups. VMs, jails and containers can only be backed up from the node they’re on. Only voting members can run backups.',
 					draft.node,
 					runners.map((entry) => ({ value: entry.id, label: entry.name, blocked: entry.blocked })),
 					(value) => (draft.node = value)
@@ -497,12 +635,20 @@ under sponsorship from the FreeBSD Foundation.
 			{/if}
 			<FieldBlock
 				id="{id}-source"
-				label={draft.mode === 'dataset' ? 'Dataset' : draft.mode === 'vm' ? 'VM' : 'Jail'}
+				label={draft.mode === 'dataset'
+					? 'Dataset'
+					: draft.mode === 'vm'
+						? 'VM'
+						: draft.mode === 'container'
+							? 'Container or Stack'
+							: 'Jail'}
 				help={draft.mode === 'dataset'
-					? 'A file system or volume on this node. Datasets Sylve manages for VMs and jails aren’t listed; choose VM or Jail for those.'
+					? 'A file system or volume on this node. Datasets Sylve manages for VMs, jails and containers aren’t listed; choose one of those types instead.'
 					: draft.mode === 'vm'
 						? 'Every disk of the VM is backed up together.'
-						: 'The jail’s root dataset is backed up.'}
+						: draft.mode === 'container'
+							? 'The container’s volumes and settings. A stack is backed up whole, with its folders.'
+							: 'The jail’s root dataset is backed up.'}
 				error={sourceError}
 			>
 				<Picker
@@ -513,13 +659,17 @@ under sponsorship from the FreeBSD Foundation.
 						? 'Choose a dataset'
 						: draft.mode === 'vm'
 							? 'Choose a VM'
-							: 'Choose a jail'}
+							: draft.mode === 'container'
+								? 'Choose a container or stack'
+								: 'Choose a jail'}
 					search={draft.mode === 'dataset' ? 'Search datasets…' : 'Search names or IDs…'}
 					empty={draft.mode === 'dataset'
 						? 'No matching datasets.'
 						: draft.mode === 'vm'
 							? 'No VMs on this node.'
-							: 'No jails on this node.'}
+							: draft.mode === 'container'
+								? 'No containers on this node.'
+								: 'No jails on this node.'}
 					failed={listFailed}
 					disabled={saving}
 					error={sourceError}
@@ -531,6 +681,7 @@ under sponsorship from the FreeBSD Foundation.
 				/>
 			</FieldBlock>
 		</div>
+		{@render coverageInfo()}
 		{@render select(
 			'target',
 			'Target',
@@ -640,28 +791,43 @@ under sponsorship from the FreeBSD Foundation.
 			help={original
 				? 'Back up child datasets too. Changing this archives the current backup chain and starts over with a full copy.'
 				: 'Back up the dataset’s child datasets too.'}
-			checked={draft.mode === 'vm' ? true : draft.recursive}
+			checked={draft.mode === 'vm' || draft.mode === 'container' ? true : draft.recursive}
 			disabled={saving}
-			blocked={draft.mode === 'vm' ? 'VM backups always include every disk' : ''}
+			blocked={draft.mode === 'vm'
+				? 'VM backups always include every disk'
+				: draft.mode === 'container'
+					? 'Container backups always include every volume'
+					: ''}
 			onChange={(value) => (draft.recursive = value)}
 		/>
 		<Toggle
 			id="{id}-stopFirst"
 			label="Stop Guest First"
-			help="Stop the VM or jail while its snapshot is taken, then start it again. The copy is consistent, at the cost of a short outage."
+			help="Stop the VM, jail or containers while the snapshot is taken, then start them again. The copy is consistent, at the cost of a short outage."
 			checked={draft.mode === 'dataset' ? false : draft.stopFirst}
 			disabled={saving}
-			blocked={draft.mode === 'dataset' ? 'Only for VM and jail backups' : ''}
+			blocked={draft.mode === 'dataset' ? 'Only for VM, jail and container backups' : ''}
 			onChange={(value) => (draft.stopFirst = value)}
 		/>
 		<Toggle
-			id="{id}-enabled"
-			label="Enabled"
-			help="Only enabled jobs run on their schedule. You can still run a disabled job by hand."
-			checked={draft.enabled}
+			id="{id}-includeImages"
+			label="Include Images"
+			help="Save each container’s image in the backup, so it can be restored without its registry, as for images built on this node. Each image takes extra space once, until it changes."
+			checked={draft.mode === 'container' ? draft.includeImages : false}
 			disabled={saving}
-			onChange={(value) => (draft.enabled = value)}
+			blocked={draft.mode === 'container' ? '' : 'Only for container backups'}
+			onChange={(value) => (draft.includeImages = value)}
 		/>
+		<div class="sm:col-span-2">
+			<Toggle
+				id="{id}-enabled"
+				label="Enabled"
+				help="Only enabled jobs run on their schedule. You can still run a disabled job by hand."
+				checked={draft.enabled}
+				disabled={saving}
+				onChange={(value) => (draft.enabled = value)}
+			/>
+		</div>
 	</div>
 {/snippet}
 
@@ -670,7 +836,7 @@ under sponsorship from the FreeBSD Foundation.
 	icon={original ? 'icon-[lucide--pencil]' : 'icon-[mdi--calendar-sync]'}
 	description={original
 		? 'Change the schedule, retention and options of this backup job.'
-		: 'Back up a dataset, VM or jail to a backup target on a schedule.'}
+		: 'Back up a dataset, VM, jail or container to a backup target on a schedule.'}
 	action={original ? 'Save Changes' : 'Create Job'}
 	busy={original ? 'Saving…' : 'Creating…'}
 	size="sm:max-w-2xl"

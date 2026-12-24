@@ -37,6 +37,9 @@ var (
 	ErrFileExplorerMoveIncomplete    = errors.New("file_explorer_move_incomplete")
 	ErrFileExplorerCancelled         = errors.New("file_explorer_cancelled")
 	ErrFileExplorerOperationFailed   = errors.New("file_explorer_operation_failed")
+	ErrFileExplorerUnknownUser       = errors.New("file_explorer_unknown_user")
+	ErrFileExplorerUnknownGroup      = errors.New("file_explorer_unknown_group")
+	ErrFileExplorerInvalidMode       = errors.New("file_explorer_invalid_mode")
 )
 
 type FileExplorerBatchError struct {
@@ -133,6 +136,12 @@ func FileExplorerErrorCode(err error) string {
 		return ErrFileExplorerMoveIncomplete.Error()
 	case errors.Is(err, ErrFileExplorerCancelled):
 		return ErrFileExplorerCancelled.Error()
+	case errors.Is(err, ErrFileExplorerUnknownUser):
+		return ErrFileExplorerUnknownUser.Error()
+	case errors.Is(err, ErrFileExplorerUnknownGroup):
+		return ErrFileExplorerUnknownGroup.Error()
+	case errors.Is(err, ErrFileExplorerInvalidMode):
+		return ErrFileExplorerInvalidMode.Error()
 	default:
 		return ErrFileExplorerOperationFailed.Error()
 	}

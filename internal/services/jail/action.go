@@ -77,6 +77,11 @@ func (s *Service) jailAction(ctId int, action, transitionRunID string) error {
 	default:
 		return fmt.Errorf("invalid_action: %s", action)
 	}
+	if action == "start" || action == "restart" {
+		if err := s.admitStart(); err != nil {
+			return err
+		}
+	}
 
 	allowed, err := s.canMutateProtectedJailForAction(uint(ctId), transitionRunID, action)
 	if err != nil {

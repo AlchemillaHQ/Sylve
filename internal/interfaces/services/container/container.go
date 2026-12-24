@@ -3,7 +3,9 @@
 package containerServiceInterfaces
 
 import (
+	"cmp"
 	"context"
+	"errors"
 	"io"
 	"os/exec"
 	"time"
@@ -93,12 +95,22 @@ type DeleteRequest struct {
 }
 
 type OptionsRequest struct {
-	Title       *string `json:"title"`
-	Description *string `json:"description"`
-	Cores       *uint   `json:"cores"`
-	Memory      *uint64 `json:"memory"`
-	StartAtBoot *bool   `json:"startAtBoot"`
-	StartOrder  *int    `json:"startOrder"`
+	Title        *string `json:"title"`
+	Description  *string `json:"description"`
+	Cores        *uint   `json:"cores"`
+	Memory       *uint64 `json:"memory"`
+	StartAtBoot  *bool   `json:"startAtBoot"`
+	StartOrder   *int    `json:"startOrder"`
+	AutoSnapshot *bool   `json:"autoSnapshot"`
+}
+
+type SnapshotRequest struct {
+	Name        string `json:"name" binding:"required,max=128"`
+	Description string `json:"description" binding:"max=4096"`
+}
+
+type SnapshotIDRequest struct {
+	SnapshotID uint `json:"snapshotId"`
 }
 
 type StackTitleRequest struct {
@@ -165,13 +177,22 @@ type Detail struct {
 }
 
 type Image struct {
-	ID         string    `json:"id"`
-	Names      []string  `json:"names"`
-	Previous   string    `json:"previous,omitempty"`
-	OS         string    `json:"os"`
-	Size       int64     `json:"size"`
-	Created    time.Time `json:"created"`
-	Containers []uint    `json:"containers"`
+	ID         string          `json:"id"`
+	Names      []string        `json:"names"`
+	Previous   string          `json:"previous,omitempty"`
+	OS         string          `json:"os"`
+	Size       int64           `json:"size"`
+	Created    time.Time       `json:"created"`
+	Containers []uint          `json:"containers"`
+	Snapshots  []ImageSnapshot `json:"snapshots"`
+	Digests    []string        `json:"-"`
+}
+
+type ImageSnapshot struct {
+	ID    uint   `json:"id"`
+	OCID  uint   `json:"ocId"`
+	Stack string `json:"stack,omitempty"`
+	Name  string `json:"name"`
 }
 
 const (
@@ -268,6 +289,121 @@ type CatalogRenderRequest struct {
 	Stack string `json:"stack"`
 }
 
+type BackupSources struct {
+	Stack    string                    `json:"stack"`
+	Members  []uint                    `json:"members"`
+	Datasets []string                  `json:"datasets"`
+	Skipped  []containerModels.Skipped `json:"skipped"`
+}
+
+type RestoreMember struct {
+	OCID   uint
+	Source uint
+	Pool   string
+	Root   string
+}
+
+type RestoreCopy struct {
+	Stack  string `json:"stack,omitempty"`
+	Subnet string `json:"subnet,omitempty"`
+}
+
+type RestoreRequest struct {
+	Members []RestoreMember
+	New     bool
+	Migrate bool
+	Copy    *RestoreCopy
+}
+
+var ErrRestoredNotStarted = errors.New("container_not_started_after_restore")
+
+type Restore interface {
+	Members() []uint
+	Stop(ctx context.Context) error
+	Apply(ctx context.Context) ([]string, error)
+	Abort(ctx context.Context) error
+}
+
+type BackupService interface {
+	BackupSources(ctx context.Context, ocid uint) (BackupSources, error)
+	PrepareBackup(ctx context.Context, ocid uint, images bool) error
+	StopForBackup(ctx context.Context, ocid uint) (func(context.Context) error, error)
+	CheckBackupSnapshot(ctx context.Context, members []uint, snapshot string) error
+	FreeOCIDs(ctx context.Context, from uint, count int) ([]uint, error)
+	PrepareRestore(ctx context.Context, req RestoreRequest) (Restore, error)
+}
+
+type MigrationNetwork struct {
+	Name       string   `json:"name"`
+	Switch     string   `json:"switch,omitempty"`
+	Subnet     string   `json:"subnet"`
+	Gateway    string   `json:"gateway"`
+	RangeStart string   `json:"rangeStart,omitempty"`
+	RangeEnd   string   `json:"rangeEnd,omitempty"`
+	Addresses  []string `json:"addresses,omitempty"`
+	Stack      bool     `json:"stack,omitempty"`
+}
+
+func (n MigrationNetwork) SubnetMovable() bool {
+	return n.Stack && n.Switch == "" && len(n.Addresses) == 0
+}
+
+type MigrationImage struct {
+	Pool   string `json:"pool"`
+	Image  string `json:"image"`
+	Digest string `json:"digest,omitempty"`
+	OS     string `json:"os,omitempty"`
+}
+
+type MigrationTarget struct {
+	Members  []uint                 `json:"members"`
+	Stack    string                 `json:"stack,omitempty"`
+	Names    []string               `json:"names"`
+	Pools    []string               `json:"pools"`
+	Networks []MigrationNetwork     `json:"networks"`
+	Ports    []containerModels.Port `json:"ports"`
+	Images   []MigrationImage       `json:"images"`
+}
+
+func (t MigrationTarget) MapPools(pools map[string]string) MigrationTarget {
+	mapped := t
+	mapped.Pools = make([]string, len(t.Pools))
+	for i, pool := range t.Pools {
+		mapped.Pools[i] = cmp.Or(pools[pool], pool)
+	}
+	mapped.Images = make([]MigrationImage, len(t.Images))
+	for i, image := range t.Images {
+		image.Pool = cmp.Or(pools[image.Pool], image.Pool)
+		mapped.Images[i] = image
+	}
+	return mapped
+}
+
+type MigrationSource struct {
+	Members  []uint
+	Stack    string
+	Roots    []string
+	Blockers []string
+	Target   MigrationTarget
+}
+
+type MigrationImport struct {
+	Members  []RestoreMember
+	Networks []MigrationNetwork
+}
+
+type MigrationService interface {
+	MigrationSource(ctx context.Context, ocid uint) (MigrationSource, error)
+	WriteMigrationMetadata(ctx context.Context, members []uint) error
+	RunningMembers(ctx context.Context, members []uint) ([]uint, error)
+	StopForMigration(ctx context.Context, members []uint) error
+	RetireMigrated(ctx context.Context, members []uint) error
+	CheckMigrationTarget(ctx context.Context, target MigrationTarget) ([]string, error)
+	PrepareMigrationTarget(ctx context.Context, target MigrationTarget) error
+	ImportMigrated(ctx context.Context, req MigrationImport) ([]string, error)
+	StartMigrated(ctx context.Context, members []uint) error
+}
+
 // Console is an interactive shell in a container.
 type Console interface {
 	io.ReadWriteCloser
@@ -284,6 +420,7 @@ type ContainerServiceInterface interface {
 	Command(ctx context.Context, ocid uint, args ...string) (*exec.Cmd, error)
 	Console(ctx context.Context, ocid uint, shell string, rows, cols uint16) (Console, error)
 	UpdateOptions(ctx context.Context, ocid uint, req OptionsRequest) error
+	ListSnapshots(ctx context.Context, ocid uint) ([]containerModels.Snapshot, error)
 	RenameStack(ctx context.Context, stack, title string) error
 	CheckImageUpdates(ctx context.Context) error
 

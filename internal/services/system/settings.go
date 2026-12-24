@@ -275,6 +275,10 @@ func (s *Service) applyServiceRuntimeState(
 		if s.MdnsRebuild != nil {
 			return s.MdnsRebuild()
 		}
+	case models.Guard:
+		if s.GuardRebuild != nil {
+			return s.GuardRebuild()
+		}
 	case models.SambaServer:
 		if s.SambaServiceStateApply != nil {
 			if err := s.SambaServiceStateApply(ctx, enabled); err != nil {
@@ -322,8 +326,17 @@ func (s *Service) SetServiceEnabled(
 		return false, newSettingsError(SettingsErrorInternal, "basic_settings_retrieval_failed", "", err)
 	}
 	currentlyEnabled := serviceIsEnabled(basicSettings.Services, service)
-	if service == models.Firewall && !enabled && serviceIsEnabled(basicSettings.Services, models.Containers) {
-		return false, newSettingsError(SettingsErrorConflict, "container_firewall_required", "firewall", nil)
+	if service == models.Firewall && !enabled {
+		for _, dependent := range firewallDependents {
+			if serviceIsEnabled(basicSettings.Services, dependent.service) {
+				return false, newSettingsError(SettingsErrorConflict, dependent.code, "firewall", nil)
+			}
+		}
+	}
+	if enabled {
+		if err := firewallRequired(servicesWithState(basicSettings.Services, service, true), service); err != nil {
+			return false, newSettingsError(SettingsErrorConflict, err.Error(), string(service), nil)
+		}
 	}
 	if service == models.ISCSI {
 		if externalApply == nil {

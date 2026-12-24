@@ -12,6 +12,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net"
 	"os"
 	"path/filepath"
@@ -300,7 +301,12 @@ func (s *Service) loadLastAppliedFirewallConfig(cause error) error {
 	return fmt.Errorf("%w (running the last applied firewall config)", cause)
 }
 
-func (s *Service) reloadFirewallConfigOnDisk() error {
+func (s *Service) reloadFirewallConfigOnDisk() (reloadErr error) {
+	defer func() {
+		if reloadErr == nil {
+			s.firewallChanged()
+		}
+	}()
 	s.firewallMutex.Lock()
 	defer s.firewallMutex.Unlock()
 
@@ -312,6 +318,10 @@ func (s *Service) reloadFirewallConfigOnDisk() error {
 		return fmt.Errorf("no_applied_firewall_config")
 	}
 	if err := s.ensurePFKernelModuleLoaded(); err != nil {
+		return err
+	}
+	s.pfLoaded = nil
+	if err := raisePFRequestLimit(effectivePFTableEntriesLimit(string(data))); err != nil {
 		return err
 	}
 	if _, err := firewallRunCommand("/sbin/pfctl", "-f", pfMainConfPath); err != nil {
@@ -334,6 +344,10 @@ func (s *Service) reloadFirewallConfigOnDisk() error {
 }
 
 func (s *Service) DisableFirewall() error {
+	s.firewallMutex.Lock()
+	s.pfLoaded = nil
+	s.firewallMutex.Unlock()
+
 	if err := s.ensurePFAutostartDisabledInRCConf(); err != nil {
 		return err
 	}
@@ -343,13 +357,11 @@ func (s *Service) DisableFirewall() error {
 	}
 
 	err := system.ServiceAction("pf", "onestop")
-	if err != nil {
-		if strings.Contains(strings.ToLower(err.Error()), "not running") {
-			return nil
-		}
+	if err != nil && !strings.Contains(strings.ToLower(err.Error()), "not running") {
 		return err
 	}
 
+	s.firewallChanged()
 	return nil
 }
 
@@ -2594,7 +2606,18 @@ func (s *Service) ensurePFBackup() error {
 	return utils.CopyFile(pfMainConfPath, pfBackupConfPath)
 }
 
+func (s *Service) firewallChanged() {
+	if s.OnFirewallChanged != nil {
+		s.OnFirewallChanged()
+	}
+}
+
 func (s *Service) ApplyFirewallConfig() (applyErr error) {
+	defer func() {
+		if applyErr == nil {
+			s.firewallChanged()
+		}
+	}()
 	s.firewallMutex.Lock()
 	defer s.firewallMutex.Unlock()
 
@@ -2646,6 +2669,27 @@ func (s *Service) ApplyFirewallConfig() (applyErr error) {
 		return err
 	}
 	natRendered += podmanNAT
+
+	objectTablesRenderedFinal := renderFirewallObjectTables(objectTables, pfObjectTableEntriesDir)
+	finalMain := buildPFMainConfig(advanced.PreRules, advanced.PreNatDecl, advanced.PostNatDecl, advanced.PreTrafficAnchor, advanced.PostTrafficAnchor, advanced.PostRules, objectTablesRenderedFinal, pfNatRulesPath, pfTrafficRulesPath)
+	tableLimit := effectivePFTableEntriesLimit(finalMain)
+	if err := checkFirewallTableCapacity(objectTables, tableLimit); err != nil {
+		return err
+	}
+	containers, err := s.containersEnabled()
+	if err != nil {
+		return err
+	}
+	tableFiles := firewallTableFiles(objectTables)
+	fingerprint := pfRulesetFingerprint(finalMain, natRendered, trafficRendered, strconv.FormatBool(containers))
+	replaced, err := s.replaceFirewallTables(fingerprint, tableFiles, tableLimit)
+	if replaced {
+		return nil
+	}
+	if err != nil {
+		logger.L.Warn().Err(err).Msg("firewall_table_replace_failed")
+	}
+	s.pfLoaded = nil
 
 	tmpDir, err := os.MkdirTemp("", "sylve-pf-*")
 	if err != nil {
@@ -2709,10 +2753,6 @@ func (s *Service) ApplyFirewallConfig() (applyErr error) {
 		return err
 	}
 
-	objectTablesRenderedFinal := renderFirewallObjectTables(objectTables, pfObjectTableEntriesDir)
-
-	finalMain := buildPFMainConfig(advanced.PreRules, advanced.PreNatDecl, advanced.PostNatDecl, advanced.PreTrafficAnchor, advanced.PostTrafficAnchor, advanced.PostRules, objectTablesRenderedFinal, pfNatRulesPath, pfTrafficRulesPath)
-
 	if err := firewallWriteFile(pfObjectTablesPath, []byte(objectTablesRenderedFinal), 0644); err != nil {
 		return err
 	}
@@ -2725,6 +2765,9 @@ func (s *Service) ApplyFirewallConfig() (applyErr error) {
 	if err := firewallWriteFile(pfMainConfPath, []byte(finalMain), 0644); err != nil {
 		return err
 	}
+	if err := raisePFRequestLimit(tableLimit); err != nil {
+		return err
+	}
 
 	s.firewallCounterSampleMutex.Lock()
 	defer s.firewallCounterSampleMutex.Unlock()
@@ -2735,10 +2778,6 @@ func (s *Service) ApplyFirewallConfig() (applyErr error) {
 
 	loadAttempted = true
 	if _, err := firewallRunCommand("/sbin/pfctl", "-f", pfMainConfPath); err != nil {
-		return err
-	}
-	containers, err := s.containersEnabled()
-	if err != nil {
 		return err
 	}
 	if changed := setPFFilterLocal(containers); !previous.enabled || changed {
@@ -2757,6 +2796,7 @@ func (s *Service) ApplyFirewallConfig() (applyErr error) {
 	s.resetFirewallCounterBaselines()
 	// Refresh rule numbers immediately for live log attribution after reload.
 	s.sampleFirewallCountersLocked()
+	s.pfLoaded = &pfLoadedRuleset{fingerprint: fingerprint, tables: checksumFirewallTableFiles(tableFiles)}
 	return nil
 }
 
@@ -2936,6 +2976,7 @@ func buildPFMainConfig(preRules string, preNatDecl string, postNatDecl string, p
 	var b strings.Builder
 	b.WriteString(pfManagedHeader)
 	b.WriteString("\n\n")
+	fmt.Fprintf(&b, "set limit table-entries %d\n\n", pfTableEntriesLimit())
 
 	if strings.TrimSpace(preRules) != "" {
 		b.WriteString("# --- sylve: pre rules ---\n")
@@ -2979,6 +3020,7 @@ func buildPFMainConfig(preRules string, preNatDecl string, postNatDecl string, p
 		b.WriteString("\n# --- sylve: end pre traffic anchor ---\n\n")
 	}
 
+	b.WriteString("anchor \"sylve-guard\"\n")
 	b.WriteString("anchor \"f2b/*\"\n")
 	b.WriteString("anchor \"netavark/*\"\n")
 	b.WriteString("anchor \"sylve\" {\n")
@@ -3197,24 +3239,10 @@ func writeFirewallObjectTableEntries(tables map[uint]firewallObjectTable, entrie
 		return err
 	}
 
-	currentNames := make(map[string]bool, len(tables)*2)
-
-	for _, table := range orderedFirewallObjectTables(tables) {
-		if table.InetName != "" && len(table.InetValues) > 0 {
-			currentNames[table.InetName] = true
-			content := strings.Join(table.InetValues, "\n") + "\n"
-			path := filepath.Join(entriesDir, table.InetName)
-			if err := atomicWriteFile(path, []byte(content), 0644); err != nil {
-				return err
-			}
-		}
-		if table.Inet6Name != "" && len(table.Inet6Values) > 0 {
-			currentNames[table.Inet6Name] = true
-			content := strings.Join(table.Inet6Values, "\n") + "\n"
-			path := filepath.Join(entriesDir, table.Inet6Name)
-			if err := atomicWriteFile(path, []byte(content), 0644); err != nil {
-				return err
-			}
+	files := firewallTableFiles(tables)
+	for _, name := range slices.Sorted(maps.Keys(files)) {
+		if err := atomicWriteFile(filepath.Join(entriesDir, name), []byte(files[name]), 0644); err != nil {
+			return err
 		}
 	}
 
@@ -3223,7 +3251,7 @@ func writeFirewallObjectTableEntries(tables map[uint]firewallObjectTable, entrie
 		return err
 	}
 	for _, entry := range entries {
-		if firewallManagedTableNamePattern.MatchString(entry.Name()) && !currentNames[entry.Name()] && !entry.IsDir() {
+		if _, current := files[entry.Name()]; firewallManagedTableNamePattern.MatchString(entry.Name()) && !current && !entry.IsDir() {
 			if err := os.Remove(filepath.Join(entriesDir, entry.Name())); err != nil {
 				return err
 			}

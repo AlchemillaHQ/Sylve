@@ -1674,7 +1674,7 @@ func buildDestroyProvenPreviousReplicationScript(
 ) string {
 	return fmt.Sprintf(
 		`set -eu
-ds=%q
+%sds=%q
 target=%q
 expected_policy=%q
 zfs list -H "$ds" >/dev/null 2>&1 || exit 0
@@ -1685,8 +1685,10 @@ zfs list -H "$ds" >/dev/null 2>&1 || exit 0
 [ "$(zfs get -H -o source %q "$ds")" = "local" ] || { echo "replication_previous_target_not_local" >&2; exit 83; }
 [ "$(zfs get -H -o value %q "$ds")" = "$target" ] || { echo "replication_previous_target_mismatch" >&2; exit 83; }
 zfs get -H -o value -r -t filesystem,volume readonly "$ds" | awk 'NF { seen=1; if ($1 != "on") bad=1 } END { exit (!seen || bad) }' || { echo "replication_previous_not_readonly" >&2; exit 84; }
+lineage_release "$ds" || exit 85
 zfs destroy -r "$ds"
 `,
+		replicationLineageShellFunctions(targetDataset, policyID),
 		previousDataset,
 		targetDataset,
 		strconv.FormatUint(uint64(policyID), 10),
@@ -1868,6 +1870,7 @@ func buildSeedReplicationStagingScript(
 	stagingDataset string,
 	commonSnapshot string,
 	commonGUID string,
+	policyID uint,
 	expectedCurrent map[string]string,
 	receiveProperties map[string]string,
 ) string {
@@ -1905,34 +1908,95 @@ current=%q
 stage=%q
 snap=%q
 expected_guid=%q
-not_eligible() {
+%snot_eligible() {
   echo "replication_staging_seed_not_eligible:$1"
   exit 0
 }
+seed_undo_armed=0
+undo_clone_seed() {
+  lineage_reclaim || return 1
+  if zfs list -H "$stage" >/dev/null 2>&1; then
+    zfs destroy -r "$stage" || return 1
+  fi
+}
+on_seed_exit() {
+  seed_status=$?
+  trap - EXIT HUP INT TERM
+  if [ "$seed_undo_armed" -eq 1 ]; then
+    undo_clone_seed >&2 || echo "replication_staging_seed_undo_failed" >&2
+  fi
+  exit "$seed_status"
+}
+trap on_seed_exit EXIT
+trap 'exit 129' HUP INT TERM
 zfs list -H "$current" >/dev/null 2>&1 || not_eligible "current_missing"
 ! zfs list -H "$stage" >/dev/null 2>&1 || { echo "replication_staging_seed_path_exists" >&2; exit 90; }
 %szfs get -H -o value -r -t filesystem,volume readonly "$current" | awk 'NF { seen=1; if ($1 != "on") bad=1 } END { exit (!seen || bad) }' || not_eligible "current_not_recursively_readonly"
 zfs list -H -t snapshot "$current@$snap" >/dev/null 2>&1 || not_eligible "common_snapshot_missing"
 [ "$(zfs get -H -o value guid "$current@$snap")" = "$expected_guid" ] || not_eligible "common_snapshot_guid_mismatch"
 encryption_values=$(zfs get -H -o value -r encryption "$current") || { echo "replication_staging_seed_encryption_detection_failed" >&2; exit 91; }
+encrypted=0
 if printf '%%s\n' "$encryption_values" | awk '$1 != "off" && $1 != "-" { encrypted=1 } END { exit encrypted ? 0 : 1 }'; then
-  zfs send --raw -P -R "$current@$snap"
-else
-  zfs send -P -R -L -c -e "$current@$snap"
-fi | zfs recv -u -x mountpoint -o canmount=noauto -o readonly=on%s "$stage"
+  encrypted=1
+fi
+copy_seed() {
+  if [ "$encrypted" -eq 1 ]; then
+    zfs send --raw -P -R "$current@$snap"
+  else
+    zfs send -P -R -L -c -e "$current@$snap"
+  fi | zfs recv -u -x mountpoint -o canmount=noauto -o readonly=on%s "$stage"
+}
+clone_seed() {
+  clone_list=$(zfs list -H -o name,type -r -t filesystem,volume "$current") || return 1
+  printf '%%s\n' "$clone_list" | while IFS="$lineage_tab" read -r clone_ds clone_type; do
+    [ -n "$clone_ds" ] || continue
+    clone_rel=${clone_ds#"$current"}
+    clone_args="-o readonly=on"
+    [ "$clone_type" = "volume" ] || clone_args="$clone_args -o canmount=noauto"
+    if [ -z "$clone_rel" ]; then
+      zfs clone $clone_args%s "$clone_ds@$snap" "$stage" || exit 1
+    else
+      zfs clone $clone_args "$clone_ds@$snap" "$stage$clone_rel" || exit 1
+    fi
+  done || return 1
+  promote_list=$(zfs list -H -o name -r -t filesystem,volume "$stage") || return 1
+  printf '%%s\n' "$promote_list" | while read -r promote_ds; do
+    [ -n "$promote_ds" ] || continue
+    zfs promote "$promote_ds" || exit 1
+  done || return 1
+}
+seed_mode=copy
+foreign_snapshot=$(zfs list -H -o name -t snapshot -r "$current" | awk -F@ '$2 !~ /^ha_/ { print; exit }') || foreign_snapshot=unknown
+if [ -z "$foreign_snapshot" ]; then
+  seed_mode=clone
+  seed_undo_armed=1
+  if ! clone_seed; then
+    undo_clone_seed || { echo "replication_staging_seed_clone_undo_failed" >&2; exit 93; }
+    seed_undo_armed=0
+    echo "replication_staging_seed_clone_failed_copying"
+    seed_mode=copy
+  fi
+fi
+if [ "$seed_mode" = "copy" ]; then
+  copy_seed
+fi
 zfs list -H -o name -r -t filesystem,volume "$stage" | while read -r ds; do
   zfs set readonly=on "$ds"
 done
 zfs get -H -o value -r -t filesystem,volume readonly "$stage" | awk 'NF { seen=1; if ($1 != "on") bad=1 } END { exit (!seen || bad) }' || { echo "replication_staging_seed_not_readonly" >&2; exit 95; }
 %szfs list -H -t snapshot "$stage@$snap" >/dev/null 2>&1 || { echo "replication_staging_seed_snapshot_missing" >&2; exit 98; }
 [ "$(zfs get -H -o value guid "$stage@$snap")" = "$expected_guid" ] || { echo "replication_staging_seed_snapshot_guid_mismatch" >&2; exit 99; }
+seed_undo_armed=0
+echo "replication_staging_seed_mode:$seed_mode"
 echo "replication_staging_seeded:$snap:$expected_guid"
 `,
 		currentDataset,
 		stagingDataset,
 		commonSnapshot,
 		commonGUID,
+		replicationLineageShellFunctions(currentDataset, policyID),
 		currentGuards.String(),
+		receiveArgs.String(),
 		receiveArgs.String(),
 		postReceiveGuards.String(),
 	)
@@ -2044,6 +2108,14 @@ func (s *Service) trySeedFreshReplicationStaging(
 		return result, fmt.Errorf("invalid_replication_staging_dataset: %w", err)
 	}
 
+	if reclaimErr := s.reclaimTargetReplicationLineage(ctx, target, targetDataset, opts.PolicyID); reclaimErr != nil {
+		logger.L.Warn().
+			Err(reclaimErr).
+			Uint("policy_id", opts.PolicyID).
+			Str("target_dataset", targetDataset).
+			Msg("replication_lineage_reclaim_before_seed_failed")
+	}
+
 	commonSnapshot, commonErr := s.findCommonReplicationSnapshot(ctx, target, sourceDataset, targetDataset)
 	if commonErr != nil {
 		return result, fmt.Errorf("replication_staging_seed_common_snapshot_lookup_failed: %w", commonErr)
@@ -2103,6 +2175,7 @@ func (s *Service) trySeedFreshReplicationStaging(
 		stagingDataset,
 		commonSnapshot,
 		commonGUID,
+		opts.PolicyID,
 		replicationCurrentStandbySeedProperties(opts.PolicyID, sourceDataset, targetDataset),
 		receiveProperties,
 	)
@@ -2170,11 +2243,19 @@ func buildDestroyProvenStagingScript(
 			"replication_provenance_mismatch:"+property,
 		))
 	}
+	functions, release := replicationLineageReleaseStep(
+		expected[replicationPropertyTarget],
+		expected[replicationPropertyPolicyID],
+		`"$ds"`,
+		42,
+	)
 	return fmt.Sprintf(
-		"set -eu\nds=%q\nzfs list -H \"$ds\" >/dev/null 2>&1 || exit 0\n%s"+
+		"set -eu\n%sds=%q\nzfs list -H \"$ds\" >/dev/null 2>&1 || exit 0\n%s%s"+
 			"zfs destroy -r \"$ds\"\n",
+		functions,
 		stagingDataset,
 		guards.String(),
+		release,
 	)
 }
 
@@ -2232,16 +2313,24 @@ func buildAbortAndDestroyProvenStagingScript(stagingDataset string, expected map
 			expected[property],
 		))
 	}
+	functions, release := replicationLineageReleaseStep(
+		expected[replicationPropertyTarget],
+		expected[replicationPropertyPolicyID],
+		`"$ds"`,
+		42,
+	)
 	return fmt.Sprintf(
-		"set -eu\nds=%q\nzfs list -H \"$ds\" >/dev/null 2>&1 || exit 0\n"+
+		"set -eu\n%sds=%q\nzfs list -H \"$ds\" >/dev/null 2>&1 || exit 0\n"+
 			"proven() {\n%s}\n"+
 			"proven || { echo replication_provenance_mismatch_before_abort >&2; exit 40; }\n"+
 			"zfs receive -A \"$ds\" >/dev/null 2>&1 || true\n"+
 			"zfs list -H \"$ds\" >/dev/null 2>&1 || exit 0\n"+
 			"proven || { echo replication_provenance_mismatch_after_abort >&2; exit 41; }\n"+
-			"zfs destroy -r \"$ds\"\n",
+			"%szfs destroy -r \"$ds\"\n",
+		functions,
 		stagingDataset,
 		proof.String(),
+		release,
 	)
 }
 
@@ -2259,7 +2348,7 @@ func buildCleanupStaleReplicationStagingScript(
 	}
 	return fmt.Sprintf(
 		`set -eu
-parent=%q
+%sparent=%q
 prefix=%q
 expected_policy=%q
 expected_target=%q
@@ -2293,8 +2382,10 @@ zfs list -H -d 1 -o name -t filesystem,volume "$parent" 2>/dev/null | while read
   zfs receive -A "$candidate" >/dev/null 2>&1 || true
   zfs list -H "$candidate" >/dev/null 2>&1 || continue
   candidate_proven "$candidate" || continue
+  lineage_release "$candidate" || exit 1
   zfs destroy -r "$candidate"
 done`,
+		replicationLineageShellFunctions(targetDataset, policyID),
 		parent,
 		leaf+"_gen-",
 		strconv.FormatUint(uint64(policyID), 10),
@@ -2701,11 +2792,18 @@ func buildRollbackPromotedReplicationScript(
 		}
 	}
 
+	lineageFunctions, ok := replicationLineageShellFunctionsFor(targetDataset, policyID)
+	if !ok {
+		lineageFunctions = "lineage_reclaim() { :; }\n"
+	}
 	return fmt.Sprintf(
 		`set -eu
-stage=%q
+%sstage=%q
 target=%q
 previous=%q
+reclaim_after_rollback() {
+  lineage_reclaim || echo "replication_lineage_reclaim_deferred" >&2
+}
 if zfs list -H "$stage" >/dev/null 2>&1; then
 %s  [ "$(zfs get -H -o source %q "$stage")" = "local" ] || { echo "replication_rollback_stage_recovery_state_not_local" >&2; exit 68; }
   stage_state=$(zfs get -H -o value %q "$stage")
@@ -2720,6 +2818,7 @@ if zfs list -H "$stage" >/dev/null 2>&1; then
     [ "$(zfs get -H -o source %q "$target")" = "local" ] || { echo "replication_rollback_recovered_role_not_local" >&2; exit 69; }
     [ "$(zfs get -H -o value %q "$target")" = %q ] || { echo "replication_rollback_recovered_role_invalid" >&2; exit 69; }
     zfs get -H -o value -r -t filesystem,volume readonly "$target" | awk 'NF { seen=1; if ($1 != "on") bad=1 } END { exit (!seen || bad) }' || { echo "replication_rollback_recovered_not_readonly" >&2; exit 69; }
+    reclaim_after_rollback
     echo "restored_previous_dataset=$target"
     echo "rolled_back_generation=$stage"
     exit 0
@@ -2731,6 +2830,7 @@ if zfs list -H "$stage" >/dev/null 2>&1; then
     [ "$(zfs get -H -o value %q "$previous")" = %q ] || { echo "replication_rollback_previous_role_invalid" >&2; exit 66; }
     zfs get -H -o value -r -t filesystem,volume readonly "$previous" | awk 'NF { seen=1; if ($1 != "on") bad=1 } END { exit (!seen || bad) }' || { echo "replication_rollback_previous_not_readonly" >&2; exit 67; }
     zfs rename "$previous" "$target"
+    reclaim_after_rollback
     echo "restored_previous_dataset=$target"
   else
     echo "rollback_without_previous_dataset=$stage"
@@ -2776,8 +2876,12 @@ else
   echo "rollback_without_previous_dataset=$stage"
 fi
 trap - EXIT HUP INT TERM
+if [ "$previous_exists" -eq 1 ]; then
+  reclaim_after_rollback
+fi
 echo "rolled_back_generation=$stage"
 `,
+		lineageFunctions,
 		stagingDataset,
 		targetDataset,
 		previousDataset,
@@ -2990,6 +3094,9 @@ func (s *Service) retainReplicationSnapshots(
 	var errs []string
 	for _, snap := range stale {
 		if err := s.destroyLocalSnapshotBestEffort(ctx, sourceDataset, snap); err != nil {
+			if isLocalDatasetHasDependentClonesError(err) && s.localSnapshotPinnedByLineage(ctx, sourceDataset, snap) {
+				continue
+			}
 			errs = append(errs, fmt.Sprintf("destroy_source_%s_failed: %v", snap, err))
 		}
 	}
@@ -2997,6 +3104,9 @@ func (s *Service) retainReplicationSnapshots(
 	if target != nil {
 		for _, snap := range stale {
 			if err := s.destroyRemoteSnapshotBestEffort(ctx, target, targetPath, snap); err != nil {
+				if isLocalDatasetHasDependentClonesError(err) && s.remoteSnapshotPinnedByLineage(ctx, target, targetPath, snap) {
+					continue
+				}
 				errs = append(errs, fmt.Sprintf("destroy_target_%s_failed: %v", snap, err))
 			}
 		}

@@ -68,6 +68,7 @@ var (
 
 var routeRules = map[string]routeRule{
 	"POST /api/auth/login":                          public,
+	"POST /api/auth/login/2fa":                      public,
 	"GET /api/auth/login/config":                    public,
 	"POST /api/auth/passkeys/login/begin":           public,
 	"POST /api/auth/oidc/:realm/start":              public,
@@ -91,6 +92,12 @@ var routeRules = map[string]routeRule{
 	"POST /api/auth/logout":                          anyUser,
 	"POST /api/auth/sse-tokens":                      anyUser,
 	"GET /api/auth/preferences":                      anyUser,
+	"GET /api/auth/2fa":                              anyUser,
+	"POST /api/auth/2fa/enroll/begin":                anyUser,
+	"POST /api/auth/2fa/enroll/finish":               anyUser,
+	"POST /api/auth/2fa/recovery-codes":              anyUser,
+	"POST /api/auth/2fa/disable":                     anyUser,
+	"POST /api/auth/password":                        anyUser,
 	"GET /api/auth/permissions":                      anyUser,
 	"GET /api/auth/roles":                            anyUser,
 	"GET /api/health/http":                           anyUser,
@@ -116,6 +123,12 @@ var routeRules = map[string]routeRule{
 	"POST /api/auth/passkeys/register/finish":               anyUser,
 	"GET /api/auth/users/:userId/passkeys":                  inHandler,
 	"DELETE /api/auth/users/:userId/passkeys/:credentialId": inHandler,
+	"GET /api/auth/users/:userId/2fa":                       inHandler,
+	"POST /api/auth/users/:userId/2fa/enroll/begin":         inHandler,
+	"POST /api/auth/users/:userId/2fa/enroll/finish":        inHandler,
+	"POST /api/auth/users/:userId/2fa/recovery-codes":       inHandler,
+	"POST /api/auth/users/:userId/2fa/unlock":               inHandler,
+	"DELETE /api/auth/users/:userId/2fa":                    inHandler,
 
 	// Lists show what the user may audit; creates and updates check the IDs, pools, switches and
 	// fields they touch (handlers/*/access.go), and settings that reach the host need host admin.
@@ -176,6 +189,10 @@ var routeRules = map[string]routeRule{
 	"GET /api/system/file-explorer/download":            superuser,
 	"GET /api/system/file-explorer/archive":             superuser,
 	"GET /api/system/file-explorer/list":                superuser,
+	"GET /api/system/file-explorer/properties":          superuser,
+	"GET /api/system/file-explorer/usage":               superuser,
+	"GET /api/system/file-explorer/accounts":            superuser,
+	"POST /api/system/file-explorer/permissions":        superuser,
 	"POST /api/auth/download-tickets":                   superuser,
 	"POST /api/system/file-explorer/rename":             superuser,
 	"POST /api/system/file-explorer/upload":             superuser,
@@ -185,6 +202,15 @@ var routeRules = map[string]routeRule{
 	"POST /api/system/updates/sylve/release/check":      superuser,
 	"PUT /api/system/updates/monitoring":                superuser,
 	"PUT /api/system/updates/sylve/channel":             superuser,
+
+	"POST /api/system/power/preflight":                   need(pathNode, authSvc.SysPowerMgmt),
+	"POST /api/system/power/operations":                  need(pathNode, authSvc.SysPowerMgmt),
+	"POST /api/system/power/operations/:id/force-stop":   need(pathNode, authSvc.SysPowerMgmt),
+	"POST /api/system/power/operations/:id/cancel":       need(pathNode, authSvc.SysPowerMgmt),
+	"POST /api/system/power/operations/:id/resume":       need(pathNode, authSvc.SysPowerMgmt),
+	"POST /api/system/power/operations/:id/start-guests": need(pathNode, authSvc.SysPowerMgmt), // and Guest.PowerMgmt per guest, in the handler
+	"POST /api/system/power/maintenance/enter":           need(pathNode, authSvc.SysPowerMgmt),
+	"POST /api/system/power/maintenance/exit":            need(pathNode, authSvc.SysPowerMgmt),
 
 	"GET /api/auth/users":                          inHandler,
 	"GET /api/auth/grants":                         need(pathAccess, authSvc.SysAudit),
@@ -333,8 +359,15 @@ var routeRules = map[string]routeRule{
 	"GET /api/container/:ocid/stats":            container(authSvc.GuestAudit),
 	"GET /api/container/:ocid/stats/:step":      container(authSvc.GuestAudit),
 	"POST /api/container/:ocid/actions/:action": container(authSvc.GuestPowerMgmt),
+	"POST /api/container/:ocid/migrations":      container(authSvc.GuestMigrate),
 	"GET /api/container/:ocid/console":          container(authSvc.GuestConsole),
 	"DELETE /api/container/:ocid":               container(authSvc.GuestAllocate),
+
+	"GET /api/container/:ocid/snapshots":                       container(authSvc.GuestAudit),
+	"GET /api/container/:ocid/backup-sources":                  container(authSvc.GuestAudit),
+	"POST /api/container/:ocid/snapshots":                      container(authSvc.GuestSnapshot),
+	"DELETE /api/container/:ocid/snapshots/:snapshotId":        container(authSvc.GuestSnapshot),
+	"POST /api/container/:ocid/snapshots/:snapshotId/rollback": container(authSvc.GuestSnapshotRollback),
 }
 
 // Host configuration: reads need Sys.Audit and changes Sys.Modify. A route in neither this list
@@ -348,6 +381,7 @@ var routeGroups = []struct {
 	{"/api/directory-services", pathNode},
 	{"/api/disk", pathNode},
 	{"/api/dynamic-dns", pathNode},
+	{"/api/guard", pathNode},
 	{"/api/info", pathNode},
 	{"/api/iscsi", pathNode},
 	{"/api/mdns", pathNode},

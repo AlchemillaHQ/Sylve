@@ -13,6 +13,7 @@ import (
 	"errors"
 
 	bootstrap "github.com/alchemillahq/sylve/internal/bootstrap"
+	clusterModels "github.com/alchemillahq/sylve/internal/db/models/cluster"
 	"github.com/alchemillahq/sylve/internal/downloadstorage"
 	serviceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services"
 	clusterServiceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services/cluster"
@@ -36,6 +37,7 @@ import (
 	"github.com/alchemillahq/sylve/internal/services/directoryservices"
 	"github.com/alchemillahq/sylve/internal/services/disk"
 	"github.com/alchemillahq/sylve/internal/services/dynamicdns"
+	"github.com/alchemillahq/sylve/internal/services/guard"
 	"github.com/alchemillahq/sylve/internal/services/info"
 	"github.com/alchemillahq/sylve/internal/services/iscsi"
 	"github.com/alchemillahq/sylve/internal/services/jail"
@@ -71,6 +73,7 @@ type ServiceRegistry struct {
 	JailService        jailServiceInterfaces.JailServiceInterface
 	ClusterService     clusterServiceInterfaces.ClusterServiceInterface
 	MdnsService        mdnsServiceInterfaces.MdnsServiceInterface
+	GuardService       *guard.Service
 	DynamicDNSService  *dynamicdns.Service
 	DirectoryService   *directoryservices.Service
 	CertificateService *certificates.Service
@@ -247,6 +250,11 @@ func NewServiceRegistry(db *gorm.DB, telemetryDB *gorm.DB) *ServiceRegistry {
 	sysSvc.MdnsRebuild = mdnsSvc.Rebuild
 	sysSvc.DHCPServiceApply = networkService.(*network.Service).ApplyDHCPServiceState
 
+	guardService := guard.NewService(db)
+	authService.(*auth.Service).SetLoginFailureReporter(guardService.ReportLoginFailure)
+	networkService.(*network.Service).OnFirewallChanged = guardService.FirewallChanged
+	sysSvc.GuardRebuild = guardService.Rebuild
+
 	migrationService := migration.NewService(
 		db,
 		telemetryDB,
@@ -281,8 +289,16 @@ func NewServiceRegistry(db *gorm.DB, telemetryDB *gorm.DB) *ServiceRegistry {
 		logger.L.Fatal().Err(err).Msg("failed to initialize container service")
 	}
 	containerService.SetGuestIdentityCoordinator(clusterService.(*cluster.Service))
+	zeltaService.(*zelta.Service).Container = containerService
+	zeltaService.(*zelta.Service).ContainerMigration = containerService
+	migrationService.Container = containerService
 	containerService.PrepareHost = startupService.PrepareContainerHost
 	containerService.ApplyFirewall = networkService.(*network.Service).ApplyFirewallIfEnabled
+	containerService.BackupLabelChanged = func(ocid uint, label string) error {
+		return clusterService.(*cluster.Service).SyncBackupJobFriendlySourceByGuestClusterWide(cluster.BackupJobFriendlySourceUpdate{
+			GuestType: clusterModels.GuestIdentityKindContainer, GuestID: ocid, FriendlySrc: label,
+		})
+	}
 	sysSvc.Containers = containerService
 	startupService.Containers = containerService
 	zfsSvc.ReleasePool = containerService.ReleasePool
@@ -303,6 +319,7 @@ func NewServiceRegistry(db *gorm.DB, telemetryDB *gorm.DB) *ServiceRegistry {
 		JailService:        jailService.(jailServiceInterfaces.JailServiceInterface),
 		ClusterService:     clusterService.(clusterServiceInterfaces.ClusterServiceInterface),
 		MdnsService:        mdnsSvc,
+		GuardService:       guardService,
 		DynamicDNSService:  dynamicDNSService,
 		DirectoryService:   directoryService,
 		CertificateService: certificateService,

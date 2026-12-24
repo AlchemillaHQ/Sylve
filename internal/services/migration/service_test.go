@@ -24,11 +24,14 @@ import (
 	"gorm.io/gorm"
 )
 
-func TestValidateMigrationRejectsContainerBeforeDependencies(t *testing.T) {
+func TestValidateMigrationRejectsUnknownGuestTypesBeforeDependencies(t *testing.T) {
 	service := &Service{}
-	result, err := service.ValidateMigration(t.Context(), migrationIface.MigrateRequest{GuestType: clusterModels.GuestIdentityKindContainer, GuestID: 701})
+	result, err := service.ValidateMigration(t.Context(), migrationIface.MigrateRequest{GuestType: "jail-template", GuestID: 701})
 	if err != nil || result.Allowed || !slices.Contains(result.Reasons, "unsupported_guest_type") {
-		t.Fatalf("container reached VM/jail migration machinery: %+v %v", result, err)
+		t.Fatalf("unknown guest type reached the migration machinery: %+v %v", result, err)
+	}
+	if !clusterModels.ValidMigrationGuestType(clusterModels.GuestIdentityKindContainer) {
+		t.Fatal("containers must migrate")
 	}
 }
 

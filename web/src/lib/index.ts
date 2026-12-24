@@ -32,6 +32,7 @@ type SharedStorage = {
 	windowResized: boolean;
 	windowSize: number;
 	interface: 'zen' | 'classic' | null;
+	highContrast: boolean | null;
 };
 
 export const storage = createReactiveStorage<SharedStorage>(
@@ -52,7 +53,8 @@ export const storage = createReactiveStorage<SharedStorage>(
 		['showReplication', { storage: 'local', init: false }],
 		['windowResized', { storage: 'local', init: false }],
 		['windowSize', { storage: 'local', init: 0 }],
-		['interface', { storage: 'local' }]
+		['interface', { storage: 'local' }],
+		['highContrast', { storage: 'local' }]
 	],
 	{
 		prefix: 'sylve:',

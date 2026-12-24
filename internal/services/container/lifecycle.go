@@ -16,6 +16,7 @@ import (
 	"path"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"time"
 
 	clusterModels "github.com/alchemillahq/sylve/internal/db/models/cluster"
@@ -27,10 +28,27 @@ import (
 	"github.com/dustin/go-humanize"
 )
 
-var Actions = []string{"create", "create-stack", "start", "stop", "restart", "kill", "update", "upgrade", "upgrade-stack", "delete"}
+var Actions = []string{"create", "create-stack", "start", "stop", "restart", "kill", "update", "upgrade", "upgrade-stack", "delete",
+	"snapshot", "rollback", "delete-snapshot", "migrate"}
 
 func (s *Service) ValidateTask(ctx context.Context, ocid uint, action, payload string) error {
 	switch action {
+	case "snapshot":
+		var req containerServiceInterfaces.SnapshotRequest
+		if err := json.Unmarshal([]byte(payload), &req); err != nil {
+			return fmt.Errorf("invalid_container_snapshot_payload")
+		}
+		if err := validateSnapshotRequest(&req); err != nil {
+			return err
+		}
+	case "rollback", "delete-snapshot":
+		var req containerServiceInterfaces.SnapshotIDRequest
+		if err := json.Unmarshal([]byte(payload), &req); err != nil || req.SnapshotID == 0 {
+			return fmt.Errorf("invalid_container_snapshot_payload")
+		}
+		if _, err := s.snapshotOf(ctx, ocid, req.SnapshotID); err != nil {
+			return err
+		}
 	case "create":
 		var req containerServiceInterfaces.CreateRequest
 		if err := json.Unmarshal([]byte(payload), &req); err != nil || req.OCID != ocid {
@@ -56,6 +74,13 @@ func (s *Service) ValidateTask(ctx context.Context, ocid uint, action, payload s
 		if _, _, err := s.normalizeSpec(ctx, spec); err != nil {
 			return err
 		}
+	case "delete":
+		if err := s.requireNoBackupJobs(ctx, ocid); err != nil {
+			return err
+		}
+	}
+	if err := s.requireStackIdle(ctx, ocid); err != nil {
+		return err
 	}
 	record, err := s.record(ctx, ocid)
 	if err != nil {
@@ -77,7 +102,38 @@ func progress(ctx context.Context, message string) {
 
 func (s *Service) ExecuteTask(ctx context.Context, ocid uint, action, payload string, report func(string)) error {
 	ctx = context.WithValue(ctx, progressKey{}, report)
+	lock := s.guestLock(ocid)
+	lock.Lock()
+	defer lock.Unlock()
+	if action != "create" && action != "create-stack" {
+		if err := s.requireStackIdle(ctx, ocid); err != nil {
+			return err
+		}
+	}
 	switch action {
+	case "snapshot":
+		var req containerServiceInterfaces.SnapshotRequest
+		if err := json.Unmarshal([]byte(payload), &req); err != nil {
+			return fmt.Errorf("invalid_container_snapshot_payload: %w", err)
+		}
+		if err := validateSnapshotRequest(&req); err != nil {
+			return err
+		}
+		_, err := s.takeSnapshot(ctx, ocid, req.Name, req.Description, false)
+		return err
+	case "rollback", "delete-snapshot":
+		var req containerServiceInterfaces.SnapshotIDRequest
+		if err := json.Unmarshal([]byte(payload), &req); err != nil {
+			return fmt.Errorf("invalid_container_snapshot_payload: %w", err)
+		}
+		if action == "rollback" {
+			return s.rollbackSnapshot(ctx, ocid, req.SnapshotID)
+		}
+		snapshot, err := s.snapshotOf(ctx, ocid, req.SnapshotID)
+		if err != nil {
+			return err
+		}
+		return s.deleteSnapshot(ctx, snapshot)
 	case "create":
 		var req containerServiceInterfaces.CreateRequest
 		if err := json.Unmarshal([]byte(payload), &req); err != nil {
@@ -169,8 +225,15 @@ func (s *Service) Create(ctx context.Context, req containerServiceInterfaces.Cre
 	if err = s.ensureImage(ctx, &record, spec.PullImage); err != nil {
 		return err
 	}
+	madeRoot, err := s.ensureDataset(ctx, data)
+	if madeRoot {
+		createdVolumes = append(createdVolumes, data)
+	}
+	if err != nil {
+		return err
+	}
 	sources, created, err := s.resolveMounts(ctx, &record)
-	createdVolumes = created
+	createdVolumes = append(createdVolumes, created...)
 	if err != nil {
 		return err
 	}
@@ -192,6 +255,7 @@ func (s *Service) Create(ctx context.Context, req containerServiceInterfaces.Cre
 		reservation = nil
 	}
 	s.changed(record.OCID)
+	s.refreshMetadata(ctx, record.OCID)
 	if req.Stack == "" {
 		if keepErr := writeKeptSecrets(s.dataDirs(ctx, data), req.Secrets); keepErr != nil {
 			logger.L.Warn().Err(keepErr).Uint("ocid", record.OCID).Msg("container_secrets_not_kept")
@@ -204,24 +268,29 @@ func (s *Service) Create(ctx context.Context, req containerServiceInterfaces.Cre
 	return err
 }
 
+type imageInspect struct {
+	ID     string `json:"Id"`
+	OS     string `json:"Os"`
+	Digest string `json:"Digest"`
+}
+
+func (s *Service) inspectImage(ctx context.Context, pool, image string) (imageInspect, error) {
+	var inspected imageInspect
+	err := s.api(ctx, pool, "image", http.MethodGet, "/images/"+url.PathEscape(image)+"/json", nil, &inspected)
+	return inspected, err
+}
+
 func (s *Service) ensureImage(ctx context.Context, record *containerModels.Container, always bool) error {
-	inspect := func() (string, error) {
-		var image struct {
-			OS string `json:"Os"`
-		}
-		err := s.api(ctx, record.Pool, "image", http.MethodGet, "/images/"+url.PathEscape(record.Image)+"/json", nil, &image)
-		return image.OS, err
-	}
-	system, err := inspect()
-	if always || err != nil || (record.OS != "" && system != record.OS) {
+	image, err := s.inspectImage(ctx, record.Pool, record.Image)
+	if always || err != nil || (record.OS != "" && image.OS != record.OS) {
 		if err = s.pullImage(ctx, record.Pool, record.Image, record.OS); err != nil {
 			return err
 		}
-		if system, err = inspect(); err != nil {
+		if image, err = s.inspectImage(ctx, record.Pool, record.Image); err != nil {
 			return err
 		}
 	}
-	record.OS = system
+	record.OS, record.ImageDigest = image.OS, image.Digest
 	return nil
 }
 
@@ -331,11 +400,46 @@ func directorySize(dir string) uint64 {
 	return size
 }
 
+func imageRepo(image string) string {
+	name, _, _ := strings.Cut(image, "@")
+	if i := strings.LastIndex(name, ":"); i > strings.LastIndex(name, "/") {
+		name = name[:i]
+	}
+	return name
+}
+
+func digestRef(image, digest string) string {
+	return imageRepo(image) + "@" + digest
+}
+
+func (s *Service) imageRef(ctx context.Context, record containerModels.Container) (string, error) {
+	if record.ImageDigest == "" {
+		return record.Image, nil
+	}
+	if image, err := s.inspectImage(ctx, record.Pool, record.Image); err == nil && image.Digest == record.ImageDigest {
+		return record.Image, nil
+	}
+	ref := digestRef(record.Image, record.ImageDigest)
+	if _, err := s.inspectImage(ctx, record.Pool, ref); err == nil {
+		return ref, nil
+	}
+	if err := s.pullImage(ctx, record.Pool, ref, record.OS); err != nil {
+		return "", fmt.Errorf("container_image_unavailable: %s: %w", ref, err)
+	}
+	return ref, nil
+}
+
 func (s *Service) createRuntime(ctx context.Context, record containerModels.Container, sources []string) (string, error) {
+	image, err := s.imageRef(ctx, record)
+	if err != nil {
+		return "", err
+	}
+	spec := newCreateSpec(record, sources)
+	spec.Image = image
 	var created struct {
 		ID string `json:"Id"`
 	}
-	err := s.api(ctx, record.Pool, "create", http.MethodPost, "/containers/create", newCreateSpec(record, sources), &created)
+	err = s.api(ctx, record.Pool, "create", http.MethodPost, "/containers/create", spec, &created)
 	return created.ID, err
 }
 
@@ -375,6 +479,9 @@ func (s *Service) Action(ctx context.Context, ocid uint, action string) error {
 }
 
 func (s *Service) start(ctx context.Context, record containerModels.Container) error {
+	if err := s.admitStart(); err != nil {
+		return err
+	}
 	return s.api(ctx, record.Pool, "start", http.MethodPost, "/containers/"+record.RuntimeName()+"/start", nil, nil)
 }
 
@@ -428,7 +535,9 @@ func (s *Service) Update(ctx context.Context, ocid uint, spec containerServiceIn
 	if err := s.ensurePool(ctx, updated.Pool); err != nil {
 		return err
 	}
-	if err := s.ensureImage(ctx, &updated, spec.PullImage); err != nil {
+	if !spec.PullImage && previous.ImageDigest != "" && updated.Image == previous.Image && (updated.OS == "" || updated.OS == previous.OS) {
+		updated.OS, updated.ImageDigest = previous.OS, previous.ImageDigest
+	} else if err := s.ensureImage(ctx, &updated, spec.PullImage); err != nil {
 		return err
 	}
 	sources, createdVolumes, err := s.resolveMounts(ctx, &updated)
@@ -466,13 +575,44 @@ func (s *Service) Update(ctx context.Context, ocid uint, spec containerServiceIn
 		return err
 	}
 	s.changed(ocid)
+	s.refreshMetadata(ctx, ocid)
+	if label := backupLabel(previous); label != backupLabel(updated) {
+		go s.syncBackupLabels(map[uint]string{ocid: label})
+	}
 	if running {
 		err = s.start(ctx, updated)
 	}
 	return err
 }
 
+func (s *Service) deleteDataset(ctx context.Context, record containerModels.Container, volumes bool) error {
+	name := containerModels.VolumesDataset(record.Pool, record.OCID)
+	if !volumes {
+		datasets, err := s.GZFS.ZFS.List(ctx, true, name)
+		if err == nil && len(datasets) == 1 {
+			err = datasets[0].Destroy(ctx, false, false)
+		}
+		if err != nil && !storagezfs.DatasetDoesNotExist(err) {
+			logger.L.Warn().Err(err).Uint("oc_id", record.OCID).Msg("container_dataset_not_removed")
+		}
+		return nil
+	}
+	dataset, err := s.GZFS.ZFS.Get(ctx, name, false)
+	if err != nil && !storagezfs.DatasetDoesNotExist(err) {
+		return err
+	}
+	if dataset != nil {
+		if err := dataset.Destroy(ctx, true, false); err != nil {
+			return fmt.Errorf("failed_to_delete_container_volumes: %w", err)
+		}
+	}
+	return nil
+}
+
 func (s *Service) Delete(ctx context.Context, ocid uint, deleteVolumes bool) error {
+	if err := s.requireNoBackupJobs(ctx, ocid); err != nil {
+		return err
+	}
 	return s.delete(ctx, ocid, deleteVolumes, deleteVolumes)
 }
 
@@ -497,18 +637,14 @@ func (s *Service) delete(ctx context.Context, ocid uint, deleteVolumes, folders 
 		return err
 	}
 	removeLimits(ctx, record.RuntimeID)
-	if deleteVolumes {
-		dataset, err := s.GZFS.ZFS.Get(ctx, containerModels.VolumesDataset(record.Pool, ocid), false)
-		if err != nil && !storagezfs.DatasetDoesNotExist(err) {
-			return err
-		}
-		if dataset != nil {
-			if err := dataset.Destroy(ctx, true, false); err != nil {
-				return fmt.Errorf("failed_to_delete_container_volumes: %w", err)
-			}
-		}
+	s.forgetSnapshots(ctx, ocid)
+	s.metadataMu.Lock()
+	err = s.deleteDataset(ctx, record, deleteVolumes)
+	if err == nil {
+		err = s.DB.WithContext(ctx).Delete(&record).Error
 	}
-	if err := s.DB.WithContext(ctx).Delete(&record).Error; err != nil {
+	s.metadataMu.Unlock()
+	if err != nil {
 		return err
 	}
 	s.changed(ocid)

@@ -116,7 +116,7 @@
 	function warnGuestIDPlacementForRestore(
 		guestID: number,
 		restoreNodeID: string,
-		kind: 'jail' | 'vm',
+		kind: 'jail' | 'vm' | 'container',
 		details: ClusterDetails | null
 	): void {
 		if (guestID <= 0) return;
@@ -135,7 +135,7 @@
 				? conflicts.map((node) => nodeLabelByID(node.id)).join(', ')
 				: registeredOn.map((node) => nodeLabelByID(node.id)).join(', ');
 
-		const guestLabel = kind === 'vm' ? 'VM' : 'Jail';
+		const guestLabel = kind === 'vm' ? 'VM' : kind === 'container' ? 'Container' : 'Jail';
 		toast.warning(
 			`Health data also reports ${guestLabel} ${guestID} on ${conflictLabels}. The server will verify live placement before restoring.`,
 			{ position: 'bottom-center' }
@@ -253,7 +253,7 @@
 		restoring = true;
 
 		try {
-			if (selectedJob.mode === 'jail' || selectedJob.mode === 'vm') {
+			if (selectedJob.mode !== 'dataset') {
 				const primaryDataset =
 					selectedJob.mode === 'jail'
 						? selectedJob.jailRootDataset || selectedJob.sourceDataset || ''
@@ -318,7 +318,8 @@
 		() => snapshots.find((snapshot) => snapshot.name === selectedSnapshot) || null
 	);
 	let legacyVMRestoreBlocked = $derived(
-		selectedJob?.mode === 'vm' && !!selectedSnapshotInfo?.legacy
+		(selectedJob?.mode === 'vm' || selectedJob?.mode === 'container') &&
+			!!selectedSnapshotInfo?.legacy
 	);
 
 	let hasOutOfBandSnapshots = $derived.by(() =>
@@ -529,8 +530,20 @@
 						<span>Restore Warning</span>
 					</div>
 					<ul class="mt-2 list-inside list-disc space-y-1 text-muted-foreground">
-						<li>The current dataset is replaced in place with the selected restore point</li>
-						<li>All local snapshots of the replaced dataset are permanently removed</li>
+						{#if selectedJob?.mode === 'container'}
+							<li>
+								The container, or its whole stack, is stopped; its volumes and settings are replaced
+								with the selected restore point; the containers that were running are started again
+							</li>
+							<li>Snapshots taken after the restore point are permanently removed</li>
+							<li>
+								Folders on the host and datasets the backup left out are not changed and must still
+								exist
+							</li>
+						{:else}
+							<li>The current dataset is replaced in place with the selected restore point</li>
+							<li>All local snapshots of the replaced dataset are permanently removed</li>
+						{/if}
 						<li>
 							Data from <code class="rounded bg-background px-1"
 								>{selectedSnapshotDate || selectedSnapshot}</code
@@ -548,7 +561,7 @@
 								This is a legacy restore point created before manifest commits. Its complete dataset
 								set cannot be cryptographically verified; legacy VM restore points are blocked.
 							</li>
-							{#if selectedJob?.mode !== 'vm'}
+							{#if selectedJob?.mode !== 'vm' && selectedJob?.mode !== 'container'}
 								<li>
 									Legacy restore points do not record whether the backup was recursive. Before
 									restoring, set "Recursive backup" to the value used when this restore point was
@@ -556,7 +569,7 @@
 								</li>
 							{/if}
 						{/if}
-						{#if selectedSnapshotInfo?.childCount}
+						{#if selectedSnapshotInfo?.childCount && selectedJob?.mode !== 'container'}
 							<li>
 								{#if selectedJob?.recursive}
 									{selectedSnapshotInfo.childCount} child dataset(s) on target will be restored recursively.

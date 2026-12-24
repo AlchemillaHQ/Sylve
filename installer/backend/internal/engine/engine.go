@@ -1017,7 +1017,7 @@ func (e *Engine) stepSylve() error {
 		return err
 	}
 	blob, _ := json.MarshalIndent(cfg, "", "    ")
-	if err := writeFile(mountRoot+"/usr/local/etc/sylve/config.json", string(blob)+"\n"); err != nil {
+	if err := writeSecretFile(mountRoot+"/usr/local/etc/sylve/config.json", string(blob)+"\n"); err != nil {
 		return err
 	}
 
@@ -1430,6 +1430,13 @@ func (e *Engine) logCommandOutput(output string) {
 
 func writeFile(path, content string) error {
 	return os.WriteFile(path, []byte(content), 0o644)
+}
+
+func writeSecretFile(path, content string) error {
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		return err
+	}
+	return os.Chmod(path, 0o600)
 }
 
 const baseRepoConf = `FreeBSD-base {

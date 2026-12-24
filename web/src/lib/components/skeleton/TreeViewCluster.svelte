@@ -32,6 +32,7 @@
 	import { handleAPIError, isAPIResponse, removeCache } from '$lib/utils/http';
 	import { useSafeGoto } from '$lib/hooks/navigation.svelte';
 	import { getGuestNavigationHref } from '$lib/guest-navigation';
+	import { matches } from '$lib/components/zen/navigation';
 	import {
 		isResourceTreeGroup,
 		type ResourceTreeDensity,
@@ -118,15 +119,16 @@
 		return null;
 	}
 
-	const sidebarActive = 'rounded-md bg-muted font-inter font-medium';
+	const sidebarCurrent = 'rounded-md bg-selection text-selection-foreground font-inter font-medium';
+	const sidebarAncestor = 'rounded-md hover:bg-muted font-inter font-medium';
 
 	function isItemActive(menuItem: ResourceTreeItem, currentUrl: string): boolean {
 		if (menuItem.href) {
-			if (currentUrl.startsWith(menuItem.href)) {
+			if (matches(menuItem.href, currentUrl)) {
 				return true;
 			}
 			const basePath = menuItem.href.replace(/\/summary$/, '');
-			if (basePath !== menuItem.href && currentUrl.startsWith(basePath)) {
+			if (basePath !== menuItem.href && matches(basePath, currentUrl)) {
 				return true;
 			}
 		}
@@ -140,6 +142,9 @@
 	let isStack = $derived(item.resourceType === 'stack');
 	// An open stack leaves the highlight to the member being viewed.
 	let isActive = $derived((!isStack || !isOpen) && isItemActive(item, activeUrl));
+	let isCurrent = $derived(
+		isActive && !(isOpen && item.children?.some((child) => isItemActive(child, activeUrl)))
+	);
 	let stackTitle = $derived.by(() => {
 		const running = (item.children ?? []).filter((child) => child.state === 'active').length;
 		return `${item.label} · ${running} of ${item.children?.length ?? 0} running`;
@@ -212,7 +217,7 @@
 		const hostname = item.nodeHostname;
 		if (!hostname) return;
 		const viewing = (item.children ?? []).some(
-			(member) => member.href && activeUrl.startsWith(member.href.replace(/\/summary$/, ''))
+			(member) => member.href && matches(member.href.replace(/\/summary$/, ''), activeUrl)
 		);
 		for (const member of item.children ?? []) {
 			if (member.resourceId === undefined) continue;
@@ -495,7 +500,7 @@
 			await removeStaleCacheByRID(rid, hostname);
 			toast.success('VM entry removed (datasets preserved)', { position: 'bottom-center' });
 
-			if (item.href && activeUrl.startsWith(item.href.replace(/\/summary$/, ''))) {
+			if (item.href && matches(item.href.replace(/\/summary$/, ''), activeUrl)) {
 				useSafeGoto(`/${hostname}/summary`, { replaceState: false, noScroll: false });
 			}
 		} finally {
@@ -530,7 +535,7 @@
 			<ContextMenu.Trigger
 				role="button"
 				tabindex={0}
-				class={`${rowSpacingClass} data-[state=open]:bg-muted flex w-full cursor-pointer items-center justify-between px-1.5 ${rowPaddingClass} ${isActive ? sidebarActive : 'hover:bg-muted dark:hover:bg-muted rounded-md'}${lastActiveUrl === item.label ? 'text-primary!' : ' '}`}
+				class={`${rowSpacingClass} data-[state=open]:bg-muted flex w-full cursor-pointer items-center justify-between px-1.5 ${rowPaddingClass} ${isCurrent ? sidebarCurrent : isActive ? sidebarAncestor : 'hover:bg-muted dark:hover:bg-muted rounded-md'}${lastActiveUrl === item.label ? 'text-primary!' : ' '}`}
 				onclick={handleLabelClick}
 				onkeydown={(e) => (e.key === 'Enter' || e.key === ' ' ? handleLabelClick(e) : null)}
 			>
@@ -551,8 +556,9 @@
 						</div>
 					{:else}
 						<span
-							class={`icon-[${item.icon}]`}
+							class={`icon-[${item.icon}]${item.maintenance ? ' text-amber-500' : ''}`}
 							style={`width: ${iconSizePx}px; height: ${iconSizePx}px;`}
+							title={item.maintenance ? 'In maintenance' : undefined}
 						></span>
 					{/if}
 					<p
@@ -735,6 +741,17 @@
 							Update
 						</ContextMenu.Item>
 					{/if}
+					{#if canMigrate && onMigrate}
+						<ContextMenu.Separator />
+						<ContextMenu.Item
+							class="gap-2"
+							disabled={!mayMigrate || lifecycleActive}
+							onSelect={() => onMigrate(item)}
+						>
+							<span class="icon-[mdi--swap-horizontal] h-4 w-4"></span>
+							{item.stack ? 'Migrate Stack' : 'Migrate'}
+						</ContextMenu.Item>
+					{/if}
 				{:else if isStack}
 					{#if item.update}
 						<ContextMenu.Item
@@ -744,6 +761,18 @@
 						>
 							<span class="icon-[mdi--arrow-up-circle-outline] h-4 w-4"></span>
 							Update
+						</ContextMenu.Item>
+					{/if}
+					{#if canMigrate && onMigrate}
+						<ContextMenu.Item
+							class="gap-2"
+							disabled={!(item.children ?? []).every((member) =>
+								allowed('Guest.Migrate', `/container/${member.resourceId}`)
+							)}
+							onSelect={() => onMigrate(item)}
+						>
+							<span class="icon-[mdi--swap-horizontal] h-4 w-4"></span>
+							Migrate
 						</ContextMenu.Item>
 					{/if}
 					<ContextMenu.Item
@@ -818,7 +847,7 @@
 		<div
 			role="button"
 			tabindex="0"
-			class={`${rowSpacingClass} flex w-full cursor-pointer items-center justify-between px-1.5 ${rowPaddingClass} ${isActive ? sidebarActive : 'hover:bg-muted dark:hover:bg-muted rounded-md'}${lastActiveUrl === item.label ? 'text-primary!' : ' '}${isOfflineNode ? ' opacity-60' : ''}`}
+			class={`${rowSpacingClass} flex w-full cursor-pointer items-center justify-between px-1.5 ${rowPaddingClass} ${isCurrent ? sidebarCurrent : isActive ? sidebarAncestor : 'hover:bg-muted dark:hover:bg-muted rounded-md'}${lastActiveUrl === item.label ? 'text-primary!' : ' '}${isOfflineNode ? ' opacity-60' : ''}`}
 			onclick={handleLabelClick}
 			onkeydown={(e) => (e.key === 'Enter' || e.key === ' ' ? handleLabelClick(e) : null)}
 		>
@@ -839,8 +868,9 @@
 					</div>
 				{:else}
 					<span
-						class={`icon-[${item.icon}]`}
+						class={`icon-[${item.icon}]${item.maintenance ? ' text-amber-500' : ''}`}
 						style={`width: ${iconSizePx}px; height: ${iconSizePx}px;`}
+						title={item.maintenance ? 'In maintenance' : undefined}
 					></span>
 				{/if}
 				<p

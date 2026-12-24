@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/alchemillahq/gzfs"
 	jailModels "github.com/alchemillahq/sylve/internal/db/models/jail"
@@ -21,6 +22,10 @@ import (
 
 	"github.com/alchemillahq/sylve/internal/testutil"
 )
+
+var bootstrapTestNow = time.Date(2026, time.July, 1, 12, 0, 0, 0, time.UTC)
+
+var afterBootstrap150EOL = time.Date(2026, time.October, 1, 0, 0, 0, 0, time.UTC)
 
 func newBootstrapTestService(t *testing.T, existingDatasets []string, pools ...string) (*Service, *jailCreateTestZFSRunner) {
 	t.Helper()
@@ -40,6 +45,7 @@ func newBootstrapTestService(t *testing.T, existingDatasets []string, pools ...s
 		bootstrapHostReleaseFn: func() (string, error) {
 			return "15.1-RELEASE", nil
 		},
+		bootstrapNowFn: func() time.Time { return bootstrapTestNow },
 		bootstrapPkgPreflightFn: func(context.Context) (string, error) {
 			return "/usr/local/sbin/pkg", nil
 		},
@@ -67,6 +73,7 @@ func newBootstrapTestService(t *testing.T, existingDatasets []string, pools ...s
 
 func TestListBootstraps_ReturnsAllSupportedVersionsAndTypes(t *testing.T) {
 	svc, _ := newBootstrapTestService(t, nil, "tank")
+	svc.bootstrapHostReleaseFn = func() (string, error) { return "16.0-CURRENT", nil }
 
 	entries, err := svc.ListBootstraps(context.Background(), "tank")
 	if err != nil {
@@ -76,6 +83,70 @@ func TestListBootstraps_ReturnsAllSupportedVersionsAndTypes(t *testing.T) {
 	want := len(jailServiceInterfaces.SupportedVersions) * len(jailServiceInterfaces.BootstrapTypes)
 	if len(entries) != want {
 		t.Fatalf("expected %d entries, got %d", want, len(entries))
+	}
+	for _, entry := range entries {
+		if entry.EndOfLife || entry.SupportEnds == "" {
+			t.Fatalf("entry %s: want a supported release with an EoL date, got %#v", entry.Name, entry)
+		}
+	}
+}
+
+func TestListBootstraps_HidesEndOfLifeVersionsWithoutLocalState(t *testing.T) {
+	svc, _ := newBootstrapTestService(t, nil, "tank")
+	svc.bootstrapNowFn = func() time.Time { return afterBootstrap150EOL }
+
+	entries, err := svc.ListBootstraps(context.Background(), "tank")
+	if err != nil {
+		t.Fatalf("ListBootstraps returned unexpected error: %v", err)
+	}
+	if len(entries) != len(jailServiceInterfaces.BootstrapTypes) {
+		t.Fatalf("expected only 15.1 entries on a 15.1 host after 15.0 EoL, got %#v", entries)
+	}
+	for _, entry := range entries {
+		if entry.Minor != 1 || entry.EndOfLife || entry.SupportEnds != "2027-03-31" {
+			t.Fatalf("unexpected entry after 15.0 EoL: %#v", entry)
+		}
+	}
+}
+
+func TestListBootstraps_KeepsEndOfLifeBootstrapsForCleanup(t *testing.T) {
+	dataset := "tank/sylve/bootstraps/15-0-Base"
+	svc, runner := newBootstrapTestService(t, []string{dataset}, "tank")
+	svc.bootstrapNowFn = func() time.Time { return afterBootstrap150EOL }
+	if err := svc.DB.Create(&jailModels.JailBootstrap{
+		Pool:          "tank",
+		Dataset:       dataset,
+		MountPoint:    runner.datasets[dataset].mountpoint,
+		Name:          "15-0-Base",
+		Major:         15,
+		Minor:         0,
+		BootstrapType: "base",
+		Status:        "completed",
+	}).Error; err != nil {
+		t.Fatalf("seed bootstrap: %v", err)
+	}
+
+	entries, err := svc.ListBootstraps(context.Background(), "tank")
+	if err != nil {
+		t.Fatalf("ListBootstraps returned unexpected error: %v", err)
+	}
+	var eol []jailServiceInterfaces.BootstrapEntry
+	for _, entry := range entries {
+		if entry.Minor == 0 {
+			eol = append(eol, entry)
+		}
+	}
+	if len(eol) != 1 || eol[0].Name != "15-0-Base" || !eol[0].EndOfLife ||
+		eol[0].SupportEnds != "2026-09-30" || eol[0].Status != "completed" || !eol[0].Exists {
+		t.Fatalf("expected only the installed 15-0-Base, marked end of life, got %#v", eol)
+	}
+
+	result, err := svc.DeleteBootstrap(context.Background(), "tank", "15-0-Base")
+	if err != nil || result.Outcome != "deleted" || !result.DatasetDeleted || !result.RecordDeleted {
+		t.Fatalf("delete end-of-life bootstrap = %#v, %v", result, err)
+	}
+	if runner.hasDataset(dataset) {
+		t.Fatalf("end-of-life bootstrap dataset %s was not destroyed", dataset)
 	}
 }
 
@@ -651,9 +722,14 @@ func TestCreateBootstrapRejects(t *testing.T) {
 		name        string
 		datasets    []string // datasets that already exist
 		hostRelease string   // overrides the host release when set
+		now         time.Time
 		req         jailServiceInterfaces.BootstrapRequest
 		wantErr     string
 	}{
+		{
+			name: "end of life version", now: afterBootstrap150EOL,
+			req: jailServiceInterfaces.BootstrapRequest{Pool: "tank", Major: 15, Minor: 0, Type: "base"}, wantErr: "bootstrap_version_eol",
+		},
 		{
 			name: "version newer than host", hostRelease: "15.0-RELEASE",
 			req: jailServiceInterfaces.BootstrapRequest{Pool: "tank", Major: 15, Minor: 1, Type: "base"}, wantErr: "bootstrap_version_newer_than_host",
@@ -672,6 +748,9 @@ func TestCreateBootstrapRejects(t *testing.T) {
 			svc, _ := newBootstrapTestService(t, tt.datasets, "tank")
 			if tt.hostRelease != "" {
 				svc.bootstrapHostReleaseFn = func() (string, error) { return tt.hostRelease, nil }
+			}
+			if !tt.now.IsZero() {
+				svc.bootstrapNowFn = func() time.Time { return tt.now }
 			}
 			if _, err := svc.CreateBootstrap(context.Background(), tt.req); err == nil || !strings.Contains(err.Error(), tt.wantErr) {
 				t.Fatalf("expected %s, got %v", tt.wantErr, err)

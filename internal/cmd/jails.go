@@ -209,7 +209,7 @@ func newJailsCommand() *cli.Command {
 					},
 					&cli.StringFlag{
 						Name:     "version",
-						Usage:    "FreeBSD version in major.minor form (for example, 15.0)",
+						Usage:    "FreeBSD version in major.minor form (for example, 15.2)",
 						Required: true,
 					},
 					&cli.StringFlag{

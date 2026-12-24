@@ -86,6 +86,7 @@ function jailCreationRequest(data: CreateData) {
 		switchName: data.network.switch,
 		dhcp: data.network.dhcp,
 		slaac: data.network.slaac,
+		ipv6LinkLocal: data.network.ipv6LinkLocal,
 		inheritIPv4: data.network.inheritIPv4,
 		inheritIPv6: data.network.inheritIPv6,
 		ipv4: data.network.ipv4,
@@ -409,6 +410,7 @@ export interface JailNetworkWriteRequest {
 	ip6gwRaw: string;
 	dhcp: boolean;
 	slaac: boolean;
+	ipv6LinkLocal: boolean;
 	defaultGateway: boolean;
 	vlanPolicy?: VLANPortPolicy;
 }

@@ -36,6 +36,7 @@ under sponsorship from the FreeBSD Foundation.
 		retention,
 		runnersOf,
 		scheduleLabel,
+		scopeNoun,
 		sourceText,
 		type GuestScope
 	} from './jobs';
@@ -56,7 +57,11 @@ under sponsorship from the FreeBSD Foundation.
 
 	let jobs = $derived(
 		guest
-			? (data.jobs?.filter((job) => job.mode === guest.kind && guestId(job) === guest.id) ?? null)
+			? (data.jobs?.filter(
+					(job) =>
+						job.mode === guest.kind &&
+						(guest.members?.length ? guest.members : [guest.id]).includes(guestId(job))
+				) ?? null)
 			: data.jobs
 	);
 	let targets = $derived(data.targets);
@@ -71,7 +76,7 @@ under sponsorship from the FreeBSD Foundation.
 	);
 	let runners = $derived(runnersOf(data, localName));
 	let here = $derived(guest ? nodeName(guest.node) : '');
-	let noun = $derived(guest?.kind === 'jail' ? 'jail' : 'VM');
+	let noun = $derived(guest ? scopeNoun(guest) : 'VM');
 	let repairHint = $derived(
 		guest
 			? 'Its runner needs repair. Edit it and save to repair it.'
@@ -183,7 +188,8 @@ under sponsorship from the FreeBSD Foundation.
 					? { runnerNodeId: guest.node, jailRootDataset: guest.path || job.jailRootDataset }
 					: {
 							runnerNodeId: guest.node,
-							sourceDataset: guest.path || job.sourceDataset,
+							sourceDataset:
+								guest.kind === 'container' ? job.sourceDataset : guest.path || job.sourceDataset,
 							recursive: true
 						}
 			)
@@ -568,7 +574,7 @@ under sponsorship from the FreeBSD Foundation.
 		fullWidthSearch
 		compact={Boolean(guest)}
 		emptyMessage={guest
-			? `This ${guest.kind === 'vm' ? 'VM' : 'jail'} isn’t backed up by any job yet.`
+			? `This ${noun} isn’t backed up by any job yet.`
 			: 'There are no backup jobs yet.'}
 		{mobileRow}
 	/>
@@ -601,6 +607,7 @@ under sponsorship from the FreeBSD Foundation.
 		<Restore
 			{job}
 			runner={nodeName(job.runnerNodeId)}
+			host={runners.find((entry) => entry.id === job.runnerNodeId)?.host ?? ''}
 			target={targetOf(job)?.name ?? 'the target'}
 			onClose={() => (dialog = null)}
 			onDone={() => void data.loadJobs()}

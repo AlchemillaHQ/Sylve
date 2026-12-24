@@ -13,12 +13,17 @@ import (
 )
 
 func TestDHCPContainerScopedBindings(t *testing.T) {
+	loopbacks := dhcpLoopbacks
+	dhcpLoopbacks = func() []string { return []string{"lo0", "lo1"} }
+	t.Cleanup(func() { dhcpLoopbacks = loopbacks })
 	for _, selected := range []bool{false, true} {
 		t.Run(map[bool]string{false: "loopback-only", true: "selected-switch"}[selected], func(t *testing.T) {
 			svc, db := newDHCPServiceForTest(t)
 			config := seedDHCPConfig(t, db, "host.lan", []string{"192.0.2.53"}, true)
 			wantInterface := "lo0"
+			excluded := []string{"sylc*", "lo1"}
 			if selected {
+				excluded = append(excluded, "lo0")
 				sw := networkModels.ManualSwitch{Name: "host", Bridge: "bridge9"}
 				if err := db.Create(&sw).Error; err != nil {
 					t.Fatal(err)
@@ -37,12 +42,17 @@ func TestDHCPContainerScopedBindings(t *testing.T) {
 				t.Fatal(err)
 			}
 			text := string(data)
-			for _, want := range []string{"interface=" + wantInterface + "\n", "bind-interfaces\n", "except-interface=sylc*\n", "server=192.0.2.53\n", "domain=host.lan\n", "expand-hosts\n"} {
+			for _, want := range []string{"interface=" + wantInterface + "\n", "bind-interfaces\n", "server=192.0.2.53\n", "domain=host.lan\n", "expand-hosts\n"} {
 				if !strings.Contains(text, want) {
 					t.Errorf("missing %q in %s", want, text)
 				}
 			}
-			if strings.Contains(text, "port=0") || strings.Contains(text, "pid-file=") || strings.Contains(text, "dhcp-leasefile=") || strings.Count(text, "except-interface=") != 1 {
+			for _, name := range excluded {
+				if !strings.Contains(text, "except-interface="+name+"\n") {
+					t.Errorf("missing except-interface=%s in %s", name, text)
+				}
+			}
+			if strings.Contains(text, "port=0") || strings.Contains(text, "pid-file=") || strings.Contains(text, "dhcp-leasefile=") || strings.Count(text, "except-interface=") != len(excluded) {
 				t.Fatalf("changed rc/DNS ownership: %s", text)
 			}
 		})

@@ -10,6 +10,7 @@
 
 import type { ClusterDetails, ClusterNode, PeerRemovalConflict } from '$lib/types/cluster/cluster';
 import type { APIResponse } from '$lib/types/common';
+import type { NodeMaintenance } from '$lib/types/system/power';
 import { getClusterJoinErrorMessage } from '$lib/utils/cluster';
 
 export type Member = {
@@ -24,6 +25,7 @@ export type Member = {
 	version: string;
 	commit: string;
 	guests: number;
+	maintenance: NodeMaintenance | null;
 };
 
 const ROLES: Record<string, string> = {
@@ -58,7 +60,8 @@ export function members(details: ClusterDetails, nodes: ClusterNode[]): Member[]
 			online: known?.status === 'online',
 			version: buildLabel(known?.sylveVersion ?? '', known?.sylveCommit ?? ''),
 			commit: known?.sylveCommit?.trim() ?? '',
-			guests: node.guestIDs?.length ?? known?.guestIDs?.length ?? 0
+			guests: node.guestIDs?.length ?? known?.guestIDs?.length ?? 0,
+			maintenance: known?.maintenance ?? null
 		};
 	});
 }

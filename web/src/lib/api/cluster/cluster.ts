@@ -168,6 +168,21 @@ export async function getNodesResult(signal?: AbortSignal): Promise<ClusterNode[
 	});
 }
 
+export async function containerNodeOf(
+	ocId: number,
+	except: string,
+	signal?: AbortSignal
+): Promise<string> {
+	const resources = await getClusterResourcesResult(signal).catch(() => null);
+	if (!Array.isArray(resources)) return '';
+	const holder = resources.find(
+		(node) =>
+			node.hostname !== except &&
+			(node.containers ?? []).some((container) => container.ocId === ocId)
+	);
+	return holder?.hostname ?? '';
+}
+
 export async function getClusterResourcesResult(
 	signal?: AbortSignal
 ): Promise<NodeResource[] | APIResponse> {

@@ -27,6 +27,7 @@ import (
 	"github.com/alchemillahq/sylve/internal/db/models"
 	clusterModels "github.com/alchemillahq/sylve/internal/db/models/cluster"
 	containerModels "github.com/alchemillahq/sylve/internal/db/models/container"
+	"github.com/alchemillahq/sylve/internal/db/replicationguard"
 	clusterServiceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services/cluster"
 	containerServiceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services/container"
 	"github.com/alchemillahq/sylve/internal/logger"
@@ -43,8 +44,9 @@ type Service struct {
 	GZFS    *gzfs.Client
 	DataDir string
 
-	PrepareHost   func(context.Context) error
-	ApplyFirewall func() error
+	PrepareHost        func(context.Context) error
+	ApplyFirewall      func() error
+	BackupLabelChanged func(ocid uint, label string) error
 
 	identity         clusterServiceInterfaces.GuestIdentityCoordinator
 	leftPanelRefresh func(reason string)
@@ -58,6 +60,9 @@ type Service struct {
 	states           map[string]containerServiceInterfaces.State
 	monitorOnce      sync.Once
 	metricsCache     metrics.Cache[metrics.Container]
+	metadataMu       sync.Mutex
+	guestMu          sync.Mutex
+	guestLocks       map[uint]*sync.Mutex
 	pullMu           sync.Mutex
 	pulls            map[string]*imagePull
 	pullImageFn      func(ctx context.Context, pool, image, os string) error
@@ -68,6 +73,7 @@ type Service struct {
 	refreshAgain     map[string]bool
 	readImagesFn     func(ctx context.Context, pool string) ([]containerServiceInterfaces.Image, error)
 	checkLoginFn     func(ctx context.Context, credential containerModels.RegistryCredential) error
+	startAdmitFn     func() error
 }
 
 func NewContainerService(db *gorm.DB, gzfs *gzfs.Client) (*Service, error) {
@@ -171,12 +177,14 @@ func (s *Service) Startup(ctx context.Context) error {
 		return err
 	}
 	interrupted := map[string]bool{}
+	var created []uint
 	for _, record := range records {
 		if !record.CreationPending {
 			if err := applyLimits(ctx, record); err != nil {
 				logger.L.Warn().Err(err).Uint("oc_id", record.OCID).Msg("container_limits_not_applied")
 			}
 			s.endConsole(ctx, record, "")
+			created = append(created, record.OCID)
 			continue
 		}
 		_ = s.remove(ctx, record)
@@ -203,6 +211,7 @@ func (s *Service) Startup(ctx context.Context) error {
 		}
 		logger.L.Warn().Str("stack", stack).Msg("removed_interrupted_container_stack")
 	}
+	go s.adoptMetadata(ctx, created)
 	return nil
 }
 
@@ -500,6 +509,9 @@ func (s *Service) UpdateOptions(ctx context.Context, ocid uint, req containerSer
 	if err != nil {
 		return err
 	}
+	if err := s.requireIdle(ctx, ocid); err != nil {
+		return err
+	}
 	updates := map[string]any{}
 	if req.Title != nil {
 		title := strings.TrimSpace(*req.Title)
@@ -532,21 +544,33 @@ func (s *Service) UpdateOptions(ctx context.Context, ocid uint, req containerSer
 	if req.StartOrder != nil {
 		updates["start_order"] = *req.StartOrder
 	}
+	if req.AutoSnapshot != nil {
+		updates["auto_snapshot"] = *req.AutoSnapshot
+	}
 	if len(updates) == 0 {
 		return nil
 	}
+	label := backupLabel(record)
 	if err := s.DB.WithContext(ctx).Model(&record).Updates(updates).Error; err != nil {
 		return err
 	}
 	s.changed(ocid)
+	s.refreshMetadata(ctx, ocid)
+	if req.Title != nil {
+		go s.syncBackupLabels(map[uint]string{ocid: label})
+	}
 	return nil
 }
 
 func (s *Service) StartAtBootOCIDs(ctx context.Context) ([]uint, error) {
 	var ids []uint
-	err := s.DB.WithContext(ctx).Model(&containerModels.Container{}).
-		Where("start_at_boot = ? AND creation_pending = ?", true, false).
-		Order("start_order ASC, oc_id ASC").Pluck("oc_id", &ids).Error
+	query := s.DB.WithContext(ctx).Model(&containerModels.Container{}).
+		Where("start_at_boot = ? AND creation_pending = ?", true, false)
+	if replicationguard.GuestOperationSchemaReady(s.DB) {
+		query = query.Where("NOT EXISTS (SELECT 1 FROM replication_guest_operations o WHERE o.guest_type = ? AND o.guest_id = containers.oc_id)",
+			clusterModels.GuestIdentityKindContainer)
+	}
+	err := query.Order("start_order ASC, oc_id ASC").Pluck("oc_id", &ids).Error
 	return ids, err
 }
 

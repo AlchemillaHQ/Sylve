@@ -21,6 +21,7 @@ import (
 	"github.com/alchemillahq/sylve/internal/services/directoryservices"
 	diskServicePkg "github.com/alchemillahq/sylve/internal/services/disk"
 	"github.com/alchemillahq/sylve/internal/services/dynamicdns"
+	"github.com/alchemillahq/sylve/internal/services/guard"
 	infoService "github.com/alchemillahq/sylve/internal/services/info"
 	"github.com/alchemillahq/sylve/internal/services/iscsi"
 	jailServicePkg "github.com/alchemillahq/sylve/internal/services/jail"
@@ -31,6 +32,7 @@ import (
 	networkServicePkg "github.com/alchemillahq/sylve/internal/services/network"
 	"github.com/alchemillahq/sylve/internal/services/nfs"
 	notificationsService "github.com/alchemillahq/sylve/internal/services/notifications"
+	"github.com/alchemillahq/sylve/internal/services/power"
 	sambaServicePkg "github.com/alchemillahq/sylve/internal/services/samba"
 	systemServicePkg "github.com/alchemillahq/sylve/internal/services/system"
 	utilitiesServicePkg "github.com/alchemillahq/sylve/internal/services/utilities"
@@ -48,9 +50,9 @@ func TestEveryAPIRouteHasARule(t *testing.T) {
 		&authServicePkg.Service{}, &infoService.Service{}, &zfsService.Service{}, &diskServicePkg.Service{},
 		&networkServicePkg.Service{}, &bootstrap.Service{}, &notificationsService.Service{}, &utilitiesServicePkg.Service{},
 		&systemServicePkg.Service{}, &libvirt.Service{}, &sambaServicePkg.Service{Directory: &directoryservices.Service{}},
-		&mdns.Service{}, &dynamicdns.Service{}, &certificates.Service{}, &iscsi.Service{}, &nfs.Service{},
+		&mdns.Service{}, &guard.Service{}, &dynamicdns.Service{}, &certificates.Service{}, &iscsi.Service{}, &nfs.Service{},
 		&jailServicePkg.Service{}, &lifecycle.Service{Container: &container.Service{}}, &cluster.Service{},
-		&zelta.Service{}, &migration.Service{}, testutil.NewSQLiteTestDB(t))
+		&zelta.Service{}, &migration.Service{}, &power.Service{}, testutil.NewSQLiteTestDB(t))
 
 	missing, stale := middleware.RouteRuleCoverage(r.Routes())
 	for _, route := range missing {

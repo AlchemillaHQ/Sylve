@@ -9,6 +9,7 @@
 package cluster
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -16,6 +17,7 @@ import (
 	"time"
 
 	clusterModels "github.com/alchemillahq/sylve/internal/db/models/cluster"
+	containerModels "github.com/alchemillahq/sylve/internal/db/models/container"
 	jailModels "github.com/alchemillahq/sylve/internal/db/models/jail"
 	vmModels "github.com/alchemillahq/sylve/internal/db/models/vm"
 	"github.com/hashicorp/raft"
@@ -23,10 +25,11 @@ import (
 )
 
 const (
-	BackupJobSourceClassificationDataset      = "dataset"
-	BackupJobSourceClassificationManagedVM    = "managed_vm"
-	BackupJobSourceClassificationManagedJail  = "managed_jail"
-	BackupJobSourceClassificationManagedScope = "managed_scope"
+	BackupJobSourceClassificationDataset          = "dataset"
+	BackupJobSourceClassificationManagedVM        = "managed_vm"
+	BackupJobSourceClassificationManagedJail      = "managed_jail"
+	BackupJobSourceClassificationManagedContainer = "managed_container"
+	BackupJobSourceClassificationManagedScope     = "managed_scope"
 
 	backupJobValidationTimeout = 65 * time.Second
 )
@@ -111,6 +114,10 @@ func backupJobValidationIdentity(request BackupJobSafetyValidationRequest) (stri
 		if ok {
 			return clusterModels.BackupJobModeJail, id
 		}
+	case clusterModels.BackupJobModeContainer:
+		if id := clusterModels.ContainerBackupRootID(request.SourceDataset); id != 0 {
+			return clusterModels.BackupJobModeContainer, id
+		}
 	}
 	return "", 0
 }
@@ -121,6 +128,8 @@ func backupJobValidationClassification(request BackupJobSafetyValidationRequest,
 		return BackupJobSourceClassificationManagedVM, true
 	case clusterModels.BackupJobModeJail:
 		return BackupJobSourceClassificationManagedJail, true
+	case clusterModels.BackupJobModeContainer:
+		return BackupJobSourceClassificationManagedContainer, true
 	default:
 		if isReservedManagedBackupScope(request.SourceDataset) ||
 			(validationErr != nil && strings.Contains(validationErr.Error(), "managed_guest")) {
@@ -154,6 +163,20 @@ func backupJobFriendlySourceWithDB(db *gorm.DB, request BackupJobSafetyValidatio
 			return name, nil
 		}
 		return request.JailRootDataset, nil
+	case clusterModels.BackupJobModeContainer:
+		var row struct{ Name, Title, Stack, StackTitle string }
+		result := db.Model(&containerModels.Container{}).Select("name", "title", "stack", "stack_title").
+			Where("oc_id = ?", guestID).Limit(1).Scan(&row)
+		if result.Error != nil {
+			return "", result.Error
+		}
+		if name := cmp.Or(strings.TrimSpace(row.StackTitle), strings.TrimSpace(row.Stack)); name != "" {
+			return name, nil
+		}
+		if name := cmp.Or(strings.TrimSpace(row.Title), strings.TrimSpace(row.Name)); name != "" {
+			return name, nil
+		}
+		return request.SourceDataset, nil
 	default:
 		return "", fmt.Errorf("invalid_backup_job_mode")
 	}

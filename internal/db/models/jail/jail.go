@@ -60,6 +60,7 @@ type Network struct {
 	// Declared last: GORM's SQLite migrator rebuilds the table from its old
 	// schema when it alters an earlier column, dropping columns added before.
 	HostInterface string `json:"hostInterface,omitempty" gorm:"column:host_interface"`
+	IPv6LinkLocal bool   `json:"ipv6LinkLocal" gorm:"column:ipv6_link_local;default:false"`
 }
 
 func (n *Network) AfterFind(tx *gorm.DB) error {
@@ -171,6 +172,7 @@ type JailTemplateNetwork struct {
 	SwitchType     string                `json:"switchType"`
 	DHCP           bool                  `json:"dhcp"`
 	SLAAC          bool                  `json:"slaac"`
+	IPv6LinkLocal  bool                  `json:"ipv6LinkLocal"`
 	DefaultGateway bool                  `json:"defaultGateway"`
 	VLANPolicy     bridgevlan.PortPolicy `json:"vlanPolicy"`
 }

@@ -132,7 +132,7 @@ under sponsorship from the FreeBSD Foundation.
 						>
 							<span class="icon-[lucide--camera] text-muted-foreground size-4" aria-hidden="true"
 							></span>
-							Take Snapshot
+							{guest.takeLabel ?? 'Take Snapshot'}
 							<span class="sr-only">: {blocked}</span>
 						</button>
 					{/snippet}
@@ -148,7 +148,7 @@ under sponsorship from the FreeBSD Foundation.
 				onclick={() => (taking = true)}
 			>
 				<span class="icon-[lucide--camera] text-muted-foreground size-4" aria-hidden="true"></span>
-				Take Snapshot
+				{guest.takeLabel ?? 'Take Snapshot'}
 			</button>
 		{/if}
 	</div>
@@ -168,6 +168,9 @@ under sponsorship from the FreeBSD Foundation.
 				<span class="text-muted-foreground truncate text-xs" title={snapshot.description}>
 					{snapshot.description}
 				</span>
+			{/if}
+			{#if snapshot.origin}
+				<span class="text-muted-foreground truncate text-xs">{snapshot.origin}</span>
 			{/if}
 		</div>
 	</div>
@@ -238,6 +241,15 @@ under sponsorship from the FreeBSD Foundation.
 		<Button variant="outline" size="sm" onclick={() => void load()}>Try Again</Button>
 	</div>
 {:else}
+	{#if guest.notice}
+		<div
+			class="bg-card text-muted-foreground mb-4 flex items-center gap-3 rounded-lg border px-4 py-3 text-sm"
+			role="status"
+		>
+			<span class="icon-[lucide--layers] size-4 shrink-0" aria-hidden="true"></span>
+			<p class="min-w-0 flex-1">{guest.notice}</p>
+		</div>
+	{/if}
 	<DataTable
 		data={snapshots ?? []}
 		{columns}

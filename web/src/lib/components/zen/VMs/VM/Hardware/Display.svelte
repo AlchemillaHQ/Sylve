@@ -20,7 +20,8 @@ under sponsorship from the FreeBSD Foundation.
 	import { onDestroy, untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { toast } from 'svelte-sonner';
-	import { freeVNCPort, whole } from '../../Create/create';
+	import { freeVNCPort } from '$lib/utils/vm/vnc';
+	import { whole } from '../../Create/create';
 	import FieldBlock from '../../Create/Field.svelte';
 	import Toggle from '../../Create/Toggle.svelte';
 	import EditDialog from '../EditDialog.svelte';

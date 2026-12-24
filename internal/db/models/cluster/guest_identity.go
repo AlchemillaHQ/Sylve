@@ -159,7 +159,7 @@ func ReleaseGuestIdentitiesTxn(tx *gorm.DB, payload *GuestIdentityClaimSet) erro
 
 func MoveGuestIdentityClaimTxn(tx *gorm.DB, payload *GuestIdentityMoveOwner) error {
 	guestKind := normalizeGuestIdentityKind(payload.GuestKind)
-	if !ValidReplicationGuestType(guestKind) {
+	if !ValidMigrationGuestType(guestKind) {
 		return fmt.Errorf("invalid_guest_type")
 	}
 	if payload.GuestID == 0 || payload.GuestID > GuestIdentityMaxID {

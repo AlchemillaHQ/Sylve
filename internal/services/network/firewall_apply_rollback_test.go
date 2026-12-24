@@ -36,6 +36,8 @@ type fakeFirewallApplyRuntime struct {
 	rollbackErr   error
 	enablePartial bool
 	filterLocal   string
+	requestMax    string
+	replaceErr    error
 }
 
 var testFirewallTableFilePattern = regexp.MustCompile(`(?m)^table <([^>]+)> persist file "([^"]+)"`)
@@ -46,6 +48,15 @@ func (runtime *fakeFirewallApplyRuntime) run(command string, args ...string) (st
 	runtime.commands = append(runtime.commands, command+" "+strings.Join(args, " "))
 	if command == "/sbin/kldstat" && reflect.DeepEqual(args, []string{"-m", "pf"}) {
 		return "pf loaded", nil
+	}
+	if command == "/sbin/sysctl" && runtime.requestMax != "" {
+		if reflect.DeepEqual(args, []string{"-n", "net.pf.request_maxcount"}) {
+			return runtime.requestMax + "\n", nil
+		}
+		if value, ok := strings.CutPrefix(args[0], "net.pf.request_maxcount="); ok && len(args) == 1 {
+			runtime.requestMax = value
+			return "", nil
+		}
 	}
 	if command == "/sbin/sysctl" && runtime.filterLocal != "" {
 		if reflect.DeepEqual(args, []string{"-n", "net.pf.filter_local"}) {
@@ -81,6 +92,20 @@ func (runtime *fakeFirewallApplyRuntime) run(command string, args ...string) (st
 		}
 		if len(args) == 4 && args[2] == "-T" && args[3] == "kill" {
 			delete(runtime.tables, args[1])
+			return "", nil
+		}
+		if len(args) == 6 && args[2] == "-T" && args[3] == "replace" && args[4] == "-f" {
+			if runtime.replaceErr != nil {
+				return "", runtime.replaceErr
+			}
+			if _, exists := runtime.tables[args[1]]; !exists {
+				return "", fmt.Errorf("pfctl: Table does not exist")
+			}
+			values, err := os.ReadFile(args[5])
+			if err != nil {
+				return "", err
+			}
+			runtime.tables[args[1]] = string(values)
 			return "", nil
 		}
 	case "-nf", "-f":

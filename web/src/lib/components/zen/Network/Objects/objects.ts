@@ -185,6 +185,8 @@ const SOURCE_ERRORS: Record<string, string | ((type: NetworkObjectKind) => strin
 
 const ONE_VALUE = (user: string) => `${user} uses it, so it needs exactly one value`;
 
+const TABLE_FULL = 'The firewall doesn’t have room for this many addresses';
+
 const FIELD_ERRORS: Record<string, [Field, string]> = {
 	network_object_name_required: ['name', 'Enter a name'],
 	network_object_name_too_long: ['name', 'Use at most 128 characters'],
@@ -196,6 +198,7 @@ const FIELD_ERRORS: Record<string, [Field, string]> = {
 		'A traffic rule that uses it would match nothing'
 	],
 	network_object_invalid_nat_rule: ['values', 'A NAT rule that uses it can’t take these values'],
+	firewall_table_entries_exceeded: ['values', TABLE_FULL],
 	network_object_values_required: ['values', 'Add at least one value'],
 	network_object_value_required: ['values', 'Remove the empty values'],
 	too_many_network_object_values: ['values', 'Use at most 1,024 values'],
@@ -331,6 +334,7 @@ function ago(iso: string, now: number): string {
 
 const REFRESH_ERRORS: Record<string, string> = {
 	firewall_apply_failed: 'The firewall couldn’t use the new addresses',
+	firewall_table_entries_exceeded: TABLE_FULL,
 	network_object_refresh_invalid_nat_rule: 'A NAT rule that uses it can’t take the new addresses',
 	network_object_refresh_invalid_traffic_rule: 'A traffic rule that uses it would match nothing'
 };

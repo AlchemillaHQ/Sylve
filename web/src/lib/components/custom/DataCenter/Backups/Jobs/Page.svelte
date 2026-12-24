@@ -23,6 +23,7 @@
 	} from '$lib/utils/backup-jobs-page-state';
 	import { backupJobsCacheKey } from '$lib/utils/backup-jobs-page';
 	import { handleAPIError, isAPIResponse, updateCache } from '$lib/utils/http';
+	import { escapeHTML } from '$lib/utils/string';
 	import { renderWithIcon } from '$lib/utils/table';
 	import { convertDbTime, cronToHuman } from '$lib/utils/time';
 	import { resource, watch } from 'runed';
@@ -177,7 +178,7 @@
 			title: 'Source',
 			formatter: (cell: CellComponent) => {
 				const row = cell.getRow().getData() as {
-					mode?: 'dataset' | 'jail' | 'vm';
+					mode?: 'dataset' | 'jail' | 'vm' | 'container';
 					sourceGuestId?: number;
 					encrypted?: boolean;
 				};
@@ -199,6 +200,14 @@
 
 				if (row.mode === 'vm') {
 					return `${lockIcon} ${renderWithIcon('material-symbols:monitor-outline', guestLabel('RID'))}`;
+				}
+
+				if (row.mode === 'container') {
+					const name =
+						value && value !== String(row.sourceGuestId || 0)
+							? value
+							: `OCID ${row.sourceGuestId || '-'}`;
+					return `${lockIcon} ${renderWithIcon('lucide:container', escapeHTML(name))}`;
 				}
 
 				if (row.mode === 'dataset') {

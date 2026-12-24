@@ -13,8 +13,10 @@ under sponsorship from the FreeBSD Foundation.
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { storage } from '$lib';
+	import { containerNodeOf, getNodes } from '$lib/api/cluster/cluster';
 	import { getContainer, getContainers } from '$lib/api/container/container';
 	import { getActiveLifecycleTasks } from '$lib/api/task/lifecycle';
+	import MigrateModal from '$lib/components/custom/VM/MigrateModal.svelte';
 	import * as Breadcrumb from '$lib/components/ui/breadcrumb/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
@@ -22,6 +24,7 @@ under sponsorship from the FreeBSD Foundation.
 	import * as Tooltip from '$lib/components/ui/tooltip/index.js';
 	import MenuAction from '$lib/components/zen/Storage/Disks/MenuAction.svelte';
 	import { allowed } from '$lib/stores/permissions.svelte';
+	import type { ClusterNode } from '$lib/types/cluster/cluster';
 	import {
 		containerTitle,
 		type ContainerAction,
@@ -33,6 +36,7 @@ under sponsorship from the FreeBSD Foundation.
 	import { prefersReducedMotion } from 'svelte/motion';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { fade } from 'svelte/transition';
+	import { cluster, loadCluster } from '../../cluster.svelte';
 	import type { Tone } from '../../VMs/vms';
 	import {
 		confirmAction,
@@ -41,6 +45,7 @@ under sponsorship from the FreeBSD Foundation.
 		isRunning,
 		itemOf,
 		liveOf,
+		migrateBlock,
 		powerBlock,
 		sendAction,
 		updateBlock,
@@ -65,6 +70,8 @@ under sponsorship from the FreeBSD Foundation.
 		hardware: resolve('/[node]/container/[ocid]/hardware', params),
 		network: resolve('/[node]/container/[ocid]/network', params),
 		storage: resolve('/[node]/container/[ocid]/storage', params),
+		snapshots: resolve('/[node]/container/[ocid]/snapshots', params),
+		backups: resolve('/[node]/container/[ocid]/backups', params),
 		options: resolve('/[node]/container/[ocid]/options', params),
 		permissions: resolve('/[node]/container/[ocid]/permissions', params)
 	};
@@ -75,6 +82,7 @@ under sponsorship from the FreeBSD Foundation.
 	let container = $state.raw<ContainerDetail | null>(remembered?.container ?? null);
 	let pending = $state(remembered?.pending ?? '');
 	let missing = $state(false);
+	let movedTo = $state('');
 	let failed = $state(false);
 	let loading = $state(false);
 	let refreshing = $state(false);
@@ -82,6 +90,9 @@ under sponsorship from the FreeBSD Foundation.
 	let now = $state(Date.now());
 	let toolbar = $state.raw<Snippet | null>(null);
 	let removing = $state.raw<{ target: Item; members: Item[] } | null>(null);
+	let migrating = $state.raw<{ target: Item; members: Item[] } | null>(null);
+	let migrateOpen = $state(false);
+	let nodes = $state.raw<ClusterNode[]>([]);
 	let generation = 0;
 
 	let item = $derived(container ? itemOf(container) : null);
@@ -90,6 +101,9 @@ under sponsorship from the FreeBSD Foundation.
 	let running = $derived(item ? isRunning(item) : false);
 	let main = $derived<ContainerAction>(running ? 'stop' : 'start');
 	let canPower = $derived(allowed('Guest.PowerMgmt', path));
+	let canMigrate = $derived(
+		allowed('Guest.Migrate', path) && allowed('Sys.Audit', '/') && allowed('Sys.Modify', '/')
+	);
 	let waiting = $derived(acting ? 'Wait for the last request to finish' : '');
 	let current = $derived(page.route.id?.split('/').at(-1) ?? 'summary');
 	let title = $derived(container ? containerTitle(container) : '');
@@ -100,6 +114,8 @@ under sponsorship from the FreeBSD Foundation.
 		{ id: 'hardware', label: 'Hardware', need: null },
 		{ id: 'network', label: 'Network', need: null },
 		{ id: 'storage', label: 'Storage', need: null },
+		{ id: 'snapshots', label: 'Snapshots', need: null },
+		{ id: 'backups', label: 'Backups', need: ['Sys.Audit', '/'] },
 		{ id: 'options', label: 'Options', need: null },
 		{ id: 'permissions', label: 'Permissions', need: ['Sys.Audit', '/access'] }
 	] as const;
@@ -154,11 +170,16 @@ under sponsorship from the FreeBSD Foundation.
 			if (lifetime.signal.aborted || mine !== generation) return;
 			if (Array.isArray(tasks)) pending = tasks[0]?.action ?? '';
 			if (isAPIResponse(next)) {
+				const wasMissing = missing;
 				missing = next.message === 'container_not_found';
 				failed = !missing;
 				if (missing) {
 					container = null;
 					forgetContainer(hostname, ocId);
+					if (!wasMissing) {
+						const holder = await containerNodeOf(ocId, hostname, lifetime.signal);
+						if (!lifetime.signal.aborted && mine === generation) movedTo = holder;
+					}
 				}
 			} else {
 				container = next;
@@ -206,6 +227,10 @@ under sponsorship from the FreeBSD Foundation.
 	});
 
 	void load(true);
+	void loadCluster();
+	void asResult(getNodes(lifetime.signal)).then((result) => {
+		if (!lifetime.signal.aborted && Array.isArray(result)) nodes = result;
+	});
 
 	const interval = useInterval(
 		() =>
@@ -256,16 +281,27 @@ under sponsorship from the FreeBSD Foundation.
 		}
 	}
 
+	async function stackOf(target: Item): Promise<Item[] | null> {
+		if (!target.stack) return [];
+		const list = await asResult(getContainers(hostname, lifetime.signal)).catch(() => null);
+		if (lifetime.signal.aborted) return null;
+		return Array.isArray(list) ? list.filter((other) => other.stack === target.stack) : [];
+	}
+
 	async function remove() {
 		if (!item) return;
 		const target = item;
-		let members: Item[] = [];
-		if (target.stack) {
-			const list = await asResult(getContainers(hostname, lifetime.signal)).catch(() => null);
-			if (lifetime.signal.aborted) return;
-			if (Array.isArray(list)) members = list.filter((other) => other.stack === target.stack);
-		}
-		removing = { target, members };
+		const members = await stackOf(target);
+		if (members) removing = { target, members };
+	}
+
+	async function migrate() {
+		if (!item) return;
+		const target = item;
+		const members = await stackOf(target);
+		if (!members) return;
+		migrating = { target, members };
+		migrateOpen = true;
 	}
 
 	function chooseTab(value: string) {
@@ -357,7 +393,7 @@ under sponsorship from the FreeBSD Foundation.
 							>
 								{#if container || missing}
 									<Breadcrumb.Page class="truncate font-semibold">
-										{title || 'Missing Container'}
+										{title || (movedTo ? 'Moved Container' : 'Missing Container')}
 									</Breadcrumb.Page>
 								{:else}
 									<span class="bg-muted h-5 w-28 animate-pulse rounded-md" aria-hidden="true"
@@ -447,6 +483,20 @@ under sponsorship from the FreeBSD Foundation.
 							blocked={waiting || updateBlock(target, state, canPower)}
 							onSelect={() => void act('upgrade')}
 						/>
+						<MenuAction
+							label={target.stack ? 'Migrate Stack…' : 'Migrate…'}
+							icon="icon-[lucide--send]"
+							blocked={waiting ||
+								migrateBlock(
+									target,
+									state,
+									nodes,
+									hostname,
+									canMigrate,
+									cluster.known ? cluster.enabled : null
+								)}
+							onSelect={() => void migrate()}
+						/>
 						<DropdownMenu.Separator />
 						<MenuAction
 							label="Delete…"
@@ -480,9 +530,29 @@ under sponsorship from the FreeBSD Foundation.
 			class="bg-card flex flex-col items-center gap-3 rounded-lg border px-6 py-12 text-center"
 			role="status"
 		>
-			<span class="icon-[lucide--search-x] text-muted-foreground size-8" aria-hidden="true"></span>
-			<p class="font-medium">This container no longer exists on {hostname}.</p>
-			<Button variant="outline" href={LIST}>Back to Containers</Button>
+			{#if movedTo}
+				<span
+					class="icon-[lucide--arrow-right-left] text-muted-foreground size-8"
+					aria-hidden="true"
+				></span>
+				<p class="font-medium">This container is now on {movedTo}.</p>
+				<div class="flex flex-wrap justify-center gap-2">
+					<Button
+						href={resolve('/[node]/container/[ocid]/summary', {
+							node: movedTo,
+							ocid: String(ocId)
+						})}
+					>
+						Open on {movedTo}
+					</Button>
+					<Button variant="outline" href={LIST}>Back to Containers</Button>
+				</div>
+			{:else}
+				<span class="icon-[lucide--search-x] text-muted-foreground size-8" aria-hidden="true"
+				></span>
+				<p class="font-medium">This container no longer exists on {hostname}.</p>
+				<Button variant="outline" href={LIST}>Back to Containers</Button>
+			{/if}
 		</div>
 	{:else}
 		<div bind:this={row} class="relative mb-4 flex items-center gap-2">
@@ -597,5 +667,27 @@ under sponsorship from the FreeBSD Foundation.
 		members={target.members}
 		onClose={() => (removing = null)}
 		onDone={() => void goto(LIST)}
+	/>
+{/if}
+
+{#if migrating && migrateOpen}
+	{@const target = migrating.target}
+	{@const members = migrating.members}
+	<MigrateModal
+		bind:open={migrateOpen}
+		guestType="container"
+		guestId={ocId}
+		guestName={target.stack ? target.stackTitle || target.stack : title}
+		guestLabel={target.stack ? 'stack' : undefined}
+		taskGuestId={members.length ? Math.min(...members.map((member) => member.ocId)) : ocId}
+		notice={members.length > 1
+			? `The whole stack moves: ${members.map((member) => member.name).join(', ')}.`
+			: ''}
+		node={hostname}
+		onSuccess={(next: string) => {
+			if (next) {
+				void goto(resolve('/[node]/container/[ocid]/summary', { node: next, ocid: String(ocId) }));
+			}
+		}}
 	/>
 {/if}

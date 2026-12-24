@@ -14,9 +14,11 @@ under sponsorship from the FreeBSD Foundation.
 		listBackupJobSnapshots,
 		restoreBackupJob
 	} from '$lib/api/cluster/backups';
+	import { getContainerBackupSources } from '$lib/api/container/snapshots';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import type { BackupJob, SnapshotInfo } from '$lib/types/cluster/backups';
+	import { isAPIResponse } from '$lib/utils/http';
 	import { snapshotGenerationKey } from '$lib/utils/zfs';
 	import { onDestroy, untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
@@ -25,17 +27,19 @@ under sponsorship from the FreeBSD Foundation.
 	import EditDialog from '../../../VMs/VM/EditDialog.svelte';
 	import Points from '../Points.svelte';
 	import { pointDate, technicalDetail } from '../shared';
-	import { jobError, sourceText } from './jobs';
+	import { guestId, jobError, sourceText } from './jobs';
 
 	let {
 		job,
 		runner,
+		host = '',
 		target,
 		onClose,
 		onDone
 	}: {
 		job: BackupJob;
 		runner: string;
+		host?: string;
 		target: string;
 		onClose: () => void;
 		onDone: () => void;
@@ -44,10 +48,24 @@ under sponsorship from the FreeBSD Foundation.
 	const id = $props.id();
 	const original = untrack(() => job);
 	const source = sourceText(original);
-	const what =
+	let members = $state(0);
+	let what = $derived(
 		original.mode === 'dataset'
 			? source.id
-			: `${original.mode === 'vm' ? 'VM' : 'jail'} ${source.name || source.id}`;
+			: original.mode === 'container' && members > 1
+				? `Stack ${source.name || source.id}`
+				: `${source.kind} ${source.name || source.id}`
+	);
+
+	if (original.mode === 'container') {
+		void getContainerBackupSources(guestId(original), {
+			hostname: untrack(() => host) || undefined
+		})
+			.then((result) => {
+				if (!closed && !isAPIResponse(result)) members = result.members.length;
+			})
+			.catch(() => {});
+	}
 
 	let points = $state.raw<SnapshotInfo[]>([]);
 	let loading = $state(true);
@@ -72,7 +90,9 @@ under sponsorship from the FreeBSD Foundation.
 	let blockedPoint = $derived(
 		point?.legacy && original.mode === 'vm'
 			? 'This backup point is too old to restore a VM safely: it can’t prove every disk is complete.'
-			: ''
+			: point?.legacy && original.mode === 'container'
+				? 'This backup point can’t be restored: it has no record of what it holds.'
+				: ''
 	);
 
 	function pickLatest(list: SnapshotInfo[]) {
@@ -280,16 +300,35 @@ under sponsorship from the FreeBSD Foundation.
 					{what} on {runner} is replaced
 				</p>
 				<ul class="text-muted-foreground list-disc space-y-1 pl-5">
-					<li>It goes back to how it was on {pointDate(point)}.</li>
-					<li>Its local snapshots are deleted. The backups on {target} stay as they are.</li>
-					{#if point.childCount > 0}
+					{#if original.mode === 'container'}
+						<li>
+							{members > 2
+								? `All ${members} containers are`
+								: members === 2
+									? 'Both containers are'
+									: 'It’s'} stopped, their volumes and settings go back to how they were on {pointDate(
+								point
+							)}, and the ones that were running are started again.
+						</li>
+						<li>
+							Snapshots taken after it are deleted. The backups on {target} stay as they are.
+						</li>
+						<li>
+							Folders on the host and datasets the backup left out aren’t changed; they must still
+							exist.
+						</li>
+					{:else}
+						<li>It goes back to how it was on {pointDate(point)}.</li>
+						<li>Its local snapshots are deleted. The backups on {target} stay as they are.</li>
+					{/if}
+					{#if point.childCount > 0 && original.mode !== 'container'}
 						<li>
 							{original.recursive
 								? `Its ${point.childCount} child datasets are restored too.`
 								: `Its ${point.childCount} child datasets aren’t restored, because the job doesn’t include child datasets.`}
 						</li>
 					{/if}
-					{#if point.legacy && original.mode !== 'vm'}
+					{#if point.legacy && original.mode !== 'vm' && original.mode !== 'container'}
 						<li>
 							This point is in an older format that didn’t record child datasets. Make sure the
 							job’s Include Child Datasets matches how it was taken.

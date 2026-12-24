@@ -10,7 +10,6 @@ package hostupdates
 
 import (
 	"context"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -30,7 +29,6 @@ import (
 	"github.com/alchemillahq/sylve/internal/logger"
 	"github.com/alchemillahq/sylve/pkg/pkgmanager"
 	"github.com/alchemillahq/sylve/pkg/sylveupdate"
-	"golang.org/x/sys/unix"
 	"gorm.io/gorm"
 )
 
@@ -121,17 +119,6 @@ func (s *Service) cacheBytes() int64 {
 		return nil
 	})
 	return total
-}
-
-func hostBootID() (string, error) {
-	if id, err := unix.SysctlRaw("kern.boot_id"); err == nil && len(id) > 0 {
-		return hex.EncodeToString(id), nil
-	}
-	boot, err := unix.SysctlTimeval("kern.boottime")
-	if err != nil {
-		return "", err
-	}
-	return fmt.Sprintf("boottime:%d", boot.Sec), nil
 }
 
 func (s *Service) requireReboot() {

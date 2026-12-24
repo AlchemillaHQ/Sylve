@@ -28,6 +28,7 @@ const (
 const (
 	LifecycleTaskSourceUser    = "user"
 	LifecycleTaskSourceStartup = "startup"
+	LifecycleTaskSourcePower   = "power"
 )
 
 type GuestLifecycleTask struct {

@@ -22,6 +22,7 @@ const (
 	NFS            AvailableService = "nfs"
 	Mdns           AvailableService = "mdns"
 	Containers     AvailableService = "containers"
+	Guard          AvailableService = "guard"
 )
 
 func IsAvailableService(service AvailableService) bool {
@@ -36,7 +37,8 @@ func IsAvailableService(service AvailableService) bool {
 		ISCSI,
 		NFS,
 		Mdns,
-		Containers:
+		Containers,
+		Guard:
 		return true
 	default:
 		return false

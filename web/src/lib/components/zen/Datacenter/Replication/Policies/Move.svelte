@@ -65,10 +65,11 @@ under sponsorship from the FreeBSD Foundation.
 			.map((nodeId) => ({
 				value: nodeId,
 				label: nodeName(nodes, nodeId),
-				online: nodes.find((node) => node.nodeUUID === nodeId)?.status === 'online'
+				online: nodes.find((node) => node.nodeUUID === nodeId)?.status === 'online',
+				maintenance: !!nodes.find((node) => node.nodeUUID === nodeId)?.maintenance
 			}))
 	);
-	let reachable = $derived(choices.filter((choice) => choice.online));
+	let reachable = $derived(choices.filter((choice) => choice.online && !choice.maintenance));
 	let force = $derived(mode === 'force' || !online);
 	let issues = $derived({
 		destination: reachable.length ? '' : 'No target node is online',
@@ -183,10 +184,16 @@ under sponsorship from the FreeBSD Foundation.
 			<Select.Content class="z-60">
 				<Select.Item value={AUTO} label="Best Available" />
 				{#each choices as choice (choice.value)}
-					<Select.Item value={choice.value} label={choice.label} disabled={!choice.online}>
+					<Select.Item
+						value={choice.value}
+						label={choice.label}
+						disabled={!choice.online || choice.maintenance}
+					>
 						{choice.label}
 						{#if !choice.online}
 							<span class="text-muted-foreground ml-auto text-xs">Offline</span>
+						{:else if choice.maintenance}
+							<span class="text-muted-foreground ml-auto text-xs">In Maintenance</span>
 						{/if}
 					</Select.Item>
 				{/each}

@@ -67,6 +67,15 @@ func isClusterLifecycleAuditPath(path string) bool {
 	}
 }
 
+func isUserTwoFactorAuditPath(path string) bool {
+	rest, ok := strings.CutPrefix(path, "/api/auth/users/")
+	if !ok {
+		return false
+	}
+	_, tail, _ := strings.Cut(rest, "/")
+	return tail == "2fa" || strings.HasPrefix(tail, "2fa/")
+}
+
 func shouldRedactAuditPayload(path string) bool {
 	path = strings.TrimSpace(path)
 	if path == "" {
@@ -74,9 +83,11 @@ func shouldRedactAuditPayload(path string) bool {
 	}
 
 	return auditPathMatches(path, "/api/container") ||
+		isUserTwoFactorAuditPath(path) ||
 		isMetadataOnlyUploadAuditPath(path) ||
 		path == "/api/iscsi/config" ||
 		auditPathMatches(path, "/api/auth/login") ||
+		auditPathMatches(path, "/api/auth/2fa") ||
 		auditPathMatches(path, "/api/auth/passkeys/login") ||
 		auditPathMatches(path, "/api/auth/oidc") ||
 		auditPathMatches(path, "/api/auth/realms") ||
@@ -128,7 +139,8 @@ func isImportantAuditGetPath(path string) bool {
 
 func isRoutineUnauditedRequest(method, path string) bool {
 	path = strings.TrimSpace(path)
-	return method == http.MethodPost && (path == "/api/auth/sse-tokens" || path == "/api/auth/download-tickets")
+	return method == http.MethodPost && (path == "/api/auth/sse-tokens" || path == "/api/auth/download-tickets" ||
+		path == "/api/system/power/preflight")
 }
 
 func auditPathMatches(path, prefix string) bool {
@@ -159,6 +171,8 @@ func isSensitiveAuditKey(key string) bool {
 		"sig",
 		"totp",
 		"otp",
+		"recoverycode",
+		"recoverycodes",
 		"privatekey",
 		"presharedkey",
 		"psk",
@@ -715,7 +729,8 @@ func persistRequestAuditResult(auditDB *gorm.DB, desired *infoModels.AuditRecord
 
 // A sign-in has no session yet; its audit record takes the user from the token it issues.
 func isSignInPath(path string) bool {
-	return path == "/api/auth/login" || path == "/api/auth/passkeys/login/finish" || path == "/api/auth/oidc/callback"
+	return path == "/api/auth/login" || path == "/api/auth/login/2fa" ||
+		path == "/api/auth/passkeys/login/finish" || path == "/api/auth/oidc/callback"
 }
 
 func RequestLoggerMiddleware(telemetryDB *gorm.DB, authService *authService.Service) gin.HandlerFunc {

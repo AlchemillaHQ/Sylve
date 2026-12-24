@@ -19,6 +19,7 @@ import (
 
 	"github.com/alchemillahq/sylve/internal/db"
 	clusterModels "github.com/alchemillahq/sylve/internal/db/models/cluster"
+	containerServiceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services/container"
 	"github.com/alchemillahq/sylve/internal/logger"
 	"github.com/alchemillahq/sylve/internal/remoteexec"
 	"github.com/alchemillahq/sylve/internal/services/cluster"
@@ -108,7 +109,7 @@ func (s *Service) runBackupJobCore(
 
 	sourceDataset, missingSource := strings.TrimSpace(job.SourceDataset), "source_dataset_required"
 	switch job.Mode {
-	case clusterModels.BackupJobModeDataset, clusterModels.BackupJobModeVM:
+	case clusterModels.BackupJobModeDataset, clusterModels.BackupJobModeVM, clusterModels.BackupJobModeContainer:
 	case clusterModels.BackupJobModeJail:
 		sourceDataset, missingSource = strings.TrimSpace(job.JailRootDataset), "jail_root_dataset_required"
 	default:
@@ -180,13 +181,28 @@ func (s *Service) runBackupJobCore(
 		}
 	}
 
+	var containerSources containerServiceInterfaces.BackupSources
+	if job.Mode == clusterModels.BackupJobModeContainer {
+		if containerSources, err = s.resolveContainerBackupSources(ctx, jobGuestID); err != nil {
+			return err
+		}
+	}
+
 	guestID, guestSources := jobGuestID, []string{sourceDataset}
-	if job.Mode == clusterModels.BackupJobModeVM {
+	switch job.Mode {
+	case clusterModels.BackupJobModeVM:
 		guestID, guestSources = vmRID, vmSourceDatasets
+	case clusterModels.BackupJobModeContainer:
+		guestSources = containerSources.Datasets
 	}
 	if job.Mode == clusterModels.BackupJobModeVM || job.Mode == clusterModels.BackupJobModeJail {
 		if err := s.refreshGuestMetadata(job.Mode, guestID); err != nil {
 			return fmt.Errorf("backup_%s_metadata_refresh_failed: %w", job.Mode, err)
+		}
+	}
+	if job.Mode == clusterModels.BackupJobModeContainer {
+		if err := s.Container.PrepareBackup(ctx, guestID, job.IncludeImages); err != nil {
+			return fmt.Errorf("backup_container_prepare_failed: %w", err)
 		}
 	}
 
@@ -234,10 +250,12 @@ func (s *Service) runBackupJobCore(
 		destSuffix = vmDestSuffixForSource(job.DestSuffix, sourceDataset)
 	case clusterModels.BackupJobModeJail:
 		destSuffix = jailDestSuffixForSource(job.DestSuffix, sourceDataset)
+	case clusterModels.BackupJobModeContainer:
+		destSuffix = containerDestSuffixForSource(job.DestSuffix, sourceDataset)
 	default:
 		destSuffix = datasetDestSuffix(job.DestSuffix, sourceDataset)
 	}
-	backupScopes := s.backupRunScopes(job, sourceDataset, destSuffix, vmSourceDatasets)
+	backupScopes := s.backupRunScopes(job, sourceDataset, destSuffix, guestSources)
 	operationRoots := make([]string, 0, len(backupScopes))
 	for _, scope := range backupScopes {
 		parsedScope, err := remoteexec.ParseZFSDataset(scope.sourceDataset)
@@ -315,6 +333,14 @@ func (s *Service) runBackupJobCore(
 	}()
 	defer recoverOperationPanic("backup_job", &runErr)
 
+	for _, skipped := range containerSources.Skipped {
+		line := fmt.Sprintf("container_backup_skipped: ocid=%d source=%s reason=%s", skipped.OCID, skipped.Source, skipped.Reason)
+		if skipped.By != "" {
+			line += " by=" + skipped.By
+		}
+		note(line)
+	}
+
 	// Inspect the currently active tree before topology preflight is allowed
 	// to rename it. Otherwise an unowned snapshot could be moved into a
 	// generation dataset, disappear from this check, and later be mistaken
@@ -375,7 +401,7 @@ func (s *Service) runBackupJobCore(
 		return runErr
 	}
 
-	guestRestore, guestStoppedByBackup, quiesceErr := s.quiesceBackupGuestContext(ctx, job, vmRID)
+	guestRestore, guestStoppedByBackup, quiesceErr := s.quiesceBackupGuestContext(ctx, job, guestID)
 	if quiesceErr != nil {
 		return fail(quiesceErr)
 	}
@@ -487,18 +513,62 @@ func (s *Service) runBackupJobCore(
 			return fail(errors.Join(metadataErr, cleanupErr))
 		}
 	}
+	if job.Mode == clusterModels.BackupJobModeContainer {
+		if metadataErr := s.Container.CheckBackupSnapshot(ctx, containerSources.Members, snapshotName); metadataErr != nil {
+			cleanupErr := s.cleanupRejectedBackupSnapshot(ctx, job, snapshotName, backupScopes)
+			if cleanupErr != nil {
+				cleanupErr = fmt.Errorf("backup_stale_snapshot_cleanup_failed: %w", cleanupErr)
+			}
+			return fail(errors.Join(metadataErr, cleanupErr))
+		}
+	}
 	if commitErr := s.commitBackupSnapshot(ctx, job, snapshotName, backupScopes); commitErr != nil {
 		return fail(fmt.Errorf("backup_commit_failed: %w", commitErr))
 	}
 
+	var extra []string
+	if job.Mode == clusterModels.BackupJobModeContainer && containerSources.Stack != "" {
+		extra = append(extra, containerStackProperty+"="+containerSources.Stack)
+	}
 	for _, scope := range backupScopes {
-		if metaErr := s.syncTargetBackupJobMetadata(ctx, job, scope.sourceDataset, scope.destSuffix); metaErr != nil {
+		if metaErr := s.syncTargetBackupJobMetadata(ctx, job, scope.sourceDataset, scope.destSuffix, extra...); metaErr != nil {
 			return fail(fmt.Errorf("backup_target_metadata_sync_failed: source=%s: %w", scope.sourceDataset, metaErr))
 		}
 	}
 
 	runErr = prune(job.PruneKeepLast > 0)
 	return runErr
+}
+
+func (s *Service) resolveContainerBackupSources(ctx context.Context, ocid uint) (containerServiceInterfaces.BackupSources, error) {
+	if s.Container == nil {
+		return containerServiceInterfaces.BackupSources{}, fmt.Errorf("container_service_unavailable")
+	}
+	if ocid == 0 {
+		return containerServiceInterfaces.BackupSources{}, fmt.Errorf("invalid_container_source_dataset")
+	}
+	sources, err := s.Container.BackupSources(ctx, ocid)
+	if err != nil {
+		return sources, fmt.Errorf("resolve_container_backup_sources_failed: %w", err)
+	}
+	if len(sources.Datasets) == 0 {
+		return sources, fmt.Errorf("container_source_datasets_not_found")
+	}
+	for i, source := range sources.Datasets {
+		parsed, err := remoteexec.ParseZFSDataset(source)
+		if err != nil {
+			return sources, fmt.Errorf("invalid_container_backup_source_dataset: %w", err)
+		}
+		sources.Datasets[i] = parsed.String()
+		exists, err := s.localDatasetExists(ctx, sources.Datasets[i])
+		if err != nil {
+			return sources, fmt.Errorf("failed_to_check_container_backup_source_dataset_%s: %w", sources.Datasets[i], err)
+		}
+		if !exists {
+			return sources, fmt.Errorf("container_backup_source_dataset_not_found: %s", sources.Datasets[i])
+		}
+	}
+	return sources, nil
 }
 
 func (s *Service) backupUnchangedSince(
@@ -621,10 +691,10 @@ func (s *Service) sendBackupScopes(
 	note func(string),
 ) (backupScope, error) {
 	for i, scope := range scopes {
-		if job.Mode == clusterModels.BackupJobModeVM {
+		if job.Mode == clusterModels.BackupJobModeVM || job.Mode == clusterModels.BackupJobModeContainer {
 			note(fmt.Sprintf(
-				"vm_dataset_backup_start[%d/%d]: %s -> %s",
-				i+1, len(scopes), scope.sourceDataset, job.Target.ZeltaEndpoint(scope.destSuffix),
+				"%s_dataset_backup_start[%d/%d]: %s -> %s",
+				job.Mode, i+1, len(scopes), scope.sourceDataset, job.Target.ZeltaEndpoint(scope.destSuffix),
 			))
 		}
 		output, err := s.backupWithEventProgressSnapshotNameRecursive(

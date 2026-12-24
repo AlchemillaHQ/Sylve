@@ -1739,7 +1739,7 @@ body.tabulator-print-fullscreen-hide > *:not(.tabulator-print-fullscreen) {
 }
 
 .tabulator-table .tabulator-selected {
-	@apply bg-accent hover:!bg-accent;
+	@apply bg-selection hover:!bg-selection-hover;
 }
 
 .tabulator-table .tabulator-tree-level-0 .tabulator-cell:first-of-type {

@@ -33,10 +33,12 @@
 	}
 
 	interface MigrationGuest {
-		type: 'vm' | 'jail';
+		type: 'vm' | 'jail' | 'container';
 		id: number;
 		name: string;
 		node: string;
+		label?: string;
+		taskId?: number;
 	}
 
 	interface Props {
@@ -146,20 +148,33 @@
 	let migrateOpen = $state(false);
 
 	function openMigration(item: ResourceTreeItem) {
-		if (
-			(item.resourceType !== 'vm' && item.resourceType !== 'jail') ||
-			item.resourceId === undefined ||
-			!item.nodeHostname
-		) {
-			return;
+		if (item.resourceId === undefined || !item.nodeHostname) return;
+		const name = item.label.replace(/\s*\((?:CT|VM)?\s*\d+\)\s*$/i, '').trim();
+		switch (item.resourceType) {
+			case 'vm':
+			case 'jail':
+			case 'container':
+				migrationGuest = {
+					type: item.resourceType,
+					id: item.resourceId,
+					name: item.stack ? item.stackTitle || item.stack : name,
+					node: item.nodeHostname,
+					label: item.stack ? 'stack' : undefined
+				};
+				break;
+			case 'stack':
+				migrationGuest = {
+					type: 'container',
+					id: item.resourceId,
+					name,
+					node: item.nodeHostname,
+					label: 'stack',
+					taskId: item.resourceId
+				};
+				break;
+			default:
+				return;
 		}
-
-		migrationGuest = {
-			type: item.resourceType,
-			id: item.resourceId,
-			name: item.label.replace(/\s*\((?:CT|VM)?\s*\d+\)\s*$/i, '').trim(),
-			node: item.nodeHostname
-		};
 		migrateOpen = true;
 	}
 
@@ -264,6 +279,7 @@
 				id: n.nodeUUID,
 				label: nodeLabel,
 				icon: isOffline ? 'mdi--server-off' : 'fluent--storage-20-filled',
+				maintenance: !!found?.maintenance,
 				href: isOffline ? `/inactive-node` : `/${nodeLabel}/summary`,
 				resources: isOffline ? [] : resources,
 				nextGuestId: globalNextGuestId
@@ -396,6 +412,8 @@
 			guestType={migrationGuest.type}
 			guestId={migrationGuest.id}
 			guestName={migrationGuest.name}
+			guestLabel={migrationGuest.label}
+			taskGuestId={migrationGuest.taskId}
 			node={migrationGuest.node}
 			onSuccess={handleMigrationSuccess}
 		/>

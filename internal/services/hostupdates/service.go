@@ -28,6 +28,7 @@ import (
 	"github.com/alchemillahq/sylve/internal/logger"
 	"github.com/alchemillahq/sylve/pkg/pkgmanager"
 	"github.com/alchemillahq/sylve/pkg/sylveupdate"
+	"github.com/alchemillahq/sylve/pkg/utils"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 )
@@ -187,7 +188,7 @@ func NewService(ctx context.Context, database, telemetry *gorm.DB, dataPath, ver
 		restart:        restart,
 		viewTTL:        30 * time.Second,
 		stamp:          packageStamp,
-		bootID:         hostBootID,
+		bootID:         utils.HostBootID,
 		cacheDirectory: "/var/cache/pkg",
 		stallLimit:     15 * time.Minute,
 		stallCheck:     30 * time.Second,

@@ -103,7 +103,8 @@
 			.filter((b) => b.exists && b.status === 'completed')
 			.map((b) => ({
 				label: b.label,
-				value: `bootstrap:${b.name}`
+				value: `bootstrap:${b.name}`,
+				...(b.endOfLife ? { disabled: true, description: `Support ended on ${b.supportEnds}` } : {})
 			}));
 
 		return [...bootstrapOpts, ...downloadOpts];

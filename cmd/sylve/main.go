@@ -50,6 +50,7 @@ import (
 	"github.com/alchemillahq/sylve/internal/services/mdns"
 	networkService "github.com/alchemillahq/sylve/internal/services/network"
 	notificationsService "github.com/alchemillahq/sylve/internal/services/notifications"
+	"github.com/alchemillahq/sylve/internal/services/power"
 	"github.com/alchemillahq/sylve/internal/services/samba"
 	"github.com/alchemillahq/sylve/internal/services/startup"
 	"github.com/alchemillahq/sylve/internal/services/system"
@@ -257,6 +258,34 @@ func daemonAction(ctx context.Context, c *cli.Command) error {
 	utilitiesSvc.SetMutationAdmission(clusterSvc)
 	lifecycleSvc.SetMigrationExecutor(migrationSvc.ExecuteMigration)
 	lifecycleSvc.SetStartupGuestReadinessChecker(zeltaS.CanAutostartReplicationGuest)
+	powerSvc := power.NewService(d, power.Deps{
+		VMs:             libvirtSvc,
+		Jails:           jailSvc,
+		Containers:      serviceRegistry.ContainerService,
+		Tasks:           lifecycleSvc,
+		Jailed:          systemSvc.IsJailed,
+		Telemetry:       telemetryDB,
+		Cluster:         clusterSvc,
+		Replication:     zeltaS,
+		Migration:       migrationSvc,
+		ResumeAutostart: lifecycleSvc.ResumeDeferredAutostart,
+	})
+	if err := powerSvc.Recover(); err != nil {
+		logger.L.Error().Err(err).Msg("host_power_recovery_failed")
+	}
+	go func() {
+		powerSvc.RefreshRCScript(context.Background())
+		powerSvc.WatchShutdownTimeout(context.Background())
+	}()
+	lifecycleSvc.SetPowerAdmission(powerSvc.AdmitLifecycle)
+	libvirtSvc.SetStartAdmission(powerSvc.AdmitStart)
+	jailSvc.SetStartAdmission(powerSvc.AdmitStart)
+	serviceRegistry.ContainerService.SetStartAdmission(powerSvc.AdmitStart)
+	zeltaS.SetHostPowerAdmission(powerSvc.AdmitStart)
+	zeltaS.SetHostPowerHold(powerSvc.HoldsStopped)
+	utilitiesSvc.SetGuestStartAdmission(func() error {
+		return powerSvc.AdmitLifecycle("start", "wol")
+	})
 	refreshEmitter := func(reason string) {
 		clusterSvc.EmitLeftPanelRefreshClusterWide(reason)
 	}
@@ -357,6 +386,7 @@ func daemonAction(ctx context.Context, c *cli.Command) error {
 		if err := nS.(*networkService.Service).SyncFirewallRuntimeState(); err != nil {
 			logger.L.Error().Err(err).Msg("failed_to_sync_firewall_runtime_state_during_startup")
 		}
+		serviceRegistry.GuardService.Start(qCtx)
 
 		go nS.(*networkService.Service).StartObjectRefreshWorker(qCtx)
 		go ddnsS.StartWorker(qCtx)
@@ -416,6 +446,7 @@ func daemonAction(ctx context.Context, c *cli.Command) error {
 			if err := zeltaS.ReconcileBackupRunAudits(); err != nil {
 				logger.L.Warn().Err(err).Msg("failed_to_reconcile_backup_run_audits_after_restart")
 			}
+			go powerSvc.WatchMaintenance(qCtx)
 		}
 		if startupMutationCtx, startupMutationRelease, err := clusterSvc.EnterReadyMutation(context.Background()); err == nil {
 			reconcileAfterStart(startupMutationCtx)
@@ -495,6 +526,7 @@ func daemonAction(ctx context.Context, c *cli.Command) error {
 		libvirtSvc,
 		smbS.(*samba.Service),
 		mdS.(*mdns.Service),
+		serviceRegistry.GuardService,
 		ddnsS,
 		certS,
 		iscsiSvc,
@@ -504,6 +536,7 @@ func daemonAction(ctx context.Context, c *cli.Command) error {
 		clusterSvc,
 		zeltaS,
 		migrationSvc,
+		powerSvc,
 		telemetryDB,
 	)
 
@@ -518,9 +551,11 @@ func daemonAction(ctx context.Context, c *cli.Command) error {
 		Lifecycle:      lifecycleSvc,
 		Container:      serviceRegistry.ContainerService,
 		Network:        nS.(*networkService.Service),
+		Guard:          serviceRegistry.GuardService,
 		Utilities:      uS,
 		Status:         repl.NewStatusProvider(zS.(*zfs.Service), libvirtSvc, jailSvc, lifecycleSvc),
 		Bootstrap:      serviceRegistry.BootstrapService,
+		Power:          powerSvc,
 		RequestRestart: func() { requestSelfRestart(selfRestartRequests) },
 		HistoryPath:    historyPath,
 		QuitChan:       replQuitChan,

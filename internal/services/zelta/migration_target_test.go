@@ -131,3 +131,71 @@ func TestIntegrationMigrationTargetReceivesListsCleansAndPrepares(t *testing.T) 
 		t.Fatalf("cleanup of a missing dataset: %v", err)
 	}
 }
+
+func TestIntegrationDiscardDestroysOnlyWhatTheSourceSent(t *testing.T) {
+	pool, client := zfstest.DedicatedPool(t)
+	source := pool + "/sylve/containers/951"
+	target := pool + "/sylve/received/951"
+	zfstest.EnsureDataset(t, client, source+"/data")
+	zfstest.EnsureDataset(t, client, pool+"/sylve/received")
+	const snapshot = "sylve-migrate-initial-1700000000"
+	if output, err := exec.Command("zfs", "snapshot", "-r", source+"@"+snapshot).CombinedOutput(); err != nil {
+		t.Fatalf("snapshot source: %v\n%s", err, output)
+	}
+	output, err := exec.Command("zfs", "get", "-H", "-o", "value", "guid", source+"@"+snapshot).Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sent := []string{strings.TrimSpace(string(output))}
+	svc := &Service{GZFS: client}
+	receive := func() {
+		t.Helper()
+		send := exec.Command("zfs", "send", "-R", source+"@"+snapshot)
+		stream, err := send.StdoutPipe()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := send.Start(); err != nil {
+			t.Fatal(err)
+		}
+		if err := svc.ReceiveMigrationStream(t.Context(), target, stream); err != nil {
+			t.Fatalf("receive: %v", err)
+		}
+		if err := send.Wait(); err != nil {
+			t.Fatalf("send: %v", err)
+		}
+	}
+	exists := func() bool {
+		t.Helper()
+		found, _, err := svc.MigrationTargetDataset(t.Context(), target)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return found
+	}
+
+	receive()
+	if err := svc.DiscardMigrationReceive(t.Context(), target, []string{"12345"}); err != nil {
+		t.Fatalf("discard with other snapshots: %v", err)
+	}
+	if _, snapshots, _ := svc.MigrationTargetDataset(t.Context(), target); !exists() || len(snapshots) != 0 {
+		t.Fatalf("a dataset this source didn't send must stay, without its migration snapshots: %v", snapshots)
+	}
+	if err := svc.DiscardMigrationReceive(t.Context(), target, sent); err != nil || !exists() {
+		t.Fatalf("a dataset with no snapshot from this source must stay: %v", err)
+	}
+
+	if err := svc.PrepareMigrationReceive(t.Context(), target); err != nil {
+		t.Fatal(err)
+	}
+	receive()
+	if err := svc.DiscardMigrationReceive(t.Context(), target, sent); err != nil || exists() {
+		t.Fatalf("a dataset received from this source must go: %v", err)
+	}
+	if found, err := svc.localDatasetExists(t.Context(), source+"/data"); err != nil || !found {
+		t.Fatalf("source = %t, %v", found, err)
+	}
+	if err := svc.DiscardMigrationReceive(t.Context(), target, sent); err != nil {
+		t.Fatalf("discard of a missing dataset: %v", err)
+	}
+}

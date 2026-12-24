@@ -75,7 +75,6 @@
 
 	onMount(() => {
 		if (!vncBind) vncBind = '127.0.0.1';
-		if (vncEnabled && !vncPort) vncPort = Math.floor(Math.random() * (5999 - 5900 + 1)) + 5900;
 	});
 
 	let timeOffsetOpen = $state(false);
@@ -108,20 +107,6 @@
 				cloudInit.data = '';
 				cloudInit.metadata = '';
 				cloudInit.networkConfig = '';
-			}
-		}
-	);
-
-	watch(
-		() => vncEnabled,
-		(enabled) => {
-			if (!enabled) {
-				vncPort = 0;
-				return;
-			}
-
-			if (!vncPort) {
-				vncPort = Math.floor(Math.random() * (5999 - 5900 + 1)) + 5900;
 			}
 		}
 	);

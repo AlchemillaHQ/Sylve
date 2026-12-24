@@ -13,11 +13,13 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	clusterModels "github.com/alchemillahq/sylve/internal/db/models/cluster"
 	clusterServiceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services/cluster"
 	"github.com/alchemillahq/sylve/internal/logger"
+	"gorm.io/gorm"
 )
 
 const (
@@ -51,6 +53,11 @@ func (s *Service) reconcileOwnGuestIdentityClaims(ctx context.Context) ([]uint, 
 		return nil, err
 	}
 	owner := s.localGuestIdentityOwner()
+	transitioning, activeHere, err := replicatedGuestPlacement(s.DB.WithContext(ctx), owner)
+	if err != nil {
+		return nil, err
+	}
+	inFlight = append(inFlight, transitioning...)
 	report, err := ScanLocalGuestIdentityInventory(s.DB.WithContext(ctx), owner)
 	if err != nil {
 		return nil, err
@@ -85,7 +92,7 @@ func (s *Service) reconcileOwnGuestIdentityClaims(ctx context.Context) ([]uint, 
 	}
 	var stale []clusterServiceInterfaces.GuestIdentityReference
 	for _, claim := range claims {
-		if claim.OwnerNodeID != owner || skip[claim.GuestID] || local[claim.GuestID] == claim.GuestKind {
+		if claim.OwnerNodeID != owner || skip[claim.GuestID] || activeHere[claim.GuestID] || local[claim.GuestID] == claim.GuestKind {
 			continue
 		}
 		stale = append(stale, clusterServiceInterfaces.GuestIdentityReference{GuestKind: claim.GuestKind, GuestID: claim.GuestID})
@@ -149,4 +156,48 @@ func (s *Service) startGuestIdentityReconciler(ctx context.Context) {
 			}
 		}
 	}()
+}
+
+func replicatedGuestPlacement(db *gorm.DB, owner string) ([]uint, map[uint]bool, error) {
+	activeHere := map[uint]bool{}
+	if !db.Migrator().HasTable(&clusterModels.ReplicationPolicy{}) {
+		return nil, activeHere, nil
+	}
+	var policies []clusterModels.ReplicationPolicy
+	if err := db.Select("guest_id", "active_node_id", "transition_state").Find(&policies).Error; err != nil {
+		return nil, nil, err
+	}
+	var transitioning []uint
+	for _, policy := range policies {
+		if replicationPolicyTransitionInProgress(policy.TransitionState) {
+			transitioning = append(transitioning, policy.GuestID)
+		} else if strings.TrimSpace(policy.ActiveNodeID) == owner {
+			activeHere[policy.GuestID] = true
+		}
+	}
+	return transitioning, activeHere, nil
+}
+
+func (s *Service) ReclaimReplicatedGuestIdentity(ctx context.Context, guestKind string, guestID uint) error {
+	owner := s.localGuestIdentityOwner()
+	if owner == "" || guestID == 0 || !s.DB.Migrator().HasTable(&clusterModels.ReplicationPolicy{}) {
+		return nil
+	}
+	claim, err := s.guestIdentityClaim(ctx, guestID)
+	if err != nil || claim != nil {
+		return err
+	}
+	var owned int64
+	if err := s.DB.WithContext(ctx).Model(&clusterModels.ReplicationPolicy{}).
+		Where("guest_type = ? AND guest_id = ? AND active_node_id = ?", guestKind, guestID, owner).
+		Count(&owned).Error; err != nil {
+		return err
+	}
+	if owned == 0 {
+		return nil
+	}
+	logger.L.Warn().Str("guest_kind", guestKind).Uint("guest_id", guestID).Msg("guest_identity_claim_restored_for_replicated_guest")
+	return s.Propose(ctx, "guest_identity", "claim", guestIdentityClaimSet(owner, []clusterServiceInterfaces.GuestIdentityReference{
+		{GuestKind: guestKind, GuestID: guestID},
+	}))
 }

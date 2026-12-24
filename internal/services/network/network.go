@@ -84,6 +84,7 @@ type Service struct {
 	switchRetryDelays            []time.Duration
 	epairMutex                   sync.Mutex
 	firewallMutex                sync.Mutex
+	pfLoaded                     *pfLoadedRuleset
 	firewallTrafficMutationMutex sync.Mutex
 	firewallNATMutationMutex     sync.Mutex
 	firewallAdvancedMutex        sync.Mutex
@@ -120,6 +121,7 @@ type Service struct {
 	LibVirt            libvirtServiceInterfaces.LibvirtServiceInterface
 	OnJailObjectUpdate func(jailIDs []uint)
 	firewallTelemetry  *firewallTelemetryRuntime
+	OnFirewallChanged  func()
 }
 
 func (s *Service) RegisterOnJailObjectUpdateCallback(cb func(jailIDs []uint)) {

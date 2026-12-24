@@ -116,7 +116,40 @@ type DemoFileEntry = {
 	type: 'folder' | 'file';
 	lazy?: boolean;
 	size?: number;
+	mode?: string;
+	owner?: string;
+	group?: string;
 };
+
+const demoFileAccounts = {
+	users: [
+		{ name: 'root', id: 0 },
+		{ name: 'operator', id: 2 },
+		{ name: 'www', id: 80 },
+		{ name: 'media', id: 1001 },
+		{ name: 'backup', id: 1002 }
+	],
+	groups: [
+		{ name: 'wheel', id: 0 },
+		{ name: 'operator', id: 5 },
+		{ name: 'www', id: 80 },
+		{ name: 'media', id: 1001 },
+		{ name: 'backup', id: 1002 }
+	]
+};
+
+function demoFileDetails(entry: DemoFileEntry): DemoFileEntry {
+	return {
+		...entry,
+		mode: entry.mode ?? (entry.type === 'folder' ? '0755' : '0644'),
+		owner: entry.owner ?? 'root',
+		group: entry.group ?? 'wheel'
+	};
+}
+
+function demoAccountID(list: { name: string; id: number }[], name: string): number {
+	return list.find((account) => account.name === name)?.id ?? (Number(name) || 0);
+}
 
 type DemoSambaAuditRow = {
 	id: number;
@@ -176,7 +209,8 @@ const defaultServices: AvailableService[] = [
 	'firewall',
 	'wireguard',
 	'iscsi',
-	'mdns'
+	'mdns',
+	'guard'
 ];
 
 function success<T>(
@@ -299,6 +333,7 @@ function userFromPayload(
 		shared: previous?.shared ?? source === 'local',
 		nameTaken: false,
 		passkeyEligible: source === 'local' && booleanValue(body, 'admin', previous?.admin ?? false),
+		twoFactorEnabled: previous?.twoFactorEnabled ?? false,
 		createdAt: previous?.createdAt ?? now,
 		updatedAt: now,
 		lastLoginTime: previous?.lastLoginTime ?? '',
@@ -790,6 +825,7 @@ function createUsersAndGroups(): { users: User[]; groups: Group[] } {
 			shared: true,
 			nameTaken: false,
 			passkeyEligible: true,
+			twoFactorEnabled: false,
 			createdAt,
 			updatedAt,
 			lastLoginTime: '2026-08-14T11:38:00.000Z',
@@ -817,6 +853,7 @@ function createUsersAndGroups(): { users: User[]; groups: Group[] } {
 			shared: true,
 			nameTaken: false,
 			passkeyEligible: false,
+			twoFactorEnabled: true,
 			createdAt,
 			updatedAt,
 			lastLoginTime: '2026-08-13T16:14:00.000Z',
@@ -844,6 +881,7 @@ function createUsersAndGroups(): { users: User[]; groups: Group[] } {
 			shared: true,
 			nameTaken: false,
 			passkeyEligible: false,
+			twoFactorEnabled: false,
 			createdAt,
 			updatedAt,
 			lastLoginTime: '2026-08-12T09:05:00.000Z',
@@ -871,6 +909,7 @@ function createUsersAndGroups(): { users: User[]; groups: Group[] } {
 			shared: false,
 			nameTaken: false,
 			passkeyEligible: false,
+			twoFactorEnabled: false,
 			createdAt,
 			updatedAt,
 			lastLoginTime: '2026-08-14T10:22:00.000Z',
@@ -1556,6 +1595,7 @@ function directoryEntries(state: DemoStorageState, directory: string): DemoFileE
 	const normalized = normalizePath(directory);
 	return Object.values(state.files)
 		.filter((entry) => parentPath(entry.id) === normalized)
+		.map(demoFileDetails)
 		.sort((left, right) => {
 			if (left.type !== right.type) return left.type === 'folder' ? -1 : 1;
 			return left.id.localeCompare(right.id);
@@ -3077,6 +3117,63 @@ export function handleDemoStorageRequest<T = unknown>(
 			'user_deleted'
 		) as DemoStorageResponse<T>;
 	}
+	authMatch = path.match(
+		/^\/auth\/users\/(\d+)\/2fa(?:\/(enroll\/begin|enroll\/finish|recovery-codes|unlock))?$/
+	);
+	if (authMatch) {
+		const user = state.users.find((item) => item.id === Number(authMatch?.[1]));
+		if (!user) return failure('user_not_found', 'user_not_found') as DemoStorageResponse<T>;
+		const action = authMatch[2] ?? '';
+		const recoveryCodes = Array.from({ length: 10 }, (_, i) => `dem${i}${i}-c0de${i}`);
+		if (action === '' && method === 'GET') {
+			return success({
+				eligible: user.source !== 'oidc' && !user.disablePassword,
+				enabled: user.twoFactorEnabled,
+				sharedAcrossCluster: user.shared,
+				recoveryCodesLeft: user.twoFactorEnabled ? recoveryCodes.length : 0
+			}) as DemoStorageResponse<T>;
+		}
+		if (action === '' && method === 'DELETE') {
+			if (!user.twoFactorEnabled)
+				return failure(
+					'two_factor_not_enabled',
+					'two_factor_not_enabled'
+				) as DemoStorageResponse<T>;
+			user.twoFactorEnabled = false;
+			return success(null, 'two_factor_reset') as DemoStorageResponse<T>;
+		}
+		if (action === 'enroll/begin' && method === 'POST') {
+			if (user.twoFactorEnabled)
+				return failure(
+					'two_factor_already_enabled',
+					'two_factor_already_enabled'
+				) as DemoStorageResponse<T>;
+			const secret = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
+			return success({
+				requestId: `demo-totp-${Date.now().toString(36)}`,
+				secret,
+				uri: `otpauth://totp/Sylve:${encodeURIComponent(user.username)}?secret=${secret}&issuer=Sylve&algorithm=SHA1&digits=6&period=30`,
+				expiresAt: new Date(Date.now() + 10 * 60 * 1000).toISOString()
+			}) as DemoStorageResponse<T>;
+		}
+		if (action === 'enroll/finish' && method === 'POST') {
+			if (!/^\d{6}$/.test(stringValue(body, 'code')))
+				return failure('invalid_second_factor', 'invalid_second_factor') as DemoStorageResponse<T>;
+			user.twoFactorEnabled = true;
+			return success({ recoveryCodes }, 'two_factor_enabled') as DemoStorageResponse<T>;
+		}
+		if (action === 'recovery-codes' && method === 'POST') {
+			if (!user.twoFactorEnabled)
+				return failure(
+					'two_factor_not_enabled',
+					'two_factor_not_enabled'
+				) as DemoStorageResponse<T>;
+			return success({ recoveryCodes }, 'recovery_codes_regenerated') as DemoStorageResponse<T>;
+		}
+		if (action === 'unlock' && method === 'POST') {
+			return success(null, 'sign_in_unlocked') as DemoStorageResponse<T>;
+		}
+	}
 	authMatch = path.match(/^\/auth\/users\/(\d+)\/passkeys$/);
 	if (authMatch && method === 'GET') {
 		return success(state.passkeys[Number(authMatch[1])] ?? []) as DemoStorageResponse<T>;
@@ -3966,6 +4063,83 @@ export function handleDemoStorageRequest<T = unknown>(
 	if (path === '/system/file-explorer' && method === 'GET') {
 		const id = parsed.searchParams.get('id') ?? '/';
 		return success(directoryEntries(state, id)) as DemoStorageResponse<T>;
+	}
+	if (path === '/system/file-explorer/properties' && method === 'GET') {
+		const entry = state.files[normalizePath(parsed.searchParams.get('id') ?? '')];
+		if (!entry)
+			return failure(
+				'file_explorer_entry_not_found',
+				'file_explorer_entry_not_found'
+			) as DemoStorageResponse<T>;
+		const details = demoFileDetails(entry);
+		return success({
+			...details,
+			uid: demoAccountID(demoFileAccounts.users, details.owner ?? ''),
+			gid: demoAccountID(demoFileAccounts.groups, details.group ?? ''),
+			...(entry.type === 'file' ? { allocated: Math.ceil((entry.size ?? 0) / 4096) * 4096 } : {}),
+			created: entry.date,
+			accessed: entry.date
+		}) as DemoStorageResponse<T>;
+	}
+	if (path === '/system/file-explorer/usage' && method === 'GET') {
+		const root = normalizePath(parsed.searchParams.get('id') ?? '/');
+		const inside = Object.values(state.files).filter(
+			(entry) => root === '/' || entry.id.startsWith(`${root}/`)
+		);
+		const bytes = inside.reduce((total, entry) => total + (entry.size ?? 0), 0);
+		return success({
+			files: inside.filter((entry) => entry.type === 'file').length,
+			folders: inside.filter((entry) => entry.type === 'folder').length,
+			bytes,
+			allocated: bytes,
+			mounts: 0,
+			unreadable: 0
+		}) as DemoStorageResponse<T>;
+	}
+	if (path === '/system/file-explorer/accounts' && method === 'GET') {
+		return success(demoFileAccounts) as DemoStorageResponse<T>;
+	}
+	if (path === '/system/file-explorer/permissions' && method === 'POST') {
+		const root = normalizePath(stringValue(body, 'id'));
+		const entry = state.files[root];
+		if (!entry)
+			return failure(
+				'file_explorer_entry_not_found',
+				'file_explorer_entry_not_found'
+			) as DemoStorageResponse<T>;
+		const owner = stringValue(body, 'owner');
+		const group = stringValue(body, 'group');
+		const mode = stringValue(body, 'mode');
+		if (mode && !/^[0-7]{1,4}$/.test(mode))
+			return failure(
+				'file_explorer_invalid_mode',
+				'file_explorer_invalid_mode',
+				400
+			) as DemoStorageResponse<T>;
+		const before = parseInt(demoFileDetails(entry).mode ?? '0', 8);
+		const after = mode ? parseInt(mode, 8) : before;
+		const add = after & ~before & 0o777;
+		const remove = before & ~after & 0o777;
+		const targets = booleanValue(body, 'recursive')
+			? Object.values(state.files).filter(
+					(item) => item.id === root || item.id.startsWith(`${root}/`)
+				)
+			: [entry];
+		for (const item of targets) {
+			const current = parseInt(demoFileDetails(item).mode ?? '0', 8);
+			const executable = item.type === 'folder' || (current & 0o111) !== 0;
+			const next = item === entry ? after : (current & ~remove) | (executable ? add : add & ~0o111);
+			state.files[item.id] = {
+				...item,
+				mode: next.toString(8).padStart(4, '0'),
+				...(owner ? { owner } : {}),
+				...(group ? { group } : {})
+			};
+		}
+		return success(
+			{ updated: targets.length, failed: 0, mounts: 0 },
+			'file_permissions_changed'
+		) as DemoStorageResponse<T>;
 	}
 	if (path === '/system/file-explorer/list' && method === 'GET') {
 		const entries = directoryEntries(state, parsed.searchParams.get('id') ?? '/');

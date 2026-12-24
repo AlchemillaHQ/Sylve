@@ -213,19 +213,30 @@ func (s *Service) RenameStack(ctx context.Context, stack, title string) error {
 	if title = strings.TrimSpace(title); utf8.RuneCountInString(title) > 63 {
 		return fmt.Errorf("invalid_stack_title")
 	}
-	var ocids []uint
-	if err := s.DB.WithContext(ctx).Model(&containerModels.Container{}).Where("stack = ?", stack).Pluck("oc_id", &ocids).Error; err != nil {
+	var members []containerModels.Container
+	if err := s.DB.WithContext(ctx).Select("oc_id", "name", "title", "stack", "stack_title").Where("stack = ?", stack).Find(&members).Error; err != nil {
 		return err
 	}
-	if stack == "" || len(ocids) == 0 {
+	if stack == "" || len(members) == 0 {
 		return ErrNotFound
+	}
+	ocids := make([]uint, len(members))
+	for i, member := range members {
+		ocids[i] = member.OCID
+	}
+	if err := s.requireIdle(ctx, ocids...); err != nil {
+		return err
 	}
 	if err := s.DB.WithContext(ctx).Model(&containerModels.Container{}).Where("stack = ?", stack).Update("stack_title", title).Error; err != nil {
 		return err
 	}
-	for _, ocid := range ocids {
-		s.changed(ocid)
+	labels := make(map[uint]string, len(members))
+	for _, member := range members {
+		labels[member.OCID] = backupLabel(member)
+		s.changed(member.OCID)
+		s.refreshMetadata(ctx, member.OCID)
 	}
+	go s.syncBackupLabels(labels)
 	return nil
 }
 

@@ -114,19 +114,6 @@ definitions:
       status:
         type: string
     type: object
-  github_com_alchemillahq_sylve_internal.APIResponse-array_github_com_alchemillahq_sylve_internal_db_models_cluster_ClusterNode:
-    properties:
-      data:
-        items:
-          $ref: '#/definitions/github_com_alchemillahq_sylve_internal_db_models_cluster.ClusterNode'
-        type: array
-      error:
-        type: string
-      message:
-        type: string
-      status:
-        type: string
-    type: object
   github_com_alchemillahq_sylve_internal.APIResponse-array_github_com_alchemillahq_sylve_internal_db_models_cluster_ClusterNote:
     properties:
       data:
@@ -192,6 +179,19 @@ definitions:
       status:
         type: string
     type: object
+  github_com_alchemillahq_sylve_internal.APIResponse-array_github_com_alchemillahq_sylve_internal_db_models_container_Snapshot:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/github_com_alchemillahq_sylve_internal_db_models_container.Snapshot'
+        type: array
+      error:
+        type: string
+      message:
+        type: string
+      status:
+        type: string
+    type: object
   github_com_alchemillahq_sylve_internal.APIResponse-array_github_com_alchemillahq_sylve_internal_db_models_container_Stats:
     properties:
       data:
@@ -236,6 +236,32 @@ definitions:
       data:
         items:
           $ref: '#/definitions/github_com_alchemillahq_sylve_internal_db_models_directoryservices.Principal'
+        type: array
+      error:
+        type: string
+      message:
+        type: string
+      status:
+        type: string
+    type: object
+  github_com_alchemillahq_sylve_internal.APIResponse-array_github_com_alchemillahq_sylve_internal_db_models_guard_GuardBan:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/github_com_alchemillahq_sylve_internal_db_models_guard.GuardBan'
+        type: array
+      error:
+        type: string
+      message:
+        type: string
+      status:
+        type: string
+    type: object
+  github_com_alchemillahq_sylve_internal.APIResponse-array_github_com_alchemillahq_sylve_internal_db_models_guard_GuardProtection:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/github_com_alchemillahq_sylve_internal_db_models_guard.GuardProtection'
         type: array
       error:
         type: string
@@ -959,6 +985,19 @@ definitions:
       status:
         type: string
     type: object
+  github_com_alchemillahq_sylve_internal.APIResponse-array_github_com_alchemillahq_sylve_internal_services_power_StartedGuest:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/github_com_alchemillahq_sylve_internal_services_power.StartedGuest'
+        type: array
+      error:
+        type: string
+      message:
+        type: string
+      status:
+        type: string
+    type: object
   github_com_alchemillahq_sylve_internal.APIResponse-array_github_com_alchemillahq_sylve_internal_services_samba_ShareDataset:
     properties:
       data:
@@ -1081,6 +1120,19 @@ definitions:
       data:
         items:
           $ref: '#/definitions/internal_handlers_auth.PublicUser'
+        type: array
+      error:
+        type: string
+      message:
+        type: string
+      status:
+        type: string
+    type: object
+  github_com_alchemillahq_sylve_internal.APIResponse-array_internal_handlers_cluster_ClusterNodeView:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/internal_handlers_cluster.ClusterNodeView'
         type: array
       error:
         type: string
@@ -1264,6 +1316,28 @@ definitions:
   : properties:
       data:
         $ref: '#/definitions/github_com_alchemillahq_sylve_internal_db_models_directoryservices.KerberosSettings'
+      error:
+        type: string
+      message:
+        type: string
+      status:
+        type: string
+    type: object
+  github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_db_models_guard_GuardBan:
+    properties:
+      data:
+        $ref: '#/definitions/github_com_alchemillahq_sylve_internal_db_models_guard.GuardBan'
+      error:
+        type: string
+      message:
+        type: string
+      status:
+        type: string
+    type: object
+  github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_db_models_guard_GuardSettings:
+    properties:
+      data:
+        $ref: '#/definitions/github_com_alchemillahq_sylve_internal_db_models_guard.GuardSettings'
       error:
         type: string
       message:
@@ -1517,6 +1591,17 @@ definitions:
   : properties:
       data:
         $ref: '#/definitions/github_com_alchemillahq_sylve_internal_interfaces_services_cluster.ClusterDetails'
+      error:
+        type: string
+      message:
+        type: string
+      status:
+        type: string
+    type: object
+  ? github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_interfaces_services_container_BackupSources
+  : properties:
+      data:
+        $ref: '#/definitions/github_com_alchemillahq_sylve_internal_interfaces_services_container.BackupSources'
       error:
         type: string
       message:
@@ -1887,10 +1972,54 @@ definitions:
       status:
         type: string
     type: object
+  ? github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_interfaces_services_system_FileAccounts
+  : properties:
+      data:
+        $ref: '#/definitions/github_com_alchemillahq_sylve_internal_interfaces_services_system.FileAccounts'
+      error:
+        type: string
+      message:
+        type: string
+      status:
+        type: string
+    type: object
   github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_interfaces_services_system_FileListing:
     properties:
       data:
         $ref: '#/definitions/github_com_alchemillahq_sylve_internal_interfaces_services_system.FileListing'
+      error:
+        type: string
+      message:
+        type: string
+      status:
+        type: string
+    type: object
+  ? github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_interfaces_services_system_FilePermissionsResult
+  : properties:
+      data:
+        $ref: '#/definitions/github_com_alchemillahq_sylve_internal_interfaces_services_system.FilePermissionsResult'
+      error:
+        type: string
+      message:
+        type: string
+      status:
+        type: string
+    type: object
+  ? github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_interfaces_services_system_FileProperties
+  : properties:
+      data:
+        $ref: '#/definitions/github_com_alchemillahq_sylve_internal_interfaces_services_system.FileProperties'
+      error:
+        type: string
+      message:
+        type: string
+      status:
+        type: string
+    type: object
+  github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_interfaces_services_system_FileUsage:
+    properties:
+      data:
+        $ref: '#/definitions/github_com_alchemillahq_sylve_internal_interfaces_services_system.FileUsage'
       error:
         type: string
       message:
@@ -2034,6 +2163,28 @@ definitions:
     properties:
       data:
         $ref: '#/definitions/github_com_alchemillahq_sylve_internal_services_auth.RealmDiscovery'
+      error:
+        type: string
+      message:
+        type: string
+      status:
+        type: string
+    type: object
+  github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_services_auth_TOTPEnrollment:
+    properties:
+      data:
+        $ref: '#/definitions/github_com_alchemillahq_sylve_internal_services_auth.TOTPEnrollment'
+      error:
+        type: string
+      message:
+        type: string
+      status:
+        type: string
+    type: object
+  github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_services_auth_TwoFactorStatus:
+    properties:
+      data:
+        $ref: '#/definitions/github_com_alchemillahq_sylve_internal_services_auth.TwoFactorStatus'
       error:
         type: string
       message:
@@ -2239,6 +2390,50 @@ definitions:
       status:
         type: string
     type: object
+  github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_services_power_HistoryPage:
+    properties:
+      data:
+        $ref: '#/definitions/github_com_alchemillahq_sylve_internal_services_power.HistoryPage'
+      error:
+        type: string
+      message:
+        type: string
+      status:
+        type: string
+    type: object
+  github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_services_power_Operation:
+    properties:
+      data:
+        $ref: '#/definitions/github_com_alchemillahq_sylve_internal_services_power.Operation'
+      error:
+        type: string
+      message:
+        type: string
+      status:
+        type: string
+    type: object
+  github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_services_power_Preflight:
+    properties:
+      data:
+        $ref: '#/definitions/github_com_alchemillahq_sylve_internal_services_power.Preflight'
+      error:
+        type: string
+      message:
+        type: string
+      status:
+        type: string
+    type: object
+  github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_services_power_Status:
+    properties:
+      data:
+        $ref: '#/definitions/github_com_alchemillahq_sylve_internal_services_power.Status'
+      error:
+        type: string
+      message:
+        type: string
+      status:
+        type: string
+    type: object
   github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_services_samba_SambaPrincipals:
     properties:
       data:
@@ -2408,6 +2603,17 @@ definitions:
     properties:
       data:
         $ref: '#/definitions/internal_handlers_auth.PermissionsResponse'
+      error:
+        type: string
+      message:
+        type: string
+      status:
+        type: string
+    type: object
+  github_com_alchemillahq_sylve_internal.APIResponse-internal_handlers_auth_RecoveryCodesResponse:
+    properties:
+      data:
+        $ref: '#/definitions/internal_handlers_auth.RecoveryCodesResponse'
       error:
         type: string
       message:
@@ -2966,6 +3172,7 @@ definitions:
     - nfs
     - mdns
     - containers
+    - guard
     type: string
     x-enum-varnames:
     - DHCPServer
@@ -2979,6 +3186,7 @@ definitions:
     - NFS
     - Mdns
     - Containers
+    - Guard
   github_com_alchemillahq_sylve_internal_db_models.BasicSettings:
     properties:
       id:
@@ -3073,6 +3281,84 @@ definitions:
         type: integer
       oldDriver:
         type: string
+    type: object
+  github_com_alchemillahq_sylve_internal_db_models.PowerOperation:
+    properties:
+      action:
+        type: string
+      createdAt:
+        type: string
+      deadline:
+        type: string
+      error:
+        type: string
+      exitAfterBoot:
+        type: boolean
+      finishedAt:
+        type: string
+      id:
+        type: integer
+      maintenance:
+        type: boolean
+      message:
+        type: string
+      phase:
+        type: string
+      reason:
+        type: string
+      requestedBy:
+        type: string
+      source:
+        type: string
+      startedAt:
+        type: string
+      status:
+        type: string
+      updatedAt:
+        type: string
+      uuid:
+        type: string
+    type: object
+  github_com_alchemillahq_sylve_internal_db_models.PowerOperationGuest:
+    properties:
+      error:
+        type: string
+      finishedAt:
+        type: string
+      guestId:
+        type: integer
+      guestType:
+        type: string
+      id:
+        type: integer
+      name:
+        type: string
+      operationId:
+        type: integer
+      plan:
+        type: string
+      policyId:
+        type: integer
+      result:
+        type: string
+      startAtBoot:
+        type: boolean
+      startOrder:
+        type: integer
+      startedAt:
+        type: string
+      status:
+        type: string
+      step:
+        type: integer
+      targetNodeId:
+        type: string
+      taskId:
+        type: integer
+      timeoutSeconds:
+        type: integer
+      wasRunning:
+        type: boolean
     type: object
   github_com_alchemillahq_sylve_internal_db_models_cluster.ACLGrant:
     properties:
@@ -3234,6 +3520,8 @@ definitions:
         type: string
       id:
         type: integer
+      includeImages:
+        type: boolean
       jailRootDataset:
         description: for mode=jail
         type: string
@@ -3360,45 +3648,6 @@ definitions:
       raftPort:
         type: integer
     type: object
-  github_com_alchemillahq_sylve_internal_db_models_cluster.ClusterNode:
-    properties:
-      api:
-        type: string
-      cpu:
-        type: integer
-      cpuUsage:
-        type: number
-      createdAt:
-        type: string
-      disk:
-        type: integer
-      diskUsage:
-        type: number
-      guestIDs:
-        items:
-          type: integer
-        type: array
-      hostname:
-        type: string
-      id:
-        type: integer
-      memory:
-        type: integer
-      memoryUsage:
-        type: number
-      nodeUUID:
-        type: string
-      protocol:
-        type: integer
-      status:
-        type: string
-      sylveCommit:
-        type: string
-      sylveVersion:
-        type: string
-      updatedAt:
-        type: string
-    type: object
   github_com_alchemillahq_sylve_internal_db_models_cluster.ClusterNote:
     properties:
       content:
@@ -3410,6 +3659,27 @@ definitions:
       id:
         type: integer
       title:
+        type: string
+      updatedAt:
+        type: string
+    type: object
+  github_com_alchemillahq_sylve_internal_db_models_cluster.NodeMaintenance:
+    properties:
+      bootId:
+        type: string
+      exitAfterBoot:
+        type: boolean
+      nodeId:
+        type: string
+      operationUuid:
+        type: string
+      reason:
+        type: string
+      requestedAt:
+        type: string
+      requestedBy:
+        type: string
+      state:
         type: string
       updatedAt:
         type: string
@@ -3683,6 +3953,61 @@ definitions:
       username:
         type: string
     type: object
+  github_com_alchemillahq_sylve_internal_db_models_container.Skipped:
+    properties:
+      by:
+        type: string
+      ocId:
+        type: integer
+      reason:
+        type: string
+      source:
+        type: string
+    type: object
+  github_com_alchemillahq_sylve_internal_db_models_container.Snapshot:
+    properties:
+      auto:
+        type: boolean
+      createdAt:
+        type: string
+      datasets:
+        items:
+          type: string
+        type: array
+      description:
+        type: string
+      id:
+        type: integer
+      images:
+        items:
+          $ref: '#/definitions/github_com_alchemillahq_sylve_internal_db_models_container.SnapshotImage'
+        type: array
+      members:
+        items:
+          type: integer
+        type: array
+      name:
+        type: string
+      ocId:
+        type: integer
+      skipped:
+        items:
+          $ref: '#/definitions/github_com_alchemillahq_sylve_internal_db_models_container.Skipped'
+        type: array
+      snapshotName:
+        type: string
+      stack:
+        type: string
+    type: object
+  github_com_alchemillahq_sylve_internal_db_models_container.SnapshotImage:
+    properties:
+      digest:
+        type: string
+      image:
+        type: string
+      ocId:
+        type: integer
+    type: object
   github_com_alchemillahq_sylve_internal_db_models_container.Stats:
     properties:
       containerId:
@@ -3813,6 +4138,79 @@ definitions:
         type: string
       unixId:
         type: integer
+    type: object
+  github_com_alchemillahq_sylve_internal_db_models_guard.GuardBan:
+    properties:
+      address:
+        type: string
+      bannedAt:
+        type: string
+      createdAt:
+        type: string
+      expiresAt:
+        type: string
+      failures:
+        type: integer
+      id:
+        type: integer
+      manual:
+        type: boolean
+      offences:
+        type: integer
+      protection:
+        type: string
+      reason:
+        type: string
+      updatedAt:
+        type: string
+    type: object
+  github_com_alchemillahq_sylve_internal_db_models_guard.GuardProtection:
+    properties:
+      activeBans:
+        type: integer
+      banTime:
+        type: integer
+      enabled:
+        type: boolean
+      escalate:
+        type: boolean
+      findTime:
+        type: integer
+      lastFailureAt:
+        type: string
+      maxBanTime:
+        type: integer
+      maxFailures:
+        type: integer
+      name:
+        type: string
+      ports:
+        items:
+          type: integer
+        type: array
+      problem:
+        type: string
+      scope:
+        type: string
+    type: object
+  github_com_alchemillahq_sylve_internal_db_models_guard.GuardSettings:
+    properties:
+      broadTrustedProxies:
+        items:
+          type: string
+        type: array
+      error:
+        type: string
+      id:
+        type: integer
+      ipv6Prefix:
+        type: integer
+      neverBan:
+        items:
+          type: string
+        type: array
+      running:
+        type: boolean
     type: object
   github_com_alchemillahq_sylve_internal_db_models_info.AuditRecord:
     properties:
@@ -4196,6 +4594,8 @@ definitions:
         type: boolean
       dhcp:
         type: boolean
+      ipv6LinkLocal:
+        type: boolean
       name:
         type: string
       slaac:
@@ -4244,6 +4644,8 @@ definitions:
         $ref: '#/definitions/github_com_alchemillahq_sylve_internal_db_models_network.Object'
       ipv6Id:
         type: integer
+      ipv6LinkLocal:
+        type: boolean
       ipv6Obj:
         $ref: '#/definitions/github_com_alchemillahq_sylve_internal_db_models_network.Object'
       jid:
@@ -5844,6 +6246,8 @@ definitions:
         type: boolean
       encrypted:
         type: boolean
+      includeImages:
+        type: boolean
       jailRootDataset:
         type: string
       mode:
@@ -6008,6 +6412,23 @@ definitions:
         type: integer
     required:
     - nodeId
+    type: object
+  github_com_alchemillahq_sylve_internal_interfaces_services_container.BackupSources:
+    properties:
+      datasets:
+        items:
+          type: string
+        type: array
+      members:
+        items:
+          type: integer
+        type: array
+      skipped:
+        items:
+          $ref: '#/definitions/github_com_alchemillahq_sylve_internal_db_models_container.Skipped'
+        type: array
+      stack:
+        type: string
     type: object
   github_com_alchemillahq_sylve_internal_interfaces_services_container.CatalogApp:
     properties:
@@ -6266,6 +6687,8 @@ definitions:
         additionalProperties:
           type: string
         type: object
+      autoSnapshot:
+        type: boolean
       catalogApp:
         type: string
       command:
@@ -6299,6 +6722,8 @@ definitions:
       id:
         type: integer
       image:
+        type: string
+      imageDigest:
         type: string
       ip:
         type: string
@@ -6386,6 +6811,10 @@ definitions:
         type: string
       size:
         type: integer
+      snapshots:
+        items:
+          $ref: '#/definitions/github_com_alchemillahq_sylve_internal_interfaces_services_container.ImageSnapshot'
+        type: array
     type: object
   github_com_alchemillahq_sylve_internal_interfaces_services_container.ImageInfo:
     properties:
@@ -6431,12 +6860,25 @@ definitions:
       status:
         type: string
     type: object
+  github_com_alchemillahq_sylve_internal_interfaces_services_container.ImageSnapshot:
+    properties:
+      id:
+        type: integer
+      name:
+        type: string
+      ocId:
+        type: integer
+      stack:
+        type: string
+    type: object
   github_com_alchemillahq_sylve_internal_interfaces_services_container.ListItem:
     properties:
       annotations:
         additionalProperties:
           type: string
         type: object
+      autoSnapshot:
+        type: boolean
       catalogApp:
         type: string
       command:
@@ -6468,6 +6910,8 @@ definitions:
       id:
         type: integer
       image:
+        type: string
+      imageDigest:
         type: string
       ip:
         type: string
@@ -6552,6 +6996,8 @@ definitions:
     type: object
   github_com_alchemillahq_sylve_internal_interfaces_services_container.OptionsRequest:
     properties:
+      autoSnapshot:
+        type: boolean
       cores:
         type: integer
       description:
@@ -6596,6 +7042,17 @@ definitions:
         type: string
       update:
         type: boolean
+    type: object
+  github_com_alchemillahq_sylve_internal_interfaces_services_container.SnapshotRequest:
+    properties:
+      description:
+        maxLength: 4096
+        type: string
+      name:
+        maxLength: 128
+        type: string
+    required:
+    - name
     type: object
   github_com_alchemillahq_sylve_internal_interfaces_services_container.Spec:
     properties:
@@ -7152,6 +7609,8 @@ definitions:
         type: integer
       ip6gwRaw:
         type: string
+      ipv6LinkLocal:
+        type: boolean
       macId:
         type: integer
       macRaw:
@@ -7195,6 +7654,8 @@ definitions:
     properties:
       dataset:
         type: string
+      endOfLife:
+        type: boolean
       error:
         type: string
       exists:
@@ -7214,6 +7675,8 @@ definitions:
       pool:
         type: string
       status:
+        type: string
+      supportEnds:
         type: string
       type:
         type: string
@@ -7281,6 +7744,8 @@ definitions:
         type: integer
       ipv6GwRaw:
         type: string
+      ipv6LinkLocal:
+        type: boolean
       ipv6Raw:
         type: string
       mac:
@@ -7356,6 +7821,8 @@ definitions:
         type: integer
       ip6gwRaw:
         type: string
+      ipv6LinkLocal:
+        type: boolean
       macId:
         type: integer
       macRaw:
@@ -7699,6 +8166,7 @@ definitions:
       vncPassword:
         type: string
       vncPort:
+        description: 1-65535, or 0 to let the node pick a free port from 5900
         type: integer
       vncResolution:
         type: string
@@ -8851,6 +9319,24 @@ definitions:
       total:
         type: integer
     type: object
+  github_com_alchemillahq_sylve_internal_interfaces_services_system.FileAccount:
+    properties:
+      id:
+        type: integer
+      name:
+        type: string
+    type: object
+  github_com_alchemillahq_sylve_internal_interfaces_services_system.FileAccounts:
+    properties:
+      groups:
+        items:
+          $ref: '#/definitions/github_com_alchemillahq_sylve_internal_interfaces_services_system.FileAccount'
+        type: array
+      users:
+        items:
+          $ref: '#/definitions/github_com_alchemillahq_sylve_internal_interfaces_services_system.FileAccount'
+        type: array
+    type: object
   github_com_alchemillahq_sylve_internal_interfaces_services_system.FileListing:
     properties:
       entries:
@@ -8909,6 +9395,87 @@ definitions:
         - folder
         type: string
     type: object
+  github_com_alchemillahq_sylve_internal_interfaces_services_system.FilePermissionsResult:
+    properties:
+      failed:
+        type: integer
+      mounts:
+        type: integer
+      updated:
+        type: integer
+    type: object
+  github_com_alchemillahq_sylve_internal_interfaces_services_system.FileProperties:
+    properties:
+      accessed:
+        type: string
+      allocated:
+        type: integer
+      broken:
+        type: boolean
+      created:
+        type: string
+      date:
+        type: string
+      gid:
+        type: integer
+      group:
+        type: string
+      id:
+        type: string
+      lazy:
+        type: boolean
+      link:
+        type: string
+      mode:
+        type: string
+      mount:
+        type: string
+      owner:
+        type: string
+      permissionsProtected:
+        enum:
+        - root
+        - system_folder
+        - base_system
+        - jail_root
+        - sylve_data
+        type: string
+      protected:
+        enum:
+        - root
+        - system_folder
+        - base_system
+        - mount_point
+        - contains_mount_point
+        - jail_root
+        - sylve_data
+        - contains_sylve_data
+        type: string
+      recursiveProtected:
+        enum:
+        - root
+        - system_folder
+        - base_system
+        - jail_root
+        - sylve_data
+        - contains_sylve_data
+        type: string
+      size:
+        type: integer
+      special:
+        enum:
+        - fifo
+        - socket
+        - device
+        type: string
+      type:
+        enum:
+        - file
+        - folder
+        type: string
+      uid:
+        type: integer
+    type: object
   github_com_alchemillahq_sylve_internal_interfaces_services_system.FileTransferItem:
     properties:
       destination:
@@ -8918,6 +9485,21 @@ definitions:
     required:
     - destination
     - source
+    type: object
+  github_com_alchemillahq_sylve_internal_interfaces_services_system.FileUsage:
+    properties:
+      allocated:
+        type: integer
+      bytes:
+        type: integer
+      files:
+        type: integer
+      folders:
+        type: integer
+      mounts:
+        type: integer
+      unreadable:
+        type: integer
     type: object
   github_com_alchemillahq_sylve_internal_interfaces_services_system.InitializeRequest:
     properties:
@@ -9735,6 +10317,30 @@ definitions:
           type: string
         type: array
     type: object
+  github_com_alchemillahq_sylve_internal_services_auth.TOTPEnrollment:
+    properties:
+      expiresAt:
+        type: string
+      requestId:
+        type: string
+      secret:
+        type: string
+      uri:
+        type: string
+    type: object
+  github_com_alchemillahq_sylve_internal_services_auth.TwoFactorStatus:
+    properties:
+      eligible:
+        type: boolean
+      enabled:
+        type: boolean
+      recoveryCodesLeft:
+        type: integer
+      sharedAcrossCluster:
+        type: boolean
+      signInBlockedUntil:
+        type: string
+    type: object
   github_com_alchemillahq_sylve_internal_services_certificates.CertificateInput:
     properties:
       certificate:
@@ -10190,6 +10796,23 @@ definitions:
       sourceType:
         type: string
       updatedAt:
+        type: string
+    type: object
+  github_com_alchemillahq_sylve_internal_services_guard.ProtectionInput:
+    properties:
+      banTime:
+        type: integer
+      enabled:
+        type: boolean
+      escalate:
+        type: boolean
+      findTime:
+        type: integer
+      maxBanTime:
+        type: integer
+      maxFailures:
+        type: integer
+      scope:
         type: string
     type: object
   github_com_alchemillahq_sylve_internal_services_iscsi.TargetLUNView:
@@ -10824,6 +11447,208 @@ definitions:
       type:
         type: string
     type: object
+  github_com_alchemillahq_sylve_internal_services_power.Blocker:
+    properties:
+      guestId:
+        type: integer
+      guestType:
+        type: string
+      kind:
+        type: string
+      message:
+        type: string
+    type: object
+  github_com_alchemillahq_sylve_internal_services_power.ConsoleInfo:
+    properties:
+      script:
+        type: string
+    type: object
+  github_com_alchemillahq_sylve_internal_services_power.GuestPlacement:
+    properties:
+      guestId:
+        type: integer
+      guestType:
+        type: string
+      plan:
+        type: string
+      targetNodeId:
+        type: string
+    type: object
+  github_com_alchemillahq_sylve_internal_services_power.HistoryPage:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/github_com_alchemillahq_sylve_internal_db_models.PowerOperation'
+        type: array
+      last_page:
+        type: integer
+    type: object
+  github_com_alchemillahq_sylve_internal_services_power.MoveBackGuest:
+    properties:
+      automatic:
+        type: boolean
+      currentNodeId:
+        type: string
+      guestId:
+        type: integer
+      guestType:
+        type: string
+      kind:
+        type: string
+      name:
+        type: string
+      policyId:
+        type: integer
+    type: object
+  github_com_alchemillahq_sylve_internal_services_power.Operation:
+    properties:
+      action:
+        type: string
+      createdAt:
+        type: string
+      deadline:
+        type: string
+      error:
+        type: string
+      exitAfterBoot:
+        type: boolean
+      finishedAt:
+        type: string
+      guests:
+        items:
+          $ref: '#/definitions/github_com_alchemillahq_sylve_internal_db_models.PowerOperationGuest'
+        type: array
+      id:
+        type: integer
+      maintenance:
+        type: boolean
+      message:
+        type: string
+      moveBack:
+        items:
+          $ref: '#/definitions/github_com_alchemillahq_sylve_internal_services_power.MoveBackGuest'
+        type: array
+      phase:
+        type: string
+      reason:
+        type: string
+      requestedBy:
+        type: string
+      source:
+        type: string
+      startedAt:
+        type: string
+      status:
+        type: string
+      updatedAt:
+        type: string
+      uuid:
+        type: string
+    type: object
+  github_com_alchemillahq_sylve_internal_services_power.PlannedGuest:
+    properties:
+      guestId:
+        type: integer
+      guestType:
+        type: string
+      handoffTargets:
+        items:
+          type: string
+        type: array
+      name:
+        type: string
+      note:
+        type: string
+      plan:
+        type: string
+      policyId:
+        type: integer
+      running:
+        type: boolean
+      startAtBoot:
+        type: boolean
+      startOrder:
+        type: integer
+      step:
+        type: integer
+      targetNodeId:
+        type: string
+      timeoutSeconds:
+        type: integer
+    type: object
+  github_com_alchemillahq_sylve_internal_services_power.Preflight:
+    properties:
+      action:
+        type: string
+      blockers:
+        items:
+          $ref: '#/definitions/github_com_alchemillahq_sylve_internal_services_power.Blocker'
+        type: array
+      clustered:
+        type: boolean
+      estimatedSeconds:
+        type: integer
+      guests:
+        items:
+          $ref: '#/definitions/github_com_alchemillahq_sylve_internal_services_power.PlannedGuest'
+        type: array
+      maintenance:
+        type: boolean
+      reason:
+        type: string
+      supported:
+        type: boolean
+      targetNodes:
+        items:
+          $ref: '#/definitions/github_com_alchemillahq_sylve_internal_services_power.TargetNode'
+        type: array
+      warnings:
+        items:
+          $ref: '#/definitions/github_com_alchemillahq_sylve_internal_services_power.Warning'
+        type: array
+    type: object
+  github_com_alchemillahq_sylve_internal_services_power.StartedGuest:
+    properties:
+      error:
+        type: string
+      guestId:
+        type: integer
+      guestType:
+        type: string
+      name:
+        type: string
+      taskId:
+        type: integer
+    type: object
+  github_com_alchemillahq_sylve_internal_services_power.Status:
+    properties:
+      activeOperation:
+        $ref: '#/definitions/github_com_alchemillahq_sylve_internal_services_power.Operation'
+      clustered:
+        type: boolean
+      console:
+        $ref: '#/definitions/github_com_alchemillahq_sylve_internal_services_power.ConsoleInfo'
+      maintenance:
+        $ref: '#/definitions/github_com_alchemillahq_sylve_internal_db_models_cluster.NodeMaintenance'
+      reason:
+        type: string
+      supported:
+        type: boolean
+    type: object
+  github_com_alchemillahq_sylve_internal_services_power.TargetNode:
+    properties:
+      hostname:
+        type: string
+      id:
+        type: string
+    type: object
+  github_com_alchemillahq_sylve_internal_services_power.Warning:
+    properties:
+      kind:
+        type: string
+      message:
+        type: string
+    type: object
   github_com_alchemillahq_sylve_internal_services_samba.SambaConnection:
     properties:
       connectedAt:
@@ -10987,6 +11812,10 @@ definitions:
   github_com_alchemillahq_sylve_internal_services_zelta.BackupTargetDatasetInfo:
     properties:
       baseSuffix:
+        type: string
+      containerOcId:
+        type: integer
+      containerStack:
         type: string
       encrypted:
         type: boolean
@@ -11722,6 +12551,25 @@ definitions:
     required:
     - userId
     type: object
+  internal_handlers_auth.BeginTOTPEnrollmentRequest:
+    properties:
+      password:
+        maxLength: 128
+        type: string
+    required:
+    - password
+    type: object
+  internal_handlers_auth.ChangePasswordRequest:
+    properties:
+      currentPassword:
+        maxLength: 128
+        type: string
+      newPassword:
+        type: string
+    required:
+    - currentPassword
+    - newPassword
+    type: object
   internal_handlers_auth.CreateGroupRequest:
     properties:
       members:
@@ -11846,6 +12694,20 @@ definitions:
     required:
     - username
     type: object
+  internal_handlers_auth.DisableTwoFactorRequest:
+    properties:
+      code:
+        maxLength: 32
+        type: string
+      method:
+        enum:
+        - totp
+        - recovery
+        type: string
+    required:
+    - code
+    - method
+    type: object
   internal_handlers_auth.DiscoverRealmRequest:
     properties:
       caCert:
@@ -11928,6 +12790,17 @@ definitions:
         type: string
     required:
     - credential
+    - requestId
+    type: object
+  internal_handlers_auth.FinishTOTPEnrollmentRequest:
+    properties:
+      code:
+        maxLength: 32
+        type: string
+      requestId:
+        type: string
+    required:
+    - code
     - requestId
     type: object
   internal_handlers_auth.GroupMutationResult:
@@ -12114,12 +12987,29 @@ definitions:
         type: string
       sshPublicKey:
         type: string
+      twoFactorEnabled:
+        type: boolean
       uid:
         type: integer
       updatedAt:
         type: string
       username:
         type: string
+    type: object
+  internal_handlers_auth.RecoveryCodesResponse:
+    properties:
+      recoveryCodes:
+        items:
+          type: string
+        type: array
+    type: object
+  internal_handlers_auth.RegenerateRecoveryCodesRequest:
+    properties:
+      code:
+        maxLength: 32
+        type: string
+    required:
+    - code
     type: object
   internal_handlers_auth.ReplaceGroupMembersRequest:
     properties:
@@ -12130,6 +13020,23 @@ definitions:
     required:
     - usernames
     type: object
+  internal_handlers_auth.SecondFactorLoginRequest:
+    properties:
+      code:
+        maxLength: 32
+        type: string
+      method:
+        enum:
+        - totp
+        - recovery
+        type: string
+      requestId:
+        type: string
+    required:
+    - code
+    - method
+    - requestId
+    type: object
   internal_handlers_auth.SuccessfulLogin:
     properties:
       basicSettings:
@@ -12138,6 +13045,8 @@ definitions:
         type: string
       nodeId:
         type: string
+      recoveryCodesLeft:
+        type: integer
       token:
         type: string
     type: object
@@ -12217,6 +13126,47 @@ definitions:
     - nodeIp
     - nodeVersion
     - sshPublicKey
+    type: object
+  internal_handlers_cluster.ClusterNodeView:
+    properties:
+      api:
+        type: string
+      cpu:
+        type: integer
+      cpuUsage:
+        type: number
+      createdAt:
+        type: string
+      disk:
+        type: integer
+      diskUsage:
+        type: number
+      guestIDs:
+        items:
+          type: integer
+        type: array
+      hostname:
+        type: string
+      id:
+        type: integer
+      maintenance:
+        $ref: '#/definitions/github_com_alchemillahq_sylve_internal_db_models_cluster.NodeMaintenance'
+      memory:
+        type: integer
+      memoryUsage:
+        type: number
+      nodeUUID:
+        type: string
+      protocol:
+        type: integer
+      status:
+        type: string
+      sylveCommit:
+        type: string
+      sylveVersion:
+        type: string
+      updatedAt:
+        type: string
     type: object
   internal_handlers_cluster.CreateClusterRequest:
     properties:
@@ -12305,6 +13255,12 @@ definitions:
     type: object
   internal_handlers_cluster.RestoreBackupTargetRequest:
     properties:
+      containerCopy:
+        type: boolean
+      containerStack:
+        type: string
+      containerSubnet:
+        type: string
       destinationDataset:
         type: string
       encryptionKey:
@@ -12419,6 +13375,24 @@ definitions:
         type: integer
       token:
         type: string
+    type: object
+  internal_handlers_guard.BanRequest:
+    properties:
+      address:
+        type: string
+      duration:
+        type: integer
+      protection:
+        type: string
+    type: object
+  internal_handlers_guard.SettingsRequest:
+    properties:
+      ipv6Prefix:
+        type: integer
+      neverBan:
+        items:
+          type: string
+        type: array
     type: object
   internal_handlers_iscsi.ISCSIConfigRequest:
     properties:
@@ -13381,6 +14355,36 @@ definitions:
       retryable:
         type: boolean
     type: object
+  internal_handlers_system.MaintenanceExitRequest:
+    properties:
+      nodeId:
+        type: string
+    type: object
+  internal_handlers_system.MaintenanceRequest:
+    properties:
+      reason:
+        type: string
+    type: object
+  internal_handlers_system.PowerActionRequest:
+    properties:
+      action:
+        type: string
+      exitAfterBoot:
+        type: boolean
+      guests:
+        items:
+          $ref: '#/definitions/github_com_alchemillahq_sylve_internal_services_power.GuestPlacement'
+        type: array
+      maintenance:
+        type: boolean
+      reason:
+        type: string
+    type: object
+  internal_handlers_system.PowerDecisionRequest:
+    properties:
+      decision:
+        type: string
+    type: object
   internal_handlers_system.RemovePassthroughDeviceResponse:
     properties:
       rebootRequired:
@@ -13406,6 +14410,21 @@ definitions:
         type: boolean
       service:
         $ref: '#/definitions/github_com_alchemillahq_sylve_internal_db_models.AvailableService'
+    type: object
+  internal_handlers_system.SetFilePermissionsRequest:
+    properties:
+      group:
+        type: string
+      id:
+        type: string
+      mode:
+        type: string
+      owner:
+        type: string
+      recursive:
+        type: boolean
+    required:
+    - id
     type: object
   internal_handlers_system.SetServiceStateRequest:
     properties:
@@ -13830,6 +14849,238 @@ info:
   title: Sylve API
   version: 0.3.1
 paths:
+  /auth/2fa:
+    get:
+      description: Two-factor authentication status of the signed-in user
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_services_auth_TwoFactorStatus'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Get two-factor status
+      tags:
+      - Authentication
+  /auth/2fa/disable:
+    post:
+      consumes:
+      - application/json
+      description: Turn off two-factor authentication for the signed-in user after
+        checking a TOTP or recovery code; the user's other sessions are ended
+      parameters:
+      - description: Current TOTP or recovery code
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers_auth.DisableTwoFactorRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Disable two-factor authentication
+      tags:
+      - Authentication
+  /auth/2fa/enroll/begin:
+    post:
+      consumes:
+      - application/json
+      description: Check the signed-in user's password and create a TOTP secret to
+        confirm with a code
+      parameters:
+      - description: Current password
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers_auth.BeginTOTPEnrollmentRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_services_auth_TOTPEnrollment'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Begin TOTP enrollment
+      tags:
+      - Authentication
+  /auth/2fa/enroll/finish:
+    post:
+      consumes:
+      - application/json
+      description: Confirm the pending TOTP secret with a code and turn two-factor
+        authentication on. Returns one-time recovery codes; the user's other sessions
+        are ended.
+      parameters:
+      - description: Enrollment confirmation
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers_auth.FinishTOTPEnrollmentRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-internal_handlers_auth_RecoveryCodesResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Finish TOTP enrollment
+      tags:
+      - Authentication
+  /auth/2fa/recovery-codes:
+    post:
+      consumes:
+      - application/json
+      description: Replace the signed-in user's recovery codes after checking a current
+        TOTP code
+      parameters:
+      - description: Current TOTP code
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers_auth.RegenerateRecoveryCodesRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-internal_handlers_auth_RecoveryCodesResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Regenerate recovery codes
+      tags:
+      - Authentication
   /auth/acl-groups:
     get:
       description: Cluster-wide groups for grants, with their user@realm members;
@@ -14268,7 +15519,9 @@ paths:
     post:
       consumes:
       - application/json
-      description: Authenticate an administrator and create a local session
+      description: Authenticate an administrator and create a local session. Accounts
+        with two-factor authentication get a second_factor_required challenge instead,
+        finished at /auth/login/2fa.
       parameters:
       - description: Login request body
         in: body
@@ -14312,6 +15565,57 @@ paths:
           schema:
             $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
       summary: Login
+      tags:
+      - Authentication
+  /auth/login/2fa:
+    post:
+      consumes:
+      - application/json
+      description: Complete a login that returned second_factor_required with a TOTP
+        code or a recovery code
+      parameters:
+      - description: Second factor
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers_auth.SecondFactorLoginRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-internal_handlers_auth_SuccessfulLogin'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      summary: Finish two-factor login
       tags:
       - Authentication
   /auth/login/config:
@@ -14459,7 +15763,10 @@ paths:
     post:
       consumes:
       - application/json
-      description: Verify a WebAuthn assertion and create a local administrator session
+      description: Verify a WebAuthn assertion and create a local administrator session.
+        If the authenticator didn't verify the user and the account has two-factor
+        authentication, a second_factor_required challenge is returned instead, finished
+        at /auth/login/2fa.
       parameters:
       - description: Passkey login completion request
         in: body
@@ -14612,6 +15919,60 @@ paths:
       security:
       - BearerAuth: []
       summary: Finish passkey registration
+      tags:
+      - Authentication
+  /auth/password:
+    post:
+      consumes:
+      - application/json
+      description: Check the signed-in user's current password and replace it. Only
+        Sylve accounts have a password to change here; all of the user's sessions
+        end, this one included.
+      parameters:
+      - description: Current and new password
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers_auth.ChangePasswordRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Change password
       tags:
       - Authentication
   /auth/permissions:
@@ -15157,6 +16518,280 @@ paths:
       summary: Update user
       tags:
       - Users
+  /auth/users/{userId}/2fa:
+    delete:
+      description: Turn off two-factor authentication for another user, for example
+        after a lost device, and end all of their sessions
+      parameters:
+      - description: Positive User ID
+        in: path
+        minimum: 1
+        name: userId
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Reset a user's two-factor authentication
+      tags:
+      - Authentication
+    get:
+      description: Two-factor authentication status of another user, including whether
+        their sign-in is temporarily blocked on this node
+      parameters:
+      - description: Positive User ID
+        in: path
+        minimum: 1
+        name: userId
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_services_auth_TwoFactorStatus'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Get a user's two-factor status
+      tags:
+      - Authentication
+  /auth/users/{userId}/2fa/enroll/begin:
+    post:
+      description: Create a TOTP secret for another user. The caller sees the secret
+        and hands it to the user, then confirms it with a code.
+      parameters:
+      - description: Positive User ID
+        in: path
+        minimum: 1
+        name: userId
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_services_auth_TOTPEnrollment'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Begin TOTP enrollment for a user
+      tags:
+      - Authentication
+  /auth/users/{userId}/2fa/enroll/finish:
+    post:
+      consumes:
+      - application/json
+      description: Confirm another user's pending TOTP secret with a code and turn
+        two-factor authentication on for them. Returns their one-time recovery codes;
+        all of their sessions are ended.
+      parameters:
+      - description: Positive User ID
+        in: path
+        minimum: 1
+        name: userId
+        required: true
+        type: integer
+      - description: Enrollment confirmation
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers_auth.FinishTOTPEnrollmentRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-internal_handlers_auth_RecoveryCodesResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Finish TOTP enrollment for a user
+      tags:
+      - Authentication
+  /auth/users/{userId}/2fa/recovery-codes:
+    post:
+      description: Replace another user's recovery codes. The caller sees the new
+        codes and hands them to the user; the old codes stop working.
+      parameters:
+      - description: Positive User ID
+        in: path
+        minimum: 1
+        name: userId
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-internal_handlers_auth_RecoveryCodesResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Regenerate a user's recovery codes
+      tags:
+      - Authentication
+  /auth/users/{userId}/2fa/unlock:
+    post:
+      description: Clear another user's failed sign-in and two-factor attempts on
+        this node, so they can try again right away
+      parameters:
+      - description: Positive User ID
+        in: path
+        minimum: 1
+        name: userId
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Unlock a user's sign-in
+      tags:
+      - Authentication
   /auth/users/{userId}/passkeys:
     get:
       description: List safe passkey metadata for a user, including users no longer
@@ -15545,7 +17180,8 @@ paths:
       - Basic
   /basic/system/reboot:
     post:
-      description: Initiate a system reboot
+      description: Initiate a system reboot. Once the node is set up, running guests
+        are stopped first, as with POST /system/power/operations.
       produces:
       - application/json
       responses:
@@ -15555,6 +17191,10 @@ paths:
             $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
         "403":
           description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "409":
+          description: Blocked by running work
           schema:
             $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
         "500":
@@ -16386,7 +18026,7 @@ paths:
         in: query
         name: targetId
         type: integer
-      - description: Guest type (vm or jail)
+      - description: Guest type (vm, jail or container)
         in: query
         name: guestType
         type: string
@@ -17470,14 +19110,15 @@ paths:
     get:
       consumes:
       - application/json
-      description: Get all nodes in the cluster
+      description: Get all nodes in the cluster, with the maintenance entry of each
+        node that is in maintenance
       produces:
       - application/json
       responses:
         "200":
           description: Success
           schema:
-            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-array_github_com_alchemillahq_sylve_internal_db_models_cluster_ClusterNode'
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-array_internal_handlers_cluster_ClusterNodeView'
         "401":
           description: Unauthorized
           schema:
@@ -18694,6 +20335,32 @@ paths:
       summary: Queue a container lifecycle action
       tags:
       - Container
+  /container/{ocid}/backup-sources:
+    get:
+      description: The containers and datasets a backup of this container includes
+        (its whole stack if it's in one), and the mounts it leaves out
+      parameters:
+      - description: Container ID
+        in: path
+        name: ocid
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_interfaces_services_container_BackupSources'
+        "404":
+          description: Container not found
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: List what a container backup covers
+      tags:
+      - Container
   /container/{ocid}/console:
     get:
       description: Open an interactive shell in a running container
@@ -18761,6 +20428,69 @@ paths:
       summary: Get container logs
       tags:
       - Container
+  /container/{ocid}/migrations:
+    post:
+      consumes:
+      - application/json
+      description: Validate and queue an asynchronous migration of a container, together
+        with the rest of its stack, to another cluster node
+      parameters:
+      - description: Container OCID
+        in: path
+        minimum: 1
+        name: ocid
+        required: true
+        type: integer
+      - description: Migration target
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers_migration.MigrateGuestRequest'
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-internal_handlers_migration_MigrationTaskResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Queue a Container migration
+      tags:
+      - Container
   /container/{ocid}/options:
     patch:
       consumes:
@@ -18789,6 +20519,110 @@ paths:
       security:
       - BearerAuth: []
       summary: Update container options
+      tags:
+      - Container
+  /container/{ocid}/snapshots:
+    get:
+      description: List the snapshots a container is in; a stack's snapshots hold
+        all its containers
+      parameters:
+      - description: Container ID
+        in: path
+        name: ocid
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-array_github_com_alchemillahq_sylve_internal_db_models_container_Snapshot'
+      security:
+      - BearerAuth: []
+      summary: List container snapshots
+      tags:
+      - Container
+    post:
+      consumes:
+      - application/json
+      description: Queue a snapshot of a container's volumes and settings, with its
+        whole stack if it's in one
+      parameters:
+      - description: Container ID
+        in: path
+        name: ocid
+        required: true
+        type: integer
+      - description: Snapshot
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_alchemillahq_sylve_internal_interfaces_services_container.SnapshotRequest'
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-internal_handlers_container_TaskResponse'
+      security:
+      - BearerAuth: []
+      summary: Take a container snapshot
+      tags:
+      - Container
+  /container/{ocid}/snapshots/{snapshotId}:
+    delete:
+      description: Queue deletion of a container snapshot
+      parameters:
+      - description: Container ID
+        in: path
+        name: ocid
+        required: true
+        type: integer
+      - description: Snapshot ID
+        in: path
+        name: snapshotId
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-internal_handlers_container_TaskResponse'
+      security:
+      - BearerAuth: []
+      summary: Delete a container snapshot
+      tags:
+      - Container
+  /container/{ocid}/snapshots/{snapshotId}/rollback:
+    post:
+      description: Queue a rollback of a container, or its whole stack, to a snapshot;
+        newer snapshots are destroyed
+      parameters:
+      - description: Container ID
+        in: path
+        name: ocid
+        required: true
+        type: integer
+      - description: Snapshot ID
+        in: path
+        name: snapshotId
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-internal_handlers_container_TaskResponse'
+      security:
+      - BearerAuth: []
+      summary: Roll a container back to a snapshot
       tags:
       - Container
   /container/{ocid}/stats:
@@ -20480,6 +22314,235 @@ paths:
       summary: Subscribe to server-sent events
       tags:
       - Events
+  /guard/bans:
+    get:
+      consumes:
+      - application/json
+      description: List the bans in force for the protections that are on, newest
+        first. expiresAt is null for a ban that lasts until it's removed.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-array_github_com_alchemillahq_sylve_internal_db_models_guard_GuardBan'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: List Guard bans
+      tags:
+      - Guard
+    post:
+      consumes:
+      - application/json
+      description: Ban an address or network for one protection. duration is in seconds,
+        and 0 bans it until it's removed. Rejected input returns guard_address_invalid,
+        guard_duration_invalid, guard_protection_not_found or guard_protection_disabled.
+        An address that's never banned returns guard_address_loopback, guard_address_this_node,
+        guard_address_cluster_peer, guard_address_never_banned or guard_address_trusted_proxy
+        (Sylve sign-ins only), with the entry it overlaps in data.match. A trusted
+        proxy banned from SSH is blocked only on SSH's ports, even when the scope
+        is all traffic.
+      parameters:
+      - description: Ban
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers_guard.BanRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_db_models_guard_GuardBan'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Ban an address
+      tags:
+      - Guard
+  /guard/bans/{id}:
+    delete:
+      consumes:
+      - application/json
+      description: Lift a ban and forget the address's earlier offences
+      parameters:
+      - description: Ban ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Remove a ban
+      tags:
+      - Guard
+  /guard/config:
+    get:
+      consumes:
+      - application/json
+      description: 'Retrieve Guard''s settings: the addresses and networks that are
+        never banned and the IPv6 prefix bans cover, with whether Guard is running,
+        its last error, and any trusted proxies too wide to all be proxies (broadTrustedProxies)'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_db_models_guard_GuardSettings'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Get Guard settings
+      tags:
+      - Guard
+    put:
+      consumes:
+      - application/json
+      description: Update the never-ban list and the IPv6 prefix that failures and
+        bans cover. Rejected input returns guard_never_ban_invalid or guard_ipv6_prefix_invalid.
+      parameters:
+      - description: Guard settings
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers_guard.SettingsRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Update Guard settings
+      tags:
+      - Guard
+  /guard/protections:
+    get:
+      consumes:
+      - application/json
+      description: List the Sylve sign-in and SSH protections with their limits, the
+        ports their bans cover, how many bans are in force, when they last counted
+        a failure and any problem stopping them from working (auth_log_missing or
+        auth_log_unreadable)
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-array_github_com_alchemillahq_sylve_internal_db_models_guard_GuardProtection'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: List Guard protections
+      tags:
+      - Guard
+  /guard/protections/{name}:
+    put:
+      consumes:
+      - application/json
+      description: Update a protection's limits. Times are in seconds. Rejected input
+        returns guard_max_failures_invalid, guard_find_time_invalid, guard_ban_time_invalid,
+        guard_max_ban_time_invalid or guard_scope_invalid.
+      parameters:
+      - description: Protection name (sylve or ssh)
+        in: path
+        name: name
+        required: true
+        type: string
+      - description: Protection
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_alchemillahq_sylve_internal_services_guard.ProtectionInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Update a Guard protection
+      tags:
+      - Guard
   /health/basic:
     get:
       description: Retrieve the system's basic health information
@@ -22598,9 +24661,12 @@ paths:
     patch:
       consumes:
       - application/json
-      description: Partially update a network attachment belonging to an inactive
-        jail. Omitted fields are preserved, and a filtered switch requires an explicit
-        access or trunk VLAN policy.
+      description: Partially update a network attachment belonging to a jail. Omitted
+        fields are preserved, and a filtered switch requires an explicit access or
+        trunk VLAN policy. While the jail is running, only the switch and its VLAN
+        policy can change, and the running interface moves to the new switch; the
+        new switch must have the same MTU. Every other change requires an inactive
+        jail.
       parameters:
       - description: Jail CTID
         in: path
@@ -29875,6 +31941,35 @@ paths:
       summary: Create a File or Folder
       tags:
       - System
+  /system/file-explorer/accounts:
+    get:
+      description: List the users and groups this node knows through NSS, including
+        those from Directory Services when it lists them, to choose a new owner and
+        group from.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Users and groups listed
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_interfaces_services_system_FileAccounts'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "403":
+          description: Administrator access required
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: List Users and Groups for Ownership
+      tags:
+      - System
   /system/file-explorer/archive:
     get:
       description: Stream a zip archive, built while it downloads. With one id, the
@@ -30174,6 +32269,119 @@ paths:
       summary: List a Folder
       tags:
       - System
+  /system/file-explorer/permissions:
+    post:
+      consumes:
+      - application/json
+      description: Change the owner, group or mode of a file or folder; empty fields
+        stay as they are. owner and group take a name, or a numeric id when no account
+        has that name. mode is octal, like 0755, and may include the setuid, setgid
+        and sticky bits. Symbolic links are refused; change what they point to instead.
+        With recursive on a folder, the new owner and group go to everything inside,
+        and only the read, write and execute bits that were changed on the folder
+        are changed inside, with execute added only to folders and files that are
+        already executable. Links inside get the new owner and group but keep their
+        mode. Other mounted file systems and the ZFS snapshot directory are not entered.
+        The response counts the entries updated, those that could not be changed (failed)
+        and the mounted file systems skipped (mounts). /, top-level entries, the base
+        system, jail roots and Sylve data are refused with 403 and data {path, reason},
+        as is a recursive change of a folder that contains Sylve data. Closing the
+        request stops a recursive change; what was already changed stays changed.
+      parameters:
+      - description: Permissions change
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers_system.SetFilePermissionsRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Permissions changed
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_interfaces_services_system_FilePermissionsResult'
+        "400":
+          description: Invalid path, mode, user or group, a symbolic link, or nothing
+            to change
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "403":
+          description: Administrator access or filesystem permission required, or
+            a protected path
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "404":
+          description: Entry not found
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "409":
+          description: Restore is in progress or the request was cancelled
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "413":
+          description: Request body too large
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Change Owner, Group and Permissions
+      tags:
+      - System
+  /system/file-explorer/properties:
+    get:
+      description: Return the listing entry for an absolute path together with its
+        numeric owner and group, last access time, creation time when the file system
+        records it, and the space a regular file takes on disk. Symbolic links report
+        what they point to, as in the listing. permissionsProtected says why POST
+        /system/file-explorer/permissions refuses the entry, and recursiveProtected
+        why it refuses a recursive change of a folder.
+      parameters:
+      - description: Absolute path
+        in: query
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Properties read
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_interfaces_services_system_FileProperties'
+        "400":
+          description: Invalid path
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "403":
+          description: Administrator access or filesystem permission required
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "404":
+          description: Entry not found
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Get File or Folder Properties
+      tags:
+      - System
   /system/file-explorer/rename:
     post:
       consumes:
@@ -30353,6 +32561,56 @@ paths:
       summary: Upload a File
       tags:
       - System
+  /system/file-explorer/usage:
+    get:
+      description: 'Count the files and folders inside an absolute path and add up
+        their size (bytes) and the space they take on disk (allocated), counting hard-linked
+        files once. A symbolic link given as the path is followed; links inside are
+        counted, not followed. Other mounted file systems and the ZFS snapshot directory
+        are not entered: mounts counts the mounted file systems skipped, and unreadable
+        counts entries that could not be read. Closing the request stops the count.'
+      parameters:
+      - description: Absolute path
+        in: query
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Folder measured
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_interfaces_services_system_FileUsage'
+        "400":
+          description: Invalid path
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "403":
+          description: Administrator access or filesystem permission required
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "404":
+          description: Entry not found
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "409":
+          description: The request was cancelled
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Measure a Folder
+      tags:
+      - System
   /system/pci-devices:
     get:
       description: List PCI devices detected on the selected system
@@ -30374,6 +32632,369 @@ paths:
       security:
       - BearerAuth: []
       summary: List PCI devices
+      tags:
+      - System
+  /system/power:
+    get:
+      description: Whether this node can be rebooted or shut down from Sylve, the
+        running power operation if any, and the console shutdown settings
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_services_power_Status'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Get Host Power Status
+      tags:
+      - System
+  /system/power/maintenance/enter:
+    post:
+      consumes:
+      - application/json
+      description: 'Start a maintenance operation: mark this node as in maintenance
+        across the cluster, hand cluster leadership to another node, hand protected
+        guests to other nodes one at a time, then stop the remaining guests. While
+        the node is in maintenance, failovers, failbacks and migrations don''t pick
+        it, forced promotion of the guests it owns is held back, crash recovery stands
+        down, and guests can''t be started or created on it. Same as POST /system/power/operations
+        with action "maintenance".'
+      parameters:
+      - description: Optional reason, up to 512 bytes
+        in: body
+        name: request
+        schema:
+          $ref: '#/definitions/internal_handlers_system.MaintenanceRequest'
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_services_power_Operation'
+        "400":
+          description: Reason too long
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "409":
+          description: Blocked (already in maintenance, a member runs an older Sylve,
+            ...), not clustered, or another operation is running
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Put This Node Into Maintenance
+      tags:
+      - System
+  /system/power/maintenance/exit:
+    post:
+      consumes:
+      - application/json
+      description: Clear a node's maintenance mark. Without nodeId (or with this node's
+        ID) it clears this node's mark, and guests set to start at boot that waited
+        because Sylve started while the node was in maintenance start now. With another
+        node's ID or hostname it clears that node's mark, which is only allowed while
+        that node is offline (an online node is taken out of maintenance through /nodes/<host>/...);
+        this needs Sys.PowerMgmt on that node too.
+      parameters:
+      - description: Optional node ID or hostname
+        in: body
+        name: request
+        schema:
+          $ref: '#/definitions/internal_handlers_system.MaintenanceExitRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "404":
+          description: Unknown node
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "409":
+          description: Not in maintenance, the other node is online, or a maintenance
+            operation is running
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Take A Node Out Of Maintenance
+      tags:
+      - System
+  /system/power/operations:
+    get:
+      description: Reboots, shutdowns and guest drains on this node, one page at a
+        time, newest first unless sorted otherwise
+      parameters:
+      - description: Page, from 1
+        in: query
+        name: page
+        type: integer
+      - description: Operations per page (1-500, default 100)
+        in: query
+        name: size
+        type: integer
+      - description: id, action, status, requestedBy, createdAt, startedAt or finishedAt
+        in: query
+        name: sort[0][field]
+        type: string
+      - description: asc or desc
+        in: query
+        name: sort[0][dir]
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_services_power_HistoryPage'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: List Host Power Operations
+      tags:
+      - System
+    post:
+      consumes:
+      - application/json
+      description: Stop every guest on this node in reverse start order, then reboot
+        or power off the host. With maintenance (or action "maintenance"), first mark
+        the node as in maintenance, move cluster leadership away, hand protected guests
+        to other nodes and migrate the guests listed with plan "migrate" (needs Guest.Migrate
+        on each). Refused with the blockers when something is still running.
+      parameters:
+      - description: reboot, poweroff or maintenance, with maintenance options
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers_system.PowerActionRequest'
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_services_power_Operation'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "409":
+          description: Blocked or already running
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Reboot, Shut Down Or Maintain The Host
+      tags:
+      - System
+  /system/power/operations/{id}:
+    get:
+      description: The operation with every guest it stopped or is stopping
+      parameters:
+      - description: Operation ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_services_power_Operation'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Get A Host Power Operation
+      tags:
+      - System
+  /system/power/operations/{id}/cancel:
+    post:
+      description: Stop before the next group of guests. Guests already stopped stay
+        stopped. Not possible once the host command has run.
+      parameters:
+      - description: Operation ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_services_power_Operation'
+        "409":
+          description: Not cancellable
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Cancel A Host Power Operation
+      tags:
+      - System
+  /system/power/operations/{id}/force-stop:
+    post:
+      description: Stop waiting for guests to shut down and power off the ones still
+        running
+      parameters:
+      - description: Operation ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_services_power_Operation'
+        "409":
+          description: Not running
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Force-Stop The Remaining Guests
+      tags:
+      - System
+  /system/power/operations/{id}/resume:
+    post:
+      consumes:
+      - application/json
+      description: 'After a guest couldn''t be stopped: retry it, skip it, or abort
+        the operation'
+      parameters:
+      - description: Operation ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: retry, skip or abort
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers_system.PowerDecisionRequest'
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_services_power_Operation'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "409":
+          description: No decision pending
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Decide How A Paused Operation Continues
+      tags:
+      - System
+  /system/power/operations/{id}/start-guests:
+    post:
+      description: Queue a start for every guest the operation found running, in startup
+        order. Guests the caller can't power on are reported as permission_denied.
+      parameters:
+      - description: Operation ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-array_github_com_alchemillahq_sylve_internal_services_power_StartedGuest'
+        "409":
+          description: Operation still running
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Start The Guests An Operation Stopped
+      tags:
+      - System
+  /system/power/preflight:
+    post:
+      consumes:
+      - application/json
+      description: List the guests that would be stopped, handed off or migrated,
+        in order, and anything that blocks the action right now. With maintenance,
+        each protected guest lists the nodes it can be handed to, and targetNodes
+        lists the nodes guests can migrate to.
+      parameters:
+      - description: reboot, poweroff or maintenance
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers_system.PowerActionRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_services_power_Preflight'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Check A Host Power Action
       tags:
       - System
   /system/ppt-devices:
@@ -31064,13 +33685,14 @@ paths:
       - Tasks
   /tasks/migration/validate:
     get:
-      description: Run a side-effect-free migration preflight for one VM or jail and
-        target node UUID
+      description: Run a side-effect-free migration preflight for one VM, jail or
+        container (with its stack) and target node UUID
       parameters:
       - description: Guest type
         enum:
         - vm
         - jail
+        - container
         in: query
         name: guestType
         required: true

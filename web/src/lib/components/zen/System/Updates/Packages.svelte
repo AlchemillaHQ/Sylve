@@ -18,6 +18,7 @@ under sponsorship from the FreeBSD Foundation.
 	import DataTable from '$lib/components/zen/DataTable/DataTable.svelte';
 	import type { DataTableFeatures } from '$lib/components/zen/DataTable/features';
 	import MenuAction from '$lib/components/zen/Storage/Disks/MenuAction.svelte';
+	import { canManagePower, openPowerConfirm } from '$lib/stores/power.svelte';
 	import { packageKindLabel, type JailPackage } from '$lib/types/jail/packages';
 	import {
 		hostUpdateReason,
@@ -386,10 +387,29 @@ under sponsorship from the FreeBSD Foundation.
 		<Status {data} />
 
 		{#if view?.rebootRequired}
-			{@render notice(
-				'icon-[lucide--rotate-ccw] text-amber-600 dark:text-amber-400',
-				`Reboot this host to finish the update installed ${ago(view.rebootRequiredAt) || 'earlier'}. It still runs the old kernel and libraries.`
-			)}
+			<div
+				class="bg-card flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border px-4 py-3 text-sm"
+				role="status"
+			>
+				<span
+					class="icon-[lucide--rotate-ccw] size-4 shrink-0 text-amber-600 dark:text-amber-400"
+					aria-hidden="true"
+				></span>
+				<p class="min-w-0 flex-1">
+					Reboot this host to finish the update installed {ago(view.rebootRequiredAt) || 'earlier'}.
+					It still runs the old kernel and libraries.
+				</p>
+				{#if canManagePower(hostname)}
+					<Button
+						variant="outline"
+						size="sm"
+						class="h-8"
+						onclick={() => openPowerConfirm(hostname, 'reboot')}
+					>
+						Reboot Now…
+					</Button>
+				{/if}
+			</div>
 		{/if}
 
 		{#if view && !view.ready && view.reason && view.reason !== 'host_update_in_progress'}

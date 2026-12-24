@@ -13,6 +13,8 @@ under sponsorship from the FreeBSD Foundation.
 	import { getJWTClaims } from '$lib/api/auth';
 	import { listGroups } from '$lib/api/auth/groups';
 	import { deleteUser, editUser, getUserCapabilities, listUsers } from '$lib/api/auth/local';
+	import TwoFactor from '$lib/components/custom/Authentication/TwoFactor.svelte';
+	import { isDemoMode } from '$lib/demo/runtime';
 	import { listACLGroups, listGrants } from '$lib/api/auth/permissions';
 	import * as Breadcrumb from '$lib/components/ui/breadcrumb/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -55,7 +57,10 @@ under sponsorship from the FreeBSD Foundation.
 
 	type Dialog =
 		| { kind: 'create' | 'import' }
-		| { kind: 'details' | 'edit' | 'passkeys' | 'lock' | 'delete'; id: number };
+		| {
+				kind: 'details' | 'edit' | 'passkeys' | 'twoFactor' | 'ownTwoFactor' | 'lock' | 'delete';
+				id: number;
+		  };
 
 	const host = untrack(() => hostname);
 	const remembered = recallUsers(host);
@@ -143,7 +148,31 @@ under sponsorship from the FreeBSD Foundation.
 		);
 	}
 
+	function ownTwoFactor(user: User): boolean {
+		return !isDemoMode && isSelf(user, claims) && host === storage.localHostname;
+	}
+
+	function twoFactorBlock(user: User): string {
+		if (isSelf(user, claims) && isDemoMode) {
+			return 'Two-factor authentication for your own account isn’t available in the demo';
+		}
+		if (isSelf(user, claims)) {
+			return `Sign in to ${host} to change two-factor authentication for this account`;
+		}
+		return blocked(user);
+	}
+
 	function actionsOf(user: User): Action[] {
+		const own = ownTwoFactor(user);
+		const twoFactor: Action[] = [
+			{
+				id: 'two-factor',
+				label: '2FA…',
+				icon: 'icon-[lucide--shield-check]',
+				blocked: own ? '' : twoFactorBlock(user),
+				run: () => (dialog = { kind: own ? 'ownTwoFactor' : 'twoFactor', id: user.id })
+			}
+		];
 		return [
 			{
 				id: 'delete',
@@ -153,6 +182,7 @@ under sponsorship from the FreeBSD Foundation.
 				blocked: deleteBlock(user),
 				run: () => openDelete(user)
 			},
+			...twoFactor,
 			{
 				id: 'passkeys',
 				label: 'Passkeys…',
@@ -420,6 +450,20 @@ under sponsorship from the FreeBSD Foundation.
 					blocked={passkeysBlock(user)}
 					onSelect={() => (dialog = { kind: 'passkeys', id: user.id })}
 				/>
+				{#if ownTwoFactor(user)}
+					<MenuAction
+						label="2FA…"
+						icon="icon-[lucide--shield-check]"
+						onSelect={() => (dialog = { kind: 'ownTwoFactor', id: user.id })}
+					/>
+				{:else}
+					<MenuAction
+						label="2FA…"
+						icon="icon-[lucide--shield-check]"
+						blocked={twoFactorBlock(user)}
+						onSelect={() => (dialog = { kind: 'twoFactor', id: user.id })}
+					/>
+				{/if}
 				<MenuAction
 					label={user.locked ? 'Unlock' : 'Lock…'}
 					icon={user.locked ? 'icon-[lucide--lock-open]' : 'icon-[lucide--lock]'}
@@ -604,6 +648,21 @@ under sponsorship from the FreeBSD Foundation.
 			self={isSelf(user, claims)}
 			noAccess={grants !== null && aclGroups !== null && accessOf(user, grants, aclGroups).none}
 			onClose={() => (dialog = null)}
+		/>
+	{:else if dialog.kind === 'ownTwoFactor'}
+		<TwoFactor
+			onClose={() => {
+				dialog = null;
+				void load();
+			}}
+		/>
+	{:else if dialog.kind === 'twoFactor'}
+		<TwoFactor
+			target={{ id: user.id, name: displayName(user), node: host }}
+			onClose={() => {
+				dialog = null;
+				void load();
+			}}
 		/>
 	{:else if dialog.kind === 'lock'}
 		<Confirm

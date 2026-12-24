@@ -37,6 +37,7 @@ func TestReplicatedStateManifestCoversSnapshotAndExcludesLocalState(t *testing.T
 		"cluster_ssh_identities",
 		"encryption_keys",
 		"guest_identity_claims",
+		"node_maintenances",
 		"oidc_users",
 		"replication_guest_operation_receipts",
 		"replication_guest_operations",
@@ -46,6 +47,7 @@ func TestReplicatedStateManifestCoversSnapshotAndExcludesLocalState(t *testing.T
 		"replication_run_operations",
 		"replication_transition_events",
 		"scheduled_run_receipts",
+		"sylve_user_mfa",
 		"sylve_users",
 	}
 	manifest := ReplicatedStateManifest()

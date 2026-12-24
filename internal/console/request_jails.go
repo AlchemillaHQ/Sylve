@@ -38,17 +38,17 @@ func LoadJailCreateRequest(path string) (jailServiceInterfaces.CreateJailRequest
 func ParseBootstrapVersion(version string) (int, int, error) {
 	version = strings.TrimSpace(version)
 	if strings.Count(version, ".") != 1 {
-		return 0, 0, fmt.Errorf("invalid bootstrap version %q: expected major.minor (for example, 15.0)", version)
+		return 0, 0, fmt.Errorf("invalid bootstrap version %q: expected major.minor (for example, 15.2)", version)
 	}
 
 	majorText, minorText, _ := strings.Cut(version, ".")
 	major, err := strconv.Atoi(majorText)
 	if err != nil || major < 1 {
-		return 0, 0, fmt.Errorf("invalid bootstrap version %q: expected major.minor (for example, 15.0)", version)
+		return 0, 0, fmt.Errorf("invalid bootstrap version %q: expected major.minor (for example, 15.2)", version)
 	}
 	minor, err := strconv.Atoi(minorText)
 	if err != nil || minor < 0 {
-		return 0, 0, fmt.Errorf("invalid bootstrap version %q: expected major.minor (for example, 15.0)", version)
+		return 0, 0, fmt.Errorf("invalid bootstrap version %q: expected major.minor (for example, 15.2)", version)
 	}
 
 	return major, minor, nil

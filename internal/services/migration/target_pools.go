@@ -20,6 +20,7 @@ import (
 
 	"github.com/alchemillahq/gzfs"
 	clusterModels "github.com/alchemillahq/sylve/internal/db/models/cluster"
+	taskModels "github.com/alchemillahq/sylve/internal/db/models/task"
 	"github.com/alchemillahq/sylve/internal/services/cluster"
 	"gorm.io/gorm"
 )
@@ -98,8 +99,9 @@ func (s *Service) targetPoolPreflight(
 		}
 		return []string{fmt.Sprintf("guest_dataset_resolution_failed: %v", err)}, nil, nil
 	}
+	roots = filterParentDatasets(normalizedMigrationDatasetRootManifest(roots))
 	rootByPool := make(map[string]string)
-	for _, root := range filterParentDatasets(normalizedMigrationDatasetRootManifest(roots)) {
+	for _, root := range roots {
 		pool, _, _ := strings.Cut(root, "/")
 		rootByPool[pool] = root
 	}
@@ -127,7 +129,7 @@ func (s *Service) targetPoolPreflight(
 		}
 	}
 
-	targets := TargetDatasetRoots(slices.Collect(maps.Values(rootByPool)), pools)
+	targets := TargetDatasetRoots(roots, pools)
 	for _, root := range targets {
 		pool, _, _ := strings.Cut(root.Root, "/")
 		if !slices.Contains(nodePools, pool) {
@@ -136,9 +138,12 @@ func (s *Service) targetPoolPreflight(
 			}
 			continue
 		}
-		info, err := s.targetDataset(ctx, targetNode.NodeUUID, TargetDatasetRequest{
-			GuestType: guestType, GuestID: guestID, Dataset: root.Receive,
-		})
+		if root.Receive != root.Root && guestType == taskModels.GuestTypeContainer {
+			reasons = append(reasons, "target_pool_merge_not_supported: "+root.Source)
+			continue
+		}
+		info, err := s.targetDataset(ctx, targetNode.NodeUUID,
+			migrationTargetRequest(taskModels.GuestLifecycleTask{GuestType: guestType, GuestID: guestID}, "", root.Receive))
 		if err != nil {
 			reasons = append(reasons, fmt.Sprintf("target_guest_check_failed_%s: %v", pool, err))
 		} else if info.Exists {
@@ -223,13 +228,17 @@ func isZvolDiskName(name string) bool {
 // A backup job names the guest's datasets with their pool, so moving the
 // guest to another pool would leave the job pointing at the old one.
 func (s *Service) guestHasBackupJobs(ctx context.Context, guestType string, guestID uint) (bool, error) {
+	ids, err := s.migrationGuestIDs(ctx, guestType, guestID)
+	if err != nil {
+		return false, err
+	}
 	var jobs []clusterModels.BackupJob
 	if err := s.DB.WithContext(ctx).Find(&jobs).Error; err != nil {
 		return false, err
 	}
 	for i := range jobs {
 		jobGuestType, jobGuestID := clusterModels.BackupJobGuestIdentity(&jobs[i])
-		if jobGuestType == guestType && jobGuestID == guestID {
+		if jobGuestType == guestType && slices.Contains(ids, jobGuestID) {
 			return true, nil
 		}
 	}

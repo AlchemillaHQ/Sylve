@@ -30,6 +30,36 @@ import (
 
 const bootstrapCreateAttempts = 2
 
+func acceptanceBootstrapVersion(t *testing.T) jailServiceInterfaces.SupportedBootstrapVersion {
+	t.Helper()
+	now := time.Now()
+	for _, version := range jailServiceInterfaces.SupportedVersions {
+		if !version.EndOfLife(now) {
+			return version
+		}
+	}
+	t.Fatal("every supported bootstrap version is past its end of life")
+	return jailServiceInterfaces.SupportedBootstrapVersion{}
+}
+
+func acceptanceBootstrapVersionArg(t *testing.T) string {
+	t.Helper()
+	version := acceptanceBootstrapVersion(t)
+	return fmt.Sprintf("%d.%d", version.Major, version.Minor)
+}
+
+func acceptanceBootstrapName(t *testing.T, bootstrapType string) string {
+	t.Helper()
+	version := acceptanceBootstrapVersion(t)
+	for _, spec := range jailServiceInterfaces.BootstrapTypes {
+		if spec.Type == bootstrapType {
+			return fmt.Sprintf(spec.Name, version.Major, version.Minor)
+		}
+	}
+	t.Fatalf("unknown bootstrap type %q", bootstrapType)
+	return ""
+}
+
 func TestFullAcceptanceBootstrapsCLIAndREPL(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping console integration test in short mode")
@@ -44,13 +74,13 @@ func TestFullAcceptanceBootstrapsCLIAndREPL(t *testing.T) {
 	if err := json.Unmarshal([]byte(output), &entries); err != nil {
 		t.Fatalf("decode REPL bootstrap list: %v\noutput: %s", err, output)
 	}
-	listedBase := bootstrapEntry(t, entries, "base")
-	if listedBase.Name != base.Name || listedBase.Status != "completed" || !listedBase.Exists {
+	listedBase := bootstrapEntry(t, entries, base.Name)
+	if listedBase.Status != "completed" || !listedBase.Exists || listedBase.EndOfLife {
 		t.Fatalf("REPL base bootstrap entry = %#v", listedBase)
 	}
 
 	output = runREPLCommand(t, suite.socketPath,
-		"jails bootstrap create "+suite.poolName+" 15.0 base --wait --json")
+		"jails bootstrap create "+suite.poolName+" "+acceptanceBootstrapVersionArg(t)+" base --wait --json")
 	var idempotent jailServiceInterfaces.BootstrapEntry
 	if err := json.Unmarshal([]byte(output), &idempotent); err != nil {
 		t.Fatalf("decode REPL idempotent bootstrap create: %v\noutput: %s", err, output)
@@ -104,7 +134,7 @@ func runBootstrapCLI(t *testing.T, suite *consoleIntegrationSuite, bootstrapType
 	t.Helper()
 	command := exec.Command(suite.binaryPath,
 		"--config", suite.configPath,
-		"jails", "bootstrap", "create", "--pool", suite.poolName, "--version", "15.0", "--type", bootstrapType, "--wait", "--json")
+		"jails", "bootstrap", "create", "--pool", suite.poolName, "--version", acceptanceBootstrapVersionArg(t), "--type", bootstrapType, "--wait", "--json")
 	var output bytes.Buffer
 	command.Stdout = &output
 	command.Stderr = &output
@@ -168,7 +198,7 @@ func requirePkgbaseAcceptanceHost(t *testing.T) {
 
 func runBootstrapREPL(t *testing.T, suite *consoleIntegrationSuite, bootstrapType string) (string, error) {
 	t.Helper()
-	command := "jails bootstrap create " + suite.poolName + " 15.0 " + bootstrapType + " --wait --json"
+	command := "jails bootstrap create " + suite.poolName + " " + acceptanceBootstrapVersionArg(t) + " " + bootstrapType + " --wait --json"
 	conn, err := net.Dial("unix", suite.socketPath)
 	if err != nil {
 		return "", fmt.Errorf("connect to console socket: %w", err)
@@ -212,14 +242,14 @@ func retryableBootstrapFetchFailure(message string) bool {
 	return strings.Contains(message, "pkg: An error occurred while fetching package")
 }
 
-func bootstrapEntry(t *testing.T, entries []jailServiceInterfaces.BootstrapEntry, bootstrapType string) jailServiceInterfaces.BootstrapEntry {
+func bootstrapEntry(t *testing.T, entries []jailServiceInterfaces.BootstrapEntry, name string) jailServiceInterfaces.BootstrapEntry {
 	t.Helper()
 	for _, entry := range entries {
-		if entry.Type == bootstrapType {
+		if entry.Name == name {
 			return entry
 		}
 	}
-	t.Fatalf("bootstrap type %q not found in %#v", bootstrapType, entries)
+	t.Fatalf("bootstrap %q not found in %#v", name, entries)
 	return jailServiceInterfaces.BootstrapEntry{}
 }
 

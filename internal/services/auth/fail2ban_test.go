@@ -86,6 +86,22 @@ func TestFail2banFilterMatchesSignInFailures(t *testing.T) {
 		})
 	}
 
+	t.Run("wrong two-factor codes", func(t *testing.T) {
+		grace := createLoginTestUser(t, service, "grace", twoFactorPassword, true)
+		secret, _ := enableTwoFactor(t, service, grace.ID, "")
+		for method, code := range map[string]string{SecondFactorTOTP: wrongCode(t, secret), SecondFactorRecovery: "aaaaa-aaaaa"} {
+			challenge := beginSecondFactor(t, service, "grace")
+			logs.Reset()
+			if _, err := service.FinishSecondFactor(challenge.RequestID, method, code, "203.0.113.70"); err == nil {
+				t.Fatalf("%s: a wrong code signed in", method)
+			}
+			match := failRegex.FindStringSubmatch(logs.String())
+			if match == nil || match[failRegex.SubexpIndex("addr")] != "203.0.113.70" {
+				t.Fatalf("%s: not counted: %s", method, logs.String())
+			}
+		}
+	})
+
 	t.Run("locked out username", func(t *testing.T) {
 		for range maxLoginAttempts {
 			_, _, _ = service.CreateJWT("victim", "wrong-secret", "sylve", false, "203.0.113.50")

@@ -62,7 +62,7 @@ func (s *Service) CheckImageUpdates(ctx context.Context) error {
 		return err
 	}
 	remote := map[string]string{}
-	local := map[[2]string][]string{}
+	local := map[[3]string][]string{}
 	var found []containerModels.Container
 	for _, record := range records {
 		digest, asked := remote[record.Image]
@@ -76,10 +76,10 @@ func (s *Service) CheckImageUpdates(ctx context.Context) error {
 		if digest == "" {
 			continue
 		}
-		key := [2]string{record.Pool, record.Image}
+		key := [3]string{record.Pool, record.Image, record.ImageDigest}
 		digests, inspected := local[key]
 		if !inspected {
-			digests = s.localDigests(ctx, record.Pool, record.Image)
+			digests = s.runningDigests(ctx, record)
 			local[key] = digests
 		}
 		update := ""
@@ -120,6 +120,19 @@ func (s *Service) localDigests(ctx context.Context, pool, image string) []string
 	return digests
 }
 
+func (s *Service) runningDigests(ctx context.Context, record containerModels.Container) []string {
+	if record.ImageDigest == "" {
+		return s.localDigests(ctx, record.Pool, record.Image)
+	}
+	if digests := s.localDigests(ctx, record.Pool, digestRef(record.Image, record.ImageDigest)); len(digests) > 0 {
+		return digests
+	}
+	if digests := s.localDigests(ctx, record.Pool, record.Image); slices.Contains(digests, record.ImageDigest) {
+		return digests
+	}
+	return nil
+}
+
 // registryReference splits an image as podman reads it into its registry, its
 // repository and its tag. Images pinned to a digest never update.
 func registryReference(image string) (registry, repository, tag string, ok bool) {
@@ -143,16 +156,21 @@ func registryReference(image string) (registry, repository, tag string, ok bool)
 // registryDigest is the digest the image's tag points at in its registry,
 // asked for without pulling anything.
 func (s *Service) registryDigest(ctx context.Context, image string) (string, error) {
+	return s.registryManifest(ctx, image, "")
+}
+
+func (s *Service) registryManifest(ctx context.Context, image, digest string) (string, error) {
 	registry, repository, tag, ok := registryReference(image)
 	if !ok {
 		return "", nil
 	}
+	reference := cmp.Or(digest, tag)
 	host := registry
 	if host == "docker.io" {
 		host = "registry-1.docker.io"
 	}
 	head := func(token string) (*http.Response, error) {
-		request, err := http.NewRequestWithContext(ctx, http.MethodHead, "https://"+host+"/v2/"+repository+"/manifests/"+tag, nil)
+		request, err := http.NewRequestWithContext(ctx, http.MethodHead, "https://"+host+"/v2/"+repository+"/manifests/"+reference, nil)
 		if err != nil {
 			return nil, err
 		}
@@ -180,11 +198,11 @@ func (s *Service) registryDigest(ctx context.Context, image string) (string, err
 	if response.StatusCode != http.StatusOK {
 		return "", fmt.Errorf("registry_answered_%d", response.StatusCode)
 	}
-	digest := response.Header.Get("Docker-Content-Digest")
-	if !strings.HasPrefix(digest, "sha256:") {
+	found := response.Header.Get("Docker-Content-Digest")
+	if !strings.HasPrefix(found, "sha256:") {
 		return "", errors.New("registry_digest_missing")
 	}
-	return digest, nil
+	return found, nil
 }
 
 // registryToken gets the bearer token a registry's challenge asks for, with
@@ -262,9 +280,16 @@ func (s *Service) updateImage(ctx context.Context, ocid uint) error {
 	if err != nil {
 		return err
 	}
+	if err := s.snapshotBeforeUpdate(ctx, ocid, []containerModels.Container{record}); err != nil {
+		return err
+	}
+	return s.pullAndRecreate(ctx, record)
+}
+
+func (s *Service) pullAndRecreate(ctx context.Context, record containerModels.Container) error {
 	spec := containerServiceInterfaces.SpecOf(record)
 	spec.PullImage = true
-	return s.Update(ctx, ocid, spec)
+	return s.Update(ctx, record.OCID, spec)
 }
 
 // upgradeStack upgrades the stack's members that have an update, in the order
@@ -277,13 +302,32 @@ func (s *Service) upgradeStack(ctx context.Context, ocid uint) error {
 	if record.Stack == "" {
 		return fmt.Errorf("container_not_in_stack")
 	}
+	all, err := s.members(ctx, record)
+	if err != nil {
+		return err
+	}
+	ocids := make([]uint, len(all))
+	for i, member := range all {
+		ocids[i] = member.OCID
+	}
+	release, err := s.lockOthers(ocid, ocids)
+	if err != nil {
+		return err
+	}
+	defer release()
 	var members []containerModels.Container
-	if err := s.DB.WithContext(ctx).Where("stack = ? AND update_digest <> ''", record.Stack).Order("oc_id").Find(&members).Error; err != nil {
+	if err := s.DB.WithContext(ctx).Preload("Network").Where("stack = ? AND update_digest <> ''", record.Stack).Order("oc_id").Find(&members).Error; err != nil {
+		return err
+	}
+	if len(members) == 0 {
+		return nil
+	}
+	if err := s.snapshotBeforeUpdate(ctx, ocid, members); err != nil {
 		return err
 	}
 	for _, member := range members {
 		progress(ctx, "Updating "+cmp.Or(member.Title, member.Name))
-		if err := s.updateImage(ctx, member.OCID); err != nil {
+		if err := s.pullAndRecreate(ctx, member); err != nil {
 			return fmt.Errorf("%s: %w", member.Name, err)
 		}
 	}

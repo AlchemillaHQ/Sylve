@@ -42,6 +42,7 @@ var replicatedStateManifest = []ReplicatedStateTable{
 	{Table: "acl_grants", Model: &ACLGrant{}, SurvivesLeave: true},
 	{Table: "acl_groups", Model: &ACLGroup{}, SurvivesLeave: true},
 	{Table: "acl_roles", Model: &ACLRole{}, SurvivesLeave: true},
+	{Table: "sylve_user_mfa", Model: &SylveUserMFA{}, SurvivesLeave: true},
 	{Table: "sylve_users", Model: &SylveUser{}, SurvivesLeave: true},
 	{Table: "oidc_users", Model: &OIDCUser{}, SurvivesLeave: true},
 	{Table: "auth_realms", Model: &AuthRealm{}, SurvivesLeave: true},
@@ -65,6 +66,7 @@ var replicatedStateManifest = []ReplicatedStateTable{
 	{Table: "backup_targets", Model: &BackupTarget{}},
 	{Table: "cluster_ssh_identities", Model: &ClusterSSHIdentity{}},
 	{Table: "encryption_keys", Model: &EncryptionKey{}},
+	{Table: "node_maintenances", Model: &NodeMaintenance{}},
 	{Table: "cluster_notes", Model: &ClusterNote{}},
 	{Table: "cluster_options", Model: &ClusterOption{}},
 }

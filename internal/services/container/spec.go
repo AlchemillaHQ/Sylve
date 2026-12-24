@@ -23,7 +23,7 @@ import (
 const ocidLabel = "io.sylve.ocid"
 
 var (
-	nameRegex       = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9-]{0,62}$`)
+	nameRegex       = containerModels.NamePattern
 	envRegex        = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 	volumeRegex     = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$`)
 	ownerRegex      = regexp.MustCompile(`^[0-9]+:[0-9]+$`)
@@ -231,7 +231,7 @@ func (s *Service) resolveMounts(ctx context.Context, record *containerModels.Con
 			}
 			isNew := dataset == nil
 			if isNew {
-				if err := s.ensureDataset(ctx, containerModels.VolumesDataset(record.Pool, record.OCID)); err != nil {
+				if _, err := s.ensureDataset(ctx, containerModels.VolumesDataset(record.Pool, record.OCID)); err != nil {
 					return nil, created, err
 				}
 				if dataset, err = s.GZFS.ZFS.CreateFilesystem(ctx, name, nil); err != nil {
@@ -278,16 +278,16 @@ func setPermissions(path, owner, mode string) error {
 	return nil
 }
 
-func (s *Service) ensureDataset(ctx context.Context, name string) error {
+func (s *Service) ensureDataset(ctx context.Context, name string) (bool, error) {
 	dataset, err := s.GZFS.ZFS.Get(ctx, name, false)
 	if err != nil && !storagezfs.DatasetDoesNotExist(err) {
-		return err
+		return false, err
 	}
 	if dataset != nil {
-		return nil
+		return false, nil
 	}
 	_, err = s.GZFS.ZFS.CreateFilesystem(ctx, name, nil)
-	return err
+	return err == nil, err
 }
 
 // createSpec is the libpod create request, holding what podman create's flags

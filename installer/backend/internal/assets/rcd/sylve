@@ -1,7 +1,7 @@
 #!/bin/sh
 #
 # PROVIDE: sylve
-# REQUIRE: DAEMON NETWORKING
+# REQUIRE: DAEMON NETWORKING LOGIN jail libvirtd
 # KEYWORD: shutdown
 #
 # Add the following lines to /etc/rc.conf.local or /etc/rc.conf to enable sylve:
@@ -14,10 +14,14 @@
 #                           Group to run sylve as.
 # sylve_args (str):         Set to "-config /usr/local/etc/sylve/config.json" by default.
 #                           Extra flags passed to sylve.
+# sylve_shutdown_timeout (int): Seconds sylve may spend stopping guests when
+#                           the host shuts down, before forcing the rest off.
+#                           Unset by default: sylve allows as long as the
+#                           guests' own shutdown timeouts need.
 #
 # Vendored by the FreeBSD + Sylve installer from the sylve package
-# (sysutils/sylve in the FreeBSD ports tree, sylve-0.3.1). Keep in sync when
-# the upstream rc.d script changes.
+# (sysutils/sylve in the FreeBSD ports tree). Keep in sync when the upstream
+# rc.d script changes.
 
 . /etc/rc.subr
 
@@ -40,6 +44,7 @@ command="/usr/sbin/daemon"
 command_args="-f -c -T ${name} -p ${pidfile} -P ${daemon_pidfile} ${procname} ${sylve_args}"
 
 start_precmd=sylve_startprecmd
+stop_precmd=sylve_stopprecmd
 stop_postcmd=sylve_stoppostcmd
 
 sylve_startprecmd()
@@ -52,6 +57,20 @@ sylve_startprecmd()
 	fi
 }
 
+sylve_stopprecmd()
+{
+	case "${rc_shutdown}" in
+	reboot|single)
+		if [ -n "${_rcshutdown_watchdog}" ]; then
+			pkill -TERM -P ${_rcshutdown_watchdog} >/dev/null 2>&1
+			: ${sylve_shutdown_timeout:=0}
+		elif [ -z "${sylve_shutdown_timeout}" ]; then
+			sylve_shutdown_timeout=$(( ${rcshutdown_timeout:-90} > 40 ? ${rcshutdown_timeout:-90} - 30 : 10 ))
+		fi
+		${procname} ${sylve_args} host shutdown-guests --budget ${sylve_shutdown_timeout} || true
+		;;
+	esac
+}
 
 sylve_stoppostcmd()
 {

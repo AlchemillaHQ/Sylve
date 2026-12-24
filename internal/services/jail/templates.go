@@ -342,6 +342,7 @@ func (s *Service) buildTemplateNetworks(networks []jailModels.Network) []jailMod
 			SwitchType:     n.SwitchType,
 			DHCP:           n.DHCP,
 			SLAAC:          n.SLAAC,
+			IPv6LinkLocal:  n.IPv6LinkLocal,
 			DefaultGateway: n.DefaultGateway,
 			VLANPolicy:     n.VLANPolicy,
 		})
@@ -1118,6 +1119,7 @@ func (s *Service) createJailFromTemplateTarget(
 				IPv6GwID:       nil,
 				DHCP:           n.DHCP,
 				SLAAC:          n.SLAAC,
+				IPv6LinkLocal:  n.IPv6LinkLocal,
 				DefaultGateway: n.DefaultGateway,
 				VLANPolicy:     n.VLANPolicy,
 			}

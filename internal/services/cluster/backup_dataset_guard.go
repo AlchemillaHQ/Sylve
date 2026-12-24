@@ -10,12 +10,14 @@ package cluster
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sort"
 	"strconv"
 	"strings"
 
 	clusterModels "github.com/alchemillahq/sylve/internal/db/models/cluster"
+	containerModels "github.com/alchemillahq/sylve/internal/db/models/container"
 	jailModels "github.com/alchemillahq/sylve/internal/db/models/jail"
 	vmModels "github.com/alchemillahq/sylve/internal/db/models/vm"
 	"gorm.io/gorm"
@@ -75,7 +77,7 @@ func backupSourceMayContainManagedGuest(sourceDataset string) bool {
 	}
 
 	switch parts[2] {
-	case "jails":
+	case "jails", "containers", "stacks":
 		// Jail inventory currently owns the canonical jail root only. A
 		// descendant cannot contain that root.
 		return len(parts) <= 4
@@ -99,7 +101,7 @@ func isReservedManagedBackupScope(sourceDataset string) bool {
 	if len(parts) == 2 {
 		return true
 	}
-	if parts[2] != "jails" && parts[2] != "virtual-machines" {
+	if parts[2] != "jails" && parts[2] != "virtual-machines" && parts[2] != "containers" && parts[2] != "stacks" {
 		return false
 	}
 	if len(parts) == 3 {
@@ -107,6 +109,9 @@ func isReservedManagedBackupScope(sourceDataset string) bool {
 	}
 	if len(parts) != 4 {
 		return false
+	}
+	if parts[2] == "stacks" {
+		return true
 	}
 
 	id, err := strconv.ParseUint(parts[3], 10, 64)
@@ -215,6 +220,21 @@ func (s *Service) managedGuestDatasets(ctx context.Context) ([]managedGuestDatas
 		}
 		if !resolvedRoot {
 			return nil, fmt.Errorf("managed_vm_root_dataset_unresolved: vm_id=%d", vm.RID)
+		}
+	}
+
+	if s.DB.Migrator().HasTable(&containerModels.Container{}) {
+		var containers []containerModels.Container
+		if err := s.DB.WithContext(ctx).Select("oc_id", "pool", "stack").Find(&containers).Error; err != nil {
+			return nil, fmt.Errorf("managed_container_dataset_inventory_failed: %w", err)
+		}
+		for _, container := range containers {
+			addManagedGuestDataset(entries, clusterModels.BackupJobModeContainer, container.OCID,
+				containerModels.VolumesDataset(container.Pool, container.OCID))
+			if container.Stack != "" {
+				addManagedGuestDataset(entries, clusterModels.BackupJobModeContainer, container.OCID,
+					fmt.Sprintf("%s/sylve/stacks/%s", container.Pool, container.Stack))
+			}
 		}
 	}
 
@@ -373,6 +393,34 @@ func (s *Service) ValidateVMBackupRoot(ctx context.Context, sourceDataset string
 	)
 }
 
+func (s *Service) ValidateContainerBackupRoot(ctx context.Context, sourceDataset string, recursive bool) error {
+	if !recursive {
+		return fmt.Errorf("container_backup_requires_recursive")
+	}
+	sourceDataset = normalizeManagedGuestDatasetPath(sourceDataset)
+	ocid := clusterModels.ContainerBackupRootID(sourceDataset)
+	if ocid == 0 {
+		return fmt.Errorf("container_backup_requires_registered_canonical_root: dataset=%s", sourceDataset)
+	}
+	if s == nil || s.DB == nil {
+		return fmt.Errorf("managed_container_dataset_inventory_unavailable")
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	var container containerModels.Container
+	if err := s.DB.WithContext(ctx).Select("oc_id", "pool").Where("oc_id = ?", ocid).First(&container).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return fmt.Errorf("container_backup_requires_registered_canonical_root: dataset=%s", sourceDataset)
+		}
+		return fmt.Errorf("managed_container_dataset_inventory_failed: %w", err)
+	}
+	if containerModels.VolumesDataset(container.Pool, container.OCID) != sourceDataset {
+		return fmt.Errorf("container_backup_requires_registered_canonical_root: dataset=%s", sourceDataset)
+	}
+	return nil
+}
+
 // ValidateBackupJobSafety is the shared create/update and runtime contract for
 // backup mode boundaries. Runtime callers must use it as well so legacy jobs
 // cannot bypass newer validation.
@@ -388,6 +436,8 @@ func (s *Service) ValidateBackupJobSafety(ctx context.Context, job *clusterModel
 		return s.ValidateJailBackupRoot(ctx, job.JailRootDataset)
 	case clusterModels.BackupJobModeVM:
 		return s.ValidateVMBackupRoot(ctx, job.SourceDataset, job.Recursive)
+	case clusterModels.BackupJobModeContainer:
+		return s.ValidateContainerBackupRoot(ctx, job.SourceDataset, job.Recursive)
 	default:
 		return fmt.Errorf("invalid_backup_job_mode")
 	}

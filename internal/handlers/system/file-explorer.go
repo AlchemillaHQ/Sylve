@@ -39,6 +39,11 @@ type RenameFileOrFolderRequest struct {
 	NewName string `json:"newName" binding:"required"`
 }
 
+type SetFilePermissionsRequest struct {
+	ID string `json:"id" binding:"required"`
+	systemServiceInterfaces.FilePermissionsChange
+}
+
 type DeleteFilesOrFoldersRequest struct {
 	Paths []string `json:"paths" binding:"required"`
 }
@@ -116,7 +121,10 @@ func fileExplorerErrorStatus(err error) int {
 		errors.Is(err, system.ErrFileExplorerNotDirectory),
 		errors.Is(err, system.ErrFileExplorerInvalidOperation),
 		errors.Is(err, system.ErrFileExplorerUnsupportedType),
-		errors.Is(err, system.ErrFileExplorerBatchTooLarge):
+		errors.Is(err, system.ErrFileExplorerBatchTooLarge),
+		errors.Is(err, system.ErrFileExplorerUnknownUser),
+		errors.Is(err, system.ErrFileExplorerUnknownGroup),
+		errors.Is(err, system.ErrFileExplorerInvalidMode):
 		return http.StatusBadRequest
 	case errors.Is(err, system.ErrFileExplorerPermissionDenied),
 		errors.Is(err, system.ErrFileExplorerProtectedPath):
@@ -284,6 +292,123 @@ func ListFolder(systemService *system.Service) gin.HandlerFunc {
 			Message: "folder_listed",
 			Error:   "",
 			Data:    listing,
+		})
+	}
+}
+
+// @Summary Get File or Folder Properties
+// @Description Return the listing entry for an absolute path together with its numeric owner and group, last access time, creation time when the file system records it, and the space a regular file takes on disk. Symbolic links report what they point to, as in the listing. permissionsProtected says why POST /system/file-explorer/permissions refuses the entry, and recursiveProtected why it refuses a recursive change of a folder.
+// @Tags System
+// @Produce json
+// @Security BearerAuth
+// @Param id query string true "Absolute path"
+// @Success 200 {object} internal.APIResponse[systemServiceInterfaces.FileProperties] "Properties read"
+// @Failure 400 {object} internal.APIResponse[any] "Invalid path"
+// @Failure 401 {object} internal.APIResponse[any] "Unauthorized"
+// @Failure 403 {object} internal.APIResponse[any] "Administrator access or filesystem permission required"
+// @Failure 404 {object} internal.APIResponse[any] "Entry not found"
+// @Failure 500 {object} internal.APIResponse[any] "Internal Server Error"
+// @Router /system/file-explorer/properties [get]
+func FileProperties(systemService *system.Service) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		properties, err := systemService.FileProperties(c.Query("id"))
+		if err != nil {
+			writeFileExplorerError(c, err)
+			return
+		}
+		c.JSON(http.StatusOK, internal.APIResponse[systemServiceInterfaces.FileProperties]{
+			Status:  "success",
+			Message: "file_properties_read",
+			Data:    properties,
+		})
+	}
+}
+
+// @Summary Measure a Folder
+// @Description Count the files and folders inside an absolute path and add up their size (bytes) and the space they take on disk (allocated), counting hard-linked files once. A symbolic link given as the path is followed; links inside are counted, not followed. Other mounted file systems and the ZFS snapshot directory are not entered: mounts counts the mounted file systems skipped, and unreadable counts entries that could not be read. Closing the request stops the count.
+// @Tags System
+// @Produce json
+// @Security BearerAuth
+// @Param id query string true "Absolute path"
+// @Success 200 {object} internal.APIResponse[systemServiceInterfaces.FileUsage] "Folder measured"
+// @Failure 400 {object} internal.APIResponse[any] "Invalid path"
+// @Failure 401 {object} internal.APIResponse[any] "Unauthorized"
+// @Failure 403 {object} internal.APIResponse[any] "Administrator access or filesystem permission required"
+// @Failure 404 {object} internal.APIResponse[any] "Entry not found"
+// @Failure 409 {object} internal.APIResponse[any] "The request was cancelled"
+// @Failure 500 {object} internal.APIResponse[any] "Internal Server Error"
+// @Router /system/file-explorer/usage [get]
+func FileUsage(systemService *system.Service) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		usage, err := systemService.FileUsage(c.Request.Context(), c.Query("id"))
+		if err != nil {
+			writeFileExplorerError(c, err)
+			return
+		}
+		c.JSON(http.StatusOK, internal.APIResponse[systemServiceInterfaces.FileUsage]{
+			Status:  "success",
+			Message: "file_usage_measured",
+			Data:    usage,
+		})
+	}
+}
+
+// @Summary List Users and Groups for Ownership
+// @Description List the users and groups this node knows through NSS, including those from Directory Services when it lists them, to choose a new owner and group from.
+// @Tags System
+// @Produce json
+// @Security BearerAuth
+// @Success 200 {object} internal.APIResponse[systemServiceInterfaces.FileAccounts] "Users and groups listed"
+// @Failure 401 {object} internal.APIResponse[any] "Unauthorized"
+// @Failure 403 {object} internal.APIResponse[any] "Administrator access required"
+// @Failure 500 {object} internal.APIResponse[any] "Internal Server Error"
+// @Router /system/file-explorer/accounts [get]
+func FileAccounts(systemService *system.Service) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		accounts, err := systemService.FileAccounts(c.Request.Context())
+		if err != nil {
+			writeFileExplorerError(c, err)
+			return
+		}
+		c.JSON(http.StatusOK, internal.APIResponse[systemServiceInterfaces.FileAccounts]{
+			Status:  "success",
+			Message: "file_accounts_listed",
+			Data:    accounts,
+		})
+	}
+}
+
+// @Summary Change Owner, Group and Permissions
+// @Description Change the owner, group or mode of a file or folder; empty fields stay as they are. owner and group take a name, or a numeric id when no account has that name. mode is octal, like 0755, and may include the setuid, setgid and sticky bits. Symbolic links are refused; change what they point to instead. With recursive on a folder, the new owner and group go to everything inside, and only the read, write and execute bits that were changed on the folder are changed inside, with execute added only to folders and files that are already executable. Links inside get the new owner and group but keep their mode. Other mounted file systems and the ZFS snapshot directory are not entered. The response counts the entries updated, those that could not be changed (failed) and the mounted file systems skipped (mounts). /, top-level entries, the base system, jail roots and Sylve data are refused with 403 and data {path, reason}, as is a recursive change of a folder that contains Sylve data. Closing the request stops a recursive change; what was already changed stays changed.
+// @Tags System
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Param request body SetFilePermissionsRequest true "Permissions change"
+// @Success 200 {object} internal.APIResponse[systemServiceInterfaces.FilePermissionsResult] "Permissions changed"
+// @Failure 400 {object} internal.APIResponse[any] "Invalid path, mode, user or group, a symbolic link, or nothing to change"
+// @Failure 401 {object} internal.APIResponse[any] "Unauthorized"
+// @Failure 403 {object} internal.APIResponse[any] "Administrator access or filesystem permission required, or a protected path"
+// @Failure 404 {object} internal.APIResponse[any] "Entry not found"
+// @Failure 409 {object} internal.APIResponse[any] "Restore is in progress or the request was cancelled"
+// @Failure 413 {object} internal.APIResponse[any] "Request body too large"
+// @Failure 500 {object} internal.APIResponse[any] "Internal Server Error"
+// @Router /system/file-explorer/permissions [post]
+func SetFilePermissions(systemService *system.Service) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		var request SetFilePermissionsRequest
+		if !bindFileExplorerJSON(c, &request) {
+			return
+		}
+		result, err := systemService.SetFilePermissions(c.Request.Context(), request.ID, request.FilePermissionsChange)
+		if err != nil {
+			writeFileExplorerError(c, err)
+			return
+		}
+		c.JSON(http.StatusOK, internal.APIResponse[systemServiceInterfaces.FilePermissionsResult]{
+			Status:  "success",
+			Message: "file_permissions_changed",
+			Data:    result,
 		})
 	}
 }

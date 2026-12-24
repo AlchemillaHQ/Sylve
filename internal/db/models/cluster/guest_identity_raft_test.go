@@ -138,8 +138,11 @@ func TestGuestIdentityMoveIsACompareAndSwapOnOwner(t *testing.T) {
 		t.Fatalf("claims = %v, want %v", got, want)
 	}
 	container := GuestIdentityMoveOwner{GuestKind: GuestIdentityKindContainer, GuestID: 300, OldOwnerNodeID: "node-a", NewOwnerNodeID: "node-b"}
-	if err := applyGuestIdentityFSMCommand(t, fsm, "move", container); err == nil {
-		t.Fatal("containers don't migrate between nodes")
+	if err := applyGuestIdentityFSMCommand(t, fsm, "move", container); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := guestIdentityClaimRows(t, fsm), []string{"node-b/vm/100", "node-b/jail/200", "node-b/container/300"}; !slices.Equal(got, want) {
+		t.Fatalf("claims = %v, want %v", got, want)
 	}
 }
 

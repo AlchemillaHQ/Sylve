@@ -28,6 +28,7 @@ import (
 	"github.com/alchemillahq/sylve/internal/db/models"
 	clusterModels "github.com/alchemillahq/sylve/internal/db/models/cluster"
 	"github.com/alchemillahq/sylve/pkg/system"
+	"github.com/alchemillahq/sylve/pkg/utils"
 	"github.com/gin-gonic/gin"
 )
 
@@ -46,6 +47,7 @@ func newTestAuthService(t *testing.T) *authService.Service {
 		&clusterModels.ACLGrant{},
 		&clusterModels.ACLRole{},
 		&clusterModels.SylveUser{},
+		&clusterModels.SylveUserMFA{},
 		&clusterModels.ACLGroup{},
 		&clusterModels.AuthRealm{},
 		&clusterModels.OIDCUser{},
@@ -102,6 +104,53 @@ func performJSON(t *testing.T, router *gin.Engine, method, path string, body any
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 	return w
+}
+
+func TestChangePasswordOverHTTP(t *testing.T) {
+	svc := newTestAuthService(t)
+	bob := seedTwoFactorUser(t, svc, "bob")
+	pammy := seedTwoFactorUser(t, svc, "pammy")
+	if err := svc.DB.Model(&pammy).Update("source", "pam").Error; err != nil {
+		t.Fatal(err)
+	}
+	router := func(userID uint) *gin.Engine {
+		gin.SetMode(gin.TestMode)
+		r := gin.New()
+		r.Use(func(c *gin.Context) { c.Set("UserID", userID) })
+		r.POST("/auth/password", ChangePasswordHandler(svc))
+		return r
+	}
+	const newPassword = "a brand new password"
+
+	for _, tt := range []struct {
+		name    string
+		user    uint
+		current string
+		next    string
+		code    int
+		want    string
+	}{
+		{"wrong current password", bob.ID, "wrong password", newPassword, http.StatusForbidden, "password_incorrect"},
+		{"new password too short", bob.ID, twoFactorTestPassword, "short", http.StatusBadRequest, "invalid_password_length"},
+		{"pam account", pammy.ID, twoFactorTestPassword, newPassword, http.StatusConflict, "password_managed_externally"},
+		{"changed", bob.ID, twoFactorTestPassword, newPassword, http.StatusOK, "password_changed"},
+	} {
+		w := performJSON(t, router(tt.user), http.MethodPost, "/auth/password", map[string]string{
+			"currentPassword": tt.current,
+			"newPassword":     tt.next,
+		})
+		if w.Code != tt.code || !strings.Contains(w.Body.String(), tt.want) {
+			t.Fatalf("%s = %d %s", tt.name, w.Code, w.Body)
+		}
+	}
+
+	var stored models.User
+	if err := svc.DB.First(&stored, bob.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	if !(utils.BcryptPasswordHasher{}).Verify(newPassword, stored.Password) {
+		t.Fatal("the new password does not verify")
+	}
 }
 
 type apiResponse struct {

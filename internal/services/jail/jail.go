@@ -63,6 +63,7 @@ type Service struct {
 	creationAdmissionMutex sync.Mutex
 	actionMutex            sync.Mutex
 	networkUpdateChan      chan int64
+	startAdmitFn           func() error
 
 	liveStateMutex        sync.RWMutex
 	liveStateRefreshMutex sync.Mutex
@@ -87,6 +88,7 @@ type Service struct {
 	bootstrapUseMu          sync.RWMutex
 	bootstrapActiveMu       sync.Map
 	bootstrapHostReleaseFn  func() (string, error)
+	bootstrapNowFn          func() time.Time
 	bootstrapPkgPreflightFn func(context.Context) (string, error)
 	bootstrapPkgRunFn       bootstrapPkgRunFunc
 	bootstrapRunFn          bootstrapRunner
@@ -411,6 +413,9 @@ func (s *Service) validateCreate(ctx context.Context, data jailServiceInterfaces
 		}
 		if bRecord.Status != "completed" {
 			return fmt.Errorf("bootstrap_not_completed")
+		}
+		if err := s.requireBootstrapVersionSupported(bRecord.Major, bRecord.Minor); err != nil {
+			return err
 		}
 		if err := s.requireBootstrapVersionCompatible(bRecord.Major, bRecord.Minor); err != nil {
 			return err
@@ -1515,6 +1520,7 @@ func (s *Service) createJail(ctx context.Context, data jailServiceInterfaces.Cre
 			IPv6GwID:       ipv6GwID,
 			DHCP:           dhcp,
 			SLAAC:          slaac,
+			IPv6LinkLocal:  data.IPv6LinkLocal != nil && *data.IPv6LinkLocal,
 			DefaultGateway: true,
 		}
 		if data.VLANPolicy != nil {

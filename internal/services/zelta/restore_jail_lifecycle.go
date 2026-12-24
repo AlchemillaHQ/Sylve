@@ -92,22 +92,10 @@ func (s *Service) waitForJailRestoreStopped(ctx context.Context, ctID uint) erro
 // and it doesn't matter once the dataset unmounts, e.g. after a manual
 // forced unmount.
 func (s *Service) waitForJailRestoreDatasetUnmount(ctx context.Context, ctID uint, dataset string) error {
-	unmount, mountpoint, err := s.resolveLocalDatasetNormalUnmount(ctx, dataset)
-	var busyErr error
-	for err == nil {
-		err = unmount(ctx)
-		if err == nil || isLocalDatasetNotMountedError(err) {
-			return nil
-		}
-		if !isLocalDatasetBusyError(err) {
-			break
-		}
-		busyErr, err = err, nil
-		if !waitForRestoreJailRetry(ctx) {
-			break
-		}
+	mountpoint, busyErr, err := s.unmountForRestore(ctx, dataset)
+	if err == nil {
+		return nil
 	}
-
 	if ctx.Err() == nil {
 		return fmt.Errorf(
 			"restore_jail_dataset_unmount_failed: ct_id=%d dataset=%s: %w",
@@ -134,6 +122,24 @@ func (s *Service) waitForJailRestoreDatasetUnmount(ctx context.Context, ctID uin
 		describeMountsBelow(mountpoint),
 		busyErr,
 	)
+}
+
+func (s *Service) unmountForRestore(ctx context.Context, dataset string) (mountpoint string, busy, err error) {
+	unmount, mountpoint, err := s.resolveLocalDatasetNormalUnmount(ctx, dataset)
+	for err == nil {
+		err = unmount(ctx)
+		if err == nil || isLocalDatasetNotMountedError(err) {
+			return mountpoint, busy, nil
+		}
+		if !isLocalDatasetBusyError(err) {
+			return mountpoint, busy, err
+		}
+		busy, err = err, nil
+		if !waitForRestoreJailRetry(ctx) {
+			return mountpoint, busy, ctx.Err()
+		}
+	}
+	return mountpoint, busy, err
 }
 
 // describeDyingJails lists removed copies of the jail the kernel still holds;

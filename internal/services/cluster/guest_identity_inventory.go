@@ -346,7 +346,7 @@ func (s *Service) RequireGuestRestorePlacement(
 	expectedNodeID string,
 ) error {
 	guestType = strings.ToLower(strings.TrimSpace(guestType))
-	if !clusterModels.ValidReplicationGuestType(guestType) {
+	if !clusterModels.ValidGuestIdentityKind(guestType) {
 		return fmt.Errorf("invalid_guest_type")
 	}
 	return s.RequireGuestPlacement(ctx, guestType, guestID, expectedNodeID)

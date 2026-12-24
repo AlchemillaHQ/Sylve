@@ -20,7 +20,7 @@ export interface NavigationItem {
 	defaultOpen?: boolean;
 }
 
-function matches(href: string, pathname: string): boolean {
+export function matches(href: string, pathname: string): boolean {
 	return pathname === href || pathname.startsWith(`${href}/`);
 }
 
@@ -53,4 +53,25 @@ export function activeAncestors(items: NavigationItem[], current: string | null)
 			? [item.id, ...activeAncestors(item.children, current)]
 			: []
 	);
+}
+
+export function groupIds(items: NavigationItem[]): string[] {
+	return items.flatMap((item) =>
+		item.children?.length ? [item.id, ...groupIds(item.children)] : []
+	);
+}
+
+export function filterNavigation(items: NavigationItem[], query: string): NavigationItem[] {
+	const words = query.toLocaleLowerCase().split(/\s+/).filter(Boolean);
+	if (words.length === 0) return items;
+	const visit = (list: NavigationItem[], trail: string): NavigationItem[] =>
+		list.flatMap((item) => {
+			const path = `${trail} ${item.label.toLocaleLowerCase()}`;
+			if (item.children?.length) {
+				const children = visit(item.children, path);
+				return children.length > 0 ? [{ ...item, children }] : [];
+			}
+			return words.every((word) => path.includes(word)) ? [item] : [];
+		});
+	return visit(items, '');
 }

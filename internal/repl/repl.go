@@ -20,6 +20,7 @@ import (
 	"github.com/alchemillahq/sylve/internal/services/auth"
 	"github.com/alchemillahq/sylve/internal/services/cluster"
 	"github.com/alchemillahq/sylve/internal/services/container"
+	"github.com/alchemillahq/sylve/internal/services/guard"
 	"github.com/alchemillahq/sylve/internal/services/info"
 	"github.com/alchemillahq/sylve/internal/services/jail"
 	"github.com/alchemillahq/sylve/internal/services/libvirt"
@@ -41,9 +42,11 @@ type Context struct {
 	Lifecycle      *lifecycle.Service
 	Container      *container.Service
 	Network        *network.Service
+	Guard          *guard.Service
 	Utilities      utilitiesServiceInterfaces.UtilitiesServiceInterface
 	Status         *StatusProvider
 	Bootstrap      BootstrapApplier
+	Power          HostPower
 	RequestRestart func()
 	HistoryPath    string
 	QuitChan       chan os.Signal

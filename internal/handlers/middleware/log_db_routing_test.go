@@ -196,11 +196,16 @@ func TestRequestLoggerMiddlewareSkipsRoutineSSETokenIssuance(t *testing.T) {
 	router.POST("/api/auth/sse-tokens", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"status": "success"})
 	})
+	router.POST("/api/system/power/preflight", func(c *gin.Context) {
+		c.JSON(http.StatusOK, gin.H{"status": "success"})
+	})
 
-	response := httptest.NewRecorder()
-	router.ServeHTTP(response, httptest.NewRequest(http.MethodPost, "/api/auth/sse-tokens", nil))
-	if response.Code != http.StatusOK {
-		t.Fatalf("status=%d body=%s", response.Code, response.Body.String())
+	for _, path := range []string{"/api/auth/sse-tokens", "/api/system/power/preflight"} {
+		response := httptest.NewRecorder()
+		router.ServeHTTP(response, httptest.NewRequest(http.MethodPost, path, nil))
+		if response.Code != http.StatusOK {
+			t.Fatalf("%s: status=%d body=%s", path, response.Code, response.Body.String())
+		}
 	}
 
 	var count int64

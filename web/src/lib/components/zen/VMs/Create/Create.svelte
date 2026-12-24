@@ -40,7 +40,7 @@ under sponsorship from the FreeBSD Foundation.
 	import { asResult, isAPIResponse, isRequestCancellation } from '$lib/utils/http';
 	import { generatePassword } from '$lib/utils/string';
 	import { buildPassablePCI, getPCIDeviceId, type PassablePCIDevice } from '$lib/utils/system/pci';
-	import { resolutions } from '$lib/utils/vm/vnc';
+	import { freeVNCPort, resolutions } from '$lib/utils/vm/vnc';
 	import { onDestroy, onMount, untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { toast } from 'svelte-sonner';
@@ -96,6 +96,7 @@ under sponsorship from the FreeBSD Foundation.
 	let templates = $state.raw<CloudInitTemplate[]>([]);
 
 	let draft = $state<Draft>(initialDraft(others, undefined));
+	const autoVNCPort = String(freeVNCPort(others));
 	let step = $state<Step>('basics');
 	const touched = new SvelteSet<Field>();
 	let attempted = $state(false);
@@ -209,7 +210,7 @@ under sponsorship from the FreeBSD Foundation.
 		}
 		saving = true;
 		saveError = '';
-		const request = createRequest(draft);
+		const request = createRequest(draft, autoVNCPort);
 		try {
 			const response = await createVM(request, { hostname: host, signal: lifetime.signal });
 			if (lifetime.signal.aborted) return;

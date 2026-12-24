@@ -146,7 +146,9 @@ under sponsorship from the FreeBSD Foundation.
 	let chosenSwitch = $derived(context.switches.find((entry) => entry.value === draft.network));
 	let jailRoot = $derived(resolveJailRootPreview(filesystems, draft.pool, Number(draft.ctId)));
 	let pending = $derived(
-		bootstraps.filter((entry) => !entry.exists || entry.status !== 'completed')
+		bootstraps.filter(
+			(entry) => !entry.endOfLife && (!entry.exists || entry.status !== 'completed')
+		)
 	);
 	let downloadingAny = $derived(
 		bootstraps.some((entry) => entry.status === 'running' || entry.status === 'pending')
@@ -396,6 +398,7 @@ under sponsorship from the FreeBSD Foundation.
 		const describe = (mode: AddressMode, value: string, auto: string, family: string) => {
 			if (mode === 'off') return '';
 			if (mode === 'auto') return auto;
+			if (mode === 'linklocal') return `${family} Link-Local`;
 			const object = objects.find((entry) => `obj:${entry.id}` === value);
 			return `${family} ${object ? object.name : value}`;
 		};
@@ -595,9 +598,11 @@ under sponsorship from the FreeBSD Foundation.
 				</Select.Trigger>
 				<Select.Content class="z-60">
 					{#each context.bases as base (base.value)}
-						<Select.Item value={base.value} label={base.label}>
+						<Select.Item value={base.value} label={base.label} disabled={Boolean(base.blocked)}>
 							{base.label}
-							<span class="text-muted-foreground ml-auto text-xs">{base.detail}</span>
+							<span class="text-muted-foreground ml-auto text-xs"
+								>{base.blocked || base.detail}</span
+							>
 						</Select.Item>
 					{:else}
 						<p class="text-muted-foreground px-2 py-1.5 text-sm">
@@ -921,6 +926,7 @@ under sponsorship from the FreeBSD Foundation.
 						(value) => (draft.vlanMode = value as Draft['vlanMode'])
 					)}
 					<Input
+						class={draft.vlanMode === 'trunk' ? '' : 'sm:col-span-2'}
 						value={draft.vlanUntagged}
 						placeholder={draft.vlanMode === 'trunk' ? 'Untagged VLAN (Optional)' : 'VLAN'}
 						disabled={saving || !draft.vlanMode}

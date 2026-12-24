@@ -23,7 +23,8 @@ export function getNodeNavigation(
 	nfs: boolean,
 	iscsi: boolean,
 	dhcp: boolean,
-	mdns: boolean
+	mdns: boolean,
+	guard: boolean
 ): NavigationItem[] {
 	const host: Need = ['Sys.Audit', hostPath];
 	const modify: Need = ['Sys.Modify', hostPath];
@@ -434,7 +435,31 @@ export function getNodeNavigation(
 					icon: 'icon-[lucide--globe]',
 					href: `/${node}/services/dynamic-dns`,
 					need: host
-				}
+				},
+				...(guard
+					? [
+							{
+								id: 'services-guard',
+								label: 'Guard',
+								icon: 'icon-[mdi--shield-lock-outline]',
+								need: host,
+								children: [
+									{
+										id: 'services-guard-bans',
+										label: 'Bans',
+										icon: 'icon-[mdi--cancel]',
+										href: `/${node}/services/guard/bans`
+									},
+									{
+										id: 'services-guard-settings',
+										label: 'Settings',
+										icon: 'icon-[mdi--cog-outline]',
+										href: `/${node}/services/guard/settings`
+									}
+								]
+							}
+						]
+					: [])
 			]
 		},
 		{
@@ -572,6 +597,13 @@ export function getNodeNavigation(
 							need: host
 						}
 					]
+				},
+				{
+					id: 'system-power',
+					label: 'Power',
+					icon: 'icon-[mdi--power]',
+					href: `/${node}/system/power`,
+					need: host
 				},
 				{
 					id: 'system-tunables',

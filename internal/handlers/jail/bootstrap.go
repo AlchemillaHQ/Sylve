@@ -41,6 +41,7 @@ func bootstrapErrorStatus(err error) int {
 		"invalid_bootstrap_name",
 		"unsupported_bootstrap_type",
 		"unsupported_bootstrap_version",
+		"bootstrap_version_eol",
 		"bootstrap_version_newer_than_host":
 		return http.StatusBadRequest
 	case "pool_not_found":

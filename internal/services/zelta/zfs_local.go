@@ -105,6 +105,7 @@ func (s *Service) destroyLocalDatasetIncludingDependentsWithRetry(
 	name string,
 	attempts int,
 	delay time.Duration,
+	protectedRoots []string,
 ) error {
 	name = normalizeDatasetPath(name)
 	if name == "" {
@@ -123,6 +124,15 @@ func (s *Service) destroyLocalDatasetIncludingDependentsWithRetry(
 	}
 	if !isLocalDatasetHasDependentClonesError(err) {
 		return err
+	}
+	if len(protectedRoots) > 0 {
+		output, planErr := utils.RunCommandWithContext(ctx, "zfs", "destroy", "-n", "-p", "-v", "-R", "-f", name)
+		if planErr != nil {
+			return fmt.Errorf("dataset_destroy_with_dependents_plan_failed: %s: %w", strings.TrimSpace(output), planErr)
+		}
+		if protected := destroyPlanTouchesProtectedRoot(output, protectedRoots); protected != "" {
+			return fmt.Errorf("dataset_destroy_with_dependents_refused: %s would destroy protected %s", name, protected)
+		}
 	}
 
 	var lastErr error
@@ -159,6 +169,20 @@ func (s *Service) destroyLocalDatasetIncludingDependentsWithRetry(
 	}
 
 	return lastErr
+}
+
+func destroyPlanTouchesProtectedRoot(plan string, protectedRoots []string) string {
+	for _, line := range strings.Split(plan, "\n") {
+		action, dataset, found := strings.Cut(strings.TrimSpace(line), "\t")
+		if !found || action != "destroy" {
+			continue
+		}
+		dataset, _, _ = strings.Cut(strings.TrimSpace(dataset), "@")
+		if datasetWithinAnyRoot(dataset, protectedRoots) {
+			return dataset
+		}
+	}
+	return ""
 }
 
 func (s *Service) renameLocalDataset(ctx context.Context, from, to string) error {

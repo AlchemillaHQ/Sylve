@@ -30,6 +30,7 @@ import (
 	diskHandlers "github.com/alchemillahq/sylve/internal/handlers/disk"
 	dynamicDNSHandlers "github.com/alchemillahq/sylve/internal/handlers/dynamicdns"
 	eventsHandlers "github.com/alchemillahq/sylve/internal/handlers/events"
+	guardHandlers "github.com/alchemillahq/sylve/internal/handlers/guard"
 	infoHandlers "github.com/alchemillahq/sylve/internal/handlers/info"
 	iscsiHandlers "github.com/alchemillahq/sylve/internal/handlers/iscsi"
 	jailHandlers "github.com/alchemillahq/sylve/internal/handlers/jail"
@@ -53,6 +54,7 @@ import (
 	"github.com/alchemillahq/sylve/internal/services/directoryservices"
 	diskServicePkg "github.com/alchemillahq/sylve/internal/services/disk"
 	"github.com/alchemillahq/sylve/internal/services/dynamicdns"
+	"github.com/alchemillahq/sylve/internal/services/guard"
 	infoService "github.com/alchemillahq/sylve/internal/services/info"
 	"github.com/alchemillahq/sylve/internal/services/iscsi"
 	jailServicePkg "github.com/alchemillahq/sylve/internal/services/jail"
@@ -63,6 +65,7 @@ import (
 	networkServicePkg "github.com/alchemillahq/sylve/internal/services/network"
 	"github.com/alchemillahq/sylve/internal/services/nfs"
 	notificationsService "github.com/alchemillahq/sylve/internal/services/notifications"
+	"github.com/alchemillahq/sylve/internal/services/power"
 	sambaServicePkg "github.com/alchemillahq/sylve/internal/services/samba"
 	systemServicePkg "github.com/alchemillahq/sylve/internal/services/system"
 	utilitiesServicePkg "github.com/alchemillahq/sylve/internal/services/utilities"
@@ -117,6 +120,7 @@ func RegisterRoutes(r *gin.Engine,
 	libvirtService *libvirt.Service,
 	sambaService *sambaServicePkg.Service,
 	mdnsService *mdns.Service,
+	guardService *guard.Service,
 	dynamicDNSService *dynamicdns.Service,
 	certificateService *certificates.Service,
 	iscsiService *iscsi.Service,
@@ -126,6 +130,7 @@ func RegisterRoutes(r *gin.Engine,
 	clusterService *cluster.Service,
 	zeltaService *zelta.Service,
 	migrationService *migration.Service,
+	powerService *power.Service,
 	telemetryDB *gorm.DB,
 ) {
 	sources := metrics.Sources{Jails: jailService.MetricsSnapshot, VMs: libvirtService.MetricsSnapshot, ZFS: zfsService.MetricsSnapshot}
@@ -143,9 +148,11 @@ func RegisterRoutes(r *gin.Engine,
 	api.GET("/auth/login/config", authHandlers.LoginConfigHandler(authService))
 	publicAuth := api.Group("/auth")
 	publicAuth.Use(middleware.LimitRequestBody(authServicePkg.MaxRequestBodyBytes))
+	publicAuth.Use(guardHandlers.RejectBanned(guardService))
 	publicAuth.Use(middleware.RequestLoggerMiddleware(telemetryDB, authService))
 	{
 		publicAuth.POST("/login", authHandlers.LoginHandler(authService))
+		publicAuth.POST("/login/2fa", authHandlers.SecondFactorLoginHandler(authService))
 		publicAuth.POST("/passkeys/login/begin", authHandlers.BeginPasskeyLoginHandler(authService))
 		publicAuth.POST("/passkeys/login/finish", authHandlers.FinishPasskeyLoginHandler(authService))
 		publicAuth.POST("/oidc/:realm/start", authHandlers.StartOIDCLoginHandler(authService))
@@ -164,7 +171,7 @@ func RegisterRoutes(r *gin.Engine,
 		basic.GET("/settings", basicHandlers.GetBasicSettings(systemService))
 		basic.POST("/initialize", basicHandlers.Initialize(systemService))
 		basic.GET("/initialize/host-state", basicHandlers.GetInitializeHostState(systemService, networkService))
-		basic.POST("/system/reboot", basicHandlers.RebootSystem(systemService))
+		basic.POST("/system/reboot", middleware.RequestLoggerMiddleware(telemetryDB, authService), basicHandlers.RebootSystem(systemService, powerService))
 	}
 
 	info := api.Group("/info")
@@ -237,11 +244,17 @@ func RegisterRoutes(r *gin.Engine,
 			containers.DELETE("/:ocid", containerHandlers.DeleteContainer(lifecycleService))
 			containers.PATCH("/:ocid/options", containerHandlers.UpdateContainerOptions(containerService, authService))
 			containers.POST("/:ocid/actions/:action", containerHandlers.ContainerAction(lifecycleService))
+			containers.GET("/:ocid/snapshots", containerHandlers.ListContainerSnapshots(containerService))
+			containers.GET("/:ocid/backup-sources", containerHandlers.ContainerBackupSources(containerService))
+			containers.POST("/:ocid/snapshots", containerHandlers.CreateContainerSnapshot(lifecycleService))
+			containers.POST("/:ocid/snapshots/:snapshotId/rollback", containerHandlers.RollbackContainerSnapshot(lifecycleService))
+			containers.DELETE("/:ocid/snapshots/:snapshotId", containerHandlers.DeleteContainerSnapshot(lifecycleService))
 			containers.GET("/:ocid/logs", containerHandlers.GetContainerLogs(containerService))
 			containers.GET("/:ocid/image", containerHandlers.GetContainerImage(containerService))
 			containers.GET("/:ocid/stats", containerHandlers.GetContainerStatsBootstrap(containerService))
 			containers.GET("/:ocid/stats/:step", containerHandlers.GetContainerStats(containerService))
 			containers.GET("/:ocid/console", containerHandlers.HandleContainerConsole(containerService))
+			containers.POST("/:ocid/migrations", migrationHandlers.MigrateContainer(migrationService, lifecycleService))
 		}
 	}
 
@@ -402,6 +415,21 @@ func RegisterRoutes(r *gin.Engine,
 		mdnsGroup.POST("/records", mdnsHandlers.CreateRecord(mdnsService))
 		mdnsGroup.PUT("/records/:id", mdnsHandlers.UpdateRecord(mdnsService))
 		mdnsGroup.DELETE("/records/:id", mdnsHandlers.DeleteRecord(mdnsService))
+	}
+
+	guardGroup := api.Group("/guard")
+	guardGroup.Use(middleware.EnsureAuthenticated(authService))
+	guardGroup.Use(middleware.RequestLoggerMiddleware(telemetryDB, authService))
+	{
+		guardGroup.GET("/config", guardHandlers.GetSettings(guardService))
+		guardGroup.PUT("/config", guardHandlers.SetSettings(guardService))
+
+		guardGroup.GET("/protections", guardHandlers.ListProtections(guardService))
+		guardGroup.PUT("/protections/:name", guardHandlers.UpdateProtection(guardService))
+
+		guardGroup.GET("/bans", guardHandlers.ListBans(guardService))
+		guardGroup.POST("/bans", guardHandlers.CreateBan(guardService))
+		guardGroup.DELETE("/bans/:id", guardHandlers.DeleteBan(guardService))
 	}
 
 	dynamicDNSGroup := api.Group("/dynamic-dns")
@@ -680,6 +708,7 @@ func RegisterRoutes(r *gin.Engine,
 		systemJSON.DELETE("/tunables", systemHandlers.RemoveTunable(systemService))
 		hostUpdates := systemJSON.Group("/updates")
 		systemHandlers.RegisterHostUpdateRoutes(hostUpdates, systemService.HostUpdates)
+		systemHandlers.RegisterPowerRoutes(systemJSON.Group("/power"), powerService, authService)
 	}
 
 	fileExplorer := system.Group("/file-explorer")
@@ -690,6 +719,10 @@ func RegisterRoutes(r *gin.Engine,
 		{
 			fileExplorerCore.GET("", systemHandlers.Files(systemService))
 			fileExplorerCore.GET("/list", systemHandlers.ListFolder(systemService))
+			fileExplorerCore.GET("/properties", systemHandlers.FileProperties(systemService))
+			fileExplorerCore.GET("/usage", systemHandlers.FileUsage(systemService))
+			fileExplorerCore.GET("/accounts", systemHandlers.FileAccounts(systemService))
+			fileExplorerCore.POST("/permissions", systemHandlers.SetFilePermissions(systemService))
 			fileExplorerCore.POST("", systemHandlers.AddFileOrFolder(systemService))
 			fileExplorerCore.POST("/delete", systemHandlers.DeleteFilesOrFolders(systemService))
 			fileExplorerCore.POST("/rename", systemHandlers.RenameFileOrFolder(systemService))
@@ -918,6 +951,12 @@ func RegisterRoutes(r *gin.Engine,
 		authSession.POST("/download-tickets", systemHandlers.CreateDownloadTicket(authService))
 		authSession.GET("/preferences", authHandlers.GetUserPreferencesHandler(authService))
 		authSession.GET("/permissions", authHandlers.PermissionsHandler(authService))
+		authSession.POST("/password", authHandlers.ChangePasswordHandler(authService))
+		authSession.GET("/2fa", authHandlers.TwoFactorStatusHandler(authService))
+		authSession.POST("/2fa/enroll/begin", authHandlers.BeginTOTPEnrollmentHandler(authService))
+		authSession.POST("/2fa/enroll/finish", authHandlers.FinishTOTPEnrollmentHandler(authService))
+		authSession.POST("/2fa/recovery-codes", authHandlers.RegenerateRecoveryCodesHandler(authService))
+		authSession.POST("/2fa/disable", authHandlers.DisableTwoFactorHandler(authService))
 	}
 
 	authManagement := api.Group("/auth")
@@ -972,6 +1011,12 @@ func RegisterRoutes(r *gin.Engine,
 		users.POST("/pam", authHandlers.CreatePamUserHandler(authService))
 		users.GET("/:userId/passkeys", authHandlers.ListUserPasskeysHandler(authService))
 		users.DELETE("/:userId/passkeys/:credentialId", authHandlers.DeleteUserPasskeyHandler(authService))
+		users.GET("/:userId/2fa", authHandlers.UserTwoFactorStatusHandler(authService))
+		users.POST("/:userId/2fa/enroll/begin", authHandlers.BeginUserTOTPEnrollmentHandler(authService))
+		users.POST("/:userId/2fa/enroll/finish", authHandlers.FinishUserTOTPEnrollmentHandler(authService))
+		users.POST("/:userId/2fa/recovery-codes", authHandlers.RegenerateUserRecoveryCodesHandler(authService))
+		users.POST("/:userId/2fa/unlock", authHandlers.UnlockUserSignInHandler(authService))
+		users.DELETE("/:userId/2fa", authHandlers.ResetUserTwoFactorHandler(authService))
 		users.DELETE("/:userId", authHandlers.DeleteUserHandler(authService))
 		users.PUT("/:userId", authHandlers.EditUserHandler(authService))
 	}
@@ -1007,7 +1052,7 @@ func RegisterRoutes(r *gin.Engine,
 
 	leaderOnly := clusterHandlers.LeaderOnly(clusterService)
 
-	migrationHandlers.RegisterCalls(clusterService, zeltaService, libvirtService, jailService, systemService)
+	migrationHandlers.RegisterCalls(clusterService, zeltaService, libvirtService, jailService, migrationService.Container, systemService)
 
 	intraCluster := api.Group("/intra-cluster")
 	intraCluster.Use(middleware.EnsureAuthenticated(authService))

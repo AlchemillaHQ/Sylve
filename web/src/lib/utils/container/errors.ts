@@ -19,6 +19,9 @@ export interface ContainerError {
 
 const titles: Record<string, string> = {
 	lifecycle_task_in_progress: 'Another action is already running for this container',
+	container_migration_in_progress: 'This container is being migrated',
+	container_restore_in_progress: 'This container is being restored',
+	migration_in_progress: 'A migration is already running for this container',
 	container_service_not_enabled: 'Containers are not enabled on this node',
 	container_not_found: 'Container not found',
 	container_not_running: "The container isn't running",
@@ -72,7 +75,31 @@ const titles: Record<string, string> = {
 	catalog_setting_required: 'A required setting is empty',
 	catalog_stack_exists: "This app's stack already exists on this node",
 	catalog_app_not_found: 'App not found in the catalog',
-	invalid_catalog_manifest: "The app's catalog entry couldn't be read"
+	invalid_catalog_manifest: "The app's catalog entry couldn't be read",
+	snapshot_not_found: 'This snapshot no longer exists',
+	snapshot_name_required: 'Enter a name for the snapshot',
+	snapshot_name_too_long: 'Snapshot names can be at most 128 characters',
+	snapshot_description_too_long: 'Snapshot descriptions can be at most 4096 bytes',
+	container_stack_busy: 'Another container in the stack is busy. Try again when it finishes.',
+	container_snapshot_members_changed: "The stack's containers changed since this snapshot",
+	container_snapshot_dataset_missing: 'Some of the datasets in this snapshot are gone',
+	container_snapshot_network_missing: 'The network it used then no longer exists',
+	container_snapshot_mount_missing: 'A dataset it mounted then no longer exists',
+	container_snapshot_identity_mismatch:
+		'The settings saved in this snapshot belong to another container',
+	container_metadata_unreadable: 'The settings saved in this snapshot are missing',
+	container_metadata_invalid: 'The settings saved in this snapshot are damaged',
+	container_metadata_version_unsupported: 'This snapshot was saved by a newer Sylve',
+	container_metadata_not_written: "Its settings couldn't be saved with the snapshot",
+	container_image_unavailable: "Its image is gone and couldn't be pulled again",
+	container_snapshot_failed: "The snapshot couldn't be taken",
+	container_snapshot_rollback_failed: "The datasets couldn't be rolled back",
+	container_snapshot_not_destroyed: "The snapshot couldn't be deleted",
+	container_snapshot_before_update_failed:
+		"The snapshot before the update couldn't be taken, so nothing was updated",
+	container_not_started_after_rollback: 'Rolled back, but it couldn’t be started again',
+	guest_delete_requires_backup_jobs_removed:
+		'A backup job covers this container or its stack. Remove the job first.'
 };
 
 const podmanTitles: Record<string, string> = {
