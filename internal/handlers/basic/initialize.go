@@ -9,6 +9,7 @@
 package basicHandlers
 
 import (
+	"context"
 	"errors"
 	"net/http"
 
@@ -17,6 +18,7 @@ import (
 	networkServiceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services/network"
 	systemServiceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services/system"
 	networkService "github.com/alchemillahq/sylve/internal/services/network"
+	"github.com/alchemillahq/sylve/internal/services/power"
 	"github.com/alchemillahq/sylve/internal/services/system"
 	"github.com/gin-gonic/gin"
 )
@@ -166,17 +168,49 @@ func GetBasicSettings(sS *system.Service) gin.HandlerFunc {
 	}
 }
 
+type rebootPowerService interface {
+	Start(ctx context.Context, action, source, requestedBy string) (power.Operation, error)
+}
+
 // @Summary Initiate System Reboot
-// @Description Initiate a system reboot
+// @Description Initiate a system reboot. Once the node is set up, running guests are stopped first, as with POST /system/power/operations.
 // @Tags Basic
 // @Produce json
 // @Security BearerAuth
 // @Success 202 {object} internal.APIResponse[any] "Accepted"
 // @Failure 403 {object} internal.APIResponse[any] "Forbidden"
+// @Failure 409 {object} internal.APIResponse[any] "Blocked by running work"
 // @Failure 500 {object} internal.APIResponse[any] "Internal Server Error"
 // @Router /basic/system/reboot [post]
-func RebootSystem(sS *system.Service) gin.HandlerFunc {
+func RebootSystem(sS *system.Service, powerService *power.Service) gin.HandlerFunc {
+	return rebootSystem(sS, powerService, sS.IsJailed, sS.GetBasicSettings)
+}
+
+func rebootSystem(sS *system.Service, drain rebootPowerService, jailed func() bool, settings func() (models.BasicSettings, error)) gin.HandlerFunc {
 	return func(c *gin.Context) {
+		current, settingsErr := settings()
+		if settingsErr != nil && !errors.Is(settingsErr, system.ErrBasicSettingsNotFound) {
+			c.JSON(http.StatusInternalServerError, internal.APIResponse[any]{Status: "error", Message: "failed_to_reboot_system", Error: settingsErr.Error()})
+			return
+		}
+		if !jailed() && settingsErr == nil && current.Initialized && current.Restarted {
+			op, err := drain.Start(c.Request.Context(), models.PowerActionReboot, models.PowerSourceUser, c.GetString("Username"))
+			var blocked *power.BlockedError
+			switch {
+			case errors.As(err, &blocked):
+				c.JSON(http.StatusConflict, internal.APIResponse[any]{Status: "error", Message: blocked.Error(), Error: blocked.Error(), Data: gin.H{"blockers": blocked.Blockers}})
+			case errors.Is(err, power.ErrInProgress):
+				c.JSON(http.StatusConflict, internal.APIResponse[any]{Status: "error", Message: err.Error(), Error: err.Error()})
+			case err != nil:
+				c.JSON(http.StatusInternalServerError, internal.APIResponse[any]{Status: "error", Message: "failed_to_reboot_system", Error: err.Error()})
+			default:
+				c.Set("AuditAsyncJobID", op.ID)
+				c.Set("AuditAsyncJobType", "host_power")
+				c.JSON(http.StatusAccepted, internal.APIResponse[any]{Status: "success", Message: "system_reboot_initiated", Data: op})
+			}
+			return
+		}
+
 		err := sS.RebootSystem()
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, internal.APIResponse[any]{

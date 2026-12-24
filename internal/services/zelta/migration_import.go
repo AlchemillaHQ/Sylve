@@ -613,3 +613,12 @@ func isGeneratedMigrationSnapshotName(shortName string) bool {
 	}
 	return false
 }
+
+func (s *Service) requireReplicatedGuestIdentityPlacement(ctx context.Context, guestKind string, guestID uint) error {
+	if s != nil && s.Cluster != nil {
+		if err := s.Cluster.ReclaimReplicatedGuestIdentity(ctx, guestKind, guestID); err != nil {
+			return fmt.Errorf("guest_identity_reclaim_failed: %w", err)
+		}
+	}
+	return s.requireLocalGuestIdentityPlacement(ctx, guestKind, guestID)
+}

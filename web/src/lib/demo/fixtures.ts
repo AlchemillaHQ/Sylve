@@ -14,9 +14,16 @@ import { handleDemoNetworkRequest } from './network-fixtures';
 import { handleDemoStorageRequest } from './storage-fixtures';
 import { handleDemoDirectoryRequest } from './directory-fixtures';
 import { handleDemoGuardRequest } from './guard-fixtures';
-import type { VMBootRom } from '$lib/types/vm/vm';
+import { DomainState, type VMBootRom } from '$lib/types/vm/vm';
 import { demoPackages } from './package-fixtures';
 import { demoHostUpdates } from './host-update-fixtures';
+import {
+	demoNodeMaintenance,
+	demoPower,
+	demoPowerRoutes,
+	type DemoPowerGuest,
+	type DemoPowerPeer
+} from './power-fixtures';
 
 type DemoRequestConfig = {
 	url: string;
@@ -248,7 +255,8 @@ function liveNodes() {
 		...node,
 		cpuUsage: demoUsagePercent(node.hostname, 'cpu'),
 		memoryUsage: demoUsagePercent(node.hostname, 'memory'),
-		diskUsage: demoCapacityPercent(node.hostname, node.diskUsage)
+		diskUsage: demoCapacityPercent(node.hostname, node.diskUsage),
+		maintenance: demoNodeMaintenance(node.hostname)
 	}));
 }
 
@@ -2147,6 +2155,35 @@ function createDemoJailSnapshot(jail: DemoJail, payload: Record<string, unknown>
 	return snapshot;
 }
 
+function demoPowerGuests(hostname: string): DemoPowerGuest[] {
+	return [
+		...(virtualMachines[hostname] ?? []).map(
+			(vm): DemoPowerGuest => ({
+				guestType: 'vm',
+				guestId: vm.rid,
+				name: vm.name,
+				running: vm.state === DomainState.DomainRunning,
+				startAtBoot: vm.startAtBoot ?? false,
+				startOrder: vm.startOrder ?? 0
+			})
+		),
+		...(jails[hostname] ?? []).map(
+			(jail): DemoPowerGuest => ({
+				guestType: 'jail',
+				guestId: jail.ctId,
+				name: jail.name,
+				running: jail.state === 'ACTIVE',
+				startAtBoot: jail.startAtBoot ?? false,
+				startOrder: jail.startOrder ?? 0
+			})
+		)
+	];
+}
+
+function demoPowerPeers(): DemoPowerPeer[] {
+	return nodes.map((node) => ({ id: node.nodeUUID, hostname: node.hostname }));
+}
+
 export async function handleDemoRequest<T = unknown>(
 	config: DemoRequestConfig
 ): Promise<DemoClientResponse<T>> {
@@ -2156,6 +2193,15 @@ export async function handleDemoRequest<T = unknown>(
 	const path = nodeRoute ?? apiPath;
 	const method = (config.method || 'GET').toUpperCase();
 	const hostname = hostnameFor(node && decodeURIComponent(node));
+	const powerRoute = demoPowerRoutes(
+		path,
+		method,
+		requestPayload(config),
+		hostname,
+		demoPowerPeers(),
+		Object.fromEntries(nodes.map((entry) => [entry.hostname, demoPowerGuests(entry.hostname)]))
+	);
+	if (powerRoute) return powerRoute as DemoClientResponse<T>;
 	const directoryResponse = handleDemoDirectoryRequest<T>(config, parsed, path, method, hostname);
 	if (directoryResponse) return directoryResponse;
 	const guardResponse = handleDemoGuardRequest<T>(config, path, method, hostname);
@@ -2165,6 +2211,17 @@ export async function handleDemoRequest<T = unknown>(
 	const storageResponse = handleDemoStorageRequest<T>(config, parsed, path, method, hostname);
 	if (storageResponse) return storageResponse;
 	const adminResponse = handleDemoAdminRequest<T>(config, parsed, path, method, hostname);
+	if (path === '/system/power' || path.startsWith('/system/power/')) {
+		return demoPower(
+			hostname,
+			path.slice('/system/power'.length).replace(/^\//, ''),
+			method,
+			requestPayload(config),
+			parsed.searchParams,
+			demoPowerGuests(hostname),
+			demoPowerPeers()
+		) as DemoClientResponse<T>;
+	}
 	if (path === '/system/updates' || path.startsWith('/system/updates/')) {
 		return demoHostUpdates(
 			hostname,

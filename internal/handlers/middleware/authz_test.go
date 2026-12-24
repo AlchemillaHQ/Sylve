@@ -195,6 +195,11 @@ func TestRouteRules(t *testing.T) {
 		{"resetting someone else's 2FA is checked against them", http.MethodDelete, "/api/auth/users/:userId/2fa", inHandler},
 		{"setting up someone else's 2FA is checked against them", http.MethodPost, "/api/auth/users/:userId/2fa/enroll/begin", inHandler},
 		{"unlocking someone's sign-in is checked against them", http.MethodPost, "/api/auth/users/:userId/2fa/unlock", inHandler},
+		{"anyone who audits the node sees power operations", http.MethodGet, "/api/system/power/operations/:id", need(pathNode, authSvc.SysAudit)},
+		{"rebooting the host is power management", http.MethodPost, "/api/system/power/operations", need(pathNode, authSvc.SysPowerMgmt)},
+		{"force-stopping guests during a reboot is power management", http.MethodPost, "/api/system/power/operations/:id/force-stop", need(pathNode, authSvc.SysPowerMgmt)},
+		{"maintenance is power management", http.MethodPost, "/api/system/power/maintenance/enter", need(pathNode, authSvc.SysPowerMgmt)},
+		{"leaving maintenance is power management", http.MethodPost, "/api/system/power/maintenance/exit", need(pathNode, authSvc.SysPowerMgmt)},
 	}
 	for _, tt := range tests {
 		if rule, ok := routeRuleFor(tt.method, tt.path); !ok || !reflect.DeepEqual(rule, tt.want) {

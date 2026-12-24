@@ -54,6 +54,7 @@ type Service struct {
 	actionMutex              sync.Mutex
 	crudMutex                sync.Mutex
 	vmTemplateTargetCreateMu sync.Mutex
+	startAdmitFn             func() error
 
 	vmUsageSource        vmUsageDomainSource
 	metricsCache         metrics.Cache[metrics.VM]

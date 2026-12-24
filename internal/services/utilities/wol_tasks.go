@@ -131,6 +131,13 @@ func (s *Service) processWolTaskContext(ctx context.Context, wol utilitiesModels
 		return "ambiguous_mac"
 	}
 
+	if s.guestStartAdmit != nil {
+		if err := s.guestStartAdmit(); err != nil {
+			logger.L.Info().Err(err).Str("mac", wol.Mac).Msg("wol_start_refused")
+			return fmt.Sprintf("start_refused: %s", err.Error())
+		}
+	}
+
 	selected := eligible[0]
 	switch selected.kind {
 	case wolGuestVM:

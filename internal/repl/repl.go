@@ -46,6 +46,7 @@ type Context struct {
 	Utilities      utilitiesServiceInterfaces.UtilitiesServiceInterface
 	Status         *StatusProvider
 	Bootstrap      BootstrapApplier
+	Power          HostPower
 	RequestRestart func()
 	HistoryPath    string
 	QuitChan       chan os.Signal

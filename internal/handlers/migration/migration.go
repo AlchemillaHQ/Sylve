@@ -20,6 +20,7 @@ import (
 	"github.com/alchemillahq/sylve/internal"
 	taskModels "github.com/alchemillahq/sylve/internal/db/models/task"
 	migrationIface "github.com/alchemillahq/sylve/internal/interfaces/services/migration"
+	powerServiceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services/power"
 	"github.com/alchemillahq/sylve/internal/logger"
 	"github.com/alchemillahq/sylve/internal/services/lifecycle"
 	migrationService "github.com/alchemillahq/sylve/internal/services/migration"
@@ -322,6 +323,7 @@ func classifyMigrationValidationResult(
 		code := migrationReasonCode(reason)
 		switch {
 		case code == "replication_policy_lookup_failed",
+			code == "target_maintenance_lookup_failed",
 			code == "active_task_lookup_failed",
 			code == "replication_event_lookup_failed",
 			code == "jail_lookup_failed",
@@ -376,6 +378,9 @@ func classifyMigrationValidationResult(
 func classifyMigrationRequestError(err error) (int, string) {
 	if err == nil {
 		return http.StatusInternalServerError, "migration_request_failed"
+	}
+	if code, refused := powerServiceInterfaces.Refusal(err); refused {
+		return http.StatusConflict, code
 	}
 
 	switch {

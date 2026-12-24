@@ -31,6 +31,8 @@ func TestMigrationVMActionAuthorizationSurvivesInnerActionRecheck(t *testing.T) 
 		want   bool
 	}{
 		{name: "source may stop", nodeID: "source-node", action: "stop", want: true},
+		{name: "source may shut down", nodeID: "source-node", action: "shutdown", want: true},
+		{name: "target may not shut down source", nodeID: "target-node", action: "shutdown", want: false},
 		{name: "source may not restart", nodeID: "source-node", action: "start", want: false},
 		{name: "source may not reboot", nodeID: "source-node", action: "reboot", want: false},
 		{name: "target may start", nodeID: "target-node", action: "start", want: true},

@@ -135,6 +135,7 @@ func newRootCommand(daemonAction func(ctx context.Context, cmd *cli.Command) err
 			newContainersCommand(),
 			newVMsCommand(),
 			newTasksCommand(),
+			newHostCommand(),
 			newSwitchesCommand(),
 			newObjectsCommand(),
 			newDownloadsCommand(),

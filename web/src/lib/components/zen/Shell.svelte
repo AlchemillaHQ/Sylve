@@ -13,6 +13,7 @@ under sponsorship from the FreeBSD Foundation.
 	import { PersistedState } from 'runed';
 	import type { Snippet } from 'svelte';
 	import GuestAction from './GuestAction.svelte';
+	import PowerDialogs from './System/Power/Dialogs.svelte';
 	import AppSidebar from './Sidebar.svelte';
 	import Topbar from './Topbar.svelte';
 
@@ -40,3 +41,4 @@ under sponsorship from the FreeBSD Foundation.
 	</div>
 </Sidebar.Provider>
 <GuestAction />
+<PowerDialogs />

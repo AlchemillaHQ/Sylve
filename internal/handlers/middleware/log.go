@@ -139,7 +139,8 @@ func isImportantAuditGetPath(path string) bool {
 
 func isRoutineUnauditedRequest(method, path string) bool {
 	path = strings.TrimSpace(path)
-	return method == http.MethodPost && (path == "/api/auth/sse-tokens" || path == "/api/auth/download-tickets")
+	return method == http.MethodPost && (path == "/api/auth/sse-tokens" || path == "/api/auth/download-tickets" ||
+		path == "/api/system/power/preflight")
 }
 
 func auditPathMatches(path, prefix string) bool {

@@ -556,8 +556,9 @@
 						</div>
 					{:else}
 						<span
-							class={`icon-[${item.icon}]`}
+							class={`icon-[${item.icon}]${item.maintenance ? ' text-amber-500' : ''}`}
 							style={`width: ${iconSizePx}px; height: ${iconSizePx}px;`}
+							title={item.maintenance ? 'In maintenance' : undefined}
 						></span>
 					{/if}
 					<p
@@ -867,8 +868,9 @@
 					</div>
 				{:else}
 					<span
-						class={`icon-[${item.icon}]`}
+						class={`icon-[${item.icon}]${item.maintenance ? ' text-amber-500' : ''}`}
 						style={`width: ${iconSizePx}px; height: ${iconSizePx}px;`}
+						title={item.maintenance ? 'In maintenance' : undefined}
 					></span>
 				{/if}
 				<p

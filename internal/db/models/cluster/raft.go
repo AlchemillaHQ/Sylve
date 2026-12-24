@@ -94,7 +94,7 @@ var errUnknownCommand = errors.New("raft_command_unknown")
 // Adding a command bumps ClusterProtocol and registers it with OnSince at the
 // new value (a changed command gets a new action), so a leader proposes it
 // only once every member runs a build that knows it.
-const ClusterProtocol = 3
+const ClusterProtocol = 4
 
 type FSMDispatcher struct {
 	DB           *gorm.DB
@@ -454,6 +454,7 @@ func RegisterDefaultHandlers(f *FSMDispatcher) {
 	RegisterACLHandlers(f)
 	RegisterSylveUserHandlers(f)
 	RegisterSylveUserMFAHandlers(f)
+	RegisterNodeMaintenanceHandlers(f)
 	RegisterOIDCHandlers(f)
 	OnSince(f, aclProtocol, "cluster_identity", "initialize", initializeClusterIdentityTx)
 

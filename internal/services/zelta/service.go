@@ -143,6 +143,8 @@ type Service struct {
 	mutationGate       interface {
 		EnterMutation(context.Context) (context.Context, func(), error)
 	}
+	hostPowerAdmitFn func() error
+	hostPowerHoldFn  func(guestType string, guestID uint) bool
 
 	DownloadStorage *downloadstorage.Resolver
 
@@ -215,6 +217,25 @@ func (s *Service) SetMutationAdmission(gate interface {
 	EnterMutation(context.Context) (context.Context, func(), error)
 }) {
 	s.mutationGate = gate
+}
+
+func (s *Service) SetHostPowerAdmission(fn func() error) {
+	s.hostPowerAdmitFn = fn
+}
+
+func (s *Service) admitHostPower() error {
+	if s.hostPowerAdmitFn == nil {
+		return nil
+	}
+	return s.hostPowerAdmitFn()
+}
+
+func (s *Service) SetHostPowerHold(fn func(guestType string, guestID uint) bool) {
+	s.hostPowerHoldFn = fn
+}
+
+func (s *Service) heldStoppedByHostPower(guestType string, guestID uint) bool {
+	return s.hostPowerHoldFn != nil && s.hostPowerHoldFn(guestType, guestID)
 }
 
 func (s *Service) enterMutation(ctx context.Context) (context.Context, func(), error) {
@@ -452,6 +473,10 @@ func (s *Service) RegisterJobs() {
 }
 
 func (s *Service) handleBackupJobQueue(ctx context.Context, payload backupJobPayload) (retErr error) {
+	if err := s.admitHostPower(); err != nil {
+		s.releaseReservedJob(payload.JobID)
+		return err
+	}
 	admittedCtx, release, err := s.enterMutation(ctx)
 	if err != nil {
 		// Give the reservation back, or the scheduler won't queue the job again until a restart.
@@ -1239,6 +1264,15 @@ func (s *Service) stopVMIfPresentForTransitionContext(
 	rid uint,
 	transitionRunID string,
 ) error {
+	return s.haltVMIfPresentForTransitionContext(ctx, rid, transitionRunID, "stop")
+}
+
+func (s *Service) haltVMIfPresentForTransitionContext(
+	ctx context.Context,
+	rid uint,
+	transitionRunID string,
+	action string,
+) error {
 	if rid == 0 || s.VM == nil {
 		return nil
 	}
@@ -1265,9 +1299,9 @@ func (s *Service) stopVMIfPresentForTransitionContext(
 	transitionRunID = strings.TrimSpace(transitionRunID)
 	var stopErr error
 	if transitionRunID == "" {
-		stopErr = s.vmActionContext(ctx, *vm, "stop")
+		stopErr = s.vmActionContext(ctx, *vm, action)
 	} else {
-		stopErr = s.vmActionForReplicationContext(ctx, *vm, "stop", transitionRunID)
+		stopErr = s.vmActionForReplicationContext(ctx, *vm, action, transitionRunID)
 	}
 	if stopErr != nil {
 		lower := strings.ToLower(stopErr.Error())

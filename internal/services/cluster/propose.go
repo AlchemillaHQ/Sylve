@@ -75,6 +75,19 @@ var proposable = map[string]func(data json.RawMessage) string{
 	"oidc_user/login":                  nil,
 	"oidc_user/update":                 nil,
 	"oidc_user/delete":                 nil,
+	"node_maintenance/enter":           maintenanceNode,
+	"node_maintenance/set_state":       maintenanceNode,
+	"node_maintenance/exit":            nil,
+}
+
+func maintenanceNode(data json.RawMessage) string {
+	var entry struct {
+		NodeID string `json:"nodeId"`
+	}
+	if json.Unmarshal(data, &entry) != nil {
+		return ""
+	}
+	return strings.TrimSpace(entry.NodeID)
 }
 
 func guestIdentityClaimOwner(data json.RawMessage) string {
@@ -98,6 +111,8 @@ var proposalErrors = []struct {
 	{"cluster_apply_timeout", raft.ErrEnqueueTimeout},
 	{"cluster_protocol_outdated", ErrClusterProtocolOutdated},
 	{"recovery_code_not_found", clusterModels.ErrRecoveryCodeNotFound},
+	{"node_already_in_maintenance", clusterModels.ErrNodeAlreadyInMaintenance},
+	{"node_not_in_maintenance", clusterModels.ErrNodeNotInMaintenance},
 	{"node_readdress_fenced", ErrNodeReaddressFenced},
 	{"node_leave_fenced", ErrNodeLeaveFenced},
 	{"guest_id_already_in_use", clusterModels.ErrGuestIdentityAlreadyInUse},

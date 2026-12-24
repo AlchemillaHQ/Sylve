@@ -97,6 +97,7 @@ func replicationPolicyErrorDetails(operation string, err error) (int, string, st
 		"runner_rebind",
 		"same_as_owner",
 		"target_node_offline",
+		"target_node_in_maintenance",
 		"requires_online_owner",
 		"no_healthy_target",
 		"not_configured_for_policy",

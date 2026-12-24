@@ -969,7 +969,10 @@
 				.filter((value) => value.length > 0 && value !== ownerNodeID)
 		);
 		const scopedOptions = nodeOptions.filter(
-			(option) => configuredTargets.has(option.value) && isOnlineNode(option.value)
+			(option) =>
+				configuredTargets.has(option.value) &&
+				isOnlineNode(option.value) &&
+				!nodes.some((node) => node.nodeUUID === option.value && node.maintenance)
 		);
 		return [{ value: '', label: 'Auto-pick the best eligible target' }, ...scopedOptions];
 	});

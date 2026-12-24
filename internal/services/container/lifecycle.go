@@ -479,6 +479,9 @@ func (s *Service) Action(ctx context.Context, ocid uint, action string) error {
 }
 
 func (s *Service) start(ctx context.Context, record containerModels.Container) error {
+	if err := s.admitStart(); err != nil {
+		return err
+	}
 	return s.api(ctx, record.Pool, "start", http.MethodPost, "/containers/"+record.RuntimeName()+"/start", nil, nil)
 }
 

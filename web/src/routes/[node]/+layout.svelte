@@ -3,6 +3,7 @@
 	import { page } from '$app/state';
 	import { storage } from '$lib';
 	import NotificationBell from '$lib/components/custom/Notifications/Bell.svelte';
+	import PowerStatusChip from '$lib/components/custom/System/Power/StatusChip.svelte';
 	import TreeView from '$lib/components/custom/TreeView.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as Resizable from '$lib/components/ui/resizable';
@@ -488,6 +489,11 @@
 							]
 						},
 						{
+							label: 'Power',
+							icon: 'mdi--power',
+							href: `/${node}/system/power`
+						},
+						{
 							label: 'Services',
 							icon: 'material-symbols--design-services-outline-rounded',
 							href: `/${node}/system/services`
@@ -549,6 +555,9 @@
 		<div class="flex h-10 w-full items-center justify-between border-b p-2">
 			<span>Node — <b>{node}</b></span>
 			<div class="flex items-center gap-2">
+				{#if node && !page.params.rid && !page.params.ctid && !page.params.ocid}
+					{#key node}<PowerStatusChip {node} />{/key}
+				{/if}
 				<NotificationBell />
 				<Button
 					size="sm"

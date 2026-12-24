@@ -63,6 +63,7 @@ type Service struct {
 	creationAdmissionMutex sync.Mutex
 	actionMutex            sync.Mutex
 	networkUpdateChan      chan int64
+	startAdmitFn           func() error
 
 	liveStateMutex        sync.RWMutex
 	liveStateRefreshMutex sync.Mutex

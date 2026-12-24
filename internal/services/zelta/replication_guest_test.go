@@ -183,6 +183,25 @@ func TestDemoteReplicationPolicyUsesAuthorizedVMTransitionAction(t *testing.T) {
 	if vmRuntime.transitionActions != 1 {
 		t.Fatalf("ordinary VM stop reused transition action; transition calls = %d", vmRuntime.transitionActions)
 	}
+
+	if err := db.Create(&clusterModels.NodeMaintenance{NodeID: "node-hera", State: clusterModels.NodeMaintenanceActive}).Error; err != nil {
+		t.Fatal(err)
+	}
+	vmRuntime.running = true
+	if err := service.DemoteReplicationPolicyForTransition(
+		context.Background(), policy.ID, policy.OwnerEpoch, policy.TransitionRunID,
+	); err != nil {
+		t.Fatalf("demote VM on a node in maintenance: %v", err)
+	}
+	if vmRuntime.transitionActions != 2 || vmRuntime.transitionAction != "shutdown" ||
+		vmRuntime.transitionRunID != policy.TransitionRunID || vmRuntime.running {
+		t.Fatalf("demote in maintenance = calls:%d action:%q run:%q running:%v, want a graceful shutdown under the run",
+			vmRuntime.transitionActions, vmRuntime.transitionAction, vmRuntime.transitionRunID, vmRuntime.running)
+	}
+	vmRuntime.running = true
+	if err := service.stopVMIfPresentContext(context.Background(), policy.GuestID); err != nil || vmRuntime.ordinaryAction != "stop" {
+		t.Fatalf("a non-transition stop in maintenance = %q, %v, want a plain stop", vmRuntime.ordinaryAction, err)
+	}
 }
 
 func TestRequireSupportedReplicationVMStorages(t *testing.T) {

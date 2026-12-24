@@ -131,6 +131,8 @@ func SetupDatabase(cfg *internal.SylveConfig, isTest bool) *gorm.DB {
 		&models.HostUpdatePlan{},
 		&models.HostUpdateOperation{},
 		&models.HostUpdateEvent{},
+		&models.PowerOperation{},
+		&models.PowerOperationGuest{},
 		&models.DiskSmartCounterAcknowledgement{},
 		&models.DiskSmartSelfTestSchedule{},
 		&models.DiskSmartSelfTestEvent{},

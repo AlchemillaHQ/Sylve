@@ -12,6 +12,7 @@ import { z } from 'zod/v4';
 import { SimpleContainerSchema } from '../container/container';
 import { SimpleJailSchema, SimpleJailTemplateSchema } from '../jail/jail';
 import { SimpleVmSchema, SimpleVmTemplateSchema } from '../vm/vm';
+import { NodeMaintenanceSchema } from '../system/power';
 
 export const ClusterSchema = z.object({
 	id: z.number(),
@@ -78,7 +79,8 @@ export const ClusterNodeSchema = z.object({
 	diskUsage: z.number(),
 	createdAt: z.string(),
 	updatedAt: z.string(),
-	guestIDs: z.union([z.array(z.number()), z.null()]).default([])
+	guestIDs: z.union([z.array(z.number()), z.null()]).default([]),
+	maintenance: NodeMaintenanceSchema.nullish()
 });
 
 export const NodeResourceSchema = z.object({

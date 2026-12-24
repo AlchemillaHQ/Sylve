@@ -65,6 +65,7 @@ import (
 	networkServicePkg "github.com/alchemillahq/sylve/internal/services/network"
 	"github.com/alchemillahq/sylve/internal/services/nfs"
 	notificationsService "github.com/alchemillahq/sylve/internal/services/notifications"
+	"github.com/alchemillahq/sylve/internal/services/power"
 	sambaServicePkg "github.com/alchemillahq/sylve/internal/services/samba"
 	systemServicePkg "github.com/alchemillahq/sylve/internal/services/system"
 	utilitiesServicePkg "github.com/alchemillahq/sylve/internal/services/utilities"
@@ -129,6 +130,7 @@ func RegisterRoutes(r *gin.Engine,
 	clusterService *cluster.Service,
 	zeltaService *zelta.Service,
 	migrationService *migration.Service,
+	powerService *power.Service,
 	telemetryDB *gorm.DB,
 ) {
 	sources := metrics.Sources{Jails: jailService.MetricsSnapshot, VMs: libvirtService.MetricsSnapshot, ZFS: zfsService.MetricsSnapshot}
@@ -169,7 +171,7 @@ func RegisterRoutes(r *gin.Engine,
 		basic.GET("/settings", basicHandlers.GetBasicSettings(systemService))
 		basic.POST("/initialize", basicHandlers.Initialize(systemService))
 		basic.GET("/initialize/host-state", basicHandlers.GetInitializeHostState(systemService, networkService))
-		basic.POST("/system/reboot", basicHandlers.RebootSystem(systemService))
+		basic.POST("/system/reboot", middleware.RequestLoggerMiddleware(telemetryDB, authService), basicHandlers.RebootSystem(systemService, powerService))
 	}
 
 	info := api.Group("/info")
@@ -706,6 +708,7 @@ func RegisterRoutes(r *gin.Engine,
 		systemJSON.DELETE("/tunables", systemHandlers.RemoveTunable(systemService))
 		hostUpdates := systemJSON.Group("/updates")
 		systemHandlers.RegisterHostUpdateRoutes(hostUpdates, systemService.HostUpdates)
+		systemHandlers.RegisterPowerRoutes(systemJSON.Group("/power"), powerService, authService)
 	}
 
 	fileExplorer := system.Group("/file-explorer")

@@ -122,6 +122,49 @@ func TestCrashRecoveryLoadsTargetsAndRetriesWithoutRepeatedWarnings(t *testing.T
 	}
 }
 
+func TestCrashRecoveryLeavesGuestsHeldByAPowerOperation(t *testing.T) {
+	installZeltaCounterCache(t)
+	database := newZeltaServiceTestDB(t, &clusterModels.ReplicationPolicy{}, &clusterModels.ReplicationPolicyTarget{},
+		&clusterModels.ReplicationLease{}, &clusterModels.ClusterNode{}, &jailModels.Jail{})
+	policy := clusterModels.ReplicationPolicy{ID: 72, Name: "held", GuestType: clusterModels.ReplicationGuestTypeJail,
+		GuestID: 102, SourceNodeID: "owner", ActiveNodeID: "owner", OwnerEpoch: 1, Enabled: true,
+		CrashRecovery: true, CrashRestartMax: 1, FailoverMode: clusterModels.ReplicationFailoverAutoSafe, CronExpr: "* * * * *"}
+	if err := seedReplicationPolicy(database, &policy, []clusterModels.ReplicationPolicyTarget{{NodeID: "target", Weight: 100}}); err != nil {
+		t.Fatal(err)
+	}
+	lease := clusterModels.ReplicationLease{PolicyID: policy.ID, OwnerNodeID: "owner", OwnerEpoch: 1, Version: 2, ExpiresAt: time.Now().Add(time.Hour)}
+	for _, row := range []any{&lease, &clusterModels.ClusterNode{NodeUUID: "target", Status: "offline"}, &jailModels.Jail{CTID: policy.GuestID, Name: "held"}} {
+		if err := database.Create(row).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	service := newTestZeltaService(database)
+	service.Cluster = newTestClusterService(database, "owner")
+	service.Jail = &stubJailService{}
+	lease.Version = 1
+	service.observeReplicationLeaseAuthority(policy.ID, "owner", 1, &lease)
+	held := true
+	service.SetHostPowerHold(func(guestType string, guestID uint) bool {
+		return held && guestType == clusterModels.ReplicationGuestTypeJail && guestID == policy.GuestID
+	})
+
+	badgerCounterSet(badgerCrashKey(policy.ID), 1)
+	if err := service.recoverCrashedReplicationGuests(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if count := badgerCounterGet(badgerCrashKey(policy.ID)); count != 0 {
+		t.Fatalf("a guest held by a power operation counted as crashed: %d", count)
+	}
+	held = false
+	badgerCounterSet(badgerCrashKey(policy.ID), 1)
+	if err := service.recoverCrashedReplicationGuests(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if count := badgerCounterGet(badgerCrashKey(policy.ID)); count != 2 {
+		t.Fatalf("released guest crash count = %d, want 2", count)
+	}
+}
+
 func TestPoolHealthCounterIsScopedByPolicyAndPool(t *testing.T) {
 	left := replicationPoolHealthCounterKey(1, "zroot")
 	right := replicationPoolHealthCounterKey(2, "zroot")

@@ -23,6 +23,7 @@ under sponsorship from the FreeBSD Foundation.
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
 	import { alerts } from '$lib/stores/interface.svelte';
+	import { usePowerStatus } from '$lib/stores/power.svelte';
 	import type { APIResponse } from '$lib/types/common';
 	import type { SimpleContainer } from '$lib/types/container/container';
 	import type { BasicInfo } from '$lib/types/info/basic';
@@ -46,6 +47,7 @@ under sponsorship from the FreeBSD Foundation.
 	import Interfaces from './Interfaces.svelte';
 	import Panel from './Panel.svelte';
 	import Pools from './Pools.svelte';
+	import PowerBanner from '../System/Power/Banner.svelte';
 
 	interface Data {
 		hostname: string;
@@ -67,6 +69,7 @@ under sponsorship from the FreeBSD Foundation.
 	// svelte-ignore state_referenced_locally
 	const initial = data;
 	if (initial.alertCount != null) alerts.count = initial.alertCount;
+	const power = usePowerStatus(initial.hostname);
 
 	const historyReconcileInterval = 5 * 60 * 1000;
 
@@ -363,6 +366,8 @@ under sponsorship from the FreeBSD Foundation.
 			</DropdownMenu.Content>
 		</DropdownMenu.Root>
 	</header>
+
+	<PowerBanner node={initial.hostname} watch={power} class="mt-4" />
 
 	{#if condition !== 'healthy'}
 		<div

@@ -24,13 +24,18 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+type ClusterNodeView struct {
+	clusterModels.ClusterNode
+	Maintenance *clusterModels.NodeMaintenance `json:"maintenance,omitempty"`
+}
+
 // @Summary Get All Cluster Nodes
-// @Description Get all nodes in the cluster
+// @Description Get all nodes in the cluster, with the maintenance entry of each node that is in maintenance
 // @Tags Cluster
 // @Accept json
 // @Produce json
 // @Security BearerAuth
-// @Success 200 {object} internal.APIResponse[[]clusterModels.ClusterNode] "Success"
+// @Success 200 {object} internal.APIResponse[[]ClusterNodeView] "Success"
 // @Failure 401 {object} internal.APIResponse[any] "Unauthorized"
 // @Failure 403 {object} internal.APIResponse[any] "Forbidden"
 // @Failure 500 {object} internal.APIResponse[any] "Internal Server Error"
@@ -60,11 +65,27 @@ func Nodes(cS *cluster.Service, authService *auth.Service) gin.HandlerFunc {
 			}
 		}
 
-		c.JSON(200, internal.APIResponse[[]clusterModels.ClusterNode]{
+		maintenance, err := cS.NodesInMaintenance()
+		if err != nil {
+			c.JSON(500, internal.APIResponse[any]{Status: "error", Message: "list_nodes_failed", Error: err.Error()})
+			return
+		}
+		views := make([]ClusterNodeView, len(nodes))
+		for i, node := range nodes {
+			views[i].ClusterNode = node
+			if entry, ok := maintenance[node.NodeUUID]; ok {
+				if !can("/nodes/"+node.NodeUUID, auth.SysAudit) {
+					entry.Reason, entry.RequestedBy, entry.OperationUUID, entry.BootID = "", "", "", ""
+				}
+				views[i].Maintenance = &entry
+			}
+		}
+
+		c.JSON(200, internal.APIResponse[[]ClusterNodeView]{
 			Status:  "success",
 			Message: "nodes_listed",
 			Error:   "",
-			Data:    nodes,
+			Data:    views,
 		})
 	}
 }

@@ -50,6 +50,7 @@ export interface ResourceTreeItem {
 	nodeHostname?: string;
 	nextGuestId?: number;
 	meta?: string;
+	maintenance?: boolean;
 	stack?: string;
 	stackTitle?: string;
 	update?: boolean;
@@ -69,6 +70,7 @@ export interface ResourceTreeNodeInput {
 	label: string;
 	icon: string;
 	href: string;
+	maintenance?: boolean;
 	resources: ResourceTreeResource[];
 	nextGuestId?: number;
 }
@@ -348,6 +350,7 @@ function buildServerView(
 				icon: node.icon,
 				href: node.href,
 				nextGuestId: node.nextGuestId,
+				maintenance: node.maintenance,
 				children: children.length > 0 ? children : undefined
 			};
 		});
@@ -396,7 +399,8 @@ function buildFolderView(
 				id: node.id,
 				label: node.label,
 				icon: node.icon,
-				href: node.href
+				href: node.href,
+				maintenance: node.maintenance
 			}))
 		),
 		group(

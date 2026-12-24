@@ -73,6 +73,7 @@ type Service struct {
 	refreshAgain     map[string]bool
 	readImagesFn     func(ctx context.Context, pool string) ([]containerServiceInterfaces.Image, error)
 	checkLoginFn     func(ctx context.Context, credential containerModels.RegistryCredential) error
+	startAdmitFn     func() error
 }
 
 func NewContainerService(db *gorm.DB, gzfs *gzfs.Client) (*Service, error) {

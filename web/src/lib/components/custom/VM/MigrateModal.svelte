@@ -110,6 +110,7 @@
 			(candidate) =>
 				candidate.nodeUUID !== '' &&
 				candidate.status === 'online' &&
+				!candidate.maintenance &&
 				candidate.nodeUUID !== sourceUuid &&
 				candidate.hostname.trim().toLowerCase() !== sourceHostname
 		);

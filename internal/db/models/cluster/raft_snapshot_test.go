@@ -50,6 +50,7 @@ func allSnapshotModels() []any {
 		&EncryptionKey{},
 		&SylveUser{},
 		&SylveUserMFA{},
+		&NodeMaintenance{},
 		&OIDCUser{},
 		&AuthRealm{},
 		&models.User{},

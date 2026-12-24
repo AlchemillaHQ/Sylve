@@ -28,6 +28,7 @@
 	import { PeerRemovalConflictSchema } from '$lib/types/cluster/cluster';
 	import type { Column, Row } from '$lib/types/components/tree-table';
 	import { connection, planClusterLeaveRestart, reload } from '$lib/stores/api.svelte';
+	import { endNodeMaintenance, powerExitBlock } from '$lib/stores/power.svelte';
 	import { getClusterLeaveErrorMessage } from '$lib/utils/cluster';
 	import { handleAPIError, isAPIResponse, removeCache, updateCache } from '$lib/utils/http';
 	import { toast } from 'svelte-sonner';
@@ -302,6 +303,36 @@
 		{ initialValue: [] as ClusterNode[] }
 	);
 
+	let selectedNode = $derived(
+		nodes.current.find((node) => node.nodeUUID === selectedPeerRow?.id) ?? null
+	);
+	let canExitMaintenance = $derived(
+		!!selectedNode?.maintenance &&
+			!powerExitBlock(
+				selectedNode.hostname || selectedNode.nodeUUID,
+				selectedNode.status === 'online',
+				selectedNode.maintenance
+			)
+	);
+	let exitingMaintenance = $state(false);
+	let offlineExit = $state<ClusterNode | null>(null);
+	let offlineExitOpen = $state(false);
+	let offlineExitName = $derived(offlineExit ? offlineExit.hostname || offlineExit.nodeUUID : '');
+
+	async function exitMaintenance(node: ClusterNode) {
+		if (node.status !== 'online') {
+			offlineExit = node;
+			offlineExitOpen = true;
+			return;
+		}
+		exitingMaintenance = true;
+		try {
+			await endNodeMaintenance(node.hostname);
+		} finally {
+			exitingMaintenance = false;
+		}
+	}
+
 	function esc(value: unknown): string {
 		return String(value ?? '')
 			.replace(/&/g, '&amp;')
@@ -350,16 +381,22 @@
 						leader?: boolean;
 						status?: string;
 						hostname?: string;
+						maintenance?: boolean;
 					};
 
 					const online = data.status === 'online';
 					const icon = online ? 'mdi--server' : 'mdi--server-off';
-					const iconCls = online ? 'text-green-500' : 'text-muted-foreground';
+					const iconCls = data.maintenance
+						? 'text-amber-500'
+						: online
+							? 'text-green-500'
+							: 'text-muted-foreground';
+					const tip = data.maintenance ? ` title="${esc('In maintenance')}"` : '';
 					const name = data.hostname || String(data.id ?? '');
 					const nameHtml = data.leader
 						? `<span class="inline-flex items-center gap-1"><span class="icon-[mdi--crown] h-3.5 w-3.5 text-muted-foreground"></span><span>${esc(name)}</span></span>`
 						: esc(name);
-					return `<span class="inline-flex items-center gap-1.5"><span class="icon-[${icon}] h-4 w-4 ${iconCls}"></span><span>${nameHtml}</span></span>`;
+					return `<span class="inline-flex items-center gap-1.5"><span class="icon-[${icon}] h-4 w-4 ${iconCls}"${tip}></span><span>${nameHtml}</span></span>`;
 				}
 			},
 			{
@@ -455,6 +492,7 @@
 				sylveVersion: health?.sylveVersion ?? '',
 				sylveCommit: health?.sylveCommit ?? '',
 				status: health?.status ?? 'offline',
+				maintenance: !!health?.maintenance,
 				guestCount: node.guestIDs?.length ?? health?.guestIDs?.length ?? 0,
 				cpuUsage: health?.cpuUsage ?? 0,
 				memoryUsage: health?.memoryUsage ?? 0,
@@ -546,6 +584,9 @@
 				case 'remove':
 					modals.remove.open = true;
 					break;
+				case 'exit-maintenance':
+					if (selectedNode) void exitMaintenance(selectedNode);
+					break;
 			}
 		}}
 		size="sm"
@@ -601,6 +642,15 @@
 			{#if canRemovePeer}
 				{@render button('remove', 'mdi--account-remove-outline', 'Remove Peer', false)}
 			{/if}
+
+			{#if canExitMaintenance}
+				{@render button(
+					'exit-maintenance',
+					'mdi--wrench-check-outline',
+					'Exit Maintenance',
+					exitingMaintenance
+				)}
+			{/if}
 		{/if}
 	</div>
 	{#if guestOnlyLeaveConflict && !leaveRestarting}
@@ -648,6 +698,27 @@
 		},
 		onCancel: () => {
 			modals.reset.open = false;
+		}
+	}}
+></AlertDialog>
+
+<AlertDialog
+	open={offlineExitOpen}
+	title={`Take ${offlineExitName} out of maintenance?`}
+	description={`Once ${offlineExitName} leaves maintenance, the cluster may start the protected guests it still owns on other nodes, because it’s offline.`}
+	confirmLabel="Exit Maintenance"
+	loadingLabel="Exiting…"
+	keepOpenOnConfirm
+	onOpenChange={(open) => {
+		if (!open) offlineExitOpen = false;
+	}}
+	actions={{
+		onConfirm: async () => {
+			if (offlineExit) await endNodeMaintenance(offlineExitName, offlineExit.nodeUUID);
+			offlineExitOpen = false;
+		},
+		onCancel: () => {
+			offlineExitOpen = false;
 		}
 	}}
 ></AlertDialog>

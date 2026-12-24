@@ -279,6 +279,7 @@
 				id: n.nodeUUID,
 				label: nodeLabel,
 				icon: isOffline ? 'mdi--server-off' : 'fluent--storage-20-filled',
+				maintenance: !!found?.maintenance,
 				href: isOffline ? `/inactive-node` : `/${nodeLabel}/summary`,
 				resources: isOffline ? [] : resources,
 				nextGuestId: globalNextGuestId

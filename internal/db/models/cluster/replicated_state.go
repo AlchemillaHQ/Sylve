@@ -66,6 +66,7 @@ var replicatedStateManifest = []ReplicatedStateTable{
 	{Table: "backup_targets", Model: &BackupTarget{}},
 	{Table: "cluster_ssh_identities", Model: &ClusterSSHIdentity{}},
 	{Table: "encryption_keys", Model: &EncryptionKey{}},
+	{Table: "node_maintenances", Model: &NodeMaintenance{}},
 	{Table: "cluster_notes", Model: &ClusterNote{}},
 	{Table: "cluster_options", Model: &ClusterOption{}},
 }

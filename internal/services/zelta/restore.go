@@ -1170,6 +1170,9 @@ func (s *Service) registerRestoreJob() {
 
 func (s *Service) handleRestoreJobQueue(ctx context.Context, payload restoreJobPayload) error {
 	defer s.releaseReservedJob(payload.JobID)
+	if err := s.admitHostPower(); err != nil {
+		return err
+	}
 	admittedCtx, release, err := s.enterMutation(ctx)
 	if err != nil {
 		return err

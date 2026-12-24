@@ -557,6 +557,16 @@
 				<span class="icon-[mdi--account-outline] h-3 w-3 shrink-0"></span>
 				<span>{task.requestedBy || task.source || '-'}</span>
 			</span>
+			{#if task.source === 'power'}
+				<span class="shrink-0" aria-hidden="true">·</span>
+				<span
+					class="inline-flex shrink-0 items-center gap-1"
+					title="Part of a host reboot or shutdown"
+				>
+					<span class="icon-[mdi--power] h-3 w-3 shrink-0" aria-hidden="true"></span>
+					<span>Host power</span>
+				</span>
+			{/if}
 			<div class="ml-auto flex shrink-0 items-center gap-1">
 				{@render timeBadge('Created', 'icon-[mdi--calendar-plus]', task.createdAt)}
 				{#if task.startedAt}

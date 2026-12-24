@@ -19,6 +19,7 @@ import (
 	jailHandlers "github.com/alchemillahq/sylve/internal/handlers/jail"
 	"github.com/alchemillahq/sylve/internal/handlers/middleware"
 	containerServiceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services/container"
+	powerServiceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services/power"
 	"github.com/alchemillahq/sylve/internal/services/auth"
 	"github.com/alchemillahq/sylve/internal/services/container"
 	"github.com/alchemillahq/sylve/internal/services/lifecycle"
@@ -86,12 +87,16 @@ func queueTask(c *gin.Context, lifecycleService lifecycleRequester, ocid uint, a
 	}
 	task, outcome, err := lifecycleService.RequestActionWithPayload(c.Request.Context(), taskModels.GuestTypeContainer, ocid, action,
 		taskModels.LifecycleTaskSourceUser, strings.TrimSpace(c.GetString("Username")), encoded)
+	refusal, refused := powerServiceInterfaces.Refusal(err)
 	switch {
 	case errors.Is(err, lifecycle.ErrTaskInProgress), errors.Is(err, lifecycle.ErrMigrationActive):
 		fail(c, http.StatusConflict, "lifecycle_task_in_progress", err)
 		return
 	case errors.Is(err, container.ErrNotFound):
 		fail(c, http.StatusNotFound, "container_not_found", err)
+		return
+	case refused:
+		fail(c, http.StatusConflict, refusal, err)
 		return
 	case errors.Is(err, clusterModels.ErrGuestDeleteRequiresBackupJobsRemoved):
 		fail(c, http.StatusConflict, "container_"+action+"_rejected", err)

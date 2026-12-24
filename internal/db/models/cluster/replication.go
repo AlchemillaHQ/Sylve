@@ -1002,6 +1002,8 @@ func upsertReplicationPolicy(db *gorm.DB, policy *ReplicationPolicy, targets []R
 			}
 		}
 
+		crashRecovery, crashRestartMax := policy.CrashRecovery, policy.CrashRestartMax
+		poolHealthCheck, poolCapacityPct := policy.PoolHealthCheck, policy.PoolCapacityPct
 		if err := tx.Clauses(clause.OnConflict{
 			Columns: []clause.Column{{Name: "id"}},
 			DoUpdates: clause.AssignmentColumns([]string{
@@ -1031,6 +1033,16 @@ func upsertReplicationPolicy(db *gorm.DB, policy *ReplicationPolicy, targets []R
 		}).Create(policy).Error; err != nil {
 			return err
 		}
+		if err := tx.Model(&ReplicationPolicy{}).Where("id = ?", policy.ID).UpdateColumns(map[string]any{
+			"crash_recovery":    crashRecovery,
+			"crash_restart_max": crashRestartMax,
+			"pool_health_check": poolHealthCheck,
+			"pool_capacity_pct": poolCapacityPct,
+		}).Error; err != nil {
+			return err
+		}
+		policy.CrashRecovery, policy.CrashRestartMax = crashRecovery, crashRestartMax
+		policy.PoolHealthCheck, policy.PoolCapacityPct = poolHealthCheck, poolCapacityPct
 
 		return replaceReplicationPolicyTargets(tx, policy.ID, targets, existing.Targets, preserveTargetReadiness)
 	})

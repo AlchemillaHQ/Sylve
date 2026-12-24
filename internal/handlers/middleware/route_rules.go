@@ -203,6 +203,15 @@ var routeRules = map[string]routeRule{
 	"PUT /api/system/updates/monitoring":                superuser,
 	"PUT /api/system/updates/sylve/channel":             superuser,
 
+	"POST /api/system/power/preflight":                   need(pathNode, authSvc.SysPowerMgmt),
+	"POST /api/system/power/operations":                  need(pathNode, authSvc.SysPowerMgmt),
+	"POST /api/system/power/operations/:id/force-stop":   need(pathNode, authSvc.SysPowerMgmt),
+	"POST /api/system/power/operations/:id/cancel":       need(pathNode, authSvc.SysPowerMgmt),
+	"POST /api/system/power/operations/:id/resume":       need(pathNode, authSvc.SysPowerMgmt),
+	"POST /api/system/power/operations/:id/start-guests": need(pathNode, authSvc.SysPowerMgmt), // and Guest.PowerMgmt per guest, in the handler
+	"POST /api/system/power/maintenance/enter":           need(pathNode, authSvc.SysPowerMgmt),
+	"POST /api/system/power/maintenance/exit":            need(pathNode, authSvc.SysPowerMgmt),
+
 	"GET /api/auth/users":                          inHandler,
 	"GET /api/auth/grants":                         need(pathAccess, authSvc.SysAudit),
 	"POST /api/auth/grants":                        inHandler,

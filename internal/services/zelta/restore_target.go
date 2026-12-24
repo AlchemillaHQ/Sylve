@@ -711,6 +711,9 @@ func (s *Service) handleRestoreFromTargetQueue(
 	payload restoreFromTargetPayload,
 ) error {
 	s.setTargetRestoreToken(&s.queuedTargetRestoreTokens, payload.OperationToken, false)
+	if err := s.admitHostPower(); err != nil {
+		return err
+	}
 	admittedCtx, release, err := s.enterMutation(ctx)
 	if err != nil {
 		return err

@@ -25,12 +25,17 @@ export const connection = $state({
 	plannedRestart: null as null | {
 		disconnectObserved: boolean;
 		message: string;
+		title?: string;
 	}
 });
 
-export function planRestart(message: string): boolean {
+export function planRestart(message: string, title?: string): boolean {
 	const ownsRestartPlan = connection.plannedRestart === null;
-	connection.plannedRestart ??= { disconnectObserved: connection.sseConnected === false, message };
+	connection.plannedRestart ??= {
+		disconnectObserved: connection.sseConnected === false,
+		message,
+		title
+	};
 	return ownsRestartPlan;
 }
 

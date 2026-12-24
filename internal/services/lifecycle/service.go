@@ -16,6 +16,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/alchemillahq/sylve/internal/db"
@@ -26,6 +27,7 @@ import (
 	containerServiceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services/container"
 	jailServiceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services/jail"
 	libvirtServiceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services/libvirt"
+	powerServiceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services/power"
 	"github.com/alchemillahq/sylve/internal/logger"
 	"github.com/alchemillahq/sylve/internal/services/container"
 	"github.com/alchemillahq/sylve/internal/services/jail"
@@ -110,10 +112,84 @@ type Service struct {
 
 	migrateFn    MigrationExecutor
 	mutationGate mutationAdmission
+	powerAdmitFn func(action, source string) error
+
+	autostartDeferred atomic.Bool
 }
 
 func (s *Service) SetMigrationExecutor(fn MigrationExecutor) {
 	s.migrateFn = fn
+}
+
+func (s *Service) SetPowerAdmission(fn func(action, source string) error) {
+	s.powerAdmitFn = fn
+}
+
+func (s *Service) admitPower(action, source string) error {
+	if s.powerAdmitFn == nil {
+		return nil
+	}
+	return s.powerAdmitFn(action, source)
+}
+
+func (s *Service) WithTaskCreationLocked(fn func() error) error {
+	s.createMu.Lock()
+	defer s.createMu.Unlock()
+	return fn()
+}
+
+func (s *Service) BeginExternalTask(ctx context.Context, guestType string, guestID uint, action, source, requestedBy string) (uint, error) {
+	guestType = normalizeGuestType(guestType)
+	action = normalizeAction(action)
+	if guestID == 0 {
+		return 0, fmt.Errorf("invalid_guest_id")
+	}
+	if err := validateAction(guestType, action); err != nil {
+		return 0, err
+	}
+	s.createMu.Lock()
+	defer s.createMu.Unlock()
+	active, err := s.getConflictingActiveTask(ctx, guestType, guestID, action)
+	if err != nil || active != nil {
+		return 0, err
+	}
+	now := time.Now().UTC()
+	task := taskModels.GuestLifecycleTask{
+		GuestType:   guestType,
+		GuestID:     guestID,
+		Action:      action,
+		Source:      normalizeSource(source),
+		Status:      taskModels.LifecycleTaskStatusRunning,
+		RequestedBy: strings.TrimSpace(requestedBy),
+		Message:     "running",
+		StartedAt:   &now,
+	}
+	if err := s.DB.WithContext(ctx).Create(&task).Error; err != nil {
+		return 0, err
+	}
+	return task.ID, nil
+}
+
+func (s *Service) FinishExternalTask(taskID uint, message string, taskErr error) error {
+	if taskID == 0 {
+		return nil
+	}
+	updates := map[string]any{
+		"status":      taskModels.LifecycleTaskStatusSuccess,
+		"message":     message,
+		"error":       "",
+		"finished_at": time.Now().UTC(),
+	}
+	if taskErr != nil {
+		updates["status"] = taskModels.LifecycleTaskStatusFailed
+		updates["error"] = taskErr.Error()
+		if message == "" {
+			updates["message"] = "failed"
+		}
+	}
+	return s.DB.Model(&taskModels.GuestLifecycleTask{}).
+		Where("id = ? AND status = ?", taskID, taskModels.LifecycleTaskStatusRunning).
+		Updates(updates).Error
 }
 
 func (s *Service) SetStartupGuestReadinessChecker(fn func(string, uint) (bool, error)) {
@@ -563,6 +639,10 @@ func (s *Service) createTask(
 	s.createMu.Lock()
 	defer s.createMu.Unlock()
 
+	if err := s.admitPower(action, source); err != nil {
+		return nil, "", err
+	}
+
 	active, err := s.getConflictingActiveTask(ctx, guestType, guestID, action)
 	if err != nil {
 		return nil, "", err
@@ -746,6 +826,13 @@ func (s *Service) ExecuteTask(ctx context.Context, taskID uint) error {
 		return nil
 	}
 
+	if task.Status == taskModels.LifecycleTaskStatusQueued && startsGuest(task.Action) {
+		if err := s.admitPower(task.Action, task.Source); err != nil {
+			s.refuseQueuedTask(ctx, task, err)
+			return nil
+		}
+	}
+
 	now := time.Now().UTC()
 	claimed, err := s.claimTaskForExecution(ctx, task.ID, task.Action, now)
 	if err != nil {
@@ -828,6 +915,33 @@ func (s *Service) ExecuteTask(ctx context.Context, taskID uint) error {
 	}
 
 	return runErr
+}
+
+func startsGuest(action string) bool {
+	switch normalizeAction(action) {
+	case "start", "restart", "reboot":
+		return true
+	}
+	return false
+}
+
+func (s *Service) refuseQueuedTask(ctx context.Context, task taskModels.GuestLifecycleTask, cause error) {
+	result := s.DB.WithContext(ctx).Model(&taskModels.GuestLifecycleTask{}).
+		Where("id = ? AND status = ?", task.ID, taskModels.LifecycleTaskStatusQueued).
+		Updates(map[string]any{
+			"status":      taskModels.LifecycleTaskStatusFailed,
+			"message":     cause.Error(),
+			"error":       cause.Error(),
+			"finished_at": time.Now().UTC(),
+		})
+	if result.Error != nil {
+		logger.L.Warn().Err(result.Error).Uint("task_id", task.ID).Msg("guest_lifecycle_task_refusal_update_failed")
+		return
+	}
+	var refused taskModels.GuestLifecycleTask
+	if err := s.DB.WithContext(ctx).First(&refused, task.ID).Error; err == nil {
+		s.finalizeTerminalLifecycleTaskAudit(refused)
+	}
 }
 
 func (s *Service) claimTaskForExecution(ctx context.Context, taskID uint, action string, startedAt time.Time) (bool, error) {
@@ -1099,9 +1213,27 @@ func (s *Service) GetTask(taskID uint) (*taskModels.GuestLifecycleTask, error) {
 	return &task, nil
 }
 
+func (s *Service) ResumeDeferredAutostart(ctx context.Context) error {
+	if !s.autostartDeferred.CompareAndSwap(true, false) {
+		return nil
+	}
+	if err := s.EnqueueStartupAutostart(ctx); err != nil {
+		s.autostartDeferred.Store(true)
+		return err
+	}
+	return nil
+}
+
 func (s *Service) runStartupAutostart(ctx context.Context) error {
 	if err := ctx.Err(); err != nil {
 		return err
+	}
+	if err := s.admitPower("start", taskModels.LifecycleTaskSourceStartup); err != nil {
+		if errors.Is(err, powerServiceInterfaces.ErrNodeInMaintenance) {
+			s.autostartDeferred.Store(true)
+		}
+		logger.L.Info().Err(err).Msg("guest_autostart_deferred")
+		return nil
 	}
 	jails := []jailModels.Jail{}
 	if err := s.DB.WithContext(ctx).

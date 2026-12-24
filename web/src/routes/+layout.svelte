@@ -34,8 +34,6 @@
 	import { sleep } from '$lib/utils';
 	import '../app.css';
 	import { storage } from '$lib';
-	import { loadLocale } from 'wuchale/load-utils';
-	import type { Locales } from '$lib/types/common.js';
 	import { page } from '$app/state';
 	import Reboot from '$lib/components/custom/Initialization/Reboot.svelte';
 	import { getLocalBasicSettings } from '$lib/api/system/settings.js';
@@ -90,7 +88,6 @@
 	}
 
 	onMount(async () => {
-		loadLocale((storage.language || 'en') as Locales);
 		addTabulatorFilters();
 
 		if (isDemoMode) {
@@ -471,7 +468,9 @@
 									: 'icon-[mdi--connection] h-16 w-16'}
 							></span>
 							<p class="text-xl font-semibold text-foreground">
-								{restartPlanned ? 'Restarting Sylve' : 'Connection lost'}
+								{restartPlanned
+									? (connection.plannedRestart?.title ?? 'Restarting Sylve')
+									: 'Connection lost'}
 							</p>
 							<p class="text-sm text-muted-foreground">
 								{connection.plannedRestart?.message ?? 'Trying to reconnect to the server…'}

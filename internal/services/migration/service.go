@@ -55,11 +55,12 @@ const (
 )
 
 var (
-	ErrMigrationInProgress   = fmt.Errorf("migration_in_progress")
-	ErrTargetNodeOffline     = fmt.Errorf("target_node_offline")
-	ErrTargetAlreadyHasGuest = fmt.Errorf("target_already_has_guest")
-	ErrCancelNotAllowed      = fmt.Errorf("cancel_not_allowed_in_current_phase")
-	ErrNotMigrationTask      = fmt.Errorf("not_a_migration_task")
+	ErrMigrationInProgress     = fmt.Errorf("migration_in_progress")
+	ErrTargetNodeOffline       = fmt.Errorf("target_node_offline")
+	ErrTargetNodeInMaintenance = fmt.Errorf("target_node_in_maintenance")
+	ErrTargetAlreadyHasGuest   = fmt.Errorf("target_already_has_guest")
+	ErrCancelNotAllowed        = fmt.Errorf("cancel_not_allowed_in_current_phase")
+	ErrNotMigrationTask        = fmt.Errorf("not_a_migration_task")
 
 	errMigrationCancelled = errors.New("migration_cancelled")
 )
@@ -252,6 +253,12 @@ func (s *Service) ValidateMigration(ctx context.Context, req migrationIface.Migr
 	if strings.ToLower(targetNode.Status) != "online" {
 		result.Allowed = false
 		result.Reasons = append(result.Reasons, "target_node_offline")
+		return result, nil
+	}
+
+	if err := s.requireTargetNotInMaintenance(req.TargetNodeUUID); err != nil {
+		result.Allowed = false
+		result.Reasons = append(result.Reasons, err.Error())
 		return result, nil
 	}
 
@@ -452,6 +459,17 @@ var resolveMigrationJailNetworkAttachment = func(
 ) (networkAttachment.Contract, error) {
 	contract, _, err := jail.ResolveEffectiveNetworkAttachment(db, network)
 	return contract, err
+}
+
+func (s *Service) requireTargetNotInMaintenance(targetNodeUUID string) error {
+	maintenance, err := clusterModels.NodeMaintenanceFor(s.DB, targetNodeUUID)
+	if err != nil {
+		return fmt.Errorf("target_maintenance_lookup_failed: %w", err)
+	}
+	if maintenance != nil {
+		return ErrTargetNodeInMaintenance
+	}
+	return nil
 }
 
 func (s *Service) requireTargetGuestRecordAbsent(
@@ -753,6 +771,9 @@ func (s *Service) phaseFinalCutoverRevalidation(
 	}
 	if !strings.EqualFold(strings.TrimSpace(targetNode.Status), "online") {
 		return ErrTargetNodeOffline
+	}
+	if err := s.requireTargetNotInMaintenance(mp.TargetNodeUUID); err != nil {
+		return err
 	}
 	if err := s.Cluster.CheckGuestBackupTargetsForMigration(
 		ctx, task.GuestType, task.GuestID, mp.TargetNodeUUID,

@@ -84,6 +84,9 @@ func (s *Service) phasePreflight(ctx context.Context, mp *migrationPayload, task
 	if err := s.DB.Where("node_uuid = ?", mp.TargetNodeUUID).First(&targetNode).Error; err != nil {
 		return fmt.Errorf("target_node_not_found: %w", err)
 	}
+	if err := s.requireTargetNotInMaintenance(mp.TargetNodeUUID); err != nil {
+		return err
+	}
 	if err := s.Cluster.CheckGuestBackupTargetsForMigration(
 		ctx, task.GuestType, task.GuestID, mp.TargetNodeUUID,
 	); err != nil {
@@ -679,7 +682,8 @@ func (s *Service) phaseStopSource(ctx context.Context, mp *migrationPayload, tas
 		if s.Libvirt == nil {
 			return fmt.Errorf("vm_runtime_service_unavailable")
 		}
-		stopSource = func() error { return s.Libvirt.PerformActionContext(ctx, task.GuestID, "stop") }
+		action := s.vmSourceStopAction()
+		stopSource = func() error { return s.Libvirt.PerformActionContext(ctx, task.GuestID, action) }
 	case taskModels.GuestTypeJail:
 		if s.Jail == nil {
 			return fmt.Errorf("jail_runtime_service_unavailable")
@@ -1110,4 +1114,20 @@ func filterParentDatasets(datasets []string) []string {
 		}
 	}
 	return out
+}
+
+func (s *Service) vmSourceStopAction() string {
+	localNodeID := ""
+	if s.Cluster != nil {
+		localNodeID = s.Cluster.LocalNodeID()
+	}
+	maintenance, err := clusterModels.NodeMaintenanceFor(s.DB, localNodeID)
+	if err != nil {
+		logger.L.Warn().Err(err).Msg("migration_source_maintenance_lookup_failed_stopping_hard")
+		return "stop"
+	}
+	if maintenance != nil {
+		return "shutdown"
+	}
+	return "stop"
 }

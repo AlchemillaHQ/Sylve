@@ -243,7 +243,18 @@ func typedSocketOperationRequiresMutation(operation string) bool {
 		consoleprotocol.OperationDatacenterClusterStatus,
 		consoleprotocol.OperationDatacenterClusterMembers,
 		consoleprotocol.OperationDatacenterClusterGuestIDsList,
-		consoleprotocol.OperationDatacenterClusterReaddress:
+		consoleprotocol.OperationDatacenterClusterReaddress,
+		consoleprotocol.OperationHostStatus,
+		consoleprotocol.OperationHostPreflight,
+		consoleprotocol.OperationHostStart,
+		consoleprotocol.OperationHostGet,
+		consoleprotocol.OperationHostForceStop,
+		consoleprotocol.OperationHostCancel,
+		consoleprotocol.OperationHostResume,
+		consoleprotocol.OperationHostStartGuests,
+		consoleprotocol.OperationHostShutdownGuests,
+		consoleprotocol.OperationHostInstallHook,
+		consoleprotocol.OperationHostMaintenance:
 		return false
 	default:
 		return true
@@ -447,6 +458,22 @@ func processSocketRequestAdmitted(ctx *Context, req socketRequest) socketRespons
 			return processDatacenterClusterReaddressSocketRequest(ctx, req.Payload)
 		case consoleprotocol.OperationDatacenterClusterRepairAddress:
 			return processDatacenterClusterRepairAddressSocketRequest(ctx, req.Payload)
+		case consoleprotocol.OperationHostStatus:
+			return processHostStatusSocketRequest(ctx, req.Payload)
+		case consoleprotocol.OperationHostPreflight:
+			return processHostPreflightSocketRequest(ctx, req.Payload)
+		case consoleprotocol.OperationHostStart:
+			return processHostStartSocketRequest(ctx, req.Payload)
+		case consoleprotocol.OperationHostGet, consoleprotocol.OperationHostForceStop, consoleprotocol.OperationHostCancel, consoleprotocol.OperationHostStartGuests:
+			return processHostOperationSocketRequest(ctx, req.Payload, req.Operation)
+		case consoleprotocol.OperationHostResume:
+			return processHostResumeSocketRequest(ctx, req.Payload)
+		case consoleprotocol.OperationHostShutdownGuests:
+			return processHostShutdownGuestsSocketRequest(ctx, req.Payload)
+		case consoleprotocol.OperationHostInstallHook:
+			return processHostInstallHookSocketRequest(ctx, req.Payload)
+		case consoleprotocol.OperationHostMaintenance:
+			return processHostMaintenanceSocketRequest(ctx, req.Payload)
 		default:
 			return socketResponse{Error: "unknown_operation"}
 		}

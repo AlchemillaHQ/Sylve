@@ -599,6 +599,13 @@ export function getNodeNavigation(
 					]
 				},
 				{
+					id: 'system-power',
+					label: 'Power',
+					icon: 'icon-[mdi--power]',
+					href: `/${node}/system/power`,
+					need: host
+				},
+				{
 					id: 'system-tunables',
 					label: 'Tunables',
 					icon: 'icon-[mdi--tune-variant]',
