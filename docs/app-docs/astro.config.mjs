@@ -186,6 +186,16 @@ export default defineConfig({
                                         },
                                         'guides/node/network/routes',
                                         {
+                                            label: 'Firewall',
+                                            collapsed: true,
+                                            items: [
+                                                'guides/node/network/firewall/traffic',
+                                                'guides/node/network/firewall/nat',
+                                                'guides/node/network/firewall/advanced',
+                                                'guides/node/network/firewall/logs',
+                                            ],
+                                        },
+                                        {
                                             label: 'DHCP & DNS',
                                             collapsed: true,
                                             items: [
@@ -195,24 +205,6 @@ export default defineConfig({
                                                     label: 'Config',
                                                     slug: 'guides/node/network/dhcp-dns/config',
                                                 },
-                                            ],
-                                        },
-                                        {
-                                            label: 'Firewall',
-                                            collapsed: true,
-                                            items: [
-                                                'guides/node/network/firewall/logs',
-                                                'guides/node/network/firewall/traffic',
-                                                'guides/node/network/firewall/nat',
-                                                'guides/node/network/firewall/advanced',
-                                            ],
-                                        },
-                                        {
-                                            label: 'mDNS',
-                                            collapsed: true,
-                                            items: [
-                                                'guides/node/network/mdns/records',
-                                                'guides/node/network/mdns/settings',
                                             ],
                                         },
                                         {
@@ -227,6 +219,14 @@ export default defineConfig({
                                                         'guides/node/network/wireguard/clients',
                                                     ],
                                                 },
+                                            ],
+                                        },
+                                        {
+                                            label: 'mDNS',
+                                            collapsed: true,
+                                            items: [
+                                                'guides/node/network/mdns/records',
+                                                'guides/node/network/mdns/settings',
                                             ],
                                         },
                                     ],
