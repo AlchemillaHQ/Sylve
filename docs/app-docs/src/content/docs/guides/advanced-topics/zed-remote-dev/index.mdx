@@ -1,0 +1,97 @@
+---
+title: Zed Remote Development
+description: Edit code on a FreeBSD host from Zed on Linux or macOS, using Zed's remote development over SSH.
+---
+
+[Zed](https://zed.dev) can edit a project that lives on another machine: the editor runs locally and a small Zed server runs on the remote host over SSH. This is how we develop Sylve from a Linux or macOS laptop against a FreeBSD machine.
+
+Zed does not ship a FreeBSD remote server yet. FreeBSD runs Linux binaries well, though, so this guide has FreeBSD run Zed's Linux server instead. The background and the kernel bug it uncovered are in [Lying to Zed to get its remote server running on FreeBSD](https://hayzam.com/blog/03-lying-to-zeds-remote-editor/).
+
+You need:
+
+- Zed on your local machine
+- An **amd64** FreeBSD host you can reach with `ssh`
+- On that host, **FreeBSD 15.2-RELEASE or later**, or a `stable/15` or `main` kernel that includes commit [`ec6629628cb`](https://github.com/freebsd/freebsd-src/commit/ec6629628cbed2816f27aed8a6d5f9eb3521c1c1). Older kernels connect but show an empty project tree; see [Troubleshooting](#troubleshooting).
+
+## Enable Linux Binary Compatibility
+
+On the FreeBSD host, as root:
+
+```sh
+sysrc linux_enable=YES
+service linux start
+pkg install -y linux_base-rl9
+kldstat -m linux64
+```
+
+The last command should print the `linux64` module.
+
+## Make Zed Choose Its Linux Server
+
+When Zed connects, it asks the host for its platform with `uname -sm`. FreeBSD answers `FreeBSD amd64`, Zed has no server for that, and the connection stops. A small wrapper answers `Linux x86_64` to that one question and passes every other call to the real `uname`.
+
+Sign in to the host as the user you will connect with, save this as `~/.local/bin/uname`:
+
+```sh
+#!/bin/sh
+case "$#:$*" in
+  1:-sm|1:-ms) printf 'Linux x86_64\n' ;;
+  *) exec /usr/bin/uname "$@" ;;
+esac
+```
+
+and make it executable:
+
+```sh
+chmod +x ~/.local/bin/uname
+```
+
+Zed runs its commands in a non-interactive SSH session, so `~/.local/bin` must come first on `PATH` there too, not only in your interactive shell. For zsh, add this to `~/.zshenv`:
+
+```sh
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+For csh or tcsh, add this to `~/.cshrc`:
+
+```sh
+set path = (~/.local/bin $path)
+```
+
+For other shells, use their equivalent for non-interactive sessions. Then check from your local machine:
+
+```sh
+ssh user@host 'uname -sm'
+```
+
+It should print `Linux x86_64`, while `ssh user@host 'uname -a'` still reports FreeBSD.
+
+## Connect From Zed
+
+In Zed, run **projects: open remote** from the command palette, choose **Connect New Server**, and enter `ssh user@host`. Then open the folder you want to work in, such as your Sylve clone.
+
+The first connection uploads Zed's Linux server to `~/.zed_server/` on the host. To follow it, run this on the host:
+
+```sh
+tail -f ~/.local/share/zed/logs/server-workspace-*.log
+```
+
+To build and run Sylve from there, continue with [Code contributions](/guides/contributing/code-contributions/).
+
+:::note[Prefer a native server?]
+The `editors/zed` port also builds a native FreeBSD remote server that you can place in `~/.zed_server/`; its install message explains how. It must match your local Zed version exactly and can lag behind Zed's frequent releases, while the Linux server always follows Zed's own downloads.
+:::
+
+## Troubleshooting
+
+**The connection succeeds but the project tree is empty.** The server log shows:
+
+```text
+error processing entry failed to read directory entry
+Caused by:
+    Invalid argument (os error 22)
+```
+
+The host's kernel has a regression in Linux directory listing. Commit [`ec6629628cb`](https://github.com/freebsd/freebsd-src/commit/ec6629628cbed2816f27aed8a6d5f9eb3521c1c1) fixes it in `main`, `stable/15`, and `releng/15.2`, so FreeBSD 15.2-RELEASE includes it. Update the host, reboot, and confirm the running kernel with `uname -v`.
+
+**Zed cannot find a server for the host.** The wrapper is not on `PATH` for non-interactive SSH sessions. Run the `ssh user@host 'uname -sm'` check above and fix the shell startup file until it prints `Linux x86_64`.

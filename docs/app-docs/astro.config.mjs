@@ -23,6 +23,7 @@ export default defineConfig({
         '/guides/deployments/technitium-dns-jail': '/guides/one-shot-guides/technitium-dns-jail',
         '/guides/deployments/jellyfin-jail': '/guides/one-shot-guides/jellyfin-jail',
         '/guides/deployments/rocky-linux-jail': '/guides/one-shot-guides/rocky-linux-jail',
+        '/guides/one-shot-guides/zed-remote-dev': '/guides/advanced-topics/zed-remote-dev',
         '/guides/node/cli-console/jails/networking-shell': '/guides/node/cli-console/jails/networking',
         '/guides/node/settings/authentication/users/local': '/guides/node/authentication/users/pam',
         '/guides/node/authentication/users/local': '/guides/node/authentication/users/pam',
@@ -524,7 +525,6 @@ export default defineConfig({
                                 'guides/one-shot-guides/rocky-linux-jail',
                                 'guides/one-shot-guides/kde-desktop-jail',
                                 'guides/one-shot-guides/simple-samba-share',
-                                'guides/one-shot-guides/zed-remote-dev',
                             ],
                         },
                         {
@@ -532,6 +532,7 @@ export default defineConfig({
                             collapsed: true,
                             items: [
                                 'guides/advanced-topics/jailing-sylve',
+                                'guides/advanced-topics/zed-remote-dev',
                             ],
                         },
                     ],

@@ -9,7 +9,9 @@ import ComparisonTable from '../../components/ComparisonTable.astro';
 
 Sylve is an open-source control plane for FreeBSD. It manages virtual machines, containers, storage, file sharing, networking, firewalls, WireGuard, TLS, dynamic DNS, monitoring and notifications from one place, so you don't need a pile of shell scripts. The backend is written in **Go**, with a **SvelteKit** frontend.
 
-Sylve itself is lightweight. It runs smoothly on systems with less than 512 MB of RAM and a single shared vCPU, even as a member of a cluster, leaving the rest of the host to your workloads.
+For all that, the footprint is small: Sylve runs smoothly on systems with less than 512 MB of RAM and a single shared vCPU, even as a member of a cluster, leaving the rest of the host to your workloads.
+
+[Alchemilla](https://alchemilla.io), a technology company founded in Chennai, India, builds and maintains Sylve. Several of our primary maintainers are also FreeBSD src and ports committers, so we work on FreeBSD itself, not just on top of it, and the project is funded in part by the [FreeBSD Foundation](https://freebsdfoundation.org).
 
 To get started, [download the FreeBSD + Sylve ISO](https://github.com/AlchemillaHQ/Sylve/releases/download/tip/FreeBSD%2BSylve-15-STABLE-Installer-amd64.iso) and boot it. The installer sets up FreeBSD, Sylve and its dependencies in one pass. Already running FreeBSD 15 or newer? Advanced users can use `pkg install sylve` instead, but the package is updated less often than an ISO install. See [Getting Started](/getting-started/) for details.
 
@@ -28,7 +30,3 @@ Use the ISO for new hosts. `pkg install sylve` only adds Sylve: it doesn't insta
 ### Why Sylve? Why not Proxmox, TrueNAS, Cockpit, or others?
 
 <ComparisonTable />
-
-### The People Behind Sylve
-
-Sylve is built and maintained by [Alchemilla](https://alchemilla.io), a technology company founded in 2021 in Chennai, India. Our team includes FreeBSD src and ports committers, so we work on FreeBSD itself, not just on top of it. Sylve has also received funding from the [FreeBSD Foundation](https://freebsdfoundation.org).
