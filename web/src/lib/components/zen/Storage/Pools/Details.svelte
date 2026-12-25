@@ -108,7 +108,11 @@ under sponsorship from the FreeBSD Foundation.
 	let detail = $derived(status.current ?? null);
 	let groups = $derived(topologyGroups(pool, detail, disks));
 	let devices = $derived(groups.flatMap((group) => deviceLeaves(group.nodes)));
-	let errors = $derived(deviceErrorSummary(groups.flatMap((group) => group.nodes)));
+	let errors = $derived(
+		deviceErrorSummary(
+			groups.filter((group) => group.key !== 'spares').flatMap((group) => group.nodes)
+		)
+	);
 
 	async function refreshStatus() {
 		const version = ++statusRevision;
