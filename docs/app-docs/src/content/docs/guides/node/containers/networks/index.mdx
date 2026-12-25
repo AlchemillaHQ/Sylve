@@ -3,12 +3,22 @@ title: Networks
 description: Create NAT and switch networks for containers.
 ---
 
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
 import containerNetworksOverview from './container-networks-overview.webp';
+import containerNetworksOverviewZen from './container-networks-overview-zen.webp';
 import containerNetworksNew from './container-networks-new.webp';
+import containerNetworksNewZen from './container-networks-new-zen.webp';
 
 The **Networks** page lists the networks containers can attach to. A container network is either a NAT network on a private bridge, or attached to one of the node's [switches](/guides/node/network/switches/standard/).
 
-<img src={containerNetworksOverview.src} alt="Networks table with the default NAT network, a stack network, and a switch network, showing Switch, Bridge, Subnet, Gateway, and Range" />
+<ModeImage
+  commander={containerNetworksOverview}
+  zen={containerNetworksOverviewZen}
+  alt="Networks table with default, lan-apps, weavestream, and web showing Switch, Bridge, Subnet, Gateway, and Range"
+  zenAlt="Containers Networks page in Zen mode listing default, lan-apps, weavestream, and web with Connection, Subnet, Addresses, and Used By"
+/>
+
+<Commander>
 
 | Column | Meaning |
 | --- | --- |
@@ -17,6 +27,20 @@ The **Networks** page lists the networks containers can attach to. A container n
 | **Bridge** | The bridge interface. NAT networks use `sylc<id>`. |
 | **Subnet** / **Gateway** | The network's IPv4 subnet and gateway. |
 | **Range** | The addresses Sylve assigns to containers, when limited. |
+
+</Commander>
+
+<Zen>
+
+| Column | Meaning |
+| --- | --- |
+| **Network** | The network's name and bridge, with a **Default** or **Stack** badge where it applies. |
+| **Connection** | **NAT** through the node, or the switch's name and type. |
+| **Subnet** | The subnet and gateway. |
+| **Addresses** | The container address range, or **Whole Subnet**. |
+| **Used By** | The containers attached to the network, or **Unused**. |
+
+</Zen>
 
 Sylve creates two kinds of network for you:
 
@@ -35,14 +59,31 @@ Sylve creates two kinds of network for you:
 Sylve adds firewall NAT rules so containers on NAT networks can reach outside networks.
 
 :::caution
-On switch networks, Sylve assigns addresses from the subnet itself and does not use DHCP. Set **Range Start** and **Range End** to a block that no DHCP server or other host on the network uses, or containers can take addresses that are already in use.
+On switch networks, Sylve assigns addresses from the subnet itself and does not use DHCP. Set <Commander inline>**Range Start** and **Range End**</Commander><Zen inline>**First Address** and **Last Address**</Zen> to a block that no DHCP server or other host on the network uses, or containers can take addresses that are already in use.
 :::
 
 ## Create a network
 
+<Commander>
+
 Select **New**.
 
-<img src={containerNetworksNew.src} alt="New Network dialog attached to a switch with a subnet, gateway, and address range" />
+</Commander>
+
+<Zen>
+
+Select **New Network**.
+
+</Zen>
+
+<ModeImage
+  commander={containerNetworksNew}
+  zen={containerNetworksNewZen}
+  alt="New Network dialog attached to the LAN switch with subnet 192.168.1.0/24, gateway 192.168.1.1, and range 192.168.1.230 to 192.168.1.240"
+  zenAlt="New Network dialog in Zen mode with Name iot, Connection Switch, Switch LAN, Subnet 192.168.1.0/24, Gateway 192.168.1.1, First Address 192.168.1.230, and Last Address 192.168.1.240"
+/>
+
+<Commander>
 
 | Field | Behavior |
 | --- | --- |
@@ -52,12 +93,37 @@ Select **New**.
 | **Gateway** | Defaults to the first address in the subnet. Required for a switch, where it should be the router on that network. |
 | **Range Start** / **Range End** | Optional. Limit the addresses given to containers. |
 
+</Commander>
+
+<Zen>
+
+| Field | Behavior |
+| --- | --- |
+| **Name** | Required. Letters, digits, and hyphens, up to 63 characters. `host` is reserved. |
+| **Connection** | **NAT** for a private bridge, or **Switch** for a network attached to a switch. |
+| **Switch** | Shown for **Switch**. Choose the switch whose network containers join. |
+| **Subnet** | An IPv4 network such as `10.89.5.0/24`. Use the network address, not a host address. For NAT, leave empty to use the first free `10.89.N.0/24`. Required for a switch. |
+| **Gateway** | Defaults to the first address in the subnet. Required for a switch, where it should be the router on that network. |
+| **First Address** / **Last Address** | Optional. Limit the addresses given to containers. |
+
+</Zen>
+
 A NAT subnet must not overlap another container network or any address on the node's interfaces. The gateway and range must be inside the subnet.
 
 Networks cannot be edited. To change one, delete it and create it again.
 
 ## Delete a network
 
+<Commander>
+
 Select a network and **Delete**. A network that a container uses cannot be deleted. Move those containers to another network first from their [Network](/guides/node/containers/network/) tab.
+
+</Commander>
+
+<Zen>
+
+Open the network's actions menu and select **Delete**. A network that a container uses cannot be deleted. Move those containers to another network first from their [Network](/guides/node/containers/network/) tab.
+
+</Zen>
 
 Creating and deleting networks requires `Sys.Modify` on the node.
