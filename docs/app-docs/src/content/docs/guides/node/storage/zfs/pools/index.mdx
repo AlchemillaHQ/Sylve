@@ -82,27 +82,12 @@ Creating, replacing, detaching, or deleting a pool changes real storage. Confirm
 
 Sylve offers only disks and partitions that look free for use:
 
-<Commander>
-
 | Source | Offered when | Not offered when |
 | --- | --- | --- |
-| **Raw disk** | The disk has no partitions, no GPT partition table, and is not in an imported pool. | It is partitioned, has an empty GPT table, or is already in a pool. |
-| **Partition** | The parent disk is partitioned and has no EFI partition, and the partition is not part of a Data VDEV in a pool that Sylve manages. | The parent disk contains an EFI partition, or the partition is already in a managed pool's Data VDEV. |
+| **Raw disk** | The disk has no partitions and is not used by ZFS or any imported pool. | It has an empty GPT partition table. Clear it or create a partition on it first. |
+| **Partition** | The partition is unused, its type is ZFS or not set, and no imported pool uses it. | Its disk has a boot, EFI, or swap partition, or the partition holds something other than ZFS. |
 
-Commander does not check other uses of a partition, such as a log, cache, or spare device, a pool that Sylve does not manage, or another filesystem. Check **Storage → Disks** before you use one.
-
-</Commander>
-
-<Zen>
-
-| Source | Offered when | Shown but unavailable when |
-| --- | --- | --- |
-| **Whole disk** | The disk has no partitions and is not used by ZFS or a pool. | It has an empty GPT partition table. Clear it or create a partition on it first. |
-| **Partition** | The partition is unused and its type is ZFS or not set. | Its disk has a boot, EFI, or swap partition, or it holds something other than ZFS. |
-
-Partitioned disks are offered only as their partitions, never as a whole disk. Boot, EFI, and swap partitions are never offered, and unavailable devices are listed last with the reason.
-
-</Zen>
+Partitioned disks are offered only as their partitions, never as a whole disk, and boot, EFI, and swap partitions are never offered. <Commander inline>Devices that cannot be used are left out of the list.</Commander><Zen inline>Devices that cannot be used are listed last, with the reason.</Zen>
 
 A VDEV is a group of devices that ZFS treats as one storage unit. A pool must have at least one **Data** VDEV. The layout of the Data VDEVs determines the pool's capacity and failure tolerance. Adding a cache, log, special, or dedup VDEV does not make an unprotected Data VDEV redundant.
 
@@ -252,13 +237,8 @@ The **Options** tab applies creation-time properties and an optional mount point
 | **Auto Expand** | Lets ZFS expand eligible devices when their capacity grows. Off by default. | Enable only when that behavior matches your storage plan. |
 | <Commander inline>**Auto Trim**</Commander><Zen inline>**Auto TRIM**</Zen> | Controls automatic discard or trim behavior. Off by default. | Enable it only for storage that supports trim appropriately. |
 | **Delegation** | Controls ZFS delegated administration. On by default. | Keep the default unless you have a defined delegation model. |
+| **Auto Replace** | Lets a spare take over automatically when a device fails. Off by default. | Available once the pool has a spare. |
 | **Fail Mode** | Controls how ZFS responds when it cannot complete I/O: `wait`, `continue`, or `panic`. | `wait` is the default. Change it only with a clear recovery policy. `panic` can crash the node if the pool fails. |
-
-<Zen>
-
-Zen also offers **Auto Replace**, which lets a spare take over automatically when a device fails. It is off by default and available once the pool has a spare.
-
-</Zen>
 
 <ModeImage
   commander={complexOptions}
@@ -425,7 +405,7 @@ A scrub can create substantial I/O on a busy pool. Schedule it for an appropriat
 
 <Commander>
 
-Select a pool and choose **Edit** to change its comment, Auto Expand, Auto Trim, Delegation, Fail Mode, and eligible spares. Spare management is available for pools with a mirror or RAIDZ layout. Sylve validates that any selected spare is large enough for the pool.
+Select a pool and choose **Edit** to change its comment, Auto Expand, Auto Trim, Delegation, Fail Mode, and eligible spares. **Auto Replace** and spare management are available for pools with a mirror or RAIDZ layout. Sylve validates that any selected spare is large enough for the pool.
 
 </Commander>
 
