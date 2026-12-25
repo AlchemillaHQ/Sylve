@@ -12,6 +12,7 @@ package auth
 
 import (
 	"errors"
+	"strings"
 
 	"github.com/alchemillahq/sylve/internal/config"
 	"github.com/msteinert/pam/v2"
@@ -42,6 +43,10 @@ var pamAuthenticate = func(service, username, password string) error {
 }
 
 func (s *Service) AuthenticatePAM(username, password string) (bool, error) {
+	if strings.ContainsRune(username, 0) || strings.ContainsRune(password, 0) {
+		return false, nil
+	}
+
 	err := pamAuthenticate(config.GetPAMService(), username, password)
 	if errors.Is(err, pam.ErrAuth) || errors.Is(err, pam.ErrUserUnknown) {
 		return false, nil
