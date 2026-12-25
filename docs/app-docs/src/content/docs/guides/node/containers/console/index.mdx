@@ -3,15 +3,24 @@ title: Console
 description: Open a shell inside a running container from the browser.
 ---
 
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
 import containerConsole from './container-console.webp';
+import containerConsoleZen from './container-console-zen.webp';
 
 The **Console** tab opens a shell inside a running container. Sylve starts `/bin/sh` in the container with `podman exec`, so the image must include `/bin/sh`.
 
-<img src={containerConsole.src} alt="Console tab with a shell prompt inside a running container" />
+<ModeImage
+  commander={containerConsole}
+  zen={containerConsoleZen}
+  alt="Console tab with a shell prompt inside the running redis container showing redis-cli info server output"
+  zenAlt="redis container Console tab in Zen mode with Connected status, toolbar controls, and output of redis-cli info server | head -14 showing Redis 8.12.2 on FreeBSD 16.0-CURRENT"
+/>
 
 The console is available only while the container is running.
 
 ## Toolbar
+
+<Commander>
 
 | Control | Behavior |
 | --- | --- |
@@ -19,7 +28,42 @@ The console is available only while the container is running.
 | Broom | Clears the screen. |
 | Cog | Opens console settings: font size from `8` to `24`, background, and foreground colors. |
 
-Press **Ctrl** and **+** or **-** to change the font size.
+</Commander>
+
+<Zen>
+
+The toolbar has a status dot with **Connected**, **Connecting…**, or **Disconnected**, and these controls:
+
+| Control | Behavior |
+| --- | --- |
+| **Disconnect** / **Connect** | Closes or reopens the session. |
+| Clear the terminal | Clears the screen. |
+| Terminal settings | Opens the **Terminal Settings** dialog: **Font Size** from `8` to `24`, **Background**, and **Text** colors. |
+| Full screen / Exit full screen | Expands the console to fill the browser window. |
+
+</Zen>
+
+Press `Ctrl` and `+` or `-` to change the font size. On macOS, use `Command` instead of `Ctrl`.
+
+<Commander>
+
+Open the settings icon to change the console appearance:
+
+| Setting | Effect |
+| --- | --- |
+| **Font Size** | Sets the terminal font from 8 to 24 pixels. The default is 14 pixels. |
+| **Background** | Changes the terminal background colour in this browser. |
+| **Foreground** | Changes the terminal text colour in this browser. |
+
+</Commander>
+
+<Zen>
+
+In **Terminal Settings**, **Reset** restores the default font size and colors, and **Done** closes the dialog.
+
+</Zen>
+
+These settings are stored in the browser separately for each container on each node. They do not change the container or another administrator's console.
 
 ## Sessions
 
