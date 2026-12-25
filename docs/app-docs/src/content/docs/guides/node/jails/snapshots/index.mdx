@@ -3,10 +3,15 @@ title: Snapshots
 description: Create, inspect, roll back, and delete recursive ZFS snapshots for a jail.
 ---
 
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
 import overview from './jail-snapshots-overview.webp';
+import overviewZen from './jail-snapshots-overview-zen.webp';
 import createSnapshot from './jail-snapshot-create.webp';
+import createSnapshotZen from './jail-snapshot-create-zen.webp';
 import rollbackSnapshot from './jail-snapshot-rollback.webp';
+import rollbackSnapshotZen from './jail-snapshot-rollback-zen.webp';
 import deleteSnapshot from './jail-snapshot-delete.webp';
+import deleteSnapshotZen from './jail-snapshot-delete-zen.webp';
 
 The **Snapshots** page manages point-in-time recovery states for a jail. Each entry represents a recursive ZFS snapshot of the jail's root dataset tree together with the jail metadata and host-side configuration needed for restoration.
 
@@ -16,6 +21,7 @@ Snapshots remain on the jail's storage pool and depend on that pool remaining he
 
 ## Understand the snapshot tree
 
+<Commander>
 Snapshots are displayed in creation order as a parent and child tree. A new snapshot becomes a child of the most recently created managed snapshot.
 
 | Column | Meaning |
@@ -25,26 +31,49 @@ Snapshots are displayed in creation order as a parent and child tree. A new snap
 | **Created** | Relative creation time. Hover over it to see the full local timestamp. |
 
 Select one snapshot to reveal its **Rollback** and **Delete** actions. The search field filters the table without changing the snapshot lineage.
+</Commander>
 
-<img
-  src={overview.src}
+<Zen>
+Snapshots are listed as a flat table, newest first. Each entry shows the snapshot name with its description below it.
+
+| Column | Meaning |
+| --- | --- |
+| **Name** | The snapshot's name, with its optional description underneath. |
+| **Created** | Relative creation time. Hover over it to see the full local timestamp. |
+| **Size** | The space used by the snapshot when ZFS reports it. |
+
+Open the actions button on a row to choose **Roll Back** or **Delete**.
+</Zen>
+
+<ModeImage
+  commander={overview}
+  zen={overviewZen}
   alt="Jail Snapshots page showing snapshot names, descriptions, creation times, and lineage"
+  zenAlt="Jail Snapshots in Zen mode listing PostgreSQL 17 installed and Clean base newest first with their descriptions, creation times, and sizes"
 />
 
 ## Create a snapshot
 
+<Commander>
 Select **New**, enter a name, optionally add a description, and choose **Create Snapshot**.
+</Commander>
+
+<Zen>
+Select **Take Snapshot**, enter a **Name** and optional **Description**, and select **Take Snapshot** in the **Take Snapshot** dialog.
+</Zen>
 
 - The name is required and can contain up to 128 characters.
-- The description is optional and can contain up to 4096 characters.
+- The description is optional and can contain up to 4096 bytes.
 - Sylve generates a unique underlying ZFS snapshot name from the supplied name and creation time.
 - The jail may be running or stopped during creation.
 
 Before creating the recursive ZFS snapshot, Sylve refreshes the jail metadata and stages its managed host configuration inside the jail dataset. This allows rollback to restore both stored files and the matching Sylve configuration.
 
-<img
-  src={createSnapshot.src}
-  alt="New Jail Snapshot dialog with name and optional description fields"
+<ModeImage
+  commander={createSnapshot}
+  zen={createSnapshotZen}
+  alt="New Jail Snapshot dialog with name Before major upgrade and an optional description"
+  zenAlt="Take Snapshot — Postgres dialog in Zen mode with Name Before major upgrade and Description Checkpoint before pg_upgrade to PostgreSQL 18"
 />
 
 :::caution[Crash consistency]
@@ -55,7 +84,13 @@ The recursive snapshot includes the jail's root dataset and its descendant datas
 
 ## Roll back a snapshot
 
+<Commander>
 Select the target snapshot, choose **Rollback**, read the warning carefully, and confirm the operation.
+</Commander>
+
+<Zen>
+Open the target snapshot's actions button and choose **Roll Back**. Read the the **Roll back to …?** dialog carefully, including the **Deleted for good** list of newer snapshots, then select **Roll Back**.
+</Zen>
 
 Rollback performs the following sequence:
 
@@ -66,9 +101,11 @@ Rollback performs the following sequence:
 5. Removes managed snapshot records created after the selected point.
 6. Attempts to start the jail again if it was running before rollback.
 
-<img
-  src={rollbackSnapshot.src}
+<ModeImage
+  commander={rollbackSnapshot}
+  zen={rollbackSnapshotZen}
   alt="Jail snapshot rollback warning describing the destructive rollback and restart behavior"
+  zenAlt="Roll back to Clean base? dialog in Zen mode showing the restore time, PostgreSQL 17 installed under Deleted for good, and a Roll Back button"
 />
 
 :::caution
@@ -79,13 +116,23 @@ If the jail was stopped before rollback, it remains stopped. If it was running, 
 
 ## Delete a snapshot
 
-Select a snapshot, choose **Delete**, and confirm the action. Sylve removes that physical snapshot from the root dataset and each descendant dataset in the snapshot tree.
+<Commander>
+Select a snapshot, choose **Delete**, and confirm the action.
+</Commander>
+
+<Zen>
+Open the snapshot's actions button, choose **Delete**, and confirm the **Delete …?** dialog.
+</Zen>
+
+Sylve removes that physical snapshot from the root dataset and each descendant dataset in the snapshot tree.
 
 Deleting a snapshot does not roll back the jail and does not delete newer managed snapshots. If the deleted entry has children, they are reparented to the deleted snapshot's parent so their lineage remains visible.
 
-<img
-  src={deleteSnapshot.src}
+<ModeImage
+  commander={deleteSnapshot}
+  zen={deleteSnapshotZen}
   alt="Confirmation dialog for permanently deleting a jail snapshot"
+  zenAlt="Delete PostgreSQL 17 installed? dialog in Zen mode explaining that it can't be rolled back to anymore and that Postgres itself doesn't change"
 />
 
 :::note
