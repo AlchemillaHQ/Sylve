@@ -3,25 +3,42 @@ title: Templates
 description: Capture reusable jail templates and create one or more jails from them.
 ---
 
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
 import templatesTree from './jail-templates-tree.webp';
+import templatesTreeZen from './jail-templates-tree-zen.webp';
 import createAction from './jail-template-create-action.webp';
+import createActionZen from './jail-template-create-action-zen.webp';
 import createName from './jail-template-create-name.webp';
+import createNameZen from './jail-template-create-name-zen.webp';
 import contextMenu from './jail-template-context-menu.webp';
+import contextMenuZen from './jail-template-context-menu-zen.webp';
 import viewBasic from './jail-template-view-basic.webp';
+import viewBasicZen from './jail-template-view-basic-zen.webp';
 import viewNetwork from './jail-template-view-network.webp';
 import viewStorage from './jail-template-view-storage.webp';
 import viewAdvanced from './jail-template-view-advanced.webp';
 import createSingle from './jail-template-create-single.webp';
+import createSingleZen from './jail-template-create-single-zen.webp';
 import createMultiple from './jail-template-create-multiple.webp';
+import createMultipleZen from './jail-template-create-multiple-zen.webp';
 import deleteTemplate from './jail-template-delete.webp';
+import deleteTemplateZen from './jail-template-delete-zen.webp';
 
 Jail templates let you capture a stopped jail as a reusable ZFS-backed image. A template preserves the jail's base filesystem and supported configuration, while leaving the source jail intact. You can then create one jail or a sequential group of up to 200 jails from that template.
 
+<Commander>
 Templates appear in the **Templates** branch of the resource tree. If template grouping is disabled in the tree preferences, jail templates appear with the other resources on their node.
+</Commander>
 
-<img
-  src={templatesTree.src}
+<Zen>
+Open **Jails → Templates** to see the template table. It lists each template's name and source jail, **System**, **Pool**, **Network**, and **Created** time. The actions button on a row provides **Create Jails…**, **Details**, and **Delete**. Use **New Template** to make a template from a stopped jail.
+</Zen>
+
+<ModeImage
+  commander={templatesTree}
+  zen={templatesTreeZen}
   alt="Resource tree showing a jail template grouped in the Templates branch"
+  zenAlt="Jails Templates page in Zen mode listing Postgres Template from Postgres Jail 110 with system, pool, network, and created columns"
 />
 
 ## Prepare the source jail
@@ -38,21 +55,33 @@ Before continuing:
 
 ## Convert a jail to a template
 
+<Commander>
 Open the stopped jail's context menu and select **Create Template**. The action is unavailable while the jail is active. Capture is also refused while another jail lifecycle task is active, when the node does not own the jail's replication lease, when the base dataset is missing, or when its pool does not have enough free space for the template copy.
 
-<img
-  src={createAction.src}
-  alt="Stopped jail context menu showing the Create Template action"
-/>
-
 Enter a unique **Template Name**, then select **Convert**. Names are trimmed, must not be empty, are limited to 120 characters, and are compared without case when checking uniqueness.
+</Commander>
 
-<img
-  src={createName.src}
-  alt="Create Jail Template dialog for entering a unique template name"
+<Zen>
+Open the stopped jail's **More actions** menu and choose **Make Template…** (or select **New Template** on the Templates page and choose the jail). In the dialog, enter a **Name** and select **Make Template**. The name defaults to `<jail> Template`; names must be non-empty, up to 120 characters, and different from the other templates on the node.
+
+The action is unavailable while the jail is active or when its lifecycle state does not allow capture. Capture is also refused when the node does not own the jail's replication lease, when the base dataset is missing, or when its pool does not have enough free space for the template copy.
+</Zen>
+
+<ModeImage
+  commander={createAction}
+  zen={createActionZen}
+  alt="Stopped jail context menu showing the Create Template action"
+  zenAlt="Postgres jail More actions menu in Zen mode showing Restart, Migrate, Make Template…, and Delete"
 />
 
-Sylve queues the capture as a background lifecycle task. It rechecks that the jail is stopped, creates a recursive temporary snapshot, sends it to the template dataset, saves the supported configuration, and refreshes the resource tree. The source jail is not deleted or converted into a template-only object.
+<ModeImage
+  commander={createName}
+  zen={createNameZen}
+  alt="Create Jail Template dialog for entering the Template Name Postgres Template"
+  zenAlt="Make a Template from Postgres dialog in Zen mode with the Name field set to Postgres Template and a Make Template button"
+/>
+
+Sylve queues the capture as a background task. It rechecks that the jail is stopped, creates a recursive temporary snapshot, sends it to the template dataset, saves the supported configuration, and refreshes the template list. The source jail is not deleted or converted into a template-only object.
 
 If capture fails, Sylve attempts to remove the temporary snapshot, partial template dataset, and incomplete database record.
 
@@ -80,16 +109,9 @@ The saved configuration includes:
 
 Host-interface attachments are node-local and are not captured in a template. Add a host interface on a created jail if the workload needs one.
 
-When a jail is created from the template, Sylve automatically rebases fstab destination
-mountpoints beneath the captured jail root onto the new jail's actual root mountpoint. It
-does not replace CTID text globally: source paths, mount options, comments, unrelated
-numbers, and destinations outside the captured jail root remain unchanged. This also
-supports creating the jail on a pool with a different mountpoint.
+When a jail is created from the template, Sylve automatically rebases fstab destination mountpoints beneath the captured jail root onto the new jail's actual root mountpoint. It does not replace CTID text globally: source paths, mount options, comments, unrelated numbers, and destinations outside the captured jail root remain unchanged. This also supports creating the jail on a pool with a different mountpoint.
 
-For legacy templates that do not contain the captured root, Sylve first tries to recover it
-from the source jail. If the source no longer exists, jail creation still succeeds, but Sylve
-preserves the original fstab entries as comments with a warning. Review their destination
-paths and uncomment them when they are ready to use.
+For legacy templates that do not contain the captured root, Sylve first tries to recover it from the source jail. If the source no longer exists, jail creation still succeeds, but Sylve preserves the original fstab entries as comments with a warning. Review their destination paths and uncomment them when they are ready to use.
 
 ### What each new jail receives instead
 
@@ -111,59 +133,114 @@ Switch references are preserved by their node-local switch IDs. Every referenced
 
 ## Inspect a template
 
+<Commander>
 Open the template's context menu and select **View Template**. The viewer separates the captured information into four tabs.
+</Commander>
 
-<img
-  src={contextMenu.src}
+<Zen>
+Select a template's name or **Details** from its actions menu. The **Details** dialog shows the captured settings in one scrollable view:
+
+- A facts grid with **Type**, **Limits**, **Pool**, **Command Timeout**, **Clean Environment**, **Wake on LAN**, **Created**, and **Template ID**.
+- A second group with **Root Dataset**, **Network**, **Allowed Actions**, **Lifecycle Hooks**, and **Metadata** when present.
+- Expandable sections for captured text settings such as **Device Rules**, **Mounts (fstab)**, **DNS (resolv.conf)**, and **Extra Jail Settings** when they are not empty.
+
+Use **Create Jails…** at the bottom of the dialog to create jails from the template.
+</Zen>
+
+<ModeImage
+  commander={contextMenu}
+  zen={contextMenuZen}
   alt="Jail template context menu with View Template, Create Jail, and Delete Template actions"
+  zenAlt="Postgres Template row actions menu in Zen mode with Create Jails…, Details, and Delete"
 />
 
 ### Basic
 
+<Commander>
 The **Basic** tab shows the template ID, FreeBSD or Linux type, source jail, creation and update times, and captured hardware limits.
+</Commander>
 
-<img
-  src={viewBasic.src}
-  alt="Basic jail template tab showing source details, type, and hardware limits"
+<Zen>
+The top of the **Details** dialog shows the source jail and captured basic settings, including **Type**, **Limits**, **Pool**, **Command Timeout**, **Clean Environment**, **Wake on LAN**, **Created**, and **Template ID**.
+</Zen>
+
+<ModeImage
+  commander={viewBasic}
+  zen={viewBasicZen}
+  alt="Basic jail template tab showing source details, type, hardware limits, CPU cores, and memory"
+  zenAlt="Postgres Template Details dialog in Zen mode showing its source, type, limits, pool, command timeout, created time, template ID, root dataset, network, and allowed actions"
 />
 
 ### Network
 
+<Commander>
 The **Network** tab shows IPv4 and IPv6 inheritance, each saved interface and switch type, and its DHCP, SLAAC, and default-gateway behavior. Captured resolver content appears below the interface list when present.
 
 The saved default-gateway role and VLAN policy are retained and applied to created jails, but this viewer does not display them. Review them on the source jail's [Network](/guides/node/jails/network/) page before capture.
 
 Remember that the displayed interface definitions do not contain the source jail's MAC, static IP, or gateway objects. New MAC objects are generated during creation.
+</Commander>
 
+<Zen>
+The **Details** dialog lists the saved network interface names under **Network** and shows captured resolver content in the expandable **DNS (resolv.conf)** section. The dialog does not show each interface's switch type, DHCP, SLAAC, default-gateway role, or VLAN policy; review those on the source jail's [Network](/guides/node/jails/network/) page before capture.
+
+Saved interface definitions do not contain the source jail's MAC, static IP, or gateway objects. New MAC objects are generated during creation.
+</Zen>
+
+<Commander>
 <img
   src={viewNetwork.src}
   alt="Network jail template tab showing address inheritance and saved interface settings"
 />
+</Commander>
 
 ### Storage
 
+<Commander>
 The **Storage** tab shows the template's ZFS pool, root dataset, and captured fstab content.
+</Commander>
 
+<Zen>
+The **Details** dialog shows **Pool** and **Root Dataset**, and lists captured mount entries in the expandable **Mounts (fstab)** section when present.
+</Zen>
+
+<Commander>
 <img
   src={viewStorage.src}
   alt="Storage jail template tab showing its ZFS pool, root dataset, and fstab mounts"
 />
+</Commander>
 
 ### Advanced
 
+<Commander>
 The **Advanced** tab shows captured lifecycle hooks, allowed options, and raw additional options. Select a hook to inspect its complete script and enabled state.
+</Commander>
 
+<Zen>
+The **Details** dialog shows **Allowed Actions** labels, **Lifecycle Hooks** names, optional **Metadata**, and expandable **Extra Jail Settings** and **Device Rules** sections. It does not show hook scripts; review those on the source jail's [Options](/guides/node/jails/options/) page before capture.
+</Zen>
+
+<Commander>
 <img
   src={viewAdvanced.src}
   alt="Advanced jail template tab showing lifecycle hooks and captured jail options"
 />
+</Commander>
 
 ## Create jails from a template
 
+<Commander>
 Open the template's context menu and select **Create Jail**. Sylve loads the complete template and the usable ZFS pools on the current node.
+</Commander>
+
+<Zen>
+Open the template's actions menu and choose **Create Jails…**. Sylve loads the complete template and the usable ZFS pools on the current node. **How Many** controls whether the dialog creates one jail or a group; changing it switches the remaining fields.
+</Zen>
 
 ### Single jail
 
+<Commander>
 In **Single** mode, configure:
 
 | Field | Requirement |
@@ -172,15 +249,34 @@ In **Single** mode, configure:
 | **CTID** | A whole number from `1` through `9999`. The suggested value is the next available guest ID. |
 | **Name** | Optional valid jail name. When empty, Sylve uses the source jail's name or falls back to `jail-<CTID>`. |
 
-<img
-  src={createSingle.src}
-  alt="Create Jail dialog in Single mode with destination pool, CTID, and name fields"
+Select **Create Jail** to queue the operation.
+</Commander>
+
+<Zen>
+With **How Many** set to `1`, configure:
+
+| Field | Requirement |
+| --- | --- |
+| **How Many** | `1` for a single jail. |
+| **ID** | A whole number from `1` through `9999`. The suggested value is the next available guest ID. |
+| **Name** | Optional valid jail name. The dialog proposes a name based on the source jail and ID when you leave it unchanged. |
+| **Pool** | Destination pool for the new jail dataset. The template's original pool is selected when available; otherwise, Sylve selects the first usable pool. |
+
+Select **Create Jail** to queue the operation.
+</Zen>
+
+<ModeImage
+  commander={createSingle}
+  zen={createSingleZen}
+  alt="Create Jail dialog in Single mode with pool zroot, CTID 112, and name postgres-staging"
+  zenAlt="Create Jails from Postgres Template dialog in Zen mode with How Many 1, ID 112, Name postgres-staging, and pool zroot"
 />
 
-Select **Create Jail** to queue the operation. The created jail remains stopped so you can review its network, storage, options, and identity-specific settings before starting it.
+The created jail remains stopped so you can review its network, storage, options, and identity-specific settings before starting it.
 
 ### Multiple jails
 
+<Commander>
 Choose **Multiple** to create a sequential group. Configure:
 
 | Field | Requirement |
@@ -191,10 +287,26 @@ Choose **Multiple** to create a sequential group. Configure:
 | **Pool** | One destination pool used by every jail in the group. |
 
 When the prefix is empty, Sylve uses the source jail's name if it is valid and no longer than 15 characters. Otherwise, it uses `jail`.
+</Commander>
 
-<img
-  src={createMultiple.src}
-  alt="Create Jail dialog in Multiple mode with starting CTID, count, and name prefix fields"
+<Zen>
+Set **How Many** above `1` to create a sequential group. Configure:
+
+| Field | Requirement |
+| --- | --- |
+| **How Many** | Number of jails to create, from `1` through `200`. |
+| **First ID** | First CTID in the requested range. The dialog shows the range, which must remain between `1` and `9999`. |
+| **Name Prefix** | Optional prefix of at most 15 characters. Each name becomes `<prefix>-<CTID>`. The dialog previews the first and last generated names. |
+| **Pool** | One destination pool used by every jail in the group. |
+
+The dialog proposes the source jail's name as the prefix when it is valid and no longer than 15 characters; otherwise, it uses `jail`.
+</Zen>
+
+<ModeImage
+  commander={createMultiple}
+  zen={createMultipleZen}
+  alt="Create Jail dialog in Multiple mode with Starting CTID 120, Count 3, Name Prefix pg-replica, and pool zroot"
+  zenAlt="Create Jails from Postgres Template dialog in Zen mode with How Many 3, First ID 120, Name Prefix pg-replica, generated name preview, and pool zroot"
 />
 
 ## Preflight checks and recovery
@@ -231,11 +343,21 @@ Use the [Summary](/guides/node/jails/summary/), [Network](/guides/node/jails/net
 
 ## Delete a template
 
-Open the template's context menu, select **Delete Template**, and confirm the warning. Deletion recursively removes the stored template dataset and its database record. Jails previously created from the template are independent and are not deleted.
+<Commander>
+Open the template's context menu, select **Delete Template**, and confirm the warning.
+</Commander>
 
-<img
-  src={deleteTemplate.src}
+<Zen>
+Open the template's actions menu and choose **Delete**. Confirm **Delete …?**; the dialog states that the template and its stored copy of the jail's files are deleted, while jails already made from it and the source jail are kept. Select **Delete Template** to finish.
+</Zen>
+
+<ModeImage
+  commander={deleteTemplate}
+  zen={deleteTemplateZen}
   alt="Confirmation dialog for deleting a jail template and its stored dataset"
+  zenAlt="Delete Postgres Template? dialog in Zen mode explaining that the template and stored copy are deleted while created jails and source jail are kept"
 />
+
+Deletion recursively removes the stored template dataset and its database record. Jails previously created from the template are independent and are not deleted.
 
 Deletion is blocked while a jail-creation task from that template is queued or running. Wait for the active task to finish before trying again.
