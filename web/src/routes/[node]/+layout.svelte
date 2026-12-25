@@ -137,28 +137,10 @@
 							icon: 'mdi--routes',
 							href: `/${node}/network/routes`
 						},
-						hasDHCP && {
-							label: 'DHCP & DNS',
-							icon: 'solar--server-path-bold',
-							children: [
-								{ label: 'Ranges', icon: 'memory--range', href: `/${node}/network/dhcp/ranges` },
-								{
-									label: 'Leases',
-									icon: 'mdi--clipboard-list',
-									href: `/${node}/network/dhcp/leases`
-								},
-								{ label: 'Config', icon: 'mdi--cog-outline', href: `/${node}/network/dhcp/config` }
-							]
-						},
 						hasFirewall && {
 							label: 'Firewall',
 							icon: 'mdi--firewall',
 							children: [
-								{
-									label: 'Logs',
-									icon: 'mdi--text-box-search-outline',
-									href: `/${node}/network/firewall/logs`
-								},
 								{
 									label: 'Traffic Rules',
 									icon: 'mdi--transit-connection-horizontal',
@@ -173,23 +155,25 @@
 									label: 'Advanced',
 									icon: 'mdi--cog-outline',
 									href: `/${node}/network/firewall/advanced`
+								},
+								{
+									label: 'Logs',
+									icon: 'mdi--text-box-search-outline',
+									href: `/${node}/network/firewall/logs`
 								}
 							]
 						},
-						hasMdns && {
-							label: 'mDNS',
-							icon: 'mdi--broadcast',
+						hasDHCP && {
+							label: 'DHCP & DNS',
+							icon: 'solar--server-path-bold',
 							children: [
+								{ label: 'Ranges', icon: 'memory--range', href: `/${node}/network/dhcp/ranges` },
 								{
-									label: 'Records',
-									icon: 'mdi--format-list-bulleted',
-									href: `/${node}/network/mdns/records`
+									label: 'Leases',
+									icon: 'mdi--clipboard-list',
+									href: `/${node}/network/dhcp/leases`
 								},
-								{
-									label: 'Settings',
-									icon: 'mdi--cog-outline',
-									href: `/${node}/network/mdns/settings`
-								}
+								{ label: 'Config', icon: 'mdi--cog-outline', href: `/${node}/network/dhcp/config` }
 							]
 						},
 						hasWireGuard && {
@@ -211,6 +195,22 @@
 											href: `/${node}/network/vpn/wireguard/clients`
 										}
 									]
+								}
+							]
+						},
+						hasMdns && {
+							label: 'mDNS',
+							icon: 'mdi--broadcast',
+							children: [
+								{
+									label: 'Records',
+									icon: 'mdi--format-list-bulleted',
+									href: `/${node}/network/mdns/records`
+								},
+								{
+									label: 'Settings',
+									icon: 'mdi--cog-outline',
+									href: `/${node}/network/mdns/settings`
 								}
 							]
 						},
