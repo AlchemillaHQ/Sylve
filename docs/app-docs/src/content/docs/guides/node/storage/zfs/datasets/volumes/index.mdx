@@ -3,77 +3,251 @@ title: Volumes
 description: Create and manage ZFS volumes, also known as zvols, in Sylve.
 ---
 
+import { Image } from 'astro:assets';
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
 import volumesOverview from './volumes-overview.webp';
+import volumesOverviewZen from './volumes-overview-zen.webp';
+import volumesRowMenuZen from './volumes-row-menu-zen.webp';
 import volumesCreate from './volumes-create.webp';
+import volumesCreateZen from './volumes-create-zen.webp';
 import volumesEdit from './volumes-edit.webp';
+import volumesEditZen from './volumes-edit-zen.webp';
+import volumesDetailsZen from './volumes-details-zen.webp';
 import volumesSnapshot from './volumes-snapshot.webp';
+import volumesSnapshotZen from './volumes-snapshot-zen.webp';
 import volumesFlashFile from './volumes-flash-file.webp';
+import volumesFlashFileZen from './volumes-flash-file-zen.webp';
 import volumesDelete from './volumes-delete.webp';
+import volumesDeleteZen from './volumes-delete-zen.webp';
 
-A ZFS volume, or zvol, is a dataset exposed by ZFS as a block device. Use a zvol where software expects a disk rather than a directory, such as a VM disk or a bootable image. The Volumes page groups volumes by pool and shows their **Size**, **Used**, **Available**, and **Referenced** space.
+A ZFS volume, or zvol, is a dataset exposed by ZFS as a block device. Use a zvol where software expects a disk rather than a directory, such as a VM disk or a bootable image.
+
+<Commander>
+
+The Volumes page groups volumes by pool and shows their **Size**, **Used**, and **Referenced** space, with a lock icon for encrypted volumes. Pool rows show the totals of their volumes, and pools without volumes are not listed.
 
 Select one volume to reveal **Snapshot**, **Flash File**, **Edit**, and **Delete**. Select several volumes to delete them together.
 
-<img src={volumesOverview.src} alt="Sylve Volumes page showing a pool with several zvols, storage columns, and the actions available for one selected volume" />
+</Commander>
+
+<Zen>
+
+The **Volumes** page lists each volume with its **Size**, **Used** space, **Provisioning** (Sparse or Thick), and **Block Size**. Badges mark a volume that is shared over iSCSI or read only, and a lock icon marks an encrypted volume. Use the pool menu to show one pool and the search box to find a name. Select a name to see its details, or use the **…** menu at the end of its row for **View Details**, **Edit**, **Take Snapshot**, **Flash Image**, and **Delete**. Tick several rows to delete them together.
+
+</Zen>
+
+<ModeImage
+  commander={volumesOverview}
+  zen={volumesOverviewZen}
+  alt="Sylve Volumes page showing a pool with several zvols, storage columns, and the actions available for one selected volume"
+  zenAlt="Zen Volumes page scoped to tank, listing the sparse volumes debian-vm-disk0 at 32 GiB, iscsi-lun0 at 16 GiB, and win11-vm-disk0 at 64 GiB, each with a 16 KiB block size"
+/>
+
+<Zen>
+
+<Image
+  src={volumesRowMenuZen}
+  alt="Row menu for tank/win11-vm-disk0 with View Details, Edit, Take Snapshot, Flash Image, and Delete"
+/>
+
+</Zen>
 
 ## Create a volume
 
+<Commander>
+
 Select **New**, choose the pool, supply a size, configure the zvol properties, then select **Create**. A volume is created directly under the chosen pool as `pool/name`.
 
-<img src={volumesCreate.src} alt="Create Volume dialog in Sylve with a pool selected, a volume size, and zvol properties populated" />
+</Commander>
+
+<Zen>
+
+Select **New Volume**, choose the parent, enter a name and size, then select **Create Volume**. The parent can be a pool root or any file system except Sylve's own `pool/sylve` datasets, and the volume is created as `parent/name`. The less common properties are under **Advanced Settings**. Each field has a help button, and problems appear next to the field's label.
+
+</Zen>
+
+<ModeImage
+  commander={volumesCreate}
+  zen={volumesCreateZen}
+  alt="Create Volume dialog in Sylve with a pool selected, a volume size, and zvol properties populated"
+  zenAlt="Zen New Volume dialog creating freebsd-vm-disk0 in tank at 20G, Sparse, with a 16 KiB block size, Device Only volume mode, and Advanced Settings open"
+/>
+
+<Commander>
 
 | Option | What it controls | Available values or behavior |
 | --- | --- | --- |
-| Name | The final path component of the zvol. | Required. It must be a valid ZFS dataset name and be unique in the selected pool. |
-| Size | Logical size exposed by the block device. | Required size such as `64G`. Sylve prevents a size larger than the pool's currently free space. |
+| Name | The final path component of the zvol. | Required. Letters, digits, `-`, `_`, and `.`, not starting with `.` or `-`. It must be unique in the selected pool. |
+| Size | Logical size exposed by the block device. | Required size such as `64G`. It must be a multiple of the block size, and Commander refuses a size larger than the pool's free space, even for a sparse volume. |
 | Referenced Reservation | Space reserved for the zvol's referenced data. | Optional size such as `10G`. Leave empty for the ZFS default. This is particularly useful with sparse volumes when you need to guarantee part of their capacity. |
-| Pool | Filesystem dataset that contains the zvol. | Required. The form presents available pools. |
+| Pool | The pool that contains the zvol. | Required. |
 | Block Size | Zvol block size. | Presets from 512B through 128K, including 4K for SSDs and VMs, 32K for sequential workloads, and 128K for media or backups. Custom byte values are accepted. Default: 16K. |
 | Checksum | Integrity algorithm for data blocks. | **Yes** (`on`), **No** (`off`), `fletcher2`, `fletcher4`, `sha256`, or `noparity`. Default: Yes. |
 | Compression | Per-volume compression setting. | **Yes** (`on`), **No** (`off`), `gzip`, `lz4`, `lzjb`, `zle`, `zstd`, or `zstd-fast`. Default: Yes. |
 | Deduplication | Block-level deduplication mode. | **No** (`off`), **Yes** (`on`), or **Verify**. Default: No. |
 | Encryption | Encryption for this volume. | **No** (`off`), **Yes** (`on`), or an AES-CCM/AES-GCM cipher: 128, 192, or 256 bit. Default: No. |
-| Passphrase | Key material for a newly encrypted zvol. | Required when Encryption is enabled. Sylve can generate a value. Store it safely before creation. |
+| Passphrase | Key material for a newly encrypted zvol. | Required when Encryption is enabled. 32 to 512 characters. Sylve can generate a value. Store it safely before creation. |
 | Primary Cache | What ZFS may retain in ARC for this zvol. | **All**, **Metadata**, or **None**. Default: **Metadata**, a good default for many VM disks. |
 | Volume Mode | How ZFS exposes the volume device. | `default`, `full`, `geom`, `dev`, or `none`. Default: `dev`. |
 | Sparse | Whether the zvol is thin-provisioned. | **Yes** (`on`) or **No** (`off`). Default: Yes. A sparse zvol does not reserve its full logical size upfront. |
 
+</Commander>
+
+<Zen>
+
+| Option | What it controls | Available values or behavior |
+| --- | --- | --- |
+| Parent | The pool root or file system that contains the volume. | Required. Parents whose encryption key is not loaded cannot be chosen. |
+| Name | The final path component of the volume. | Required. Letters, digits, `-`, `_`, and `.`, not starting with `.` or `-`, and the full path must be at most 255 characters. It must be unique in the parent. |
+| Size | Logical size exposed by the block device. | Required size such as `32G`, a multiple of the block size. A thick volume cannot be larger than the parent's available space. |
+| Provisioning | Whether the volume reserves its space. | **Sparse** (default) takes pool space only as data is written, so writes can fail if the pool fills up. **Thick** reserves the full size up front. |
+| Block Size | Volume block size. | 4, 8, 16 (default), 32, 64, or 128 KiB. It cannot be changed later. |
+| Volume Mode | How FreeBSD exposes the volume. | **Device Only** (`dev`, default) gives a plain disk device for VMs and iSCSI. **GEOM** also lets FreeBSD read the partitions on it. **Hidden** exposes no device. **System Default** follows the node's `vfs.zfs.vol.mode`. |
+| Compression | Per-volume compression setting. | **Inherit** (default), **On**, **Off**, LZ4, Zstandard, Zstandard Fast, Gzip, LZJB, or ZLE. |
+| Encryption | Encryption for this volume. | **Off** by default, **On** (AES-256-GCM), or an AES-CCM/AES-GCM cipher: 128, 192, or 256 bit. Under an encrypted parent the default becomes **Inherit**, which shares the parent's key. |
+| Passphrase | Key material for a separately encrypted volume. | Required when a cipher is chosen. 32 to 512 characters. Sylve can generate and copy a value. |
+| Checksum, Deduplication | Under **Advanced Settings**. | The same values as for a file system. Default: **Inherit**. |
+| Primary Cache | Under **Advanced Settings**. What ZFS may retain in ARC for this volume. | **Inherit** (default), **All**, **Metadata Only**, or **None**. Metadata Only suits VM disks, whose guests cache their own data. |
+
+</Zen>
+
 :::caution
-Thin provisioning can overcommit a pool. Monitor pool free space and use a referenced reservation when a workload needs guaranteed capacity. Deduplication also has substantial memory requirements and should not be enabled casually.
+Thin provisioning can overcommit a pool. Monitor pool free space and use a reservation or thick provisioning when a workload needs guaranteed capacity. Deduplication also has substantial memory requirements and should not be enabled casually.
 :::
 
 ## Edit a volume
 
+<Commander>
+
 Select a volume and choose **Edit**. Its name, pool, encryption, sparse setting, and block size cannot be changed in this dialog.
 
-<img src={volumesEdit.src} alt="Edit Volume dialog in Sylve showing volume size, reservation, disabled block size, and editable ZFS properties" />
+</Commander>
+
+<Zen>
+
+Choose **Edit** in a volume's row menu. Its parent, name, block size, and encryption cannot be changed. Each property's first choice describes where its current value comes from, and choosing **Inherit** or **Reset to Default** removes a value set on this volume. **Reset** undoes your unsaved changes.
+
+</Zen>
+
+<ModeImage
+  commander={volumesEdit}
+  zen={volumesEditZen}
+  alt="Edit Volume dialog in Sylve showing volume size, reservation, disabled block size, and editable ZFS properties"
+  zenAlt="Zen Edit Volume dialog for tank/debian-vm-disk0 with a size of 32 GiB, Sparse provisioning, Device Only volume mode, compression at its default, and Advanced Settings collapsed"
+/>
+
+<Commander>
 
 | Option | Edit behavior |
 | --- | --- |
-| Volume Size | Change the logical zvol size. The new value must be an exact multiple of the existing block size. Sylve displays an adjustment control when it is not. |
-| Referenced Reservation | Set a reservation size. Leaving the field empty keeps the current reservation value. |
+| Volume Size | Change the logical zvol size. The new value must be an exact multiple of the existing block size. When it is not, select the warning icon to round it up. |
+| Referenced Reservation | Set a reservation size, which can make a sparse volume reserve space. Leaving the field empty keeps the current reservation value. |
 | Block Size | Displayed for reference but disabled. ZFS block size is fixed when the zvol is created. |
 | Checksum, Compression, Deduplication | Use the same values as the creation form. Compression accepts a custom ZFS value. |
 | Read Only | **No** (`off`) or **Yes** (`on`). Set to Yes before handing a volume to a consumer that must not write to it. |
 | Primary Cache | **All**, **Metadata**, or **None**. |
 | Volume Mode | `default`, `full`, `geom`, `dev`, or `none`. |
 
+</Commander>
+
+<Zen>
+
+| Option | Edit behavior |
+| --- | --- |
+| Size | Growing is safe. Shrinking permanently cuts off everything stored past the new size: Zen warns about it and asks you to type the volume name. Shrink the partitions and file systems on the volume first. |
+| Provisioning | Switch between **Sparse** and **Thick** at any time. |
+| Volume Mode | The same choices as at creation. It is locked while an iSCSI target shares the volume. |
+| Compression, Checksum, Deduplication, Primary Cache | The same values as at creation. |
+| Read Only | Under **Advanced Settings**. **No** or **Yes**. Set to Yes before handing a volume to a consumer that must not write to it. |
+
+</Zen>
+
+Shrinking a volume or changing its volume mode is refused while a running VM uses it or an iSCSI target shares it.
+
+## View details
+
+<Zen>
+
+Select a volume's name, or **View Details** in its row menu. The **Overview** tab shows its space, including the reservation and compression ratio, and its status: pool, device path under `/dev/zvol`, block size, volume mode, primary cache, read only, encryption, and the iSCSI target sharing it. The **Properties** tab lists every ZFS property with its value and source.
+
+<Image
+  src={volumesDetailsZen}
+  alt="Volume — tank/debian-vm-disk0 details dialog on the Overview tab, showing a 32 GiB size, 56 KiB used, no reservation because it is sparse, the device /dev/zvol/tank/debian-vm-disk0, a 16 KiB block size, Device Only volume mode, metadata primary cache, and Not Shared over iSCSI"
+/>
+
+</Zen>
+
+<Commander>
+
+Commander has no details view for a volume. The table shows its space, and **Edit** shows its current properties.
+
+</Commander>
+
 ## Snapshot a volume
+
+<Commander>
 
 With one zvol selected, choose **Snapshot** to open the detailed snapshot form with the pool and zvol preselected. The form supports both one-time snapshots and periodic snapshot jobs. See [Snapshots](/guides/node/storage/zfs/datasets/snapshots/) for the schedule and retention options.
 
-<img src={volumesSnapshot.src} alt="Sylve Volumes page with a selected zvol and the Snapshot toolbar action visible" />
+</Commander>
+
+<Zen>
+
+Choose **Take Snapshot** in a volume's row menu to take a one-time snapshot. The name starts as `manual-` followed by the date and time. To take snapshots on a schedule, use the **Schedules** tab on the [Snapshots](/guides/node/storage/zfs/datasets/snapshots/) page.
+
+</Zen>
+
+<ModeImage
+  commander={volumesSnapshot}
+  zen={volumesSnapshotZen}
+  alt="Sylve Volumes page with a selected zvol and the Snapshot toolbar action visible"
+  zenAlt="Take Snapshot — tank/win11-vm-disk0 dialog with the default name manual-20261226-030927"
+/>
 
 ## Flash a downloaded file to a volume
 
-Choose **Flash File** for a selected volume, choose an ISO or image already downloaded through Sylve's Downloader, then confirm the write. Sylve writes the selected file to the zvol's `/dev/zvol/...` block device.
+<Commander>
 
-The source file must fit inside the volume. Flashing is refused when the zvol is in use by a VM, and the operation overwrites its existing contents.
+Choose **Flash File** for a selected volume, choose an ISO or image already downloaded through Sylve's Downloader, then select **Flash**. Commander writes the file immediately, without a further confirmation.
 
-<img src={volumesFlashFile.src} alt="Flash File dialog in Sylve listing downloaded ISO or image files for a selected ZFS volume" />
+</Commander>
+
+<Zen>
+
+Choose **Flash Image** in a volume's row menu, choose an ISO or disk image already downloaded through Sylve's Downloader, type the volume name to confirm, then select **Flash Image**. If the volume cannot be flashed, the menu item shows why. Large images can take several minutes, and the write continues if you leave the page.
+
+</Zen>
+
+Sylve writes the selected file to the zvol's `/dev/zvol/...` block device, overwriting its existing contents. Only completed downloads are offered: ISOs and raw, QCOW2, QED, VDI, VMDK, VPC, and VHD/VHDX images. Disk images in formats other than raw are converted to raw as they are written. Compressed images must be extracted in the Downloader first.
+
+The image must fit inside the volume. Flashing is refused while the volume is read only, shared over iSCSI, used by a running or paused VM, a container, or download storage, or has no device, for example because its volume mode is `none` or its encryption key is not loaded.
+
+<ModeImage
+  commander={volumesFlashFile}
+  zen={volumesFlashFileZen}
+  alt="Flash File dialog in Sylve listing downloaded ISO or image files for a selected ZFS volume"
+  zenAlt="Flash Image — tank/debian-vm-disk0 dialog with alpine-virt-3.24.1-x86_64.iso chosen, a warning that anything stored at the start of the volume is lost, and the volume name typed to confirm"
+/>
 
 ## Delete volumes
 
-Choose **Delete** for one volume or select several volumes and choose **Delete Volumes**. Deletion is permanent. Sylve refuses to delete a zvol referenced by a VM.
+<Commander>
 
-<img src={volumesDelete.src} alt="Sylve confirmation dialog warning that a selected ZFS volume will be permanently deleted" />
+Choose **Delete** for one volume or select several volumes and choose **Delete Volumes**, then confirm.
+
+</Commander>
+
+<Zen>
+
+Choose **Delete** in a volume's row menu, or tick several and select **Delete Selected**. The dialog lists the snapshots that will also be deleted. To confirm, type the volume name, or `delete` when you selected several.
+
+</Zen>
+
+Deletion is permanent and also removes the volume's snapshots. Sylve refuses to delete a zvol that a VM references, whatever its state, or that is shared over iSCSI, used by download storage, or protected by replication.
+
+<ModeImage
+  commander={volumesDelete}
+  zen={volumesDeleteZen}
+  alt="Sylve confirmation dialog warning that a selected ZFS volume will be permanently deleted"
+  zenAlt="Delete Volume? dialog for tank/debian-vm-disk0 on zeus, noting that 1 snapshot will also be deleted, with the volume name typed to confirm"
+/>

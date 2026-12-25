@@ -3,69 +3,195 @@ title: Filesystems
 description: Create and manage ZFS filesystem datasets in Sylve.
 ---
 
+import { Image } from 'astro:assets';
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
 import filesystemsOverview from './filesystems-overview.webp';
+import filesystemsOverviewZen from './filesystems-overview-zen.webp';
 import filesystemsCreate from './filesystems-create.webp';
+import filesystemsCreateZen from './filesystems-create-zen.webp';
 import filesystemsEdit from './filesystems-edit.webp';
+import filesystemsEditZen from './filesystems-edit-zen.webp';
+import filesystemsDetailsZen from './filesystems-details-zen.webp';
 import filesystemsSnapshotAction from './filesystems-snapshot-action.webp';
+import filesystemsSnapshotActionZen from './filesystems-snapshot-action-zen.webp';
+import filesystemsSnapshotZen from './filesystems-snapshot-zen.webp';
 import filesystemsDelete from './filesystems-delete.webp';
+import filesystemsDeleteZen from './filesystems-delete-zen.webp';
 
 A ZFS filesystem is a dataset that provides a mountable directory tree with its own storage, protection, and access-control properties. Use filesystems to separate workloads within a pool, such as shared files, application data, backups, or VM-related storage.
 
-The Filesystems page groups datasets beneath their pool and parent filesystem. It shows **Used**, **Available**, **Referenced**, and **Mount Point** for each entry. Select one filesystem to reveal its actions. Select several non-root filesystems for bulk deletion.
+<Commander>
 
-<img src={filesystemsOverview.src} alt="Sylve Filesystems page showing an expanded pool with nested filesystem datasets, their space columns, and the toolbar actions" />
+The Filesystems page groups datasets beneath their pool and parent filesystem. It shows **Used**, **Available**, **Referenced**, and **Mount Point** for each entry, and a lock icon for encrypted datasets. Select one filesystem to reveal its actions. Select several filesystems, none of them a pool root, for bulk deletion.
+
+</Commander>
+
+<Zen>
+
+The **File Systems** page shows datasets as a tree beneath their pool and parent file system, with **Used**, **Available**, **Referenced**, and **Mount Point** for each. **Used** also shows the quota and a meter when one is set, and a lock icon marks an encrypted file system. Use the pool menu to show one pool, the search box to find a name or mount point, and the buttons beside it to expand or collapse the whole tree. The tree is shown only while the list is sorted by name with no search. Select a name to see its details, or use the **…** menu at the end of its row for **View Details**, **Edit**, **Take Snapshot**, **New Child File System**, and **Delete**. Tick several rows to delete them together.
+
+</Zen>
+
+<ModeImage
+  commander={filesystemsOverview}
+  zen={filesystemsOverviewZen}
+  alt="Sylve Filesystems page showing an expanded pool with nested filesystem datasets, their space columns, and the toolbar actions"
+  zenAlt="Zen File Systems page scoped to the pool tank, with apps, home, and sylve expanded to show nextcloud, postgres, randy with a 20 GiB quota, zed, and Sylve's own datasets"
+/>
 
 ## Create a filesystem
 
+<Commander>
+
 Select **New**, enter a name, choose a parent filesystem, configure the properties needed for the workload, then select **Create**. The parent can be a pool root or another filesystem. Sylve creates the dataset as `parent/name`.
 
-<img src={filesystemsCreate.src} alt="Create Filesystem dialog in Sylve with a parent dataset selected and filesystem properties populated" />
+</Commander>
+
+<Zen>
+
+Select **New File System**, or **New Child File System** in a file system's row menu to start with that parent. Choose the parent, enter a name, set the properties needed for the workload, then select **Create File System**. The parent can be a pool root or another file system, but not one of Sylve's own `pool/sylve` datasets or one whose encryption key is not loaded. Sylve creates the dataset as `parent/name`.
+
+The less common properties are under **Advanced Settings**, which shows how many you have changed while it is collapsed. Each field has a help button, and problems appear next to the field's label.
+
+</Zen>
+
+<ModeImage
+  commander={filesystemsCreate}
+  zen={filesystemsCreateZen}
+  alt="Create Filesystem dialog in Sylve with a parent dataset selected and filesystem properties populated"
+  zenAlt="Zen New File System dialog creating gitea under tank/apps with a 2G quota, the mount point /tank/apps/gitea, and Advanced Settings open with every property inheriting from the parent"
+/>
+
+Every property starts as **Inherit**, which shows the value it would inherit from the parent once a parent is chosen, such as **Inherit (On)**. A property left on Inherit keeps following its parent.
 
 | Option | What it controls | Available values or behavior |
 | --- | --- | --- |
-| Name | The final path component of the new filesystem. | Required. It must be a valid ZFS dataset name and be unique under the selected parent. |
+| Name | The final path component of the new filesystem. | Required. Letters, digits, `-`, `_`, and `.`, not starting with `.` or `-`, and the full path must be at most 255 characters. It must be unique under the selected parent. `sylve` directly under a pool is reserved for Sylve. |
 | Parent | The pool-root or filesystem that will contain the new dataset. | Required. Only filesystem datasets can be parents. |
-| ATime | Whether ZFS updates a file's access time when it is read. | **On** or **Off**. Default: **On**. Disable it for workloads where access-time writes are unnecessary. |
-| Checksum | Integrity algorithm for data blocks. | **On**, **Off**, `fletcher2`, `fletcher4`, `sha256`, or `noparity`. Default: **On**. |
-| Compression | Per-dataset compression setting. | **On**, **Off**, `gzip`, `lz4`, `lzjb`, `zle`, `zstd`, `zstd-fast`, or a custom ZFS value. Default: **On**. |
-| Deduplication | Block-level deduplication mode. | **Off**, **On**, or **Verify**. Default: **Off**. Enable only after sizing memory for the deduplication table. |
-| Encryption | Encryption for this dataset. | **Off**, **On**, or an AES-CCM/AES-GCM cipher: 128, 192, or 256 bit. When the parent is encrypted, **Inherit** is also available. Default: **Off**. |
-| Passphrase | Key material used when creating a separately encrypted filesystem. | Required when Encryption is not **Off** or **Inherit**. Sylve can generate a value. Store it securely before creating the dataset. |
-| Quota | Maximum space this filesystem may consume. | Optional size such as `256G`. Leave empty for no quota. The form limits the value to the selected parent's currently available space. |
-| ACL Inherit | How inherited NFSv4 ACL entries are handled on new children. | `discard`, `noallow`, `restricted`, `passthrough`, or `passthrough-x`. Default: `passthrough`. |
-| ACL Mode | How ZFS handles ACL entries when POSIX mode bits are changed. | `discard`, `groupmask`, `passthrough`, `passthrough-x`, or `restricted`. Default: `passthrough`. |
-| Record Size | Maximum block size used for files in the filesystem. | The presets are **8K - Postgres**, **16K - MySQL**, **128K - default**, and **1M - Large Files**. A custom byte value is also accepted. Default: 128K. |
-| Custom Mount Point | Filesystem mount path. | Optional. Leave it empty to use the ZFS default mount point. |
+| <Commander inline>ATime</Commander><Zen inline>Access Time</Zen> | Whether ZFS updates a file's access time when it is read. | **On** or **Off**. Disable it for workloads where access-time writes are unnecessary. |
+| Checksum | Integrity algorithm for data blocks. | **On**, **Off**, `fletcher2`, `fletcher4`, `sha256`, or `noparity`. |
+| Compression | Per-dataset compression setting. | **On**, **Off**, `lz4`, `zstd`, `zstd-fast`, `gzip`, `lzjb`, or `zle`. <Commander inline>Commander also accepts a custom ZFS value, such as `zstd-3`.</Commander> |
+| Deduplication | Block-level deduplication mode. | **Off**, **On**, or **Verify**. Enable only after sizing memory for the deduplication table. |
+| Encryption | Encryption for this dataset. | **Off** by default, **On** (AES-256-GCM), or an AES-CCM/AES-GCM cipher: 128, 192, or 256 bit. Under an encrypted parent the default becomes **Inherit**, which shares the parent's key. |
+| Passphrase | Key material used when creating a separately encrypted filesystem. | Required when Encryption is not **Off** or **Inherit**. 32 to 512 characters. Sylve can generate a value. |
+| Quota | Maximum space this filesystem and everything inside it may consume. | Optional size such as `256G`. Leave empty for no quota. It cannot exceed the parent's available space. |
+| ACL Inherit | How inherited NFSv4 ACL entries are handled on new children. | Discard, No Allow, Restricted, Passthrough, or Passthrough-X. |
+| ACL Mode | How ZFS handles ACL entries when POSIX mode bits are changed. | Discard, Group Mask, Passthrough, Passthrough-X, or Restricted. |
+| Record Size | Maximum block size used for files in the filesystem. | 8K for PostgreSQL, 16K for MySQL, 128K, the ZFS default, or 1M for large files. |
+| <Commander inline>Custom Mount Point</Commander><Zen inline>Mount Point</Zen> | Filesystem mount path. | Optional. Leave it empty to mount the filesystem under its parent's mount point. <Zen inline>Zen also accepts `none` to keep it unmounted, or `legacy` to mount it outside ZFS.</Zen> |
 
 :::caution
-Encryption settings are chosen at creation time. If you create a separately encrypted filesystem, keep its passphrase in an external, recoverable secret store. Do not depend on the displayed value remaining available later.
+Encryption settings are chosen at creation time and cannot be turned on or off later. Sylve stores the passphrase on the node so it can unlock the filesystem, but keep your own copy in an external, recoverable secret store. Do not depend on the displayed value remaining available later.
 :::
 
 ## Edit a filesystem
 
-Select a non-root filesystem and choose **Edit**. The name, parent, and encryption configuration are not changed by this dialog. The editable fields are listed below.
+<Commander>
 
-<img src={filesystemsEdit.src} alt="Edit Filesystem dialog in Sylve showing compression, quota, ACL settings, record size, and a custom mount point" />
+Select a filesystem and choose **Edit**. Edit is also available for a pool root. The name, parent, and encryption configuration are not changed by this dialog, and only the fields you change are saved. The editable fields are listed below.
+
+</Commander>
+
+<Zen>
+
+Choose **Edit** in a file system's row menu. Quota, Compression, and Mount Point are shown first; Access Time, Checksum, Deduplication, Record Size, the ACL settings, and Read Only are under **Advanced Settings**. The name, parent, and encryption cannot be changed.
+
+Each property's first choice describes where its current value comes from, such as **Inherited (On from tank)** or **Default (On)**. For a property set on this file system, the first choice is **Inherit**, or **Reset to Default** on a pool root, which removes the local value. **Reset** undoes your unsaved changes.
+
+</Zen>
+
+<ModeImage
+  commander={filesystemsEdit}
+  zen={filesystemsEditZen}
+  alt="Edit Filesystem dialog in Sylve showing compression, quota, ACL settings, record size, and a custom mount point"
+  zenAlt="Zen Edit File System dialog for tank/home/randy with a 20 GiB quota, compression at its default, the mount point /tank/home/randy, and Advanced Settings collapsed"
+/>
 
 | Option | Edit behavior |
 | --- | --- |
-| ATime, Checksum, Compression, Deduplication | Use the same values as during creation. Compression accepts a custom ZFS value. |
+| <Commander inline>ATime</Commander><Zen inline>Access Time</Zen>, Checksum, Compression, Deduplication | Use the same values as during creation. <Commander inline>Compression accepts a custom ZFS value.</Commander> |
 | Read Only | **No** (`off`) or **Yes** (`on`). Set it to Yes to prevent writes through the mounted filesystem. |
-| Quota | Enter a size to apply a limit. Leave it empty to send a zero quota, which removes the limit. ZFS rejects a quota below data already used or reserved. |
+| Quota | Enter a size to apply a limit. <Commander inline>Leave it empty to remove the limit.</Commander><Zen inline>Leave it empty for no limit.</Zen> A quota cannot be below the space already used. |
 | ACL Inherit and ACL Mode | Use the same ACL modes as the creation form. |
-| Record Size | Use a preset or a custom byte value. Existing files keep their existing block layout until rewritten. |
-| Custom Mount Point | Set a custom path, or leave it empty to restore the default `/<dataset-name>` path. This field is disabled for Sylve-managed datasets such as `pool/sylve/...`. |
+| Record Size | Use a preset. <Commander inline>Commander also accepts a custom value here.</Commander> Existing files keep their existing block layout until rewritten. |
+| <Commander inline>Custom Mount Point</Commander><Zen inline>Mount Point</Zen> | <Commander inline>Set a custom path, or leave it empty to set the mount point to `/<dataset-name>`, such as `/tank/apps`. This sets the path explicitly rather than inheriting it from the parent.</Commander><Zen inline>Enter an absolute path, `none`, or `legacy`; it cannot be left empty.</Zen> This field is disabled for Sylve-managed datasets such as `pool/sylve/...`. |
+
+## View details
+
+<Zen>
+
+Select a file system's name, or **View Details** in its row menu. The **Overview** tab shows its space, including the logical size and compression ratio, and its status: pool, mount point, whether it is mounted or read only, encryption and key status, and how many file systems are inside it. The **Properties** tab lists every ZFS property with its value and source, such as **Local**, **Default**, or **Inherited from tank**.
+
+<Image
+  src={filesystemsDetailsZen}
+  alt="File System — tank/apps/nextcloud details dialog on the Overview tab, showing 30.19 MiB used, 7.39 GiB available, no quota, compression on with a 1.00x ratio, mounted at /tank/apps/nextcloud, not read only or encrypted, and no child file systems"
+/>
+
+</Zen>
+
+<Commander>
+
+Commander has no details view for a filesystem. The table shows its space and mount point, and **Edit** shows its current properties.
+
+</Commander>
 
 ## Create a snapshot from a filesystem
 
-With one filesystem selected, choose **Snapshot** to open the detailed snapshot form with that pool and dataset already selected. From there, create a one-time snapshot or configure a periodic snapshot job. See [Snapshots](/guides/node/storage/zfs/datasets/snapshots/) for every schedule and retention option.
+<Commander>
 
-<img src={filesystemsSnapshotAction.src} alt="Filesystems page with a non-root filesystem selected and the Snapshot toolbar action visible" />
+With one filesystem selected, choose **Snapshot** to open the **Create Snapshot** dialog with that pool and dataset already selected. Snapshot is not offered for a pool root. From there, create a one-time snapshot or configure a periodic snapshot job. See [Snapshots](/guides/node/storage/zfs/datasets/snapshots/) for every schedule and retention option.
+
+</Commander>
+
+<Zen>
+
+Choose **Take Snapshot** in a file system's row menu to take a one-time snapshot. The name starts as `manual-` followed by the date and time; names can use letters, digits, `-`, `_`, `.`, and `:`. Turn on **Recursive** to snapshot every file system and volume inside it at the same moment. To take snapshots on a schedule, use the **Schedules** tab on the [Snapshots](/guides/node/storage/zfs/datasets/snapshots/) page.
+
+</Zen>
+
+<ModeImage
+  commander={filesystemsSnapshotAction}
+  zen={filesystemsSnapshotActionZen}
+  alt="Filesystems page with a non-root filesystem selected and the Snapshot toolbar action visible"
+  zenAlt="Row menu for tank/home/zed with View Details, Edit, Take Snapshot, New Child File System, and Delete"
+/>
+
+<Zen>
+
+<Image
+  src={filesystemsSnapshotZen}
+  alt="Take Snapshot — tank/home/zed dialog with the default name manual-20261226-030542 and Recursive off"
+/>
+
+</Zen>
 
 ## Delete filesystems
 
-Select **Delete** for one filesystem, or select several filesystems and choose **Delete Datasets**. Deletion is permanent. Deleting a filesystem recursively removes its descendants and snapshots, so select the highest intended dataset only when you mean to remove its entire subtree.
+<Commander>
 
-Sylve will not delete a pool root, the critical `sylve`, `sylve/virtual-machines`, or `sylve/jails` filesystems, or a dataset tree that is referenced by a VM.
+Select **Delete** for one filesystem, or select several filesystems and choose **Delete Datasets**, then confirm.
 
-<img src={filesystemsDelete.src} alt="Sylve confirmation dialog warning that a selected filesystem dataset will be permanently deleted" />
+</Commander>
+
+<Zen>
+
+Choose **Delete** in a file system's row menu, or tick several and select **Delete Selected**. The dialog lists what else will be deleted, such as the file systems, volumes, and snapshots inside it. To confirm, type the file system's name when it contains anything, or `delete` when you selected several. When a file system cannot be deleted, its menu item and checkbox show why.
+
+</Zen>
+
+Deletion is permanent. Deleting a filesystem recursively removes its descendants and snapshots, so select the highest intended dataset only when you mean to remove its entire subtree.
+
+Sylve will not delete:
+
+- a pool root;
+- Sylve's own datasets, such as `pool/sylve`, `sylve/virtual-machines`, `sylve/jails`, `sylve/downloads`, and `sylve/containers`<Zen inline>; Zen blocks every dataset under `pool/sylve`</Zen>;
+- a tree containing a filesystem mounted at `/`, `/etc`, `/home`, `/root`, or `/tmp`, or under `/boot`, `/usr`, or `/var`;
+- a tree that a VM or container uses, that contains a volume shared over iSCSI, or that holds download storage in use;
+- a filesystem shared over NFS. Disable the affected NFS shares first.
+
+<ModeImage
+  commander={filesystemsDelete}
+  zen={filesystemsDeleteZen}
+  alt="Sylve confirmation dialog warning that a selected filesystem dataset will be permanently deleted"
+  zenAlt="Delete File System? dialog for tank/apps on zeus, listing 2 file systems and 2 snapshots that will also be deleted, with tank/apps typed to confirm"
+/>
