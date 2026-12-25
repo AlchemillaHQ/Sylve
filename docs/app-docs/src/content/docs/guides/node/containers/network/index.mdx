@@ -3,12 +3,22 @@ title: Network
 description: Move a container between networks, set its address and hostname, and publish ports.
 ---
 
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
 import containerNetworkOverview from './container-network-overview.webp';
+import containerNetworkOverviewZen from './container-network-overview-zen.webp';
 import containerNetworkEdit from './container-network-edit.webp';
+import containerNetworkEditZen from './container-network-edit-zen.webp';
 
-The **Network** tab shows the network a container is attached to.
+The **Network** tab shows the network a container is attached to and its published ports.
 
-<img src={containerNetworkOverview.src} alt="Network tab with one NAT network row showing the address, MAC, hostname, and published ports" />
+<ModeImage
+  commander={containerNetworkOverview}
+  zen={containerNetworkOverviewZen}
+  alt="Network tab with one NAT network row showing Default 10.89.0.0/24, IPv4 10.89.0.2, hostname uptime-kuma, and Published Ports 3001 → 3001/tcp"
+  zenAlt="Network tab in Zen mode for Uptime Kuma showing Default NAT, IPv4 Address 10.89.0.2, Hostname uptime-kuma, MAC Address 58:9c:fc:14:21:3b, Subnet 10.89.0.0/24, Gateway 10.89.0.1, and Published Ports 3001 to 3001 TCP"
+/>
+
+<Commander>
 
 | Column | Meaning |
 | --- | --- |
@@ -21,15 +31,42 @@ The **Network** tab shows the network a container is attached to.
 
 The table is empty when the container uses the host network.
 
+</Commander>
+
+<Zen>
+
+The **Network** panel lists the network name and **NAT** or **Switch** type, the container's IPv4 address, hostname, MAC address, subnet, and gateway. Switch networks also show the bridge. On the **Host Network**, the panel shows **Addresses: The node's own**.
+
+The **Published Ports** panel lists the node port, container port, and protocol, or a note when there are no published ports or the network cannot publish them.
+
+</Zen>
+
 :::caution
 Every change on this page recreates the container. Only data on its [mounts](/guides/node/containers/storage/) is kept. If the container was running, it is started again.
 :::
 
 ## Edit the network
 
+<Commander>
+
 Select the row and **Edit**.
 
-<img src={containerNetworkEdit.src} alt="Network dialog with the Default network, an automatic address, and one published port" />
+</Commander>
+
+<Zen>
+
+Select **Edit** in the **Network** or **Published Ports** panel.
+
+</Zen>
+
+<ModeImage
+  commander={containerNetworkEdit}
+  zen={containerNetworkEditZen}
+  alt="Network dialog with Default selected, an automatic IPv4 address, the empty Hostname placeholder, and published port 3001:3001"
+  zenAlt="Edit Network dialog in Zen mode with Network Default, IPv4 Address Automatic, Hostname empty, and a Published Ports row TCP 3001 to 3001 with Listen On empty"
+/>
+
+<Commander>
 
 | Field | Behavior |
 | --- | --- |
@@ -38,12 +75,37 @@ Select the row and **Edit**.
 | **Hostname** | The hostname inside the container. Defaults to the name. |
 | **Published Ports** | NAT networks only. One `host:container` mapping per line, such as `8080:80` or `127.0.0.1:5353:53/udp`. |
 
+</Commander>
+
+<Zen>
+
+| Field | Behavior |
+| --- | --- |
+| **Network** | **Default**, a [container network](/guides/node/containers/networks/), or **Host Network**. Changing the network clears the address. |
+| **IPv4 Address** | A fixed address in the network's subnet, or empty for an automatic one. |
+| **Hostname** | The hostname inside the container. Leave it empty to use the container's name. |
+| **Published Ports** | NAT networks only. Select **Add Port** for a **Protocol**, **Host Port**, **Container Port**, and **Listen On** row. Leave **Listen On** empty to listen on all node addresses. |
+
+</Zen>
+
 Switch networks do not publish ports, because the container is reachable at its own address. On the host network, the container's services listen on the node's ports directly. Ports already entered are removed when you choose either one.
 
 ## Share the node's network
 
+<Commander>
+
 Select **Inherit Network** to move the container to the host network. Its address, hostname, and published ports are removed.
 
 To leave the host network, select **Stop Inheriting Network**, choose a network, and save.
+
+</Commander>
+
+<Zen>
+
+Select **Edit** in the **Network** panel, choose **Host Network**, and save. Its address, hostname, and published ports are removed.
+
+To leave the host network, choose another network in **Edit Network** and save.
+
+</Zen>
 
 Using the host network or publishing a port below `1024` requires `Sys.Modify` on the node. Other network changes require `Guest.Config.Network` on the container, and moving to a switch network also requires `Network.Use` on that switch.
