@@ -1053,6 +1053,26 @@ under sponsorship from the FreeBSD Foundation.
 			</FieldBlock>
 		</div>
 	{/if}
+	<FieldBlock
+		id="{id}-bootOrder"
+		label="Boot Order"
+		help="Lower numbers start first, together with VMs."
+		error={problem('bootOrder')}
+	>
+		<Input
+			id="{id}-bootOrder"
+			value={draft.bootOrder}
+			placeholder="Order"
+			autocomplete="off"
+			spellcheck={false}
+			disabled={saving || !draft.startAtBoot}
+			title={draft.startAtBoot ? undefined : 'Turn on Start at Boot first'}
+			oninput={(event) => (draft.bootOrder = event.currentTarget.value)}
+			onblur={() => touched.add('bootOrder')}
+			aria-invalid={problem('bootOrder') ? true : undefined}
+			aria-describedby={described('bootOrder')}
+		/>
+	</FieldBlock>
 	<div class="grid gap-4 sm:grid-cols-2">
 		<Toggle
 			id="{id}-boot"
@@ -1062,23 +1082,16 @@ under sponsorship from the FreeBSD Foundation.
 			disabled={saving}
 			onChange={(value) => (draft.startAtBoot = value)}
 		/>
-		{@render text(
-			'bootOrder',
-			'bootOrder',
-			'Boot Order',
-			'Lower numbers start first, together with VMs.',
-			'Order'
-		)}
+		<Toggle
+			id="{id}-devfs"
+			label="Custom devfs Ruleset"
+			help="Device rules that replace the default ones, written in devfs.rules syntax."
+			checked={draft.customDevfs}
+			disabled={saving}
+			blocked={devfsDisabled ? 'devfs rulesets are turned off on this node' : ''}
+			onChange={(value) => (draft.customDevfs = value)}
+		/>
 	</div>
-	<Toggle
-		id="{id}-devfs"
-		label="Custom devfs Ruleset"
-		help="Device rules that replace the default ones, written in devfs.rules syntax."
-		checked={draft.customDevfs}
-		disabled={saving}
-		blocked={devfsDisabled ? 'devfs rulesets are turned off on this node' : ''}
-		onChange={(value) => (draft.customDevfs = value)}
-	/>
 	{#if draft.customDevfs && !devfsDisabled}
 		<Textarea
 			value={draft.devfsRuleset}
