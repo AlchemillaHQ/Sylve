@@ -170,15 +170,23 @@ export function zpoolUseableDisks(disks: Disk[]): Disk[] {
 	return useable;
 }
 
+const poolDeviceGroups = ['vdevs', 'logs', 'l2cache', 'spares', 'special', 'dedup'] as const;
+const zfsPartitionUsages = ['', 'unused', 'unused entry', 'zfs'];
+const protectedPartitionUsage = /boot|efi|swap/i;
+
+function deviceName(value: string): string {
+	return value.replace(/^\/dev\//, '');
+}
+
 function collectUsedDeviceNames(
 	vdevs?: Record<string, ZpoolVdev> | null,
 	out = new Set<string>()
 ): Set<string> {
 	if (!vdevs) return out;
 
-	for (const vdev of Object.values(vdevs)) {
-		if (vdev.path?.startsWith('/dev/')) {
-			out.add(vdev.path.split('/').pop()!);
+	for (const [key, vdev] of Object.entries(vdevs)) {
+		for (const value of [vdev.path, vdev.name, key]) {
+			if (value) out.add(deviceName(value));
 		}
 
 		if (vdev.vdevs) {
@@ -191,20 +199,25 @@ function collectUsedDeviceNames(
 
 export function zpoolUseablePartitions(disks: Disk[], pools: Zpool[]): Partition[] {
 	const usable: Partition[] = [];
-	const usedPartitionNames = new Set<string>();
+	const used = new Set<string>();
 
 	for (const pool of pools) {
-		collectUsedDeviceNames(pool.vdevs, usedPartitionNames);
+		for (const group of poolDeviceGroups) {
+			collectUsedDeviceNames(pool[group], used);
+		}
 	}
 
 	for (const disk of disks) {
-		if (disk.usage !== 'Partitions') continue;
-		if (disk.partitions.some((p) => p.usage === 'EFI')) continue;
+		if (disk.usage !== 'Partitions' || used.has(deviceName(disk.device))) continue;
+		if (disk.partitions.some((p) => protectedPartitionUsage.test(p.usage))) continue;
 
 		for (const partition of disk.partitions) {
-			if (!usedPartitionNames.has(partition.name)) {
-				usable.push(partition);
-			}
+			if (partition.size <= 0) continue;
+			if (!zfsPartitionUsages.includes(partition.usage.toLowerCase())) continue;
+			if (used.has(deviceName(partition.name))) continue;
+			if (partition.uuid && used.has(`gptid/${partition.uuid}`)) continue;
+
+			usable.push(partition);
 		}
 	}
 
