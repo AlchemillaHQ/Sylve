@@ -18,11 +18,10 @@
 	import { flip } from 'svelte/animate';
 	import { slide } from 'svelte/transition';
 	import SpanWithIcon from '$lib/components/custom/SpanWithIcon.svelte';
-	import { createPool } from '$lib/api/zfs/pool';
-	import { isValidPoolName } from '$lib/utils/zfs';
+	import { createPool, getPools } from '$lib/api/zfs/pool';
+	import { createError, nameProblem } from '$lib/components/zen/Storage/Pools/create';
 	import { onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
-	import { parsePoolActionError } from '$lib/utils/zfs/pool.svelte';
 	import { watch } from 'runed';
 
 	interface Props {
@@ -481,17 +480,11 @@
 
 		properties.creating = true;
 
-		if (!isValidPoolName(properties.name)) {
-			toast.error('Invalid pool name', {
-				position: 'bottom-center'
-			});
-			properties.creating = false;
-			return;
-		}
-
-		const existingPools = pools.filter((pool) => pool.name === properties.name);
-		if (existingPools.length > 0) {
-			toast.error('A pool with this name already exists', {
+		const name = properties.name.trim();
+		const importedPools = await getPools(true).catch(() => [] as Zpool[]);
+		const nameError = nameProblem(name, [...pools, ...importedPools]);
+		if (nameError) {
+			toast.error(nameError, {
 				position: 'bottom-center'
 			});
 			properties.creating = false;
@@ -604,7 +597,7 @@
 		const mountpoint = properties.mount.trim();
 
 		const response = await createPool({
-			name: properties.name,
+			name,
 			vdevs: properties.vdev.containers.map((vdev) => ({
 				name: vdev.id,
 				type: vdev.type,
@@ -620,7 +613,8 @@
 				autoexpand: properties.props.autoexpand,
 				autotrim: properties.props.autotrim,
 				delegation: properties.props.delegation,
-				failmode: properties.props.failmode
+				failmode: properties.props.failmode,
+				...(properties.props.spares.length > 0 ? { autoreplace: properties.props.autoreplace } : {})
 			},
 			...(mountpoint ? { mountpoint } : {}),
 			spares: properties.props.spares.map((spare) => spare),
@@ -631,7 +625,7 @@
 		properties.creating = false;
 
 		if (response.status === 'error') {
-			toast.error(parsePoolActionError(response), {
+			toast.error(createError(response), {
 				position: 'bottom-center'
 			});
 		} else {

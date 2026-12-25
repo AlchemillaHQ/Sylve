@@ -5096,6 +5096,7 @@ msgstr "检查"
 #: src/lib/components/zen/Datacenter/Permissions/Realms/Realms.svelte
 #: src/lib/components/zen/Datacenter/Permissions/Realms/Realms.svelte
 #: src/lib/components/zen/Jails/Create/Create.svelte
+#: src/lib/components/zen/Jails/Create/Create.svelte
 #: src/lib/components/zen/Jails/Jail/Network/Network.svelte
 #: src/lib/components/zen/Jails/Jail/Options/Options.svelte
 #: src/lib/components/zen/Jails/Jail/Options/Options.svelte
@@ -7583,16 +7584,8 @@ msgid "Disks/Partitions within a VDEV should ideally be the same drive type"
 msgstr "VDEV 中的磁盘/分区理想情况下应为相同的驱动器类型"
 
 #: src/lib/components/custom/ZFS/pools/Create.svelte
-msgid "Invalid pool name"
-msgstr "无效的存储池名称"
-
-#: src/lib/components/custom/ZFS/pools/Create.svelte
 msgid "Spares must be larger than the largest disk in the pool"
 msgstr "热备盘必须大于存储池中最大的磁盘"
-
-#: src/lib/components/custom/ZFS/pools/Create.svelte
-msgid "A pool with this name already exists"
-msgstr "已存在同名的存储池"
 
 #: src/lib/components/custom/ZFS/pools/Create.svelte
 msgid "Pool Created"
@@ -40719,10 +40712,6 @@ msgid "Yes · order {0}"
 msgstr ""
 
 #: src/lib/components/zen/Jails/Create/Create.svelte
-msgid "Defaults"
-msgstr ""
-
-#: src/lib/components/zen/Jails/Create/Create.svelte
 msgid "Creation steps"
 msgstr ""
 
@@ -49046,6 +49035,7 @@ msgstr ""
 msgid "Lower numbers start first when the node boots."
 msgstr ""
 
+#: src/lib/components/zen/Jails/Create/Create.svelte
 #: src/lib/components/zen/Jails/Jail/Options/Startup.svelte
 #: src/lib/components/zen/VMs/VM/Options/Startup.svelte
 msgid "Turn on Start at Boot first"

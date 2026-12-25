@@ -83,6 +83,14 @@ under sponsorship from the FreeBSD Foundation.
 		}
 	);
 
+	const importedPools = resource(
+		() => 'pool-list-imported',
+		async () => await getPools(true).catch(() => [] as Zpool[]),
+		{
+			initialValue: [] as Zpool[]
+		}
+	);
+
 	useInterval(2000, {
 		callback: async () => {
 			if (visible.current && !storage.idle) {
@@ -95,6 +103,7 @@ under sponsorship from the FreeBSD Foundation.
 		callback: async () => {
 			if (visible.current && !storage.idle) {
 				disks.refetch();
+				importedPools.refetch();
 			}
 		}
 	});
@@ -105,6 +114,7 @@ under sponsorship from the FreeBSD Foundation.
 			if (value) {
 				pools.refetch();
 				disks.refetch();
+				importedPools.refetch();
 				reload = false;
 			}
 		}
@@ -184,7 +194,10 @@ under sponsorship from the FreeBSD Foundation.
 	let usable = $derived.by(() => {
 		return {
 			disks: zpoolUseableDisks(disks.current),
-			partitions: zpoolUseablePartitions(disks.current, pools.current)
+			partitions: zpoolUseablePartitions(disks.current, [
+				...pools.current,
+				...importedPools.current
+			])
 		};
 	});
 

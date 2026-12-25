@@ -5096,6 +5096,7 @@ msgstr "समीक्षा"
 #: src/lib/components/zen/Datacenter/Permissions/Realms/Realms.svelte
 #: src/lib/components/zen/Datacenter/Permissions/Realms/Realms.svelte
 #: src/lib/components/zen/Jails/Create/Create.svelte
+#: src/lib/components/zen/Jails/Create/Create.svelte
 #: src/lib/components/zen/Jails/Jail/Network/Network.svelte
 #: src/lib/components/zen/Jails/Jail/Options/Options.svelte
 #: src/lib/components/zen/Jails/Jail/Options/Options.svelte
@@ -7585,16 +7586,8 @@ msgid "Disks/Partitions within a VDEV should ideally be the same drive type"
 msgstr "VDEV के भीतर डिस्क/विभाजन आदर्श रूप से एक ही ड्राइव प्रकार के होने चाहिए"
 
 #: src/lib/components/custom/ZFS/pools/Create.svelte
-msgid "Invalid pool name"
-msgstr "अमान्य पूल नाम"
-
-#: src/lib/components/custom/ZFS/pools/Create.svelte
 msgid "Spares must be larger than the largest disk in the pool"
 msgstr "स्पेयर्स पूल में सबसे बड़ी डिस्क से बड़े होने चाहिए"
-
-#: src/lib/components/custom/ZFS/pools/Create.svelte
-msgid "A pool with this name already exists"
-msgstr "इस नाम वाला एक पूल पहले से ही मौजूद है"
 
 #: src/lib/components/custom/ZFS/pools/Create.svelte
 msgid "Pool Created"
@@ -40722,10 +40715,6 @@ msgid "Yes · order {0}"
 msgstr ""
 
 #: src/lib/components/zen/Jails/Create/Create.svelte
-msgid "Defaults"
-msgstr ""
-
-#: src/lib/components/zen/Jails/Create/Create.svelte
 msgid "Creation steps"
 msgstr ""
 
@@ -49049,6 +49038,7 @@ msgstr ""
 msgid "Lower numbers start first when the node boots."
 msgstr ""
 
+#: src/lib/components/zen/Jails/Create/Create.svelte
 #: src/lib/components/zen/Jails/Jail/Options/Startup.svelte
 #: src/lib/components/zen/VMs/VM/Options/Startup.svelte
 msgid "Turn on Start at Boot first"

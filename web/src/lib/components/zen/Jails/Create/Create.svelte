@@ -41,7 +41,11 @@ under sponsorship from the FreeBSD Foundation.
 	import { GZFSDatasetTypeSchema, type Dataset } from '$lib/types/zfs/dataset';
 	import { formatBytesBinary, parseSizeInputToBytes } from '$lib/utils/bytes';
 	import { isAPIResponse, isRequestCancellation } from '$lib/utils/http';
-	import { generateSimpleLinuxFSTab, resolveJailRootPreview } from '$lib/utils/jail/jail';
+	import {
+		defaultJailAllowedOptions,
+		generateSimpleLinuxFSTab,
+		resolveJailRootPreview
+	} from '$lib/utils/jail/jail';
 	import { isValidMACAddress } from '$lib/utils/string';
 	import { onDestroy, onMount, untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
@@ -145,6 +149,11 @@ under sponsorship from the FreeBSD Foundation.
 	let onSwitch = $derived(draft.network !== NONE && draft.network !== INHERIT);
 	let chosenSwitch = $derived(context.switches.find((entry) => entry.value === draft.network));
 	let jailRoot = $derived(resolveJailRootPreview(filesystems, draft.pool, Number(draft.ctId)));
+	let allowedChoices = $derived(
+		devfsDisabled
+			? ALLOWED_OPTIONS.filter((option) => option.value !== 'allow.mount.devfs')
+			: ALLOWED_OPTIONS
+	);
 	let pending = $derived(
 		bootstraps.filter(
 			(entry) => !entry.endOfLife && (!entry.exists || entry.status !== 'completed')
@@ -192,6 +201,7 @@ under sponsorship from the FreeBSD Foundation.
 		vmIds = Array.isArray(vms) ? vms.map((vm) => vm.rid) : [];
 		logicalCores = cpu && !isAPIResponse(cpu) ? cpu.logicalCores : 0;
 		devfsDisabled = info && !isAPIResponse(info) ? info.devFSDisabled : false;
+		draft.allowed = defaultJailAllowedOptions(draft.type, devfsDisabled);
 		filesystems = Array.isArray(datasets) ? datasets : [];
 		draft.ctId = typeof next === 'number' && next > 0 ? String(next) : '';
 		const usable = context.pools.filter((pool) => !pool.blocked);
@@ -257,6 +267,7 @@ under sponsorship from the FreeBSD Foundation.
 
 	function setType(type: Draft['type']) {
 		draft.type = type;
+		draft.allowed = defaultJailAllowedOptions(type, devfsDisabled);
 		if (type === 'linux') {
 			if (draft.ipv4Mode === 'auto') draft.ipv4Mode = 'off';
 			if (draft.ipv6Mode === 'auto') draft.ipv6Mode = 'off';
@@ -1042,6 +1053,26 @@ under sponsorship from the FreeBSD Foundation.
 			</FieldBlock>
 		</div>
 	{/if}
+	<FieldBlock
+		id="{id}-bootOrder"
+		label="Boot Order"
+		help="Lower numbers start first, together with VMs."
+		error={problem('bootOrder')}
+	>
+		<Input
+			id="{id}-bootOrder"
+			value={draft.bootOrder}
+			placeholder="Order"
+			autocomplete="off"
+			spellcheck={false}
+			disabled={saving || !draft.startAtBoot}
+			title={draft.startAtBoot ? undefined : 'Turn on Start at Boot first'}
+			oninput={(event) => (draft.bootOrder = event.currentTarget.value)}
+			onblur={() => touched.add('bootOrder')}
+			aria-invalid={problem('bootOrder') ? true : undefined}
+			aria-describedby={described('bootOrder')}
+		/>
+	</FieldBlock>
 	<div class="grid gap-4 sm:grid-cols-2">
 		<Toggle
 			id="{id}-boot"
@@ -1051,23 +1082,16 @@ under sponsorship from the FreeBSD Foundation.
 			disabled={saving}
 			onChange={(value) => (draft.startAtBoot = value)}
 		/>
-		{@render text(
-			'bootOrder',
-			'bootOrder',
-			'Boot Order',
-			'Lower numbers start first, together with VMs.',
-			'Order'
-		)}
+		<Toggle
+			id="{id}-devfs"
+			label="Custom devfs Ruleset"
+			help="Device rules that replace the default ones, written in devfs.rules syntax."
+			checked={draft.customDevfs}
+			disabled={saving}
+			blocked={devfsDisabled ? 'devfs rulesets are turned off on this node' : ''}
+			onChange={(value) => (draft.customDevfs = value)}
+		/>
 	</div>
-	<Toggle
-		id="{id}-devfs"
-		label="Custom devfs Ruleset"
-		help="Device rules that replace the default ones, written in devfs.rules syntax."
-		checked={draft.customDevfs}
-		disabled={saving}
-		blocked={devfsDisabled ? 'devfs rulesets are turned off on this node' : ''}
-		onChange={(value) => (draft.customDevfs = value)}
-	/>
 	{#if draft.customDevfs && !devfsDisabled}
 		<Textarea
 			value={draft.devfsRuleset}
@@ -1091,7 +1115,7 @@ under sponsorship from the FreeBSD Foundation.
 		<div
 			class="grid max-h-56 gap-x-4 gap-y-1.5 overflow-y-auto rounded-md border p-3 sm:grid-cols-2"
 		>
-			{#each ALLOWED_OPTIONS as option (option.value)}
+			{#each allowedChoices as option (option.value)}
 				<div class="flex min-w-0 items-start gap-2">
 					<Checkbox
 						id="{id}-allow-{option.value}"
@@ -1282,7 +1306,7 @@ under sponsorship from the FreeBSD Foundation.
 		)}
 		{@render fact(
 			'Allowed Actions',
-			draft.allowed.length ? `${draft.allowed.length} allowed` : 'Defaults',
+			draft.allowed.length ? `${draft.allowed.length} allowed` : 'None',
 			'advanced'
 		)}
 		{@render fact(
