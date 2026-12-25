@@ -3,17 +3,24 @@ title: Network
 description: Configure inherited networking and switch-backed interfaces for a jail.
 ---
 
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
 import overview from './jail-network-overview.webp';
+import overviewZen from './jail-network-overview-zen.webp';
 import inheritance from './jail-network-inheritance.webp';
+import inheritanceZen from './jail-network-inheritance-zen.webp';
 import inheritanceRemoval from './jail-network-inheritance-removal.webp';
+import inheritanceRemovalZen from './jail-network-inheritance-removal-zen.webp';
 import createNetwork from './jail-network-create.webp';
+import createNetworkZen from './jail-network-create-zen.webp';
 import editNetwork from './jail-network-edit.webp';
+import editNetworkZen from './jail-network-edit-zen.webp';
 import deleteNetwork from './jail-network-delete.webp';
+import deleteNetworkZen from './jail-network-delete-zen.webp';
 
 The **Network** page controls how a jail connects to the node's networks. A jail can inherit the host's IPv4 or IPv6 stack, use one or more custom switch attachments, or have no network configuration.
 
 :::caution
-Stop the jail before changing its network configuration. The create, inheritance, edit, and delete controls remain disabled while the jail is active or a lifecycle action is pending.
+Stop the jail before changing most of its network configuration. <Commander inline>In Commander, the create, inheritance, edit, and delete controls remain disabled while the jail is active or a lifecycle action is pending.</Commander><Zen inline>In Zen mode, **Add Network**, the host-sharing toggles, and **Remove** are blocked while the jail is running. **Edit** opens, but only the switch and VLAN fields can change, and learned DHCP or SLAAC addresses stay until they expire or the jail restarts.</Zen>
 :::
 
 ## Choose a networking model
@@ -25,10 +32,11 @@ Stop the jail before changing its network configuration. The create, inheritance
 | **Host interfaces** | A physical NIC, VLAN, or lagg interface is moved into the jail while it runs. It can be combined with switch attachments. | Routers, firewalls, and other jails that need line-rate access to a dedicated port. |
 | **No networking** | Both inheritance options are disabled and no custom attachments exist. | Isolated workloads or initial configuration. |
 
-Inheritance and custom attachments cannot be combined. Enabling either inherited protocol removes every existing custom attachment.
+Inheritance and custom attachments cannot be combined. <Commander inline>Enabling either inherited protocol removes every existing custom attachment.</Commander><Zen inline>Turning on **Share Host IPv4** or **Share Host IPv6** removes every existing custom attachment.</Zen>
 
 ## Review network attachments
 
+<Commander>
 When inheritance is disabled, the table shows each custom attachment:
 
 | Column | Meaning |
@@ -41,14 +49,32 @@ When inheritance is disabled, the table shows each custom attachment:
 | **IPv6** | `SLAAC`, a static address with its gateway, or `-`. |
 
 Select a row to reveal its **Edit** and **Delete** actions. Clear the selection to show the inheritance action again.
+</Commander>
 
-<img
-  src={overview.src}
-  alt="Jail Network page listing switch attachments, MAC addresses, VLAN policies, and IP configuration"
+<Zen>
+The table shows each custom attachment:
+
+| Column | Meaning |
+| --- | --- |
+| **Network** | The attachment name, a **Default Route** badge when it carries the default route, and its switch or host interface and type below the name. |
+| **IPv4** | **DHCP**, a static address with its gateway, or **None**. |
+| **IPv6** | **SLAAC**, **Link-Local**, a static address with its gateway, or **None**. |
+| **VLAN** | Shown only when a network uses a VLAN-filtering switch: `Access <VLAN>` or `Trunk` with its native and tagged VLANs. |
+| **MAC Address** | The selected MAC object and address, or the port's own MAC for a host interface. |
+
+Open the actions button on a row to choose **Edit** or **Remove**. While the jail shares the host network, the table says so instead of listing attachments.
+</Zen>
+
+<ModeImage
+  commander={overview}
+  zen={overviewZen}
+  alt="Jail Network page listing a switch attachment with its switch, MAC address, DHCP, and SLAAC"
+  zenAlt="Jail Network in Zen mode with Share Host IPv4 and IPv6 off and one Default Route attachment for Postgres on LAN showing DHCP, SLAAC, and the Postgres-LAN MAC address"
 />
 
 ## Configure inheritance
 
+<Commander>
 With no row selected, choose **Inherit Network** or **Change Network Inheritance**. Select either or both protocol stacks:
 
 - **IPv4** inherits the host's IPv4 network stack.
@@ -56,44 +82,69 @@ With no row selected, choose **Inherit Network** or **Change Network Inheritance
 - Leaving both disabled permits custom attachments or a network-isolated jail.
 
 If custom attachments already exist, the dialog warns how many will be removed and requires a second confirmation. This removal is permanent. Disabling inheritance later does not restore those attachments.
+</Commander>
 
-<img
-  src={inheritance.src}
-  alt="Network Inheritance dialog with separate IPv4 and IPv6 inheritance options"
+<Zen>
+Use the **Share Host IPv4** and **Share Host IPv6** toggles. Turning either on opens **Share the Host Network?**:
+
+- **IPv4** inherits the host's IPv4 network stack.
+- **IPv6** inherits the host's IPv6 network stack.
+- Leaving both off permits custom attachments or a network-isolated jail.
+
+If custom attachments already exist, the dialog lists them under **This network is removed** or **These networks are removed** and the action becomes **Remove and Share**. Turning sharing off opens **Stop Sharing the Host Network?**; the jail then has no network until you add one. Removing attachments is permanent, and turning sharing off later does not restore them.
+</Zen>
+
+<ModeImage
+  commander={inheritance}
+  zen={inheritanceZen}
+  alt="Network Inheritance dialog with IPv4 and IPv6 selected"
+  zenAlt="Jail Network page in Zen mode with Share Host IPv4 and Share Host IPv6 enabled and no custom networks"
 />
 
-<img
-  src={inheritanceRemoval.src}
-  alt="Confirmation warning that enabling inheritance will permanently remove custom network attachments"
+<ModeImage
+  commander={inheritanceRemoval}
+  zen={inheritanceRemovalZen}
+  alt="Network Inheritance dialog with IPv4 and IPv6 left disabled"
+  zenAlt="Share the Host Network? dialog warning that the Initial Switch - LAN - Postgres network is removed, with Remove and Share"
 />
 
 ## Create an attachment
 
-Disable both inheritance options, select **New**, and configure the interface.
+Disable both inheritance options, select <Commander inline>**New**</Commander><Zen inline>**Add Network**</Zen>, and configure the interface.
 
 ### Identity and switching
 
 | Field | Description |
 | --- | --- |
-| **Network Type** | **Switch** connects the jail through a Sylve switch. **Host interface** moves a node interface into the jail. |
+| <Commander inline>**Network Type**</Commander><Zen inline>**Connect To**</Zen> | **Switch** connects the jail through a Sylve switch. A host interface moves a node interface into the jail. |
 | **Name** | A unique attachment name, up to 128 characters. |
 | **Switch** | An existing manual or standard switch on this node. |
-| **Host Interface** | Shown for **Host interface** attachments. Select an eligible interface from the node; see [Attach a host interface](#attach-a-host-interface). |
-| **MAC Address** | For switch attachments, an existing single-entry MAC object or a raw MAC address. Leave it empty to generate a unique managed MAC automatically. Host interfaces keep their hardware MAC. |
+| <Commander inline>**Host Interface**</Commander><Zen inline>**Interface**</Zen> | Shown for host-interface attachments. Select an eligible interface from the node; see [Attach a host interface](#attach-a-host-interface). |
+| **MAC Address** | For switch attachments, an existing single-entry MAC object or a raw MAC address. Leave it empty to generate a unique managed MAC automatically; in Zen mode this is **Generate Automatically**. Host interfaces keep their hardware MAC. |
 
 If you type a raw MAC or address instead of selecting an object, Sylve validates the value and creates a corresponding network object. The value must not already be assigned where uniqueness is required. Objects created this way remain in the node's network-object inventory after the attachment is removed.
 
 ### VLAN policy for filtered switches
 
+<Commander>
 When the selected switch uses VLAN filtering, the **Jail bridge-member policy** editor requires an explicit Access or Trunk policy:
 
 - **Access** requires an **Access VLAN** from `1` to `4094`. Traffic on the interface is untagged in that VLAN.
 - **Trunk** requires one or more **Tagged VLANs** from `1` to `4094`. Enter comma-separated IDs or inclusive ranges, such as `20,30-32`. Optionally set a **Native VLAN** from `1` to `4094` for untagged traffic; the native VLAN cannot also be tagged. Leave it empty for a tagged-only trunk.
+</Commander>
+
+<Zen>
+When the selected switch filters VLANs, **VLANs** appears and requires an explicit policy:
+
+- **Access** requires one **VLAN** from `1` to `4094`. Traffic on the interface is untagged in that VLAN.
+- **Trunk** requires one or more **Tagged VLANs** from `1` to `4094`, entered as comma-separated IDs or inclusive ranges such as `20,30-32`. Optionally set an **Untagged VLAN** from `1` to `4094`; it cannot also be tagged. Leave it empty for a tagged-only trunk.
+</Zen>
 
 Unfiltered switches do not show VLAN policy fields, and switching a saved attachment to an unfiltered switch clears its stored policy. A filtered switch requires a valid policy whenever the attachment is created or edited. Host-interface attachments do not use a VLAN policy.
 
 ### IPv4 addressing
 
+<Commander>
 For a FreeBSD jail, enable **DHCP** to obtain IPv4 configuration dynamically. Enabling it clears and disables the static IPv4 address and gateway fields.
 
 For static addressing, leave DHCP disabled and provide:
@@ -102,29 +153,51 @@ For static addressing, leave DHCP disabled and provide:
 - An optional IPv4 gateway host address, such as `10.254.100.1`.
 
 You can select suitable single-entry Network and Host objects instead of entering raw values.
+</Commander>
+
+<Zen>
+Choose **DHCP**, **Static**, or **None** under **IPv4**.
+
+- **DHCP** clears and disables the static IPv4 fields.
+- **Static** shows **Address**, which accepts a managed Network object or a raw IPv4 address with CIDR, such as `10.254.100.44/24`, and an optional **Gateway** Host object or raw IPv4 address, such as `10.254.100.1`.
+- **None** disables IPv4 on the attachment.
+</Zen>
 
 ### IPv6 addressing
 
+<Commander>
 For a FreeBSD jail, enable **SLAAC** to obtain IPv6 addressing automatically. Enabling it clears and disables the static IPv6 address and gateway fields.
 
 For static addressing, leave SLAAC disabled and provide an IPv6 network value in CIDR notation and, when needed, an IPv6 gateway host address.
+</Commander>
+
+<Zen>
+Choose **SLAAC**, **Static**, **Link-Local**, or **None** under **IPv6**.
+
+- **SLAAC** clears and disables the static IPv6 fields.
+- **Static** shows **Address** for a managed Network object or raw IPv6 address with CIDR, and an optional **Gateway** Host object or raw IPv6 address.
+- **Link-Local** requests a link-local address without SLAAC or a static address.
+- **None** disables IPv6 on the attachment.
+</Zen>
 
 Linux jails do not support the DHCP or SLAAC options in this form. Configure their attachments with static values.
 
 ### Default route
 
-Enable **Default Gateway** on the attachment that should provide the jail's default route. Only one attachment in a jail can hold this role, and the option is disabled when another attachment already owns it.
+Enable <Commander inline>**Default Gateway**</Commander><Zen inline>**Default Route**</Zen> on the attachment that should provide the jail's default route. Only one attachment in a jail can hold this role, and the option is disabled when another attachment already owns it.
 
-For static addressing, selecting **Default Gateway** requires at least one IPv4 or IPv6 gateway. When both DHCP and SLAAC are enabled together, the explicit **Default Gateway** option is unavailable because the routes are learned dynamically.
+For static addressing, selecting the default route requires at least one IPv4 or IPv6 gateway. When both DHCP and SLAAC are enabled together, the explicit option is unavailable because the routes are learned dynamically.
 
-<img
-  src={createNetwork.src}
-  alt="New jail network dialog with switch, MAC, VLAN policy, IPv4, IPv6, and default gateway fields"
+<ModeImage
+  commander={createNetwork}
+  zen={createNetworkZen}
+  alt="New Network dialog with name Storage VLAN, switch WAN, empty IPv4 and IPv6 fields, and DHCP, SLAAC, and Default Gateway cleared"
+  zenAlt="Add Network — Postgres dialog in Zen mode with name Storage VLAN, Connect To set to Switch, switch WAN, IPv4 and IPv6 set to None, MAC Address set to Generate Automatically, and Default Route off"
 />
 
 ## Attach a host interface
 
-A host interface gives the jail exclusive use of a NIC, VLAN, or lagg interface on this node. Select **New**, set **Network Type** to **Host interface**, and choose the interface. Addressing, DHCP, SLAAC, and the default route work the same way as for switch attachments. The MAC address and VLAN policy fields do not apply.
+A host interface gives the jail exclusive use of a NIC, VLAN, or lagg interface on this node. Select <Commander inline>**New**</Commander><Zen inline>**Add Network**</Zen>, set <Commander inline>**Network Type**</Commander><Zen inline>**Connect To**</Zen> to <Commander inline>**Host interface**</Commander><Zen inline>**Host Interface**</Zen>, and choose the interface. Addressing, DHCP, SLAAC, and the default route work the same way as for switch attachments. The MAC address and VLAN policy fields do not apply.
 
 Only host administrators can add a host interface or change which interface a network uses. Other users with network permission on the jail can still edit its addressing.
 
@@ -142,7 +215,7 @@ Sylve checks these conditions again every time the jail starts, and refuses to s
 
 ### Configure the interface yourself
 
-To manage addressing inside the jail instead, leave the address fields empty and DHCP, SLAAC, and **Default Gateway** disabled. Sylve then only moves the interface into the jail and leaves your own lines in the jail's `rc.conf` untouched:
+To manage addressing inside the jail instead, leave the address fields empty and DHCP, SLAAC, and the default route disabled. Sylve then only moves the interface into the jail and leaves your own lines in the jail's `rc.conf` untouched:
 
 ```text
 ifconfig_ixl0_10="inet 198.51.100.2/24"
@@ -160,22 +233,44 @@ A host interface belongs to this node. It is not carried over when the jail is m
 
 ## Edit an attachment
 
-Select one attachment and choose **Edit**. The same validation rules used during creation apply when changing its switch, MAC address, VLAN, addressing, or default-route role. An attachment cannot be changed between a switch and a host interface; delete it and create a new one instead.
+<Commander>
+Select one attachment and choose **Edit**.
+</Commander>
+
+<Zen>
+Open the attachment's actions button and choose **Edit**.
+</Zen>
+
+The same validation rules used during creation apply when changing its switch, MAC address, VLAN, addressing, or default-route role. An attachment cannot be changed between a switch and a host interface; delete it and create a new one instead.
+
+<Zen>
+While the jail is running, **Edit** still opens, but only **Switch** and **VLANs** can change. The other fields are locked, and the dialog explains that learned DHCP or SLAAC addresses stay until they expire or the jail restarts.
+</Zen>
 
 Switching to DHCP clears the saved static IPv4 address and gateway. Switching to SLAAC does the same for IPv6. Those values are not restored automatically if the dynamic option is disabled later.
 
-<img
-  src={editNetwork.src}
-  alt="Jail network editor showing the configuration of an existing switch attachment"
+<ModeImage
+  commander={editNetwork}
+  zen={editNetworkZen}
+  alt="Jail network editor showing an existing switch attachment on LAN with the Postgres-LAN MAC address, DHCP, and SLAAC"
+  zenAlt="Edit Network — Initial Switch - LAN - Postgres dialog in Zen mode with switch LAN, IPv4 set to DHCP, IPv6 set to SLAAC, the Postgres-LAN MAC address, and Default Route off"
 />
 
 ## Delete an attachment
 
+<Commander>
 Select the attachment, choose **Delete**, and confirm the switch named in the warning. Deleting an attachment removes the jail's interface configuration and detaches it from the switch. It does not delete the switch or its associated network objects.
+</Commander>
 
-<img
-  src={deleteNetwork.src}
+<Zen>
+Open the attachment's actions button and choose **Remove**. Confirm **Remove Network?**; the dialog names the network and switch and notes that its MAC and address objects stay in **Network › Objects**. Removing an attachment removes the jail's interface configuration and detaches it from the switch. It does not delete the switch or its associated network objects.
+</Zen>
+
+<ModeImage
+  commander={deleteNetwork}
+  zen={deleteNetworkZen}
   alt="Confirmation dialog for detaching a jail network from its switch"
+  zenAlt="Remove Network? dialog in Zen mode naming Initial Switch - LAN - Postgres on LAN and noting that its MAC and address objects stay in Network › Objects"
 />
 
 ## When a change is refused
