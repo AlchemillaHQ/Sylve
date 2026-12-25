@@ -98,8 +98,6 @@ function showLoginFailure(
 		message = 'Password login is disabled for this account';
 	} else if (hasErrorCode(data, 'pam_auth_disabled')) {
 		message = 'PAM authentication is disabled';
-	} else if (hasErrorCode(data, 'user_not_registered_in_sylve')) {
-		message = 'This PAM account is not registered in Sylve';
 	} else if (hasErrorCode(data, 'too_many_attempts')) {
 		message = 'Too many login attempts. Please try again later';
 	} else if (hasErrorCode(data, 'invalid_second_factor')) {

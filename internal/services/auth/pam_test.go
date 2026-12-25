@@ -86,6 +86,77 @@ func TestAuthenticatePAMRejectsWrongCredentialsWithoutAnError(t *testing.T) {
 	}
 }
 
+func TestAuthenticatePAMRefusesNULBytes(t *testing.T) {
+	original := pamAuthenticate
+	t.Cleanup(func() { pamAuthenticate = original })
+	pamAuthenticate = func(string, string, string) error {
+		t.Fatal("PAM was handed a string C would cut short at the NUL")
+		return nil
+	}
+
+	for _, creds := range [][2]string{{"root\x00your_mom", "secret"}, {"root", "secret\x00junk"}} {
+		if valid, err := (&Service{}).AuthenticatePAM(creds[0], creds[1]); valid || err != nil {
+			t.Errorf("AuthenticatePAM(%q, %q) = (%t, %v), want (false, nil)", creds[0], creds[1], valid, err)
+		}
+	}
+}
+
+func TestLoginLockoutCannotBeDodgedWithControlCharacters(t *testing.T) {
+	originalAuth, originalConfig := pamAuthenticate, config.ParsedConfig
+	t.Cleanup(func() { pamAuthenticate, config.ParsedConfig = originalAuth, originalConfig })
+	config.ParsedConfig = &internal.SylveConfig{Auth: internal.AuthConfig{EnablePAM: true}}
+	calls := 0
+	pamAuthenticate = func(string, string, string) error {
+		calls++
+		return pam.ErrAuth
+	}
+
+	svc := newAuthTestService(t)
+	for range maxLoginAttempts {
+		_, _, _ = svc.CreateJWT("root", "wrong-password", "pam", false, "")
+	}
+
+	for _, username := range []string{"root\x00your_mom", "\x00root", "ro\tot", "root\x1b[2J", "ro\u0085ot", "root\xff"} {
+		for _, authType := range []string{"pam", "sylve"} {
+			if _, _, err := svc.CreateJWT(username, "wrong-password", authType, false, ""); err == nil || err.Error() != "invalid_credentials" {
+				t.Errorf("%s login as %q = %v, want invalid_credentials", authType, username, err)
+			}
+		}
+	}
+	if calls != maxLoginAttempts {
+		t.Errorf("PAM checked %d passwords, want %d", calls, maxLoginAttempts)
+	}
+	if len(svc.loginAttempts) != 1 || svc.loginAttempts["root"] == nil {
+		t.Errorf("lockout entries = %v, want only root", svc.loginAttempts)
+	}
+
+	var limited *LoginRateLimitError
+	if _, _, err := svc.CreateJWT("root", "wrong-password", "pam", false, ""); !errors.As(err, &limited) {
+		t.Fatalf("root after %d failures = %v, want a rate limit", maxLoginAttempts, err)
+	}
+}
+
+func TestPAMLoginHidesWhetherAnUnregisteredUsersPasswordWorked(t *testing.T) {
+	originalAuth, originalConfig := pamAuthenticate, config.ParsedConfig
+	t.Cleanup(func() { pamAuthenticate, config.ParsedConfig = originalAuth, originalConfig })
+	config.ParsedConfig = &internal.SylveConfig{Auth: internal.AuthConfig{EnablePAM: true}}
+	pamAuthenticate = func(_, _, password string) error {
+		if password == "host-password" {
+			return nil
+		}
+		return pam.ErrAuth
+	}
+
+	logs := captureAuthLogs(t)
+	svc := newAuthTestService(t)
+	_, _, wrong := svc.CreateJWT("bob", "wrong-password", "pam", false, "")
+	_, _, right := svc.CreateJWT("bob", "host-password", "pam", false, "")
+	if wrong == nil || right == nil || wrong.Error() != "invalid_credentials" || right.Error() != wrong.Error() {
+		t.Fatalf("wrong password = %v, right password = %v, want both invalid_credentials", wrong, right)
+	}
+	requireLogField(t, logs.String(), "reason", "user_not_registered")
+}
+
 func TestSylveRealmPasswordForPAMUsers(t *testing.T) {
 	svc := newLocalTestService(t)
 	originalAuth, originalConfig := authenticateHostPassword, config.ParsedConfig

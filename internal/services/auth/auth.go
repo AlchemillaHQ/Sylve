@@ -20,6 +20,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/alchemillahq/sylve/internal/config"
 	"github.com/alchemillahq/sylve/internal/db/models"
@@ -332,6 +334,11 @@ func (s *Service) CreateJWT(username, password, authType string, remember bool, 
 func (s *Service) BeginLogin(username, password, authType string, remember bool, remoteIP string) (LoginResult, error) {
 	username = strings.TrimSpace(username)
 
+	if !utf8.ValidString(username) || strings.ContainsFunc(username, unicode.IsControl) {
+		s.logLoginFailure(remoteIP, username, authType, "invalid_username", loginAttempt{}, nil)
+		return LoginResult{}, fmt.Errorf("invalid_credentials")
+	}
+
 	if attempt, blocked := s.checkLoginBlocked(username, false); blocked != nil {
 		s.logLoginFailure(remoteIP, username, authType, "rate_limited", attempt, nil)
 		return LoginResult{}, blocked
@@ -398,7 +405,7 @@ func (s *Service) BeginLogin(username, password, authType string, remember bool,
 			} else {
 				s.logLoginFailure(remoteIP, username, authType, "database_lookup_failed", attempt, err)
 			}
-			return LoginResult{}, fmt.Errorf("user_not_registered_in_sylve")
+			return LoginResult{}, fmt.Errorf("invalid_credentials")
 		}
 
 		if user.Locked {
