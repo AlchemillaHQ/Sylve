@@ -3,16 +3,25 @@ title: Server
 description: Run an inbound WireGuard server, provision peers, and export client configurations.
 ---
 
-import initialize from "./wireguard-server-initialize.webp";
-import overview from "./wireguard-server-overview.webp";
-import peerTable from "./wireguard-server-peer-table.webp";
-import peerBasic from "./wireguard-server-peer-form-basic.webp";
-import peerKeys from "./wireguard-server-peer-form-keys.webp";
-import peerRouting from "./wireguard-server-peer-form-routing.webp";
-import exportEdit from "./wireguard-server-peer-export-edit.webp";
-import exportQR from "./wireguard-server-peer-export-qr.webp";
+import { Image } from 'astro:assets';
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
+import initialize from './wireguard-server-initialize.webp';
+import initializeZen from './wireguard-server-initialize-zen.webp';
+import emptyZen from './wireguard-server-empty-zen.webp';
+import overview from './wireguard-server-overview.webp';
+import overviewZen from './wireguard-server-overview-zen.webp';
+import peerTable from './wireguard-server-peer-table.webp';
+import peerBasic from './wireguard-server-peer-form-basic.webp';
+import peerFormZen from './wireguard-server-peer-form-zen.webp';
+import peerKeys from './wireguard-server-peer-form-keys.webp';
+import peerRouting from './wireguard-server-peer-form-routing.webp';
+import peerRoutingZen from './wireguard-server-peer-form-routing-zen.webp';
+import exportEdit from './wireguard-server-peer-export-edit.webp';
+import exportQR from './wireguard-server-peer-export-qr.webp';
+import exportQRZen from './wireguard-server-peer-export-qr-zen.webp';
+import exportTextZen from './wireguard-server-peer-export-text-zen.webp';
 
-Sylve's WireGuard server accepts remote peers on the node and creates the `wgs0` tunnel interface. Enable the **WireGuard** system service from **System → Services** before initializing it.
+Sylve's WireGuard server accepts remote peers on the node and creates the `wgs0` tunnel interface. Enable the **WireGuard** system service from **System → Services** before setting it up.
 
 This page is for clients connecting *to* this node. To make the node connect to a remote VPN provider or another WireGuard server, use [Clients](/guides/node/network/wireguard/clients/).
 
@@ -20,103 +29,202 @@ This page is for clients connecting *to* this node. To make the node connect to 
 
 WireGuard creates a private encrypted network between the node and devices or sites you trust. A typical first use is giving your laptop or phone a tunnel address, then exporting a configuration that its WireGuard app can import. After connecting, that device can reach services on the node and networks you deliberately route through it without exposing each service directly to the internet.
 
-You can also connect two locations. Give the remote router or server its own peer, add the remote LAN under **Routable IPs**, and enable **Route above IPs**. Sylve then knows that traffic for that remote LAN should travel through the encrypted tunnel.
+You can also connect two locations. Give the remote router or server its own peer, add the remote LAN under <Commander inline>**Routable IPs**</Commander><Zen inline>**Routed Networks**</Zen>, and keep <Commander inline>**Route above IPs**</Commander><Zen inline>**Add Routes**</Zen> on. Sylve then knows that traffic for that remote LAN should travel through the encrypted tunnel.
 
-## Initialize the server
+## Set up the server
 
-Set the listening port and one or more tunnel addresses, then choose **Initialize Server**. Sylve generates a private key when the private-key field is left empty. Tunnel addresses must be CIDRs, for example `10.20.30.1/24` and `fd42:20:30::1/64`.
+<Commander>
 
-<img
-  src={initialize.src}
+Set the listening port and one or more tunnel addresses on the **WireGuard Server** card, then choose **Initialize**.
+
+</Commander>
+
+<Zen>
+
+Until a server exists, the page offers **Set Up Server**. Click it, set the listening port and one or more tunnel addresses, then click **Set Up Server** in the dialog.
+
+<Image
+  src={emptyZen}
+  alt="Zen WireGuard Server page with no server yet and a Set Up Server button"
+/>
+
+</Zen>
+
+Sylve generates a private key when the private-key field is left empty. Tunnel addresses must be CIDRs, for example `10.20.30.1/24` and `fd42:20:30::1/64`.
+
+<ModeImage
+  commander={initialize}
+  zen={initializeZen}
   alt="Initialize WireGuard Server form with a UDP port, IPv4 and IPv6 tunnel addresses, MTU, and managed firewall options"
+  zenAlt="Set Up WireGuard Server dialog with listen port 51820, MTU 1420, addresses 10.20.30.1/24 and fd42:20:30::1/64, masquerade through WAN for both families, and Open the Port in the Firewall checked"
 />
 
 For a simple remote-access setup, choose a private range that does not overlap your home or office networks. For example, use `10.20.30.1/24` for the server and assign `10.20.30.2/32` to your first phone or laptop peer. A `/32` is one IPv4 address. The server's `/24` leaves room for more peers later.
 
 | Field | What it controls |
 | --- | --- |
-| **Port** | UDP port on which the server listens. Choose an unused port from `1` to `65535`. |
-| **Addresses** | One or more IPv4 and/or IPv6 CIDRs assigned to `wgs0`. Peers should receive addresses from these tunnel networks. |
-| **MTU** | Tunnel MTU. Sylve accepts `576` through `9000`; an IPv6 tunnel requires at least `1280`. The default is `1280`. |
-| **Private Key** | The server's WireGuard private key. Leave it blank during initialization to generate one, or provide a valid WireGuard key when restoring an existing identity. |
-| **Allow WireGuard Port** | Creates a Sylve-managed firewall rule that allows inbound UDP traffic to the selected server port. |
-| **Masquerade IPv4 Interface** | Selects the outbound interface used to NAT IPv4 traffic from peers. It is available only when the server has an IPv4 tunnel address. |
-| **Masquerade IPv6 Interface** | Selects the outbound interface used to NAT IPv6 traffic from peers. It is available only when the server has an IPv6 tunnel address. |
+| **Listen Port** | UDP port on which the server listens, from `1` to `65535`. It cannot be a port that a WireGuard client or another program already uses. |
+| <Commander inline>**Interface Addresses**</Commander><Zen inline>**Addresses**</Zen> | One or more IPv4 and/or IPv6 CIDRs assigned to `wgs0`, one per line. Peers receive addresses from these tunnel networks. <Zen inline>**Pick Random** suggests unused private ranges.</Zen> |
+| **MTU** | Tunnel MTU. Sylve accepts `576` through `9000`; an IPv6 tunnel requires at least `1280`. Sylve's default is `1420`, which suits most links; lower it if large transfers stall. <Commander inline>Commander pre-fills `1280`.</Commander> |
+| **Private Key** | The server's WireGuard private key. Leave it blank to generate one, or provide a valid WireGuard key when restoring an existing identity. A new key changes the server's public key, so every peer then needs a new configuration. |
+| <Commander inline>**Allow WireGuard Port**</Commander><Zen inline>**Open the Port in the Firewall**</Zen> | Creates a Sylve-managed firewall rule that allows inbound UDP traffic to the server port. <Zen inline>It is on by default.</Zen> |
+| **Masquerade IPv4** | The outbound interface used to NAT IPv4 traffic from peers, or **Off**. It needs an IPv4 tunnel address. |
+| **Masquerade IPv6** | The outbound interface used to NAT IPv6 traffic from peers, or **Off**. It needs an IPv6 tunnel address. |
 
 :::caution
-**Allow WireGuard Port** and both masquerade options rely on the Firewall service. When Firewall is disabled, the tunnel can still operate, but Sylve cannot apply those managed access and NAT rules. Enable Firewall or manage the required network policy yourself.
+The firewall port option and both masquerade options rely on the Firewall service. When Firewall is disabled, the tunnel can still operate, but Sylve cannot apply those managed access and NAT rules. Enable Firewall or manage the required network policy yourself.
 :::
 
-Sylve creates and maintains its WireGuard-related firewall and NAT entries as managed rules. Do not try to duplicate them manually. Disabling the server removes its active managed policy; re-enabling it restores the policy from the server configuration.
+Sylve creates and maintains its WireGuard-related firewall and NAT entries as managed rules, which appear first on the [Traffic Rules](/guides/node/network/firewall/traffic/) and [NAT Rules](/guides/node/network/firewall/nat/) pages. Do not try to duplicate them manually. Stopping the server removes its active managed policy; starting it again restores the policy from the server configuration.
 
 ## Server status and lifecycle
 
-After initialization, the page shows the server state, tunnel details, transfer counters, and peer list. Use **Disable** to take the server and its peers offline while retaining their configuration. Use **Enable** to restore it. **Deinitialize** removes the server configuration and all server peers, so export or record any peer configuration you still need first.
-
-<img
-  src={overview.src}
-  alt="Active WireGuard Server overview showing tunnel addresses, public key, transfer counters, controls, and configured peers"
+<ModeImage
+  commander={overview}
+  zen={overviewZen}
+  alt="Active WireGuard Server overview showing the server settings, controls, status strip, and configured peers"
+  zenAlt="Zen WireGuard Server page with the summary (running, UDP 51820 open, addresses, public key, masquerade through WAN, transfer) above the table of Randy's Phone, Randy's Laptop, and Branch Office Router"
 />
 
-The peer table is where you can see whether each device is enabled, its most recent handshake, and the traffic it has sent and received. A peer that has not recently handshaken may simply be offline or asleep, especially on a phone.
+<Commander>
 
-If a temporary startup problem prevents an enabled server from creating `wgs0`, Sylve keeps the saved configuration and retries the runtime setup every 30 seconds while the WireGuard system service remains enabled. After recovery, it reconciles the managed routes automatically. Persistent errors still require correcting the reported interface, key, address, firewall, or network problem.
+After initialization, the **WireGuard Server** card keeps its settings editable; click **Save** after changing them. The strip at the bottom shows the server's status, uptime, transfer counters, and last restart.
 
-<img
-  src={peerTable.src}
+Use **Disable Server** to take the server and its peers offline while retaining their configuration, and **Enable Server** to restore it. **Deinitialize** removes the server configuration and all server peers after confirmation, so export or record any peer configuration you still need first.
+
+</Commander>
+
+<Zen>
+
+After setup, the summary at the top shows whether the server is running and for how long, its UDP port and whether the firewall opens it, its addresses, its public key with a copy button, the masquerade interfaces, and the transfer counters. Change the server with **Settings** in the page header.
+
+The **⋯** menu in the header has **Stop Server**, which takes the server and its peers offline while retaining their configuration, **Start Server** to restore it, and **Remove Server**, which removes the server configuration and all server peers after confirmation. Export or record any peer configuration you still need first.
+
+</Zen>
+
+<Commander>
+
+The peer table shows whether each device is enabled, its most recent handshake, and the traffic it has sent and received. A peer that has not handshaken within five minutes is shown as stale; it may simply be offline or asleep, especially on a phone.
+
+<Image
+  src={peerTable}
   alt="WireGuard server peer table showing peer status, assigned addresses, last handshake, and transfer counters"
 />
 
+</Commander>
+
+<Zen>
+
+The peer table lists each peer's **Name**, **Addresses**, **Routed Networks**, and **Transfer**. Under the name, its status is one of:
+
+| Status | Meaning |
+| --- | --- |
+| **Connected** | It completed a handshake in the last three minutes. |
+| **Seen _time_ ago** | Its last handshake is older; it may simply be offline or asleep, especially on a phone. |
+| **Never Connected** | It has never completed a handshake. |
+| **Disabled** | The peer is kept but not active. |
+
+Each row's **⋯** menu has **Edit**, **Show Config** (see [Export a peer configuration](#export-a-peer-configuration)), **Enable** or **Disable**, and **Delete**.
+
+</Zen>
+
+If a temporary startup problem prevents an enabled server from creating `wgs0`, Sylve keeps the saved configuration and retries the runtime setup every 30 seconds while the WireGuard system service remains enabled. After recovery, it reconciles the managed routes automatically. Persistent errors still require correcting the reported interface, key, address, firewall, or network problem.
+
 ## Add peers
 
-Each peer represents one remote client or one routed site. Select **Add Peer**, give it a recognizable name such as `Randy's Phone`, then configure its identity and routes. Sylve generates the peer private key if it is left blank and derives the public key from it.
+Each peer represents one remote client or one routed site. Select **Add Peer**, give it a recognizable name such as `Randy's Phone`, then configure its addresses and routes. Sylve generates the peer private key if it is left blank and derives the public key from it.
 
-<img
-  src={peerBasic.src}
-  alt="Basic tab of the Add New WireGuard Peer dialog with a peer name, enabled state, and persistent keepalive"
+<Commander>
+
+<Image
+  src={peerBasic}
+  alt="Basic tab of the Add New Peer dialog with a peer name, enabled state, and persistent keepalive"
 />
+
+The dialog has three tabs: **Basic**, **Keys**, and **Routing**. Click **Create Peer** when done.
+
+| Field | What it controls |
+| --- | --- |
+| **Peer Name** | A required display name for the peer, up to 128 bytes. |
+| **Enabled** | Adds or removes the peer from the active server without deleting its configuration. |
+| **Persistent Keepalive** | Sends keepalive traffic every 25 seconds, useful when the peer is behind NAT. |
+| **Private Key** | Peer private key, on the **Keys** tab. Leave it empty to generate a new key. |
+| **Pre-shared Key** | Optional additional symmetric key for the peer. Both ends must use the same value. |
+| **Client IPs** | Required tunnel CIDRs assigned to the peer, one per line, on the **Routing** tab. These become allowed IPs on the server side. |
+| **Routable IPs** | Optional networks reachable behind this peer, one CIDR per line. Use these for site-to-site routing. |
+| **Route above IPs** | Installs routes for the peer's client and routable networks on the node. Disable it when another route should handle those networks. |
+
+</Commander>
+
+<Zen>
+
+<Image
+  src={peerFormZen}
+  alt="New Peer editor for Randy's Tablet with the next free addresses 10.20.30.4/32 and fd42:20:30::4/128 filled in, Add Routes and Enabled checked"
+/>
+
+The editor fills in the next free addresses in the server's networks; **Next Free** fills them in again. Click **Add Peer** when done.
 
 | Field | What it controls |
 | --- | --- |
 | **Name** | A required display name for the peer, up to 128 bytes. |
+| **Addresses** | Required tunnel CIDRs assigned to the peer, one per line. These become allowed IPs on the server side. |
+| **Routed Networks** | Optional networks reachable behind this peer, one CIDR per line. Use these for site-to-site routing. |
+| **Add Routes** | Installs routes for the peer's addresses and routed networks on the node. Turn it off when another route should handle those networks. |
+| **Keep Alive** | Sends keepalive traffic every 25 seconds, useful when the peer is behind NAT. |
 | **Enabled** | Adds or removes the peer from the active server without deleting its configuration. |
-| **Client IPs** | Required tunnel CIDRs assigned to the peer, one per line. These become allowed IPs on the server side. |
-| **Routable IPs** | Optional networks reachable behind this peer, one CIDR per line. Use these for site-to-site routing. |
-| **Route IPs** | Installs routes for the peer's client and routable networks on the node. Disable it when another route should handle those networks. |
-| **Private Key** | Peer private key. Leave it empty to generate a new key. |
-| **Pre-Shared Key** | Optional additional symmetric key for the peer. Both ends must use the same value. |
-| **Persistent Keepalive** | Sends keepalive traffic every 25 seconds, useful when the peer is behind NAT. |
+| **Public Key** | Derived from the private key. It identifies the peer to the server and is safe to share. |
+| **Private Key** | Peer private key. Leave it empty, or click **Generate**, for a new key. |
+| **Pre-Shared Key** | Optional additional symmetric key for the peer; **Generate** makes one. Both ends must use the same value. |
 
-Enabled peers cannot share the same public key or the same allowed network. Assign distinct `/32` or `/128` tunnel addresses to individual roaming clients. For a routed site, add its remote LAN CIDR under **Routable IPs**.
+</Zen>
+
+Peer names and public keys must be unique on the server. The addresses must be inside the server's tunnel networks and cannot include the server's own address. Enabled peers cannot have overlapping addresses or the same routed network, and their routes cannot clash with routes on other interfaces. Each peer can have up to 256 addresses and 256 routed networks. Assign distinct `/32` or `/128` tunnel addresses to individual roaming clients.
 
 ### Keys
 
-The **Keys** tab holds the peer's private key, derived public key, and optional pre-shared key. The private key is the secret that goes into the peer's exported configuration. Keep it private. The public key identifies the peer to the server and is safe to share where a public key is requested.
+A peer has a private key, the public key derived from it, and an optional pre-shared key. The private key is the secret that goes into the peer's exported configuration. Keep it private. The public key identifies the peer to the server and is safe to share where a public key is requested.
 
-<img
-  src={peerKeys.src}
-  alt="Keys tab of the Add New WireGuard Peer dialog showing the private key, derived public key, optional pre-shared key, and key generation button"
+<Zen>
+
+The keys are at the bottom of the peer editor. Leave the private key empty, or click **Generate** beside it, when creating a normal new peer. Use your own keys only when migrating an existing WireGuard client. A pre-shared key is optional but, when used, must be present in the configuration on both ends.
+
+</Zen>
+
+<Commander>
+
+The **Keys** tab holds the three keys.
+
+<Image
+  src={peerKeys}
+  alt="Keys tab of the Add New Peer dialog showing the private key, derived public key, optional pre-shared key, and key generation button"
 />
 
 Select **Auto Generate All Keys** when creating a normal new peer. Use your own keys only when migrating an existing WireGuard client. A pre-shared key is optional but, when used, must be present in the configuration on both ends.
 
+</Commander>
+
 ### Routing a device or a remote LAN
 
-For a phone or laptop, enter only its unique tunnel IP under **Client IPs**, such as `10.20.30.2/32`. Leave **Routable IPs** empty unless the peer is itself a gateway for another network.
+For a phone or laptop, enter only its unique tunnel IPs under <Commander inline>**Client IPs**</Commander><Zen inline>**Addresses**</Zen>, such as `10.20.30.2/32`. Leave <Commander inline>**Routable IPs**</Commander><Zen inline>**Routed Networks**</Zen> empty unless the peer is itself a gateway for another network.
 
-For a site-to-site connection, add the tunnel IPs plus the LAN behind the remote gateway, for example `192.168.50.0/24`, under **Routable IPs**. Enable **Route above IPs** when the Sylve node should send traffic for those networks into this peer's tunnel.
+For a site-to-site connection, add the LAN behind the remote gateway, for example `192.168.50.0/24`, under <Commander inline>**Routable IPs**</Commander><Zen inline>**Routed Networks**</Zen>. Keep <Commander inline>**Route above IPs**</Commander><Zen inline>**Add Routes**</Zen> on when the Sylve node should send traffic for those networks into this peer's tunnel.
 
-<img
-  src={peerRouting.src}
-  alt="Routing tab of the Add New WireGuard Peer dialog with client tunnel IPs, optional routable networks, and Route above IPs enabled"
+<ModeImage
+  commander={peerRouting}
+  zen={peerRoutingZen}
+  alt="Routing tab of the Add New Peer dialog with client tunnel IPs, optional routable networks, and Route above IPs enabled"
+  zenAlt="Edit Peer editor for Branch Office Router with addresses 10.20.30.10/32 and fd42:20:30::10/128, routed network 192.168.50.0/24, and Add Routes, Keep Alive, and Enabled checked"
 />
 
 ## Export a peer configuration
 
-Use **Export** on a peer to create a standard client configuration. Pick the server endpoint, DNS servers, and allowed IPs. The dialog can generate a QR code, show the configuration text, or download a `.conf` file. Import the downloaded file in the WireGuard client app, or scan the QR code from a mobile app.
+<Commander>
 
-<img
-  src={exportEdit.src}
+Use **Export config** on a peer to create a standard client configuration. On the **Edit** tab, pick the server endpoint, DNS servers, and allowed IPs. The **Export** tab shows a QR code, the configuration text, and buttons to download a `.conf` file or the QR code. Import the downloaded file in the WireGuard client app, or scan the QR code from a mobile app.
+
+<Image
+  src={exportEdit}
   alt="Edit tab of the WireGuard peer export dialog with an endpoint address, DNS server selection, allowed IPs, route-all-traffic, and keepalive options"
 />
 
@@ -128,9 +236,36 @@ Use **Export** on a peer to create a standard client configuration. Pick the ser
 | **Route All Traffic** | Replaces the allowed IPs with `0.0.0.0/0` and `::/0`, sending all IPv4 and IPv6 traffic through the server. |
 | **Persistent Keepalive** | Adds a 25-second keepalive to the exported client configuration. This is helpful for phones and other clients behind NAT. |
 
-<img
-  src={exportQR.src}
+<Image
+  src={exportQR}
   alt="Export tab of the WireGuard peer export dialog showing a generated QR code for a peer configuration"
 />
 
-Choose the tunnel networks as allowed IPs when clients should reach only Sylve resources. Enable **Route All Traffic** only when the node is meant to be the device's internet gateway too. In that case, configure the relevant masquerade interface during server setup and make sure the node has working upstream internet access.
+</Commander>
+
+<Zen>
+
+Choose **Show Config** from a peer's **⋯** menu to create a standard client configuration. Set the options on the left; the right side shows the result as a **QR Code** to scan from a mobile app, with **Download QR Code**, or as **Text**, with **Copy** and **Download** for a `.conf` file to import in a WireGuard client app.
+
+<Image
+  src={exportQRZen}
+  alt="Config for Randy's Phone with endpoint vpn.example.com:51820, DNS 1.1.1.1, Tunnel Only with the server's networks, keep alive checked, and the QR code"
+/>
+
+| Option | What to choose |
+| --- | --- |
+| **Endpoint** | The public IP address or DNS name that the peer can use to reach this node, followed by the server port. It starts as the address in your browser; the menu beside it offers Dynamic DNS hostnames and the node's interface addresses. |
+| **DNS** | Resolvers used by the remote device while the tunnel is active, separated by commas. |
+| **Send Through the Tunnel** | **Tunnel Only** sends just the server's WireGuard networks, which it fills in; **All Traffic** sends all IPv4 and IPv6 traffic through the server. You can edit the list. |
+| **Keep Alive Every 25 Seconds** | Adds a 25-second keepalive to the configuration, helpful for phones and other clients behind NAT. It is on by default. |
+
+<Image
+  src={exportTextZen}
+  alt="Config for Randy's Phone on the Text tab showing the generated WireGuard configuration with Copy and Download buttons"
+/>
+
+Only users who can change WireGuard can see the peers' keys, so only they can show a configuration.
+
+</Zen>
+
+The configuration contains the peer's private key, so share it only with the device it belongs to. Choose the tunnel networks as allowed IPs when clients should reach only Sylve resources. Send all traffic only when the node is meant to be the device's internet gateway too. In that case, configure the relevant masquerade interface during server setup and make sure the node has working upstream internet access.

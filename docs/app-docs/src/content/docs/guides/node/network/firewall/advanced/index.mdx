@@ -67,13 +67,19 @@ Advanced rules refer to FreeBSD interface names, not Sylve switch labels. The de
 
 Saving trims each section, checks it, validates the rendered configuration, then applies it when the firewall service is enabled. If the apply step fails, Sylve restores the previous Advanced settings and the previous configuration. While the **Firewall** service is off, the text is checked and stored but not applied. PF syntax validation is valuable, but it cannot tell whether a broad rule is the policy you intended.
 
-<Zen>
-
 ### Keep or undo a change
 
-When the firewall is on, saving in Zen applies the change and asks **Keep These Changes?** with a one-minute countdown. Click **Keep Changes** once you have confirmed you can still reach the node. If you click **Undo Now**, or don't answer in time because the change cut you off, Sylve puts the previous text back and applies it again. A change that was never kept is also undone when Sylve restarts. Commander saves without this safety net.
+<Zen>
+
+When the firewall is on, saving applies the change and asks **Keep These Changes?** with a one-minute countdown. Click **Keep Changes** once you have confirmed you can still reach the node. If you click **Undo Now**, or don't answer in time because the change cut you off, Sylve puts the previous text back and applies it again. A change that was never kept is also undone when Sylve restarts.
 
 </Zen>
+
+<Commander>
+
+Commander applies a saved change at once and keeps it; there is no countdown to undo it. Zen asks you to keep each change and undoes it after a minute if you don't, which protects against a change that cuts off your access. Keep a console session available when changing a remote node from Commander.
+
+</Commander>
 
 Rule changes apply to new connections; PF keeps passing traffic for existing tracked connections until they close. While the Firewall service is enabled, **Reset Connections** in the page header drops every open connection, including SSH sessions, VM, jail, and container traffic, and this page. Clients then reconnect under the current rules, and anything those rules block stays disconnected.
 

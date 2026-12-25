@@ -3,9 +3,14 @@ title: Clients
 description: Create outbound WireGuard connections from a Sylve node to remote endpoints.
 ---
 
-import overview from "./wireguard-clients-overview.webp";
-import importedClient from "./wireguard-client-import.webp";
-import advancedOptions from "./wireguard-client-advanced-options.webp";
+import { Image } from 'astro:assets';
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
+import overview from './wireguard-clients-overview.webp';
+import overviewZen from './wireguard-clients-overview-zen.webp';
+import importedClient from './wireguard-client-import.webp';
+import importedClientZen from './wireguard-client-import-zen.webp';
+import advancedOptions from './wireguard-client-advanced-options.webp';
+import fullTunnelZen from './wireguard-client-full-tunnel-zen.webp';
 
 WireGuard clients are independent outbound tunnel interfaces from this node to a remote WireGuard endpoint. Sylve assigns each client its own interface, shown as `wgc` followed by its identifier. Enable the **WireGuard** system service from **System → Services** before creating a client.
 
@@ -17,41 +22,69 @@ Use an outbound client when the Sylve node needs to join a WireGuard network man
 
 The remote WireGuard administrator or VPN provider gives you a configuration file or the values inside it. You import that configuration into Sylve, decide which traffic should use the tunnel, then check the connection status here.
 
-<img
-  src={overview.src}
-  alt="WireGuard Clients page showing outbound tunnel cards with interface names, endpoint status, assigned addresses, and transfer counters"
+<ModeImage
+  commander={overview}
+  zen={overviewZen}
+  alt="WireGuard Outbound Clients page showing a card for each tunnel with its endpoint, status, transfer counters, interface, and last handshake"
+  zenAlt="Zen WireGuard Clients table listing Backup Site, Office — Dubai, and VPN Provider — Stockholm with their interfaces, remote endpoints, addresses, allowed IPs, routing table, and transfer"
 />
 
 ## Status and controls
 
-The page refreshes visible client status every two seconds. The node samples WireGuard runtime state every five seconds, so a new handshake or transfer normally appears within a few seconds. Use the enable switch to bring a stored client up or down, **Edit** to change it, and **Delete** to remove its configuration and tunnel interface. Deletion is refused while a static route, firewall rule, Dynamic DNS entry, mDNS configuration, Samba settings, or the WireGuard server's masquerade interface still uses the client interface.
+<Commander>
+
+Each client is a card with its endpoint, status, transfer counters, interface, and last handshake. The page refreshes it every two seconds. Use **Enable** or **Disable** on a card to bring a stored client up or down after confirming, the pencil to edit it, and the trash can to delete it.
 
 | Status | Meaning |
 | --- | --- |
-| **Active** | The interface is up and the remote peer has recently completed a handshake. |
-| **Idle** | The interface is up, but no recent peer handshake is available. This can be normal for an on-demand tunnel. |
-| **Disconnected** | The client is enabled but its interface is unavailable, its runtime state cannot be read, or its latest handshake is stale. |
+| **Active** | The interface is up and the remote peer completed a handshake in the last three minutes. |
+| **Idle** | The client has never completed a handshake, or its state isn't known yet. This can be normal for an on-demand tunnel. |
+| **Disconnected** | The client's interface is missing or failed, or its latest handshake is more than three minutes old. |
 | **Disabled** | The client is stored but its tunnel interface is not active. |
 
-Transfer values are cumulative for the managed client across interface restarts. By comparison, `wg show` reports counters for the current interface lifetime.
+</Commander>
+
+<Zen>
+
+The table lists each client's **Name** with its `wgc` interface and status, its **Remote** endpoint, its **Addresses**, its **Allowed IPs** (noting the routing table, or **No routes added**), and **Transfer**. It refreshes every five seconds while the page is in use. Click a name to edit the client, or use its **⋯** menu to **Edit**, **Enable** or **Disable**, or **Delete** it.
+
+| Status | Meaning |
+| --- | --- |
+| **Connected** | The remote peer completed a handshake in the last three minutes. |
+| **Seen _time_ ago** | The latest handshake is older than that. |
+| **Never Connected** | The client has never completed a handshake. This can be normal for an on-demand tunnel. |
+| **Down** | The client is enabled but its interface is missing or failed. |
+| **Disabled** | The client is stored but its tunnel interface is not active. |
+
+</Zen>
+
+The node samples WireGuard runtime state every five seconds, so a new handshake or transfer normally appears within a few seconds. Transfer values are cumulative for the managed client across interface restarts. By comparison, `wg show` reports counters for the current interface lifetime.
+
+Deleting a client removes its configuration and tunnel interface. Sylve refuses while a static route, firewall rule, Dynamic DNS entry, mDNS configuration, Samba settings, or the WireGuard server's masquerade interface still uses the client interface<Zen inline>, and **Delete** says which</Zen>.
 
 Sylve retries enabled clients every 30 seconds when a transient startup or endpoint-resolution problem leaves their runtime interface missing. It also resolves hostname endpoints again and reapplies a client when the resolved address changes. Managed routes are reconciled after recovery, so a brief DNS or network failure does not require recreating the client.
 
 ## Import or enter a client configuration
 
-Choose **New Client**. The quickest route is to import the standard `.conf` or `.txt` file supplied by the remote WireGuard administrator. You can also paste the same configuration text. Sylve reads common `[Interface]` and `[Peer]` values and fills the form.
+Choose **New Client**. The quickest route is to import the standard `.conf` or `.txt` file supplied by the remote WireGuard administrator<Commander inline> under **Import Config**</Commander><Zen inline> with **Upload File**</Zen>. You can also <Zen inline>click **Paste Text** and </Zen>paste the same configuration text. Sylve reads common `[Interface]` and `[Peer]` values and fills the form<Zen inline>; **Undo** puts the form back</Zen>. Then give the client a name.
 
-<img
-  src={importedClient.src}
-  alt="New Outbound WireGuard Client dialog with a configuration file import control and connection fields auto-populated from an imported file"
+<ModeImage
+  commander={importedClient}
+  zen={importedClientZen}
+  alt="New Outbound Client dialog with a configuration file import control and connection fields auto-populated from an imported file"
+  zenAlt="New Client editor filled in from pasted text for Lab Network: remote host 203.0.113.20 port 51820, address 10.80.0.2/32, allowed IPs 192.168.80.0/24, with the keys and tunnel settings below"
 />
 
-Review imported values before saving, especially **Allowed IPs**, **Addresses**, and **Route Allowed IPs**. A configuration file cannot know whether this node should send all traffic into the tunnel or only traffic for a remote network.
+Review imported values before saving, especially **Allowed IPs**, **Addresses**, and <Commander inline>**Route Allowed IPs**</Commander><Zen inline>**Add Routes**</Zen>. A configuration file cannot know whether this node should send all traffic into the tunnel or only traffic for a remote network. DNS lines in the file are ignored, and any keepalive becomes 25 seconds.
+
+<Commander>
+
+Click **Initialize Client** to save.
 
 | Field | What it controls |
 | --- | --- |
 | **Instance Name** | Required local name for this connection, up to 128 bytes. Each client name must be unique. |
-| **Remote Host** | Remote endpoint hostname or IPv4/IPv6 address. Bracketed IPv6 input is accepted and stored without brackets. |
+| **Remote Host** | Remote endpoint hostname or IPv4/IPv6 address. Bracketed IPv6 input is accepted and stored without brackets. A hostname must resolve when the client is applied. |
 | **Remote Port** | UDP port of the remote endpoint, from `1` to `65535`. |
 | **Peer Public Key** | Public key of the remote WireGuard peer. |
 | **Your Private Key** | Private key for this node's end of the tunnel. It is required and Sylve derives the matching public key. |
@@ -59,34 +92,87 @@ Review imported values before saving, especially **Allowed IPs**, **Addresses**,
 | **Addresses** | Required addresses assigned locally to this client tunnel, one CIDR per line. |
 | **Route Allowed IPs** | Adds routes for the allowed CIDRs through this WireGuard client. Disable it if another route or policy should own those destinations. |
 
+</Commander>
+
+<Zen>
+
+Click **Add Client** to save.
+
+| Field | What it controls |
+| --- | --- |
+| **Name** | Required local name for this connection, up to 128 bytes. Each client name must be unique. |
+| **Remote Host** | Remote endpoint hostname or IPv4/IPv6 address. Bracketed IPv6 input is accepted and stored without brackets. A hostname must resolve when the client is applied. |
+| **Remote Port** | UDP port of the remote endpoint, from `1` to `65535`. |
+| **Addresses** | Required addresses assigned locally to this client tunnel, one CIDR per line. |
+| **Allowed IPs** | Required CIDRs the remote peer is allowed to route, one per line. **Everything** fills in `0.0.0.0/0` and `::/0` for a full tunnel. |
+| **Add Routes** | Adds routes for the allowed CIDRs through this WireGuard client. Turn it off if another route or policy should own those destinations. |
+| **Keep Alive** | Sends a 25-second keepalive to preserve NAT state for the remote connection. It is on by default. |
+| **Enabled** | Shown when creating a client: whether it starts at once. |
+| **Remote Public Key** | Public key of the remote WireGuard peer. |
+| **Public Key** | This node's public key for the tunnel, derived from the private key. Give it to the remote administrator. |
+| **Private Key** | Private key for this node's end of the tunnel. It is required; **Generate** makes a new one. |
+| **Pre-Shared Key** | Optional additional symmetric key shared with the remote peer. |
+
+</Zen>
+
 ### A simple remote-network example
 
-Suppose an office gateway gives you `10.50.0.2/32` as this node's tunnel address and its office LAN is `192.168.50.0/24`. Enter `10.50.0.2/32` under **Addresses** and `192.168.50.0/24` under **Allowed IPs**, then leave **Route Allowed IPs** enabled. The Sylve node will send traffic for the office LAN through the tunnel while ordinary internet traffic continues to use its normal gateway.
+Suppose an office gateway gives you `10.50.0.2/32` as this node's tunnel address and its office LAN is `192.168.50.0/24`. Enter `10.50.0.2/32` under **Addresses** and `192.168.50.0/24` under **Allowed IPs**, then leave <Commander inline>**Route Allowed IPs**</Commander><Zen inline>**Add Routes**</Zen> on. The Sylve node will send traffic for the office LAN through the tunnel while ordinary internet traffic continues to use its normal gateway.
 
 Do not add `0.0.0.0/0` or `::/0` unless you deliberately want a full-tunnel connection. Those CIDRs mean all IPv4 or all IPv6 destinations.
 
-## Advanced options
+## Tunnel and routing options
+
+<Commander>
 
 Open **Advanced Options** only when the remote administrator has asked for one of these values or when you have a deliberate routing design. Most imported configurations can retain the defaults.
 
-<img
-  src={advancedOptions.src}
+</Commander>
+
+<Zen>
+
+The last row of the editor holds the tunnel and routing options. Change them only when the remote administrator has asked for one of these values or when you have a deliberate routing design. Most imported configurations can keep the defaults.
+
+</Zen>
+
+<ModeImage
+  commander={advancedOptions}
+  zen={fullTunnelZen}
   alt="Advanced Options in the WireGuard client dialog showing listen port, MTU, interface metric, FIB, pre-shared key, and persistent keepalive"
+  zenAlt="New Client editor after clicking Everything: allowed IPs 0.0.0.0/0 and ::/0, and FIB 2 chosen automatically in the bottom row with Listen Port Any, MTU 1280, and Metric 0"
 />
 
 | Field | What it controls |
 | --- | --- |
-| **Listen Port** | Optional local UDP source port. Set `0` for an automatically chosen port. |
-| **MTU** | Tunnel MTU. The default is `1280`; Sylve accepts values from `576` to `9000`. If **Addresses** contains an IPv6 CIDR, the MTU **must** be at least `1280`. ||
-| **Interface Metric** | The FreeBSD metric assigned to this tunnel interface. Sylve applies it with `ifconfig`; it does not set a metric on the routes created for **Allowed IPs**. Leave it at `0` unless a network design or administrator specifically requires another interface metric. |
-| **FIB** | FreeBSD routing table used by the client. `0` is the main routing table. |
-| **Pre-Shared Key** | Optional additional symmetric key shared with the remote peer. |
-| **Persistent Keepalive** | Sends a 25-second keepalive to preserve NAT state for the remote connection. |
+| **Listen Port** | Optional local UDP source port. <Commander inline>Set `0`</Commander><Zen inline>Leave it as **Any**</Zen> for an automatically chosen port. It cannot clash with the server's port, another client's, or a port in use. |
+| **MTU** | Tunnel MTU. The default is `1280`; Sylve accepts values from `576` to `9000`. If **Addresses** contains an IPv6 CIDR, the MTU **must** be at least `1280`. |
+| <Commander inline>**Interface Metric**</Commander><Zen inline>**Metric**</Zen> | The FreeBSD metric assigned to this tunnel interface. Sylve applies it with `ifconfig`; it does not set a metric on the routes created for **Allowed IPs**. Leave it at `0` unless a network design or administrator specifically requires another interface metric. |
+| **FIB** | FreeBSD routing table used by the client. `0` is the main routing table<Zen inline>, shown as **0 (Host)**</Zen>. |
 
-When **Allowed IPs** contains `0.0.0.0/0` or `::/0`, the form automatically selects an unused non-default FIB. This keeps a full-tunnel client from routing its own endpoint connection back into the tunnel. Sylve has FIBs `0` through `7`; use the automatically selected value unless you have a deliberate multi-table routing design.
+<Commander>
 
-For a full-tunnel client, confirm that the remote endpoint itself remains reachable through the node's ordinary internet connection. Sylve's separate FIB selection is designed to preserve that path, but any additional routes or firewall policy you create must also allow the endpoint traffic.
+**Advanced Options** also holds the optional **Pre-Shared Key** shared with the remote peer, and **Persistent Keepalive**, which sends a 25-second keepalive to preserve NAT state for the remote connection. It is off by default.
+
+</Commander>
+
+### Full tunnels need their own FIB
+
+When routes are added and **Allowed IPs** contains `0.0.0.0/0` or `::/0`, the client must use a routing table other than `0`; Sylve refuses a full tunnel in the main table, because it would route the client's own endpoint connection back into the tunnel. Two enabled full tunnels of the same address family cannot share a FIB. The number of tables comes from the node's `net.fibs` setting.
+
+<Commander>
+
+The form selects an unused non-default FIB automatically when **Allowed IPs** contains a full-tunnel CIDR, and sets it back to `0` when it no longer does.
+
+</Commander>
+
+<Zen>
+
+**Everything**, or importing a full-tunnel configuration, selects an unused non-default FIB automatically. If you type the CIDRs yourself, choose the FIB as well.
+
+</Zen>
+
+For a full-tunnel client, confirm that the remote endpoint itself remains reachable through the node's ordinary internet connection. Sylve's separate FIB is designed to preserve that path, but any additional routes or firewall policy you create must also allow the endpoint traffic. Use the FIB with a [policy-routed NAT rule](/guides/node/network/firewall/nat/#translation-and-policy-routing), a jail, or a [static route](/guides/node/network/routes/) to send chosen traffic through the tunnel.
 
 :::note
-Importing a file only maps fields that standard WireGuard configuration files contain. Sylve-specific controls such as **Route Allowed IPs**, **Interface Metric**, and **FIB** remain under your control in the form.
+Importing a file only maps fields that standard WireGuard configuration files contain. Sylve-specific controls such as <Commander inline>**Route Allowed IPs**, **Interface Metric**,</Commander><Zen inline>**Add Routes**, **Metric**,</Zen> and **FIB** remain under your control in the form.
 :::
