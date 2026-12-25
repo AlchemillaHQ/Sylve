@@ -3,27 +3,76 @@ title: Pools
 description: Create, inspect, maintain, and remove ZFS pools on a Sylve node.
 ---
 
+import { Image } from 'astro:assets';
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
 import rawStripeCreate from './pools-create-raw-stripe.webp';
+import rawStripeCreateZen from './pools-create-raw-stripe-zen.webp';
 import rawStripePool from './pools-raw-stripe-created.webp';
+import rawStripePoolZen from './pools-raw-stripe-created-zen.webp';
 import adoptExistingPool from './pools-adopt-existing.webp';
+import adoptExistingPoolZen from './pools-adopt-existing-zen.webp';
 import complexVdevLayout from './pools-complex-vdev-layout.mp4';
+import complexVdevLayoutZen from './pools-complex-vdev-layout-zen.mp4';
 import complexOptions from './pools-complex-options.webp';
+import complexOptionsZen from './pools-complex-options-zen.webp';
 import complexPoolTree from './pools-complex-tree.webp';
+import complexPoolTreeZen from './pools-complex-tree-zen.webp';
 import poolStatus from './pools-status.mp4';
+import rowMenuZen from './pools-row-menu-zen.webp';
+import scanActivityZen from './pools-scan-activity-zen.webp';
+import scrubHistoryZen from './pools-scrub-history-zen.webp';
+import scrubSchedulesZen from './pools-scrub-schedules-zen.webp';
+import scheduleFormZen from './pools-scrub-schedule-form-zen.webp';
+import deviceMenuZen from './pools-device-menu-zen.webp';
+import detachZen from './pools-detach-device-zen.webp';
+import editZen from './pools-edit-zen.webp';
+import deleteZen from './pools-delete-zen.webp';
+
+<Commander>
 
 The **Pools** page lists the ZFS pools that Sylve manages. Select a pool or an expandable device row to reveal the actions that apply to it. Sylve can create pools from an unused raw disk or from unused partitions. It also creates its managed dataset layout after a pool is created.
+
+</Commander>
+
+<Zen>
+
+The **Pools** page lists the ZFS pools that Sylve manages, with each pool's layout, health, capacity, and device count. Select a pool's name to open its details page, or use the **…** menu at the end of its row for **View**, **Edit**, and **Delete**. When an action is unavailable, its menu item shows why. Sylve can create pools from unused disks or partitions, and it creates its managed dataset layout after a pool is created.
+
+<Image
+  src={rowMenuZen}
+  alt="Zen Pools list with zroot, a Stripe, and vdevlab, a Mirror, both online, and the row menu for vdevlab open with View, Edit, and Delete"
+/>
+
+</Zen>
 
 ## Add an existing pool to Sylve
 
 Sylve manages a pool only when you selected it during node initialization, created it from this page, or explicitly added it afterward. An existing ZFS pool is not automatically adopted merely because it is imported on the node.
 
-To add an existing pool, go to **System → Services**, edit **ZFS Pools**, then select the imported pool that Sylve should manage and save the change. This is a deliberate authorization step: only add pools that you intend Sylve to use for its managed datasets, workloads, and storage features.
+<Commander>
+
+To add an existing pool, go to **System → Services**, select **Edit ZFS Pools**, then select the imported pool that Sylve should manage and save the change.
+
+</Commander>
+
+<Zen>
+
+To add an existing pool, go to **System → Services** and select **Edit** on the **ZFS Pools** panel. Tick the imported pool that Sylve should manage and select **Save Changes**.
+
+</Zen>
+
+This is a deliberate authorization step: only add pools that you intend Sylve to use for its managed datasets, workloads, and storage features. At least one pool must stay selected. Sylve stops using a pool only once nothing of its own is stored on it, and not while a Sylve-tracked scrub is running on it.
 
 :::note[Why explicit selection is required]
 Nodes can have imported pools that belong to another application, an existing workload, or an administrator's separate storage plan. Sylve does not select those pools by default, so it cannot create managed datasets or otherwise affect them accidentally. Select a pool only after you have confirmed that it is intended for Sylve management.
 :::
 
-<img src={adoptExistingPool.src} alt="System Services configuration showing the editable ZFS Pools selection for an existing imported pool" />
+<ModeImage
+  commander={adoptExistingPool}
+  zen={adoptExistingPoolZen}
+  alt="System Services configuration showing the editable ZFS Pools selection for an existing imported pool"
+  zenAlt="Zen System Services page with the ZFS Pools dialog open and both vdevlab and zroot ticked"
+/>
 
 ## Before you create a pool
 
@@ -31,12 +80,29 @@ Nodes can have imported pools that belong to another application, an existing wo
 Creating, replacing, detaching, or deleting a pool changes real storage. Confirm the device names and their current usage in **Storage → Disks** before continuing.
 :::
 
-Sylve offers only disks and partitions that are eligible for use:
+Sylve offers only disks and partitions that look free for use:
 
-| Source | Eligible when | Not shown when |
+<Commander>
+
+| Source | Offered when | Not offered when |
 | --- | --- | --- |
-| **Raw disk** | The disk is unused and does not have a GPT partition table. | It is already in use, already partitioned, or assigned to a pool. |
-| **Partition** | The parent disk is partitioned, the disk has no EFI partition, and the partition is not already used by a pool. | The parent disk contains an EFI partition or the partition is already assigned. |
+| **Raw disk** | The disk has no partitions, no GPT partition table, and is not in an imported pool. | It is partitioned, has an empty GPT table, or is already in a pool. |
+| **Partition** | The parent disk is partitioned and has no EFI partition, and the partition is not part of a Data VDEV in a pool that Sylve manages. | The parent disk contains an EFI partition, or the partition is already in a managed pool's Data VDEV. |
+
+Commander does not check other uses of a partition, such as a log, cache, or spare device, a pool that Sylve does not manage, or another filesystem. Check **Storage → Disks** before you use one.
+
+</Commander>
+
+<Zen>
+
+| Source | Offered when | Shown but unavailable when |
+| --- | --- | --- |
+| **Whole disk** | The disk has no partitions and is not used by ZFS or a pool. | It has an empty GPT partition table. Clear it or create a partition on it first. |
+| **Partition** | The partition is unused and its type is ZFS or not set. | Its disk has a boot, EFI, or swap partition, or it holds something other than ZFS. |
+
+Partitioned disks are offered only as their partitions, never as a whole disk. Boot, EFI, and swap partitions are never offered, and unavailable devices are listed last with the reason.
+
+</Zen>
 
 A VDEV is a group of devices that ZFS treats as one storage unit. A pool must have at least one **Data** VDEV. The layout of the Data VDEVs determines the pool's capacity and failure tolerance. Adding a cache, log, special, or dedup VDEV does not make an unprotected Data VDEV redundant.
 
@@ -44,32 +110,80 @@ A VDEV is a group of devices that ZFS treats as one storage unit. A pool must ha
 
 This first example uses the one free raw disk on the demo node to create a stripe pool. A one-device stripe is useful for a disposable test pool, but it has no redundancy. If the disk fails, the pool is lost.
 
+<Commander>
+
 1. Go to **Storage → ZFS → Pools** and select **New**.
-2. Enter an alphanumeric pool name between 1 and 24 characters, such as `labstripe`.
+2. Enter a pool name, such as `labstripe`.
 3. Leave the initial VDEV as **Data** and **Stripe**.
 4. Drag the available raw disk into the VDEV, or use the arrow on the disk card to add it to the last VDEV.
-5. Confirm the usable capacity, then select **Create**.
+5. Confirm the usable capacity shown next to **VDEVs**, then select **Create**.
 
-<img src={rawStripeCreate.src} alt="Create ZFS Pool dialog with one unused raw disk in a Data Stripe VDEV and a pool name entered" />
+</Commander>
+
+<Zen>
+
+1. Go to **Storage → Pools** and select **New Pool**.
+2. Under **General**, enter a pool name, such as `labstripe`. **Mount Point** and **Comment** are optional.
+3. Leave **VDEV 1** as **Data** and **Stripe**.
+4. Under **Available Devices**, tick the disk, leave the target as **To VDEV 1 · Data**, and select **Add**.
+5. Check **Usable Capacity** under **Summary**, then select **Create Pool**.
+
+</Zen>
+
+Pool names are 1 to 24 letters and digits, starting with a letter. ZFS reserves names starting with `log`, `mirror`, `raidz`, or `spare`, and names that are `c` followed by a digit. The name must also differ from every imported pool's name, ignoring case.
+
+<ModeImage
+  commander={rawStripeCreate}
+  zen={rawStripeCreateZen}
+  alt="Create ZFS Pool dialog with one unused raw disk in a Data Stripe VDEV and a pool name entered"
+  zenAlt="Zen New Pool page with the name labstripe, da0 in VDEV 1 as a Data Stripe, no free devices left, and a usable capacity of about 8 GiB"
+/>
+
+<Commander>
 
 After creation, the pool appears in the table with its capacity, allocation, health, and redundancy. Expand the pool row to inspect its Data VDEV and device.
 
-<img src={rawStripePool.src} alt="ZFS Pools table showing a newly created healthy stripe pool expanded to reveal its raw-disk Data VDEV" />
+</Commander>
+
+<Zen>
+
+After creation, Sylve opens the new pool's details page, with its capacity, layout, health, and device tree.
+
+</Zen>
+
+<ModeImage
+  commander={rawStripePool}
+  zen={rawStripePoolZen}
+  alt="ZFS Pools table showing a newly created healthy stripe pool expanded to reveal its raw-disk Data VDEV"
+  zenAlt="Details page for labstripe: 0.0% used of 7.75 GiB, a Stripe layout with 1 data VDEV and 1 device, health Online, /dev/da0 under Data, no scan reported, and the pool properties"
+/>
 
 ## VDEV types and redundancy
 
-The **Devices** tab lets you add VDEVs and select their type. The available redundancy choices depend on the type and the number of devices in that VDEV.
+<Commander inline>The **Devices** tab lets you add VDEVs and select their type.</Commander><Zen inline>Use **Add VDEV** to add a VDEV, then choose its role and layout.</Zen> The available redundancy choices depend on the type and the number of devices in that VDEV.
 
 | VDEV type | Purpose | Redundancy choices in Sylve | Important consideration |
 | --- | --- | --- | --- |
-| **Data** | Stores ordinary pool data. At least one is required. | Stripe, Mirror, RAIDZ, RAIDZ2, RAIDZ3. | This is the pool's primary capacity and protection layout. All Data VDEVs should use the same RAID type unless you deliberately enable **Force Create**. |
+| **Data** | Stores ordinary pool data. At least one is required. | Stripe, Mirror, RAIDZ, RAIDZ2, RAIDZ3. | This is the pool's primary capacity and protection layout. All Data VDEVs should use the same layout unless you deliberately enable **Force Create**. |
 | **Log (ZIL)** | Serves synchronous write intent log workloads. | Stripe or Mirror. | A separate log VDEV is workload-specific. Use a mirror for fault tolerance. |
 | **Cache (L2ARC)** | Provides a secondary read cache. | Stripe only. | It does not add redundancy or increase usable pool capacity. |
-| **Special** | Holds special allocation classes, including metadata when configured by ZFS. | Stripe, Mirror, RAIDZ, RAIDZ2, RAIDZ3. | Loss of a special VDEV can make the pool unusable. Use a redundant layout in production. |
+| **Special** | Holds special allocation classes, including metadata when configured by ZFS. | Stripe, Mirror, RAIDZ, RAIDZ2, RAIDZ3. | Loss of a special VDEV can make the pool unusable. Use a redundant layout in production. Special and Dedup VDEVs must use the same layout. |
 | **Dedup** | Holds deduplication table data when ZFS deduplication is used. | Stripe, Mirror, RAIDZ, RAIDZ2, RAIDZ3. | This is an advanced and memory-sensitive feature. Use redundant, suitable devices before enabling deduplication. |
 | **Spare** | Stands by for replacement of a failed device. | Added separately, not as a VDEV. | A spare must be at least as large as the largest device in the pool. |
 
 Sylve enables a layout only when it has enough devices: Stripe needs 1, Mirror needs 2, RAIDZ needs 3, RAIDZ2 needs 4, and RAIDZ3 needs 5. Capacity is limited by the smallest device in a mirror or RAIDZ group, so use equal-sized devices within each VDEV.
+
+<Commander>
+
+The layout selector appears only when the VDEV has enough devices for more than one layout, and removing devices lowers the layout to one that still fits. A warning icon marks a VDEV that mixes drive types or sizes.
+
+</Commander>
+
+<Zen>
+
+The layout menu shows each layout's minimum, such as **Mirror · 2+ devices**, and a new VDEV starts with the first Data VDEV's layout. Each VDEV states what it still needs, such as **Mirror needs at least 2 devices**. Zen also warns when a VDEV mixes drive types, which makes it run at the speed of its slowest device. When device sizes differ by 16 MiB or more in a mirror or RAIDZ VDEV, ZFS refuses the layout unless **Force Create** is on.
+
+</Zen>
 
 ## Complex partition layout for the demo
 
@@ -79,7 +193,7 @@ After documenting the raw-disk example, you can reuse that demo disk for a topol
 Eight partitions on one disk are not eight independent disks. Mirrors, spares, and other VDEVs made from those partitions all fail together if the physical disk fails. The following layout is solely for demonstrating the Sylve UI and resulting pool tree.
 :::
 
-Arrange the eight partitions in the Create dialog as follows:
+Arrange the eight partitions as follows:
 
 | Partitions | VDEV type | Layout | What it demonstrates |
 | --- | --- | --- | --- |
@@ -87,52 +201,155 @@ Arrange the eight partitions in the Create dialog as follows:
 | `p3`, `p4` | Log (ZIL) | Mirror | A mirrored separate log VDEV. |
 | `p5` | Cache (L2ARC) | Stripe | A cache VDEV, which only supports Stripe in the UI. |
 | `p6`, `p7` | Special | Mirror | A redundant special VDEV layout. |
-| `p8` | Spare | N/A | A hot spare assigned from the Spares drop zone. |
+| `p8` | Spare | N/A | A hot spare. |
+
+<Commander>
 
 Name the pool something clearly disposable, such as `vdevlab`. In the **Devices** tab, choose **+ Add VDEV** for each VDEV, change the type before adding partitions, then drag each partition to its intended VDEV. The Spares area appears once the layout contains a non-stripe VDEV.
+
+Assign the spare last: adding or removing a device or a VDEV clears the spares you have already assigned.
 
 <video class="docs-walkthrough-video" autoplay muted loop playsinline controls aria-label="Create ZFS Pool walkthrough for the partition-based Data Mirror, Log Mirror, Cache, Special Mirror, and Spare layout">
   <source src={complexVdevLayout} type="video/mp4" />
 </video>
 
+</Commander>
+
+<Zen>
+
+Name the pool something clearly disposable, such as `vdevlab`. Set **VDEV 1** to **Mirror** and add `p1` and `p2`. For each other VDEV, select **Add VDEV**, change its role and layout, then tick its partitions and select **Add**. A new VDEV becomes the target for **Add** automatically. The **Spares** panel appears once a Data VDEV uses a layout other than Stripe. Choose **To Spares** as the target to add `p8`.
+
+The demo disk in this walkthrough has a ninth partition that stays free.
+
+<video class="docs-walkthrough-video" autoplay muted loop playsinline controls aria-label="Zen New Pool walkthrough building the vdevlab layout: a Data mirror, a Log mirror, a Cache device, a Special mirror, and a spare">
+  <source src={complexVdevLayoutZen} type="video/mp4" />
+</video>
+
+</Zen>
+
 This layout intentionally does not include a Dedup VDEV. A useful Dedup VDEV needs its own redundant devices and is not safe to simulate with the remaining partitions on the same physical disk. Treat the **Dedup** VDEV type as a specialist production feature, not a way to improve ordinary pool performance.
 
 ## Pool options
 
-The **Options** tab applies creation-time properties and an optional mount point.
+<Commander>
+
+The **Options** tab applies creation-time properties and an optional mount point. The **Advanced** checkbox, on by default, shows or hides the ZFS properties; hidden properties keep their values.
+
+</Commander>
+
+<Zen>
+
+**Mount Point** and **Comment** are under **General**. The other creation-time properties are under **Advanced**, which is collapsed by default and summarizes the current choices, such as **Ashift 12 · Fail mode Wait**. Select **Show** to change them.
+
+</Zen>
 
 | Option | Meaning | Practical guidance |
 | --- | --- | --- |
-| **Comments** | A descriptive ZFS pool comment. | Record the pool's purpose or workload. |
+| <Commander inline>**Comments**</Commander><Zen inline>**Comment**</Zen> | A descriptive ZFS pool comment. | Record the pool's purpose or workload. |
 | **Mount Point** | Where the pool root is mounted. Leaving it blank uses the ZFS default `/<pool>`. | Use an absolute path such as `/mnt/tank` only when your layout requires it. Custom mount points are **heavily** discouraged. |
-| **Force Create** | Allows a creation request that mixes Data VDEV RAID types. | Leave it off unless you intentionally understand the capacity and fault-domain consequences. |
-| **AShift** | The pool's sector-size exponent. Sylve offers 9 through 16 and defaults to 12. | Select the right value before creation. It is not a routine post-creation tuning option. |
-| **Auto Expand** | Lets ZFS expand eligible devices when their capacity grows. | Enable only when that behavior matches your storage plan. |
-| **Auto Trim** | Controls automatic discard or trim behavior. | Enable it only for storage that supports trim appropriately. |
-| **Delegation** | Controls ZFS delegated administration. | Keep the default unless you have a defined delegation model. |
-| **Fail Mode** | Controls how ZFS responds when it cannot complete I/O: `wait`, `continue`, or `panic`. | `wait` is the default. Change it only with a clear recovery policy. |
+| **Force Create** | Skips ZFS's safety checks when creating the pool, such as Data VDEVs with different layouts, devices of different sizes, and devices that appear to hold data. | Leave it off unless you intentionally understand the capacity and fault-domain consequences. Existing data on the devices is destroyed. |
+| <Commander inline>**AShift**</Commander><Zen inline>**Ashift**</Zen> | The pool's sector-size exponent. Sylve offers 9 through 16 and defaults to 12 (4 KiB sectors). | Select the right value before creation. It cannot be changed afterward. |
+| **Auto Expand** | Lets ZFS expand eligible devices when their capacity grows. Off by default. | Enable only when that behavior matches your storage plan. |
+| <Commander inline>**Auto Trim**</Commander><Zen inline>**Auto TRIM**</Zen> | Controls automatic discard or trim behavior. Off by default. | Enable it only for storage that supports trim appropriately. |
+| **Delegation** | Controls ZFS delegated administration. On by default. | Keep the default unless you have a defined delegation model. |
+| **Fail Mode** | Controls how ZFS responds when it cannot complete I/O: `wait`, `continue`, or `panic`. | `wait` is the default. Change it only with a clear recovery policy. `panic` can crash the node if the pool fails. |
 
-<img src={complexOptions.src} alt="Create ZFS Pool Options tab showing a comment, mount point, advanced ZFS properties, and Force Create control" />
+<Zen>
+
+Zen also offers **Auto Replace**, which lets a spare take over automatically when a device fails. It is off by default and available once the pool has a spare.
+
+</Zen>
+
+<ModeImage
+  commander={complexOptions}
+  zen={complexOptionsZen}
+  alt="Create ZFS Pool Options tab showing a comment, mount point, advanced ZFS properties, and Force Create control"
+  zenAlt="Zen New Pool Advanced panel expanded with Ashift 12 · 4 KiB sectors, Auto Expand and Auto TRIM disabled, Delegation enabled, Auto Replace unavailable, Fail Mode Wait, and the Force Create checkbox"
+/>
 
 ## Inspecting the pool tree and status
 
-The pool table shows each pool's name, size, used space, health, and primary redundancy. Expand a row to see the Data VDEVs and their devices. Separate **L2 Cache**, **Logs**, **Spares**, **Special**, and **Dedup** branches appear after the Data VDEVs when the pool contains them.
+<Commander>
+
+The pool table shows each pool's name, size, used space, health, and primary redundancy. Expand a row to see the Data VDEVs and their devices. Separate **Logs**, **L2 Cache**, **Spares**, **Special**, and **Dedup** branches appear after the Data VDEVs when the pool contains them.
 
 Select a pool and choose **Status** for the detailed ZFS status. It includes the pool state, status and action text supplied by ZFS, scan state, error summary, and the device tree. Use it to investigate degraded devices, checksum errors, a scrub, or a resilver.
 
-<img src={complexPoolTree.src} alt="Expanded ZFS pool table showing a Data mirror and separate L2 Cache, Logs, Spares, and Special branches" />
+</Commander>
+
+<Zen>
+
+Select a pool's name to open its details page. From top to bottom, it shows:
+
+- **Capacity**, **Layout**, and **Health** panels. **Health** shows the pool state and the total device errors.
+- A notice when ZFS reports status or recommended action text for the pool, such as **Additional ZFS features available** or **ZFS reports a pool problem**. **Original ZFS message** shows the text from ZFS.
+- **Topology & Devices**: the pool's **Data**, **Logs (ZIL)**, **Cache (L2ARC)**, **Spares**, **Special**, and **Dedup** groups, with each VDEV and device's health, size, and read, write, and checksum error counts. Disks also show their model and serial number. Expand a VDEV to see its members.
+- **Scan Activity**, described in [Scrubbing](#scrubbing-replacement-and-detaching).
+- **Pool Properties**: every ZFS property of the pool, with its value and source.
+
+Use this page to investigate degraded devices, checksum errors, a scrub, or a resilver.
+
+</Zen>
+
+<ModeImage
+  commander={complexPoolTree}
+  zen={complexPoolTreeZen}
+  alt="Expanded ZFS pool table showing a Data mirror and separate L2 Cache, Logs, Spares, and Special branches"
+  zenAlt="Topology & Devices for vdevlab with the Data mirror-0, Logs (ZIL) mirror-1, Cache (L2ARC) da0p5, Spares da0p8 available, and Special mirror-2, all online with zero errors"
+/>
+
+<Commander>
 
 <video class="docs-walkthrough-video" autoplay muted loop playsinline controls aria-label="ZFS pool status walkthrough showing pool health, scan information, error summary, and device tree">
   <source src={poolStatus} type="video/mp4" />
 </video>
 
+</Commander>
+
 ## Scrubbing, replacement, and detaching
 
-Select a pool and choose **Scrub** to open **Run Scrub / History / Schedule**. All three tabs apply to that selected pool. **Run Scrub** shows the current scan and asks for confirmation before starting an integrity scan. A successful start request is not a completed scrub: Sylve tracks the new ZFS scan before reporting a result. Editing, replacement, detaching, and deletion are blocked while a Sylve-tracked scrub is active.
+<Commander>
+
+Select a pool and choose **Scrub** to open the **ZFS Pool Scrub** dialog. Its **Run Scrub**, **History**, and **Schedule** tabs all apply to the selected pool. **Run Scrub** shows the current scan and asks for confirmation before starting an integrity scan.
+
+</Commander>
+
+<Zen>
+
+The **Scan Activity** section of a pool's details page has three tabs. **Activity** shows the current or latest scrub or resilver: its start and finish, duration, data scanned and issued, data repaired, and errors, plus the rate and estimated time remaining while it runs. **History** and **Schedules** are described below. Select **Start Scrub** and confirm to start an integrity scan.
+
+<Image
+  src={scanActivityZen}
+  alt="Scan Activity for zroot on the Activity tab showing the last scrub, Passed, which ran for 32m 29s, scanned 145.48 GiB, repaired 0 B, and found 0 errors"
+/>
+
+</Zen>
+
+A successful start request is not a completed scrub: Sylve tracks the new ZFS scan before reporting a result. Starting is unavailable while a scrub or resilver is starting, running, or paused, or while a scheduled scrub is queued for the pool. Editing, replacement, detaching, and deletion are blocked while a scrub or resilver is active.
 
 ### Recurring scrubs
 
-Scrub scheduling is opt-in. Choose **Add Schedule** in the **Schedule** tab and choose a preset or enter a five-field cron expression for the selected pool. A pool can have multiple schedules, each with its own cron expression, enabled state, and last-run status. Schedule IDs identify the cards and their runs in **History**.
+<Commander>
+
+Scrub scheduling is opt-in. Choose **Add Schedule** in the **Schedule** tab, then choose a preset or enter a five-field cron expression for the selected pool. A pool can have multiple schedules, each shown as **Periodic Scrub #ID** with its cron expression, enabled state, and last-run status. To disable one, edit it and clear **Enabled**.
+
+</Commander>
+
+<Zen>
+
+Scrub scheduling is opt-in. On the **Schedules** tab, select **New Schedule**, then choose **Weekly · Sunday 03:00** or **Monthly · Day 1, 03:00**, or enter a five-field cron expression. A pool can have multiple schedules. Each card shows the schedule in words, whether it is enabled, its last result, and its next and last run. Use the switch to enable or disable a schedule, or the buttons beside it to edit or delete it.
+
+<Image
+  src={scrubSchedulesZen}
+  alt="Schedules tab for zroot with one schedule, At 03:00 AM, on day 1 of the month, enabled, last result Passed, with its next and last run times"
+/>
+
+<Image
+  src={scheduleFormZen}
+  alt="New Scrub Schedule dialog for zroot with the cron expression 0 3 * * 0 from the Weekly · Sunday 03:00 preset, described as At 03:00 AM, only on Sunday"
+/>
+
+</Zen>
 
 | Preset | Cron expression | When it runs |
 | --- | --- | --- |
@@ -141,33 +358,107 @@ Scrub scheduling is opt-in. Choose **Add Schedule** in the **Schedule** tab and 
 
 Cron is evaluated in the **node's local timezone**, including daylight-saving changes. Next/last run timestamps and history dates are displayed in **browser-local time**. Custom expressions must have minute, hour, day-of-month, month, and day-of-week fields; timezone prefixes and `@every` expressions are not accepted.
 
-Only one scheduled scrub runs per node at a time. Scheduled scrubs wait behind that slot or a resilver on the same pool; a paused scrub still holds its slot. All schedules on a pool share a **24-hour minimum gap measured from scrub completion**, not its start. An occurrence overlapping a scrub or falling within that gap is **skipped**, not postponed into a back-to-back scrub. The first eligible occurrence runs; redundant queued work is skipped with a reason in **History**. Schedules remain enabled for future eligible occurrences. Verified manual or external scrub completion also counts toward the gap; a failed start, unknown result, or skipped occurrence does not restart the cooldown.
+Only one scheduled scrub runs per node at a time. Scheduled scrubs wait behind that slot or a resilver on the same pool; a paused scrub still holds its slot. All schedules on a pool share a **24-hour minimum gap measured from scrub completion**, not its start. An occurrence overlapping a scrub or falling within that gap is **skipped**, not postponed into a back-to-back scrub. The first eligible occurrence runs; redundant queued work is skipped with a reason in **History**. Schedules remain enabled for future eligible occurrences. A verified manual or external scrub that completes, with or without errors, or is cancelled also starts the gap; a failed start, unknown result, or skipped occurrence does not.
 
 Confirmed manual starts can override the cooldown, but never an active scan or a queued reservation. Manual scrubs on other pools and SMART tests remain independent, so plan maintenance windows to avoid unwanted I/O overlap. Disabling or deleting a queued schedule cancels only its queued work. Schedules for a pool with an active Sylve-tracked scrub cannot be edited or deleted.
 
-After Sylve downtime, the scheduler catches up only the latest occurrence per schedule within **24 hours**, subject to the same overlap/cooldown rule. Older work is recorded as missed rather than replaying every missed occurrence. Already queued work does not expire while waiting behind another pool's long scan or a resilver, and additional occurrences of that schedule are coalesced instead of building a backlog. Redundant same-pool work is skipped even if its queue wait outlasts the cooldown. Sylve does not create or modify OS periodic/cron scrub jobs; account for any existing OS schedules separately.
+After Sylve downtime, the scheduler runs only the latest occurrence of each schedule from the last **24 hours**, subject to the same overlap/cooldown rule. Older occurrences are not replayed. If a schedule had no occurrence in the last 24 hours, the latest one is recorded as missed. Already queued work does not expire while waiting behind another pool's long scan or a resilver, and additional occurrences of that schedule are coalesced instead of building a backlog. Redundant same-pool work is skipped even if its queue wait outlasts the cooldown. Sylve does not create or modify OS periodic/cron scrub jobs; account for any existing OS schedules separately.
 
 Removing a pool from Sylve management or destroying it disables all its schedules and clears queued work while preserving history. These mutations are refused while a tracked scrub is active. Re-adding a pool does not automatically re-enable disabled schedules; a same-name replacement with a different GUID never inherits the old schedules.
 
 ### Scrub results and notifications
 
-**History** retains up to 64 terminal Sylve-tracked manual/scheduled occurrences per pool and never prunes active runs. It does not invent history for external scrubs. Results distinguish clean completion, completion with errors, cancellation, skipped or missed work, and unknown outcomes. Skipped entries have a reason, no actual start/duration, and no invented scan counters; they do not generate failure notifications. The pool's cooldown is stored separately and survives history pruning, schedule deletion, and restart. **Errors** are counts; **Repaired** is a byte count, not the error count. Missing counters or progress are shown as unreported rather than zero.
+**History** retains up to 64 terminal Sylve-tracked manual/scheduled occurrences per pool and never prunes active runs. It does not invent history for external scrubs. Results distinguish clean completion, completion with errors, cancellation, skipped or missed work, and unknown outcomes; a scrub that completed with errors and one that failed to start both show as **Failed**. Skipped entries have a reason, no actual start/duration, and no invented scan counters; they do not generate failure notifications. The pool's cooldown is stored separately and survives history pruning, schedule deletion, and restart. **Errors** are counts; **Repaired** is a byte count, not the error count. Missing counters or progress are shown as unreported rather than zero.
 
-Sylve reconciles persisted runs after restart without blindly issuing another scrub command. An unconfirmed start becomes unknown after five minutes of readable status without matching scan evidence. Transient inspection failures keep the run reserved; after 24 hours without usable scan status the result becomes unknown. A fresh scan check is still required before another scrub can start. A healthy or paused scrub has no fixed runtime timeout, and closing the dialog does not stop it. Pause, resume, and stop controls are not available in this version.
+<Zen>
 
-Configure **ZFS Pool Scrub** rules under **System → Notifications → Rules** for started, completed, failed-to-start, cancelled, unknown, and missed-run events. Rules target the stable pool GUID and display the pool name. Notification delivery failures do not rerun the scrub.
+<Image
+  src={scrubHistoryZen}
+  alt="History tab for zroot with a scheduled scrub from schedule #5 and an earlier manual scrub, both Passed with 0 errors and 0 B repaired"
+/>
 
-Select an eligible device row to reveal **Replace Device** or **Detach Device**. Replacement starts a ZFS replacement operation. Detaching removes the selected device from the pool when ZFS permits it. Neither operation is a substitute for verifying the pool's redundancy and current health first.
+</Zen>
+
+Sylve reconciles persisted runs after restart without blindly issuing another scrub command. An unconfirmed start becomes unknown if no matching scan appears within five minutes of the request. Transient inspection failures keep the run reserved; after 24 hours without usable scan status the result becomes unknown. A fresh scan check is still required before another scrub can start. A healthy or paused scrub has no fixed runtime timeout, and closing <Commander inline>the dialog</Commander><Zen inline>the page</Zen> does not stop it. Pause, resume, and stop controls are not available in this version.
+
+Sylve creates **ZFS Pool Scrub** notification rules automatically. Adjust them under [System → Notifications → Rules](/guides/node/system/notifications/rules/) for the started, completed without errors, completed with errors, failed-to-start, cancelled, unknown, and missed-run events. Rules target the stable pool GUID and display the pool name. Notification delivery failures do not rerun the scrub.
+
+### Replacing and detaching devices
+
+<Commander>
+
+Select an eligible device row to reveal **Replace Device** or **Detach Device**. These appear for members of a mirror or RAIDZ VDEV and for top-level log, special, and dedup devices, but not for cache devices, spares, or the device of a single-disk Data VDEV. **Replace Device** appears only when an unused disk or partition is available, and the replacement must be at least as large as the device it replaces.
+
+Replacement starts a ZFS replacement operation. **Detach Device** asks for confirmation, then removes the selected device from the pool. Sylve only detaches a mirror member whose other members are online with no errors.
+
+</Commander>
+
+<Zen>
+
+On a pool's details page, the wrench button next to a device opens **Replace Device** and **Detach Device**. An unavailable action shows why. Mirror VDEVs, and VDEVs made of a single disk, also have a **+** button that opens **Attach Device**, which adds a mirror member without replacing an existing device.
+
+- **Replace Device** and **Attach Device** need an unused disk or partition at least as large as the existing device, on a disk that is not already in a pool. Replacement can start a resilver.
+- **Detach Device** works only on a mirror member, and every remaining member must be online with no errors. RAIDZ members and whole VDEVs cannot be detached.
+- Cache devices have neither action, spares are managed with **Edit**, and devices in a boot pool need maintenance outside Sylve.
+
+Each dialog shows the pool, the device and its health, and the required size or the members that will remain. Type the device name to confirm.
+
+<Image
+  src={deviceMenuZen}
+  alt="Device actions menu for /dev/da0p1 in vdevlab with Replace Device unavailable because no eligible unused devices are available for this action, and Detach Device available"
+/>
+
+<Image
+  src={detachZen}
+  alt="Detach Device dialog for /dev/da0p2 in vdevlab, warning that this leaves only one device in the VDEV and removes its mirror redundancy, with the device name typed to confirm"
+/>
+
+</Zen>
+
+Neither operation is a substitute for verifying the pool's redundancy and current health first.
 
 :::caution
-A scrub can create substantial I/O on a busy pool. Schedule it for an appropriate maintenance window and monitor the resulting scan state in **Status** or the [ZFS Dashboard](/guides/node/storage/zfs/dashboard/).
+A scrub can create substantial I/O on a busy pool. Schedule it for an appropriate maintenance window and monitor the resulting scan state <Commander inline>in **Status**</Commander><Zen inline>on the pool's details page</Zen> or the [ZFS Dashboard](/guides/node/storage/zfs/dashboard/).
 :::
 
 ## Editing and deleting a pool
 
+<Commander>
+
 Select a pool and choose **Edit** to change its comment, Auto Expand, Auto Trim, Delegation, Fail Mode, and eligible spares. Spare management is available for pools with a mirror or RAIDZ layout. Sylve validates that any selected spare is large enough for the pool.
 
-To remove a disposable pool, select it and choose **Delete**. Sylve refuses deletion when a dataset in the pool is still used by a Sylve-managed workload. Delete or move those dependencies first.
+</Commander>
+
+<Zen>
+
+Choose **Edit** in a pool's row menu to change its Auto Expand, Auto TRIM, Delegation, Fail Mode, and comment, and its spares. **Auto Replace** and spares are available for pools with a mirror or RAIDZ Data VDEV. Under **Spare Devices**, existing spares stay assigned unless you clear them, and unused devices at least as large as the pool's largest device can be added.
+
+<Image
+  src={editZen}
+  alt="Edit Pool — vdevlab dialog with Auto Expand, Auto TRIM, Delegation, Auto Replace, and Fail Mode, a Comment box, and Spare Devices listing the current spare /dev/da0p8 and the unused /dev/da0p9"
+/>
+
+</Zen>
+
+A pool's VDEVs, ashift, and mount point cannot be changed here.
+
+<Commander inline>To remove a disposable pool, select it and choose **Delete**, then confirm.</Commander><Zen inline>To remove a disposable pool, choose **Delete** in its row menu and type the pool name to confirm. Zen does not delete a boot pool.</Zen> Sylve refuses deletion while:
+
+- a jail or container has storage on the pool, even if it is stopped;
+- a dataset on the pool is in use by a VM, a container, or download storage;
+- a volume on the pool is shared over iSCSI;
+- a Sylve-tracked scrub is active, or ZFS reports the pool as busy.
+
+Delete or move those dependencies first. Deleting a pool also disables its scrub schedules, removes its dashboard history, and removes it from the pools Sylve uses.
+
+<Zen>
+
+<Image
+  src={deleteZen}
+  alt="Delete Pool? dialog warning that deleting labstripe on zeus permanently removes all its datasets, volumes, snapshots, and stored data, with labstripe typed to confirm"
+/>
+
+</Zen>
 
 :::danger
 Deleting a pool destroys the pool and its datasets. It is not a secure erase of every physical block, but its data is no longer available as a ZFS pool. Back up or migrate anything you need before confirming deletion.
