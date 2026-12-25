@@ -3,13 +3,40 @@ title: Notification Transports
 description: Configure the destinations that deliver Sylve notifications outside the web interface.
 ---
 
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
+import overview from './notifications-transports-overview.webp';
+import overviewZen from './notifications-transports-overview-zen.webp';
+import ntfy from './notifications-transport-create-ntfy.webp';
+import ntfyZen from './notifications-transport-create-ntfy-zen.webp';
+import pushover from './notifications-transport-create-pushover.webp';
+import pushoverZen from './notifications-transport-create-pushover-zen.webp';
+import smtp from './notifications-transport-create-smtp.webp';
+import smtpZen from './notifications-transport-create-smtp-zen.webp';
+import discord from './notifications-transport-create-discord.webp';
+import discordZen from './notifications-transport-create-discord-zen.webp';
+import testShowcase from './notifications-transport-test-button-showcase.webp';
+import testShowcaseZen from './notifications-transport-test-button-showcase-zen.webp';
+
 Notification transports are delivery destinations. Create one or more transports before enabling an external channel in a notification rule. Sylve can deliver to the web interface, ntfy, Pushover, SMTP email, and Discord. The web interface is configured per rule and does not need a transport.
 
-![Notification Transports table showing enabled ntfy, Pushover, SMTP, and Discord delivery destinations](./notifications-transports-overview.webp)
+<ModeImage
+    commander={overview}
+    zen={overviewZen}
+    alt="Notification Transports table listing Enabled Homelab ntfy to sylve-alerts, Enabled Zed phone with a user or group key, Disabled Homelab #alerts to discord.com, and Enabled Ops email to sam@homelab.lan"
+    zenAlt="Zen Transports table listing Homelab #alerts Off, Homelab ntfy On sending to sylve-alerts on ntfy.homelab.lan, Ops email On sending to sam@homelab.lan, and Zed phone On with a saved user or group key"
+/>
 
 ## Create a transport
 
-Select **New**, give the transport a clear name, choose its type, configure its settings, then enable it. You can create multiple transports of the same type, such as separate email destinations for operations and backups.
+<Commander>
+Select **New**, give the transport a clear name, choose its type, configure its settings, then enable it.
+</Commander>
+
+<Zen>
+Select **New Transport**, give the transport a clear name, choose a type card, and configure its settings. **Send Notifications** is on by default; turn it off to save a disabled transport.
+</Zen>
+
+You can create multiple transports of the same type, such as separate email destinations for operations and backups.
 
 | Type | Required configuration | Optional configuration |
 | --- | --- | --- |
@@ -18,37 +45,84 @@ Select **New**, give the transport a clear name, choose its type, configure its 
 | SMTP | SMTP host, From Email, and at least one recipient | Port, username, password, and TLS or STARTTLS. The default port is 587. |
 | Discord | Webhook URL | None. |
 
+<Zen>
+The type choices are cards, and the SMTP type is labelled **Email**.
+</Zen>
+
 For SMTP recipients, Sylve offers email addresses saved on local and PAM user records, and you can also enter a recipient address directly. A transport can be saved disabled while you finish configuration or wait for the destination to be ready.
 
 ### ntfy transport
 
+<Commander>
 The **Base URL** defaults to `https://ntfy.sh`. Change it for another ntfy server. **Topic** is required and has a button that generates a random topic. **Auth Token** is optional and is sent as a bearer token.
+</Commander>
 
-![New Notification Transport form configured for ntfy with base URL, topic, optional authentication token, and enabled state](./notifications-transport-create-ntfy.webp)
+<Zen>
+**Server** defaults to `https://ntfy.sh`. Change it for another ntfy server. **Topic** is required; the button beside it generates a random topic. **Access Token** is optional and is sent as a bearer token.
+</Zen>
+
+<ModeImage
+    commander={ntfy}
+    zen={ntfyZen}
+    alt="New Notification Transport form configured for ntfy with base URL https://ntfy.homelab.lan, topic sylve-alerts, optional authentication token left empty, and Enabled checked"
+    zenAlt="Zen New Transport dialog with the ntfy type selected, name Homelab ntfy, server https://ntfy.homelab.lan, topic sylve-alerts, Access Token empty with placeholder Optional, and Send Notifications on"
+/>
 
 ### Pushover transport
 
-Create an application in Pushover, then enter its **Application API Token** and the **User / Group Key** that should receive messages. Treat both values as secrets.
+Create an application in Pushover, then enter its <Commander inline>**Application API Token**</Commander><Zen inline>**Application Token**</Zen> and the **User or Group Key** that should receive messages. Treat both values as secrets.
 
-![New Pushover transport form with a transport name, masked application token and user or group key, and Enabled selected](./notifications-transport-create-pushover.webp)
+<ModeImage
+    commander={pushover}
+    zen={pushoverZen}
+    alt="New Pushover transport form with the name Zed phone, masked application API token and user or group key, and Enabled checked"
+    zenAlt="Zen New Transport dialog with the Pushover type selected, name Zed phone, masked Application Token and User or Group Key fields, and Send Notifications on"
+/>
 
 ### SMTP transport
 
-**From Email** and every recipient must be valid email addresses. With **Use TLS/STARTTLS** enabled by default, port `465` uses implicit TLS and other ports use STARTTLS. Setting **SMTP Username** authenticates with **SMTP Password**.
+<Commander inline>**From Email**</Commander><Zen inline>**From Address**</Zen> and every recipient must be valid email addresses. With <Commander inline>**Use TLS/STARTTLS**</Commander><Zen inline>**Use STARTTLS**</Zen> enabled by default, port `465` uses implicit TLS and other ports use STARTTLS. Setting <Commander inline>**SMTP Username**</Commander><Zen inline>**Username**</Zen> authenticates with <Commander inline>**SMTP Password**</Commander><Zen inline>**Password**</Zen>.
 
-![New Notification Transport form configured for SMTP with host, sender, recipients, password field, and TLS or STARTTLS option](./notifications-transport-create-smtp.webp)
+<Zen>
+Enter recipients one per line in **Recipients**.
+</Zen>
+
+<ModeImage
+    commander={smtp}
+    zen={smtpZen}
+    alt="New Notification Transport form configured for SMTP with host smtp.homelab.lan, port 587, username and from address sylve@homelab.lan, masked password, recipient sam@homelab.lan, Enabled checked, and Use TLS/STARTTLS checked"
+    zenAlt="Zen New Transport dialog with the Email type selected, name Ops email, username sylve@homelab.lan, SMTP Server smtp.homelab.lan, port 587, From Address sylve@homelab.lan, masked Password, recipient sam@homelab.lan, and Use STARTTLS and Send Notifications on"
+/>
 
 ### Discord transport
 
-![New Notification Transport form configured for Discord with a webhook URL and enabled state](./notifications-transport-create-discord.webp)
+<ModeImage
+    commander={discord}
+    zen={discordZen}
+    alt="New Notification Transport form configured for Discord with the name Homelab #alerts, webhook URL, and Enabled checked"
+    zenAlt="Zen New Transport dialog with the Discord type selected, name Homelab #alerts, a discord.com webhook URL, and Send Notifications on"
+/>
 
 ## Test before enabling rules
 
-Select a transport in the table and use **Test** to send a test notification. Testing checks the configured delivery path without needing to wait for an actual disk, pool, or service event.
+<Commander>
+Select a transport in the table and use **Test** to send a test notification.
+</Commander>
+
+<Zen>
+Open a transport's actions menu and choose **Send Test** to send a test notification. A toast reports whether the test was sent.
+</Zen>
+
+Testing checks the configured delivery path without needing to wait for an actual disk, pool, or service event.
 
 Treat the credentials and URLs in transport forms as secrets. Tokens, Pushover keys, SMTP passwords, and Discord webhooks can grant access to notification destinations. When editing an existing ntfy, Pushover, or SMTP transport, leave a stored credential field blank to retain its current value. Enter a replacement only when you intend to change it.
 
-![Selected notification transport with the Test action available in Sylve](./notifications-transport-test-button-showcase.webp)
+<ModeImage
+    commander={testShowcase}
+    zen={testShowcaseZen}
+    alt="Notification Transports table with Ops email selected and Test, Edit, and Delete actions in the toolbar"
+    zenAlt="Zen Transports table with the Ops email actions menu open showing Send Test, Edit…, Turn Off, and Delete…"
+/>
 
 ### SMTP test delivery
 
@@ -58,12 +132,22 @@ Treat the credentials and URLs in transport forms as secrets. Tokens, Pushover k
 
 ![Test notification delivered to a Discord channel](./notifications-transport-test-discord.webp)
 
-Pushover transports use the same **Test** action. A successful test should appear in the Pushover application associated with the configured user or group key.
+Pushover transports use the same <Commander inline>**Test**</Commander><Zen inline>**Send Test**</Zen> action. A successful test should appear in the Pushover application associated with the configured user or group key.
 
 Temporary Pushover connection, response, and server failures are retried twice after the initial request, with waits of 5 and 10 seconds. Requests rejected with a `4xx` response or a response status other than `1` are not retried. If all three attempts fail, the delivery returns an error and is not queued for later.
 
 ## Manage transports
 
-The table shows the status, type, name, and destination details for each transport. For Pushover, Sylve confirms that a user or group key is configured without revealing it. Select one transport to edit, test, or delete it.
+<Commander>
+The table shows the status, type, name, and destination for each transport. Select one transport to edit, test, or delete it. For Pushover, Sylve confirms that a user or group key is configured without revealing it.
+</Commander>
+
+<Zen>
+The table shows each transport's **Name**, **Type**, **Sends To** destination, and **Status** (**On** or **Off**). Click a transport's name to edit it. Use its actions menu to send a test, turn it on or off, edit, or delete it. For Pushover, the destination reads **Saved user or group key** when one is configured without revealing it.
+</Zen>
 
 Deleting a transport removes that delivery destination without deleting notification rules or other transports. Review rules that use its channel afterward, because an enabled ntfy, Pushover, email, or Discord channel cannot deliver without an enabled matching transport.
+
+<Zen>
+If you delete the last enabled transport of its type, Sylve warns that rules sending to that channel will not reach anyone until another transport is added.
+</Zen>

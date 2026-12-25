@@ -3,18 +3,47 @@ title: Registries
 description: Save registry logins for pulling private container images.
 ---
 
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
 import containerRegistriesOverview from './container-registries-overview.webp';
+import containerRegistriesOverviewZen from './container-registries-overview-zen.webp';
 import containerRegistriesNew from './container-registries-new.webp';
+import containerRegistriesNewZen from './container-registries-new-zen.webp';
 
 The **Registries** page stores logins for container registries. Podman uses them for every pull from that registry, and Sylve uses them when checking for image updates.
 
-<img src={containerRegistriesOverview.src} alt="Registries table with saved logins for quay.io and a private registry, showing the username and when each was updated" />
+<ModeImage
+  commander={containerRegistriesOverview}
+  zen={containerRegistriesOverviewZen}
+  alt="Registries table with saved logins for quay.io and a private registry, showing the username and when each was updated"
+  zenAlt="Containers Registries page in Zen mode with saved logins for Quay (quay.io) as randy+ci and registry.homelab.lan:5000 as zed, both with no containers using them"
+/>
+
+<Zen>
+
+The table also shows **Used By** for containers that pull from each registry, and how long ago each login was changed.
+
+</Zen>
 
 ## Add a login
 
+<Commander>
+
 Select **New**.
 
-<img src={containerRegistriesNew.src} alt="New Registry dialog with ghcr.io, a username, and a masked access token" />
+</Commander>
+
+<Zen>
+
+Select **New Login**.
+
+</Zen>
+
+<ModeImage
+  commander={containerRegistriesNew}
+  zen={containerRegistriesNewZen}
+  alt="New Registry dialog with ghcr.io, username zed-homelab, and a masked password"
+  zenAlt="New Registry Login dialog in Zen mode with Registry ghcr.io, Username zed-homelab, and a masked Password with a show button"
+/>
 
 | Field | Behavior |
 | --- | --- |
@@ -22,15 +51,37 @@ Select **New**.
 | **Username** | The account name. |
 | **Password** | The password or an access token. |
 
+<Commander>
+
 Sylve saves the login without testing it. A wrong login shows up as an error when an image is pulled.
 
-Saving a login for a registry that already has one replaces it.
+</Commander>
+
+<Zen>
+
+Select **Save Login**. Sylve checks the login against the registry. A refused login is reported on the **Password** field. If the registry cannot be reached or checked, Sylve offers **Save Anyway** to store the login without testing it.
+
+</Zen>
+
+Editing a login for a registry replaces the saved login.
 
 ## Edit or delete a login
+
+<Commander>
 
 Select a row and **Edit** to change the username or password. Enter the password again, even when only the username changes. The registry cannot be changed.
 
 Select **Delete** to remove the login.
+
+</Commander>
+
+<Zen>
+
+Open the login's actions menu and select **Edit** to change the username or password, or **Delete** to remove the login. **Edit Login for `<registry>`** requires the password again, even when only the username changes. The **Registry** field cannot be changed.
+
+Deleting a login warns when containers pull from that registry; their next pull or image update runs without a login.
+
+</Zen>
 
 Logins are never shown again after saving. Managing them requires `Sys.Modify` on the node.
 
