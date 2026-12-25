@@ -3,19 +3,38 @@ title: Applications
 description: Deploy ready-made apps and multi-container stacks from the daemonless catalog.
 ---
 
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
 import containerCatalogSelect from './container-catalog-select.webp';
+import containerCatalogSelectZen from './container-catalog-select-zen.webp';
 import containerCatalogConfigure from './container-catalog-configure.webp';
+import containerCatalogConfigureZen from './container-catalog-configure-zen.webp';
 import containerStackPlan from './container-stack-plan.webp';
+import containerStackPlanZen from './container-stack-plan-zen.webp';
 
-The application catalog fills in the Create Container form for a known app: its image, environment, ports, volumes, and jail permissions. Apps that need several services, such as an app and its database, are deployed as a stack of containers on a network of their own.
+The application catalog fills in the container creation flow for a known app: its image, environment, ports, volumes, and jail permissions. Apps that need several services, such as an app and its database, are deployed as a stack of containers on a network of their own.
 
 The catalog comes from [daemonless](https://daemonless.io). Sylve downloads it once a day and keeps a copy on the node. When the catalog cannot be reached, Sylve uses its saved copy, or the catalog built into Sylve if it has never downloaded one. Only apps built for the node's architecture are listed.
 
 ## Choose an app
 
-Select **Create Container**, open the **Image** tab, and select **Browse applications** Icon <span class="icon icon-[mdi--view-grid-plus-outline]"></span> next to **Image**.
+<Commander>
 
-<img src={containerCatalogSelect.src} alt="Select Application screen with the search box, the category filter, and catalog app cards" />
+Select **Create Container**, open the **Image** tab, and select **Browse applications** <span class="icon icon-[mdi--view-grid-plus-outline]"></span> next to **Image**.
+
+</Commander>
+
+<Zen>
+
+Open **Containers → Instances** and select **New Container**. The app picker opens first with **Custom Image** and the catalog apps.
+
+</Zen>
+
+<ModeImage
+  commander={containerCatalogSelect}
+  zen={containerCatalogSelectZen}
+  alt="Select Application screen with the search box, the category filter, and catalog app cards"
+  zenAlt="New Container app picker in Zen mode with Search apps, All Categories, Custom Image, and catalog app cards"
+/>
 
 Search by name, description, or category, or filter by category. FreeBSD apps are listed first. Two chips mark apps that behave differently:
 
@@ -24,13 +43,28 @@ Search by name, description, or category, or filter by category. FreeBSD apps ar
 | **Linux** | The app runs through FreeBSD's Linux compatibility layer. Most apps work, but a few may not. |
 | **Stack** | The app runs as several containers. |
 
+<Commander>
+
 Select an app and **Next**, or double-click it.
+
+</Commander>
+
+<Zen>
+
+Select an app to configure it. Select **Custom Image** to set up a container from any image instead.
+
+</Zen>
 
 ## Configure the app
 
-<img src={containerCatalogConfigure.src} alt="Configure Weavestream screen with the stack name, the bundled PostgreSQL database choice, database settings, and a generated password" />
+<ModeImage
+  commander={containerCatalogConfigure}
+  zen={containerCatalogConfigureZen}
+  alt="Configure Weavestream screen with the stack name weavestream-2, the bundled PostgreSQL database choice, database settings, and a generated password"
+  zenAlt="New Container · Weavestream in Zen mode with Stack Name weavestream-2, Database Bundled PostgreSQL, a masked database password, database user and name weavestream, UID and GID 1000, UTC timezone, New Datasets folder, and PostgreSQL server postgres"
+/>
 
-The configure screen shows the settings the app's manifest asks for. Required settings must be filled before **Use**. Hover over a setting's help icon for what it does and where it is mounted.
+The configure screen shows the settings the app's manifest asks for. Required settings must be filled before <Commander inline>**Use**</Commander><Zen inline>**Next**</Zen>. Hover over a setting's help icon for what it does and where it is mounted.
 
 | Setting | Behavior |
 | --- | --- |
@@ -38,10 +72,10 @@ The configure screen shows the settings the app's manifest asks for. Required se
 | **Variant** | Shown when the app has more than one image variant. |
 | Choices | Options the app offers, each with its own description. |
 | Directories | Where the app keeps data. Leave empty for a new volume, pick a dataset, or enter a path. See [Directory settings](#directory-settings). |
-| Ports | The host port to publish. A warning appears when the port is in use, with a link to a free one. |
+| Ports | The host port to publish. A warning appears when the port is in use, with a suggestion to use a free one. |
 | Secrets | Passwords and keys. Required ones are generated for you and shown masked. |
 
-Less common settings are under **Advanced settings**.
+Less common settings are under <Commander inline>**Advanced settings**</Commander><Zen inline>**Advanced Settings**</Zen>.
 
 ### Directory settings
 
@@ -54,23 +88,70 @@ Less common settings are under **Advanced settings**.
 
 Volumes created from the catalog are owned by the user the app runs as, so the app can write to them. Mounting a host directory or a dataset requires `Sys.Modify` on the node, as described in [Creation](/guides/node/containers/creation/#settings-that-need-host-administrator-access). Many catalog apps also set jail permissions, which have the same requirement.
 
+<Commander>
+
 Select **Use**. Nothing is created yet.
+
+</Commander>
+
+<Zen>
+
+Select **Next**. Nothing is created yet.
+
+</Zen>
 
 ## Single-container apps
 
+<Commander>
+
 For a single app, **Use** fills the Create Container form and returns to it. The name and description are only filled when they are empty. The description includes any login the app needs, such as its admin user and generated password.
+
+</Commander>
+
+<Zen>
+
+For a single app, **Next** fills the New Container wizard and opens its **Basics** step. The wizard is prefilled with the app's image, environment, ports, storage, and permissions. The description includes any login the app needs, such as its admin user and generated password.
+
+</Zen>
 
 :::caution
 Anyone who can view the container can read its description, including the generated password. Change the app's password after the first login, or remove it from the description.
 :::
 
+<Commander>
+
 Review the tabs, then select **Create Container**. See [Creation](/guides/node/containers/creation/) for each field.
+
+</Commander>
+
+<Zen>
+
+Check the remaining wizard steps, then select **Create Container**. See [Creation](/guides/node/containers/creation/) for each field.
+
+</Zen>
 
 ## Stacks
 
+<Commander>
+
 For a stack, **Use** replaces the form with the stack's plan.
 
-<img src={containerStackPlan.src} alt="Stack view listing the five Weavestream containers with their images and published port, the First Container ID, Pool, and Start On Boot" />
+</Commander>
+
+<Zen>
+
+For a stack, **Next** opens the stack's plan in the **New Stack** view.
+
+</Zen>
+
+<ModeImage
+  commander={containerStackPlan}
+  zen={containerStackPlanZen}
+  alt="Stack view listing the five Weavestream containers with their images and published port, First Container ID 215, Pool zroot, and Start On Boot"
+  zenAlt="New Stack · Weavestream in Zen mode with First ID 215, Pool zroot, Start at Boot off, and five weavestream-2 containers with their images and the web container's 3000 → 3000 published port"
+/>
+
+<Commander>
 
 | Field | Behavior |
 | --- | --- |
@@ -78,6 +159,18 @@ For a stack, **Use** replaces the form with the stack's plan.
 | **First Container ID** | The containers take free IDs from this one upward. |
 | **Pool** | Holds the containers' images and volumes. |
 | **Start On Boot** | Starts every container in the stack when Sylve starts. |
+
+</Commander>
+
+<Zen>
+
+| Field | Behavior |
+| --- | --- |
+| **First ID** | The containers take free IDs from this one upward. |
+| **Pool** | Holds the containers' images and volumes. |
+| **Start at Boot** | Starts every container in the stack when Sylve starts. |
+
+</Zen>
 
 Select **Edit** on a member to change its image, ports, environment, storage, or resources before the stack is created. Its name cannot change, because the other containers reach it by its service name.
 
@@ -90,9 +183,21 @@ Select **Create Stack**. Sylve:
 
 If any member fails, Sylve removes the members, folders, and network it created, and shows which member failed and why.
 
+<Commander>
+
 In the left tree, the stack's containers are grouped under a stack row. Its status dot is green when every member runs, amber when only some do, and grey when none do.
 
+</Commander>
+
+<Zen>
+
+On **Containers → Instances**, the stack's containers are grouped under an expandable stack row. It shows **All N running**, **N of M running**, or **All N stopped** with a matching status dot, and expands to list its members.
+
+</Zen>
+
 ### Manage a stack
+
+<Commander>
 
 Right-click the stack row in the left tree:
 
@@ -102,12 +207,28 @@ Right-click the stack row in the left tree:
 | **Rename** | Changes the stack's display name, up to 63 characters. Leave empty to show the stack ID. Container names and the network keep their original names. |
 | **Delete** | Deletes every container in the stack, including running ones. Check **Delete Volumes** to also destroy their volumes and the stack's folders. |
 
+</Commander>
+
+<Zen>
+
+Open the stack's actions menu on **Containers → Instances**:
+
+| Action | Behavior |
+| --- | --- |
+| **Start All** / **Stop All** | Starts the stopped members or stops the running members. |
+| **Update Stack** | Available when a member's image has an update. Updates each member that has one, one at a time. |
+| **Rename…** | Opens **Rename Stack**. **Name** changes the stack's display name, up to 63 characters. Leave it empty to show the stack name. Container names, the network, and the folders keep their original names. |
+| **Migrate…** | Moves the whole stack to another cluster node. |
+| **Delete…** | Opens the stack's delete confirmation. Deletes every container in the stack, including running ones. Check the volumes option to also destroy their volumes and the stack's folders. |
+
+</Zen>
+
 :::caution
-Deleting a stack from the tree also deletes members that are running. A single container must be stopped before it can be deleted.
+Deleting a stack also deletes members that are running. <Commander>A single container must be stopped before it can be deleted.</Commander><Zen>A single container can be deleted while running; it is stopped first.</Zen>
 :::
 
 When the last container of a stack is deleted, Sylve removes the stack's network.
 
 ## Reinstalling over kept data
 
-When an app is deleted without **Delete Volumes**, its volumes and generated secrets stay on the pool. Installing it again with the same Container ID, or the same stack name, reuses them, so a database created by the first install still opens with the same password.
+When an app is deleted without deleting its volumes, its volumes and generated secrets stay on the pool. Installing it again with the same Container ID, or the same stack name, reuses them, so a database created by the first install still opens with the same password.
