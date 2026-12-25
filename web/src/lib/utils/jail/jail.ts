@@ -308,6 +308,36 @@ export function generateSimpleLinuxFSTab(jailRoot: string): string {
 	return entries.map((e) => `${e.fs}\t${e.mp}\t${e.type}\t${e.opts}\t0\t0`).join('\n') + '\n';
 }
 
+export function defaultJailAllowedOptions(
+	jailType: 'freebsd' | 'linux',
+	devFSDisabled: boolean
+): string[] {
+	const options =
+		jailType === 'linux'
+			? [
+					'allow.chflags',
+					'allow.set_hostname',
+					'allow.raw_sockets',
+					'allow.socket_af',
+					'allow.suser',
+					'allow.sysvipc',
+					'allow.mount.tmpfs',
+					'allow.mount.linprocfs',
+					'allow.mount.linsysfs'
+				]
+			: [
+					'allow.chflags',
+					'allow.set_hostname',
+					'allow.raw_sockets',
+					'allow.socket_af',
+					'allow.suser',
+					'allow.sysvipc',
+					'allow.reserved_ports'
+				];
+
+	return devFSDisabled ? options : [...options, 'allow.mount.devfs'];
+}
+
 export function resolveJailRootPreview(
 	datasets: Dataset[],
 	pool: string,

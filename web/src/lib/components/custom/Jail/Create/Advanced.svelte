@@ -5,6 +5,7 @@
 	import CustomComboBoxBindable from '$lib/components/ui/custom-input/combobox-bindable.svelte';
 	import { ExecPhaseDefs, type ExecPhaseKey, type ExecPhaseState } from '$lib/types/jail/jail';
 	import Label from '$lib/components/ui/label/label.svelte';
+	import { defaultJailAllowedOptions } from '$lib/utils/jail/jail';
 	import { onMount } from 'svelte';
 
 	interface Props {
@@ -167,37 +168,9 @@
 	});
 
 	function templateSelect() {
-		if (jailType === 'freebsd') {
-			allowedOptions = [
-				'allow.chflags',
-				'allow.set_hostname',
-				'allow.raw_sockets',
-				'allow.socket_af',
-				'allow.suser',
-				'allow.sysvipc',
-				'allow.reserved_ports'
-			];
+		allowedOptions = defaultJailAllowedOptions(jailType, devFSDisabled);
 
-			if (!devFSDisabled) {
-				allowedOptions.push('allow.mount.devfs');
-			}
-		} else if (jailType === 'linux') {
-			allowedOptions = [
-				'allow.chflags',
-				'allow.set_hostname',
-				'allow.raw_sockets',
-				'allow.socket_af',
-				'allow.suser',
-				'allow.sysvipc',
-				'allow.mount.tmpfs',
-				'allow.mount.linprocfs',
-				'allow.mount.linsysfs'
-			];
-
-			if (!devFSDisabled) {
-				allowedOptions.push('allow.mount.devfs');
-			}
-
+		if (jailType === 'linux') {
 			execScripts['start'].script = '';
 			execScripts['stop'].script = '';
 			execScripts['start'].enabled = false;

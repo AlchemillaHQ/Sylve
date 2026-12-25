@@ -41,7 +41,11 @@ under sponsorship from the FreeBSD Foundation.
 	import { GZFSDatasetTypeSchema, type Dataset } from '$lib/types/zfs/dataset';
 	import { formatBytesBinary, parseSizeInputToBytes } from '$lib/utils/bytes';
 	import { isAPIResponse, isRequestCancellation } from '$lib/utils/http';
-	import { generateSimpleLinuxFSTab, resolveJailRootPreview } from '$lib/utils/jail/jail';
+	import {
+		defaultJailAllowedOptions,
+		generateSimpleLinuxFSTab,
+		resolveJailRootPreview
+	} from '$lib/utils/jail/jail';
 	import { isValidMACAddress } from '$lib/utils/string';
 	import { onDestroy, onMount, untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
@@ -192,6 +196,7 @@ under sponsorship from the FreeBSD Foundation.
 		vmIds = Array.isArray(vms) ? vms.map((vm) => vm.rid) : [];
 		logicalCores = cpu && !isAPIResponse(cpu) ? cpu.logicalCores : 0;
 		devfsDisabled = info && !isAPIResponse(info) ? info.devFSDisabled : false;
+		draft.allowed = defaultJailAllowedOptions(draft.type, devfsDisabled);
 		filesystems = Array.isArray(datasets) ? datasets : [];
 		draft.ctId = typeof next === 'number' && next > 0 ? String(next) : '';
 		const usable = context.pools.filter((pool) => !pool.blocked);
@@ -257,6 +262,7 @@ under sponsorship from the FreeBSD Foundation.
 
 	function setType(type: Draft['type']) {
 		draft.type = type;
+		draft.allowed = defaultJailAllowedOptions(type, devfsDisabled);
 		if (type === 'linux') {
 			if (draft.ipv4Mode === 'auto') draft.ipv4Mode = 'off';
 			if (draft.ipv6Mode === 'auto') draft.ipv6Mode = 'off';
@@ -1282,7 +1288,7 @@ under sponsorship from the FreeBSD Foundation.
 		)}
 		{@render fact(
 			'Allowed Actions',
-			draft.allowed.length ? `${draft.allowed.length} allowed` : 'Defaults',
+			draft.allowed.length ? `${draft.allowed.length} allowed` : 'None',
 			'advanced'
 		)}
 		{@render fact(
