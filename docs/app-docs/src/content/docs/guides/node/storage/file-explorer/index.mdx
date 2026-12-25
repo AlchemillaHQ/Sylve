@@ -1,44 +1,267 @@
 ---
 title: File Explorer
-description: A web based file explorer that you can use to browse and manage files on your host.
+description: Browse and manage the files on a node from the web, including uploads, downloads, copying, and permissions.
 ---
 
-In this section, we will go over the file explorer in Sylve, which is a web based file explorer that you can use to browse and manage files on your host. 
+import { Image } from 'astro:assets';
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
+import ui from './ui.webp';
+import uiZen from './ui-zen.webp';
+import fileActions from './file-actions.webp';
+import fileActionsZen from './file-actions-zen.webp';
+import selectionZen from './selection-zen.webp';
+import addFolder from './add-ff.webp';
+import addFolderZen from './add-ff-zen.webp';
+import uploadModal from './upload-modal.webp';
+import uploadedFile from './uploaded-file.webp';
+import uploadedFileZen from './uploaded-file-zen.webp';
+import transferZen from './transfer-zen.webp';
+import deleteZen from './delete-zen.webp';
+import properties from './properties.webp';
+import propertiesPermissions from './properties-permissions.webp';
+import propertiesZen from './properties-zen.webp';
 
-When you open the file explorer, you will see this UI:
-
-![File Explorer](./ui.webp)
-
-It opens the "/" path by default. On the top left corner you can see an "Add New" button, which allows you to add a new file or folder, it even supports uploads. You can also navigate to directories, copy paste etc.
+The **Explorer** is a web-based file manager for the node's own filesystem. Use it to browse folders, create and upload files, download files, copy, move, rename, and delete them, and change their owner and permissions. Only administrators can use it.
 
 :::caution
-Explorer changes the host filesystem directly. Deletions and moves have no recycle bin. Sylve refuses to delete, rename, or move protected system folders, mount points, jail roots, and Sylve data, and blocks changes to jail paths while a jail restore is in progress.
+Explorer changes the host filesystem directly. Deletions and moves have no recycle bin. Sylve refuses to delete, rename, or move protected items, such as the folders directly under `/`, mount points, jail roots, and Sylve's own data; see [Protected items](#protected-items). It also blocks changes to a jail's files while that jail is being restored.
 :::
 
-## Adding a new File/Folder
+## Browse folders
 
-In this example we're going to create a new folder under `/zroot` named `demo`, so we navigate to `/zroot` and then When you click on the "Add New File/Folder" button, you will see this form:
+<Commander>
 
-![Add New File/Folder](./add-ff.webp)
+Explorer opens the folder you last visited in this browser, or `/`. The path at the top starts at **My Files**, which is `/`; select a folder in it, or use the back arrow, to go up. Double-click a folder to open it.
 
-You can just give any name you like (in our case it's `demo`) and click on the "Create" button.
+The toolbar has **Add New**, a search box that filters the current folder by name, **Sort**, and buttons for the grid view, the default, and the list view, which shows each item's size and modification time. Select an item with a click, add items with Ctrl-click, or select a range with Shift-click. The status bar counts the folder's items.
 
-## Uploading a File
+</Commander>
 
-Now our goal is to upload something into this demo folder that we've just created. When you click on the "Upload File" button a form pops up asking you to select a file:
+<Zen>
 
-![Upload Modal](./upload-modal.webp)
+Explorer opens the folder you last visited on this node, or `/`. The current folder is also in the page address, such as `?path=/zroot/demo`, so you can bookmark it and use the browser's back and forward buttons. The path bar at the top links to each parent folder; select the pencil to type a path instead, or the up arrow to go to the parent folder.
 
-You can either drag/drop a file into the modal or you can click to upload a file. Once you do drop in/select a file it should look something like this:
+The list shows each item's **Size**, **Modified** time, **Owner** as `owner:group`, and **Permissions**, such as `drwxr-xr-x`; the last two appear on wider screens. Badges mark links, broken links, mount points, and special files. Select a folder's name to open it, or a file's name to see its properties. Use the search box to find a name in the current folder, and the buttons beside it to switch between the list and grid views. The page refreshes itself every 30 seconds.
 
-![Uploaded File](./uploaded-file.webp)
+A folder with more than 10,000 items shows only the first 10,000; search to find any item in it.
 
-When you drop a file into this modal, the update begins immediately but to cancel/delete an upload just press the "X" button shown in the preview/list element in the modal. Once your uploads are done you can close the upload modal completely by clicking on the "X" button on the top-right section of the modal.
+</Zen>
 
-## File Actions
+<ModeImage
+  commander={ui}
+  zen={uiZen}
+  alt="Sylve File Explorer in grid view at My Files, the root folder, with the Add New button, search, sort, and view controls"
+  zenAlt="Zen Explorer at /zroot/demo listing docs, photos, and website, owned by www:www, then install.sh, nginx.conf, notes.txt, and website-backup.tar.gz with their size, modified time, owner, and permissions"
+/>
 
-You can also right click on the file to download, copy, cut, rename or delete it:
+## Item actions
 
-![File Actions](./file-actions.webp)
+<Commander>
 
-The same action goes for all folders and files as well.
+Right-click an item to open its menu: **Open** for a folder or **Download** for a file, then **Copy**, **Cut**, **Rename**, **Delete**, and **Properties**. Right-click an empty part of the folder for **Refresh**, **Paste**, **New File**, **New Folder**, and **Upload File**.
+
+</Commander>
+
+<Zen>
+
+Use the **…** menu at the end of an item's row: **Open** and **Download as Zip** for a folder, or **Download** for a file, then **Properties**, **Rename**, **Copy To…**, **Move To…**, and **Delete**. When an action is unavailable, for example because the item is protected, its menu item shows why.
+
+Tick several items to download, copy, move, or delete them together with the buttons above the list.
+
+</Zen>
+
+<ModeImage
+  commander={fileActions}
+  zen={fileActionsZen}
+  alt="Right-click menu for website-backup.tar.gz with Download, Copy, Cut, Rename, Delete, and Properties"
+  zenAlt="Row menu for nginx.conf with Download, Properties, Rename, Copy To…, Move To…, and Delete"
+/>
+
+<Zen>
+
+<Image
+  src={selectionZen}
+  alt="nginx.conf and notes.txt ticked, with the Download, Copy To, Move To, and Delete Selected (2) buttons shown above the list"
+/>
+
+</Zen>
+
+## Create a file or folder
+
+<Commander>
+
+Select **Add New**, then **New Folder** or **New File**. Enter a name, such as `demo`, and select **Create**.
+
+</Commander>
+
+<Zen>
+
+Select **New**, then **New Folder** or **New File**. Enter a name, such as `backups`, and select **Create**.
+
+</Zen>
+
+Names can be up to 255 bytes and cannot contain `/` or control characters, or be `.` or `..`. If something with that name already exists, Sylve does not replace it. New folders get mode `0755` and new files `0666`, less the system's umask.
+
+<ModeImage
+  commander={addFolder}
+  zen={addFolderZen}
+  alt="Create Folder dialog with the name demo entered"
+  zenAlt="New Folder dialog in /zroot/demo with the name backups entered"
+/>
+
+## Upload files
+
+<Commander>
+
+Select **Add New**, then **Upload File**, and drop files into the **Upload Files** dialog or select **Browse**. You can also drop files straight onto the Explorer. Uploads start immediately, two at a time, into the folder you are viewing.
+
+<Image src={uploadModal} alt="Upload Files dialog for /zroot/demo with a drag and drop area and a Browse link" />
+
+Select the **X** on an upload to cancel it. Once a file has finished uploading, the **X** deletes it from the node again.
+
+</Commander>
+
+<Zen>
+
+Select **Upload**, and drop files into the **Upload Files** dialog or select **browse**. You can also drop files straight onto the page; dropped folders are skipped, because only files can be uploaded. Uploads start immediately, two at a time, into the folder you are viewing. The dialog can be closed once every upload has finished or been cancelled; then select **Done**.
+
+</Zen>
+
+<ModeImage
+  commander={uploadedFile}
+  zen={uploadedFileZen}
+  alt="Upload Files dialog showing a completed upload"
+  zenAlt="Upload Files dialog for /zroot/demo showing invoice-2026.pdf uploaded, with 1 uploaded and the Done button"
+/>
+
+An upload never replaces an existing file: if the name is taken, it fails with an error. Files can be up to 64 GiB by default, and a node accepts two uploads at a time; both limits are set in Sylve's configuration. While uploading, Sylve writes to a hidden `.sylve-upload-*.partial` file in the destination folder, and removes any left behind by an interrupted upload when it next starts.
+
+## Download files
+
+<Commander>
+
+Right-click a file and select **Download**. Commander downloads single files only.
+
+</Commander>
+
+<Zen>
+
+Select **Download** in a file's menu, or **Download as Zip** in a folder's menu, which downloads the folder as `<name>.zip`. Tick several items in the same folder and select the download button to get them as one zip.
+
+In a zip, links are stored as links, and special files and items Sylve cannot read are skipped and listed in `SYLVE-SKIPPED.txt`.
+
+</Zen>
+
+Only regular files can be downloaded; FIFOs, sockets, and devices cannot.
+
+## Copy and move
+
+<Commander>
+
+Right-click items and select **Copy** or **Cut**, open the destination folder, then right-click an empty area and select **Paste**.
+
+</Commander>
+
+<Zen>
+
+Select **Copy To…** or **Move To…** in an item's menu, or tick several items and use the copy or move button. Choose the destination by opening folders in the list, or type its path, then select **Copy Here** or **Move Here**. The button is available once the destination is valid: it cannot be the item's current folder, or inside the folder being copied, or already contain an item with that name. Large folders can take a while; **Cancel** stops the copy and removes the partly copied item.
+
+<Image
+  src={transferZen}
+  alt="Copy nginx.conf dialog with /zroot/demo/website as the destination, which has no folders inside, and the Copy Here button"
+/>
+
+</Zen>
+
+Copying and moving never replace an existing item with the same name. Copies keep the owner, group, permissions, modification time, ACLs, extended attributes, and file flags, and links are copied as links. Items containing FIFOs, sockets, or devices cannot be copied. A move between file systems copies the items, then deletes the originals. A node runs one copy or move at a time.
+
+## Rename
+
+<Commander>
+
+Right-click an item, select **Rename**, enter the new name, and select **Rename**. You can also change the name in **Properties**.
+
+</Commander>
+
+<Zen>
+
+Select **Rename** in an item's menu, enter the new name, and select **Rename**. You can also change the name in **Properties**.
+
+</Zen>
+
+Renaming never replaces an existing item, and protected items cannot be renamed.
+
+## Delete
+
+<Commander>
+
+Right-click an item, or several selected items, select **Delete**, and confirm.
+
+</Commander>
+
+<Zen>
+
+Select **Delete** in an item's menu, or tick several items and select **Delete Selected**. To confirm, type a folder's name, or `delete` when you selected several; a single file or link needs no typing. Deleting a link removes only the link, not what it points to. Large folders can take a while; **Stop** keeps anything not deleted yet.
+
+<Image
+  src={deleteZen}
+  alt="Delete Folder? dialog warning that deleting /zroot/demo/photos on zeus permanently removes it and everything inside it, with photos typed to confirm"
+/>
+
+</Zen>
+
+Deleting a folder deletes everything inside it. Sylve does not delete across into another file system mounted inside the folder, or delete protected items.
+
+## Properties and permissions
+
+<Commander>
+
+Right-click an item and select **Properties**. The **General** tab shows its name, type, location, size, size on disk, and created, modified, and accessed times; for a folder it also counts what is inside. The **Permissions** tab sets the owner and group, the read, write, and execute access for the owner, group, and others, the octal **Mode**, and the Set User ID, Set Group ID, and Sticky bits. For a folder, **Apply to all subfolders and files** applies the change to everything inside. Select **OK** to apply.
+
+<Image
+  src={properties}
+  alt="Properties dialog for the website folder on the General tab, showing its type, location /zroot/demo/website, 1 file, 15 bytes, and its created, modified, and accessed times"
+/>
+
+<Image
+  src={propertiesPermissions}
+  alt="Properties dialog for the website folder on the Permissions tab, with owner and group www (80), read, write, and execute for the owner, read and execute for the group and others, mode 0755, and Apply to all subfolders and files"
+/>
+
+</Commander>
+
+<Zen>
+
+Select a file's name, or **Properties** in an item's menu. It shows the item's name, path, type, size, size on disk, and created, modified, and accessed times; for a folder it also counts what is inside. Below that, set the **Owner** and **Group**, the read, write, and execute access for the owner, group, and everyone else, the octal **Mode**, and the Set User ID, Set Group ID, and Sticky bits. For a folder, **Apply to Everything Inside** applies the change to everything inside. Select **Save Changes** to apply; a change to everything inside can be stopped part way.
+
+<Image
+  src={propertiesZen}
+  alt="Properties for the website folder with its path /zroot/demo/website, 1 file and 0 folders inside, owner and group www (80), the access grid, and mode 0755"
+/>
+
+</Zen>
+
+You can choose any user or group on the node, including directory-service accounts, or type a name or numeric ID. Links cannot be changed here; change what they point to instead. When a change applies to everything inside a folder, the owner and group are set on everything, but only the access bits you changed are changed inside, and execute is added only to folders and files that are already executable. Other file systems mounted inside are skipped.
+
+## Protected items
+
+Sylve refuses to rename, move, or delete these items, and shows the reason in Explorer:
+
+| Item | Reason shown |
+| --- | --- |
+| `/` | The root folder can't be changed. |
+| Anything directly under `/`, such as `/usr` or `/zroot` | Items directly under / belong to the operating system. |
+| Anything inside `/bin`, `/boot`, `/lib`, `/libexec`, `/rescue`, `/sbin`, or `/usr`, except what is inside `/usr/local` and `/usr/home` | It's part of the FreeBSD base system. |
+| A mount point | Another file system is mounted here. |
+| A folder with a mount point inside it | Another file system is mounted inside it. |
+| A jail's root folder | It's the root folder of a jail. |
+| Sylve's data folder and its `pool/sylve` datasets | Sylve keeps its own data here. |
+| A folder with Sylve's data inside it | Sylve's own data is inside it. |
+
+Inside a jail's root folder, only `.sylve` counts as Sylve's data, so the jail's own files can be changed. Copying a protected item is allowed.
+
+Owner and permission changes follow similar rules: they are refused for `/`, anything directly under it, jail roots, Sylve's data, and the base system, but allowed on other mount points. A change to everything inside a folder is refused when Sylve's data is inside it.
+
+:::note
+Creating or uploading an item directly under `/` is allowed, but it then counts as a protected item, so it cannot be renamed, moved, or deleted from Explorer.
+:::
