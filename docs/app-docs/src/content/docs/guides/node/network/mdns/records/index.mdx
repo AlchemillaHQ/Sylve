@@ -3,26 +3,51 @@ title: Records
 description: Advertise local services through user-created and Samba-managed mDNS records.
 ---
 
-import overview from "./mdns-records-overview.webp";
-import form from "./mdns-record-form.webp";
-import deletion from "./mdns-record-delete.webp";
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
+import overview from './mdns-records-overview.webp';
+import overviewZen from './mdns-records-overview-zen.webp';
+import form from './mdns-record-form.webp';
+import formZen from './mdns-record-form-zen.webp';
+import deletion from './mdns-record-delete.webp';
+import deletionZen from './mdns-record-delete-zen.webp';
 
 An mDNS record describes a service instance, its DNS-SD service type, port, optional TXT metadata, and where it is advertised. The table combines records you create with records that Samba manages automatically.
 
 Enable the **mDNS** system service before creating records. A record remains stored when the service is disabled, but it is not active on the network until the service is enabled again.
 
-<img
-  src={overview.src}
+<ModeImage
+  commander={overview}
+  zen={overviewZen}
   alt="mDNS Records table showing active user and Samba-managed service records with their types, ports, interfaces, and sources"
+  zenAlt="Zen mDNS Records table showing Jellyfin, Office Printer, Sylve SSH, Sylve Web, and the Samba-managed zeus record, all Advertising, with their service types, ports, TXT entries, and interfaces"
 />
 
 ## Record sources and active state
+
+<Commander>
 
 | Column | Meaning |
 | --- | --- |
 | **Source** | **User** records are created on this page. **Managed by Samba** records are derived from enabled Samba shares and Samba settings. |
 | **Active** | Shows whether the responder is currently advertising that record. A stored record can be inactive while the mDNS service is disabled or the responder is being rebuilt. |
-| **Interfaces** | Shows the record's own interface limit. **Global setting** means it inherits the global interface setting. |
+| **Interfaces** | Shows the record's own interface limit. **Global setting** means it uses the interfaces from [Settings](/guides/node/network/mdns/settings/). |
+
+</Commander>
+
+<Zen>
+
+The table lists each record's **Name**, **Service** type, **Port**, **TXT** entries, and **Interfaces**. Records managed by Samba are marked **(Samba)**, and **Same as Settings** means a record uses the interfaces from [Settings](/guides/node/network/mdns/settings/). Under each name is its status:
+
+| Status | Meaning |
+| --- | --- |
+| **Advertising** | The responder is advertising the record. |
+| **Advertised as _name_** | Another device already uses the name, so the record is advertised under a different one. |
+| **_interface_ missing** | The record is advertised, but one of its interfaces no longer exists. |
+| **Needs Fixing** | The stored record no longer passes Sylve's checks, for example one saved by an older version. Edit it to fix it. |
+| **Samba Advertises It** | Samba advertises a record with the same name and type, so this one isn't. |
+| **Not Advertising** | The responder isn't advertising it, for example while the mDNS service is off or the responder is being rebuilt. |
+
+</Zen>
 
 Samba-managed records are intentionally read-only here. They reflect Samba's **Advertise Samba (mDNS)** option and enabled shares, including Time Machine discovery where applicable. Change Samba configuration rather than trying to recreate or override those records.
 
@@ -32,28 +57,42 @@ Sylve rejects a user record whose name and service type collide with another use
 
 ## Create or edit a record
 
-Use **Add Record** to create an advertisement, or open a user-created row to edit it. Only user-created records can be edited or deleted.
+<Commander>
 
-<img
-  src={form.src}
+Use **Add** to create an advertisement, or select a user-created row and choose **Edit**. Only user-created records can be edited or deleted.
+
+</Commander>
+
+<Zen>
+
+Use **New Record** to create an advertisement, or click a user-created record's name to edit it. Samba-managed records open as **View Details** only. **Common Types** beside **Service Type** fills in a well-known type, such as a website, SSH, SMB, or a printer, with its usual port.
+
+</Zen>
+
+<ModeImage
+  commander={form}
+  zen={formZen}
   alt="Add mDNS Record dialog configuring a local service name, DNS-SD type, port, TXT values, and interface selection"
+  zenAlt="New Record editor for Home Assistant with service type _home-assistant._tcp, port 8123, two TXT entries on separate lines, and the LAN interface"
 />
 
 | Field | What it controls |
 | --- | --- |
-| **Name** | The service instance name shown to clients, such as `Sylve Web`. It is required, must be valid UTF-8, cannot contain line breaks, and is limited to 63 bytes. |
-| **Type** | The DNS-SD service type, such as `_http._tcp` or `_ssh._tcp`. It must be lowercase and match `_service._tcp` or `_service._udp`. |
-| **Port** | The TCP or UDP port offered by the service. It must be between `1` and `65535`. |
-| **TXT** | Optional service metadata. Enter comma-separated `key=value` pairs. Each key must be non-empty and cannot contain `=` or line breaks; each complete pair is limited to 255 bytes. |
-| **Interfaces** | Optional per-record restriction. Leave it empty to inherit the global mDNS settings. Select one or more interfaces to advertise this service only there. |
+| **Name** | The service instance name shown to clients, such as `Sylve Web`. It is required, must be UTF-8 text without control characters, and is limited to 63 bytes. |
+| <Commander inline>**Type**</Commander><Zen inline>**Service Type**</Zen> | The DNS-SD service type, such as `_http._tcp` or `_ssh._tcp`, in the form `_service._tcp` or `_service._udp`. The service part is up to 15 lowercase letters, digits, and hyphens, with at least one letter and no doubled hyphens. Sylve lowercases it. |
+| **Port** | The TCP or UDP port offered by the service, from `1` to `65535`. |
+| <Commander inline>**TXT**</Commander><Zen inline>**TXT Entries**</Zen> | Optional service metadata, as <Commander inline>comma-separated</Commander><Zen inline>one per line</Zen> `key=value` pairs, or a key on its own as a flag. Keys are printable ASCII without `=`, and cannot repeat, ignoring case. Each entry is limited to 255 bytes, and all entries together to 1,300 bytes. |
+| **Interfaces** | Optional per-record restriction. Leave it empty to use the interfaces from Settings. Select one or more interfaces to advertise this service only there. |
 
-For example, an application listening on port `8080` can be advertised as `Sylve Web` with type `_http._tcp` and TXT data such as `path=/,version=1`. mDNS advertises the service only. It does not open a firewall port or confirm that an application is listening, so configure network access separately.
+For example, an application listening on port `8080` can be advertised as `Sylve Web` with type `_http._tcp` and TXT data such as <Commander inline>`path=/,version=1`</Commander><Zen inline>`path=/` and `version=1` on separate lines</Zen>. mDNS advertises the service only. It does not open a firewall port or confirm that an application is listening, so configure network access separately.
 
 ## Remove a record
 
-Use the delete action on a user-created row when the corresponding service no longer exists. Removing it stops the advertisement and deletes the stored record. Samba-managed rows do not have this action because Samba rebuilds them from its own configuration.
+<Commander inline>Select a user-created row and choose **Delete**</Commander><Zen inline>Choose **Delete** from a user-created record's **⋯** menu</Zen> when the corresponding service no longer exists. Removing it stops the advertisement at once and deletes the stored record. Samba-managed rows cannot be deleted because Samba rebuilds them from its own configuration.
 
-<img
-  src={deletion.src}
+<ModeImage
+  commander={deletion}
+  zen={deletionZen}
   alt="Delete mDNS Record confirmation dialog for a user-created service record"
+  zenAlt="Delete Record confirmation for Office Printer, which says other devices stop seeing it right away"
 />

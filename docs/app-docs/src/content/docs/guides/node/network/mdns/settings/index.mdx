@@ -3,35 +3,66 @@ title: Settings
 description: Control the hostname and network interfaces used by Sylve's mDNS responder.
 ---
 
-import overview from "./mdns-settings-overview.webp";
-import update from "./mdns-settings-update.webp";
+import { Image } from 'astro:assets';
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
+import overview from './mdns-settings-overview.webp';
+import overviewZen from './mdns-settings-overview-zen.webp';
+import update from './mdns-settings-update.webp';
+import updateZen from './mdns-settings-update-zen.webp';
 
 Multicast DNS, or mDNS, lets devices on the local network discover services without a conventional DNS server. Sylve advertises its mDNS records only while the **mDNS** system service is enabled. Enable it from **System → Services** before configuring this page.
 
-The settings are shared by every user-created mDNS record and by records managed for Samba. They control where Sylve advertises, not which services it advertises. Add those on [Records](/guides/node/network/mdns/records/).
+The settings are shared by every user-created mDNS record and by records managed for Samba. They control where and under which name Sylve advertises, not which services it advertises. Add those on [Records](/guides/node/network/mdns/records/).
 
-<img
-  src={overview.src}
-  alt="mDNS Settings table showing igb0 and igb1 as selected interfaces and zeus as the configured hostname"
+<ModeImage
+  commander={overview}
+  zen={overviewZen}
+  alt="mDNS Settings table showing the selected interfaces and zeus as the configured hostname"
+  zenAlt="Zen mDNS Settings page advertising as zeus.local, with the hostname left as the system hostname and interfaces left as every interface except WireGuard"
 />
+
+<Zen>
+
+The line at the top shows the name the node is advertising as, such as `zeus.local`. It also warns when advertising stopped because of an error, when nothing is advertised yet because there are no records or Samba shares, when another device already uses the name so the node answers under a different one, and when a selected interface is missing.
+
+</Zen>
 
 ## Update mDNS settings
 
-Choose **Update** to change the responder configuration. Sylve validates the selection, rebuilds the responder, then saves the change. If the new responder cannot start, the previous active configuration is restored.
+<Commander>
 
-<img
-  src={update.src}
-  alt="Update mDNS Settings dialog with igb0 and igb1 selected and zeus entered as the hostname"
+Choose **Update** to change the responder configuration, then click **Save**.
+
+<Image
+  src={update}
+  alt="Update mDNS Settings dialog with the selected interfaces and zeus entered as the hostname"
 />
+
+</Commander>
+
+<Zen>
+
+Edit the **Advertising** section in place, then click **Save Changes** in the bar below; **Reset** discards your edits.
+
+<Image
+  src={updateZen}
+  alt="mDNS Settings with the hostname zeus-lab and the LAN interface selected, and the unsaved-changes bar showing Reset and Save Changes"
+/>
+
+</Zen>
+
+Sylve validates the selection, rebuilds the responder, then saves the change. Saving restarts advertising, so devices may lose sight of the node for a moment. If the new responder cannot start, the previous active configuration is restored.
 
 | Field | What it controls |
 | --- | --- |
-| **Interfaces** | Limits advertisements to the selected network interfaces. Leave it empty to advertise through all available interfaces. A selected interface must still exist when the settings are saved. |
-| **Hostname** | The hostname used by the responder. Leave it empty to use the node's system hostname. A custom hostname may contain DNS labels, numbers, and hyphens, with a maximum length of 253 characters. it cannot contain dots or `.local`. |
+| **Hostname** | The name other devices use to reach the node, before `.local`. Leave it empty to use the node's system hostname. A custom hostname is a single label of letters, digits, and hyphens, up to 63 characters, that starts and ends with a letter or digit. It cannot contain dots, so leave out `.local`. Samba shares are advertised under this name too. |
+| **Interfaces** | Limits advertisements to the selected network interfaces. Leave it empty to advertise on every interface except WireGuard tunnels. A selected interface must still exist when the settings are saved. |
 
 ## Choosing interfaces
 
-Use a specific LAN-facing interface when mDNS must stay within one network. Leaving the setting empty is useful on a small single-LAN node, but can expose service discovery on every connected network. Interface-specific records can further narrow an individual advertisement; see [Records](/guides/node/network/mdns/records/).
+Use a specific LAN-facing interface when mDNS must stay within one network. Leaving the setting empty is useful on a small single-LAN node, but can expose service discovery on every connected network. Records can choose their own interfaces to narrow an individual advertisement; see [Records](/guides/node/network/mdns/records/).
+
+A [VLAN-filtering switch](/guides/node/network/switches/standard/#vlan-filtering) is layer 2 only, so Sylve refuses it; choose its Host VLAN interface instead.
 
 :::note
 Changing the system hostname affects mDNS only when **Hostname** is empty here. A hostname set on this page takes precedence.
