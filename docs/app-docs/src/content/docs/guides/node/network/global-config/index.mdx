@@ -1,0 +1,134 @@
+---
+title: Global Configuration
+description: Set the node's DNS servers, search domains, and host aliases.
+---
+
+import { Image } from 'astro:assets';
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
+import overview from './overview.webp';
+import overviewZen from './overview-zen.webp';
+import edit from './edit.webp';
+import editZen from './edit-zen.webp';
+import editHosts from './edit-hosts.webp';
+
+**Network → Global Configuration** holds the node-wide name settings: the DNS servers and search domains the node itself uses, and host aliases written to `/etc/hosts`. These affect the node and anything that uses its resolver, such as programs on the host, jails that share its resolver, and Samba. They do not change what the [DHCP & DNS](/guides/node/network/dhcp-dns/config/) service hands out to clients.
+
+The page also shows the node's hostname and default gateways for reference. Those are set elsewhere: the gateways come from a Standard Switch's addressing, DHCP or router advertisements, and the [Routes](/guides/node/network/routes/) page.
+
+<ModeImage
+  commander={overview}
+  zen={overviewZen}
+  alt="Global Configuration table showing the hostname zeus, OS-managed DNS, the DNS servers and search domain in use, no managed host aliases, and the IPv4 and IPv6 default gateways"
+  zenAlt="Zen Global Configuration page with This Node showing the hostname, gateways through WAN, and the DNS servers and search domain in use; the DNS section with both toggles off; and Host Aliases with none yet and three entries added outside Sylve"
+/>
+
+<Commander>
+
+| Property | Meaning |
+| --- | --- |
+| **Hostname (Read-only)** | The node's hostname. |
+| **DNS Mode** | **OS-managed**, or **Manual (Sylve-managed)** when Sylve sets the DNS servers. |
+| **Configured DNS Servers** | The servers set here in manual mode. |
+| **Effective DNS Servers** | The servers the node is using right now, from `/etc/resolv.conf`. |
+| **Configured Search Domains** | The search domains set here, when they are overridden. |
+| **Effective Search Domains** | The search domains the node is using right now. |
+| **Managed Host Aliases** | The `/etc/hosts` entries Sylve manages. |
+| **IPv4 / IPv6 Default Gateway (Read-only)** | The node's current default gateways. |
+
+</Commander>
+
+<Zen>
+
+**This Node** shows what the node uses right now: its **Hostname**, its **IPv4 Gateway** and **IPv6 Gateway** with the interface they go through, and the **DNS Servers in Use** and **Search Domains in Use**, read from `/etc/resolv.conf`. A warning appears there when one of these can't be read.
+
+</Zen>
+
+## Change the configuration
+
+<Commander>
+
+Click **Update** to open **Update Global Configuration**. It has a **DNS** tab and a **Host Aliases** tab. Click **Save** to apply both.
+
+<Image
+  src={edit}
+  alt="Update Global Configuration on the DNS tab with DNS Mode Manual, DNS servers 192.168.12.1 and 9.9.9.9, and search domains lan and lab.example"
+/>
+
+</Commander>
+
+<Zen>
+
+Edit the **DNS** and **Host Aliases** sections in place, then click **Save Changes** in the bar at the bottom; **Reset** discards your edits.
+
+<Image
+  src={editZen}
+  alt="Global Configuration with Use My Own DNS Servers on (192.168.12.1 and 9.9.9.9), Use My Own Search Domains on (lan and lab.example), and a host alias for 192.168.12.60 named caddy.lan with the names caddy and proxy, and the unsaved-changes bar"
+/>
+
+</Zen>
+
+Saving updates the node's resolver and `/etc/hosts` right away. Sylve writes the files, runs `resolvconf -u`, and checks that `/etc/resolv.conf` now lists the requested servers and search domains. If anything fails, it puts the previous files back and nothing is changed. If someone else saved in the meantime, Sylve refuses the save; reload to see their changes, then make yours again.
+
+When Sylve starts, it applies the saved configuration again.
+
+## DNS servers
+
+By default, the node uses the DNS servers that DHCP or router advertisements give it, through FreeBSD's `resolvconf`.
+
+Turn on <Commander inline>**DNS Mode → Manual**</Commander><Zen inline>**Use My Own DNS Servers**</Zen> to always use your own servers instead, up to three, in order. <Commander inline>Enter them in **DNS Server 1** to **DNS Server 3**.</Commander><Zen inline>Enter them in **DNS Servers**.</Zen> Sylve configures `resolvconf` so that DHCP and router advertisements no longer replace them. Switching back to <Commander inline>**OS-managed**</Commander><Zen inline>the default</Zen> hands DNS back to DHCP and router advertisements.
+
+- Each server is an IPv4 or IPv6 address, listed once.
+- An IPv6 link-local server, `fe80::…`, needs its interface, such as `fe80::1%bridge0`. Other addresses cannot have one.
+- Unspecified, multicast, and broadcast addresses are refused.
+
+The [First-Boot Bootstrap](/guides/node/first-boot-bootstrap/#dns) `dns` setting uses this same setting: it switches DNS to manual with the listed servers.
+
+Sylve only manages DNS when `/etc/resolv.conf` is written by `resolvconf`. If the file was written another way, <Zen inline>the toggles can't be turned on and </Zen>Sylve refuses to change DNS.
+
+## Search domains
+
+Search domains are tried for names without a dot: with the search domain `lan`, looking up `files` also tries `files.lan`. By default, they come from DHCP or router advertisements.
+
+Turn on <Commander inline>**Override DNS Search Domains**</Commander><Zen inline>**Use My Own Search Domains**</Zen> to use your own list instead. You can list up to six domains, each once, with no more than 255 characters in total. An empty list turns searching off.
+
+## Host aliases
+
+Host aliases are names that the node always resolves to a fixed address, written to a Sylve section of `/etc/hosts`. Programs on the node, jails that share its resolver, and Samba use them too. The DHCP & DNS service answers for them as well, and with [Expand Hosts](/guides/node/network/dhcp-dns/config/) on, also with its local domain added.
+
+<Commander>
+
+On the **Host Aliases** tab, click **Add Host Alias** for each entry and fill in its **IP Address**, **Hostname**, and **Additional Aliases**, separated by spaces.
+
+<Image
+  src={editHosts}
+  alt="Update Global Configuration on the Host Aliases tab with an alias for 192.168.12.60 named caddy.lan with the additional aliases caddy and proxy"
+/>
+
+</Commander>
+
+<Zen>
+
+Click **Add Alias** for each entry and fill in its **Address**, **Hostname**, and **More Names**. Entries already in `/etc/hosts` that weren't added by Sylve are listed below, for reference.
+
+</Zen>
+
+- The address is an IPv4 or IPv6 address, without an interface.
+- Each entry has one hostname and up to 16 more names. Names are letters, digits, hyphens, and dots, up to 253 characters; Sylve lowercases them.
+- A name can be used once per address family, and cannot clash with an entry already in `/etc/hosts` for a different address.
+- There can be up to 128 entries.
+
+Sylve leaves the rest of `/etc/hosts` alone. If its section has been damaged by hand, Sylve refuses to save until it is fixed.
+
+## Active Directory and Samba
+
+Joining an Active Directory domain under **Directory Services → Active Directory** depends on the DNS set here. Sylve finds the domain controllers with DNS SRV lookups for `_ldap._tcp.dc._msdcs.<domain>`, and the Kerberos servers with `_kerberos._tcp.<domain>`, through the node's resolver. These records only exist in the domain's DNS. If the node asks a resolver that doesn't know them, such as a public one, domain discovery and the join fail, even when a specific domain controller is entered. The same applies to realms under **Directory Services → Kerberos** whose servers are left to be found through DNS.
+
+Before joining a domain:
+
+- Make sure the node uses the domain's DNS servers, usually the domain controllers. If DHCP on the network already hands them out, the default DNS setting is enough. Otherwise turn on <Commander inline>**DNS Mode → Manual**</Commander><Zen inline>**Use My Own DNS Servers**</Zen> and list them.
+- List only servers that can answer for the domain. The resolver moves on to the next server only when one doesn't reply, not when it says a name doesn't exist, so a public resolver in the list can make domain lookups fail.
+- Optionally add the domain, such as `corp.example.com`, as a search domain, so short names like `dc01` resolve.
+
+When the node joins, it also registers its own name in the domain's DNS, unless you <Commander inline>turn on **Skip AD DNS Registration**</Commander><Zen inline>turn off **Register in the Domain's DNS**</Zen> in the domain's settings; then manage the node's DNS record in the domain yourself.
+
+Samba and Kerberos look names up through the same resolver, including the host aliases here. A host alias can pin a name to an address, such as a domain controller's, but cannot replace the domain's DNS, because SRV records only come from DNS. Don't alias the node's own full name to a loopback address such as `127.0.0.1`; Samba and Kerberos expect it to resolve to the node's real address. See [Samba Settings](/guides/node/storage/samba/settings/) for how a joined domain changes Samba's configuration.

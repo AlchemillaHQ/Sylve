@@ -230,6 +230,7 @@ export default defineConfig({
                                                 'guides/node/network/mdns/settings',
                                             ],
                                         },
+                                        'guides/node/network/global-config',
                                     ],
                                 },
                                 {
