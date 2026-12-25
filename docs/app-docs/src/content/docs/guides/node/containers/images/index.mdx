@@ -3,12 +3,34 @@ title: Images
 description: Pull, list, prune, and delete container images on each pool, and check for image updates.
 ---
 
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
 import containerImagesOverview from './container-images-overview.webp';
+import containerImagesOverviewZen from './container-images-overview-zen.webp';
 import containerImagesPull from './container-images-pull.webp';
+import containerImagesPullZen from './container-images-pull-zen.webp';
 
-The **Images** page lists the container images stored on a pool. Each pool has its own images, and a container uses images from its own pool. Select the pool from the list in the toolbar.
+The **Images** page lists the container images stored on a pool. Each pool has its own images, and a container uses images from its own pool.
 
-<img src={containerImagesOverview.src} alt="Images table for the zroot pool listing the pulled daemonless images with their IDs, sizes, and creation dates" />
+<Commander>
+
+Select the pool from the list in the toolbar.
+
+</Commander>
+
+<Zen>
+
+When more than one container pool is in use, a **Pool** column shows each image's pool. The pull dialog also asks for the pool.
+
+</Zen>
+
+<ModeImage
+  commander={containerImagesOverview}
+  zen={containerImagesOverviewZen}
+  alt="Images table for the zroot pool listing the pulled daemonless images with their IDs, sizes, and creation dates"
+  zenAlt="Containers Images page in Zen mode listing seven images with their tags, FreeBSD OS, containers that use them, sizes, and build ages"
+/>
+
+<Commander>
 
 | Column | Meaning |
 | --- | --- |
@@ -17,11 +39,42 @@ The **Images** page lists the container images stored on a pool. Each pool has i
 | **Size** | The image's size. |
 | **Created** | When the image was built. |
 
+</Commander>
+
+<Zen>
+
+| Column | Meaning |
+| --- | --- |
+| **Image** | The repository name and path. A newer pull of the same tag that is no longer referenced appears as **Old Build**. |
+| **Tag** | The tag and the first characters of the image ID. |
+| **OS** | **FreeBSD** or **Linux**. |
+| **Used By** | Containers and snapshots that use the image. Selecting a container opens its Summary page. |
+| **Size** / **Built** | The image's size and build age. |
+
+</Zen>
+
 ## Pull an image
+
+<Commander>
 
 Select **Pull**.
 
-<img src={containerImagesPull.src} alt="Pull Image dialog with an image reference and OS set to Auto" />
+</Commander>
+
+<Zen>
+
+Select **Pull Image**.
+
+</Zen>
+
+<ModeImage
+  commander={containerImagesPull}
+  zen={containerImagesPullZen}
+  alt="Pull Image dialog with Image ghcr.io/daemonless/freshrss:latest and Image OS set to Auto"
+  zenAlt="Pull Image dialog in Zen mode with Image ghcr.io/daemonless/freshrss:latest and Image OS set to Auto"
+/>
+
+<Commander>
 
 | Field | Behavior |
 | --- | --- |
@@ -29,6 +82,20 @@ Select **Pull**.
 | **OS** | **Auto (prefer FreeBSD)** tries the FreeBSD variant first, then Linux. Choose **FreeBSD** or **Linux** to pull only that one. |
 
 The dialog stays open until the pull finishes. Images from private registries need a login on [Registries](/guides/node/containers/registries/).
+
+</Commander>
+
+<Zen>
+
+| Field | Behavior |
+| --- | --- |
+| **Image** | An image reference such as `docker.io/library/nginx:latest`. Pick an image already on the pool or type one. Names without a registry use Docker Hub. |
+| **Image OS** | **Auto** tries the FreeBSD variant first, then Linux. Choose **FreeBSD** or **Linux** to pull only that one. |
+| **Pool** | Shown when the node has more than one container pool. |
+
+**Pull Image** starts the pull in the background and closes the dialog. The page shows active pulls with a **Cancel** button and failed pulls with **Dismiss**. Images from private registries need a login on [Registries](/guides/node/containers/registries/).
+
+</Zen>
 
 :::caution[Pull the images you trust]
 Sylve does *not* verify image signatures. Pull images only from registries and publishers you trust.
@@ -38,18 +105,50 @@ Creating a container also pulls its image when the pool does not have it.
 
 ## Prune unused images
 
+<Commander>
+
 Select **Prune** to remove every image on the pool that no container uses.
 
+</Commander>
+
+<Zen>
+
+Select **Remove Unused** to remove every image that no container or snapshot uses. The confirmation lists the images and the space to free.
+
+</Zen>
+
 :::note
-Prune removes tagged images that no container uses, not only untagged ones. A container created later pulls its image again.
+<Commander>**Prune** removes tagged images that no container uses, not only untagged ones.</Commander><Zen>**Remove Unused** removes tagged images and old builds that no container or snapshot uses.</Zen> A container created later pulls its image again.
 :::
 
 ## Delete an image
 
+<Commander>
+
 Select an image and **Delete**. An image that a container uses cannot be deleted.
+
+</Commander>
+
+<Zen>
+
+Open the image's actions menu and select **Delete**. An image that a container uses cannot be deleted.
+
+</Zen>
 
 ## Check for updates
 
-Select **Check for Updates** to check every container's image against its registry now. Sylve also checks 5 minutes after it starts and every 6 hours. Containers with a newer image show **Update** on their [Summary](/guides/node/containers/summary/#update-the-image).
+<Commander>
+
+Select **Check for Updates** to check every container's image against its registry now.
+
+</Commander>
+
+<Zen>
+
+Select **Check for Updates** on **Containers → Instances** to check every container's image against its registry now.
+
+</Zen>
+
+Sylve also checks 5 minutes after it starts and every 6 hours. Containers with a newer image show **Update** on their [Summary](/guides/node/containers/summary/#update-the-image).
 
 Viewing images requires `Datastore.Audit` on the pool. Pulling, pruning, and deleting require `Datastore.AllocateTemplate`, and checking for updates requires `Sys.Modify` on the node.
