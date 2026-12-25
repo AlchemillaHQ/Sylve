@@ -149,6 +149,11 @@ under sponsorship from the FreeBSD Foundation.
 	let onSwitch = $derived(draft.network !== NONE && draft.network !== INHERIT);
 	let chosenSwitch = $derived(context.switches.find((entry) => entry.value === draft.network));
 	let jailRoot = $derived(resolveJailRootPreview(filesystems, draft.pool, Number(draft.ctId)));
+	let allowedChoices = $derived(
+		devfsDisabled
+			? ALLOWED_OPTIONS.filter((option) => option.value !== 'allow.mount.devfs')
+			: ALLOWED_OPTIONS
+	);
 	let pending = $derived(
 		bootstraps.filter(
 			(entry) => !entry.endOfLife && (!entry.exists || entry.status !== 'completed')
@@ -1097,7 +1102,7 @@ under sponsorship from the FreeBSD Foundation.
 		<div
 			class="grid max-h-56 gap-x-4 gap-y-1.5 overflow-y-auto rounded-md border p-3 sm:grid-cols-2"
 		>
-			{#each ALLOWED_OPTIONS as option (option.value)}
+			{#each allowedChoices as option (option.value)}
 				<div class="flex min-w-0 items-start gap-2">
 					<Checkbox
 						id="{id}-allow-{option.value}"
