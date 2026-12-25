@@ -3,12 +3,22 @@ title: Storage
 description: Add, change, and remove a container's volumes, dataset mounts, and host directories.
 ---
 
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
 import containerStorageOverview from './container-storage-overview.webp';
+import containerStorageOverviewZen from './container-storage-overview-zen.webp';
 import containerStorageNewMount from './container-storage-new-mount.webp';
+import containerStorageNewMountZen from './container-storage-new-mount-zen.webp';
 
 The **Storage** tab lists a container's mounts. Mounts are the only part of a container whose data survives when Sylve recreates it.
 
-<img src={containerStorageOverview.src} alt="Storage tab with a volume and a read-only ZFS dataset mount" />
+<ModeImage
+  commander={containerStorageOverview}
+  zen={containerStorageOverviewZen}
+  alt="Storage tab for Media site with a read-only ZFS Dataset zroot/media mounted at /usr/local/www/media and a Volume config at /config"
+  zenAlt="Storage tab in Zen mode for Media site with Mounts showing /usr/local/www/media from zroot/media as a read-only ZFS Dataset and /config from config (zroot/sylve/containers/202/config) as a writable Volume"
+/>
+
+<Commander>
 
 | Column | Meaning |
 | --- | --- |
@@ -17,7 +27,15 @@ The **Storage** tab lists a container's mounts. Mounts are the only part of a co
 | **Target** | The path inside the container. |
 | **Access** | **Read-only** or **Read-write**. |
 
-Containers from the [catalog](/guides/node/containers/applications/) show where the app expects its data. Select a suggestion to add a volume at that path.
+</Commander>
+
+<Zen>
+
+The **Mounts** panel lists **Path in Container**, **Source**, **Type**, and **Access**. For a volume, **Source** shows the volume name and its dataset `<pool>/sylve/containers/<Container ID>/<volume>`. **Access** reads **Read-only** or **Writable**.
+
+</Zen>
+
+Containers from the [catalog](/guides/node/containers/applications/) show where the app expects its data as suggestions. Select a suggestion to add a volume at that path.
 
 :::caution
 Adding, editing, or removing a mount recreates the container. Files outside its mounts are lost. If the container was running, it is started again.
@@ -25,9 +43,26 @@ Adding, editing, or removing a mount recreates the container. Files outside its 
 
 ## Add or edit a mount
 
-Select **New**, or select a row and **Edit**.
+<Commander>
 
-<img src={containerStorageNewMount.src} alt="New Mount dialog with type Volume, a volume name, and a target path" />
+Select **New**, or select a row and **Edit**, to open the mount dialog.
+
+</Commander>
+
+<Zen>
+
+Select **Edit** in the **Mounts** panel to open **Edit Mounts**. Select **Add Mount** for a new row, or edit an existing row, then select **Save and Recreate**.
+
+</Zen>
+
+<ModeImage
+  commander={containerStorageNewMount}
+  zen={containerStorageNewMountZen}
+  alt="New Mount dialog with type Volume, source uploads, target /usr/local/www/uploads, and the read-only lock open"
+  zenAlt="Edit Mounts dialog in Zen mode with the existing ZFS Dataset and Volume rows and a new Writable Volume row with source uploads and target /usr/local/www/uploads"
+/>
+
+<Commander>
 
 | Type | Source | Rules |
 | --- | --- | --- |
@@ -37,8 +72,36 @@ Select **New**, or select a row and **Edit**.
 
 **Target** must be an absolute path other than `/`, used by no other mount. Select the lock button to make the mount read-only.
 
+</Commander>
+
+<Zen>
+
+Each mount row has a **Type**, **Source**, **Target**, a read-only lock button (**Read-only** / **Writable**), and a remove button.
+
+| Type | Source | Rules |
+| --- | --- | --- |
+| **Volume** | A name | Letters, digits, `_`, `.`, and `-`, up to 63 characters. Sylve creates `<pool>/sylve/containers/<Container ID>/<name>` if it does not exist. |
+| **ZFS Dataset** | An existing filesystem | Pick a dataset. The dataset must exist. Sylve's own datasets are not listed. |
+| **Host Directory** | An absolute path | The directory must exist on the node and must not be inside Sylve's data directory. |
+
+**Target** must be an absolute path other than `/`, used by no other mount. The lock button toggles between **Read-only** and **Writable**.
+
+</Zen>
+
 Mounting a ZFS dataset or a host directory requires `Sys.Modify` on the node. Other mount changes require `Guest.Config.Disk` on the container.
 
 ## Remove a mount
 
-Select a row and **Remove**. The container is recreated without the mount. A volume's data stays on its dataset, and Sylve mounts it again if a mount with the same volume name is added later. Volumes are destroyed only when the container is deleted with **Delete Volumes**.
+<Commander>
+
+Select a row and **Remove**. The container is recreated without the mount.
+
+</Commander>
+
+<Zen>
+
+Select **Edit** in the **Mounts** panel, select the trash button on the mount row, and save. The container is recreated without the mount.
+
+</Zen>
+
+A volume's data stays on its dataset, and Sylve mounts it again if a mount with the same volume name is added later. Volumes are destroyed only when the container is deleted with <Commander inline>**Delete Volumes**</Commander><Zen inline>its volumes option</Zen> checked.
