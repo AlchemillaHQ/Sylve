@@ -3,21 +3,37 @@ title: Terminal
 description: Open an authenticated shell on the selected node without leaving Sylve.
 ---
 
+import { Commander, Zen } from '@/components/ui-mode';
 import nodeTerminalControls from './node-terminal-controls.mp4';
+import nodeTerminalControlsZen from './node-terminal-controls-zen.mp4';
 
 The **Terminal** page opens an interactive shell on the selected node. It is useful for the small pieces of host administration that are best handled directly: inspecting a command result, checking a service, or applying an operational change while keeping the node context in view.
 
 Commands run on the host, with the permissions of the account you sign in to Sylve with. Treat it like any other privileged shell: changes take effect immediately.
 
+<Commander>
 <video class="docs-walkthrough-video" autoplay muted loop playsinline controls aria-label="Host terminal controls walkthrough">
   <source src={nodeTerminalControls} type="video/mp4" />
 </video>
 
 The walkthrough clears the visible terminal buffer, runs `fastfetch` in the fresh shell, then opens the display settings. Neither toolbar action changes the host configuration.
+</Commander>
+
+<Zen>
+<video class="docs-walkthrough-video" autoplay muted loop playsinline controls aria-label="Host terminal controls walkthrough in Zen mode">
+  <source src={nodeTerminalControlsZen} type="video/mp4" />
+</video>
+
+The walkthrough opens the terminal at the host's login prompt, clears the buffer, raises the font size from 14 to 16 px in **Terminal Settings**, then disconnects and reconnects. None of these actions changes the host configuration.
+</Zen>
 
 ## Working with a session
 
 The terminal fits itself to the available panel size and keeps the host PTY in sync when you resize the browser or the surrounding panels. It keeps up to 10,000 lines of scrollback, so recent output remains available while you work.
+
+<Zen>
+The bar above the terminal shows whether it is **Connected**, **Connecting…**, or **Disconnected**, and the current size in columns and rows.
+</Zen>
 
 Use the controls in the toolbar to manage the current session:
 
@@ -28,7 +44,17 @@ Use the controls in the toolbar to manage the current session:
 | **Clear** | Clears the visible terminal buffer. It does not run `clear` on the host or alter the shell history. |
 | **Settings** | Opens the local display settings for font size, background colour, and foreground colour. |
 
-The settings are saved in your browser, so they remain in effect the next time you open the host terminal on that device.
+<Commander>
+**Clear** is the broom button and **Settings** the gear button at the right of the toolbar. **Settings** opens **Host Console Settings**.
+</Commander>
+
+<Zen>
+**Clear** is the eraser button and **Settings** the gear button next to **Disconnect**. **Settings** opens **Terminal Settings**.
+</Zen>
+
+After you disconnect, the page stays disconnected, even when you reload it or return later, until you select **Reconnect**.
+
+The settings are saved in your browser, so they remain in effect the next time you open the host terminal on that device. Commander and Zen share them.
 
 ## Reading and editing comfortably
 
@@ -42,4 +68,8 @@ Sylve authenticates the terminal connection using your active Sylve session. Whe
 
 In a cluster, the root shell is only for root signed in on the node itself. If root is signed in on another member and opens this node's terminal, it gets the login prompt.
 
-Closing the browser tab or navigating away detaches the terminal. When the final viewer disconnects, Sylve closes the host PTY and its associated login process. Reopen **Terminal** whenever you need a new session.
+<Zen>
+Opening the terminal requires console access to the node. Without it, Zen shows **Terminal Access Required** instead of a terminal.
+</Zen>
+
+Each connection is its own session: opening **Terminal** starts a new shell, and closing the browser tab, navigating away, or selecting **Disconnect** ends it. Sylve then closes the host PTY and its login process, and programs still running in that shell receive a hangup. Use a tool such as `tmux` or `nohup` for work that must outlive the session. Reopen **Terminal** whenever you need a new session.
