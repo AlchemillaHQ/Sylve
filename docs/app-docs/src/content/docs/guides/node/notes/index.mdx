@@ -3,40 +3,116 @@ title: Notes
 description: Create, review, update, and remove operational notes for the active node.
 ---
 
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
+import createNote from './notes-assets/create-note.webp';
+import createNoteZen from './notes-assets/create-note-zen.webp';
+import noteActions from './notes-assets/note-actions.webp';
+import noteActionsZen from './notes-assets/note-actions-zen.webp';
+import editNote from './notes-assets/edit-note.webp';
+import editNoteZen from './notes-assets/edit-note-zen.webp';
+import bulkDeleteNotes from './notes-assets/bulk-delete-notes.webp';
+import bulkDeleteNotesZen from './notes-assets/bulk-delete-notes-zen.webp';
+
 **Notes** is a lightweight record attached to the active node. Use it for information that should remain close to the host: maintenance context, recovery instructions, ownership, unusual configuration choices, or a handoff for another operator.
 
-Each note has a **name** for scanning the table and Markdown **content** that is rendered when you view it; headings, lists, links, and short procedures all work.
+Each note has a <Commander inline>**name**</Commander><Zen inline>**title**</Zen> for scanning the table and Markdown **content** that is rendered when you view it; headings, lists, links, code, and short procedures all work. The <Commander inline>name</Commander><Zen inline>title</Zen> must be 3 to 128 characters, and the content at least 3.
 
 ## Create a Note
 
+<Commander>
 Select **New**, enter a concise, searchable name and the note content, then select **Save**. The note appears in the table immediately, with its creation and last-updated timestamps.
+</Commander>
 
-![Creating a node note](./notes-assets/create-note.webp)
+<Zen>
+Select **New Note**, enter a concise, searchable title and the note content, then select **Save Note**. The note appears in the table immediately, with its creation and last-updated timestamps.
+</Zen>
 
-Choose names that describe the subject rather than the action, such as `Planned maintenance`, `Network handoff`, or `Recovery contacts`. That makes the list useful when there are many notes.
+<ModeImage
+    commander={createNote}
+    zen={createNoteZen}
+    alt="Creating a node note"
+    zenAlt="New Note dialog with a title and Markdown content filled in"
+/>
+
+Choose <Commander inline>names</Commander><Zen inline>titles</Zen> that describe the subject rather than the action, such as `Planned maintenance`, `Network handoff`, or `Recovery contacts`. That makes the list useful when there are many notes.
 
 ## Read and Select Notes
 
+<Commander>
 Select a single row to reveal **View**, **Edit**, and **Delete**. **View** renders the note's Markdown so you can read a longer note without going into edit mode; **Edit** shows the source text.
+</Commander>
 
-![A selected node note with available actions](./notes-assets/note-actions.webp)
+<Zen>
+Select a note's title to read it. The note opens with its Markdown rendered, and **Edit Note** at the bottom switches to the source text. Each row also has an actions button (the three dots) with **View**, **Edit**, and **Delete**.
+</Zen>
 
+<ModeImage
+    commander={noteActions}
+    zen={noteActionsZen}
+    alt="A selected node note with available actions"
+    zenAlt="A note's actions menu open with View, Edit, and Delete"
+/>
+
+<Zen>
+![A note opened in Zen mode, showing its rendered Markdown headings, numbered steps, and the Edit Note button](./notes-assets/view-note-zen.webp)
+</Zen>
+
+<Commander>
 Use the table columns to scan note names and timestamps. Select **Toggle Search** when you need to narrow the list, and use the pager when the table contains more than one page.
+</Commander>
+
+<Zen>
+The table lists the most recently updated notes first; select a column header to sort by it. **Search notes** matches both titles and content. Use the pager when the table contains more than one page, and the refresh button to load notes changed elsewhere.
+</Zen>
 
 ## Edit a Note
 
+<Commander>
 Select one note, choose **Edit**, update its name or content, then select **Save**. The **Updated** column changes when the edit is stored. Use **Reset** in the edit dialog to discard unsaved changes and restore the saved values.
+</Commander>
 
-![Editing a node note](./notes-assets/edit-note.webp)
+<Zen>
+Choose **Edit** from the note's actions menu, or **Edit Note** while reading it. Update its title or content, then select **Save Note**. The **Updated** column changes when the edit is stored. To discard unsaved changes, close the dialog without saving.
+</Zen>
+
+<ModeImage
+    commander={editNote}
+    zen={editNoteZen}
+    alt="Editing a node note"
+    zenAlt="Edit Note dialog showing a note's title and Markdown source"
+/>
 
 ## Delete One Note
 
+<Commander>
 Select one row and choose **Delete**. Read the confirmation message carefully, then continue only when the note is no longer needed. Deletion is permanent.
+</Commander>
+
+<Zen>
+Choose **Delete** from the note's actions menu. Read the confirmation message carefully, then select **Delete Note** only when the note is no longer needed. Deletion is permanent.
+</Zen>
 
 ## Bulk Delete Notes
 
+<Commander>
 To remove several notes together, select multiple rows with `Ctrl` on Windows and Linux, or `Command` on macOS. The action bar changes to **Bulk Delete**. Select it, confirm the displayed count, then choose **Continue** to permanently remove the selected notes.
+</Commander>
 
-![Bulk delete confirmation for selected notes](./notes-assets/bulk-delete-notes.webp)
+<Zen>
+To remove several notes together, tick their checkboxes, or tick the checkbox in the header row to select every note on the page. **Delete Selected** appears above the table with the number of selected notes. Select it, confirm the displayed count, then choose **Delete Notes** to permanently remove them.
+</Zen>
 
+<ModeImage
+    commander={bulkDeleteNotes}
+    zen={bulkDeleteNotesZen}
+    alt="Bulk delete confirmation for selected notes"
+    zenAlt="Two notes selected and the Delete Notes confirmation showing the count"
+/>
+
+<Commander>
 Bulk deletion only affects the selected rows. If the selection is not what you expect, choose **Cancel**, clear the selection, and select the intended notes before trying again.
+</Commander>
+
+<Zen>
+Bulk deletion only affects the selected rows. If the selection is not what you expect, close the confirmation, change the ticked checkboxes, and try again.
+</Zen>
