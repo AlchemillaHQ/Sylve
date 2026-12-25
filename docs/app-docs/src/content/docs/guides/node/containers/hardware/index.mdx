@@ -3,20 +3,38 @@ title: Hardware
 description: Set or remove a container's CPU and memory limits.
 ---
 
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
 import containerHardwareOverview from './container-hardware-overview.webp';
+import containerHardwareOverviewZen from './container-hardware-overview-zen.webp';
 import containerHardwareEditRam from './container-hardware-edit-ram.webp';
+import containerHardwareEditRamZen from './container-hardware-edit-ram-zen.webp';
 
-The **Hardware** tab shows the container's CPU and memory limits. An infinity <span class="icon-[lucide--infinity] size-4" aria-hidden="true"/> sign means the container has no limit.
+The **Hardware** tab shows the container's CPU and memory limits. A container without a limit shows <Commander inline>an infinity icon</Commander><Zen inline>**No Limit**</Zen>.
 
-<img src={containerHardwareOverview.src} alt="Hardware tab showing RAM and CPU limits" />
+<ModeImage
+  commander={containerHardwareOverview}
+  zen={containerHardwareOverviewZen}
+  alt="Hardware tab for redis showing RAM 512 MiB and CPU 1"
+  zenAlt="Hardware tab in Zen mode for redis with Processor Limit 1 Core of the node's 4 Cores and Memory Limit 512 MiB, Shared Memory Podman Default, and 7.84 GiB on the node"
+/>
 
 Limits apply immediately with `rctl` and do not restart the container.
 
 ## Enable or disable limits
 
+<Commander>
+
 Select **Enable Resource Limits** to limit a container that has none. It starts with 1 GiB of RAM and 1 CPU core, which you can change afterwards.
 
 Select **Disable Resource Limits** to remove both limits.
+
+</Commander>
+
+<Zen>
+
+Select **Edit** in the **Processor** or **Memory** panel to change that limit. In **Edit Processor** or **Edit Memory**, turn **Limit CPU** or **Limit Memory** on or off and save. A new limit starts at 1 core or 1 GiB.
+
+</Zen>
 
 :::caution[Be careful with disabling Resource Limits]
 Without limits, the container can use all of the node's CPU and memory, which can slow down or starve other containers, jails, VMs, and the node itself.
@@ -26,13 +44,28 @@ Limits require `kern.racct.enable=1` in `/boot/loader.conf` and a reboot. See [C
 
 ## Edit a limit
 
+<Commander>
+
 Select the **RAM** or **CPU** row, then **Edit RAM** or **Edit CPU**.
 
-<img src={containerHardwareEditRam.src} alt="Edit RAM dialog with a value of 2 GiB" />
+</Commander>
+
+<Zen>
+
+Select **Edit** in the **Processor** or **Memory** panel to open **Edit Processor** or **Edit Memory**. The dialog shows the limit field and the node's capacity.
+
+</Zen>
+
+<ModeImage
+  commander={containerHardwareEditRam}
+  zen={containerHardwareEditRamZen}
+  alt="Edit RAM dialog with a value of 2 GiB"
+  zenAlt="Edit Memory dialog in Zen mode with Limit Memory on and Memory set to 2 GiB"
+/>
 
 | Limit | Rules |
 | --- | --- |
-| **CPU** | At least `1`, up to the node's logical CPU count. The limit caps CPU time at that many cores' worth and does not pin the container to specific cores. |
-| **RAM** | At least 16 MiB, such as `512 MiB` or `2 GiB`. Leave at least 1 GiB for the node. |
+| <Commander inline>**CPU**</Commander><Zen inline>**Limit CPU** / **Cores**</Zen> | At least `1`, up to the node's logical CPU count. The limit caps CPU time at that many cores' worth and does not pin the container to specific cores. |
+| <Commander inline>**RAM**</Commander><Zen inline>**Limit Memory** / **Memory**</Zen> | At least 16 MiB, such as `512 MiB` or `2 GiB`. Leave at least 1 GiB for the node. |
 
 Changing CPU requires `Guest.Config.CPU`, and changing RAM requires `Guest.Config.Memory` on the container.
