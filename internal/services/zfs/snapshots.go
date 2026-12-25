@@ -507,6 +507,16 @@ func (s *Service) AddPeriodicSnapshot(ctx context.Context, req zfsServiceInterfa
 		return err
 	}
 
+	var samePrefix int64
+	if err := s.DB.Model(&zfsModels.PeriodicSnapshot{}).
+		Where("guid = ? AND prefix = ?", req.GUID, req.Prefix).
+		Count(&samePrefix).Error; err != nil {
+		return err
+	}
+	if samePrefix > 0 {
+		return classifyError(ErrConflict, "periodic_snapshot_prefix_in_use")
+	}
+
 	ds, err := s.DatasetByGUID(ctx, req.GUID)
 	if err != nil || ds == nil {
 		return datasetLookupError(err, "dataset_with_guid_not_found")

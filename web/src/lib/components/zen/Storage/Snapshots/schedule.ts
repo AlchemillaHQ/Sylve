@@ -230,6 +230,8 @@ export function settingsChanged(a: SnapshotScheduleSettings, b: SnapshotSchedule
 export function scheduleSaveErrorMessage(message: string): string {
 	if (/periodic_snapshot_job_\d+_not_found/.test(message))
 		return 'This schedule was deleted. Close this dialog and refresh.';
+	if (/periodic_snapshot_prefix_in_use/.test(message))
+		return 'Another schedule on this file system uses this prefix.';
 	if (/unique/i.test(message))
 		return 'This file system already has a schedule with this prefix and frequency.';
 	if (/snapshot_namespace_reserved/.test(message)) return 'This prefix is reserved for Sylve.';

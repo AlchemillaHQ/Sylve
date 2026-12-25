@@ -50,6 +50,45 @@ func TestPeriodicSnapshotRetainsUnavailableDatasetJob(t *testing.T) {
 	}
 }
 
+func TestAddPeriodicSnapshotRejectsPrefixUsedOnSameDataset(t *testing.T) {
+	service, _, _ := periodicSnapshotJobs(t)
+	interval := 86400
+	request := zfsServiceInterfaces.CreatePeriodicSnapshotJobRequest{
+		GUID:     "dataset-guid",
+		Prefix:   "hour",
+		Interval: &interval,
+	}
+
+	if err := service.AddPeriodicSnapshot(t.Context(), request); !errors.Is(err, ErrConflict) {
+		t.Fatalf("add error = %v, want ErrConflict", err)
+	}
+
+	var count int64
+	if err := service.DB.Model(&zfsModels.PeriodicSnapshot{}).Count(&count).Error; err != nil {
+		t.Fatalf("count periodic snapshot jobs: %v", err)
+	}
+	if count != 2 {
+		t.Fatalf("rejected job left %d jobs, want 2", count)
+	}
+}
+
+func TestAddPeriodicSnapshotAllowsPrefixOnOtherDataset(t *testing.T) {
+	service, _, _ := periodicSnapshotJobs(t)
+	runner := gzfstest.NewMockRunner()
+	runner.AddCommand("zfs get", `{"datasets":{}}`, "", nil)
+	service.GZFS = gzfs.NewClient(gzfs.Options{Runner: runner})
+	interval := 3600
+	request := zfsServiceInterfaces.CreatePeriodicSnapshotJobRequest{
+		GUID:     "other-dataset-guid",
+		Prefix:   "hour",
+		Interval: &interval,
+	}
+
+	if err := service.AddPeriodicSnapshot(t.Context(), request); !errors.Is(err, ErrDatasetNotFound) {
+		t.Fatalf("add error = %v, want the dataset lookup to run and report ErrDatasetNotFound", err)
+	}
+}
+
 func TestDeletePeriodicSnapshotTargetsJobID(t *testing.T) {
 	service, first, second := periodicSnapshotJobs(t)
 	ctx := context.Background()
