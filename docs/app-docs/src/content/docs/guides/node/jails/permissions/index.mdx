@@ -3,20 +3,52 @@ title: Permissions
 description: Grant users and groups a role on one jail.
 ---
 
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
+import overview from './jail-permissions-overview.webp';
+import overviewZen from './jail-permissions-overview-zen.webp';
+import addGrant from './jail-permissions-add.webp';
+import addGrantZen from './jail-permissions-add-zen.webp';
+import removeGrant from './jail-permissions-remove.webp';
+import removeGrantZen from './jail-permissions-remove-zen.webp';
+
 The **Permissions** tab lists the grants that apply to one jail. A grant gives a user or group a role on the jail's permission path, `/jail/<CTID>`, for example `/jail/100`. Use it to let someone operate a single jail without giving them access to the rest of the node.
 
-![Jail Permissions tab for postgres (100) listing the operators group with JailOperator, alex@sylve with GuestAdmin and jamie@company with GuestUser](./jail-permissions-overview.webp)
-
+<Commander>
 | Column | Shows |
 | --- | --- |
 | **Type** | **User** or **Group**. |
-| **User or Group** | The subject that receives the role. Users are shown as `name@realm`, such as `alex@sylve`. |
+| **User or Group** | The user or group that receives the role. Users are shown as `name@realm`, such as `alex@sylve`. |
 | **Role** | The role granted on this jail. |
+</Commander>
 
+<Zen>
+| Column | Shows |
+| --- | --- |
+| **Who** | The user or group name, with its `name@realm` or group description underneath. Built-in admin accounts also appear here. |
+| **Access Here** | The effective role or roles on this jail, with a summary of what they allow, or **Full Access** for built-in admins. |
+| **From** | Where the access comes from: **This jail**, a broader path, a group, or **Built-in admin**. |
+
+Open a row's actions button to edit or remove a grant made directly on this jail, or to open the full Grants page.
+</Zen>
+
+<Commander>
 Only grants made directly on this jail are listed. Grants on broader paths, such as `/jail` or `/`, still apply and are managed under [Data Center → Permissions → Grants](/guides/data-center/permissions/grants/). Adding or removing grants requires the **Permissions.Modify** privilege on the jail; without it, **Add** and **Remove** are disabled.
+</Commander>
+
+<Zen>
+The table lists effective access on this jail, including built-in admins and grants inherited from broader paths or groups. Direct grants on this jail can be edited or removed from a row's actions menu; broader-path grants are managed under [Data Center → Permissions → Grants](/guides/data-center/permissions/grants/). Adding or removing grants requires the **Permissions.Modify** privilege on the jail.
+</Zen>
+
+<ModeImage
+  commander={overview}
+  zen={overviewZen}
+  alt="Jail Permissions tab for postgres (100) listing the operators group with JailOperator, alex@sylve with GuestAdmin and jamie@company with GuestUser"
+  zenAlt="Jail Permissions in Zen mode for postgres 100 showing Who, Access Here, and From columns with the operators group, Alex, Jamie, and built-in admins"
+/>
 
 ## Add a grant
 
+<Commander>
 Select **Add**, then choose:
 
 | Field | Description |
@@ -25,9 +57,26 @@ Select **Add**, then choose:
 | **User** / **Group** | For a user, pick an existing user or type a name as `name@realm`. For a group, pick an existing permission group. |
 | **Role** | A built-in or custom role. |
 
-![Add a grant on /jail/100 dialog with Type User, User randy@sylve and Role GuestUser](./jail-permissions-add.webp)
-
 Select **Add** to save. The grant applies immediately.
+</Commander>
+
+<Zen>
+Select **Add Access** on the Permissions tab, then choose:
+
+| Field | Description |
+| --- | --- |
+| **Who** | Choose **User** or **Group**, then pick the subject. For a user you can also type a name as `name@pam` for a PAM user. Changing between User and Group clears the selected subject. |
+| **Role** | A built-in or custom role. A summary of what the role allows appears below the selector. |
+
+Select **Add Grant** to save. The grant applies immediately.
+</Zen>
+
+<ModeImage
+  commander={addGrant}
+  zen={addGrantZen}
+  alt="Add a grant on /jail/100 dialog with Type User, User randy@sylve and Role GuestUser"
+  zenAlt="New Grant dialog in Zen mode with Who set to User Randy randy@sylve, Role GuestUser, and a summary of GuestUser privileges"
+/>
 
 A user who has any grant other than **NoAccess** can sign in to Sylve and sees only what their roles allow. In a cluster, grants are stored in the cluster configuration, so saving one needs a healthy cluster with quorum.
 
@@ -52,6 +101,17 @@ A user who has any grant other than **NoAccess** can sign in to Sylve and sees o
 
 ## Remove a grant
 
+<Commander>
 Select a grant, then select **Remove** and confirm. The subject loses that role on this jail straight away.
+</Commander>
 
-![Remove confirmation for the GuestUser grant for jamie@company](./jail-permissions-remove.webp)
+<Zen>
+Open the row's actions button and choose **Remove**. When a user or group has more than one direct grant, the menu item names the role, such as **Remove GuestUser**. Confirm **Remove This Access?**; the dialog explains what is removed, what other grants remain, and whether the subject will lose access or sign-in ability. Select **Remove Access** to finish. The subject loses that role on this jail straight away.
+</Zen>
+
+<ModeImage
+  commander={removeGrant}
+  zen={removeGrantZen}
+  alt="Remove confirmation for the GuestUser grant for jamie@company"
+  zenAlt="Remove This Access? dialog in Zen mode explaining that Jamie no longer gets GuestUser on this jail and can no longer reach it"
+/>
