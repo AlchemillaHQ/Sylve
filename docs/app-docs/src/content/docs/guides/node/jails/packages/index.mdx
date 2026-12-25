@@ -1,7 +1,9 @@
 ---
-title: Updates
+title: Packages
 description: Safely update FreeBSD pkgbase jails, traditional base.txz jails, and Linux jails.
 ---
+
+import { Commander, Zen } from '@/components/ui-mode';
 
 Jails have their own userland and installed applications, so updating the Sylve node does not update the operating systems inside its jails. Update each jail with the tool that matches the root filesystem used during creation.
 
@@ -12,7 +14,7 @@ A jail created from a Sylve FreeBSD bootstrap uses pkgbase and must be updated w
 :::
 
 :::note[Bootstraps from Sylve versions before v0.3.2]
-Those bootstraps have some incorrect ownership and file-flag metadata, fixed in v0.3.2. During the upgrade Sylve clears them so they can be rebuilt cleanly: start each one again from **Bootstrap Jail Bases** when you need it.
+Those bootstraps have some incorrect ownership and file-flag metadata, fixed in v0.3.2. During the upgrade Sylve clears them so they can be rebuilt cleanly: start each one again from <Commander inline>**Bootstrap Jail Bases**</Commander><Zen inline>the base download list</Zen> when you need it.
 
 Existing jails are not modified by that cleanup, but a jail copied from an older bootstrap keeps that metadata. Checking one is quick — see [Checking a jail from an older bootstrap](#checking-a-jail-from-an-older-bootstrap). If a bootstrap dataset cannot be removed safely, Sylve leaves it marked and tries again on a later startup; see [If a bootstrap cleanup needs attention](#if-a-bootstrap-cleanup-needs-attention).
 :::
@@ -25,10 +27,8 @@ Existing jails are not modified by that cleanup, but a jail copied from an older
 4. Use a [backup](/guides/node/jails/backups/) as well when the update affects important or irreplaceable data.
 5. Plan a restart and a short validation window for the services inside the jail.
 
-A snapshot is the quickest local rollback point, but it is not an independent backup. If you need to roll back, stop the jail first and use the snapshot's **Rollback** action.
+A snapshot is the quickest local rollback point, but it is not an independent backup. If you need to roll back, stop the jail first and use the snapshot's **Roll Back** action.
 
-
-On the jail's **Packages** page, upgrade previews use installed-package information and repository catalogs without downloading package archives. After you approve **Upgrade**, Sylve rechecks the approved transaction and downloads and verifies the archives before creating the requested snapshot and installing packages. Missing downloads or unsafe package contents stop preparation before installation. Completed downloads remain in the jail's native `/var/cache/pkg` cache for reuse on a later attempt.
 ## Update a FreeBSD jail with Packages
 
 Package management runs the host's `pkg-static`, which must be 2.8.4 or newer in the 2.x series. A few details of the **Packages** page. Linux jails do not use this page, see [Update a Linux jail](#update-a-linux-jail).
@@ -37,6 +37,7 @@ Package operations require the current node to own the jail's replication lease.
 
 ### Check for updates and preview upgrades
 
+<Commander>
 The **Updates** menu contains an **Applications** group and, when the jail has a registered pkgbase base system, a **Jail system** group.
 
 | Action | Effect |
@@ -45,29 +46,71 @@ The **Updates** menu contains an **Applications** group and, when the jail has a
 | **Applications → Preview all upgrades** | Resolves a transaction for all eligible application packages, including packages hidden by filters, without downloading or installing packages. |
 | **Applications → Preview selected (n)** | Appears when packages are selected and previews only those application packages. It is unavailable, with the reason shown, when the selection includes a base system package, a locked, protected, or missing package, or a package hidden by the current filter. |
 | **Jail system → Preview system upgrade** | Previews same-release FreeBSD base-userland updates and their base dependencies for all base packages without downloading or installing packages. |
+</Commander>
+
+<Zen>
+The **Packages** page has separate panels for audits, updates, and the scheduled audit:
+
+- **Vulnerabilities** shows the latest audit result or **Not Audited** and provides **Audit Now**.
+- **Updates** shows whether versions have been checked and provides **Check Now**. Checking refreshes application repository catalogs and records newer versions for eligible unlocked application packages; it does not audit vulnerabilities or install anything.
+- **Scheduled Audit** shows the current schedule or **Off** and provides **Edit**.
+
+The **Upgrade** toolbar menu provides:
+
+| Action | Effect |
+| --- | --- |
+| **Preview Selected** / **Preview Selected (n)** | Appears when packages are ticked and previews only those application packages. It is unavailable, with the reason shown, when the selection includes a base system package, a locked, protected, or missing package. |
+| **Preview All Upgrades** | Resolves a transaction for all eligible application packages, including packages hidden by filters, without downloading or installing packages. |
+| **Preview System Upgrade** | Appears when the jail has a registered pkgbase base system. Previews same-release FreeBSD base-userland updates and their base dependencies for all base packages without downloading or installing packages. |
+
+Use the **All**, **Vulnerable**, and **Has Update** filters above the package table. The table shows each package's origin, installed version, available version when known, and status badges such as **Vulnerability**, **Update**, **Locked**, **Protected**, and **Not Audited Lately**.
+</Zen>
 
 Application previews exclude locked, protected, base, kernel, and other non-application packages. They include dependency changes, removals, and downgrades in the proposed transaction. System previews exclude kernel, boot, package-manager, and application changes; the jail's registered base packages must use one consistent repository and ABI, the base catalog must be complete, the host kernel must be new enough, and locked base packages block the preview.
 
 When `pkg` or `pkg-devel` has an update, the next application preview contains only that package-manager upgrade. Upgrade it, then create a fresh preview for the remaining applications. Base system packages are not updated through application previews.
 
+<Commander>
 Every check, audit, and preview opens an operation dialog that follows its phase progress. Expand **Command output** to inspect the package command output. A queued or running check, audit, or preview can be stopped with **Stop**.
+</Commander>
+
+<Zen>
+Every check, audit, and preview opens a dialog titled **Update Check**, **Vulnerability Audit**, **Upgrade Preview**, or **System Upgrade Preview**. The dialog follows the phase progress and expands **Command Output** to show the package output. A queued or running check, audit, or preview can be stopped with **Stop**.
+</Zen>
 
 ### Audit registered packages
 
+<Commander>
 Select **Audit** to check the jail's registered packages for known vulnerabilities. The result reports affected packages, advisories, descriptions, IDs, and CVEs. Audit uses registered package records only and is not a full base or kernel assessment. It does not install or change packages.
 
 When no successful audit matches the current package inventory, or recorded results are out of date, package status shows **Not audited / stale**. Run **Audit** to refresh the findings.
+</Commander>
+
+<Zen>
+Select **Audit Now** in the **Vulnerabilities** panel to check the jail's registered packages for known vulnerabilities. The result reports affected packages, advisories, descriptions, IDs, and CVEs in the **Vulnerability Audit** dialog. Audit uses registered package records only and is not a full base or kernel assessment. It does not install or change packages.
+
+When no successful audit matches the current package inventory, or recorded results are out of date, the panel shows **Not Audited** and packages can show **Not Audited Lately**. Select **Audit Now** to refresh the findings.
+</Zen>
 
 ### Inspect package details
 
+<Commander>
 Select one package and choose **Details** to view its installed and available versions, repository, origin, installation size, automatic/manual installation state, locked state, package type, recorded advisories, and dependency list when available.
 
 **Preview Upgrade** is available only for eligible unlocked application packages. Base system packages direct you to **Updates → Jail system** instead, and locked or protected packages cannot be upgraded from this page.
+</Commander>
+
+<Zen>
+Open a package's actions button and choose **Details**. The dialog shows **Installed**, **Available**, **Size**, **Installed As** (**Dependency** or **Requested**), **Repository**, **Type**, and **Locked**, with **Vulnerabilities** and **Dependencies** sections below.
+
+**Preview Upgrade** is available only for eligible unlocked application packages. For base system packages, use **Upgrade → Preview System Upgrade** instead. Locked or protected packages cannot be upgraded from this page.
+</Zen>
 
 ### Apply a previewed upgrade
 
 A preview is valid for 10 minutes and can be used once. An expired or stale preview requires a fresh preview. The preview lists each proposed action, package, installed version, proposed version, repository, download size, and space change.
 
+<Commander>
 Before applying, review the proposed transaction and any dependency changes:
 
 - **Create snapshot** is available when a snapshot can cover the jail's full storage layout. It is selected by default for jail-system previews when supported. The snapshot is taken before package installation and is labeled as a running-jail snapshot that is not application-consistent. When snapshot coverage is unavailable for the storage layout, the option is disabled and the preview explains why.
@@ -75,6 +118,17 @@ Before applying, review the proposed transaction and any dependency changes:
 - **I acknowledge removals/downgrades** is required for an application preview whose transaction includes package removals or downgrades.
 
 Select **Upgrade** or **Upgrade Jail System**. The button stays disabled while the preview is expired, the jail is stopped, its root is read-only, a shared system mount prevents a safe upgrade, or a required acknowledgement is missing.
+</Commander>
+
+<Zen>
+The preview dialog lists changes under **Package**, **Change**, and **Repository**, followed by download and space details. Before applying, review the proposed transaction and any dependency changes:
+
+- **Take a Snapshot First** is available when a snapshot can cover the jail's full storage layout. It is selected by default for system-upgrade previews when supported. The snapshot is taken before package installation and is labeled as a running-jail snapshot that is not application-consistent. When snapshot coverage is unavailable, the toggle is blocked and the dialog explains why.
+- **I Understand the Impact** is required for a system-upgrade preview.
+- **Allow Removals and Downgrades** is required for an application preview whose transaction includes package removals or downgrades.
+
+The action button reads **Upgrade** or **Upgrade the System** and stays disabled while the preview is expired, the jail is stopped, its root is read-only, a shared system mount prevents a safe upgrade, or a required acknowledgement is missing. If the jail is stopped, the dialog shows a **Start Jail** button so you can start it before applying.
+</Zen>
 
 After approval, Sylve rechecks installed packages, repository configuration, and repository catalogs. It downloads and verifies package archives, creates the requested snapshot, installs the verified transaction after checking the package manager's confirmation, and attempts a follow-up vulnerability audit. Missing downloads, unsafe archive contents, or changes to the inventory or catalogs stop preparation before installation. Completed downloads remain in the jail's native `/var/cache/pkg` cache for reuse on a later attempt.
 
@@ -90,7 +144,13 @@ A queued or running check, audit, or preview can be stopped with **Stop**. An up
 
 ### Scheduled vulnerability audits
 
+<Commander>
 On a FreeBSD jail's **Packages** page, open **Package Monitoring** using the **clock** button. **Frequency** accepts **Never**, **Every 6 hours**, **Every 12 hours**, **Daily**, or a custom five-field cron expression. For example, `0 3 * * 0` runs on Sundays at 03:00 in the node's local time. Cron weekdays use `0–6`, with `0` for Sunday.
+</Commander>
+
+<Zen>
+On a FreeBSD jail's **Packages** page, select **Edit** in the **Scheduled Audit** panel. In the **Scheduled Audit** dialog, **How Often** accepts **Off**, **Every 6 Hours**, **Every 12 Hours**, **Every Day**, or **Custom (Cron)**. Choosing **Custom (Cron)** shows **Cron Expression** for a five-field expression. For example, `0 3 * * 0` runs on Sundays at 03:00 in the node's local time. Cron weekdays use `0–6`, with `0` for Sunday.
+</Zen>
 
 Each jail keeps its own schedule. Cron occurrences that overlap another operation are skipped, not postponed; missed occurrences are not replayed individually. Audits can run while the jail is stopped if its filesystem is mounted. Scheduled audits only check registered packages for known vulnerabilities; they never install upgrades.
 
@@ -98,7 +158,7 @@ The monitoring settings are saved in the jail's metadata, so changing them is re
 
 ## Identify the jail type
 
-The source selected on the **Storage** step during [jail creation](/guides/node/jails/creation/) determines the update method.
+The source selected on the <Commander inline>**Storage** step</Commander><Zen inline>**Base System** step</Zen> during [jail creation](/guides/node/jails/creation/) determines the update method.
 
 | Creation source | Jail type | Update tool |
 | --- | --- | --- |
@@ -106,7 +166,7 @@ The source selected on the **Storage** step during [jail creation](/guides/node/
 | Extracted FreeBSD `base.txz` selected as a **Base/RootFS download** | Traditional FreeBSD release-set jail | `freebsd-update -j` from the node |
 | Linux **Base/RootFS download** | Linux jail | The distribution's package manager |
 
-A FreeBSD jail can show the **Packages** page even when its **Jail system** preview is unavailable. **Jail system** updates require a registered pkgbase base system.
+A FreeBSD jail can show the **Packages** page even when <Commander inline>its **Jail system** preview</Commander><Zen inline>**Preview System Upgrade**</Zen> is unavailable. <Commander inline>**Jail system**</Commander><Zen inline>System upgrade previews</Zen> require a registered pkgbase base system.
 
 If the creation source is no longer known, open the jail [Console](/guides/node/jails/console/) and check for Sylve's pkgbase repository:
 
@@ -298,7 +358,7 @@ If a bootstrap dataset cannot be removed safely, Sylve leaves it marked, starts 
   zfs get -H -r -t snapshot -o name,value clones <bootstrap-dataset>
   ```
 
-  If nothing there is needed, use Sylve's **Delete** action for that exact bootstrap — it removes the dataset, its children, and its snapshots — then create the bootstrap again. Use that action rather than a raw `zfs destroy`, and handle any clone first, since a clone blocks deletion.
+  If nothing there is needed, use Sylve's <Commander inline>**Delete** action for that exact bootstrap in **Bootstrap Jail Bases**</Commander><Zen inline>**Delete** action for that bootstrap in Commander's **Bootstrap Jail Bases** dialog (Zen mode has no bootstrap delete control)</Zen> — it removes the dataset, its children, and its snapshots — then create the bootstrap again. Use that action rather than a raw `zfs destroy`, and handle any clone first, since a clone blocks deletion.
 
 ## Update a traditional FreeBSD `base.txz` jail
 
@@ -384,7 +444,7 @@ Follow that distribution's documented procedure for major release upgrades. Linu
 
 After restarting the jail:
 
-1. Confirm that it returns to the **Active** state on its [Summary](/guides/node/jails/summary/) page.
+1. Confirm that it returns to the running state on its [Summary](/guides/node/jails/summary/) page.
 2. Review the jail logs for startup failures.
 3. Open the **Console** and confirm the operating-system version.
 4. Test the application, network listeners, mounted storage, and scheduled services.
