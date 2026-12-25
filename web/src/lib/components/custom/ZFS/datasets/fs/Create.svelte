@@ -121,11 +121,13 @@
 	});
 
 	let encryptionOptions = $derived.by(() => {
-		const opts = [...zfsProperties.encryption];
 		if (parentEncrypted) {
-			opts.unshift({ label: 'Inherit', value: 'inherit' });
+			return [
+				{ label: 'Inherit', value: 'inherit' },
+				...zfsProperties.encryption.filter((option) => option.value !== 'off')
+			];
 		}
-		return opts;
+		return [...zfsProperties.encryption];
 	});
 
 	watch([() => properties.parent.value, () => properties.quota], ([parentValue, quotaValue]) => {

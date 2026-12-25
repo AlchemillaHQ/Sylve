@@ -99,6 +99,8 @@ export function snapshotCreateErrorMessage(message: string, name: string): strin
 	if (/already exists/i.test(message)) return `A snapshot named ${name} already exists.`;
 	if (/snapshot_namespace_reserved/.test(message))
 		return 'This snapshot name is reserved for Sylve.';
+	if (/periodic_snapshot_prefix_in_use/.test(message))
+		return 'Another snapshot job on this dataset already uses this prefix.';
 	if (/snapshot_creation_blocked/.test(message))
 		return 'Snapshots are paused for this file system while a replication or migration is running.';
 	return message;
