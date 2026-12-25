@@ -7,6 +7,7 @@ import svelte from '@astrojs/svelte';
 import starlightOpenAPI, { openAPISidebarGroups } from 'starlight-openapi';
 import starlightLlmsTxt from 'starlight-llms-txt';
 import starlightPageActions from 'starlight-page-actions';
+import promql from './src/syntaxes/promql.tmLanguage.json' with { type: 'json' };
 
 const site = 'https://sylve.io';
 
@@ -540,6 +541,10 @@ export default defineConfig({
                 ...openAPISidebarGroups,
             ],
             customCss: ['./src/styles/global.css', './src/assets/landing.css'],
+            // Shiki has no PromQL grammar; the metrics guide's queries use this one.
+            expressiveCode: {
+                shiki: { langs: [promql] },
+            },
         }),
         svelte(),
     ],

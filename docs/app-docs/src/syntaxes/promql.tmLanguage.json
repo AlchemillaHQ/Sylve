@@ -1,0 +1,85 @@
+{
+    "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+    "name": "promql",
+    "displayName": "PromQL",
+    "scopeName": "source.promql",
+    "patterns": [
+        { "include": "#comment" },
+        { "include": "#string" },
+        { "include": "#range" },
+        { "include": "#selector" },
+        { "include": "#aggregation" },
+        { "include": "#function" },
+        { "include": "#keyword" },
+        { "include": "#duration" },
+        { "include": "#number" },
+        { "include": "#operator" },
+        { "include": "#metric" }
+    ],
+    "repository": {
+        "comment": {
+            "match": "#.*$",
+            "name": "comment.line.number-sign.promql"
+        },
+        "string": {
+            "patterns": [
+                { "begin": "\"", "end": "\"", "name": "string.quoted.double.promql", "patterns": [{ "match": "\\\\.", "name": "constant.character.escape.promql" }] },
+                { "begin": "'", "end": "'", "name": "string.quoted.single.promql", "patterns": [{ "match": "\\\\.", "name": "constant.character.escape.promql" }] },
+                { "begin": "`", "end": "`", "name": "string.quoted.other.promql" }
+            ]
+        },
+        "duration": {
+            "match": "\\b(?:\\d+(?:ms|s|m|h|d|w|y))+\\b",
+            "name": "constant.numeric.duration.promql"
+        },
+        "range": {
+            "begin": "\\[",
+            "end": "\\]",
+            "beginCaptures": { "0": { "name": "punctuation.section.brackets.begin.promql" } },
+            "endCaptures": { "0": { "name": "punctuation.section.brackets.end.promql" } },
+            "patterns": [
+                { "include": "#duration" },
+                { "match": ":", "name": "punctuation.separator.subquery.promql" }
+            ]
+        },
+        "selector": {
+            "begin": "\\{",
+            "end": "\\}",
+            "beginCaptures": { "0": { "name": "punctuation.section.braces.begin.promql" } },
+            "endCaptures": { "0": { "name": "punctuation.section.braces.end.promql" } },
+            "patterns": [
+                { "include": "#string" },
+                { "match": "=~|!~|!=|=", "name": "keyword.operator.match.promql" },
+                { "match": "[a-zA-Z_][a-zA-Z0-9_]*", "name": "entity.other.attribute-name.label.promql" },
+                { "match": ",", "name": "punctuation.separator.comma.promql" }
+            ]
+        },
+        "aggregation": {
+            "match": "\\b(sum|min|max|avg|group|stddev|stdvar|count|count_values|bottomk|topk|quantile|limitk|limit_ratio)\\b(?=\\s*(?:\\(|by\\b|without\\b))",
+            "name": "keyword.operator.aggregation.promql"
+        },
+        "function": {
+            "match": "\\b(abs|absent|absent_over_time|acos|acosh|asin|asinh|atan|atanh|avg_over_time|ceil|changes|clamp|clamp_max|clamp_min|cos|cosh|count_over_time|day_of_month|day_of_week|day_of_year|days_in_month|deg|delta|deriv|exp|floor|histogram_avg|histogram_count|histogram_fraction|histogram_quantile|histogram_stddev|histogram_stdvar|histogram_sum|holt_winters|hour|idelta|increase|irate|label_join|label_replace|last_over_time|ln|log10|log2|mad_over_time|max_over_time|min_over_time|minute|month|pi|predict_linear|present_over_time|quantile_over_time|rad|rate|resets|round|scalar|sgn|sin|sinh|sort|sort_by_label|sort_by_label_desc|sort_desc|sqrt|stddev_over_time|stdvar_over_time|sum_over_time|tan|tanh|time|timestamp|vector|year)\\b(?=\\s*\\()",
+            "name": "support.function.promql"
+        },
+        "keyword": {
+            "patterns": [
+                { "match": "\\b(by|without|on|ignoring|group_left|group_right|offset|bool)\\b", "name": "keyword.other.modifier.promql" },
+                { "match": "\\b(and|or|unless|atan2)\\b", "name": "keyword.operator.logical.promql" },
+                { "match": "@|\\b(start|end)\\(\\)", "name": "keyword.other.at.promql" }
+            ]
+        },
+        "number": {
+            "match": "(?<![a-zA-Z_])(?:0x[0-9a-fA-F]+|(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][+-]?\\d+)?|Inf|NaN)\\b",
+            "name": "constant.numeric.promql"
+        },
+        "operator": {
+            "match": "==|!=|>=|<=|[-+*/%^<>]",
+            "name": "keyword.operator.arithmetic.promql"
+        },
+        "metric": {
+            "match": "[a-zA-Z_:][a-zA-Z0-9_:]*",
+            "name": "variable.other.metric.promql"
+        }
+    }
+}

@@ -31,7 +31,9 @@ The endpoint defaults to disabled and returns HTTP 404. Set `token` to an empty 
 }
 ```
 
-When a nonempty token is configured, requests must send `Authorization: Bearer <token>`. Missing or incorrect credentials receive HTTP 401. Tokens must contain no whitespace. The scrape token is separate from login sessions and cluster credentials and only authorizes metrics access.
+When a nonempty token is configured, requests must send `Authorization: Bearer <token>`. Missing or incorrect credentials receive HTTP 401. Tokens must contain no whitespace; Sylve refuses to start with an enabled endpoint whose token contains any. The scrape token is separate from login sessions and cluster credentials and only authorizes metrics access.
+
+The endpoint only answers `GET` requests and serves at most four scrapes at a time.
 
 Use the node's HTTPS management address when scraping. Token changes take effect after restarting Sylve.
 
