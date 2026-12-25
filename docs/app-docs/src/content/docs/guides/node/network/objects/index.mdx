@@ -3,25 +3,42 @@ title: Objects
 description: Define reusable network values once, then use them across Sylve.
 ---
 
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
+import table from './table.webp';
+import tableZen from './table-zen.webp';
+import networkAdd from './network-add.webp';
+import networkAddZen from './network-add-zen.webp';
+import hostAdd from './host-add.webp';
+import hostAddZen from './host-add-zen.webp';
+
 Network objects are named, reusable values for addresses, networks, ports, identities, and remote address sets. Create an object once, then select or reference it wherever Sylve accepts that type. Some fields also take typed values directly, such as firewall addresses, switch addresses, routes, and the IP address on a DHCP static lease, while a lease's MAC or DUID identifier remains object-backed.
 
-![The Network Objects table](./table.webp)
+<ModeImage
+    commander={table}
+    zen={tableZen}
+    alt="The Network Objects table"
+    zenAlt="The Network Objects table with each object's type, values, usages, and refresh time"
+/>
 
 ## Object types
 
 | Type | Example | Used by |
 | --- | --- | --- |
-| **Host(s)** | `192.0.2.25` | Firewall addresses, routes, jail addresses and gateways, switches, DHCP lease IPs. |
-| **Network(s)** | `10.30.40.1/24` | Firewall addresses, route destinations, and switch networks. |
-| **Port(s)** | `443`, `8000:8010` | Firewall traffic and NAT rule ports. |
-| **MAC(s)** | `02:00:00:00:00:25` | VM and jail NICs, DHCP static leases, and Standard Switch bridge identities. |
-| **DUID(s)** | `00:04:...` | DHCPv6 static leases. |
-| **FQDN(s)** | `updates.example.net` | Firewall address matching; resolved and refreshed automatically. |
-| **List(s)** | `https://example.net/deny.txt` | Firewall address matching; downloaded and refreshed automatically. |
+| **Host** | `192.0.2.25` | Firewall addresses, routes, jail addresses and gateways, switches, DHCP lease IPs. |
+| **Network** | `10.30.40.1/24` | Firewall addresses, route destinations, and switch networks. |
+| **Port** | `443`, `8000:8010` | Firewall traffic and NAT rule ports. |
+| **MAC** | `02:00:00:00:00:25` | VM and jail NICs, DHCP static leases, and Standard Switch bridge identities. |
+| **DUID** | `00:04:...` | DHCPv6 static leases. |
+| **FQDN** | `updates.example.net` | Firewall address matching; resolved and refreshed automatically. |
+| **List** | `https://example.net/deny.txt` | Firewall address matching; downloaded and refreshed automatically. |
 
-## Network(s) means CIDR
+<Commander>
+Commander names the types in the plural, such as **Host(s)** and **Network(s)**.
+</Commander>
 
-A **Network(s)** value is always a CIDR block, not a host address. Use **Host(s)** for `10.30.40.25`; use **Network(s)** for `10.30.40.1/24`. The suffix defines the mask: `/24` covers 256 IPv4 addresses, while `2001:db8:30::1/64` is an IPv6 LAN prefix. A Host or Network object cannot mix IPv4 and IPv6 values.
+## Network means CIDR
+
+A **Network** value is always a CIDR block, not a host address. Use **Host** for `10.30.40.25`; use **Network** for `10.30.40.1/24`. The suffix defines the mask: `/24` covers 256 IPv4 addresses, while `2001:db8:30::1/64` is an IPv6 LAN prefix. A Host or Network object cannot mix IPv4 and IPv6 values.
 
 :::note[VNET jail addressing]
 A VNET jail needs one network and one gateway for each address family it uses. The CIDR suffix on the network value, such as `/24` or `/48`, includes the subnet mask, so Sylve can infer the network boundary without a separate subnet-mask field. For IPv4, select a network such as **Caddy IPv4** (`192.168.12.100/24`) and a gateway such as **LAN Gateway** (`192.168.12.1`). For IPv6, select a network such as **Caddy IPv6** (`fdc0:ffee:cafe::100/48`) and a gateway such as **LAN Gateway v6** (`fdc0:ffee:cafe::1`).
@@ -29,26 +46,72 @@ A VNET jail needs one network and one gateway for each address family it uses. T
 
 ## Create an object
 
+<Commander>
 Choose **Network → Objects → New**, give the object a purpose-based name, select a type, add its values, and click **Create**. Each value is a separate entry. A Port entry is one number or inclusive range, such as `443` or `8000:8010`.
+</Commander>
 
-![Creating a Network object](./network-add.webp)
+<Zen>
+Choose **Network → Objects → New Object**, give the object a purpose-based name, choose a type, add its values, and select **Add Object**. Type or paste values into **Values**: each value becomes a separate entry, and spaces, commas, and new lines separate them (List URLs are separated by spaces and new lines only). A Port entry is one number or inclusive range, such as `443` or `8000:8010`. **Reset** clears the form.
+</Zen>
 
-Example objects: `Example Jail` as Network(s) `10.30.40.1/24`, `Example Host` as Host(s) `10.30.40.25`, `Example Service Port` as Port(s) `8181`, `Example Gateway MAC` as MAC(s), `Example DHCP DUID` as DUID(s), `Example Service DNS` as FQDN(s), and `Example Remote List` as List(s).
+<ModeImage
+    commander={networkAdd}
+    zen={networkAddZen}
+    alt="Creating a Network object"
+    zenAlt="New Object dialog with the Network type chosen and one CIDR value added"
+/>
 
-![Creating a Host object](./host-add.webp)
+Example objects: `Example Jail` as Network `10.30.40.1/24`, `Example Host` as Host `10.30.40.25`, `Example Service Port` as Port `8181`, `Example Gateway MAC` as MAC, `Example DHCP DUID` as DUID, `Example Service DNS` as FQDN, and `Example Remote List` as List.
 
-FQDN and List objects resolve or download their data on creation. The **Refresh** column records success, the last refresh time, or an error. List sources must be HTTP(S) and cannot include credentials.
+<ModeImage
+    commander={hostAdd}
+    zen={hostAddZen}
+    alt="Creating a Host object"
+    zenAlt="New Object dialog with the Host type chosen and one IP address added"
+/>
+
+## FQDN and List objects
+
+FQDN and List objects resolve or download their data when you save them, then refresh every 5 minutes. A List object takes up to 16 URLs. Each list has one address, network, or domain name per line. List sources must be HTTP(S) and cannot include credentials.
+
+Sylve includes ready-made lists from FireHOL, Cloudflare, and AbuseIPDB. <Commander inline>Pick them from the options in the **List URLs** field.</Commander><Zen inline>Add them from **Add Preset** under **URLs**.</Zen>
+
+<Commander>
+The **Refresh** column records success, the last refresh time, or an error.
+</Commander>
+
+<Zen>
+The **Refreshed** column shows how long ago the object was refreshed, **Failed** with the reason when the last refresh failed, or **Pending** before the first refresh. To see the addresses an FQDN or List object currently resolves to, choose **View Addresses** from its actions menu (the three dots). The dialog shows up to the first 1,000 addresses and can filter them.
+
+![Addresses dialog for a List object showing its source URL, refresh time, and resolved networks](./view-addresses-zen.webp)
+</Zen>
 
 ## View usages
 
+<Commander>
 The **Used by** column shows up to two named references as badges, with `+N` when more exist; hover the cell to see all names. Badges identify the reference type: VM, Jail, Switch, DHCP lease, Traffic rule, NAT rule, or Static route.
 
 Select a row with references and choose **View usages** to open the full list with each reference name and type.
+</Commander>
+
+<Zen>
+The **Used By** column shows up to two references, each with an icon for its type, and `+N more` when there are more; hover the count to see the rest. Unused objects show **Not used**. References can be a VM, Jail, Switch, DHCP lease, Traffic rule, NAT rule, or Static route.
+
+Opening an object that is in use lists every reference at the top of the editor.
+</Zen>
 
 ## Edit, delete, and bulk delete
 
+<Commander>
 Select one row to reveal **Edit** and **Delete**. Editing is the right way to change a value in one place, but changing the type of an in-use object is rejected. DHCP leases require exactly one Host, MAC, or DUID value; route objects also require one value.
 
 Select multiple unused rows to reveal **Bulk Delete**. Sylve checks every selected object first and blocks deletion if any is used by a firewall rule, DHCP lease, VM, jail, switch, or static route. Bulk deletion is all-or-nothing.
+</Commander>
+
+<Zen>
+Select an object's name, or choose **Edit** from its actions menu, to open it. Editing is the right way to change a value in one place; saved changes apply to every reference right away. While an object is in use, its type is locked. DHCP leases require exactly one Host, MAC, or DUID value; route objects also require one value.
+
+**Delete** in the actions menu, and the checkbox for bulk selection, are unavailable for objects in use. Tick several unused objects, then select **Delete Selected** to remove them together. Bulk deletion is all-or-nothing.
+</Zen>
 
 A MAC object used as a Standard Switch's bridge identity must contain exactly one valid non-zero unicast address. While that object is in use, Sylve prevents edits that would violate the single-value requirement.
