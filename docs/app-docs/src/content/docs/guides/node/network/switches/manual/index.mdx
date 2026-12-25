@@ -3,8 +3,11 @@ title: Manual Switches
 description: Register an existing FreeBSD bridge for use by Sylve without changing its configuration.
 ---
 
-import createManualSwitch from "./add.webp";
-import manualSwitchList from "./table.webp";
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
+import createManualSwitch from './add.webp';
+import createManualSwitchZen from './add-zen.webp';
+import manualSwitchList from './table.webp';
+import manualSwitchListZen from './table-zen.webp';
 
 A Manual Switch is an existing FreeBSD bridge that Sylve registers by name. It is the escape hatch for a bridge whose configuration is already managed outside Sylve; for example in `rc.conf` or your own automation; but that you still want to select for jail and VM networking.
 
@@ -35,18 +38,34 @@ The offloads on `em0` are intentionally disabled. FreeBSD can renegotiate or cha
 
 ## Import the bridge
 
+<Commander>
 Open **Network → Switches → Manual**, select **New**, give the switch a Sylve-facing name, and choose the existing bridge. The bridge picker only offers eligible bridges that are not already registered as a Standard or Manual Switch.
+</Commander>
 
-<img
-  src={createManualSwitch.src}
-  alt="Create Manual Switch dialog filled with the name WAN and the existing bridge0 bridge"
+<Zen>
+Open **Network → Switches → Manual**, select **New Switch**, give the switch a Sylve-facing name, and choose the existing **Bridge**; when only one bridge is unused, it is selected for you. **Members** shows the bridge's current member interfaces. Select **Add Switch** to register it. The bridge picker only offers eligible bridges that are not already registered as a Standard or Manual Switch, and **New Switch** is unavailable when there are none.
+</Zen>
+
+<ModeImage
+    commander={createManualSwitch}
+    zen={createManualSwitchZen}
+    alt="Create Manual Switch dialog filled with the name WAN and the existing bridge0 bridge"
+    zenAlt="New Switch dialog filled with the name Lab and an unused bridge that has no members yet"
 />
 
+<Commander>
 The example imports the independently configured `bridge0` as **WAN**. Creating it stores the association in Sylve; it does not run network configuration against `bridge0`.
+</Commander>
 
-<img
-  src={manualSwitchList.src}
-  alt="Manual Switches table showing WAN associated with bridge0"
+<Zen>
+The example registers an unused bridge as **Lab**; the table below shows `bridge0` registered as **WAN**. Creating a Manual Switch stores the association in Sylve; it does not run network configuration against the bridge.
+</Zen>
+
+<ModeImage
+    commander={manualSwitchList}
+    zen={manualSwitchListZen}
+    alt="Manual Switches table showing WAN associated with bridge0"
+    zenAlt="Manual Switches table showing WAN on bridge0 with its member em0, VLAN filtering off, and the guests that use it"
 />
 
 After it is registered, **WAN** is available in the network selection for jails and VMs. Select it exactly as you would any other switch:
@@ -58,12 +77,19 @@ After it is registered, **WAN** is available in the network selection for jails 
 
 No bridge port, IP address, route, DHCP setting, VLAN setting, firewall rule, or media/offload setting is derived from the Manual Switch record. Manage those in `rc.conf`, an `rc.d` script, or your own configuration system.
 
- 
 ## Table and usage
 
-The Manual Switches table shows the name, host bridge, VLAN filtering state, and default access VLAN when present. Sylve reads VLAN filtering from the bridge (**Filtered**, **Not Filtered**, or **Unknown**) and does not change it. The Zen view also shows live bridge **Members** and **Used By** references.
+<Commander>
+The Manual Switches table shows the name, host bridge, VLAN filtering state, and default access VLAN when present. Sylve reads VLAN filtering from the bridge (**Filtered**, **Unfiltered**, or **Unavailable** when the bridge cannot be inspected) and does not change it.
 
-Select an unused switch and choose **Edit** to point it at another unused bridge; the editor keeps the name fixed because permissions and references use it. Changes are refused while anything uses the switch.
+Select a switch and choose **Delete** to remove its registration. Commander does not edit Manual Switches; delete and register the switch again, or use Zen, to point it at another bridge.
+</Commander>
+
+<Zen>
+The Manual Switches table shows the name and host bridge, the bridge's live **Members**, its **VLAN Filtering** state, and **Used By** references. Sylve reads VLAN filtering from the bridge (**Filtered**, **Not Filtered**, or **Unknown** when the bridge cannot be inspected) and does not change it.
+
+Select an unused switch's name, or choose **Edit** from its actions menu (the three dots), to point it at another unused bridge; the editor keeps the name fixed because permissions and references use it. Changes are refused while anything uses the switch, so for a switch in use the menu offers **View Details** instead, which shows its settings read-only. **Delete** removes the registration.
+</Zen>
 
 ## Operational constraints
 
@@ -72,7 +98,6 @@ Select an unused switch and choose **Edit** to point it at another unused bridge
 - Sylve verifies that the selected interface exists and is a FreeBSD bridge when it is created or edited. If the bridge is renamed or removed later, restore the host bridge or point the registration at another unused bridge.
 - Bridge changes and deletion are refused while a VM, jail, container network, DHCP configuration, route, firewall rule, Dynamic DNS, mDNS, Samba, or WireGuard reference uses the switch.
 - Deletion only removes Sylve's registration; it never destroys the FreeBSD bridge.
- 
 
 :::tip
 Treat the Manual Switch record as a pointer to host configuration. Keep the bridge name stable, manage its lifecycle outside Sylve, and use the [Interfaces](/guides/node/network/interfaces/) page to verify that it is present and active before starting workloads that depend on it.
