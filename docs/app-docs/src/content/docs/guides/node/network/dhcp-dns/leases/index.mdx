@@ -3,43 +3,81 @@ title: Leases
 description: Inspect dynamic clients and reserve fixed addresses with DHCP static leases.
 ---
 
-import staticLease from "./static-lease.webp";
-import leasesTable from "./table.webp";
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
+import staticLease from './static-lease.webp';
+import staticLeaseZen from './static-lease-zen.webp';
+import leasesTable from './table.webp';
+import leasesTableZen from './table-zen.webp';
 
 A lease records the address assigned to a DHCP client. This page brings together two sources:
 
-- **Dynamic** leases are the clients currently recorded by the DHCP service. Their expiry is the timestamp reported by the service; an expiry of `0` is shown as **Never**.
-- **Static** leases are persistent reservations managed by Sylve. They always display **Never** and take precedence when the matching client requests an address.
+- **Dynamic** leases are the clients currently recorded by the DHCP service, with the expiry it reports.
+- <Commander inline>**Static**</Commander><Zen inline>**Reserved**</Zen> leases are persistent reservations managed by Sylve. They never expire, and the matching client always gets the reserved address.
 
-The table identifies each client, its hostname and address, the pool and switch for static leases, and the lease expiry. Select one row to edit or delete a static reservation. A selected dynamic row can be deleted to remove its active lease; the client can request another one afterwards.
-
-<img
-  src={leasesTable.src}
-  alt="The Leases table with a static LAN reservation"
+<ModeImage
+  commander={leasesTable}
+  zen={leasesTableZen}
+  alt="The Leases table with a static LAN reservation for caddy at 192.168.12.60"
+  zenAlt="Zen Leases table with the caddy reservation at 192.168.12.60, its MAC object, Reserved type, and Never expiry"
 />
+
+<Commander>
+
+The table shows each lease's **Type**, **Identifier** (MAC address or DUID), **Hostname**, **IP Address**, and **Expiry**; static leases also show their **Range** and **Switch**. An expiry of `0` is shown as **Never**.
+
+Select a static lease to **Edit** or **Delete** it. Select a dynamic lease and click **Delete** to remove it from the DHCP service; the client can request another one afterwards.
+
+</Commander>
+
+<Zen>
+
+The table shows each lease's **Name** and comments, **Address**, **Client ID** (MAC address or DUID), **Type**, and when it **Expires**. Under the address and client ID, Sylve shows the range's switch and any objects the reservation uses. The **Type** column also says whether a client is currently using the lease (**In use**) or not (**Not in use**).
+
+Click a reservation's name to edit it, or use its **⋯** menu to **Edit** or **Delete** it. A dynamic lease's menu has:
+
+- **Reserve**, which opens **New Reservation** filled in with the client's name, address, and client ID, so it keeps that address. It is unavailable when no range of that family hands out addresses.
+- **Release**, which removes the lease from the DHCP service; the client can request another one afterwards.
+
+</Zen>
 
 ## Create a static lease
 
-Create the client identifier as a [Network Object](/guides/node/network/objects/) first. The reserved address can either reference a **single-value Host(s)** object or be typed directly in the form; typed addresses are stored on the reservation itself.
+<Commander>
+
+Click **New** to open **Create DHCP Lease**. The client identifier comes from a [network object](/guides/node/network/objects/), so create it first. The reserved address can either reference a **single-value Host(s)** object or be typed directly; typed addresses are stored on the reservation itself.
 
 For an IPv4 DHCP range, provide:
 
-- A **single-value MAC(s)** object for the client identifier.
+- A **single-value MAC(s)** object for the **Identifier**.
 - A **single-value Host(s)** object containing an IPv4 address, or type the address directly.
 
 For an IPv6 DHCP range, replace the MAC object with a **single-value DUID(s)** object, and select a Host(s) object containing an IPv6 address or type the address directly. A DUID is the DHCPv6 client identifier; it is not a MAC address.
 
-Choose the **Range** first. Sylve then limits the Identifier picker to the object kind and address family that the range accepts, and limits the IP Address picker to Host(s) objects of the matching family. Type an address and press Enter to use it instead of an object. The hostname must be a valid DHCP hostname: it starts and ends with a letter or digit, may contain single `-` or `_` characters, and cannot contain doubled separators. **Comments** are optional and are kept with the reservation.
+Choose the **Range** first. Sylve then limits the **Identifier** picker to the object kind and address family that the range accepts, and the **IP Address** picker to Host(s) objects of the matching family. Type an address and press Enter to use it instead of an object.
 
-In this IPv4 example, `LAN Caddy MAC` identifies the client and `LAN Caddy Address` reserves `192.168.12.60` for `caddy` from the LAN pool (`192.168.12.50` to `192.168.12.200`).
+</Commander>
 
-<img
-  src={staticLease.src}
-  alt="A complete IPv4 static DHCP lease form for caddy"
+<Zen>
+
+Click **New Reservation**, or choose **Reserve** on a dynamic lease. Choose the **Range** first: it decides whether the client is identified by a **MAC Address** (IPv4) or a **DUID** (IPv6). SLAAC-only ranges hand out no addresses, so they cannot be chosen.
+
+Type the client's MAC address or DUID, and the **IP Address** to reserve, or click **Use Object** beside either field to pick a single-value [network object](/guides/node/network/objects/) instead: a MAC(s) or DUID(s) object for the client, and a Host(s) object of the range's family for the address. A DUID is the DHCPv6 client identifier; it is not a MAC address. Copy it from a dynamic lease when the client already has one. Click **Reserve Address** to save.
+
+</Zen>
+
+The <Commander inline>**Hostname**</Commander><Zen inline>**Name**</Zen> is the name the node gives the client in DNS; with a [local domain](/guides/node/network/dhcp-dns/config/) set, it also answers with the domain added. It must be a valid DHCP hostname of up to 63 bytes: it starts and ends with a letter or digit, may contain single `-` or `_` characters, and cannot contain doubled separators. **Comments** are optional and are kept with the reservation.
+
+In this IPv4 example, `LAN Caddy MAC` identifies the client and `LAN Caddy Address` reserves `192.168.12.60` for `caddy` on the LAN switch, whose pool runs from `192.168.12.50` to `192.168.12.200`.
+
+<ModeImage
+  commander={staticLease}
+  zen={staticLeaseZen}
+  alt="Edit DHCP Lease dialog for caddy on the LAN range with the LAN Caddy MAC identifier and LAN Caddy Address"
+  zenAlt="Edit Reservation editor for caddy on the LAN IPv4 range using the LAN Caddy MAC and LAN Caddy Address objects"
 />
 
 ### Reservation rules
 
-Each reservation belongs to one DHCP range. Within that range, Sylve prevents duplicate hostnames, duplicate reserved addresses (whether typed or selected as an object), MAC objects, and DUID objects. Keep the chosen Host(s) object in the same address family as the range; IPv4 ranges accept MAC identifiers only, while IPv6 ranges accept DUID identifiers only.
+Each reservation belongs to one DHCP range. Within that range, Sylve prevents duplicate hostnames (ignoring case), duplicate reserved addresses, and duplicate MAC addresses or DUIDs, whether they are typed or come from objects. IPv4 ranges accept MAC identifiers only, while IPv6 ranges accept DUID identifiers only, and the reserved address must be in the range's family.
 
-Static reservations are useful for services that need a stable address, such as Caddy, a printer, or a monitoring target. The reserved address must lie inside the selected switch's subnet and cannot be this node's own address, but it may be outside the dynamic pool; addresses outside the pool are never handed out dynamically to another client. Configure a DHCP range for the matching address family and attach its switch in [DHCP configuration](/guides/node/network/dhcp-dns/config/) first.
+Static reservations are useful for services that need a stable address, such as Caddy, a printer, or a monitoring target. The reserved address must lie inside the switch's subnet and cannot be the node's own address, but it may be outside the dynamic pool; addresses outside the pool are never handed out dynamically to another client. Configure a [DHCP range](/guides/node/network/dhcp-dns/ranges/) for the matching address family, on a switch turned on in the [DHCP configuration](/guides/node/network/dhcp-dns/config/), first.

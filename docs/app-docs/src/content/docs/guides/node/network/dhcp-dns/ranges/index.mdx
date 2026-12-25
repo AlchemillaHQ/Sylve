@@ -3,49 +3,137 @@ title: Ranges
 description: Create IPv4 DHCP and IPv6 DHCPv6 or Router Advertisement ranges on enabled switches.
 ---
 
-import config from './config.webp';
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
+import config from '../config/update.webp';
+import configZen from '../config/settings-zen.webp';
+import table from './table.webp';
+import tableZen from './table-zen.webp';
 import ipv4 from './ipv4.webp';
+import ipv4Zen from './ipv4-zen.webp';
 import ipv6 from './ipv6.webp';
+import ipv6Zen from './ipv6-zen.webp';
 
-A range is the dynamic address pool served by Sylve's DHCP & DNS service for one enabled switch. Create one range per address family; the IP type cannot be changed after creation.
+A range is the dynamic address pool served by Sylve's DHCP & DNS service on one enabled switch. A switch can have one IPv4 range and one IPv6 range; a range's family cannot be changed after it is created.
 
 ## Enable the switch first
 
-Before a switch appears in the range form, enable it from **Network → DHCP & DNS → Config**. Choose **Update**, select the switch, and save. This enables Sylve's DHCP & DNS service on that bridge; it does not make the switch's DHCP checkbox a client setting.
+Before a switch can have a range, turn it on in the DHCP & DNS [configuration](/guides/node/network/dhcp-dns/config/). <Commander inline>Open **Network → DHCP & DNS → Config**, choose **Update**, select the switch, and save.</Commander><Zen inline>Open **Network → DHCP & DNS → Settings**, check the switch, and click **Save Changes**. **New Range** is unavailable until at least one switch is on.</Zen> This lets Sylve's DHCP & DNS service answer on that bridge; it is not the switch's own DHCP client setting.
 
-The switch also needs an address in the selected family. A VLAN-filtered Standard Switch needs a Host VLAN before it can serve DHCP. In the Zen layout, **New Range** is unavailable until at least one switch is enabled.
+The switch also needs an address in the range's family. A VLAN-filtering Standard Switch needs a Host VLAN before it can serve DHCP.
 
-<img src={config.src} alt="Update DHCP Configuration dialog with LAN selected as a DHCP and DNS switch" />
+<ModeImage
+  commander={config}
+  zen={configZen}
+  alt="Update DHCP Configuration dialog with LAN selected as a DHCP and DNS switch"
+  zenAlt="DHCP & DNS Settings page with the LAN switch turned on"
+/>
 
 ## LAN pools
 
-The existing `LAN` switch has `192.168.67.1/24` and `fd12::1/64` configured, so the following pools are valid and avoid the bridge address:
+The `LAN` switch has `192.168.12.1/24` and `fd12::1/64`, so the following pools are valid and leave out the switch's own address:
 
-| Type | Start | End | Expiry |
+| Family | Start | End | Lease time |
 | --- | --- | --- | --- |
-| IPv4 | `192.168.67.50` | `192.168.67.200` | `86400` seconds (one day) |
-| IPv6 | `fd12:6767::100` | `fd12:6767::ffff` | `86400` seconds (one day) |
+| IPv4 | `192.168.12.50` | `192.168.12.200` | One day |
+| IPv6 | `fd12::100` | `fd12::ffff` | One day |
 
-Create the IPv4 pool by selecting **IPv4**, `LAN`, the start and end addresses, and the lease expiry.
+<Commander>
 
-<img src={ipv4.src} alt="Create DHCP Range dialog for the LAN IPv4 pool from 192.168.67.50 to 192.168.67.150" />
+Click **New** to open **Create DHCP Range**. For the IPv4 pool, set **IP Type** to **IPv4**, enter the **Start IP** and **End IP**, choose `LAN` as the **Switch**, and set **Expiry** to `1d`. For the IPv6 pool, choose **IPv6** and use addresses from the `fd12::/64` prefix. Editing an existing range opens the same form as **Edit DHCP Range**, without **IP Type**.
 
-For the IPv6 pool, choose **IPv6** and use addresses from the `fd12:6767::/64` prefix.
+</Commander>
 
-<img src={ipv6.src} alt="Create DHCP Range dialog for the LAN IPv6 pool from fd12:6767::50 to fd12:6767::ffff" />
+<Zen>
+
+Click **New Range**. Choose `LAN` as the **Switch**, keep **IPv4** as the **Family**, enter the first and last address under **Address Pool**, and set **Lease Time** to `1` **Days**. The empty pool fields show suggested addresses from the switch's subnet. For the IPv6 pool, choose **IPv6** and a **Mode**, then use addresses from the `fd12::/64` prefix. Click a switch name in the table to edit its range.
+
+</Zen>
+
+<ModeImage
+  commander={ipv4}
+  zen={ipv4Zen}
+  alt="Edit DHCP Range dialog for the LAN IPv4 pool from 192.168.12.50 to 192.168.12.200 with a one-day expiry"
+  zenAlt="Edit IPv4 Range editor for LAN with the address pool 192.168.12.50 to 192.168.12.200 and a one-day lease time"
+/>
+
+<ModeImage
+  commander={ipv6}
+  zen={ipv6Zen}
+  alt="Edit DHCP Range dialog for the LAN IPv6 pool from fd12::100 to fd12::ffff with Default Router checked"
+  zenAlt="Edit IPv6 Range editor for LAN in DHCPv6 mode with Advertise as Default Router checked and the pool fd12::100 to fd12::ffff"
+/>
 
 ## Field behavior
 
+<Commander>
+
 | Field | Meaning |
 | --- | --- |
-| **IP Type** | IPv4 or IPv6. The selection is permanent for that range. |
-| **Start IP / End IP** | Inclusive lease bounds. They must be ordered, match the selected family, and lie inside the selected switch's subnet. |
-| **Switch** | Exactly one enabled Standard or Manual Switch. A switch accepts only one range per family. |
-| **Expiry** | Lease duration in seconds; `0` is an infinite lease where supported. |
+| **IP Type** | IPv4 or IPv6. Only shown when creating a range. |
+| **Start IP / End IP** | Inclusive pool bounds. They must be in order, match the family, and lie inside the selected switch's subnet. |
+| **Switch** | One enabled Standard or Manual Switch. A switch accepts only one range per family. |
+| **Expiry** | Lease time as a number with an optional unit: `30m`, `12h`, `1d`, or plain seconds. `0` or `infinite` makes leases never expire. Otherwise it must be at least 2 minutes. |
 | **RA Only** | IPv6 only. Send Router Advertisements without a DHCPv6 address pool; leave both addresses empty for this mode. |
-| **SLAAC** | IPv6 only. Advertise the prefix for stateless client autoconfiguration. It may be combined with DHCPv6 for clients that need DHCPv6 options. |
+| **SLAAC** | IPv6 only. Advertise the prefix for stateless client autoconfiguration as well. It may be combined with DHCPv6 for clients that need DHCPv6 options. |
+| **Default Router** | IPv6 only. Also offer the node as the switch's default IPv6 router in its Router Advertisements. See [Default router](#default-router). |
 
-IPv4 ranges cannot use **RA Only** or **SLAAC**. Avoid including bridge addresses, gateways, static leases, or infrastructure addresses in a pool.
+</Commander>
+
+<Zen>
+
+| Field | Meaning |
+| --- | --- |
+| **Switch** | One enabled Standard or Manual Switch. The list shows each switch's addresses in the chosen family, and greys out switches that are off, layer 2 only, or already have a range in that family. |
+| **Family** | **IPv4** for classic DHCP, or **IPv6** for DHCPv6 and Router Advertisements. It cannot change once the range exists. |
+| **Mode** | IPv6 only. **DHCPv6** hands out addresses from the pool. **DHCPv6 + SLAAC** also lets clients make an address of their own from the prefix. **SLAAC Only** advertises the prefix without a pool, so the address fields disappear. |
+| **Advertise as Default Router** | IPv6 only. Also offer the node as the switch's default IPv6 router in its Router Advertisements. See [Default router](#default-router). |
+| **Address Pool** | The first and last address handed out, inclusive. They must be in order and inside the switch's subnet. |
+| **Lease Time** | How long a client keeps an address before it must renew: an amount in **Seconds**, **Minutes**, **Hours**, or **Days**, at least 2 minutes, or **Never Expires**. New ranges start at 12 hours. |
+
+</Zen>
+
+A pool must not include the switch's own address, the subnet's network address, or the IPv4 broadcast address; Sylve refuses it otherwise. Also keep gateways, static leases, and other infrastructure addresses out of the pool. IPv4 ranges cannot use Router Advertisement settings.
+
+### Default router
+
+With an IPv6 range, the node sends Router Advertisements on the switch. They always tell clients how to get an address. With <Commander inline>**Default Router**</Commander><Zen inline>**Advertise as Default Router**</Zen> on, they also offer the node as the switch's default IPv6 router. Turn it off when another router serves the switch, or when the node cannot route the switch's IPv6 traffic.
+
+A new range on a Standard Switch that gets its own IPv6 address by SLAAC starts with this off; otherwise it starts on.
+
+## The ranges table
+
+<ModeImage
+  commander={table}
+  zen={tableZen}
+  alt="DHCP Ranges table listing the LAN IPv4 and IPv6 ranges with their start and end addresses and a 1d expiry"
+  zenAlt="Zen DHCP Ranges table listing the LAN IPv4 and IPv6 ranges, their pools, one-day lease times, reservations, and Serving status"
+/>
+
+<Commander>
+
+The table lists each range's **Type**, **Switch**, **Start IP**, **End IP**, and **Expiry**. Select a row to **Edit** or **Delete** it.
+
+</Commander>
+
+<Zen>
+
+The table lists each range's **Switch**, **Family** and mode, **Pool**, **Lease Time**, **Reservations** (its static leases), and **Status**. Use a row's **⋯** menu to **Edit** or **Delete** it.
+
+**Status** checks the range against the switch's current addresses:
+
+| Status | Meaning |
+| --- | --- |
+| **Serving** | The range is handing out addresses. |
+| **Server Off** | The DHCP Server service is turned off in **System → Services**. |
+| **No Switch** | The range's switch no longer exists, so nothing is served. |
+| **No Address** | The switch has no address in the range's family, so clients get nothing from it. |
+| **Outside Subnet** | The pool no longer fits the switch's subnet. Edit it to match. |
+| **Overlaps Node** | The pool includes the node's own address on the switch. Edit it to leave that out. |
+| **Configured** | The switch's addresses couldn't be checked. |
+
+</Zen>
+
+Deleting a range also deletes its [static leases](/guides/node/network/dhcp-dns/leases/).
 
 :::note
 FreeBSD guests generally support SLAAC without extra software. DHCPv6 address assignment requires a DHCPv6 client in the guest.

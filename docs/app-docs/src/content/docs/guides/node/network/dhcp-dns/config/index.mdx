@@ -3,44 +3,64 @@ title: Configuration
 description: Configure the switches and DNS behavior managed by Sylve’s DHCP & DNS service.
 ---
 
-import { ModeImage, Zen } from "@/components/ui-mode";
+import { Commander, ModeImage, Zen } from "@/components/ui-mode";
 import table from "./table.webp";
 import update from "./update.webp";
+import settingsZen from "./settings-zen.webp";
 
-This page is the shared configuration for Sylve's DHCP & DNS service. It decides which switches the service binds to, which upstream resolvers it uses, and how lease hostnames are qualified. It does not create address pools: add those separately in [Ranges](/guides/node/network/dhcp-dns/ranges/).
+This page is the shared configuration for Sylve's DHCP & DNS service, which runs dnsmasq. It decides which switches the service answers on, which upstream resolvers it forwards to, and which local domain it uses. It does not create address pools: add those separately in [Ranges](/guides/node/network/dhcp-dns/ranges/). <Commander inline>Open it from **Network → DHCP & DNS → Config**.</Commander><Zen inline>Open it from **Network → DHCP & DNS → Settings**.</Zen>
 
 :::note
-Enable the **DHCP Server** service from **System → Services** for the node to serve DHCP and DNS.
+Enable the **DHCP Server** service from **System → Services** for the node to serve DHCP and DNS. While it is off, saving only stores the configuration.
 :::
 
-The configuration currently enables the `LAN` switch, uses three upstream resolvers, and qualifies lease hostnames under `lan`.
+The configuration here enables the `LAN` switch, uses three upstream resolvers, and uses the local domain `lan`.
 
 <ModeImage
   commander={table}
+  zen={settingsZen}
   alt="DHCP and DNS Configuration table showing the LAN switch, lan domain, Expand Hosts, and DNS servers"
+  zenAlt="DHCP & DNS Settings page with the LAN switch on, WAN off, local domain lan, Expand Hosts checked, and three upstream DNS servers"
 />
 
 ## Update the configuration
 
-Choose **Update** to edit the complete configuration. The switch picker contains both Standard and Manual Switches. Selecting a switch authorizes the DHCP & DNS service to bind to that bridge; it does not create a DHCP range or change the bridge's own network settings.
+<Commander>
+
+Choose **Update** to edit the complete configuration in **Update DHCP Configuration**, then click **Save**. The **Switches** picker contains both Standard and Manual Switches.
 
 <ModeImage
   commander={update}
   alt="Update DHCP Configuration dialog with domain lan, three DNS servers, LAN selected, and Expand Hosts enabled"
 />
 
-| Field            | What it controls                                                                                                                                                                                                                  |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Domain**       | The local DNS suffix for DHCP hostnames, such as `lan`. It is optional, normalized to lowercase, and must be a valid DNS domain name (up to 253 bytes).                                                                           |
-| **DNS Servers**  | IP addresses of upstream resolvers used by dnsmasq for names it cannot answer locally. <Zen inline>Zen mode labels this field **Upstream DNS Servers**.</Zen> Enter IPv4 and/or IPv6 addresses; when empty, dnsmasq uses the servers from `/etc/resolv.conf`. Sylve removes duplicate addresses and accepts at most 16. These are forwarders, not DHCP address pools. |
-| **Switches**     | The Standard or Manual Switch bridges on which dnsmasq listens. DHCP ranges and IPv6 Router Advertisements only operate through an enabled switch. Up to 256 switches can be selected.                                            |
-| **Expand Hosts** | When enabled, dnsmasq also makes lease names available with the configured domain. For example, a lease named `caddy` with domain `lan` can resolve as `caddy.lan`. The unqualified hostname remains useful on the local network. |
+</Commander>
+
+<Zen>
+
+The page is the form. Edit the **Switches** and **DNS** sections in place, then click **Save Changes** in the bar at the bottom; **Reset** discards your edits. Each switch shows its bridge and its addresses.
+
+Some switches cannot be changed, and hovering over the checkbox says why:
+
+- A switch with a DHCP range stays on until you delete its ranges.
+- A [VLAN-filtering switch](/guides/node/network/switches/standard/#vlan-filtering) without a Host VLAN is layer 2 only and cannot be turned on.
+
+</Zen>
+
+Turning a switch on lets the DHCP & DNS service answer on that bridge. It does not create a DHCP range or change the bridge's own network settings.
+
+| Field | What it controls |
+| --- | --- |
+| **Switches** | The Standard or Manual Switches on which dnsmasq listens. DHCP ranges and IPv6 Router Advertisements only operate on an enabled switch. For a VLAN-filtering Standard Switch, dnsmasq listens on its Host VLAN interface. Up to 256 switches can be selected. |
+| <Commander inline>**Domain**</Commander><Zen inline>**Local Domain**</Zen> | The local DNS domain, such as `lan`. DHCP clients get it, and their hostnames also resolve with it added: a client named `caddy` answers as both `caddy` and `caddy.lan`. It is optional, normalized to lowercase, and must be a valid DNS domain name (up to 253 bytes). |
+| <Commander inline>**DNS Servers**</Commander><Zen inline>**Upstream DNS Servers**</Zen> | IP addresses of upstream resolvers that dnsmasq forwards to for names it cannot answer locally. Enter IPv4 and/or IPv6 addresses; when empty, dnsmasq uses the servers from `/etc/resolv.conf`. Sylve removes duplicate addresses and accepts at most 16. These are forwarders, not DHCP address pools. |
+| **Expand Hosts** | Adds the local domain to plain names from the node's `/etc/hosts` too, the same way it does for DHCP clients. For example, a `/etc/hosts` entry for `nas` also answers as `nas.lan`. |
 
 ## A practical LAN setup
 
-For the LAN shown above, keep `LAN` selected, set the domain to `lan`, and enable **Expand Hosts**. Add resolver addresses that are reachable from the node; here `1.1.1.1`, `1.0.0.1`, and `8.8.8.8`. Then create the IPv4 and IPv6 pools on the LAN switch and add static reservations such as `caddy` where a stable address is needed.
+For the LAN shown above, keep `LAN` selected, set the domain to `lan`, and enable **Expand Hosts**. Add resolver addresses that are reachable from the node; here `1.1.1.1`, `1.0.0.1`, and `8.8.8.8`. Then create the IPv4 and IPv6 pools on the LAN switch, and add static leases such as `caddy` where a stable address is needed.
 
-The service uses the selected switch bridge names when it writes its dnsmasq configuration. Changes are applied as a single update: Sylve writes the generated configuration, restarts dnsmasq, and only commits the database change when the runtime update succeeds. If applying it fails, it restores the prior runtime configuration.
+Changes are applied as a single update: Sylve writes the generated dnsmasq configuration, restarts dnsmasq, and only saves the change when the restart succeeds. If it fails, Sylve restores the previous configuration. The restart briefly interrupts DHCP and DNS.
 
 :::caution
 Do not remove or disable a switch that still has DHCP ranges. Sylve rejects that change so an existing range cannot be left without an enabled listening interface. Remove or move the ranges first.
@@ -49,5 +69,5 @@ Do not remove or disable a switch that still has DHCP ranges. Sylve rejects that
 ## What this page does not configure
 
 - It does not enable DHCP or SLAAC _clients_ on a switch. Those are Standard Switch settings for the node itself.
-- It does not make the listed DNS servers available as arbitrary records. They are dnsmasq upstream resolvers; local lease-name resolution comes from DHCP leases and the domain/Expand Hosts settings.
-- It does not preserve hand edits to dnsmasq configuration. Sylve regenerates its managed configuration whenever DHCP, ranges, leases, or dependent network objects change.
+- It does not create DNS records. The upstream servers are forwarders; local names come from DHCP leases, static lease hostnames, and `/etc/hosts`.
+- It does not preserve hand edits to the dnsmasq configuration. Sylve regenerates it whenever DHCP settings, ranges, leases, or dependent network objects change.
