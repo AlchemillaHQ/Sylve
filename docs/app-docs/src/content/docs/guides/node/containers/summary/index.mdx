@@ -3,15 +3,26 @@ title: Summary
 description: Monitor a container, control its lifecycle, read its logs, update its image, and delete it.
 ---
 
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
 import containerSummaryOverview from './container-summary-overview.webp';
+import containerSummaryOverviewZen from './container-summary-overview-zen.webp';
 import containerSummaryLogs from './container-summary-logs.webp';
+import containerSummaryLogsZen from './container-summary-logs-zen.webp';
 import containerSummaryDelete from './container-summary-delete.webp';
+import containerSummaryDeleteZen from './container-summary-delete-zen.webp';
 
-The **Summary** page shows a container's state, resource use, image, and network, with buttons to start, stop, update, and delete it.
+The **Summary** view shows a container's state, resource use, image, and network, with controls to start, stop, update, and delete it.
 
-<img src={containerSummaryOverview.src} alt="Summary of a running container showing status, CPU and memory usage, the description, the Guest Information card, and the CPU and memory charts" />
+<ModeImage
+  commander={containerSummaryOverview}
+  zen={containerSummaryOverviewZen}
+  alt="Summary of the running Uptime Kuma container showing status, CPU and memory usage, the description, Guest Information, and the CPU Usage chart"
+  zenAlt="Uptime Kuma 200 summary in Zen mode with CPU 0% of the host's cores, Memory 2.2% of the host's memory, Details showing the Default network at 10.89.0.2, published port 3001 → 3001, and the Image panel with title Uptime Kuma, version 2.5.13, 3.84 GiB, and exposed port 3001/tcp"
+/>
 
 ## Current state
+
+<Commander>
 
 | Item | Meaning |
 | --- | --- |
@@ -26,9 +37,30 @@ Hover over the title and select the pencil to change it. This changes the **Titl
 
 The **Description** box saves as you type.
 
+</Commander>
+
+<Zen>
+
+The header shows the container's display name and ID, a status dot and state such as **Running** with how long ago it started, or **Stopped**. For a stack member it also shows the stack name. During a task it shows the task, such as **Starting**, **Stopping**, **Updating**, or **Deleting**.
+
+| Panel | Shows |
+| --- | --- |
+| **CPU** | Current CPU use as a percentage of the CPU limit, or of all the node's cores when it has none. The header shows **N Cores** or **No Limit**. A stopped container shows **Not Running**. |
+| **Memory** | Current memory use as a percentage of the memory limit, or of the node's memory when it has none. The header shows the limit or **No Limit**. A stopped container shows **Not Running**. |
+| **Details** | **Name**, **Image**, **Image OS**, **Pool**, **Network** and address, **Published Ports**, **Stack** when set, **Start at Boot** and order, **Restart Policy**, **Started** or **Stopped** time, and **Description**. |
+| **Image** | The image's **Title**, **Version**, **Size**, **Image ID**, **Digest**, **Homepage**, **Exposed Ports**, and **Volumes**. |
+
+Select **Edit** in the **Details** panel to change **Display Name**, **Name**, and **Description** in the **Edit General** dialog. **Save Changes** saves the display name and description without recreating the container. Changing **Name** changes the button to **Save and Recreate**. A newer image build shows a notice in the **Image** panel.
+
+</Zen>
+
 ## Guest information
 
-Switch the card between **Container**, **Image**, and **Network**.
+<Commander>
+
+For a running FreeBSD container, the **Guest Information** card appears below the identity and description cards when live guest inspection succeeds. It is hidden while the container is stopped or the information is unavailable.
+
+Use the selector to switch between **Container**, **Image**, and **Network**:
 
 | View | Shows |
 | --- | --- |
@@ -36,11 +68,31 @@ Switch the card between **Container**, **Image**, and **Network**.
 | **Image** | The image's title, description, version and digest, size, homepage, exposed ports, and declared volumes, read from the image's labels. |
 | **Network** | Network and type, bridge, subnet, gateway, addresses, MAC address, hostname, and published ports. On the host network it notes that the container shares the node's network stack. |
 
+</Commander>
+
+<Zen>
+
+The **Details** and **Image** panels replace the Guest Information card. The **Image** panel is filled from the image's labels.
+
+</Zen>
+
 ## Charts
+
+<Commander>
 
 The **CPU Usage** and **Memory Usage** charts show history recorded while the container runs. Use the range selector to switch between **Hourly**, **Daily**, **Weekly**, **Monthly**, and **Yearly**. Sylve keeps container history for 70 days.
 
+</Commander>
+
+<Zen>
+
+The **CPU** and **Memory** panels show history recorded while the container runs. Use the range selector in the header to switch between **Last Hour**, **Last 24 Hours**, and **Last 30 Days**. Sylve keeps container history for 70 days. A chart that cannot load shows **The history couldn’t be loaded**; use the refresh button to try again.
+
+</Zen>
+
 ## Lifecycle actions
+
+<Commander>
 
 | State | Actions |
 | --- | --- |
@@ -53,25 +105,50 @@ The **CPU Usage** and **Memory Usage** charts show history recorded while the co
 
 The same actions are in the container's right-click menu in the left tree. With the **Fat Finger Protection** preference on, Sylve asks before Stop, Restart, Kill, and Update. While an action runs, its progress replaces the buttons.
 
+</Commander>
+
+<Zen>
+
+The header shows a primary **Stop** button while the container runs and a **Start** button while it is stopped. **More actions** contains **Restart**, **Kill**, **Update Image**, **Migrate**, and **Delete**. The same actions are in the container's actions menu on **Containers → Instances**.
+
+- **Stop** asks the container to stop and kills it after its stop timeout.
+- **Kill** stops it immediately.
+- **Restart** stops the container with its stop timeout, then starts it.
+
+With the **Fat Finger Protection** preference on, Sylve asks before Stop, Restart, Kill, and Update. **Start** does not get that prompt. While an action runs, its progress replaces the status and the action controls are disabled.
+
+</Zen>
+
+Start, stop, and restart are queued lifecycle tasks. The state refreshes automatically, but a successful queue response only means that the task was accepted. Confirm the final state before depending on the workload.
+
 ## Open Web UI
 
-Containers deployed from the [catalog](/guides/node/containers/applications/) that serve a web interface show **Open Web UI** while running. It opens the app at:
+Containers deployed from the [catalog](/guides/node/containers/applications/) that serve a web interface show <Commander inline>**Open Web UI** while running</Commander><Zen inline>**Open** in the header and **Open Web UI** in the actions menu on **Containers → Instances**, enabled while the container runs</Zen>. It opens the app at:
 
 - its published port on the node, on a NAT network;
 - its own address, on a switch network;
-- the node's address, on the host network.
+- the node's address, on the <Commander inline>**Host**</Commander><Zen inline>**Host Network**</Zen> network.
 
 ## Logs
 
-Select **View Logs** to see the last 500 lines of the container's output. The view refreshes every few seconds while open.
+Select <Commander inline>**View Logs** in the toolbar</Commander><Zen inline>**View Log** in the **Details** panel</Zen> to open the log viewer. It shows the last 500 lines of the container's output and checks for new content every few seconds.
 
-<img src={containerSummaryLogs.src} alt="Logs dialog showing a container's recent output" />
+<ModeImage
+  commander={containerSummaryLogs}
+  zen={containerSummaryLogsZen}
+  alt="weavestream-postgres Logs dialog showing PostgreSQL initialization and startup output"
+  zenAlt="Log — weavestream-postgres dialog in Zen mode showing the last 500 lines of PostgreSQL initialization and startup output"
+/>
+
+It follows the newest output while the scroll position stays near the bottom. Scroll upward to inspect older output; return to the bottom to follow again.
+
+For application-specific logs, use the [Console](/guides/node/containers/console/) tab and inspect the appropriate files or service output inside the container.
 
 ## Update the image
 
 Sylve checks for newer versions of each container's image 5 minutes after it starts and every 6 hours after that. You can also check now from [Images](/guides/node/containers/images/#check-for-updates). Images pinned to a digest are never updated.
 
-When a newer image is found, Sylve sends a notification and shows **Update** on the Summary page and in the container's right-click menu. Updating pulls the newer image and recreates the container with the same settings and mounts. If the container was running, it is started again.
+When a newer image is found, Sylve sends a notification and <Commander inline>shows **Update** on the Summary page and in the container's right-click menu</Commander><Zen inline>shows **Update available** on **Containers → Instances**, **Newer build available** on **Images**, a notice in the Summary **Image** panel, and **Update Image** in the **More actions** menu</Zen>. Updating pulls the newer image and recreates the container with the same settings and mounts. If the container was running, it is started again.
 
 :::caution
 Updating recreates the container. Only data on its [mounts](/guides/node/containers/storage/) is kept.
@@ -79,15 +156,35 @@ Updating recreates the container. Only data on its [mounts](/guides/node/contain
 
 ## Delete a container
 
-Stop the container, then select **Delete**.
+<Commander>
 
-<img src={containerSummaryDelete.src} alt="Delete dialog with the Delete Volumes checkbox and the Volumes retained note" />
+Stop the container, then select **Delete** to open the confirmation dialog.
 
 | Option | Behavior |
 | --- | --- |
 | **Delete the whole stack** | Shown for a stack member. Deletes every container in the stack. |
 | **Delete Volumes** | Destroys the container's volumes at `<pool>/sylve/containers/<Container ID>`. Default: cleared. |
 
+</Commander>
+
+<Zen>
+
+Open **More actions** and select **Delete**, or use **Delete** in the container's actions menu on **Containers → Instances**. A running container is stopped first. A stack member also offers a **Delete the whole stack** option that names the stack.
+
+| Option | Behavior |
+| --- | --- |
+| **Delete the whole stack** | Shown for a stack member. Deletes every container in the stack, including running ones. |
+| **Delete its volumes** | Labeled with the pool name. Destroys the container's volumes at `<pool>/sylve/containers/<Container ID>`. For a whole stack the option names the stack's volumes and folders instead. Default: cleared. |
+
+</Zen>
+
+<ModeImage
+  commander={containerSummaryDelete}
+  zen={containerSummaryDeleteZen}
+  alt="Delete Container confirmation for Media site 202 with Delete Volumes cleared and the Volumes retained note"
+  zenAlt="Delete Container? dialog in Zen mode for Media site 202 on dante with the Delete its volumes on zroot checkbox cleared and the note that mounted ZFS datasets and host directories are never deleted"
+/>
+
 Deleting always removes the Podman container and its limits. Images, mounted ZFS datasets, and host directories are never removed.
 
-When **Delete Volumes** is cleared, the volumes stay on the pool. A new container created with the same Container ID uses them again.
+When volumes are not deleted, the volumes stay on the pool. A new container created with the same Container ID uses them again.
