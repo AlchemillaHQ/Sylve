@@ -3,20 +3,30 @@ title: Creation
 description: Create a FreeBSD or Linux jail and configure its storage, network, limits, and runtime options.
 ---
 
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
 import basic from './jail-create-basic.webp';
+import basicZen from './jail-create-basic-zen.webp';
 import storage from './jail-create-storage.webp';
+import storageZen from './jail-create-storage-zen.webp';
 import bootstrap from './jail-create-bootstrap.webp';
+import bootstrapZen from './jail-create-bootstrap-zen.webp';
 import fstab from './jail-create-fstab.webp';
+import fstabZen from './jail-create-fstab-zen.webp';
 import network from './jail-create-network.webp';
+import networkZen from './jail-create-network-zen.webp';
 import networkObject from './jail-create-network-object.webp';
+import networkObjectZen from './jail-create-network-object-zen.webp';
 import dns from './jail-create-dns.webp';
+import dnsZen from './jail-create-dns-zen.webp';
 import hardware from './jail-create-hardware.webp';
+import hardwareZen from './jail-create-hardware-zen.webp';
 import advanced from '../../../one-shot-guides/simple-jail/simple-jail-create-advanced.webp';
+import advancedZen from './jail-create-advanced-zen.webp';
 
-Select **Create Jail** from the Jails page to open the creation wizard. Sylve creates a dedicated ZFS dataset, copies the selected root filesystem into it, writes the jail configuration, and prepares the initial network and runtime files in one operation.
+Select <Commander inline>**Create Jail** from the Jails page</Commander><Zen inline>**New Jail** on the **Jails → Instances** page</Zen> to open the creation wizard. Sylve creates a dedicated ZFS dataset, copies the selected root filesystem into it, writes the jail configuration, and prepares the initial network and runtime files in one operation.
 
 :::note
-The node must have the Jail service enabled before the **Create Jail** action is available. Enable it from [System Services](/guides/node/system/services/).
+The node must have the Jail service enabled before the creation action is available. Enable it from [System Services](/guides/node/system/services/).
 :::
 
 Before starting, make sure the destination node has:
@@ -32,15 +42,24 @@ Give the jail an identity that is unique and easy to recognize.
 
 | Field | Purpose |
 | --- | --- |
-| **Node** | The node that will own the jail. This appears when creating from a cluster view. Changing the node clears node-specific selections such as the pool, base, switch, and MAC address. |
-| **Jail Name** | A human-readable, valid guest name. |
+| <Commander inline>**Jail Name**</Commander><Zen inline>**Name**</Zen> | A human-readable, valid guest name. |
 | **Hostname** | The hostname configured inside the jail. It is optional, but strongly recommended for service discovery, logs, and shell prompts. |
-| **Jail ID** | A numeric guest identifier from `1` to `9999`. Sylve suggests the next available value and verifies that it does not conflict with a jail or VM anywhere in the cluster. This value is also called the CTID. |
+| <Commander inline>**Jail ID**</Commander><Zen inline>**ID**</Zen> | A numeric guest identifier from `1` to `9999`. Sylve suggests the next available value and verifies that it does not conflict with a jail or VM anywhere in the cluster. This value is also called the CTID. |
 | **Description** | Optional operational context, limited to 1024 characters. |
 
-<img
-  src={basic.src}
-  alt="Create Jail wizard on the Basic tab with a selected node, name, hostname, Jail ID, and description"
+<Commander>
+The **Basic** tab also shows **Node** when creating from a cluster view. Changing the node clears node-specific selections such as the pool, base, switch, and MAC address.
+</Commander>
+
+<Zen>
+The **Basics** step also contains **Type**, with **FreeBSD** selected by default. Choose **Linux** for a Linux userland. Linux jails require a compatible Linux root filesystem and host compatibility support.
+</Zen>
+
+<ModeImage
+  commander={basic}
+  zen={basicZen}
+  alt="Create Jail dialog on the Basic tab with Jail Name Postgres, Hostname postgres, Jail ID 110, and a description"
+  zenAlt="New Jail dialog on the Basics step with Name Postgres, ID 110, Hostname postgres, FreeBSD selected, and the same description"
 />
 
 ## Storage
@@ -55,45 +74,77 @@ The selected pool must be usable, and the destination dataset must not already e
 
 ### Choose a root filesystem
 
+<Commander>
 Choose **Source**, then select **Base / Bootstrap** or **Existing ZFS**.
+</Commander>
+
+<Zen>
+On the **Base System** step, choose **A Base System** or **An Existing Dataset** in **Start From**.
+</Zen>
 
 #### Use a base or bootstrap
 
+<Commander>
 With **Base / Bootstrap** selected, the **Base** selector presents two supported source types:
 
 | Source | Use it when | Requirements |
 | --- | --- | --- |
 | **Bootstrap** | You want Sylve to prepare a supported FreeBSD pkgbase root directly on the selected pool. | The bootstrap must finish successfully before it can be selected. Its FreeBSD version must be compatible with the host. |
 | **Base/RootFS download** | You already have an extracted FreeBSD base or Linux root filesystem in Downloader. | The download must be marked **Base/RootFS**, have extraction enabled, and have status **Done**. The resulting path must be a directory. |
+</Commander>
 
-Select the download-box action beside **Base** to open **Bootstrap Jail Bases**. Choose a supported release and start the bootstrap. Sylve creates a managed dataset, configures the FreeBSD package repositories, and installs the required pkgbase content. Wait until its status is **Installed**, then select it as the jail base.
+<Zen>
+With **A Base System** selected, **Base** lists completed FreeBSD bootstraps and extracted **Base/RootFS** downloads. A bootstrap must finish successfully and its FreeBSD version must be compatible with the host. A download must be marked **Base/RootFS**, have extraction enabled, and have status **Done**; its resulting path must be a directory.
+</Zen>
 
 :::note[Bootstraps from Sylve versions before v0.3.2]
-Sylve clears these during the upgrade so they can be rebuilt with corrected metadata. Removed entries show as **Not created** and can be started again here; building one needs **pkg 2.4.0 or newer** on the node. Existing jails are not changed, but a jail copied from an older bootstrap keeps its metadata — see [Checking a jail from an older bootstrap](/guides/node/jails/updates/#checking-a-jail-from-an-older-bootstrap).
+Sylve clears these during the upgrade so they can be rebuilt with corrected metadata. Start the bootstrap again when you need it; building one needs **pkg 2.4.0 or newer** on the node. Existing jails are not changed, but a jail copied from an older bootstrap keeps its metadata — see [Checking a jail from an older bootstrap](/guides/node/jails/updates/#checking-a-jail-from-an-older-bootstrap).
 :::
 
 #### Use an existing ZFS dataset
 
+<Commander>
 With **Existing ZFS** selected, choose a mounted, self-contained jail root dataset from **Source Dataset**. Eligible sources exclude registered jails, Sylve internal datasets, encrypted roots, and unsupported layouts. The selected source must not contain a running jail, and its child datasets must use a supported layout.
 
 **Rename source dataset** is checked by default. Leave it enabled to move the source tree into the new jail and preserve its existing ZFS snapshots; uncheck it to copy.
+</Commander>
+
+<Zen>
+With **An Existing Dataset** selected, choose a mounted, self-contained jail root dataset from **Dataset**. Eligible sources exclude registered jails, Sylve internal datasets, encrypted roots, and unsupported layouts. The selected source must not contain a running jail, and its child datasets must use a supported layout.
+
+**How to Use It** defaults to **Move It**. Keep it selected to move the source tree into the new jail and preserve its existing ZFS snapshots; choose **Copy It** to copy.
+</Zen>
 
 | Option | Behavior |
 | --- | --- |
-| **Rename source dataset** enabled | Moves the selected source tree into `<pool>/sylve/jails/<Jail ID>` and preserves its existing ZFS snapshots. The destination pool must be the source pool. The source must not be referenced by another service, backup job, or active operation. |
-| **Rename source dataset** disabled | Copies the source into a new independent dataset while retaining the original source. The source's existing snapshots are not imported into the new jail. The destination needs enough free space for the estimated copy. |
+| <Commander inline>**Rename source dataset** enabled</Commander><Zen inline>**How to Use It** set to **Move It**</Zen> | Moves the selected source tree into `<pool>/sylve/jails/<Jail ID>` and preserves its existing ZFS snapshots. The destination pool must be the source pool. The source must not be referenced by another service, backup job, or active operation. |
+| <Commander inline>**Rename source dataset** disabled</Commander><Zen inline>**How to Use It** set to **Copy It**</Zen> | Copies the source into a new independent dataset while retaining the original source. The source's existing snapshots are not imported into the new jail. The destination needs enough free space for the estimated copy. |
 
-<img
-  src={storage.src}
-  alt="Create Jail wizard on the Storage tab with a selected ZFS pool and completed bootstrap or Base/RootFS download"
+<ModeImage
+  commander={storage}
+  zen={storageZen}
+  alt="Create Jail wizard on the Storage tab with Base / Bootstrap selected, pool zroot, and freebsd-15.0-base.txz chosen in Base"
+  zenAlt="New Jail dialog on the Base System step with pool zroot, A Base System selected, and Base set to freebsd-15.0-base.txz"
 />
 
 #### Bootstrap a FreeBSD base
 
-<img
-  src={bootstrap.src}
+<Commander>
+Select the download-box action beside **Base** to open **Bootstrap Jail Bases**. Choose a supported release and start the bootstrap. Wait until its status is **Installed**, then select it as the jail base.
+</Commander>
+
+<Zen>
+With **A Base System** selected and a pool chosen, use the **Download** buttons in the **Download a FreeBSD base** list. When it finishes, the base appears in **Base** for selection.
+</Zen>
+
+<ModeImage
+  commander={bootstrap}
+  zen={bootstrapZen}
   alt="Bootstrap Jail Bases dialog showing supported FreeBSD releases and their installation status"
+  zenAlt="New Jail dialog on the Base System step showing the inline list of FreeBSD bases available to download to zroot"
 />
+
+Sylve creates a managed dataset, configures the FreeBSD package repositories, and installs the required pkgbase content for each bootstrap.
 
 To use a downloaded archive instead, add it through [Downloader](/guides/node/utilities/downloader/). For example, a FreeBSD `base.txz` must be categorized as **Base/RootFS** and extracted by Downloader. Merely downloading the archive is insufficient because jail creation copies directory contents rather than extracting an archive itself.
 
@@ -103,7 +154,8 @@ The wizard does not transform one operating system into another. Select a FreeBS
 
 ### Add filesystem mounts
 
-Enable **FStab Additions** to write extra entries to the jail's managed fstab. These mounts are applied when the jail starts.
+<Commander>
+On the **Storage** tab, enable **FStab Additions** to write extra entries to the jail's managed fstab. These mounts are applied when the jail starts.
 
 The editor supports:
 
@@ -111,29 +163,45 @@ The editor supports:
 - **Simple Linux**, which generates common `devfs`, `tmpfs`, `fdescfs`, `linprocfs`, and `linsysfs` mounts below the resolved jail root.
 
 The Simple Linux preset is available only when Sylve can resolve the selected pool's managed jails mountpoint. Review generated entries before creation, especially after changing the pool or Jail ID.
+</Commander>
+
+<Zen>
+On the **Advanced** step, enter extra fstab lines in **Extra Mounts**. These mounts are applied when the jail starts.
+
+For a Linux jail, select **Add Linux Mounts** to generate common `devfs`, `tmpfs`, `fdescfs`, `linprocfs`, and `linsysfs` entries below the resolved jail root. The button is available once a pool and ID are set. Review generated entries before creation, especially after changing the pool or Jail ID.
+</Zen>
 
 :::caution[Fstab entries affect jail startup]
 Use absolute, valid mountpoints and confirm that every referenced host path exists. Invalid or unavailable mounts can prevent the jail from starting.
 :::
 
-<img
-  src={fstab.src}
-  alt="Create Jail wizard with FStab Additions enabled and the Manual and Simple Linux mode selector"
+<ModeImage
+  commander={fstab}
+  zen={fstabZen}
+  alt="Create Jail wizard on the Storage tab with FStab Additions enabled, a nullfs entry, and Manual selected"
+  zenAlt="New Jail dialog on the Advanced step with Extra Mounts filled with the nullfs entry"
 />
 
 ## Network
 
 Choose one initial networking mode. Additional interfaces can be managed after creation.
 
+<Commander>
 | Mode | Behavior | Typical use |
 | --- | --- | --- |
 | **Standard Switch** | Creates a VNET interface on a Sylve-managed bridge. | Normal isolated jail networking managed by Sylve. |
 | **Manual Switch** | Creates a VNET interface on a bridge you manage. | Existing or specialized host networking. |
 | **Inherit** | Shares selected parts of the host network stack instead of creating a VNET interface. | Simple services that do not require an isolated network stack. |
 | **None** | Creates the jail without an initial network interface. | Offline preparation or networking that will be added later. |
+</Commander>
+
+<Zen>
+Use **Connect To** to choose the initial networking mode. **No Network Yet** creates the jail without an initial network interface. **Host Network** shares selected parts of the host network stack instead of creating a VNET interface. Standard and Manual switches appear by name (for example **LAN** or **WAN**); selecting one creates a VNET interface on that switch.
+</Zen>
 
 ### Use a Standard or Manual switch
 
+<Commander>
 After selecting a switch, configure the initial interface:
 
 | Field | Purpose |
@@ -145,30 +213,63 @@ After selecting a switch, configure the initial interface:
 | **MAC Address** | An unused managed MAC object or a valid raw MAC address. If omitted, Sylve generates a unique managed MAC object. |
 | **DHCP** | Requests automatic IPv4 configuration and disables the manual IPv4 fields. FreeBSD jails only. |
 | **SLAAC** | Requests automatic IPv6 configuration and disables the manual IPv6 fields. FreeBSD jails only. |
+| **IPv6 Link-Local** | Requests an IPv6 link-local address without SLAAC or a static IPv6 address. FreeBSD jails only. |
 
 If the selected switch is VLAN filtered, the wizard also shows **Jail bridge-member policy**. An explicit policy is required:
 
 - **Access** assigns one **Access VLAN** from `1` to `4094`.
 - **Trunk** requires one or more **Tagged VLANs** from `1` to `4094` and optionally a **Native VLAN** from `1` to `4094` that is not also tagged. Tagged VLANs accept comma-separated IDs or inclusive ranges, such as `20,30-32`.
+</Commander>
+
+<Zen>
+After selecting a switch, configure the initial interface:
+
+- **IPv4** chooses **DHCP**, **Static**, or **None**. With **Static**, enter an **Address** with CIDR, such as `10.254.100.44/24`, and an optional **Gateway**. A typed address becomes a new Network object.
+- **IPv6** chooses **SLAAC**, **Static**, **Link-Local**, or **None**. With **Static**, enter an **Address** with CIDR and an optional **Gateway**. A typed address becomes a new Network object.
+- **MAC Address** defaults to **Generate Automatically**. Choose an unused MAC object or type a valid MAC address; a typed MAC becomes a new MAC object.
+- **Set DNS Servers** turns on resolver configuration for the jail, described under [Populate DNS configuration](#populate-dns-configuration).
+
+If the selected switch filters VLANs, **VLANs** appears. Choose **Access** and enter one **VLAN** from `1` to `4094`, or choose **Trunk** and list one or more **Tagged VLANs** from `1` to `4094` with an optional **Untagged VLAN** from `1` to `4094` that is not also tagged. Tagged VLANs accept comma-separated IDs or inclusive ranges, such as `20,30-32`.
+</Zen>
 
 Unfiltered switches have no VLAN policy fields. The policy is shown in the [Network](/guides/node/jails/network/) table as the attachment's **VLAN policy**.
 
-The initial interface is treated as the jail's default-gateway interface. Managed MAC, IPv4, and IPv6 objects must be unused. Gateway objects may be shared. The generate action beside each selector can create the appropriate Network, Host, or MAC object without closing the wizard.
+The initial interface is treated as the jail's default-gateway interface. Managed MAC, IPv4, and IPv6 objects must be unused. Gateway objects may be shared.
+
+<Commander>
+The generate action beside each selector can create the appropriate Network, Host, or MAC object without closing the wizard.
+</Commander>
+
+<Zen>
+Typing a new address or MAC into a picker and choosing the **Use …** entry creates the object with the jail.
+</Zen>
 
 If no switches appear, create a [Standard Switch](/guides/node/network/switches/standard/) or [Manual Switch](/guides/node/network/switches/manual/) first. Existing objects can be managed under [Network Objects](/guides/node/network/objects/).
 
 ### Configure the initial interface
 
-<img
-  src={network.src}
-  alt="Create Jail wizard on the Network tab with a Standard Switch, static IPv4 CIDR, gateway, MAC address, and VLAN"
+<ModeImage
+  commander={network}
+  zen={networkZen}
+  alt="Create Jail wizard on the Network tab with LAN selected, empty IPv4 and IPv6 fields, DHCP and SLAAC cleared, and no MAC address chosen"
+  zenAlt="New Jail dialog on the Network step with Connect To set to LAN, IPv4 set to Static with address 10.254.100.44/24 and gateway 10.254.100.1, IPv6 set to None, MAC Address set to Generate Automatically, and Set DNS Servers off"
 />
 
 ### Create a network object inline
 
-<img
-  src={networkObject.src}
-  alt="Inline Network Object creator opened from an address or MAC field in the Create Jail wizard"
+<Commander>
+Use the generate action beside a field to open **Create Object**. Enter a name and value, and select **Create** to add the object without leaving the wizard.
+</Commander>
+
+<Zen>
+Type a new address or MAC into a picker and choose the **Use …** entry. The new object is created when the jail is created.
+</Zen>
+
+<ModeImage
+  commander={networkObject}
+  zen={networkObjectZen}
+  alt="Inline Create Object dialog opened from a MAC field in the Create Jail wizard, with the name Postgres MAC and MAC 00:1A:2B:3C:4D:5E"
+  zenAlt="New Jail dialog on the Network step with the MAC Address picker open, showing the typed MAC 00:1A:2B:3C:4D:5E and the Use entry"
 />
 
 :::note[Linux networking]
@@ -177,19 +278,27 @@ Linux jails cannot use DHCP or SLAAC through the creation wizard. Use inherited 
 
 ### Inherit the host network
 
-Select **Inherit**, then enable IPv4, IPv6, or both. At least one address family must be inherited. No VNET interface, switch attachment, or managed MAC object is created in this mode.
+Select <Commander inline>**Inherit**</Commander><Zen inline>**Host Network**</Zen>, then enable **IPv4**, **IPv6**, or both. At least one address family must be inherited. No VNET interface, switch attachment, or managed MAC object is created in this mode.
 
 Inherited networking is convenient, but the jail shares the host's network stack for the selected families. Use a switch when the workload needs its own addresses, routes, interfaces, or stronger network separation.
 
 ### Populate DNS configuration
 
-Enable **Populate DNS Resolver Configuration** to write `/etc/resolv.conf` inside the new jail. Choose Cloudflare, Google, or Quad9 to populate a preset, or choose Manual and provide your own `nameserver` and `search` lines.
+<Commander>
+Enable **Populate DNS Resolver Configuration** to write `/etc/resolv.conf` inside the new jail. Choose **Manual** to enter lines yourself, or choose Cloudflare, Google, or Quad9 from **DNS Preset** to fill a preset.
+</Commander>
+
+<Zen>
+Turn on **Set DNS Servers** to write `/etc/resolv.conf` inside the new jail. Choose Cloudflare, Google, or Quad9 from the preset selector to fill the text area, or edit the text directly with `nameserver` and `search` lines.
+</Zen>
 
 This setting is independent of the selected networking mode. It writes resolver configuration, but it does not guarantee that the selected DNS servers are reachable.
 
-<img
-  src={dns.src}
-  alt="Create Jail wizard with DNS resolver configuration enabled and generated resolv.conf content"
+<ModeImage
+  commander={dns}
+  zen={dnsZen}
+  alt="Create Jail wizard on the Network tab with Populate DNS Resolver Configuration enabled and nameserver and search lines filled in"
+  zenAlt="New Jail dialog on the Network step with Set DNS Servers enabled and the resolv.conf text area filled with two nameserver lines and a search line"
 />
 
 ## Hardware
@@ -199,10 +308,10 @@ Jails share the host kernel, so these controls apply resource limits rather than
 | Setting | Purpose |
 | --- | --- |
 | **CPU Cores** | Number of host logical CPUs assigned to the jail's cpuset when resource limits are enabled. Sylve selects an available CPU set. |
-| **Memory Size** | Maximum memory available to the jail when resource limits are enabled. Human-readable binary sizes such as `1GiB` are accepted. |
+| <Commander inline>**Memory Size**</Commander><Zen inline>**Memory**</Zen> | Maximum memory available to the jail when resource limits are enabled. Human-readable binary sizes such as `1 GiB` are accepted. |
 | **Boot Order** | Non-negative ordering value used when automatically starting managed jails. Lower values start earlier. |
-| **Start On Boot** | Starts the jail automatically when its node starts. |
-| **Resource Limits** | Enables CPU and memory enforcement. When disabled, the CPU and memory values are discarded and the jail may use host resources without those configured limits. |
+| <Commander inline>**Start On Boot**</Commander><Zen inline>**Start at Boot**</Zen> | Starts the jail automatically when its node starts. |
+| <Commander inline>**Resource Limits**</Commander><Zen inline>**Limit CPU and Memory**</Zen> | Enables CPU and memory enforcement. When disabled, the CPU and memory values are discarded and the jail may use host resources without those configured limits. |
 | **Custom Devfs Ruleset** | Adds FreeBSD devfs rule content to this jail's managed ruleset. This appears only when devfs management is enabled on the node. |
 
 CPU cores must be at least one and cannot exceed the node's logical CPU count. Memory must be positive and cannot exceed the host's total memory. Resource limits protect the node from a jail consuming excessive CPU or memory, but they are not reservations that guarantee exclusive capacity.
@@ -215,33 +324,61 @@ Grant only the device nodes required by the workload. Review custom devfs rules 
 
 ### Configure resource limits and devfs rules
 
-<img
-  src={hardware.src}
-  alt="Create Jail wizard on the Hardware tab with resource limits, CPU cores, memory, boot order, autostart, and custom devfs rules"
+<ModeImage
+  commander={hardware}
+  zen={hardwareZen}
+  alt="Create Jail wizard on the Hardware tab with CPU cores 2, memory 2 GiB, boot order 0, resource limits enabled, and a custom devfs ruleset"
+  zenAlt="New Jail dialog on the Resources step with CPU cores 2, memory 2 GiB, boot order 0, Limit CPU and Memory enabled, and Custom devfs Ruleset enabled with the rule add path 'bpf*' unhide"
 />
 
 ## Advanced
 
-The Advanced tab controls the jail type, allowed capabilities, environment handling, raw jail configuration, metadata, and lifecycle hooks.
+<Commander>
+The **Advanced** tab controls the jail type, allowed capabilities, environment handling, raw jail configuration, metadata, and lifecycle hooks.
+</Commander>
+
+<Zen>
+The **Advanced** step controls allowed actions, environment handling, extra mounts, extra jail settings, metadata, environment, and hooks.
+</Zen>
 
 ### Choose the jail type
 
-| Type | Default behavior |
-| --- | --- |
-| **FreeBSD** | Enables the normal FreeBSD capability set. Sylve automatically uses `/bin/sh /etc/rc` and `/bin/sh /etc/rc.shutdown` when no custom Start or Stop hook is enabled. |
-| **Linux** | Enables Linux compatibility mount capabilities and does not add the FreeBSD service commands. Linux jails require a compatible Linux root filesystem and host compatibility support. |
+<Commander>
+Choose **Type** on the **Advanced** tab. Changing it reapplies the type's default allowed options, so make this choice before customizing those fields.
+</Commander>
 
-Changing the type reapplies its default allowed options. Make this choice before customizing those fields.
+<Zen>
+Choose **Type** on the **Basics** step before continuing. **FreeBSD** is selected by default; **Linux** runs a Linux userland through FreeBSD's Linux compatibility.
+</Zen>
+
+| Type | Behavior |
+| --- | --- |
+| **FreeBSD** | Runs a FreeBSD userland. Sylve automatically uses `/bin/sh /etc/rc` and `/bin/sh /etc/rc.shutdown` when no custom Start or Stop hook is enabled. |
+| <Commander inline>**Linux (Experimental)**</Commander><Zen inline>**Linux**</Zen> | Runs a Linux userland. Linux jails require a compatible Linux root filesystem and host compatibility support. |
 
 ### Allowed options and clean environment
 
-**Allowed Options** controls the `allow.*` capabilities written into the jail configuration. The defaults cover common networking and service needs. Add powerful capabilities such as filesystem mounting, routing, VMM access, or host-time changes only when the workload requires them.
+<Commander>
+**Allowed Options** controls the `allow.*` capabilities written into the jail configuration. The default set covers common networking and service needs.
+</Commander>
+
+<Zen>
+**Allowed Actions** lists the available `allow.*` capabilities. Nothing is selected by default; tick only the capabilities the workload requires. The **Review** step shows **Defaults** while the list is empty.
+</Zen>
+
+Add powerful capabilities such as filesystem mounting, routing, VMM access, or host-time changes only when the workload requires them.
 
 **Clean Environment** instructs the jail runtime to start with a clean environment instead of inheriting the host process environment. Keep it enabled unless a deliberate host environment dependency is required.
 
 ### Additional options
 
-Enable **Additional Options** to append raw jail configuration inside the generated jail block. This escape hatch supports settings not exposed elsewhere in the wizard.
+<Commander>
+Enable **Additional Options** to append raw jail configuration in **Custom Options** inside the generated jail block. This escape hatch supports settings not exposed elsewhere in the wizard.
+</Commander>
+
+<Zen>
+Use **Extra Jail Settings** to append raw lines inside the generated jail block. This escape hatch supports settings not exposed elsewhere in the wizard.
+</Zen>
 
 :::caution[Additional options are inserted as configuration]
 Invalid, conflicting, or unsafe jail.conf content can prevent startup or weaken isolation. Do not repeat options already managed by the wizard, and test custom configuration carefully.
@@ -249,9 +386,15 @@ Invalid, conflicting, or unsafe jail.conf content can prevent startup or weaken 
 
 ### Metadata
 
-The **Metadata (meta)** and **Metadata (env)** editors accept one `KEY=VALUE` pair per line. Each block is limited to 2048 characters. Keys and values must both be present, and each non-empty line must contain exactly one equals sign.
+<Commander>
+Enable **Metadata (meta)** and **Metadata (env)** to edit **Metadata (Meta)** and **Metadata (Environment Variables)**. Each editor accepts one `KEY=VALUE` pair per line. Keys and values must both be present, and each non-empty line must contain exactly one equals sign.
+</Commander>
 
-Use metadata for information or environment values that need to be retained with the jail definition. Do not place secrets here unless the surrounding storage and access controls are appropriate for them.
+<Zen>
+**Metadata** and **Environment** each accept one `KEY=VALUE` pair per line. Keys and values must both be present, and each non-empty line must contain exactly one equals sign.
+</Zen>
+
+Each block is limited to 2048 characters. Use metadata for information or environment values that need to be retained with the jail definition. Do not place secrets here unless the surrounding storage and access controls are appropriate for them.
 
 ### Lifecycle hooks
 
@@ -259,24 +402,40 @@ Each hook can be enabled independently:
 
 | Hook | Execution context |
 | --- | --- |
-| **Pre-start (`exec.prestart`)** | Runs on the host before the jail starts. |
-| **Start (`exec.start`)** | Runs inside the jail as its start command. |
-| **Post-start (`exec.poststart`)** | Runs on the host after the jail starts. |
-| **Pre-stop (`exec.prestop`)** | Runs on the host before the jail stops. |
-| **Stop (`exec.stop`)** | Runs inside the jail as its stop command. |
-| **Post-stop (`exec.poststop`)** | Runs on the host after the jail stops. |
+| <Commander inline>**Pre-start (exec.prestart)**</Commander><Zen inline>**Pre-start**</Zen> (`exec.prestart`) | Runs on the host before the jail starts. |
+| <Commander inline>**Start (exec.start)**</Commander><Zen inline>**Start**</Zen> (`exec.start`) | Runs inside the jail as its start command. |
+| <Commander inline>**Post-start (exec.poststart)**</Commander><Zen inline>**Post-start**</Zen> (`exec.poststart`) | Runs on the host after the jail starts. |
+| <Commander inline>**Pre-stop (exec.prestop)**</Commander><Zen inline>**Pre-stop**</Zen> (`exec.prestop`) | Runs on the host before the jail stops. |
+| <Commander inline>**Stop (exec.stop)**</Commander><Zen inline>**Stop**</Zen> (`exec.stop`) | Runs inside the jail as its stop command. |
+| <Commander inline>**Post-stop (exec.poststop)**</Commander><Zen inline>**Post-stop**</Zen> (`exec.poststop`) | Runs on the host after the jail stops. |
 
 An enabled hook must contain a non-empty script. For a FreeBSD jail, leave **Start** and **Stop** disabled to use the normal service lifecycle automatically. Enabling either one replaces its corresponding default command with the supplied script. Host-side hooks run with host privileges, so treat their contents as privileged automation.
 
-<img
-  src={advanced.src}
-  alt="Create Jail Advanced tab with FreeBSD selected, the default allowed options retained, Clean Environment enabled, and all custom lifecycle hooks disabled"
+<ModeImage
+  commander={advanced}
+  zen={advancedZen}
+  alt="Create Jail Advanced tab with FreeBSD selected, default allowed options retained, Clean Environment enabled, and custom lifecycle hooks disabled"
+  zenAlt="New Jail dialog on the Advanced step showing Allowed Actions with nothing selected, Clean Environment enabled, empty Extra Mounts and Extra Jail Settings fields, and Metadata and Environment below"
 />
 
 ## Finish creation
 
-Review every tab, then select **Create**. Sylve validates the identity across VMs and jails, checks the pool and root source, verifies switch and network-object availability, validates limits and advanced configuration, and refuses to overwrite an existing jail dataset.
+<Commander>
+Review every tab, then select **Create Jail**.
+</Commander>
+
+<Zen>
+Review the summary in the **Review** step, then select **Create Jail**.
+</Zen>
+
+Sylve validates the identity across VMs and jails, checks the pool and root source, verifies switch and network-object availability, validates limits and advanced configuration, and refuses to overwrite an existing jail dataset.
 
 Creation can take time because the selected root filesystem is copied into a new ZFS dataset. If any later provisioning step fails, Sylve attempts to remove the partially created dataset, database records, network objects, runtime files, and devfs rules.
 
+<Commander>
 After creation, open the jail from the sidebar to review its configuration. Start it when you are ready, then use the [Jail Console](/guides/node/jails/console/) to verify the hostname, networking, resolver configuration, and services inside the guest.
+</Commander>
+
+<Zen>
+After creation, select **Open Jail**, or open the jail from **Jails → Instances**, to review its configuration. Start it when you are ready, then use the [Console](/guides/node/jails/console/) tab to verify the hostname, networking, resolver configuration, and services inside the guest.
+</Zen>
