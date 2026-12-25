@@ -237,10 +237,6 @@ export default defineConfig({
                                     label: 'Storage',
                                     collapsed: true,
                                     items: [
-                                        {
-                                            label: 'Explorer',
-                                            slug: 'guides/node/storage/file-explorer',
-                                        },
                                         'guides/node/storage/disks',
                                         {
                                             label: 'ZFS',
@@ -263,12 +259,22 @@ export default defineConfig({
                                             ],
                                         },
                                         {
+                                            label: 'Explorer',
+                                            slug: 'guides/node/storage/file-explorer',
+                                        },
+                                    ],
+                                },
+                                {
+                                    label: 'Shares',
+                                    collapsed: true,
+                                    items: [
+                                        {
                                             label: 'Samba',
                                             collapsed: true,
                                             items: [
                                                 'guides/node/storage/samba/shares',
-                                                'guides/node/storage/samba/settings',
                                                 'guides/node/storage/samba/audit-logs',
+                                                'guides/node/storage/samba/settings',
                                             ],
                                         },
                                         {
@@ -283,8 +289,8 @@ export default defineConfig({
                                             label: 'iSCSI',
                                             collapsed: true,
                                             items: [
-                                                'guides/node/storage/iscsi/initiators',
                                                 'guides/node/storage/iscsi/targets',
+                                                'guides/node/storage/iscsi/initiators',
                                             ],
                                         },
                                     ],

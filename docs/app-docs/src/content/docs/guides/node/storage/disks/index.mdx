@@ -3,7 +3,34 @@ title: Disks
 description: Inspect disks, review S.M.A.R.T. health, run diagnostics, and manage partition tables.
 ---
 
-The **Disks** page lists the physical and virtual disks visible to a node. Select a disk row to reveal the actions that apply to it, such as viewing S.M.A.R.T. values, running a S.M.A.R.T. test, initializing GPT, creating partitions, or clearing a partition table.
+import { Image } from 'astro:assets';
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
+import ui from './ui.webp';
+import uiZen from './ui-zen.webp';
+import nvmeSmart from './nvme-smart.webp';
+import smartValuesZen from './smart-values-zen.webp';
+import smartTestRun from './smart-test-run.webp';
+import smartTestRunZen from './smart-test-run-zen.webp';
+import smartTestRunProgress from './smart-test-run-progress.webp';
+import smartTestRunProgressZen from './smart-test-run-progress-zen.webp';
+import smartTestHistorical from './smart-test-historical.webp';
+import smartTestHistoricalZen from './smart-test-historical-zen.webp';
+import smartTestSchedule from './smart-test-schedule.webp';
+import smartTestScheduleZen from './smart-test-schedule-zen.webp';
+import smartTestScheduleFormZen from './smart-test-schedule-form-zen.webp';
+import wipeDisk from './wipe-disk.webp';
+import wipeDiskZen from './wipe-disk-zen.webp';
+import gptOpt from './gpt-opt.webp';
+import gptOptZen from './gpt-opt-zen.webp';
+import partitioning from './partitioning.webp';
+import partitioningZen from './partitioning-zen.webp';
+import addParts from './add-parts.webp';
+import postPart from './post-part.webp';
+import postPartZen from './post-part-zen.webp';
+
+The **Disks** page lists the physical and virtual disks visible to a node. From it you can view S.M.A.R.T. values, run and schedule S.M.A.R.T. tests, initialize GPT, create partitions, and clear a partition table.
+
+<Commander inline>Select a disk row to reveal the actions that apply to it in the toolbar.</Commander><Zen inline>Each disk's **⋯** menu has **View**, **Initialize GPT**, **Create Partitions**, and **Clear Partition Table**; an action that doesn't apply stays visible but unavailable, and says why. Click a device name, or choose **View**, to open the disk's details: **Overview**, **Partitions**, **S.M.A.R.T.**, and **Self-Test**.</Zen> Changing disks needs permission to modify the node.
 
 :::caution
 Disk and partition actions can destroy data. Confirm the device name, model, serial number, and current usage before you initialize, partition, delete, or clear a disk.
@@ -11,23 +38,42 @@ Disk and partition actions can destroy data. Confirm the device name, model, ser
 
 ## Disk inventory and wearout
 
-Each parent row represents a disk. Expanded child rows represent its partitions. The table shows the device name, type, usage, capacity, GPT status, model, serial number, and wearout. Use the search field to narrow a long list of disks.
+<Commander>
 
-Wearout is the percentage of an SSD or NVMe device's rated endurance that the device reports as consumed. A lower value is better. For NVMe, Sylve uses the drive's `Percentage Used` S.M.A.R.T. value. For ATA SSDs, it uses a verified model- and firmware-specific interpretation of the drive's endurance attribute, rather than guessing from its name. SCSI devices can report their wearout directly. Hard disks show `N/A`, and `Unknown` means the drive did not provide a supported, valid value or its endurance interpretation is not verified. Unknown wearout does not trigger wearout threshold alerts; S.M.A.R.T. health and error monitoring remain active.
+Each parent row represents a disk, and expanded child rows represent its partitions. The table shows the **Device**, **Type**, **Usage**, **Size**, **GPT** status, **Model**, **Serial**, and **Wearout**. Use the search field to narrow a long list of disks.
 
-![Disks table showing parent disks, expanded partitions, capacity, GPT status, model, serial number, and wearout](./ui.webp)
+</Commander>
+
+<Zen>
+
+The table shows each disk's **Device**, **Model**, **Type**, **Usage**, **Size**, **Serial**, **Partition Table**, **S.M.A.R.T.** health, and **Wearout**. A disk's partitions are on the **Partitions** tab of its details. The search field also matches partition names. The page loads the disks first and their S.M.A.R.T. data a moment later, then refreshes every minute.
+
+</Zen>
+
+Wearout is the percentage of an SSD or NVMe device's rated endurance that the device reports as consumed. A lower value is better. For NVMe, Sylve uses the drive's `Percentage Used` S.M.A.R.T. value. For ATA SSDs, it uses a verified model- and firmware-specific interpretation of the drive's endurance attribute, rather than guessing from its name. SCSI devices can report their wearout directly. Hard disks and virtual disks show <Commander inline>`N/A`</Commander><Zen inline>**Not Applicable**</Zen>, and <Commander inline>`Unknown`</Commander><Zen inline>**Not Reported**</Zen> means the drive did not provide a supported, valid value or its endurance interpretation is not verified. Unknown wearout does not trigger wearout threshold alerts; S.M.A.R.T. health and error monitoring remain active.
+
+<ModeImage
+  commander={ui}
+  zen={uiZen}
+  alt="Disks table showing parent disks, expanded partitions, capacity, GPT status, model, serial number, and wearout"
+  zenAlt="Zen Disks table showing the SSD ada0 with partitions, GPT, S.M.A.R.T. Passed and wearout Not Reported, and the virtual disk da0, unused, Not GPT"
+/>
 
 ## S.M.A.R.T. values
 
-Select a physical disk and choose **S.M.A.R.T. Values** to inspect the health information reported by the drive. Sylve presents the data in the form that is most useful for the device:
+<Commander inline>Select a physical disk and choose **S.M.A.R.T Values** to inspect the health information reported by the drive. Devices that do not expose S.M.A.R.T. data do not offer this action.</Commander><Zen inline>Open a disk's **S.M.A.R.T.** tab to inspect the health information reported by the drive. It starts with the overall health, how many items need attention, and the temperature, power-on time, power cycles, wearout, and firmware. The **S.M.A.R.T.** column shows the same health in the table: **Passed**, **Failed**, **Unknown**, or why there is none, such as **Not Supported** for virtual disks.</Zen> Sylve presents the data in the form that is most useful for the device:
 
-- NVMe drives show a summary of controller health, including critical-warning flags, spare capacity, percentage used, temperature, power cycles, power-on hours, data units read and written, unsafe shutdowns, media errors, and error-log entries.
-- ATA and SATA HDDs or SSDs show their S.M.A.R.T. attribute table. Each row includes the attribute ID and name, normalized value, worst recorded value, threshold, raw value, and raw string.
-- Devices that do not expose S.M.A.R.T. data do not offer this action.
+- NVMe drives show a summary of controller health, including critical-warning flags, spare capacity, percentage used, temperature, power cycles, power-on hours, data units read and written, unsafe shutdowns, media errors, and error-log entries. <Zen inline>Any critical-warning flag counts as **Failed**.</Zen>
+- ATA and SATA HDDs or SSDs show their S.M.A.R.T. attribute table. Each row includes the attribute ID and name, normalized value, worst recorded value, threshold, and raw value. <Zen inline>Reallocated, pending, and uncorrectable sector counts and other error counters above zero, and attributes the drive marks as failing, are flagged.</Zen>
 
 Use these values together with the disk's health status and vendor documentation. A single counter is not a complete diagnosis.
 
-![NVMe S.M.A.R.T. values dialog showing health, endurance, temperature, read and write counters, and error information](./nvme-smart.webp)
+<ModeImage
+  commander={nvmeSmart}
+  zen={smartValuesZen}
+  alt="NVMe S.M.A.R.T. values dialog showing health, endurance, temperature, read and write counters, and error information"
+  zenAlt="S.M.A.R.T. tab for the SATA SSD ada0 showing Health: Passed, temperature, power-on time, power cycles, wearout, firmware, and the attribute table"
+/>
 
 ### Acknowledging historical error counters
 
@@ -39,79 +85,163 @@ Counts remain visible in S.M.A.R.T. values; acknowledgement does not mark the di
 
 ## S.M.A.R.T. tests
 
-Select a disk with S.M.A.R.T. data and choose **S.M.A.R.T. Test**. The dialog has three tabs: **Run Test**, **History**, and **Schedule**. Sylve shows only the test types supported by the selected device.
+<Commander inline>Select a disk with S.M.A.R.T. data and choose **S.M.A.R.T Test**. The dialog has three tabs: **Run Test**, **History**, and **Schedule**.</Commander><Zen inline>Open a disk's **Self-Test** tab. It has three parts: **Run a Test**, **Results**, and **Schedules**.</Zen> Sylve shows only the test types supported by the selected device.
 
 ### Running a test
 
-The **Run Test** tab lets you select a test and start it. A **Short** test is a quick diagnostic and is the recommended routine check. An **Extended** test performs a more thorough media diagnostic and can take several hours. Some drives also support a **Conveyance** test, which checks for transport-related damage.
+<Commander inline>The **Run Test** tab lets you select a test and start it with **Start _Type_ Test**, after confirming.</Commander><Zen inline>Under **Run a Test**, pick a test and click **Start _Type_ Test**.</Zen> A **Short** test is a quick diagnostic and is the recommended routine check. An **Extended** test performs a more thorough media diagnostic and can take several hours. Some drives also support a **Conveyance** test, which checks for transport-related damage.
 
 The selected test keeps the disk online, but it consumes device resources and can temporarily reduce I/O performance. The duration shown by Sylve is the drive's estimate, not a deadline. Actual time and progress depend on the device, its firmware, and current activity.
 
-![S.M.A.R.T. test dialog with a Short test selected and its estimated duration and disk availability shown](./smart-test-run.webp)
+<ModeImage
+  commander={smartTestRun}
+  zen={smartTestRunZen}
+  alt="S.M.A.R.T. test dialog with a Short test selected and its estimated duration and disk availability shown"
+  zenAlt="Self-Test tab for ada0 with Short (about 4 min) and Extended (about 8 min) tests to choose from, the Results table, and a Short test schedule"
+/>
 
-While a test is running, the dialog shows its execution state, type, estimated duration, and progress when the drive reports it. A test continues on the device after the dialog is closed. If the device supports aborting tests, Sylve also offers **Abort Test**.
+While a test is running, <Commander inline>the dialog shows its execution state, type, estimated duration,</Commander><Zen inline>the tab shows which test is running and whether a schedule started it, its estimated duration,</Zen> and progress when the drive reports it. A test continues on the device after the dialog is closed. If the device supports stopping tests, Sylve also offers <Commander inline>**Abort Test**</Commander><Zen inline>**Stop Test**</Zen>. A test can't be started by hand while a scheduled test for the same disk is queued or running.
 
-![S.M.A.R.T. test dialog showing an in-progress test with execution state, estimated duration, and progress](./smart-test-run-progress.webp)
+<ModeImage
+  commander={smartTestRunProgress}
+  zen={smartTestRunProgressZen}
+  alt="S.M.A.R.T. test dialog showing an in-progress test with execution state, estimated duration, and progress"
+  zenAlt="Self-Test tab showing a Short test running at 10 percent with Stop Test, and the result In Progress, 90% remaining, at the top of Results"
+/>
 
 ### Historical results
 
-The **History** tab records the self-test results returned by the device. The table includes:
+The <Commander inline>**History** tab</Commander><Zen inline>**Results** table</Zen> lists the self-test results returned by the device:
 
-- **Date**: when the result was recorded, if the device provides a timestamp.
+- <Commander inline>**Date**</Commander><Zen inline>**Started**</Zen>: when Sylve started the test. Results from tests Sylve didn't start, such as ones run outside Sylve, show <Commander inline>`-`</Commander><Zen inline>**Not Recorded**</Zen>.
 - **Type**: the diagnostic that ran, such as Short or Extended.
-- **Mode**: the test mode when the protocol reports one. NVMe does not report this mode.
 - **Result**: the reported outcome, including passed, failed, aborted, or in progress.
 - **Drive Hours**: the device's power-on hours at the time of the result.
-- **First Error**: the reported namespace or first failing logical block address, if available. A completed test with no reported error is shown as `No errors`.
+- **First Error**: the reported namespace or first failing logical block address, if available. A completed test with no reported error shows <Commander inline>`No errors`</Commander><Zen inline>**None**</Zen>.
 - **Details**: additional status, remaining progress when stopped, and protocol-specific diagnostic details.
 
-![S.M.A.R.T. test history table with date, test type, result, drive hours, first error, and details](./smart-test-historical.webp)
+<Commander inline>Commander also has a **Mode** column, with the test mode when the protocol reports one; NVMe does not report it.</Commander>
+
+<ModeImage
+  commander={smartTestHistorical}
+  zen={smartTestHistoricalZen}
+  alt="S.M.A.R.T. test history table with date, test type, result, drive hours, first error, and details"
+  zenAlt="Self-test Results table with two passed Short tests, their start times, drive hours, no first error, and Completed"
+/>
 
 ### Scheduling tests
 
-Use the **Schedule** tab to create recurring Short or Extended tests for a disk. Select **Add Schedule**, choose a supported test type, then select a preset or enter a cron expression. Schedules are opt-in and use the node's local time. Sylve displays the next and last run times in your browser's local time.
+Use <Commander inline>the **Schedule** tab to create recurring Short or Extended tests for a disk. Select **Add Schedule**, choose a supported test type, then select a preset or enter a cron expression, and click **Save Schedule**.</Commander><Zen inline>**New Schedule** under **Schedules** to create recurring Short or Extended tests for a disk. Choose a supported test type, then pick a preset or enter a five-field cron expression, and click **Save Schedule**. Each schedule has a switch to turn it on or off, and buttons to edit or delete it.</Zen> Schedules are opt-in and use the node's local time. Sylve displays the next and last run times in your browser's local time. Conveyance tests can't be scheduled.
 
-Schedules require a stable disk identity, such as a unique serial number or LUN identifier, so they remain associated with the same physical drive if its device name changes. Only one schedule of each test type can be configured per disk. If another disk test is active, a scheduled run waits in the queue until the shared test slot is available. Schedules for an active test cannot be edited or deleted until it finishes. Schedules for disks no longer present are listed separately and can only be disabled or deleted.
+Schedules require a stable disk identity, such as a unique serial number or LUN identifier, so they remain associated with the same physical drive if its device name changes. Only one schedule of each test type can be configured per disk. Only one scheduled test runs at a time across all disks: if another disk test is active, a scheduled run waits in the queue until the shared test slot is available. A queued run that can't start within 15 minutes, or before its next run is due, is marked as missed. Schedules for an active test cannot be edited or deleted until it finishes. Schedules for disks no longer present are listed separately<Zen inline>, behind **Review**,</Zen> and can only be disabled or deleted.
+
+Scheduled runs send [notifications](/guides/node/system/notifications/rules/) when they start, pass, fail, are aborted, are missed, or can't start; a failed test is critical.
 
 The example below has an enabled Short test scheduled for every Sunday at 02:00 on the node.
 
-![S.M.A.R.T. test schedule showing an enabled Short test set to run every Sunday at 02:00](./smart-test-schedule.webp)
+<ModeImage
+  commander={smartTestSchedule}
+  zen={smartTestScheduleZen}
+  alt="S.M.A.R.T. test schedule showing an enabled Short test set to run every Sunday at 02:00"
+  zenAlt="Schedules with an enabled Short test at 02:00 AM, only on Sunday, not run yet, with its next run, last run, and duration"
+/>
+
+<Zen>
+
+<Image
+  src={smartTestScheduleFormZen}
+  alt="Edit Self-Test Schedule dialog for the Short test with the cron expression 0 2 * * 0 and the presets Daily, Weekly on Sunday, and Monthly on day 1"
+/>
+
+</Zen>
 
 ## Clearing a partition table
 
-Clearing a partition table removes the table and all partitions from a disk. It does not securely erase every data block on the device. This action is available for an unused disk or a disk that currently has partitions, but not for a disk in use by ZFS.
+Clearing a partition table removes the table and all partitions from a disk, and overwrites the first and last 1 MiB of the disk with zeros. It does not securely erase every data block on the device. It is not available for a disk in use by ZFS, a boot disk, or a disk with a partition in an active pool. <Commander inline>The disk must have a GPT partition table.</Commander><Zen inline>Disks with a boot or EFI partition can't be cleared either.</Zen>
+
+<Commander>
 
 Select the parent disk row, then choose **Clear Partition Table** and confirm the warning. To delete a single partition instead, select its child row, choose **Delete Partition**, and confirm the warning.
 
+</Commander>
+
+<Zen>
+
+Choose **Clear Partition Table** from the disk's **⋯** menu, type the device name to confirm, and click **Clear Partition Table**. To delete a single partition instead, choose **Delete Partition** from its **⋯** menu on the disk's **Partitions** tab.
+
+</Zen>
+
+Partitions that are in a pool, and boot and EFI partitions, can't be deleted.
+
 :::note
-To use a whole disk in a ZFS pool, clear existing partition tables first. If you intend to use partitions as ZFS vdevs instead, initialize the disk and create those partitions instead.
+To use a whole disk in a ZFS pool, clear existing partition tables first. If you intend to use partitions as ZFS vdevs instead, initialize the disk and create those partitions.
 :::
 
-![Disk actions toolbar with the Clear Partition Table option available for a selected disk](./wipe-disk.webp)
+<ModeImage
+  commander={wipeDisk}
+  zen={wipeDiskZen}
+  alt="Disk actions toolbar with the Clear Partition Table option available for a selected disk"
+  zenAlt="Clear Partition Table confirmation for da0 and its three partitions, with da0 typed to confirm"
+/>
 
 ## Initializing GPT
 
-An unused disk without a partition table offers **Initialize GPT**. This creates a GUID Partition Table, which is required before you can create partitions in Sylve.
+<Commander inline>A disk without a GPT partition table offers **Initialize GPT**, which runs at once, without asking.</Commander><Zen inline>Choose **Initialize GPT** from a disk's **⋯** menu, and confirm. It is only available for a disk with no partition table.</Zen> This creates a GUID Partition Table, which is required before you can create partitions in Sylve. Make sure the disk holds nothing you need: data written to the whole disk without a partition table, such as an exported ZFS pool, can be damaged.
 
 :::note
 For a whole-disk ZFS pool, leave the disk uninitialized and add the raw disk to the pool. Initialize GPT only when you need a partitioned layout.
 :::
 
-![Disk actions toolbar with the Initialize GPT option available for an unused disk](./gpt-opt.webp)
+<ModeImage
+  commander={gptOpt}
+  zen={gptOptZen}
+  alt="Disk actions toolbar with the Initialize GPT option available for an unused disk"
+  zenAlt="Initialize GPT confirmation for the unused disk da0, warning that whole-disk data such as an exported ZFS pool can be damaged"
+/>
 
 ## Creating partitions
 
-After a disk has a GPT partition table, select its parent row and choose **Create Partition**. Specify the size for each partition, then review the proposed layout in the partitioning dialog. Sylve requires at least 128 MiB of free space before it enables partition creation.
+After a disk has a GPT partition table, <Commander inline>select its parent row and choose **Create Partition**</Commander><Zen inline>choose **Create Partitions** from its **⋯** menu or its **Partitions** tab</Zen>. Sylve needs a little more than 128 MiB of free space before it enables partition creation.
 
-This example creates three 6 GiB partitions. The sizes and number of partitions are up to you, provided they fit in the remaining space on the disk.
+This example creates three partitions. The sizes and number of partitions are up to you, provided they fit in the remaining space on the disk.
 
-![Create Partition dialog with controls for defining a new partition on a GPT disk](./partitioning.webp)
+<Commander>
+
+Specify the size for each partition with the slider or the size field, add it with **Add Partition**, then review the proposed layout. Commander creates every partition as a FreeBSD ZFS partition. Each partition is at least 1 MiB, and one request can create up to 128.
+
+<Image
+  src={partitioning}
+  alt="Create Partitions dialog with controls for defining a new partition on a GPT disk"
+/>
 
 Review the partition list before selecting **Save Partitions**. Saving creates the partitions on the disk, and the new entries then appear as child rows in the table.
 
-![Partitioning dialog showing three proposed 6 GiB partitions before they are saved](./add-parts.webp)
+<Image
+  src={addParts}
+  alt="Partitioning dialog showing three proposed 6 GiB partitions before they are saved"
+/>
 
-![Disks table showing the newly created partitions as child rows beneath their parent disk](./post-part.webp)
+</Commander>
+
+<Zen>
+
+The bar at the top shows the disk's existing, new, and free space. Enter each partition's **Size**, such as `2G`, or use the button beside it to fill the remaining space, and choose its **Type**: FreeBSD ZFS, UFS, or swap, Linux data or swap, or Windows basic data. Only FreeBSD ZFS partitions can be used in pools, and a swap partition keeps every other partition on the disk out of pools too. Add more with **Add Partition**, then click **Create _N_ Partitions**.
+
+<Image
+  src={partitioningZen}
+  alt="Create Partitions dialog for da0 with three new 2G FreeBSD ZFS partitions, the space bar showing 6 GiB new and 1.88 GiB free, and Create 3 Partitions"
+/>
+
+Sizes use binary units and are rounded down to whole MiB. The partitions are created one after another; if one fails, the ones before it stay. The new partitions then appear on the **Partitions** tab.
+
+</Zen>
+
+<ModeImage
+  commander={postPart}
+  zen={postPartZen}
+  alt="Disks table showing the newly created partitions as child rows beneath their parent disk"
+  zenAlt="Partitions tab for da0 listing da0p1, da0p2, and da0p3, each a 2 GiB ZFS partition with its GPT UUID"
+/>
 
 :::note
 The **Type** shown for a partition is how the operating system identifies it. It does not by itself format the partition with ZFS or another filesystem. A newly created partition is raw until you assign it to a storage workflow or format it elsewhere.
