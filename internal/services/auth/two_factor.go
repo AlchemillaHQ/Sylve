@@ -495,6 +495,12 @@ func (s *Service) confirmSecondFactor(user *models.User, method, code, remoteIP,
 }
 
 func (s *Service) reauthenticate(user *models.User, password, remoteIP, purpose string) error {
+	release, err := s.claimLogin(user.Username, remoteIP, purpose)
+	if err != nil {
+		return err
+	}
+	defer release()
+
 	if attempt, blocked := s.checkLoginBlocked(user.Username, false); blocked != nil {
 		s.logLoginFailure(remoteIP, user.Username, purpose, "rate_limited", attempt, nil)
 		return blocked
