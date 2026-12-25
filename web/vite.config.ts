@@ -43,6 +43,10 @@ function productionDemoIsolation(): Plugin {
 export default defineConfig(({ mode }) => {
 	const demo = mode === 'demo';
 	return {
+		// The docs run the demo next to a regular `vite dev` in this directory.
+		// Sharing the dependency cache lets each server re-optimize over the
+		// other, which loads two Svelte runtimes and breaks both apps.
+		cacheDir: demo ? 'node_modules/.vite-demo' : 'node_modules/.vite',
 		define: {
 			__SYLVE_DEMO__: JSON.stringify(demo)
 		},

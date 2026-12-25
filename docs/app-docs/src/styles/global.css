@@ -725,6 +725,17 @@ expressive-code .frame {
   flex-basis: 100%;
 }
 
+/* The switcher leads the row: [Commander | Zen] [Copy Markdown] [Open]. It is
+   rendered after the plugin's buttons, which cannot be split, so the visual
+   order comes from `order`. */
+.page-title-row > .ui-mode-switcher {
+  order: 1;
+}
+
+.page-title-row > .actions-container {
+  order: 2;
+}
+
 /* Matches the page-action buttons next to it, and stretches to their height. */
 .ui-mode-switcher {
   display: inline-flex;

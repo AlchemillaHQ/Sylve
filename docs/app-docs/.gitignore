@@ -16,6 +16,8 @@ pnpm-debug.log*
 # environment variables
 .env
 .env.production
+# Sylve node credentials for `npm run capture`
+.env.capture
 
 # macOS-specific files
 .DS_Store

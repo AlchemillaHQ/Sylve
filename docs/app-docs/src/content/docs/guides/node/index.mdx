@@ -3,28 +3,52 @@ title: Summary
 description: Monitor the selected node's live capacity, host details, history, and recent activity.
 ---
 
+import { Commander, Zen } from '@/components/ui-mode';
 import nodeSummaryTour from './summary-assets/node-summary-tour.mp4';
+import nodeSummaryTourZen from './summary-assets/node-summary-tour-zen.mp4';
 import nodeSummaryChartControls from './summary-assets/node-summary-chart-controls.mp4';
+import nodeSummaryChartControlsZen from './summary-assets/node-summary-chart-controls-zen.mp4';
 
 The **Summary** page is the operational overview for the active node. It combines the current state of the host with a short history, so you can see both what is happening now and what changed recently.
 
+<Commander>
 <video class="docs-walkthrough-video" autoplay muted loop playsinline controls aria-label="Node Summary walkthrough">
   <source src={nodeSummaryTour} type="video/mp4" />
 </video>
+</Commander>
+
+<Zen>
+<video class="docs-walkthrough-video" autoplay muted loop playsinline controls aria-label="Node Summary walkthrough in Zen mode">
+  <source src={nodeSummaryTourZen} type="video/mp4" />
+</video>
+</Zen>
 
 ## Current Capacity
 
+<Commander>
 The top panel shows four live meters:
 
 - **CPU Usage** shows the portion of the node's available CPU currently in use.
 - **RAM Usage** shows used memory against the host's usable memory.
 - **Disk Usage** shows the percentage of managed storage currently occupied.
 - **Swap Usage** shows current swap consumption and available swap capacity.
+</Commander>
+
+<Zen>
+The first row has three panels:
+
+- **CPU** shows current usage, the processor model, and its thread count. The CPU temperature appears in the panel header when the host reports one.
+- **Memory** shows used memory against the total. The bar splits it into **In Use**, **ZFS Cache**, and **Free**; the ZFS cache counts as used memory, but ZFS gives it back when applications need it. **Swap Used** appears below when swap is in use.
+- **Network** shows the node's current **Receive** and **Transmit** rates.
+
+If a pool is unhealthy or running out of space, or alerts are waiting for review, a banner above the panels says so. Select **View alerts** to open them.
+</Zen>
 
 Treat these as a quick health check before placing a VM, Jail, container, or other workload on the node. The values update as Sylve receives new host metrics.
 
 ## Host Details
 
+<Commander>
 Below the meters, Sylve records the identifying details that are useful when diagnosing or comparing nodes:
 
 - CPU count and model
@@ -32,9 +56,17 @@ Below the meters, Sylve records the identifying details that are useful when dia
 - Uptime and load average
 - Boot mode
 - Installed Sylve version
+</Commander>
+
+<Zen>
+The **System** panel lists the hostname, hardware vendor and model, FreeBSD version and boot mode, Sylve version, and uptime. Unless the node has exactly one or two pools, it also shows the architecture, processor, load average, and serial number.
+
+**Storage Pools** lists each pool with its status, capacity, available space, disk count, and errors. **Network Interfaces** lists the node's interfaces with their addresses; select one to see its details. **Workloads** counts running and total virtual machines, Jails, and containers for the services enabled on the node.
+</Zen>
 
 ## Resource History
 
+<Commander>
 The page then charts **CPU**, **RAM**, and **network** usage over time. The network chart separates received and sent traffic so spikes are easier to attribute.
 
 <video class="docs-walkthrough-video" autoplay muted loop playsinline controls aria-label="Chart range selection and inspection">
@@ -44,7 +76,26 @@ The page then charts **CPU**, **RAM**, and **network** usage over time. The netw
 Hover a chart to inspect a point in time. The compact strip beneath each chart is its range selector: drag either end to narrow the time window, or drag the selected band to move that window across the available history. The main chart updates immediately to match the selected range.
 
 Use the curved-arrow icon in a chart header to restore the full range. Use the download icon beside it to save the current chart as an image when you need to investigate further or include the data in an incident record.
+</Commander>
+
+<Zen>
+The **CPU** and **Network** panels chart their history; the network chart separates received and transmitted traffic so spikes are easier to attribute.
+
+<video class="docs-walkthrough-video" autoplay muted loop playsinline controls aria-label="Chart range selection and inspection in Zen mode">
+  <source src={nodeSummaryChartControlsZen} type="video/mp4" />
+</video>
+
+Choose the time window from the menu at the top right of the page: **Last 15 minutes**, **Last hour**, **Last 24 hours**, or **Last 7 days**. Both charts follow it. Hover a chart to inspect a point in time.
+</Zen>
 
 ## Tasks
 
-Active and recent lifecycle tasks are available from the **Tasks** control in the header. The badge shows the number of active tasks on the selected node; select it to open the list. Use it to correlate a resource spike or configuration change with the guest operation that produced it. See [Tasks](/guides/node/cli-console/tasks/) for task states and CLI equivalents.
+<Commander>
+Active and recent lifecycle tasks are available from the **Tasks** control in the header. The badge shows the number of active tasks on the selected node; select it to open the list.
+</Commander>
+
+<Zen>
+Active and recent lifecycle tasks are available from the clock icon in the top bar. While tasks run it shows a spinner and the number of active tasks, and it turns into an alert icon if a task failed; select it to open the list.
+</Zen>
+
+Use it to correlate a resource spike or configuration change with the guest operation that produced it. See [Tasks](/guides/node/cli-console/tasks/) for task states and CLI equivalents.

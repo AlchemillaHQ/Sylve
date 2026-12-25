@@ -118,6 +118,7 @@ const ogImage = new URL("/og-default.png", Astro.site ?? Astro.url).toString();
       document.documentElement.dataset.uiMode = mode;
       write(mode);
       syncButtons();
+      document.dispatchEvent(new CustomEvent("sylve:ui-mode", { detail: { mode } }));
 
       const url = new URL(location.href);
       if (url.searchParams.has("ui")) {
@@ -150,6 +151,7 @@ const ogImage = new URL("/og-default.png", Astro.site ?? Astro.url).toString();
       if (event.key !== KEY) return;
       document.documentElement.dataset.uiMode = valid(event.newValue) || DEFAULT_MODE;
       syncButtons();
+      document.dispatchEvent(new CustomEvent("sylve:ui-mode", { detail: { mode: current() } }));
     });
   })();
 </script>
@@ -410,11 +412,26 @@ const ogImage = new URL("/og-default.png", Astro.site ?? Astro.url).toString();
 </script>
 <script is:inline>
   (() => {
+    // Only videos for the selected interface mode play; the other mode's copy
+    // is hidden (display: none) and stays paused.
+    const isVisible = (video) => video.getClientRects().length > 0;
+    const play = (video) => {
+      const playback = video.play();
+      if (playback) playback.catch(() => {});
+    };
+
     const initializeWalkthroughVideos = () => {
       document.querySelectorAll('video.docs-walkthrough-video').forEach((video) => {
+        if (!isVisible(video)) return;
         video.load();
-        const playback = video.play();
-        if (playback) playback.catch(() => {});
+        play(video);
+      });
+    };
+
+    const syncWalkthroughVideos = () => {
+      document.querySelectorAll('video.docs-walkthrough-video').forEach((video) => {
+        if (!isVisible(video)) video.pause();
+        else if (video.paused) play(video);
       });
     };
 
@@ -424,6 +441,7 @@ const ogImage = new URL("/og-default.png", Astro.site ?? Astro.url).toString();
       initializeWalkthroughVideos();
     }
     document.addEventListener('astro:page-load', initializeWalkthroughVideos);
+    document.addEventListener('sylve:ui-mode', syncWalkthroughVideos);
   })();
 </script>
 <script is:inline>

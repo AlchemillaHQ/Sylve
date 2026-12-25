@@ -96,7 +96,46 @@ import generalZen from './general-zen.webp';
 
 Leave out `zen` until that screenshot exists. Zen readers then see the Commander screenshot with a short note, so a page can be converted one image at a time. Add `zenAlt` when the Zen screenshot shows something the Commander alt text does not describe.
 
-Write shared steps once, outside both wrappers, and wrap only what actually differs.
+Write shared steps once, outside both wrappers, and wrap only what actually differs. Keep headings outside the wrappers too: the **On this page** list includes every heading, including ones hidden in the other mode. Put the mode-specific text under a shared heading instead.
+
+### Capturing screenshots and videos
+
+Screenshots and walkthrough videos are captured from a live Sylve node with a headless browser, so every capture comes out at the same size (1870×1010) and in the dark theme, in both modes. You need:
+
+- Chrome or Chromium
+- `ffmpeg`, for videos
+- A Sylve node you can sign in to. Captures show its real data, so use a test node with tidy names and review or clear its alerts first.
+
+Put the node's details in `docs/app-docs/.env.capture`, which Git ignores:
+
+```text
+SYLVE_URL=https://10.0.0.5
+SYLVE_USER=admin
+SYLVE_PASSWORD=your-password
+```
+
+Set `CHROME_PATH` or `FFMPEG_PATH` there too if they are not found automatically, and `SYLVE_NODE` to capture a different cluster node than the one you sign in to.
+
+Each page with captures has a script in `docs/app-docs/captures/` at the page's docs path, such as `captures/guides/node/network/objects.mjs` for `/guides/node/network/objects/`. It says where each shot is taken in Sylve and how to set it up, so anyone can retake every screenshot after the interface changes:
+
+```js
+/** @type {import('../../../../scripts/capture/types').CaptureScript} */
+export default {
+    shots: [
+        { name: 'table', path: '/{node}/network/objects', waitFor: 'table' },
+    ],
+};
+```
+
+Run it with the page's docs path:
+
+```sh
+npm run capture -- guides/node/network/objects
+```
+
+This writes `table.webp` for Commander and `table-zen.webp` for Zen into the page's folder, ready for `ModeImage`. Use a shot's `dir` to write into a subfolder such as `summary-assets`, and its `run` to click, type, or open a dialog before the screenshot is taken. Add `--mode zen` to capture one mode, `--only <name>` for one shot, `--out <dir>` to write somewhere else while experimenting, and `--headful` to watch the browser.
+
+For a video, set `type: 'video'` and describe the walkthrough in `run`, using `pointer` to move, hover, click, and drag. The recording gets a visible cursor and is saved as an MP4 like the other walkthroughs. `captures/guides/node.mjs` is a complete example with different steps for each mode. Look at every capture before you commit it.
 
 ## Choose A Focused Change
 
