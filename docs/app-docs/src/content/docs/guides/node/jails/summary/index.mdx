@@ -3,14 +3,19 @@ title: Summary
 description: Monitor a jail, manage its lifecycle, review telemetry and logs, and perform administrative actions.
 ---
 
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
 import overview from './jail-summary-overview.webp';
+import overviewZen from './jail-summary-overview-zen.webp';
 import logs from './jail-summary-logs.webp';
+import logsZen from './jail-summary-logs-zen.webp';
 import deletion from './jail-summary-delete.webp';
+import deletionZen from './jail-summary-delete-zen.webp';
 
 The **Summary** page is the operational overview for a jail. It combines lifecycle controls, current resource usage, historical telemetry, editable identity information, logs, migration, and deletion in one place.
 
 ## Read the current state
 
+<Commander>
 The first card identifies the jail and reports its latest state:
 
 | Item | Meaning |
@@ -21,16 +26,30 @@ The first card identifies the jail and reports its latest state:
 | **Memory Usage** | Current memory use as a percentage of the jail's configured memory limit. If resource limits are disabled, total host memory is used as the reference. |
 
 Stopped jails report zero current CPU and memory usage. Values refresh while the page is visible.
+</Commander>
+
+<Zen>
+The page header shows the jail's name, ID, and current status, with how long ago it started or stopped when available. Below it:
+
+- **CPU** shows current CPU use as a percentage, whether it is using its core limit or all the host's cores, and the recent trend. A stopped jail shows **Not Running**.
+- **Memory** shows current resident memory, the configured memory limit when one is enabled, and the recent trend. A stopped jail shows **Not Running**.
+- **Details** lists **Type**, **Hostname**, **Pool**, **Network**, **Start at Boot**, **Created**, **Last Started**, **Last Stopped**, and **Description**.
+
+Values refresh while the page is visible.
+</Zen>
 
 ### Jail overview and telemetry
 
-<img
-  src={overview.src}
-  alt="Jail Summary page showing the current state, CPU and memory usage, editable description, and historical telemetry charts"
+<ModeImage
+  commander={overview}
+  zen={overviewZen}
+  alt="Jail Summary page showing the running Postgres jail, current state, CPU and memory usage, editable description, guest information, and historical telemetry chart"
+  zenAlt="Jail Summary in Zen mode with running Postgres 110, CPU and Memory panels, Details with Type, Hostname, Pool, Network and history timestamps, Guest panel showing FreeBSD 15.0-RELEASE, and the CPU and Memory trend charts"
 />
 
 ## Review guest information
 
+<Commander>
 For a running FreeBSD jail, the **Guest Information** card appears below the identity and description cards when live guest inspection succeeds. It is hidden while the jail is stopped or the information is unavailable.
 
 Use the selector to switch between **Basic Info** and **Network**:
@@ -41,10 +60,23 @@ Use the selector to switch between **Basic Info** and **Network**:
 | **Network** | Each interface's name, MAC address, IPv4 and IPv6 addresses, and RX/TX byte counters. It notes when networking is shared with the host or disabled. |
 
 The card refreshes automatically while the page is visible. Select the refresh button to request new guest data immediately.
+</Commander>
+
+<Zen>
+For a running FreeBSD jail, the **Guest** panel appears beside **Details** when live guest inspection succeeds. It is hidden while the jail is stopped or the information is unavailable.
+
+The panel shows **System**, **Host Kernel**, **Architecture**, **Addresses**, and **Traffic Since Start**. **Addresses** lists each interface with its network and addresses, and offers **Show All Addresses** when more entries are available. Use the refresh button in the panel header to request new guest data immediately.
+</Zen>
 
 ## Rename the jail
 
+<Commander>
 Hover over the jail name and select the pencil action to edit it. Press **Enter** or select the checkmark to save, or press **Escape** to cancel.
+</Commander>
+
+<Zen>
+Select **Edit** in the **Details** panel, change **Name** in the **Edit Jail** dialog, then select **Save Changes**.
+</Zen>
 
 The new name must use the normal Sylve guest-name format and must not already belong to another jail. Renaming changes the managed display identity but does not change the Jail ID, ZFS dataset path, hostname, or network configuration.
 
@@ -52,20 +84,34 @@ In a clustered or replicated environment, the node must own the jail's replicati
 
 ## Update the description
 
-Edit the **Description** field directly. Changes are saved automatically after a short pause in typing, so there is no separate save button. Descriptions may be empty and are limited to 1024 characters.
+<Commander>
+Edit the **Description** field directly. Changes are saved automatically after a short pause in typing, so there is no separate save button. Descriptions may be empty and are limited to 1024 characters. A failed update produces a notification and does not silently replace the stored value.
+</Commander>
 
-Use the description for concise operational context such as the workload, owner, maintenance notes, or service role. A failed update produces a notification and does not silently replace the stored value.
+<Zen>
+Select **Edit** in the **Details** panel, update **Description**, then select **Save Changes**. Descriptions may be empty and are limited to 1024 characters. A failed save shows the error in the dialog and keeps your edits so you can retry.
+</Zen>
+
+Use the description for concise operational context such as the workload, owner, maintenance notes, or service role.
 
 ## Use lifecycle controls
 
+<Commander>
 The top toolbar exposes the action appropriate for the current state:
 
 - **Restart** and **Stop** appear when the jail is running.
 - **Start** and **Delete** appear when the jail is stopped.
 
-Start, stop, and restart are queued lifecycle tasks. When **Fat Finger Protection** is enabled for your account, Sylve asks for confirmation before **Stop** and **Restart**; **Start** does not use that prompt. After a request is accepted, the action buttons are hidden and a spinner badge identifies the pending action. For a package operation, select the badge to reopen its operation dialog. Wait for the active task to finish before requesting another lifecycle change.
+When **Fat Finger Protection** is enabled for your account, Sylve asks for confirmation before **Stop** and **Restart**; **Start** does not use that prompt. After a request is accepted, the action buttons are hidden and a spinner badge identifies the pending action. For a package operation, select the badge to reopen its operation dialog. Wait for the active task to finish before requesting another lifecycle change.
+</Commander>
 
-The state refreshes automatically, but a successful queue response only means that the task was accepted. Confirm the final jail state before depending on the workload.
+<Zen>
+The page header shows **Stop** while the jail is running and **Start** while it is stopped. The **More actions** button beside it contains **Restart**, **Migrate**, **Make Template…**, and **Delete**.
+
+When **Fat Finger Protection** is enabled for your account, Sylve asks for confirmation before **Stop** and **Restart**; **Start** does not use that prompt. Wait for the active lifecycle task to finish before requesting another lifecycle change.
+</Zen>
+
+Start, stop, and restart are queued lifecycle tasks. The state refreshes automatically, but a successful queue response only means that the task was accepted. Confirm the final jail state before depending on the workload.
 
 To move the workload to another cluster node, follow the dedicated [Jail Migration](/guides/node/jails/migration/) guide.
 
@@ -75,6 +121,7 @@ Lifecycle and configuration changes can be refused when another node owns the ja
 
 ## Review historical usage
 
+<Commander>
 The CPU and memory charts display recorded jail telemetry. Use the calendar selector in the toolbar to choose:
 
 - **Hourly**
@@ -93,6 +140,13 @@ The charts distinguish between several empty states:
 - Telemetry could not be loaded and is being retried.
 
 Graph history is available for up to 70 days. The **Yearly** view therefore summarizes the supported retained history rather than guaranteeing a complete year of raw samples.
+</Commander>
+
+<Zen>
+The CPU and Memory panels include recorded telemetry for the jail. Use the range selector in the toolbar to choose **Last Hour**, **Last 24 Hours**, or **Last 30 Days**.
+
+The page loads the selected series initially and keeps refreshing recent telemetry while the jail is active. A chart with no data in the selected period shows **No samples in this period**. If a series cannot be loaded, the panel shows **The history couldn’t be loaded**; use the page refresh button to retry.
+</Zen>
 
 :::note
 Telemetry is historical monitoring data, not resource enforcement. Configure CPU and memory limits from [Hardware](/guides/node/jails/hardware/).
@@ -100,37 +154,51 @@ Telemetry is historical monitoring data, not resource enforcement. Configure CPU
 
 ## View jail logs
 
-The **View Logs** action appears when the jail log contains data. Select it to open the log viewer.
+<Commander>
+The **View Logs** action appears in the toolbar when the jail log contains data. Select it to open the **Postgres Logs** dialog. The log is the managed jail lifecycle log. For application-specific logs, use the [Jail Console](/guides/node/jails/console/) and inspect the appropriate files or service output inside the jail.
+</Commander>
 
-While the dialog is open, the page checks for new content every few seconds. It follows the newest output automatically while the scroll position remains near the bottom. Scroll upward to inspect older entries without being pulled back down; return to the bottom to resume following.
+<Zen>
+Select **View Log** in the **Details** panel to open the **Log** dialog. It shows the last 512 lines of the jail's console output and refreshes every few seconds.
 
-The log is the managed jail lifecycle log. For application-specific logs, use the [Jail Console](/guides/node/jails/console/) and inspect the appropriate files or service output inside the jail.
+For application-specific logs, use the [Console](/guides/node/jails/console/) tab and inspect the appropriate files or service output inside the jail.
+</Zen>
+
+While the log viewer is open, the page checks for new content every few seconds. It follows the newest output automatically while the scroll position remains near the bottom. Scroll upward to inspect older entries without being pulled back down; return to the bottom to resume following.
 
 ### Follow lifecycle output
 
-<img
-  src={logs.src}
-  alt="Jail logs dialog showing managed lifecycle output in a scrollable live-follow viewer"
+<ModeImage
+  commander={logs}
+  zen={logsZen}
+  alt="Postgres Logs dialog showing managed jail lifecycle output in a scrollable live-follow viewer"
+  zenAlt="Log — Postgres dialog in Zen mode showing the last 512 lines of console output, including network interface details, routing and service startup messages"
 />
 
 ## Delete the jail
 
-Stop the jail, then select **Delete** to open the confirmation dialog. Deletion removes the jail registration and managed runtime configuration. Storage and MAC cleanup are separate choices so that potentially useful resources are not destroyed accidentally.
+Stop the jail, then select <Commander inline>**Delete**</Commander><Zen inline>**Delete** from **More actions**</Zen> to open the confirmation dialog. Deletion removes the jail registration and managed runtime configuration. Storage and MAC cleanup are separate choices so that potentially useful resources are not destroyed accidentally.
 
 | Option | When disabled | When enabled |
 | --- | --- | --- |
-| **Delete MAC Object(s)** | Managed MAC objects associated with the jail are retained. | Sylve removes associated MAC objects when they are no longer in use. |
-| **Delete Root Filesystem** | The jail's ZFS root is retained as unmanaged data. | Sylve destroys the managed jail root dataset. |
+| <Commander inline>**Delete MAC Object(s)**</Commander><Zen inline>**Delete its MAC object**</Zen> | Managed MAC objects associated with the jail are retained. | Sylve removes associated MAC objects when they are no longer in use. |
+| <Commander inline>**Delete Root Filesystem**</Commander><Zen inline>**Delete its root filesystem**</Zen> | The jail's ZFS root is retained as unmanaged data. | Sylve destroys the managed jail root dataset. |
+
+<Zen>
+**Delete its root filesystem** is cleared by default. **Delete its MAC object** is selected by default when the jail has a managed MAC object.
+</Zen>
 
 ### Review deletion choices
 
-<img
-  src={deletion.src}
+<ModeImage
+  commander={deletion}
+  zen={deletionZen}
   alt="Delete Jail confirmation dialog with separate MAC-object and root-filesystem cleanup choices"
+  zenAlt="Delete Jail? dialog in Zen mode for Postgres 110 on dante with the root filesystem and MAC object cleanup options"
 />
 
 :::caution[Retained roots block Jail ID reuse]
-When **Delete Root Filesystem** is disabled, the dataset remains at `<pool>/sylve/jails/<Jail ID>`. Recover or remove it manually before creating another jail with that ID.
+When deleting the root filesystem is disabled, the dataset remains at `<pool>/sylve/jails/<Jail ID>`. Recover or remove it manually before creating another jail with that ID.
 :::
 
 Deletion is rejected while any backup job or replication policy still references the jail, including disabled jobs or policies. Delete those jobs and remove the replication policy before deleting the guest so a future workload cannot inherit its backup or replication identity.
