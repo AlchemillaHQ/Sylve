@@ -5,7 +5,13 @@ description: Extract, translate, validate, and submit Sylve interface text.
 
 Sylve uses [Wuchale](https://wuchale.dev/) to extract interface text from the Svelte application and store translations in standard GNU gettext `.po` catalogs. English is the source language, and each supported locale has its own catalog.
 
-You can contribute by translating existing messages, improving translations, or maintaining catalogs after interface text changes. Translators who only edit an existing `.po` file do not need to understand the application code.
+:::note[About translation contributions]
+It is difficult for us to verify translation work from contributors we do not know yet, so we are not currently accepting translations or new language requests from them.
+
+If you have translated other projects and can point to that work, email [hello@sylve.io](mailto:hello@sylve.io) with links to it. After a preliminary review, we would be glad to have your help.
+:::
+
+The rest of this page describes the translation workflow for maintainers and the translators we work with. Translators who only edit an existing `.po` file do not need to understand the application code.
 
 ## Supported Catalogs
 
@@ -146,10 +152,10 @@ Commit the changed `.po` files and any intentional source changes. Do not add ge
 
 Pull requests that change application files run Sylve's test and build workflows before merge. Review the automated results and address any catalog, frontend, or build failures.
 
-If Git, Node.js, or npm is a barrier, email your translations to [hello@sylve.io](mailto:hello@sylve.io). Include the language, the English source text, your translation, and where the message appears if you know it.
+If Git, Node.js, or npm is a barrier, mention it when you get in touch and we will agree on another way to send translations.
 
 ## Adding A New Language
 
-Open a feature request asking for the language to be added. Include the language name and preferred locale code. A maintainer will add the integration and generate a starter `.po` file in the repository so translation can begin from a known-good catalog.
+New languages are added by maintainers, together with a translator we have verified. If you would like to translate Sylve into a new language, email [hello@sylve.io](mailto:hello@sylve.io) with the language name, its preferred locale code, and links to your earlier translation work. A maintainer will then add the integration and generate a starter `.po` file in the repository so translation can begin from a known-good catalog.
 
 For more detail on how Wuchale stores and compiles translations, see its official documentation for [catalogs](https://wuchale.dev/concepts/catalogs/) and [generated file structure](https://wuchale.dev/guides/files/).
