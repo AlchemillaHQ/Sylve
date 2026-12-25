@@ -736,6 +736,12 @@ expressive-code .frame {
   order: 2;
 }
 
+/* Pages with nothing mode-specific (no Zen, Commander, or ModeImage content)
+   have nothing to switch, so they show no switcher. */
+:root:not(:has(.ui-mode-block)) .ui-mode-switcher {
+  display: none;
+}
+
 /* Matches the page-action buttons next to it, and stretches to their height. */
 .ui-mode-switcher {
   display: inline-flex;

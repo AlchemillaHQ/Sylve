@@ -9,6 +9,8 @@ import ComparisonTable from '../../components/ComparisonTable.astro';
 
 Sylve is an open-source control plane for FreeBSD. It manages virtual machines, containers, storage, file sharing, networking, firewalls, WireGuard, TLS, dynamic DNS, monitoring and notifications from one place, so you don't need a pile of shell scripts. The backend is written in **Go**, with a **SvelteKit** frontend.
 
+Sylve itself is lightweight. It runs smoothly on systems with less than 512 MB of RAM and a single shared vCPU, even as a member of a cluster, leaving the rest of the host to your workloads.
+
 To get started, [download the FreeBSD + Sylve ISO](https://github.com/AlchemillaHQ/Sylve/releases/download/tip/FreeBSD%2BSylve-15-STABLE-Installer-amd64.iso) and boot it. The installer sets up FreeBSD, Sylve and its dependencies in one pass. Already running FreeBSD 15 or newer? Advanced users can use `pkg install sylve` instead, but the package is updated less often than an ISO install. See [Getting Started](/getting-started/) for details.
 
 :::note

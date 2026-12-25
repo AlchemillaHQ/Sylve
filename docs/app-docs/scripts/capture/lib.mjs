@@ -95,6 +95,8 @@ export async function startSession({ url, username, password, node, headful = fa
 // A Vite-served UI (proxyToVite) may reload while it optimizes dependencies,
 // so retry until the login form or the signed-in app is actually rendered.
 async function login(page, { origin, username, password }) {
+    let lastError = '';
+    page.on('pageerror', (error) => (lastError = String(error).split('\n')[0]));
     for (let attempt = 1; attempt <= 4; attempt++) {
         await page.goto(`${origin}/`, { waitUntil: 'networkidle2', timeout: 60_000 }).catch(() => {});
         const form = await page.waitForSelector('#username', { timeout: 20_000 }).then(
@@ -115,7 +117,9 @@ async function login(page, { origin, username, password }) {
         if (signedIn) return;
         throw new Error('Sign-in failed. Check SYLVE_USER and SYLVE_PASSWORD.');
     }
-    throw new Error(`The Sylve UI at ${origin} did not render a login form.`);
+    throw new Error(
+        `The Sylve UI at ${origin} did not render a login form.${lastError ? ` Last page error: ${lastError}` : ''}`,
+    );
 }
 
 /** Navigate and wait until the page has settled enough to capture. */

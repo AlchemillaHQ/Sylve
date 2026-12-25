@@ -16,6 +16,27 @@ import isoInstallerWalkthrough from "./iso-installer.mp4";
 
 For a new machine or VM, [download the FreeBSD + Sylve 15-STABLE ISO](https://github.com/AlchemillaHQ/Sylve/releases/download/tip/FreeBSD%2BSylve-15-STABLE-Installer-amd64.iso) and boot it. If FreeBSD 15 or newer is already installed, use `pkg install sylve` instead. Either path ends at `https://<host>:8181`.
 
+## Zen and Commander Modes
+
+Sylve has two interfaces over the same features. Switching between them changes only how Sylve looks in your browser, not anything on the host.
+
+- **Commander** is heavily inspired by Proxmox VE. A resource tree of the data center, nodes, and guests sits on the left, the selected item's menu beside it, and recent tasks along the bottom. If you have used Proxmox, you will feel at home.
+- **Zen** is our own design, for users who are more familiar with traditional interfaces such as TrueNAS. It is organized around a sidebar of sections and dashboard-style overview pages.
+
+Here is the same node's Summary page in each mode.
+
+**Commander**
+
+![Commander mode: the resource tree with the data center, nodes, and guests on the left, the node menu beside it, the node Summary with usage meters and charts, and recent tasks along the bottom](./getting-started-assets/interface-modes.webp)
+
+**Zen**
+
+![Zen mode: a sidebar of sections on the left and the node Summary as a dashboard of CPU, Memory, Network, Storage Pools, System, Network Interfaces, and Workloads panels](./getting-started-assets/interface-modes-zen.webp)
+
+In Commander, open the user menu at the top right and choose **Zen Mode**. In Zen, choose **Commander Mode** from the user menu or select the arrows button at the bottom of the sidebar. Your browser remembers the choice. On first visit, Sylve opens in Commander on desktops and in Zen on phones and other touch devices.
+
+The documentation follows the same split: where a page differs between the two, use the **Commander / Zen** switcher under its title to see the steps and screenshots for your mode.
+
 ## System Requirements
 
 Sylve requires **FreeBSD 15.0-RELEASE or later**. You will also need to have a **ZFS pool** available if you intend to use Sylve for managing Virtual Machines or Jails. If you are using Sylve just for things like WireGuard or the built-in firewall, you can use any filesystem, but ZFS is still recommended for its advanced features and reliability.
