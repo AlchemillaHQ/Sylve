@@ -3,15 +3,30 @@ title: Options
 description: Change a container's name, image, command, environment, restart behavior, and startup.
 ---
 
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
 import containerOptionsOverview from './container-options-overview.webp';
+import containerOptionsOverviewZen from './container-options-overview-zen.webp';
 import containerOptionsImage from './container-options-image.webp';
+import containerOptionsImageZen from './container-options-image-zen.webp';
 import containerOptionsEnvironment from './container-options-environment.webp';
+import containerOptionsEnvironmentZen from './container-options-environment-zen.webp';
 import containerOptionsRestart from './container-options-restart.webp';
+import containerOptionsRestartZen from './container-options-restart-zen.webp';
 import containerOptionsJailPermissions from './container-options-jail-permissions.webp';
+import containerOptionsJailPermissionsZen from './container-options-jail-permissions-zen.webp';
 
-The **Options** tab lists a container's settings. Select a row and **Edit** to change it.
+The **Options** tab lists a container's settings.
 
-<img src={containerOptionsOverview.src} alt="Options table with Title, Name, Image, Command, Environment, Restart Policy, Stop Timeout, Jail Permissions, Extra Hosts, Shared Memory Size, and Start At Boot rows" />
+<ModeImage
+  commander={containerOptionsOverview}
+  zen={containerOptionsOverviewZen}
+  alt="Options table for redis with Title Same as the name, Name redis, Image redis:latest on FreeBSD, Environment TZ, Restart Policy On failure with 3 retries, Stop Timeout 15 seconds, and Start At Boot with Start Order 2"
+  zenAlt="Options tab in Zen mode for redis showing General, Startup, Image, Environment, Command, Restart and Stop, and Snapshots panels with Display Name Same as Name, Start at Boot Yes and Start Order 2, Restart Policy On Failure with 3 retries, and Stop Timeout 15 Seconds"
+/>
+
+<Commander>
+
+Select a row and **Edit** to change it.
 
 :::caution
 Most changes recreate the container. Only data on its [mounts](/guides/node/containers/storage/) is kept, and a running container is started again. **Title**, **Start At Boot**, and **Start Order** are saved without recreating it.
@@ -32,31 +47,106 @@ Most changes recreate the container. Only data on its [mounts](/guides/node/cont
 | **Shared Memory Size** | The size of `/dev/shm`. | Yes |
 | **Start At Boot / Start Order** | Whether the container starts with Sylve, and its order. | No |
 
+</Commander>
+
+<Zen>
+
+Each panel has an **Edit** button.
+
+:::caution
+Most changes recreate the container. Only data on its [mounts](/guides/node/containers/storage/) is kept, and a running container is started again. **Display Name**, **Description**, **Start at Boot**, **Start Order**, and **Snapshots** are saved without recreating it.
+:::
+
+| Panel | Edits | Recreates |
+| --- | --- | --- |
+| **General** | **Display Name**, **Name**, and **Description**. **Display Name** is shown in Sylve; up to 63 characters. **Name** is the container's name and hostname unless one is set. | **Name** only; **Display Name** and **Description** do not recreate it. |
+| **Startup** | **Start at Boot** and **Start Order**. | No |
+| **Image** | The **Image**, **Image OS**, and **Pull the Newest Build**. | Yes |
+| **Environment** | Environment variables. | Yes |
+| **Command** | **Command**, **Entrypoint**, **Working Directory**, and **User**. | Yes |
+| **Restart and Stop** | **Restart Policy**, **Restart Retries**, and **Stop Timeout**. | Yes |
+| **Snapshots** | **Snapshot Before Image Updates**. | No |
+| **Advanced** | **Jail Permissions**, **Extra Hosts**, and **Shared Memory**. | Yes |
+
+</Zen>
+
 See [Creation](/guides/node/containers/creation/) for the format of each field.
 
 ### Image
 
-<img src={containerOptionsImage.src} alt="Image dialog with the redis image, OS set to FreeBSD, and Always pull the image cleared" />
+<ModeImage
+  commander={containerOptionsImage}
+  zen={containerOptionsImageZen}
+  alt="Image dialog with the redis image, OS set to FreeBSD, and Always pull the image cleared"
+  zenAlt="Edit Image dialog in Zen mode with ghcr.io/daemonless/redis:latest, Image OS set to FreeBSD, and Pull the Newest Build off"
+/>
+
+<Commander>
 
 Changing the image or its OS pulls the new image if the pool does not have it, then recreates the container. Check **Always pull the image** to pull the latest version of the same tag.
 
+</Commander>
+
+<Zen>
+
+Changing the image or its **Image OS** pulls the new image if the pool does not have it, then recreates the container. Turn on **Pull the Newest Build** to pull the latest version of the same tag. **Auto** uses the FreeBSD build when one exists and otherwise the Linux build.
+
+</Zen>
+
 ### Environment
 
-<img src={containerOptionsEnvironment.src} alt="Environment dialog listing the Uptime Kuma container's variables as name and value rows" />
+<ModeImage
+  commander={containerOptionsEnvironment}
+  zen={containerOptionsEnvironmentZen}
+  alt="Environment dialog listing the Uptime Kuma container's variables as name and value rows"
+  zenAlt="Edit Environment dialog in Zen mode for Uptime Kuma with name and value rows for PUID, PGID, TZ, UPTIME_KUMA_IS_CONTAINER, UPTIME_KUMA_ALLOW_ALL_CHROME_EXEC, PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD, DATA_DIR, UPTIME_KUMA_DB_TYPE, and UPTIME_KUMA_DB_PORT"
+/>
+
+<Commander>
 
 Edit, add, or remove variables, or select **Paste as Text** to edit them as `NAME=value` lines.
 
+</Commander>
+
+<Zen>
+
+Edit, add, or remove variables with **Add Variable** and the row's trash button, or select **Edit as Text** to edit them as `NAME=value` lines and **Edit as List** to return. Values of names that contain `pass`, `secret`, `key`, or `token` stay hidden until you focus them.
+
+</Zen>
+
 ### Restart and Stop
 
-<img src={containerOptionsRestart.src} alt="Restart and Stop dialog with restart policy On failure, 3 retries, and a 15 second stop timeout" />
+<ModeImage
+  commander={containerOptionsRestart}
+  zen={containerOptionsRestartZen}
+  alt="Restart and Stop dialog with restart policy On failure, 3 retries, and a 15 second stop timeout"
+  zenAlt="Edit Restart and Stop dialog in Zen mode with Restart Policy On Failure, Restart Retries 3, and Stop Timeout 15"
+/>
 
-**Restart Retries** applies only to **On failure**. `0` means unlimited.
+**Restart Retries** applies only to <Commander inline>**On failure**</Commander><Zen inline>**On Failure**</Zen>. `0` means unlimited.
 
 ### Jail Permissions and Hosts
 
-<img src={containerOptionsJailPermissions.src} alt="Jail Permissions and Hosts dialog with the allow.raw_sockets annotation, empty Extra Hosts, and the default shared memory size" />
+<ModeImage
+  commander={containerOptionsJailPermissions}
+  zen={containerOptionsJailPermissionsZen}
+  alt="Jail Permissions and Hosts dialog with the allow.raw_sockets annotation, Extra Hosts db.local:192.168.1.20, and the shared memory size left at the placeholder"
+  zenAlt="Edit Advanced dialog in Zen mode with Jail Permissions org.freebsd.jail.allow.raw_sockets=true, Extra Hosts db.local:192.168.1.20, and Shared Memory Size empty with placeholder 64m"
+/>
 
-This dialog edits **Jail Permissions**, **Extra Hosts**, and **Shared Memory Size**. The Uptime Kuma app from the catalog sets `org.freebsd.jail.allow.raw_sockets=true`.
+<Commander>
+
+This dialog edits **Jail Permissions**, **Extra Hosts**, and **Shared Memory Size**. Leave **Shared Memory Size** empty to use Podman's default.
+
+</Commander>
+
+<Zen>
+
+**Edit Advanced** edits **Jail Permissions**, **Extra Hosts**, and **Shared Memory Size**. The **Shared Memory Size** placeholder shows an example size; leave the field empty to use Podman's default. The **Jail Permissions** and **Extra Hosts** fields accept one entry per line.
+
+</Zen>
+
+The Uptime Kuma app from the catalog sets `org.freebsd.jail.allow.raw_sockets=true`.
 
 :::caution
 `org.freebsd.jail.*` annotations relax the jail that isolates the container, for example by allowing raw sockets, locked memory, or System V IPC. Add only the parameters the app documents as required.
@@ -64,14 +154,18 @@ This dialog edits **Jail Permissions**, **Extra Hosts**, and **Shared Memory Siz
 
 ## Startup and restarts
 
-Containers with **Start At Boot** start when Sylve starts, after jails and VMs. They start in ascending **Start Order**, then by Container ID.
+Containers with <Commander inline>**Start At Boot**</Commander><Zen inline>**Start at Boot**</Zen> start when Sylve starts, after jails and VMs. They start in ascending **Start Order**, then by Container ID.
 
 **Restart Policy** tells Podman whether to restart the container when it exits.
 
 :::note
-**Restart Policy** does not start containers after the node reboots. Only containers with **Start At Boot** are started again.
+**Restart Policy** does not start containers after the node reboots. Only containers with <Commander inline>**Start At Boot**</Commander><Zen inline>**Start at Boot**</Zen> are started again.
 :::
+
+## Snapshots
+
+The **Snapshots** panel and **Edit Snapshots** dialog control **Snapshot Before Image Updates**. The last 3 snapshots are kept. For a stack member the snapshot covers the whole stack. Changing this setting does not recreate the container.
 
 ## Permissions
 
-Changing the image requires `Guest.Allocate` on the container. Name, command, environment, restart, and startup options require `Guest.Config.Options`, and **Shared Memory Size** requires `Guest.Config.Memory`. Adding, changing, or removing **Jail Permissions** also requires `Sys.Modify` on the node.
+Changing the image requires `Guest.Allocate` on the container. Display Name, Name, description, environment, restart, snapshot, and startup options require `Guest.Config.Options`, and **Shared Memory Size** requires `Guest.Config.Memory`. Adding, changing, or removing **Jail Permissions** also requires `Sys.Modify` on the node.
