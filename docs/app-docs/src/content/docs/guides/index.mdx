@@ -3,6 +3,10 @@ title: Initialization
 description: Choose storage pools and the Sylve services this node should provide.
 ---
 
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
+import datacenterSummary from './assets/datacenter-summary.webp';
+import datacenterSummaryZen from './assets/datacenter-summary-zen.webp';
+
 ## Initialize Your Node
 
 After signing in for the first time, Sylve opens the initialization dialog. It records the ZFS pools that Sylve can manage and enables the subsystems this node will provide. Services can be enabled or disabled later from the UI, so choose what you need now without treating this as a permanent design decision.
@@ -20,6 +24,7 @@ Select each existing ZFS pool that Sylve should use. This is **optional**: you c
 <pool>/sylve/virtual-machines
 <pool>/sylve/jails
 <pool>/sylve/bootstraps
+<pool>/sylve/downloads
 ```
 
 Use a pool only if you want Sylve to manage workloads and storage beneath that layout. Existing datasets will **not** be removed by initialization.
@@ -31,7 +36,7 @@ The checkboxes are grouped by what the service provides. The defaults shown on t
 | Group | Service | What enabling it prepares |
 | --- | --- | --- |
 | Compute | **Jails** | Enables Sylve's FreeBSD Jail management and runtime monitoring. Sylve verifies jail accounting and visibility sysctls; if `racct` is missing, it can add the boot-time loader setting and asks for a reboot. |
-| Compute | **Virtualization** | Enables bhyve virtual machine management through libvirt. Sylve verifies the required virtualization packages and `qemu-img`, then loads `vmm` when needed. At operational startup it starts `libvirtd` and the virtual TPM service. |
+| Compute | **Virtualization** | Enables bhyve virtual machine management through libvirt. Sylve verifies the required virtualization packages and `qemu-img`, then loads `vmm` when needed. At operational startup it starts `libvirtd`; each VM with a virtual TPM gets its own `swtpm` process. |
 | Compute | **Containers** | Enables OCI containers and catalog apps through Podman and `ocijail`. Requires `podman`, `cni-dnsname`, and the Firewall service. |
 | Storage & Sharing | **iSCSI** | Enables iSCSI initiator and target management. At startup, Sylve preserves unmanaged `/etc/iscsi.conf` and `/etc/ctl.conf` once, writes its managed configuration, and starts `iscsid` and `ctld`. |
 | Storage & Sharing | **Samba Server** | Enables SMB sharing and Samba audit-log handling. Sylve checks for a Samba 4XX package, manages the Samba configuration, and starts `samba_server` when the node starts. |
@@ -40,23 +45,36 @@ The checkboxes are grouped by what the service provides. The defaults shown on t
 | Network Services | **mDNS Discovery** | Enables multicast DNS records for discovering Sylve-managed services on the local network. Sylve rebuilds the advertised record set when the service starts or its settings change. |
 | Network Services | **WoL Server** | Enables Sylve's Wake-on-LAN listener, allowing configured devices to receive magic-packet wake requests that can turn on VMs and Jails. |
 | Connectivity | **Firewall** | Enables management and application of the node's PF firewall configuration. PF is part of FreeBSD, so this option does not require an additional package check during initialization. |
+| Connectivity | **Guard** | Enables Guard, which blocks addresses that repeatedly fail to sign in to Sylve through the firewall. Requires the Firewall service. |
 | Connectivity | **WireGuard** | Enables WireGuard VPN management. Sylve verifies that the FreeBSD `if_wg` kernel module is available, loading it when necessary, then enables the WireGuard service during operational startup. |
 
 Select the services that match the node's role. For example, a storage-and-sharing node might select Samba, NFS, and mDNS, while a hypervisor node normally selects Virtualization, Jails, and one or more storage pools. Add Containers only if you need OCI workloads. Do not select DHCP, firewall, or WireGuard merely because they are shown: each one can affect live network behavior once configured.
 
+Containers and Guard depend on Firewall. Unticking Firewall also unticks them and marks them **Needs the Firewall** until Firewall is selected again.
+
 ## Review Host Changes
 
-+Selecting **Initialize** opens **Review changes to this host**. Check the list before confirming.
+Selecting **Initialize** opens **Review changes to this host**, which lists what each selected service changes on the host. Warnings are listed first. Check the list before confirming.
 
-The review calls out:
+| Service | Change |
+| --- | --- |
+| Firewall | Writes `/etc/pf.conf` and `/etc/pf.sylve/`, sets `pf_enable="NO"` in `/etc/rc.conf`, and turns PF on with rules that allow all traffic. |
+| Jails | Adds `/usr/local/etc/newsyslog.conf.d/sylve.conf` to rotate jail logs. If jail resource accounting is off, also adds `kern.racct.enable=1` to `/boot/loader.conf`; resource limits work after a reboot. |
+| Virtualization | Starts `libvirtd`. |
+| Containers | Mounts fdescfs on `/dev/fd` and loads the Linux compatibility modules. |
+| iSCSI | Copies existing `/etc/iscsi.conf` and `/etc/ctl.conf` to `.pre-sylve` files, manages both, and starts `iscsid` and `ctld`. |
+| Samba Server | Copies an existing `/usr/local/etc/smb4.conf` to `smb4.conf.pre-sylve`, manages it, adds syslog and newsyslog files for audit logs, and starts `samba_server`. |
+| NFS | Copies an existing `/etc/exports` to `/etc/exports.pre-sylve`, manages it, and runs `nfsd` and `mountd`. |
+| DHCP Server | Starts `dnsmasq`. `/usr/local/etc/dnsmasq.conf` is rewritten, without a backup, once DHCP or DNS is set up in Sylve. |
+| WireGuard | Loads the `if_wg` kernel module. |
+| Always | Adds a `devfsrules_jails` ruleset to `/etc/devfs.rules` if it is missing, and restarts devfs. |
 
-+- **PF takeover.** If an existing PF setup is detected, Firewall is unticked by default. Selecting it replaces `/etc/pf.conf`, backs up the old file to `/etc/pf.conf.pre-sylve` when no backup exists, sets `pf_enable="NO"`, and loads Sylve's allow-all rules. Existing rules and NAT are not carried over. Leave Firewall unticked to keep the current setup.
-+- **DHCP.** A custom `/usr/local/etc/dnsmasq.conf` is used as-is, then overwritten without a backup once DHCP or DNS is configured in Sylve.
-+- **Jails.** Enabling Jails may add `kern.racct.enable=1` to `/boot/loader.conf`; limits work after a reboot.
+Two situations are shown as warnings:
 
-Services are started with `service <name> onestart`; Sylve leaves `rc.conf` settings alone apart from `pf_enable`.
+- **Existing PF setup.** If PF is running with rules Sylve did not load, or `/etc/pf.conf` was not written by Sylve, Firewall is unticked by default. Selecting it anyway replaces `/etc/pf.conf` and reloads PF with Sylve's allow-all rules on its next start; your rules, including NAT, are not carried over. The current file is copied to `/etc/pf.conf.pre-sylve`, unless that backup already exists, in which case copy the file somewhere safe yourself. Leave Firewall unticked to keep your setup. See [Advanced firewall rules](/guides/node/network/firewall/advanced/) to bring your own rules into Sylve.
+- **Custom dnsmasq configuration.** If `/usr/local/etc/dnsmasq.conf` has settings Sylve did not write, Sylve starts `dnsmasq` with them, and overwrites the file without a backup once DHCP or DNS is set up in Sylve.
 
-Containers require `podman` and `cni-dnsname, and the Firewall service.
+Services are started with `service <name> onestart`; Sylve leaves `rc.conf` settings alone apart from `pf_enable`. If the host check cannot run, the review says so and does not show existing configuration.
 
 ## Finish Initialization
 
@@ -66,7 +84,7 @@ Click **Initialize** to open the review, then confirm **Initialize**.
 
 Sylve validates the selected services before saving the configuration. If a check fails, install or configure what it names and retry. Cancel the review to change the selection.
 
-![Initialization validation error for a missing Samba package](assets/initialize-validation-error.webp)
+![Initialization needs attention, listing missing libvirt, Samba, and dnsmasq packages](assets/initialize-validation-error.webp)
 
 ### Initialization validation messages
 
@@ -74,6 +92,7 @@ These are the service checks that a valid submission from this screen can produc
 
 | Area | Message shown | What to do |
 | --- | --- | --- |
+| Host | `unsupported_architecture` | Sylve runs on `amd64` and `arm64` hosts only. |
 | Virtualization | `virtualization_check_failed: virt_required_package_<package>_not_installed` | Install the named dependency. Sylve checks `libvirt`, `bhyve-firmware` on `amd64` or `u-boot-bhyve-arm64` on `arm64`, and `swtpm`. |
 | Virtualization | `virtualization_check_failed: virt_required_command_qemu-img_unavailable: <detail>` | Install or repair the package that provides `qemu-img`, then retry. |
 | Virtualization | `virtualization_check_failed: virt_failed_to_load_vmm: <detail>` | Check that bhyve virtualization is available on the host and that the `vmm` kernel module can load. |
@@ -87,12 +106,23 @@ These are the service checks that a valid submission from this screen can produc
 | Samba | `samba_server_check_failed: failed to run pkg info: <detail>` | Repair `pkg` access on the host, then retry. |
 | WireGuard | `wireguard_check_failed: wireguard_failed_to_load_if_wg: <detail>` | Check that the `if_wg` kernel module is available and can load. |
 
-Some initialization choices require a reboot before the node can enter its full operational mode, especially when jail resource accounting has been enabled for the first time. When Sylve asks for it, use the reboot screen to restart the host:
+Once initialization succeeds, Sylve shows **Setup Complete** and asks for a full system reboot, so the selected services and boot-time settings such as jail resource accounting take effect. When Sylve itself runs in a jail, it asks for a quick restart of Sylve instead. Continue when ready:
 
 ![Trigger Reboot](assets/trigger-reboot.webp)
 
-After the host comes back online, sign in again. Sylve starts the selected services and opens the data-center dashboard:
+When the host is back online, Sylve starts the selected services and opens the data-center dashboard. Sign in again if asked:
 
-![Data Center Summary dashboard](assets/datacenter-summary.webp)
+<ModeImage
+  commander={datacenterSummary}
+  zen={datacenterSummaryZen}
+  alt="Data Center Summary dashboard"
+  zenAlt="Zen Data Center Summary with cluster health, CPU, memory, storage, nodes, workloads, and data protection"
+/>
 
+<Commander>
 You can resize the dashboard panes by dragging the divider handles. The layout is stored in your browser, so it is remembered on later visits.
+</Commander>
+
+<Zen>
+The Zen dashboard summarizes the data center: cluster health, CPU, memory, and storage across all nodes, each node's status and usage, the number of running workloads, and the state of backups and replication.
+</Zen>

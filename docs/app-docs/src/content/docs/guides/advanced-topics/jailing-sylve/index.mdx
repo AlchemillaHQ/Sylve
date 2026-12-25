@@ -1,51 +1,79 @@
 ---
 title: Jailing Sylve
-description: A deep dive into Sylve's jail management features, including advanced configuration options and best practices for using jails in production environments.
+description: Run Sylve itself inside a FreeBSD jail, with the jail parameters, ZFS dataset, and devfs rules it needs.
 ---
 
-_Author: Pouria Mousavizadeh Tehrani (\<pouria@freebsd.org\>)_
+Sylve can run inside a FreeBSD jail instead of directly on the host. The jail needs its own network stack, a ZFS dataset delegated to it, and extra permissions for the features you plan to use.
 
-:::note
-This is not extensively tested but a cool thing to try out nonetheless. If you have any feedback or suggestions, please let us know in the [GitHub repository](https://github.com/AlchemillaHQ/Sylve).
-:::
+For a minimal, working example, see `docs/app-docs/scripts/capture/fresh-node.sh` in the Sylve repository. It runs a fresh Sylve in a VNET jail so the documentation can capture screens that only exist before initialization, and covers the base system, the Sylve binary and its configuration, and the network. It skips the ZFS dataset and device access, so the full setup below is what you want for real workloads. [Capturing screenshots and videos](/guides/contributing/docs-contributions/#capturing-screenshots-and-videos) explains how to run it.
+
+## Prepare The Jail's Base System
+
+The jail needs a FreeBSD 15.0 or later userland. A Sylve binary built on the host links against the host's base libraries, so give the jail the same FreeBSD version as the host. With pkgbase, install it from the host:
+
+```sh
+pkg -r /jails/sylve install -r FreeBSD-base FreeBSD-set-minimal-jail
+```
+
+Then install Sylve inside the jail the same way as on a host; see [Getting Started](/getting-started/). Every Sylve node needs a hostname, which the jail's `host.hostname` provides.
+
+## Delegate A ZFS Dataset
+
+Sylve keeps everything it manages under `<pool>/sylve`: virtual machines, jails, bootstraps, and downloads. Delegate exactly that dataset to the jail. The pool then appears in the jail, Sylve's initialization offers it, and Sylve creates its datasets beneath the delegated one.
+
+```sh
+zfs create tank/sylve
+```
+
+Do not delegate a `<pool>/sylve` that a Sylve on the host already uses.
+
+A dataset can only be attached to a jail while its `jailed` property is on. The configuration below sets it before the jail starts and attaches the dataset with `zfs.dataset`. When the jail is removed, the dataset is detached automatically, but `jailed` stays on. To use the dataset on the host again, turn it off:
+
+```sh
+zfs set jailed=off tank/sylve
+```
 
 ## Jail Configuration
 
-To run Sylve inside a jail environment, allow the permissions below and adjust the settings as shown:
+A complete `jail.conf` entry, with each feature's permission marked:
 
+```text
+sylve {
+    path = "/jails/sylve";
+    host.hostname = "sylve";
+    mount.devfs;
+    devfs_ruleset = 6;
+    exec.start = "/bin/sh /etc/rc";
+    exec.stop = "/bin/sh /etc/rc.shutdown jail";
+
+    vnet;
+    vnet.interface = "epair0b";
+
+    enforce_statfs = 1;
+    allow.mount;
+    allow.mount.zfs;
+    exec.prestart += "zfs set jailed=on tank/sylve";
+    zfs.dataset = "tank/sylve";
+
+    allow.vmm;              # Virtualization
+    allow.nfsd;             # NFS
+    allow.mount.fdescfs;    # Samba
+    children.max = 100;     # Jails created by Sylve
+}
 ```
-devfs_ruleset=6;
-allow.vmm;
-allow.nfsd;
-allow.mount;
-allow.mount.zfs;
-zfs.dataset="tank/sylve";
-enforce_statfs=1;
-children.max=100;
-vnet;
 
-# For Samba
-allow.mount.fdescfs;
+Adjust it to your system:
 
-# For zfs-jail
-exec.poststart += "zfs jailed=on tank/sylve";
-exec.poststart += "zfs jail ${name} tank/sylve";
-exec.prestop += "zfs unjail ${name} tank/sylve";
-exec.prestop += "zfs jailed=off tank/sylve";
-```
+- Replace `/jails/sylve` with the jail's root and `tank/sylve` with your delegated dataset.
+- `vnet.interface` must name an existing interface. Create an epair and connect its host side to your network, for example by adding it to a bridge, before starting the jail.
+- `children.max` limits how many jails Sylve can create inside this one.
+- Use the number of your devfs ruleset in `devfs_ruleset`.
 
-Notes:
+### DevFS Ruleset
 
-- Replace `tank/sylve` with your desired ZFS dataset.
-- Replace `100` in `children.max` with your desired number of maximum hierarchial jails.
-- Replace your `devfs_ruleset` number based on your own custom rules.
-- Add your own desired interface to `vnet.interface`.
+The jail needs the devices for VNET, PF, ZFS, and bhyve, and the disks Sylve should see. Add a ruleset like this to `/etc/devfs.rules`:
 
-### DevFS ruleset
-
-Here is the example for your `devfs.rules` file:
-
-```
+```text
 [devfsrules_jail_sylve=6]
 add include $devfsrules_hide_all
 add include $devfsrules_unhide_basic
@@ -58,3 +86,11 @@ add path 'da*' unhide
 add path 'ada*' unhide
 add path 'nda*' unhide
 ```
+
+`$devfsrules_jail` unhides `/dev/zfs` and `$devfsrules_jail_vnet` unhides `/dev/pf`, which the ZFS and firewall features need.
+
+## What To Expect
+
+- **Startup messages.** Sylve logs `operation not permitted` for a few sysctls it cannot set inside a jail, such as `kern.geom.label.gptid.enable` and `security.jail.enforce_statfs`. These are harmless.
+- **Service checks.** Initialization checks each selected service inside the jail, so install the packages those services need, such as `libvirt` or a Samba package, in the jail rather than on the host.
+- **Restarting.** After initialization, Sylve asks for a quick restart of Sylve instead of a full system reboot. Sylve restarts itself, so no supervisor is needed.

@@ -141,6 +141,9 @@ const ogImage = new URL("/og-default.png", Astro.site ?? Astro.url).toString();
     document.addEventListener("astro:before-swap", (event) => {
       event.newDocument.documentElement.dataset.uiMode = resolve(event.to);
     });
+    // The incoming page's switcher is rendered with Commander pressed; sync it
+    // as soon as it is in the document, and again once the page has loaded.
+    document.addEventListener("astro:after-swap", syncButtons);
     document.addEventListener("astro:page-load", syncButtons);
     if (document.readyState === "loading") {
       document.addEventListener("DOMContentLoaded", syncButtons, { once: true });

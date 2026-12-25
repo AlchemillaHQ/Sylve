@@ -137,6 +137,14 @@ This writes `table.webp` for Commander and `table-zen.webp` for Zen into the pag
 
 For a video, set `type: 'video'` and describe the walkthrough in `run`, using `pointer` to move, hover, click, and drag. The recording gets a visible cursor and is saved as an MP4 like the other walkthroughs. `captures/guides/node.mjs` is a complete example with different steps for each mode. Look at every capture before you commit it.
 
+Some screens, such as the initialization dialog, only appear on a node that has not been initialized. On a FreeBSD host that uses pkgbase, `scripts/capture/fresh-node.sh` runs a fresh Sylve in a VNET jail for them. Build Sylve first with `make build`, then, as root, from `docs/app-docs`:
+
+```sh
+sh scripts/capture/fresh-node.sh up
+```
+
+It prints the `SYLVE_URL` and `SYLVE_PASSWORD` to capture with. `reset` makes the jailed Sylve uninitialized again, and `down` removes the jail and its dataset. The jail is not added to the host's jail configuration, so it does not return after a reboot.
+
 ## Choose A Focused Change
 
 Start with one clear outcome. Good documentation contributions include:

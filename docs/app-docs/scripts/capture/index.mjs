@@ -72,9 +72,15 @@ if (flags.mode && !MODES.includes(flags.mode)) {
 
 const { default: manifest } = await import(pathToFileURL(scriptFile).href);
 const baseDirectory = flags.out ? path.resolve(flags.out) : pageDirectory;
-const shots = manifest.shots.filter((shot) => !flags.only || shot.name === flags.only);
+const only = flags.only ? flags.only.split(',').map((name) => name.trim()) : null;
+const unknown = only?.filter((name) => !manifest.shots.some((shot) => shot.name === name)) ?? [];
+if (unknown.length > 0) {
+    console.error(`No shot named ${unknown.join(', ')}.`);
+    process.exit(1);
+}
+const shots = manifest.shots.filter((shot) => !only || only.includes(shot.name));
 if (shots.length === 0) {
-    console.error(flags.only ? `No shot named ${flags.only}.` : 'The capture script defines no shots.');
+    console.error('The capture script defines no shots.');
     process.exit(1);
 }
 
@@ -116,7 +122,8 @@ try {
                     await recordVideo(page, file, () => shot.run(context));
                 } else {
                     if (shot.run) await shot.run(context);
-                    await saveScreenshot(page, file, { clip: shot.clip });
+                    const clip = shot.clipTo ? await clipToElement(page, shot.clipTo, shot.clipPadding) : shot.clip;
+                    await saveScreenshot(page, file, { clip });
                 }
                 console.log(`  ✓ ${path.relative(docsDirectory, file)}`);
             } catch (error) {
@@ -132,3 +139,19 @@ try {
 }
 
 process.exitCode = failures ? 1 : 0;
+
+// The element's box plus padding, kept inside the viewport.
+async function clipToElement(page, selector, padding = 24) {
+    const element = await page.waitForSelector(selector, { visible: true, timeout: 30_000 });
+    const box = await element.boundingBox();
+    if (!box) throw new Error(`Element is not visible: ${selector}`);
+    const viewport = page.viewport();
+    const x = Math.max(0, Math.floor(box.x - padding));
+    const y = Math.max(0, Math.floor(box.y - padding));
+    return {
+        x,
+        y,
+        width: Math.min(viewport.width, Math.ceil(box.x + box.width + padding)) - x,
+        height: Math.min(viewport.height, Math.ceil(box.y + box.height + padding)) - y,
+    };
+}

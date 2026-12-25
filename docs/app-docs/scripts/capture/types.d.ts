@@ -49,6 +49,9 @@ export interface Shot {
     run?(context: CaptureContext): Promise<void>;
     /** Screenshot only: capture this region instead of the full viewport. */
     clip?: BoundingBox;
+    /** Screenshot only: capture just this element, plus `clipPadding` pixels around it (default 24). */
+    clipTo?: string;
+    clipPadding?: number;
 }
 
 export interface CaptureScript {
