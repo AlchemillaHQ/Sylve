@@ -3,11 +3,17 @@ title: Migration
 description: Move a jail and its managed ZFS storage safely between nodes in the same Sylve cluster.
 ---
 
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
 import migrationAction from './jail-migration-action.webp';
 import targetSelection from './jail-migration-target-selection.webp';
 import migrationBlocked from './jail-migration-blocked.webp';
 import migrationCancellation from './jail-migration-cancellation.webp';
+import migrationActionZen from './jail-migration-action-zen.webp';
+import targetSelectionZen from './jail-migration-target-selection-zen.webp';
+import migrationBlockedZen from './jail-migration-blocked-zen.webp';
+import migrationCancellationZen from './jail-migration-cancellation-zen.webp';
 import migrationWalkthrough from './jail-migration.mp4';
+import migrationWalkthroughZen from './jail-migration-zen.mp4';
 
 Jail migration moves a jail from its current cluster node to another online node. Sylve transfers the jail's managed ZFS dataset root, imports its configuration on the destination, moves workload ownership, and cleans up the source only after a successful cutover.
 
@@ -62,11 +68,19 @@ If more than one source pool is mapped to the same target pool, a child dataset 
 
 ## Open the migration dialog
 
+<Commander>
 Open the jail's [Summary](/guides/node/jails/summary/) page and select **Migrate**. The button is available only when the cluster contains another eligible online node. The source node is excluded from the target list.
+</Commander>
 
-<img
-  src={migrationAction.src}
+<Zen>
+Open the jail and choose **Migrate** from its **More actions** menu. The action is available only when the cluster contains another eligible online node. The source node is excluded from the target list.
+</Zen>
+
+<ModeImage
+  commander={migrationAction}
+  zen={migrationActionZen}
   alt="Jail Summary toolbar showing the Migrate action"
+  zenAlt="Postgres 110 summary page in Zen mode on dante with the More actions menu open showing Migrate"
 />
 
 The dialog lists each eligible target by hostname and shows its reported CPU core count and RAM. Select a node to begin validation. If no other online node is available, the dialog shows **No other online nodes available in the cluster**.
@@ -79,18 +93,30 @@ Selecting a target starts preflight validation automatically. The dialog reports
 | **Ready to migrate** | All blocking checks passed. |
 | **Warnings** | Migration can continue, but the listed condition requires review. |
 
-<img
-  src={targetSelection.src}
+<ModeImage
+  commander={targetSelection}
+  zen={targetSelectionZen}
   alt="Jail migration dialog showing destination selection and a successful Ready to migrate validation result"
+  zenAlt="Migrate Postgres dialog in Zen mode with sekiro selected and a green Ready to migrate validation result"
 />
 
 ## Migration walkthrough
 
+<Commander>
 This walkthrough shows a complete migration of a running jail, beginning with target selection and validation and ending on the jail's Summary page on the destination node. The progress view distinguishes the initial replication from the final cutover.
 
 <video class="docs-walkthrough-video" autoplay muted loop playsinline controls aria-label="Running jail migration walkthrough">
   <source src={migrationWalkthrough} type="video/mp4" />
 </video>
+</Commander>
+
+<Zen>
+This walkthrough migrates a stopped jail from target selection through validation and cutover, then starts it and checks its console on the destination node. The progress view distinguishes the initial replication from the final cutover.
+
+<video class="docs-walkthrough-video" autoplay muted loop playsinline controls aria-label="Jail migration walkthrough in Zen mode">
+  <source src={migrationWalkthroughZen} type="video/mp4" />
+</video>
+</Zen>
 
 ### Walkthrough result
 
@@ -136,9 +162,11 @@ Common blocking results include:
 
 When validation is blocked, the dialog displays each reason under **Migration not allowed** and keeps the **Migrate** button disabled. Select another target, or correct the reported requirements and reopen the dialog to rerun validation.
 
-<img
-  src={migrationBlocked.src}
+<ModeImage
+  commander={migrationBlocked}
+  zen={migrationBlockedZen}
   alt="Jail migration dialog showing blocking preflight reasons and a disabled Migrate button"
+  zenAlt="Migrate Postgres dialog in Zen mode with Migration not allowed for the missing Initial Switch - LAN - Postgres switch on the target node"
 />
 
 The current jail-specific preflight warnings are:
@@ -157,7 +185,7 @@ Warnings appear below the successful validation result. They do not disable migr
 
 ## Start the migration
 
-1. Open the jail's **Summary** page and select **Migrate**.
+1. <Commander inline>Open the jail's **Summary** page and select **Migrate**.</Commander><Zen inline>Open the jail and choose **Migrate** from its **More actions** menu.</Zen>
 2. Select the destination node.
 3. If a pool-mapping section appears, choose a usable target pool for each source pool.
 4. Wait for validation to finish.
@@ -165,7 +193,7 @@ Warnings appear below the successful validation result. They do not disable migr
 6. Select **Migrate** to queue the operation.
 7. Follow the progress dialog until the task completes.
 
-The dialog changes to a phase-by-phase progress view after the task is queued. Dataset transfer phases show a percentage when ZFS reports one. The dialog can be closed while migration continues in the background. Reopen it from the jail Summary page to resume the active task's progress view.
+The dialog changes to a phase-by-phase progress view after the task is queued. Dataset transfer phases show a percentage when ZFS reports one. The dialog can be closed while migration continues in the background. Reopen it from <Commander inline>the jail **Summary** page</Commander><Zen inline>the jail's **Migrate** action</Zen> to resume the active task's progress view.
 
 ## Understand each phase
 
@@ -189,8 +217,8 @@ Cancellation can be requested only during **Preflight check** or **Initial repli
 
 Select **Cancel Migration** while it is available to request cancellation. The request is not complete until the task reports **Migration cancelled**. During this period the button changes to **Cancellation requested** and cannot be selected again.
 
-<img
-  src={migrationCancellation.src}
+<ModeImage
+  commander={migrationCancellation}
   alt="Early jail migration phase showing progress and the Cancel Migration action"
 />
 
