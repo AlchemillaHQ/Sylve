@@ -12,6 +12,7 @@ package auth
 
 import (
 	"errors"
+	"sync/atomic"
 	"testing"
 
 	"github.com/alchemillahq/sylve/internal"
@@ -133,6 +134,62 @@ func TestLoginLockoutCannotBeDodgedWithControlCharacters(t *testing.T) {
 	var limited *LoginRateLimitError
 	if _, _, err := svc.CreateJWT("root", "wrong-password", "pam", false, ""); !errors.As(err, &limited) {
 		t.Fatalf("root after %d failures = %v, want a rate limit", maxLoginAttempts, err)
+	}
+}
+
+func TestPasswordChecksForOneUserDoNotOverlap(t *testing.T) {
+	originalAuth, originalConfig := pamAuthenticate, config.ParsedConfig
+	t.Cleanup(func() { pamAuthenticate, config.ParsedConfig = originalAuth, originalConfig })
+	config.ParsedConfig = &internal.SylveConfig{Auth: internal.AuthConfig{EnablePAM: true}}
+	var calls atomic.Int32
+	var hold atomic.Bool
+	entered, release := make(chan struct{}), make(chan struct{})
+	pamAuthenticate = func(string, string, string) error {
+		calls.Add(1)
+		if hold.CompareAndSwap(true, false) {
+			entered <- struct{}{}
+			<-release
+		}
+		return pam.ErrAuth
+	}
+
+	svc := newAuthTestService(t)
+	root := models.User{Username: "root", Source: "pam", Admin: true}
+	checks := []struct {
+		name string
+		run  func() error
+	}{
+		{"sign-in", func() error {
+			_, _, err := svc.CreateJWT("root", "wrong-password", "pam", false, "")
+			return err
+		}},
+		{"re-authentication", func() error {
+			return svc.reauthenticate(&root, "wrong-password", "", "password_change")
+		}},
+	}
+
+	for _, held := range checks {
+		hold.Store(true)
+		done := make(chan error, 1)
+		go func() { done <- held.run() }()
+		<-entered
+		for _, overlap := range checks {
+			var limited *LoginRateLimitError
+			if err := overlap.run(); !errors.As(err, &limited) {
+				t.Errorf("%s during a %s = %v, want a rate limit", overlap.name, held.name, err)
+			}
+		}
+		release <- struct{}{}
+		if err := <-done; err == nil {
+			t.Errorf("held %s with a wrong password succeeded", held.name)
+		}
+	}
+
+	if n := calls.Load(); n != int32(len(checks)) {
+		t.Errorf("PAM checked %d passwords, want %d", n, len(checks))
+	}
+	if attempt := svc.loginAttempts["root"]; attempt == nil || attempt.count != len(checks) {
+		t.Errorf("root lockout = %+v, want %d failures", attempt, len(checks))
 	}
 }
 

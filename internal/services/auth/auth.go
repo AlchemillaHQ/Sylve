@@ -80,6 +80,7 @@ type Service struct {
 	passwordHasher        passwordHasher
 	loginMu               sync.Mutex
 	loginAttempts         map[string]*loginAttempt
+	loginInFlight         sync.Map
 	clusterIdentityMu     sync.RWMutex
 	clusterIssuerVerifier func(string) (ClusterIssuerMembership, error)
 	rbacActive            atomic.Bool
@@ -339,6 +340,12 @@ func (s *Service) BeginLogin(username, password, authType string, remember bool,
 		return LoginResult{}, fmt.Errorf("invalid_credentials")
 	}
 
+	release, err := s.claimLogin(username, remoteIP, authType)
+	if err != nil {
+		return LoginResult{}, err
+	}
+	defer release()
+
 	if attempt, blocked := s.checkLoginBlocked(username, false); blocked != nil {
 		s.logLoginFailure(remoteIP, username, authType, "rate_limited", attempt, nil)
 		return LoginResult{}, blocked
@@ -454,6 +461,14 @@ func (s *Service) BeginLogin(username, password, authType string, remember bool,
 		Msg("authentication_succeeded")
 
 	return LoginResult{UserID: user.ID, Token: token}, nil
+}
+
+func (s *Service) claimLogin(username, remoteIP, authType string) (func(), error) {
+	if _, busy := s.loginInFlight.LoadOrStore(username, struct{}{}); busy {
+		s.logLoginFailure(remoteIP, username, authType, "login_in_progress", loginAttempt{}, nil)
+		return nil, &LoginRateLimitError{RetryAfter: time.Second}
+	}
+	return func() { s.loginInFlight.Delete(username) }, nil
 }
 
 func (s *Service) checkLoginBlocked(username string, secondFactor bool) (loginAttempt, *LoginRateLimitError) {
