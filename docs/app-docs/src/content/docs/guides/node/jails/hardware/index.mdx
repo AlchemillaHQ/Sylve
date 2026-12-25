@@ -3,11 +3,17 @@ title: Hardware
 description: Configure persistent CPU and memory limits for a jail.
 ---
 
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
 import overview from './jail-hardware-overview.webp';
+import overviewZen from './jail-hardware-overview-zen.webp';
 import enableLimits from './jail-hardware-enable-limits.webp';
+import enableLimitsZen from './jail-hardware-enable-limits-zen.webp';
 import editRAM from './jail-hardware-edit-ram.webp';
+import editRAMZen from './jail-hardware-edit-ram-zen.webp';
 import editCPU from './jail-hardware-edit-cpu.webp';
+import editCPUZen from './jail-hardware-edit-cpu-zen.webp';
 import disableLimits from './jail-hardware-disable-limits.webp';
+import disableLimitsZen from './jail-hardware-disable-limits-zen.webp';
 
 The **Hardware** page controls how much host memory and how many logical CPU cores a jail can use. Limits can be changed while the jail is running or stopped.
 
@@ -15,6 +21,7 @@ Changes to a running jail are applied immediately. Changes to a stopped jail are
 
 ## Understand resource limits
 
+<Commander>
 The table contains two properties:
 
 | Property | Limited behavior | Unlimited behavior |
@@ -23,10 +30,24 @@ The table contains two properties:
 | **CPU** | The jail is assigned an automatically selected set of logical CPU cores. | The jail may run on every logical CPU available to the host. |
 
 The infinity symbol means resource limits are disabled. It does not reserve resources for the jail or protect it from contention with other host workloads.
+</Commander>
 
-<img
-  src={overview.src}
-  alt="Jail Hardware page showing the configured RAM and CPU limits"
+<Zen>
+The page contains **Processor** and **Memory** panels and a **Limit Resources** toggle.
+
+| Panel | Shows |
+| --- | --- |
+| **Processor** | **Cores** shows the configured core limit or **No Limit**, **Runs On** lists the logical CPUs assigned to the jail while limits are enabled, and **This Node** shows the host's logical core count. |
+| **Memory** | **Limit** shows the configured memory limit or **No Limit**, and **This Node** shows total and free host memory. |
+
+While limits are disabled, the jail may use every logical CPU and all host memory. That does not reserve resources for the jail or protect it from contention with other host workloads.
+</Zen>
+
+<ModeImage
+  commander={overview}
+  zen={overviewZen}
+  alt="Jail Hardware page with resource limits disabled, RAM and CPU showing infinity"
+  zenAlt="Jail Hardware in Zen mode with Limit Resources off, Processor showing Cores No Limit and This Node 4 Cores, and Memory showing Limit No Limit and This Node 7.84 GiB"
 />
 
 :::caution
@@ -35,21 +56,38 @@ Disabling resource limits allows the jail to compete for all available host CPU 
 
 ## Enable resource limits
 
+<Commander>
 With no table row selected, select **Enable Resource Limits** in the toolbar and confirm the action. Sylve starts with:
 
 - **1 GiB RAM**
 - **1 vCPU**
+</Commander>
+
+<Zen>
+Turn on **Limit Resources** and confirm the **Limit Resources?** dialog. The jail starts with:
+
+- **1 core**
+- **1 GiB** of memory
+</Zen>
 
 You can edit both values after limits are enabled. Enabling limits can fail when the host has less than the required memory available after its reserved capacity is considered.
 
-<img
-  src={enableLimits.src}
+<ModeImage
+  commander={enableLimits}
+  zen={enableLimitsZen}
   alt="Confirmation dialog for enabling jail resource limits with the default RAM and CPU values"
+  zenAlt="Limit Resources? dialog in Zen mode explaining that Postgres starts with 1 core and 1 GiB of memory, with a Limit Resources button"
 />
 
 ## Change the RAM limit
 
+<Commander>
 Select the **RAM** row, then select **Edit RAM** in the toolbar. Enter a value with a binary or decimal size unit, such as `512 MiB`, `2 GiB`, or `4 GB`, and select **Save**.
+</Commander>
+
+<Zen>
+In the **Memory** panel, select **Edit**. Enter a value in the **Memory** field of the **Memory** dialog and select **Save Changes**.
+</Zen>
 
 RAM values follow these rules:
 
@@ -60,33 +98,51 @@ RAM values follow these rules:
 
 The limit controls memory used by the jail as a whole, not memory for each individual process.
 
-<img
-  src={editRAM.src}
-  alt="RAM editor for changing a jail's memory limit"
+<ModeImage
+  commander={editRAM}
+  zen={editRAMZen}
+  alt="RAM editor for changing a jail's memory limit to 4 GiB"
+  zenAlt="Memory — Postgres dialog in Zen mode with the Memory field set to 4 GiB and Save Changes"
 />
 
 ## Change the CPU limit
 
+<Commander>
 Select the **CPU** row, then select **Edit CPU** in the toolbar. Enter a whole number and select **Save**.
+</Commander>
+
+<Zen>
+In the **Processor** panel, select **Edit**. Enter a whole number in the **Cores** field of the **Processor** dialog and select **Save Changes**.
+</Zen>
 
 The value must be between `1` and the number of logical CPUs reported by the host. Sylve selects that number of logical CPU IDs automatically, preferring CPUs assigned to fewer other managed jails. The page does not provide manual CPU-affinity selection.
 
 Changing the count can therefore move the jail to a different CPU set. It limits where the jail can run, but it does not reserve those CPUs exclusively or guarantee a fixed percentage of CPU time.
 
-<img
-  src={editCPU.src}
-  alt="CPU editor for changing the number of logical CPU cores assigned to a jail"
+<ModeImage
+  commander={editCPU}
+  zen={editCPUZen}
+  alt="CPU editor for changing the number of logical CPU cores assigned to a jail to 2"
+  zenAlt="Processor — Postgres dialog in Zen mode with the Cores field set to 2 and Save Changes"
 />
 
 ## Disable resource limits
 
+<Commander>
 Clear the selected table row so the resource-limit action is visible, then select **Disable Resource Limits** and confirm the warning.
+</Commander>
+
+<Zen>
+Turn off **Limit Resources** and confirm the **Remove Limits?** dialog.
+</Zen>
 
 Disabling limits removes the managed memory restriction, restores access to all host logical CPUs, and clears the saved RAM, core-count, and CPU-set values. Enabling limits again starts from the **1 GiB RAM** and **1 vCPU** defaults rather than restoring the previous values.
 
-<img
-  src={disableLimits.src}
+<ModeImage
+  commander={disableLimits}
+  zen={disableLimitsZen}
   alt="Warning dialog for disabling jail resource limits and granting access to unlimited resources"
+  zenAlt="Remove Limits? dialog in Zen mode warning that Postgres can use every core and all memory on dante"
 />
 
 ## When controls are unavailable
