@@ -3,67 +3,164 @@ title: Routes
 description: Create persistent, managed IPv4 and IPv6 static routes on a node.
 ---
 
-import directRoute from "./direct-route.webp";
-import routesTable from "./table.webp";
-import oracleRoute from "./oracle-route.webp";
-import routesWithOracle from "./routes-with-oracle.webp";
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
 
-The **Routes** page manages static routes that Sylve installs and reconciles on the node. It is for destinations that should use a particular gateway or leave through a particular interface; it does not replace the default route configured by a Standard Switch.
+import directRoute from "./direct-route.webp";
+import directRouteZen from "./direct-route-zen.webp";
+import oracleRoute from "./oracle-route.webp";
+import oracleRouteZen from "./oracle-route-zen.webp";
+import routesWithOracle from "./routes-with-oracle.webp";
+import routesWithOracleZen from "./routes-with-oracle-zen.webp";
+
+The **Routes** page manages static routes that Sylve installs in the node's routing tables and puts back after a restart. Use it for destinations that need a particular gateway, or that should leave through a particular interface. It does not replace the default route set by a Standard Switch.
 
 ## First example: a direct WAN route
 
-This example sends traffic for `10.254.100.0/24` directly through the existing **WAN** switch. It uses **Network** as the destination type, **IPv4** as the family, and **Interface** mode, so no gateway is supplied. This is appropriate when that destination is directly reachable through the WAN link.
+This example sends traffic for `10.254.100.0/24` straight out through the existing **WAN** switch, with no gateway. Use this when the destination is directly reachable on that link.
 
-<img
-  src={directRoute.src}
+<Commander>
+
+Click **New** to open **Create Route**. Set **Type** to **Network**, **Family** to **IPv4**, and **Address** to `10.254.100.0/24`. Set **Mode** to **Interface** and choose **WAN (bridge0)** as the **Interface**, then click **Create**.
+
+</Commander>
+
+<Zen>
+
+Click **New Route**. Enter a name, keep **Network** under **Destination**, and type `10.254.100.0/24`. Under **Next Hop**, choose **Interface**, pick **WAN** as the **Interface**, then click **Add Route**. Zen has no family setting: the address decides whether the route is IPv4 or IPv6.
+
+</Zen>
+
+<ModeImage
+  commander={directRoute}
+  zen={directRouteZen}
   alt="Create Route modal for the 10.254.100.0/24 network through WAN using Interface mode"
-/>
-
-After saving, the route appears beside other managed routes. The table makes the destination, next hop, family, and FIB easy to review before troubleshooting connectivity.
-
-<img
-  src={routesTable.src}
-  alt="Routes table showing the WAN test-network route"
+  zenAlt="New Route editor for the 10.254.100.0/24 network with Interface as the next hop and WAN as the interface"
 />
 
 ## Oracle IPv6 example
 
-The route shown in the Oracle environment is an IPv6 default route. It sends all IPv6 destinations (`::/0`) to the link-local Oracle gateway `fe80::200:17ff:fe44:663a` through the `WAN` interface. The interface is required because an IPv6 link-local address is meaningful only on a specific link.
+On an Oracle Cloud (OCI) instance, the node needs an IPv6 default route. It sends all IPv6 destinations (`::/0`) to the link-local Oracle gateway `fe80::200:17ff:fe44:663a` through the `WAN` interface. The interface is required because an IPv6 link-local address only means something on one specific link.
 
-<img src={oracleRoute.src} alt="Create Route modal filled with the OCI IPv6 default route and WAN scope" />
+<ModeImage
+  commander={oracleRoute}
+  zen={oracleRouteZen}
+  alt="Create Route modal filled with the OCI IPv6 default route and WAN scope"
+  zenAlt="New Route editor filled with the OCI IPv6 default route, the fe80 gateway, and WAN as the scope"
+/>
 
-<img src={routesWithOracle.src} alt="Routes table showing the OCI IPv6 route" />
+<Commander>
 
 | Field               | Example                    | Meaning                                                                                                                      |
 | ------------------- | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| **Name**            | `OCI`                      | A unique, descriptive label for the managed route.                                                                           |
+| **Name**            | `OCI`                      | A descriptive label for the route.                                                                                           |
 | **Description**     | Optional                   | A note for operators; it does not affect routing.                                                                            |
 | **FIB**             | `0`                        | The FreeBSD routing table. Use `0` for the normal host routing table unless you deliberately use policy routing.             |
 | **Type**            | `Network`                  | A CIDR destination. Choose **Host** for one IP address without a prefix.                                                     |
 | **Family**          | `IPv6`                     | Must match the destination and gateway family.                                                                               |
-| **Address**         | `::/0`                     | The destination. `::/0` is the IPv6 default route; `0.0.0.0/0` is the IPv4 equivalent.                                       |
+| **Address**         | `::/0`                     | The destination, typed or picked from a Network or Host object. `::/0` is the IPv6 default route; `0.0.0.0/0` is the IPv4 equivalent. |
 | **Mode**            | `Gateway`                  | Sends packets to a next-hop IP. **Interface** instead creates a direct route through the selected interface with no gateway. |
-| **Gateway**         | `fe80::200:17ff:fe44:663a` | The next-hop address. A link-local IPv6 gateway needs an interface scope.                                                    |
-| **Scope Interface** | `WAN`                      | The required zone for this link-local gateway; it identifies the link on which the gateway exists.                           |
+| **Gateway**         | `fe80::200:17ff:fe44:663a` | The next-hop address, typed or picked from a Host object. A link-local IPv6 gateway needs a scope interface.                  |
+| **Scope Interface** | `WAN`                      | Shown for IPv6 gateways. It is required for a link-local gateway, and identifies the link the gateway is on.                 |
 | **Enabled**         | Enabled                    | Whether Sylve installs and maintains the route. Disabled routes remain recorded but are not applied.                         |
+
+</Commander>
+
+<Zen>
+
+| Field           | Example                    | Meaning                                                                                                                       |
+| --------------- | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| **Name**        | `OCI`                      | A descriptive label for the route.                                                                                            |
+| **FIB**         | `0 (Main)`                 | The FreeBSD routing table. Keep `0 (Main)` unless a jail, WireGuard client, or firewall rule uses another table.              |
+| **Description** | Optional                   | A note for operators; it does not affect routing.                                                                             |
+| **Destination** | **Network**, `::/0`        | **Network** takes a CIDR range; **Host** takes one address without a prefix. `::/0` is the IPv6 default route; `0.0.0.0/0` is the IPv4 equivalent. |
+| **Next Hop**    | **Gateway**                | **Gateway** hands packets to a router. **Interface** sends them straight out of an interface, with no gateway.               |
+| **Gateway**     | `fe80::200:17ff:fe44:663a` | The router's address, in the same family as the destination.                                                                  |
+| **Scope**       | `WAN`                      | Appears for an `fe80::` gateway, and is required there: it picks the link the router is on.                                   |
+| **Enabled**     | Checked                    | Whether Sylve installs and maintains the route. A disabled route is kept but does nothing.                                    |
+
+**Use Object** beside **Destination** and **Gateway** fills the field from a [network object](/guides/node/network/objects/) instead of a typed address.
+
+</Zen>
+
+## The routes table
+
+<ModeImage
+  commander={routesWithOracle}
+  zen={routesWithOracleZen}
+  alt="Routes table showing the WAN test-network route and the OCI IPv6 route"
+  zenAlt="Zen Routes table showing the OCI default route and the WAN test network route, both Active"
+/>
+
+<Commander>
+
+The table lists each route's **Name**, **FIB**, **Destination**, **Next Hop**, and **Family**. A green check before the name means the route is enabled; a red cross means it is disabled. Select a row to **Edit** or **Delete** it.
+
+</Commander>
+
+<Zen>
+
+The table lists each route's **Name** and description, **Destination**, **Next Hop**, **FIB**, and **Status**. Under the destination, Sylve notes whether it is a default route, a network, or a host, and the object it came from. Click a name to edit the route, or use its **⋯** menu to **Edit**, **Disable** or **Enable**, or **Delete** it.
+
+**Status** compares each route with the node's routing table:
+
+| Status           | Meaning                                                                                                                         |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| **Active**       | The routing table has the route as configured.                                                                                  |
+| **Overridden**   | The routing table has a route to the same destination, but through a different gateway or interface.                          |
+| **Not in Table** | The routing table has no route to the destination, for example because its interface is gone. Disable and enable it to apply it again. |
+| **Disabled**     | The route is kept but not applied.                                                                                              |
+| **Enabled**      | The route is enabled, but the routing table couldn't be checked.                                                                |
+
+</Zen>
 
 ## Return route suggestions
 
-For a policy-routed SNAT or BINAT rule whose egress is a WireGuard client using its own routing table, choose **Add Return Route** from the NAT row menu (classic: **Route Helper** in the toolbar). Sylve examines the rule's source and egress path, then opens **New Return Route** with the destination, FIB, and next hop prefilled. If multiple suggestions are available, choose one first. Review the prefilled fields before saving: the suggestion is a starting point, not an automatic route change.
+A source NAT (SNAT) or BINAT rule that uses policy routing and sends traffic out of a WireGuard client with its own routing table can need a return route in that table. Sylve can work one out from the rule's source and egress path.
+
+<Commander>
+
+On the **Firewall → NAT** page, select the rule and click **Route Helper** in the toolbar. **Create Route** opens with the destination, FIB, and next hop filled in. If there is more than one suggestion, choose one from **Suggestion** at the top of the form.
+
+</Commander>
+
+<Zen>
+
+On the **Firewall → NAT** page, choose **Add Return Route** from the rule's **⋯** menu. **New Return Route** opens with the destination, FIB, and next hop filled in. If there is more than one suggestion, Sylve lists them first so you can choose one.
+
+</Zen>
+
+Review the filled-in fields before saving: the suggestion is a starting point, not an automatic route change.
 
 ## Choosing destination and next hop
 
-Use **Network** for a subnet or default route; for example `192.168.50.0/24`, `2001:db8:50::/64`, or `::/0`. Use **Host** for one destination such as `192.168.50.10` or `2001:db8::10`; host routes must not include CIDR notation.
+Use **Network** for a subnet or default route, for example `192.168.50.0/24`, `2001:db8:50::/64`, or `::/0`. Use **Host** for one destination such as `192.168.50.10` or `2001:db8::10`; host routes must not include CIDR notation. <Commander inline>Set **Family** to match the addresses.</Commander><Zen inline>The destination's address decides the family.</Zen>
 
-With **Gateway** mode, provide a same-family IP next hop. For IPv6 link-local gateways (`fe80::/10`), also select the scope interface. With **Interface** mode, select an interface and leave Gateway and Scope Interface empty; this is useful for directly reachable destinations.
+With **Gateway**, provide a next-hop IP in the same family. For an IPv6 link-local gateway (`fe80::/10`), also choose the <Commander inline>**Scope Interface**</Commander><Zen inline>**Scope**</Zen>. Do not add `%interface` to the gateway itself. With **Interface**, choose the interface the traffic leaves through; this is useful for directly reachable destinations.
+
+A destination or gateway can come from a [network object](/guides/node/network/objects/) that holds exactly one address: a Network or Host object for the destination, and a Host object for the gateway.
+
+<Zen>
+
+The interface list offers switches, physical, VLAN, and aggregate interfaces, VPN interfaces, and tunnels. A [VLAN-filtering switch](/guides/node/network/switches/standard/#vlan-filtering) is layer 2 only, so it appears greyed out; choose its Host VLAN interface instead, which is listed as **_Switch_ · Host VLAN _N_** when the switch has one.
+
+</Zen>
+
+<Commander>
+
+A [VLAN-filtering switch](/guides/node/network/switches/standard/#vlan-filtering) is layer 2 only, so Sylve refuses it as the interface or scope. Use the switch's Host VLAN interface instead.
+
+</Commander>
+
+The FIB must be a routing table that exists on the node, from `0` up to one less than the `net.fibs` setting. <Zen inline>The **FIB** list only offers those tables, and is unavailable when the node has just one.</Zen>
 
 ## Safety and lifecycle
 
-- Sylve rejects destinations that duplicate another enabled route in the same family and FIB.
-- A gateway requires a destination, and the gateway and destination must be in the selected address family.
-- Only valid host interfaces may be used for Interface mode or an IPv6 link-local scope.
-- Edits replace the installed route atomically where possible; deletes remove the managed runtime route as well as its Sylve record.
-- Routes selected from Network or Host objects must use exactly one matching entry. When that object changes, Sylve reconciles the dependent route.
+- Sylve rejects a destination that duplicates another enabled route in the same family and FIB. A host route and a `/32` or `/128` network route to the same address count as the same destination.
+- A new route must be accepted by the routing table before Sylve saves it. If the kernel refuses it, for example because the gateway is unreachable, nothing is saved.
+- An edit removes the old route from the routing table and adds the new one. If the new route fails, Sylve puts the old one back and keeps the old settings.
+- Deleting a route removes it from the routing table as well as from Sylve.
+- When Sylve starts, and when WireGuard clients change, it applies all enabled routes again.
+- An object used by a route must keep exactly one address; Sylve refuses an edit that would give it more. When the object's address changes, Sylve moves the dependent routes to the new address. If a route can't be moved, the object edit is undone.
 
 :::caution
 Changing a default route can disconnect the node. Confirm the gateway and FIB from a console session before saving, especially for a remote host.
