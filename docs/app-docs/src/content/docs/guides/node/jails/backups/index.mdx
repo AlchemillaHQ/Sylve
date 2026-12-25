@@ -3,24 +3,32 @@ title: Backups
 description: Create, run, monitor, and restore backup jobs that protect a jail.
 ---
 
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
 import overview from './jail-backups-overview.webp';
+import overviewZen from './jail-backups-overview-zen.webp';
 import createBackup from './jail-backup-create.webp';
+import createBackupZen from './jail-backup-create-zen.webp';
 import backupActions from './jail-backup-actions.webp';
+import backupActionsZen from './jail-backup-actions-zen.webp';
 import restoreBackup from './jail-backup-restore.webp';
+import restoreBackupZen from './jail-backup-restore-zen.webp';
 
 The **Backups** page is the jail-scoped view of Data Center backup jobs. It shows only jobs that protect the selected jail while providing the same scheduling, retention, monitoring, and restore controls as the cluster-wide view.
 
 Before creating a job, add and validate a remote [backup target](/guides/data-center/backups/targets/). A backup stores recovery data on that target, unlike a local [jail snapshot](/guides/node/jails/snapshots/) that remains on the jail's storage pool.
 
-<img
-  src={overview.src}
-  alt="Jail Backups page showing job status, source jail, target, retention, schedule, and last run"
+<ModeImage
+  commander={overview}
+  zen={overviewZen}
+  alt="Jail Backups page showing a job with its status, source jail, target, retention, schedule, and last run"
+  zenAlt="Jail Backups in Zen mode showing PostgreSQL backup job Postgres nightly on route dante to Local spare, schedule Every Hour, Last Run Succeeded, retention Keep 7 Here only, and status Enabled"
 />
 
 ## Create a jail backup job
 
-Select **New**. Because the page is scoped to a jail, Sylve fixes the mode and source to the current jail and selects its current owner as the runner. Choose the target, schedule, retention, and consistency options, then save the job.
+Select <Commander inline>**New**</Commander><Zen inline>**New Backup Job**</Zen>. Because the page is scoped to a jail, Sylve fixes the mode and source to the current jail and selects its current owner as the runner. Choose the target, schedule, retention, and consistency options, then save the job.
 
+<Commander>
 | Field | Description |
 | --- | --- |
 | **Name** | A name that identifies this jail's backup policy. |
@@ -35,16 +43,42 @@ Select **New**. Because the page is scoped to a jail, Sylve fixes the mode and s
 | **Recursive backup** | Includes descendant datasets below the jail's canonical root dataset. |
 | **Prune on target** | Applies the retention count to job-owned recovery points on the remote target. |
 | **Stop before backup** | Stops a running jail while the backup snapshot is taken and starts it again right away, before the transfer. |
+</Commander>
 
-<img
-  src={createBackup.src}
+<Zen>
+| Field | Description |
+| --- | --- |
+| **Name** | A name shown in the job list, events, and restores. It needs at least 2 characters. |
+| **Source** | Fixed to the current jail. Existing jobs show the source and target under **Source and Target** and do not let them change. |
+| **Target** | The enabled backup target that receives the backup data. |
+| **How Often** | A preset schedule: **Every 15 Minutes**, **Every Hour**, **Every 6 Hours**, **Every Day**, **Every Week**, or **Every Month**. Choosing **Custom (Cron)** shows **Cron Expression** for a five-field expression such as `0 2 * * *`. |
+| **Snapshots to Keep** | Number of recent backup snapshots retained. Use `0` to keep every snapshot. |
+| **Archived Chains to Keep** | Number of archived chains kept when a backup has to start over with a full copy. Use `0` to keep them all. |
+| **Prune on Target** | Applies the snapshot count to job-owned recovery points on the remote target. |
+| **Include Child Datasets** | Includes descendant datasets below the jail's canonical root dataset. |
+| **Stop Guest First** | Stops a running jail while the backup snapshot is taken and starts it again right away, before the transfer. |
+| **Include Images** | Reserved for container backups; unavailable for jail jobs. |
+| **Enabled** | Enables scheduled execution. Clear it to save the policy without running it on the schedule. |
+
+Select **Create Job** to save a new job or **Save Changes** to update an existing one.
+</Zen>
+
+<ModeImage
+  commander={createBackup}
+  zen={createBackupZen}
   alt="Jail-scoped backup job form with target, schedule, retention, recursive backup, pruning, and stop-before-backup options"
+  zenAlt="New Backup Job dialog in Zen mode with name Postgres weekly, fixed source Jail Postgres 110, target Local spare, schedule Every Hour, Snapshots to Keep 7, Archived Chains to Keep 0, and Enabled"
 />
 
+<Commander>
 After creation, the **Target**, **Mode**, **Source Jail**, and runner are fixed. The scoped editor does not allow choosing a different runner; use the repair procedure below if the jail's owner changes.
+</Commander>
 
-**Keep Last Snapshots** controls count-based retention. With `0`, count-based cleanup is disabled on the source and target. With a positive value and **Prune on target** disabled, local snapshots follow the keep-last value while remote recovery points continue accumulating. **Keep Archived Generations** is separate and applies to archived target generations.
+<Zen>
+After creation, the source and target are fixed. If the jail moves to another node, the job shows **The jail is on … now** under its route and the actions menu offers **Move to …**. Confirm the move to have the new node run backups. Create a new job to back up something else or use a different target.
+</Zen>
 
+<Commander inline>**Keep Last Snapshots**</Commander><Zen inline>**Snapshots to Keep**</Zen> controls count-based retention. With `0`, count-based cleanup is disabled on the source and target. With a positive value and <Commander inline>**Prune on target**</Commander><Zen inline>**Prune on Target**</Zen> disabled, local snapshots follow the keep value while remote recovery points continue accumulating. <Commander inline>**Keep Archived Generations**</Commander><Zen inline>**Archived Chains to Keep**</Zen> is separate and applies to archived target generations.
 
 ### Choose recursive scope
 
@@ -54,24 +88,25 @@ Every jail job starts from the canonical base dataset derived from the jail's ba
 <pool>/sylve/jails/<ctid>
 ```
 
-Enable **Recursive backup** when the jail has descendant datasets beneath this root and they must be recovered with the jail. With it disabled, the job backs up only the root dataset.
+Enable <Commander inline>**Recursive backup**</Commander><Zen inline>**Include Child Datasets**</Zen> when the jail has descendant datasets beneath this root and they must be recovered with the jail. With it disabled, the job backs up only the root dataset.
 
 Datasets mounted into the jail from elsewhere in the pool hierarchy are not included merely because they appear in the jail's filesystem. Protect those datasets with their own backup jobs when they are outside the selected root tree.
 
 :::tip
-For most jails, enable recursive backup unless you have confirmed that all required state is stored directly in the root dataset.
+For most jails, enable child datasets unless you have confirmed that all required state is stored directly in the root dataset.
 :::
 
 Changing recursive scope on an existing job can archive the current target generation and require a full reseed. Existing recovery points remain available under their preserved lineage.
 
 ### Choose consistency and downtime
 
-With **Stop before backup** disabled, the job transfers a ZFS recovery point while the jail continues running. This avoids planned downtime but produces crash-consistent application data. Databases and other write-heavy applications should flush or quiesce themselves if they require stronger consistency.
+With <Commander inline>**Stop before backup**</Commander><Zen inline>**Stop Guest First**</Zen> disabled, the job transfers a ZFS recovery point while the jail continues running. This avoids planned downtime but produces crash-consistent application data. Databases and other write-heavy applications should flush or quiesce themselves if they require stronger consistency.
 
-With **Stop before backup** enabled, Sylve checks whether the jail is running, stops it, takes the backup snapshot, and starts it again immediately. The transfer to the target then runs while the jail is back in service, so downtime covers only the stop, the snapshot, and the start. A jail that was stopped beforehand remains stopped. If the job stopped the jail but the run fails before the snapshot, Sylve still starts it again. A restart failure is recorded in the backup event.
+With it enabled, Sylve checks whether the jail is running, stops it, takes the backup snapshot, and starts it again immediately. The transfer to the target then runs while the jail is back in service, so downtime covers only the stop, the snapshot, and the start. A jail that was stopped beforehand remains stopped. If the job stopped the jail but the run fails before the snapshot, Sylve still starts it again. A restart failure is recorded in the backup event.
 
 ## Run and monitor a job
 
+<Commander>
 The table reports whether the job is enabled, the result of its most recent run, its source jail, runner and target, retention, schedule, and last-run time. Select a job to expose its actions.
 
 | Action | Result |
@@ -81,27 +116,52 @@ The table reports whether the job is enabled, the result of its most recent run,
 | **Restore** | Opens the recovery-point selector for an in-place restore. |
 | **View Error** | Displays the complete error from the most recent failed run. |
 | **Delete** | Removes the job configuration and schedule while preserving existing source and target snapshots. |
+</Commander>
 
-<img
-  src={backupActions.src}
+<Zen>
+The table lists **Name**, **Route**, **Schedule**, **Last Run**, **Retention**, **Status**, and an actions menu. **Schedule** shows the preset or expression and the next run time. **Retention** summarizes the snapshot count and whether pruning runs here only or also on the target. **Last Run** shows states such as **Succeeded**, **Failed**, **Blocked**, **Moving**, or **Needs Repair**.
+
+Select a job name or **Edit** to open the editor. The actions menu provides:
+
+| Action | Result |
+| --- | --- |
+| **Run Now** | Queues an immediate backup without changing the schedule. |
+| **Restore…** | Opens the backup point selector for an in-place restore. |
+| **Edit** | Changes the name, schedule, enabled state, retention, child-dataset scope, pruning, and stop-first behavior. |
+| **Enable** / **Disable** | Turns scheduled execution on or off without deleting the job. |
+| **Move to …** | Appears when the jail has moved to another node; rebinds the job to the jail's current node. |
+| **Delete** | Removes the job configuration and schedule while preserving existing source and target snapshots. |
+
+When the last run has an error, open its **Last Run** cell to see the message. Expand **Technical Details** for the full error output.
+</Zen>
+
+<ModeImage
+  commander={backupActions}
+  zen={backupActionsZen}
   alt="Selected jail backup job with Edit, Delete, Run Now, Restore, and error actions"
+  zenAlt="Jail backup job actions menu in Zen mode with Run Now, Restore…, Edit, Disable, and Delete"
 />
 
 Use [Backup Events](/guides/data-center/backups/events/) to follow live transfer output, inspect progress, and review the full history. Only one conflicting workload operation can run at a time, and the node must own the jail's replication lease when a backup starts.
 
 When nothing in the jail has changed since its last backup, a run takes no new snapshot and transfers nothing; see [Unchanged sources](/guides/data-center/backups/jobs/#unchanged-sources).
 
+<Commander>
 Jobs marked **Runner rebind pending** or **Repair required** cannot run or restore until their placement state is repaired. A supported migration or failover updates the runner to follow the jail's current owner. Do not create a duplicate job solely because ownership moved.
 
 If the editor shows **This job is assigned to a different runner**, your scoped job is still assigned to an old node. Select **Use current Jail owner**, review the resolved jail, and select **Update** to save. The editor shows **Current Jail owner selected** after you pick it; the runner changes only after the job is saved and the backend verifies live placement.
 
 If the editor reports **Runner rebind is still in progress**, automatic reconciliation owns the job. Wait for it to finish before editing. To clear **Repair required** after a failed placement check or validation, open **Edit**, review the job, select the current owner if offered, and save with **Update**. The repair state clears only after placement validation succeeds.
+</Commander>
+
+<Zen>
+A job whose jail moved to another node shows **The jail is on … now** under its route, and its **Last Run** shows **Needs Repair** until moved. Choose **Move to …** from its actions menu and confirm. While a move is already pending, the job shows **Moving** and follows its jail automatically.
+</Zen>
 
 ## Restore the jail in place
 
-Select a job and choose **Restore**. Select a generation, then select the desired recovery point within that generation. Encrypted backups also show an optional passphrase field for cases where the key is not already registered. A supplied passphrase is saved in the cluster key store for automated recovery.
-
-Encrypted backups also show **Encryption Passphrase (Optional)** for cases where the key is not already available on the node. Enter a passphrase only when needed. Select **Remember Passphrase** to save it in the cluster key store so later restores unlock automatically; leave it cleared to use the passphrase for this restore only. The checkbox is available after you enter a passphrase.
+<Commander>
+Select a job and choose **Restore**. Select a generation, then select the desired recovery point within that generation. Encrypted backups also show **Encryption Passphrase (Optional)** for cases where the key is not already available on the node. Enter a passphrase only when needed. Select **Remember Passphrase** to save it in the cluster key store so later restores unlock automatically; leave it cleared to use the passphrase for this restore only. The checkbox is available after you enter a passphrase.
 
 The restore dialog can include several lineages:
 
@@ -110,10 +170,21 @@ The restore dialog can include several lineages:
 - **Out-of-band lineage** contains recovery points introduced through another restore or target workflow.
 
 Count-based pruning applies to the current lineage. Preserved or out-of-band generations can remain available independently. Archived generations are also pruned only according to the job's **Keep Archived Generations** setting.
+</Commander>
 
-<img
-  src={restoreBackup.src}
+<Zen>
+Open the job's actions menu and choose **Restore…**. Select a **Backup Point** from the newest-first list. The newest point is marked **Latest**, and each row shows its size information. If the job has archived generations, the **Backup chain** menu lets you view points from an archived chain.
+
+The dialog warns which jail and node are replaced, when the selected point was taken, and that local snapshots are deleted while backups on the target stay. If child datasets exist, the warning also says whether they are restored or left out according to **Include Child Datasets**. Points from an archived chain are noted as not counted by the job's retention.
+
+Encrypted backups show an **Encryption Passphrase** field when a key is not already available on the runner. Enter a passphrase only when needed, then select **Remember It** to keep it in the cluster key store for later restores. Leave it off to use the passphrase for this restore only. Select **Restore** to begin.
+</Zen>
+
+<ModeImage
+  commander={restoreBackup}
+  zen={restoreBackupZen}
   alt="Jail backup restore dialog with generation and recovery-point selection, usage details, and restore warning"
+  zenAlt="Restore Postgres nightly dialog in Zen mode with a Backup Point list showing the latest point, a warning that Jail Postgres on dante is replaced, and a Restore button"
 />
 
 An in-place restore performs these high-level steps:
@@ -130,7 +201,7 @@ An in-place restore performs these high-level steps:
 Restore replaces the jail's current dataset and permanently removes its local snapshots. Data written after the selected recovery point is lost. Backup snapshots on the remote target are not deleted.
 :::
 
-If the job is recursive, descendant datasets recorded in the verified generation are restored with the root. If it is not recursive, only the selected root dataset is restored. Legacy jail recovery points created before manifest commits do not record their original recursive setting, so set **Recursive backup** to the value used when that recovery point was created before restoring it.
+If the job is recursive, descendant datasets recorded in the verified generation are restored with the root. If it is not recursive, only the selected root dataset is restored. Legacy jail recovery points created before manifest commits do not record their original recursive setting, so set <Commander inline>**Recursive backup**</Commander><Zen inline>**Include Child Datasets**</Zen> to the value used when that recovery point was created before restoring it.
 
 :::note[Final jail state]
 A successful in-place jail restore leaves the jail stopped. Review its restored network, storage, hooks, and options, inspect the restore event for warnings, then start it manually from the [Summary](/guides/node/jails/summary/) page. If a restore fails before cutover and Sylve can safely retain the original dataset, it makes a best effort to restore the jail's previous running state.

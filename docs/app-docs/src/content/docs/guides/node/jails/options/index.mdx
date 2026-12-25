@@ -3,80 +3,128 @@ title: Options
 description: Configure jail startup, files, permissions, metadata, and lifecycle hooks.
 ---
 
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
 import overview from './jail-options-overview.webp';
+import overviewZen from './jail-options-overview-zen.webp';
 import startOrder from './jail-options-start-order.webp';
+import startupZen from './jail-options-startup-zen.webp';
 import executionTimeout from './jail-options-execution-timeout.webp';
 import wakeOnLAN from './jail-options-wake-on-lan.webp';
 import fstab from './jail-options-fstab.webp';
+import fstabZen from './jail-options-fstab-zen.webp';
 import resolvConf from './jail-options-resolv-conf.webp';
+import resolvConfZen from './jail-options-resolv-conf-zen.webp';
 import devfsRuleset from './jail-options-devfs-ruleset.webp';
+import devfsRulesetZen from './jail-options-devfs-ruleset-zen.webp';
 import additionalOptions from './jail-options-additional.webp';
+import additionalOptionsZen from './jail-options-additional-zen.webp';
 import allowedOptions from './jail-options-allowed.webp';
+import allowedOptionsZen from './jail-options-allowed-zen.webp';
 import metadata from './jail-options-metadata.webp';
+import metadataZen from './jail-options-metadata-zen.webp';
 import lifecycleHooks from './jail-options-lifecycle-hooks.webp';
+import lifecycleHooksZen from './jail-options-lifecycle-hooks-zen.webp';
 
-The **Options** page contains jail-wide settings that do not belong to hardware, storage, or a network interface. Select a property in the table, then select **Edit** in the toolbar to change it.
+The **Options** page contains jail-wide settings that do not belong to hardware, storage, or a network interface.
 
-The table shows a shortened preview for long or multi-value settings. Open an editor to inspect the complete value.
+<Commander>
+Select a property in the table, then select **Edit** in the toolbar to change it.
+</Commander>
 
-<img
-  src={overview.src}
+<Zen>
+Each group of settings is shown in its own panel. Select **Edit** in a panel to change its values. **Startup and Shutdown** holds start order, boot behavior, Wake on LAN, and command timeout; the other panels cover DNS, allowed actions, lifecycle hooks, mounts, extra jail settings, metadata, and device rules.
+</Zen>
+
+The page shows a shortened preview for long or multi-value settings. Open an editor to inspect the complete value.
+
+<ModeImage
+  commander={overview}
+  zen={overviewZen}
   alt="Jail Options page showing startup, execution, filesystem, permission, metadata, and lifecycle properties"
+  zenAlt="Jail Options in Zen mode with panels for Startup and Shutdown, DNS, Allowed Actions, Lifecycle Hooks, Mounts, Extra Jail Settings, Metadata, and Device Rules"
 />
 
 ## Start at boot and start order
 
 Enable **Start at Boot** to start the jail when the node starts. **Start Order** is a non-negative whole number that controls the jail's relative position among workloads configured to start automatically. Lower numbers start first.
 
+<Zen>
+Both settings are in the **Startup and Shutdown** dialog. **Start Order** is only available after **Start at Boot** is turned on.
+</Zen>
+
 Start order is not a delay and does not confirm that services inside an earlier jail are ready before the next workload starts.
 
-<img
-  src={startOrder.src}
-  alt="Start Order editor with Start at Boot enabled and a non-negative startup order"
+<ModeImage
+  commander={startOrder}
+  zen={startupZen}
+  alt="Start Order dialog with Start Order 0 and Start at Boot disabled"
+  zenAlt="Startup and Shutdown — Postgres dialog in Zen mode with Start at Boot off, Wake on LAN off, Start Order 0, and Command Timeout 120 seconds"
 />
 
 ## Execution timeout
 
-**Execution Timeout** sets the maximum number of seconds FreeBSD waits for each `exec.*` command used by the jail lifecycle. This includes the normal startup and shutdown commands as well as enabled [lifecycle hooks](#lifecycle-hooks).
+<Commander inline>**Execution Timeout**</Commander><Zen inline>**Command Timeout**</Zen> sets the maximum number of seconds FreeBSD waits for each `exec.*` command used by the jail lifecycle. This includes the normal startup and shutdown commands as well as enabled [lifecycle hooks](#lifecycle-hooks).
 
 The default is **120 seconds**. Enter a whole number from `1` through `2147483647`. Use a longer timeout when services inside the jail need more time to start or stop cleanly.
 
+<Zen>
+In Zen mode this field is in **Startup and Shutdown**, with a seconds label beside the value.
+</Zen>
+
 The timeout applies to each command individually, not to the complete start or stop operation. A hook that exceeds the limit can fail the lifecycle operation, so increase the value only when the command is expected to take longer.
 
+<Commander>
 <img
   src={executionTimeout.src}
-  alt="Execution Timeout editor showing the per-command jail lifecycle timeout in seconds"
+  alt="Execution Timeout editor showing 120 seconds for the per-command jail lifecycle timeout"
 />
+</Commander>
 
 ## Wake on LAN
 
 Enable **Wake on LAN** to allow a magic packet to start the jail. The setting applies to every MAC address attached to the jail, so any current interface can receive the wake request.
 
+<Zen>
+This toggle is in the **Startup and Shutdown** dialog. The node's Wake-on-LAN service must be enabled under System › Services; when Wake on LAN is on but the service is off, the **Startup and Shutdown** panel notes **Service Off**.
+</Zen>
+
+<Commander>
 <img
   src={wakeOnLAN.src}
-  alt="Wake on LAN editor with magic-packet startup enabled for every jail interface"
+  alt="Wake on LAN editor with WOL disabled and the note that it applies to every MAC address attached to the jail"
 />
+</Commander>
 
 ## FSTab entries
 
+<Commander>
 Use **FSTab Entries** to manage mounts that FreeBSD applies through the jail's generated fstab file. Enter standard fstab lines in the manual editor.
 
 For a Linux jail, choose **Simple Linux** to generate the standard mounts required by the Linux compatibility environment. Sylve resolves and validates the host-side mountpoint of the jail's root ZFS dataset before generating the entries. Editing the generated text changes the selector back to **Manual**.
 
 If the root dataset cannot be identified or its mountpoint cannot be resolved, **Simple Linux** is unavailable and the page reports the resolution error. Fix the jail's base storage or ZFS mountpoint before using the preset. Manual entries remain available.
+</Commander>
+
+<Zen>
+Open the **Mounts** panel and select **Edit**. Enter standard fstab lines in the **fstab** field. Changes apply the next time the jail starts.
+
+For a Linux jail, select **Add Linux Mounts** to generate the standard mounts required by the Linux compatibility environment. The button uses the resolved host-side mountpoint of the jail's root ZFS dataset and is unavailable when that path cannot be read. Fix the jail's base storage or ZFS mountpoint before using it; manual entries remain available.
+</Zen>
 
 :::caution
 An invalid source, target, filesystem type, or option can prevent the jail from starting. Make sure every target directory exists inside the jail and test host paths before saving.
 :::
 
-<img
-  src={fstab.src}
-  alt="FSTab Entries editor showing mount definitions and the Simple Linux preset selector"
+<ModeImage
+  commander={fstab}
+  zen={fstabZen}
+  alt="FSTab Entries editor showing two mount definitions and the Manual preset selector"
+  zenAlt="Mounts — Postgres dialog in Zen mode with the fstab field containing a devfs mount and a nullfs mount"
 />
 
 ## Resolver configuration
 
-Use **/etc/resolv.conf** to manage the jail's DNS resolver file. For example:
+Use <Commander inline>**/etc/resolv.conf**</Commander><Zen inline>**DNS**</Zen> to manage the jail's DNS resolver file. For example:
 
 ```text
 search example.internal
@@ -84,21 +132,31 @@ nameserver 10.0.0.53
 nameserver 1.1.1.1
 ```
 
+<Zen>
+Open the **DNS** panel and select **Edit**. The **resolv.conf** field edits the file directly, and **Fill In** inserts a Cloudflare, Google, or Quad9 preset. Leave it empty to keep the base system's own file.
+</Zen>
+
 Saving writes the content directly to `/etc/resolv.conf` inside the jail. Clearing the editor removes the managed file. Applications inside a running jail can use the new resolver configuration when they next perform a lookup.
 
-<img
-  src={resolvConf.src}
+<ModeImage
+  commander={resolvConf}
+  zen={resolvConfZen}
   alt="Resolver configuration editor for managing the jail's /etc/resolv.conf content"
+  zenAlt="DNS — Postgres dialog in Zen mode with a resolv.conf field and Fill In preset menu"
 />
 
 ## DevFS ruleset
 
-Use **DevFS Ruleset** to control which device nodes are visible inside the jail. Enter only rule statements, not a numbered ruleset header. For example, these rules expose BPF devices and USB serial adapters:
+Use <Commander inline>**DevFS Ruleset**</Commander><Zen inline>**Device Rules**</Zen> to control which device nodes are visible inside the jail. Enter only rule statements, not a numbered ruleset header. For example, these rules expose BPF devices and USB serial adapters:
 
 ```text
 add path 'bpf*' unhide
 add path 'cuaU*' unhide
 ```
+
+<Zen>
+Open the **Device Rules** panel and edit the **Rules** field. Clearing it keeps the default ruleset.
+</Zen>
 
 Sylve places the rules in a jail-specific block, connects that ruleset to the jail configuration, and reloads DevFS. Clearing the editor removes the custom rules and restores the default managed ruleset.
 
@@ -106,21 +164,27 @@ Sylve places the rules in a jail-specific block, connects that ruleset to the ja
 Expose only the devices the workload requires. Device access can weaken isolation and may give software inside the jail control over host hardware or network traffic.
 :::
 
-The row is hidden when DevFS management is disabled in the node configuration.
+The row or panel is hidden when DevFS management is disabled in the node configuration.
 
-<img
-  src={devfsRuleset.src}
-  alt="DevFS Ruleset editor for controlling device nodes exposed inside the jail"
+<ModeImage
+  commander={devfsRuleset}
+  zen={devfsRulesetZen}
+  alt="DevFS Ruleset editor containing add path 'bpf*' unhide"
+  zenAlt="Device Rules — Postgres dialog in Zen mode with the Rules field containing add path 'bpf*' unhide"
 />
 
 ## Additional options
 
-**Additional Options** is an advanced escape hatch for adding raw `jail.conf` statements that Sylve does not expose elsewhere. Enter complete statements, including their trailing semicolons. For example:
+<Commander inline>**Additional Options**</Commander><Zen inline>**Extra Jail Settings**</Zen> is an advanced escape hatch for adding raw `jail.conf` statements that Sylve does not expose elsewhere. Enter complete statements, including their trailing semicolons. For example:
 
 ```text
 enforce_statfs = 1;
 children.max = 4;
 ```
+
+<Zen>
+Open the **Extra Jail Settings** panel and edit the **Settings** field. Changes apply the next time the jail starts.
+</Zen>
 
 Sylve stores these statements in a managed block in the jail configuration. Do not repeat settings already managed by another page, add outer jail braces, or copy Sylve's managed block markers into this field.
 
@@ -130,14 +194,20 @@ Networking is managed on the [Network](/guides/node/jails/network/) page, so lin
 Invalid or conflicting statements can prevent the jail from starting. Prefer a dedicated Sylve setting whenever one is available.
 :::
 
-<img
-  src={additionalOptions.src}
+<ModeImage
+  commander={additionalOptions}
+  zen={additionalOptionsZen}
   alt="Additional Options editor for entering advanced jail.conf statements"
+  zenAlt="Extra Jail Settings — Postgres dialog in Zen mode with an empty Settings field"
 />
 
 ## Allowed options
 
-Use **Allowed Options** to grant specific FreeBSD jail capabilities. The selector includes permissions for operations such as mounting filesystems, using raw sockets, changing the hostname, routing traffic, and running nested virtual machines.
+Use <Commander inline>**Allowed Options**</Commander><Zen inline>**Allowed Actions**</Zen> to grant specific FreeBSD jail capabilities. The selector includes permissions for operations such as mounting filesystems, using raw sockets, changing the hostname, routing traffic, and running nested virtual machines.
+
+<Zen>
+The **Allowed Actions** dialog lists each capability with its `allow.*` option name. Changes apply the next time the jail starts. The **Allowed Actions** panel shows the selected capabilities as labels.
+</Zen>
 
 Grant the smallest set the workload needs. Some commonly used permissions are:
 
@@ -154,28 +224,40 @@ Grant the smallest set the workload needs. Some commonly used permissions are:
 
 The selected values are normalized and written to the jail configuration. If DevFS management is disabled, `allow.mount.devfs` is unavailable and saving removes an existing selection of that option.
 
-<img
-  src={allowedOptions.src}
+<ModeImage
+  commander={allowedOptions}
+  zen={allowedOptionsZen}
   alt="Allowed Options selector for granting specific FreeBSD jail capabilities"
+  zenAlt="Allowed Actions — Postgres dialog in Zen mode with checkboxes for allow.* capabilities and eight capabilities selected"
 />
 
 ## Metadata
 
 **Metadata** provides two free-form values:
 
-- **Meta** is exposed as the `meta` jail parameter.
+- <Commander inline>**Meta**</Commander><Zen inline>**Metadata**</Zen> is exposed as the `meta` jail parameter.
 - **Environment** is exposed as the `env` jail parameter.
 
 Use them for information consumed by jail hooks or other tooling. Sylve stores each value as a quoted `jail.conf` string, preserving valid UTF-8 text and rejecting NUL bytes.
 
-<img
-  src={metadata.src}
-  alt="Metadata editor with separate Meta and Environment values for the jail"
+<Zen>
+Both values are in the **Metadata** dialog; the panel shows a count of values or **None** for each.
+</Zen>
+
+<ModeImage
+  commander={metadata}
+  zen={metadataZen}
+  alt="Metadata editor with separate Meta and Environment fields for the jail"
+  zenAlt="Metadata — Postgres dialog in Zen mode with empty Metadata and Environment fields"
 />
 
 ## Lifecycle hooks
 
 Lifecycle hooks run custom shell scripts at specific points while a jail starts or stops. Enable only the phases you need and provide a non-empty script for each enabled phase.
+
+<Zen>
+Open the **Lifecycle Hooks** panel and select **Edit**. Each phase is a toggle; turning it on shows its script field.
+</Zen>
 
 | Phase | Execution environment | When it runs |
 | --- | --- | --- |
@@ -202,13 +284,17 @@ logger -t sylve-jail "custom start hook completed"
 Node-side hooks run with host privileges. Review their commands carefully, use absolute paths, and make scripts safe to run more than once. A failing hook can interrupt the jail's lifecycle operation.
 :::
 
-<img
-  src={lifecycleHooks.src}
-  alt="Lifecycle Hooks editor showing configurable exec phases and an enabled shell script"
+<ModeImage
+  commander={lifecycleHooks}
+  zen={lifecycleHooksZen}
+  alt="Custom Jail Lifecycle Hooks editor showing configurable exec phases with Enable checkboxes"
+  zenAlt="Lifecycle Hooks — Postgres dialog in Zen mode with toggles for Pre-start, Start, Post-start, Pre-stop, Stop, and Post-stop, all off"
 />
 
 ## When controls are unavailable
 
 The edit action is disabled while another jail operation is pending or when the jail is in a transitional or unavailable state. Wait for the current operation to finish and try again.
 
-Options that update only the generated jail configuration take effect during a later lifecycle transition. Direct file changes, such as `/etc/resolv.conf`, and the host DevFS rules reload are applied when saved. If an update fails partway through, Sylve attempts to restore the previous database and file state.
+<Zen>
+Some panels require host administration to edit, and their **Edit** button explains the restriction when blocked. Options that change the generated jail configuration take effect during a later lifecycle transition. Direct file changes, such as `/etc/resolv.conf`, and the host DevFS rules reload are applied when saved. If an update fails partway through, Sylve attempts to restore the previous database and file state.
+</Zen>
