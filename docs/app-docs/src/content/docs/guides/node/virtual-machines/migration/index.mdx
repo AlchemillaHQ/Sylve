@@ -3,7 +3,9 @@ title: Migration
 description: Move a VM and its managed ZFS storage safely between nodes in the same Sylve cluster.
 ---
 
+import { Commander, Zen } from '@/components/ui-mode';
 import vmMigrationWalkthrough from './vm-migration.mp4';
+import vmMigrationWalkthroughZen from './vm-migration-zen.mp4';
 
 VM migration moves a VM from its current cluster node to another online node. Sylve transfers the VM's managed ZFS dataset roots, recreates the VM on the destination, moves workload ownership, then cleans up the source only after a successful cutover.
 
@@ -29,7 +31,15 @@ The following items are deliberately not copied to the target because they are h
 
 ## Open the migration dialog
 
-Open the VM's [Summary](/guides/node/virtual-machines/summary/) page and select **Migrate**. The dialog lists the other online cluster nodes, so the source node cannot be selected accidentally. Selecting a target runs validation automatically.
+<Commander>
+Open the VM's [Summary](/guides/node/virtual-machines/summary/) page and select **Migrate**.
+</Commander>
+
+<Zen>
+Open the VM, select the **More actions** button (the three dots) next to its power button, and choose **Migrate**.
+</Zen>
+
+The dialog lists the other online cluster nodes, so the source node cannot be selected accidentally. Selecting a target runs validation automatically.
 
 The dialog uses three outcomes:
 
@@ -39,20 +49,31 @@ The dialog uses three outcomes:
 | **Ready to migrate** | All hard checks passed. |
 | **Warnings** | Migration can continue, but one or more target-specific settings will be changed, skipped, or need attention afterward. |
 
-<video class="docs-walkthrough-video" autoplay muted loop playsinline controls aria-label="Home Assistant VM migration walkthrough">
+<Commander>
+<video class="docs-walkthrough-video" autoplay muted loop playsinline controls aria-label="Migrating a running Alpine Linux VM from zeus to hera">
   <source src={vmMigrationWalkthrough} type="video/mp4" />
 </video>
+</Commander>
+
+<Zen>
+<video class="docs-walkthrough-video" autoplay muted loop playsinline controls aria-label="Migrating a running Alpine Linux VM from zeus to hera in Zen mode">
+  <source src={vmMigrationWalkthroughZen} type="video/mp4" />
+</video>
+</Zen>
 
 ### Walkthrough result
 
-The walkthrough migrates a Home Assistant VM with a 32 GiB ZFS volume in **1 minute 6 seconds**. The VM is powered off only for the final **12 seconds** of the move.
+The walkthrough migrates a running Alpine Linux VM from the node `zeus` to `hera`. The VM has a 4 GiB ZFS volume, of which about 100 MiB is in use.
 
-ZFS reports **22.8 GiB used** and **3.5 GiB referenced** for the volume. These are different ZFS accounting values, not the volume's provisioned size or the exact number of bytes sent over the network:
+<Commander>
+The migration takes **41 seconds** from start to finish. The VM is powered off for about **8 seconds** of that, between **Stop source** and **Start on target**.
+</Commander>
 
-- **Used** includes space that ZFS accounts to the dataset, including space retained by snapshots and, on a parent dataset, its descendants.
-- **Referenced** is the data reachable from the dataset's current state. It does not include every byte retained by its snapshots or child datasets.
+<Zen>
+The migration takes **36 seconds** from start to finish.
+</Zen>
 
-For this reason, a 32 GiB zvol can show a much smaller referenced value while ZFS still accounts for substantially more used space. The migration transfer size and duration also depend on compression, snapshots, the amount of data changed during the initial transfer, and the network link.
+ZFS sends only the blocks the volume holds, so the transfer depends on the data written to the volume rather than its provisioned size. Duration also depends on compression, snapshots, how much data changes during the initial transfer, and the network link.
 
 ## Before you migrate
 
@@ -89,7 +110,7 @@ Some target differences are warnings, not blocks. Sylve shows them before you st
 
 ## Start the migration
 
-1. Open the VM's **Summary** page and select **Migrate**.
+1. <Commander inline>Open the VM's **Summary** page and select **Migrate**.</Commander><Zen inline>Open the VM, then choose **Migrate** from its **More actions** menu.</Zen>
 2. Select the target node.
 3. Wait for validation to finish. Resolve every blocking reason and review every warning.
 4. Select **Migrate** to queue the operation.
