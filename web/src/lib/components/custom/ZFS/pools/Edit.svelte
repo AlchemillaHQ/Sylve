@@ -66,7 +66,8 @@
 				autoexpand: properties.autoexpand,
 				autotrim: properties.autotrim,
 				delegation: properties.delegation,
-				failmode: properties.failmode
+				failmode: properties.failmode,
+				autoreplace: properties.autoreplace
 			},
 			properties.spares
 		);

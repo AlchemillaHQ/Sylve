@@ -620,7 +620,8 @@
 				autoexpand: properties.props.autoexpand,
 				autotrim: properties.props.autotrim,
 				delegation: properties.props.delegation,
-				failmode: properties.props.failmode
+				failmode: properties.props.failmode,
+				...(properties.props.spares.length > 0 ? { autoreplace: properties.props.autoreplace } : {})
 			},
 			...(mountpoint ? { mountpoint } : {}),
 			spares: properties.props.spares.map((spare) => spare),
