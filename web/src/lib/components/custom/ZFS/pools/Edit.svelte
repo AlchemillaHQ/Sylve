@@ -21,15 +21,28 @@
 	}
 
 	let { open = $bindable(), pool, usable, reload = $bindable() }: Props = $props();
-	let spares: string[] = $derived.by(() => {
-		const uD: string[] = usable.disks.map((disk) => disk.device);
-		const uP: string[] = usable.partitions.map((partition) => `/dev/${partition.name}`);
-		const all: string[] = [...uD, ...uP].filter((device) => {
-			return device !== 'da0' && device !== 'cd0';
-		});
 
-		return all;
+	function devicePath(name: string): string {
+		return name.startsWith('/dev/') ? name : `/dev/${name}`;
+	}
+
+	// svelte-ignore state_referenced_locally
+	const currentSpares: string[] = Object.entries(pool.spares ?? {}).map(([key, spare]) =>
+		devicePath(spare.path?.startsWith('/dev/') ? spare.path : spare.name || key)
+	);
+
+	let spares: string[] = $derived.by(() => {
+		const uD: string[] = usable.disks
+			.filter((disk) => disk.device !== 'da0' && disk.device !== 'cd0')
+			.map((disk) => devicePath(disk.device));
+		const uP: string[] = usable.partitions.map((partition) => devicePath(partition.name));
+
+		return [...new Set([...currentSpares, ...uD, ...uP])];
 	});
+
+	function sameDevices(a: string[], b: string[]): boolean {
+		return a.length === b.length && a.every((device) => b.includes(device));
+	}
 
 	let isRaid: boolean = $derived.by(() => {
 		const names = deepSearchKey(pool, 'name');
@@ -48,7 +61,7 @@
 		comment: pool.properties.comment?.value || '',
 		failmode: pool.properties.failmode?.value || 'wait',
 		autoreplace: pool.properties.autoreplace?.value || 'off',
-		spares: Object.keys(pool.spares ?? {}),
+		spares: [...currentSpares],
 		editing: false
 	};
 
@@ -69,7 +82,7 @@
 				failmode: properties.failmode,
 				autoreplace: properties.autoreplace
 			},
-			properties.spares
+			sameDevices(properties.spares, currentSpares) ? undefined : [...properties.spares]
 		);
 
 		reload = true;
