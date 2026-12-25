@@ -3,16 +3,27 @@ title: Interfaces
 description: Inspect the host interfaces that Sylve discovers, including physical NICs, bridges, and virtual links.
 ---
 
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
 import overview from './overview.webp';
+import overviewZen from './overview-zen.webp';
 import detailsModal from './details-modal.webp';
+import detailsModalZen from './details-modal-zen.webp';
 
-The **Interfaces** page is the node's live inventory of network interfaces. It is observational: it does not create or reconfigure interfaces. Use it to confirm what exists on the host, which addresses are currently assigned, and how Sylve's bridges and virtual links relate to their underlying FreeBSD interfaces.
+The **Interfaces** page is the node's live inventory of network interfaces. Use it to confirm what exists on the host, which addresses are currently assigned, and how Sylve's bridges and virtual links relate to their underlying FreeBSD interfaces. The inventory itself is observational; the only change you can make here is [Host IP](#manage-host-ip) on an eligible interface.
 
-<img src={overview.src} alt="The Interfaces page listing an em0 physical interface, lo0 loopback interface, and bridge0 bridge" />
+<ModeImage
+    commander={overview}
+    zen={overviewZen}
+    alt="The Interfaces page listing a vtnet0 VirtIO interface, the lo0 loopback interface, and pflog0"
+    zenAlt="The Interfaces page with type filters and rows for a jail epair, a physical NIC, two switches, loopbacks, and WireGuard interfaces"
+/>
 
 ## Reading the inventory
 
-Each row is one interface discovered on the node. The list is refreshed while the page is open, so it is useful when checking the result of a switch, jail, VM, or VPN change.
+Each row is one interface discovered on the node, which makes the page useful for checking the result of a switch, jail, VM, or VPN change.
+
+<Commander>
+The list is loaded when you open the page; select **Refresh** to load it again.
 
 | Column | What it tells you |
 | --- | --- |
@@ -26,6 +37,21 @@ Each row is one interface discovered on the node. The list is refreshed while th
 | **MTU** | The maximum transmission unit reported by FreeBSD. |
 | **Status** | Link/media status when the interface has media information. `Active` means the reported status is `active`; a dash means that media status is not applicable or not available. |
 | **Host IP** | Whether Sylve manages the interface's addresses, MTU, metric, and IPv6 mode. A dash means no Host IP configuration; otherwise it shows **Managed**, an **Interface missing** warning, or the reported conflict. |
+</Commander>
+
+<Zen>
+The list refreshes itself every 15 seconds while the page is visible (every minute when you are idle, and every 2 seconds while a Host IP change awaits confirmation). The refresh button loads it immediately. Use the buttons above the table to show **All** interfaces or only **Physical & VLAN**, **Switches**, **Guests**, **VPN**, or **Other**; each shows how many interfaces it contains.
+
+| Column | What it tells you |
+| --- | --- |
+| **Interface** | The name of the switch, VM, jail, or WireGuard tunnel the interface belongs to, with the kernel interface name beneath it, such as **WAN** above `bridge0`. Interfaces without an owner show only their name. |
+| **Type** | **Physical**, **VLAN**, **Aggregate**, **Switch**, **VM**, **Jail**, **WireGuard**, **Tailscale**, **Loopback**, or **Other**. |
+| **Link** | **Connected** with the link speed when media is reported, **No Carrier** when a cable or peer is missing, **Up** for interfaces without media, or **Down**. |
+| **Addresses** | The first address, with `+N` for the rest. |
+| **MAC Address** | The interface Ethernet address. |
+| **MTU** | The maximum transmission unit reported by FreeBSD. |
+| **Host IP** | **Managed** when Sylve manages the interface's addresses, **Waiting** while a change awaits confirmation, **Stuck** when a change could not be applied or undone, **Missing** when the interface is gone, or **Problem** with the reported conflict. A dash means no Host IP configuration. |
+</Zen>
 
 ### Interface kinds you will encounter
 
@@ -35,10 +61,18 @@ The list includes more than physical NICs. This is deliberate: the host networki
 | --- | --- | --- |
 | Physical interface | A driver/model such as `Intel(R) I219-LM SPT(5)` and a hardware MAC address | The host's actual Ethernet or wireless device; it may be a member of a switch bridge. |
 | Loopback | `lo0` | Local-only host networking. Its `127.0.0.1/8` and `::1/128` addresses are normal. |
-| Bridge | A **Bridge** model, often `bridge0` | The FreeBSD bridge that backs a Standard or Manual switch. It can hold the switch's host addresses and bridge member ports. |
-| Epair | An **Epair** model, commonly a generated name | One endpoint of a jail's virtual Ethernet pair. Sylve correlates it with the jail from the endpoint MAC address when possible. These interfaces can appear and disappear with the jail. |
-| TAP | A **TAP** model, commonly a generated name | A VM's host-side virtual NIC. Sylve correlates it with the VM from its MAC address when possible. |
-| WireGuard or Tailscale | **WireGuard** or **Tailscale** model | Tunnel interfaces created by the corresponding VPN service. A WireGuard server is `wgs0`; a client uses `wgc<n>`. |
+| Bridge | A bridge, often `bridge0`, shown as its switch | The FreeBSD bridge that backs a Standard or Manual switch. It can hold the switch's host addresses and bridge member ports. |
+| Epair | A generated name, shown as its jail | One endpoint of a jail's virtual Ethernet pair. Sylve correlates it with the jail from the endpoint MAC address when possible. These interfaces can appear and disappear with the jail. |
+| TAP | A generated name, shown as its VM | A VM's host-side virtual NIC. Sylve correlates it with the VM from its MAC address when possible. |
+| WireGuard or Tailscale | A tunnel interface | Tunnel interfaces created by the corresponding VPN service. A WireGuard server is `wgs0`; a client uses `wgc<n>`. |
+
+<Commander>
+Commander shows bridges, epairs, and TAP interfaces with the **Bridge**, **Epair**, and **TAP** models.
+</Commander>
+
+<Zen>
+Zen shows bridges as **Switch**, epairs as **Jail**, and TAP interfaces as **VM**.
+</Zen>
 
 :::note
 Generated `epair` and `tap` names are kernel-facing identifiers, not user-facing resource names. Do not rely on them as stable labels. The page tries to show the related jail, VM, or switch name where it can establish that relationship.
@@ -46,10 +80,22 @@ Generated `epair` and `tap` names are kernel-facing identifiers, not user-facing
 
 ## Inspect an interface
 
+<Commander>
 Select a row, then choose **View** in the toolbar. The details modal is the place to inspect fields that do not fit in the inventory table. It is read-only, and nested values can be expanded inside the modal.
+</Commander>
 
-<img src={detailsModal.src} alt="Details modal for bridge0 showing its identity, MTU, metric, flags, capabilities, and address groups" />
+<Zen>
+Choose **View Details** from an interface's actions menu (the three dots). The read-only dialog shows the fields that do not fit in the table.
+</Zen>
 
+<ModeImage
+    commander={detailsModal}
+    zen={detailsModalZen}
+    alt="Details modal for bridge0 showing its identity, MTU, metric, flags, capabilities, and address groups"
+    zenAlt="Details for the WAN switch on bridge0 showing its type, MAC address, MTU, metric, link, addresses, member em0, flags, and capabilities"
+/>
+
+<Commander>
 The modal presents the following values when the host reports them:
 
 | Section | Contents |
@@ -60,13 +106,28 @@ The modal presents the following values when the host reports them:
 | IPv4 addresses | For each address: address and CIDR prefix, original netmask, and broadcast address. |
 | IPv6 addresses | For each address: address and prefix, scope ID, auto-configuration, detached and deprecated state, plus preferred and valid lifetimes. |
 | Media options | When available: link status, media type and subtype, mode, and options such as duplex. It is commonly meaningful for a physical NIC and absent for loopback or virtual interfaces. |
+</Commander>
+
+<Zen>
+The dialog presents the following sections when the host reports them:
+
+| Section | Contents |
+| --- | --- |
+| General | Type, description, model, driver, MAC address, a differing hardware MAC, the VLAN tag and parent, MTU, metric, link state and speed, and media such as `1000baseT, full-duplex`. |
+| Addresses | Every address with its family; IPv6 addresses obtained by auto-configuration are marked **Autoconfigured**. |
+| Host IP | For a managed interface: the applied addresses, the MTU and metric it had before Sylve managed it, the IPv6 mode, and any problems. |
+| Members | The ports of a bridge. |
+| Flags | Decoded interface flags such as `UP`, `RUNNING`, or `MULTICAST`. |
+| Capabilities | The enabled offload capabilities, such as VLAN hardware tagging, checksum offload, TSO, or LRO. |
+</Zen>
 
 ## Manage Host IP
 
 Host IP controls the addresses, MTU, metric, and IPv6 mode Sylve applies to an eligible physical or VLAN interface. Viewing requires `Sys.Audit`, changing requires `Sys.Modify`, and changes must be made from the node itself.
 
-Bridges, guest interfaces, loopback, VPN interfaces, aggregates, switch ports, bridge members, and interfaces used by a jail are **not** eligible; a VLAN interface also needs an eligible parent.
+Bridges, guest interfaces, loopback, VPN interfaces, aggregates, switch ports, bridge members, and interfaces used by a jail are **not** eligible; a VLAN interface also needs an eligible parent. Host IP goes either on a physical interface or on its VLANs, not both: an interface with VLANs cannot take Host IP, and a VLAN cannot while its parent has Host IP. A VLAN's MTU cannot exceed its parent's. Addresses cannot duplicate one already in use or fall inside a configured DHCP range.
 
+<Commander>
 Select an interface and choose **Host IP** in the toolbar:
 
 - **Addresses** — static host addresses in CIDR form. When several IPv4 addresses share a subnet, the first owns the connected route and the others become `/32` aliases; the crown control changes the owner. Overlapping subnets show a warning.
@@ -74,13 +135,37 @@ Select an interface and choose **Host IP** in the toolbar:
 - **Metric** — optional route metric. Leave empty to keep it unmanaged or restore the baseline.
 - **IPv6** — **Leave as found**, **On**, or **Off**. Turning IPv6 off requires removing static IPv6 addresses first.
 
+![Host IP form for lab0 with the address 192.0.2.10/24, the current MTU, an unmanaged metric, and IPv6 left as found](./host-ip.webp)
+
 Select **Save**. The change applies immediately but stays pending for 60 seconds: select **Confirm** to keep it or **Revert now** to undo it; otherwise Sylve rolls it back automatically, restoring access if the new settings cut your connection.
 
+![Confirm Host IP change dialog for lab0 counting down the seconds left to confirm, with Revert now and Confirm](./host-ip-confirm.webp)
+
 **Reapply** reapplies saved settings, and **Remove Host IP** removes the configuration through the same confirmation flow. The toolbar shows **Pending Host IP (N)** while operations await confirmation. A missing interface keeps its configuration so you can remove it.
+</Commander>
+
+<Zen>
+Choose **Set Host IP** (or **Edit Host IP** when it is already managed) from the interface's actions menu. Without permission to change it, **View Host IP** shows the settings read-only.
+
+- **Addresses** — static host addresses in CIDR form; select **Add Address** for more. When several IPv4 addresses share a subnet, the **Primary** one owns the connected route and the others become `/32` aliases; **Make Primary** changes it. Overlapping subnets show a warning.
+- **MTU** — optional. Leave empty to keep the current MTU or go back to the one it had before Sylve managed it. It must be at least 1280 while IPv6 is enabled.
+- **Metric** — optional route metric. Leave empty to keep the current one or go back to the earlier value.
+- **IPv6** — **Leave As Found**, **On**, or **Off**. Turning IPv6 off requires removing static IPv6 addresses first.
+
+![Host IP dialog for lab0 with the address 192.0.2.10/24, the current MTU, an unmanaged metric, and IPv6 set to Leave As Found](./host-ip-zen.webp)
+
+Select **Apply Settings**. The change applies immediately, and **Keep the New Settings?** counts down 60 seconds: select **Keep Settings** to keep it or **Revert Now** to undo it; otherwise Sylve rolls it back automatically, restoring access if the new settings cut your connection.
+
+![Keep the New Settings? dialog counting down before the lab0 change is undone, with the interface's Host IP shown as Waiting](./host-ip-confirm-zen.webp)
+
+**Apply Again** reapplies saved settings, and **Remove Host IP** removes the configuration through the same confirmation, which asks **Keep the Removal?**. If a change can be neither applied nor undone, the row shows **Stuck** and a notice above the table lets you revert it. A missing interface keeps its configuration so you can remove it.
+</Zen>
+
+If an address that Sylve does not manage already owns a subnet, Sylve's addresses in that subnet use `/32` aliases.
 
 ## Additional interface data
 
-Some data is collected for particular interface kinds even though the current modal does not render every field. These values are most relevant to bridge and IPv6 diagnostics:
+Some data is collected for particular interface kinds even though the details view does not render every field. These values are most relevant to bridge and IPv6 diagnostics:
 
 - `bridgeMembers` identifies ports attached to a bridge and includes each member's flags, state, priority, port, and path cost.
 - `stp` is present when spanning-tree data is available, with bridge timing and root/port information.
@@ -88,5 +173,5 @@ Some data is collected for particular interface kinds even though the current mo
 - `media.rawCurrent` and `media.rawActive` retain the underlying FreeBSD media values behind the human-readable media fields.
 
 :::tip
-Start with the table to identify the resource and current addresses, then open **View** when you need to distinguish a link problem from an addressing, MTU, or capability issue. For switch topology, pair this page with [Switches](/guides/node/network/switches/standard/); for routes, use [Routes](/guides/node/network/routes/).
+Start with the table to identify the resource and current addresses, then open the details when you need to distinguish a link problem from an addressing, MTU, or capability issue. For switch topology, pair this page with [Switches](/guides/node/network/switches/standard/); for routes, use [Routes](/guides/node/network/routes/).
 :::
