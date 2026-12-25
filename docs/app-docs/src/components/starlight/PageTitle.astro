@@ -1,6 +1,7 @@
 ---
 import DefaultPageTitle from '@astrojs/starlight/components/PageTitle.astro';
 import PageActionsPageTitle from 'starlight-page-actions/overrides/PageTitle.astro';
+import ModeSwitcher from '../ui-mode/ModeSwitcher.astro';
 
 // OpenAPI pages are generated routes and do not have the Markdown files used by
 // the copy/view actions. Avoid showing controls there that would point to 404s.
@@ -8,4 +9,15 @@ const isOpenAPIPage =
     Astro.url.pathname === '/api-reference' || Astro.url.pathname.startsWith('/api-reference/');
 ---
 
-{isOpenAPIPage ? <DefaultPageTitle /> : <PageActionsPageTitle />}
+{
+    isOpenAPIPage ? (
+        <DefaultPageTitle />
+    ) : (
+        // The page-actions override renders the <h1> followed by its buttons.
+        // The wrapper puts the interface switcher on the buttons' row.
+        <div class="page-title-row">
+            <PageActionsPageTitle />
+            <ModeSwitcher />
+        </div>
+    )
+}

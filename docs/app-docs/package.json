@@ -4,10 +4,15 @@
     "version": "0.3.1",
     "scripts": {
         "dev": "node scripts/dev.mjs",
+        "predev:docs": "node scripts/ensure-astro-compiler.mjs",
         "dev:docs": "astro dev --host",
+        "prestart": "node scripts/ensure-astro-compiler.mjs",
         "start": "astro dev",
+        "prebuild": "node scripts/ensure-astro-compiler.mjs",
         "build": "astro build && node scripts/check-search-index.mjs",
+        "prepreview": "node scripts/ensure-astro-compiler.mjs",
         "preview": "astro preview",
+        "preastro": "node scripts/ensure-astro-compiler.mjs",
         "astro": "astro"
     },
     "dependencies": {

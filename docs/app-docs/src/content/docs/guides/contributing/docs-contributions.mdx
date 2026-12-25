@@ -67,6 +67,37 @@ CLI recordings use `.cast` files in `public/demos/` and the `AsciinemaPlayer` co
 
 Keep clips short and describe them with `aria-label` or `title`. Do not put required instructions only in a video.
 
+### Zen and Commander modes
+
+Sylve has two interfaces, Zen and Commander, and readers choose one with the **Commander / Zen** switcher under each page title. The choice applies across the whole site. Commander is the default.
+
+Wrap content that only applies to one mode in `Zen` or `Commander`. Add `inline` for words inside a sentence or table cell:
+
+```mdx
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
+
+<Zen>
+**New Range** is unavailable until at least one switch is enabled.
+</Zen>
+
+| **DNS Servers** | Upstream resolvers for dnsmasq. <Zen inline>Zen mode labels this field **Upstream DNS Servers**.</Zen> |
+```
+
+`Commander` works the same way for content that only applies to Commander mode.
+
+Use `ModeImage` for screenshots. Name the Zen version after the Commander one with a `-zen` suffix:
+
+```mdx
+import general from './general.webp';
+import generalZen from './general-zen.webp';
+
+<ModeImage commander={general} zen={generalZen} alt="Create Standard Switch, General tab" />
+```
+
+Leave out `zen` until that screenshot exists. Zen readers then see the Commander screenshot with a short note, so a page can be converted one image at a time. Add `zenAlt` when the Zen screenshot shows something the Commander alt text does not describe.
+
+Write shared steps once, outside both wrappers, and wrap only what actually differs.
+
 ## Choose A Focused Change
 
 Start with one clear outcome. Good documentation contributions include:

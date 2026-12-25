@@ -697,3 +697,65 @@ expressive-code .frame {
 .sidebar-docs-link {
   --sidebar-link-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='currentColor' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m12 19l-7-7l7-7m7 7H5'/%3E%3C/svg%3E");
 }
+
+/* Zen / Commander interface mode (src/components/ui-mode/). Commander is the
+   default, including before the head script runs. */
+:root:not([data-ui-mode="zen"]) [data-ui-mode-block="zen"],
+:root[data-ui-mode="zen"] [data-ui-mode-block="commander"] {
+  display: none;
+}
+
+.sl-markdown-content .ui-mode-missing {
+  margin-top: 0.5rem;
+  color: var(--sl-color-gray-3);
+  font-size: var(--sl-text-xs);
+}
+
+/* Page title: the <h1> takes its own row; the page-action buttons and the
+   interface switcher share the row below it. The 1.5rem row gap matches
+   Starlight's spacing between title-panel children. */
+.page-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 1.5rem 0.5rem;
+}
+
+.page-title-row > h1 {
+  flex-basis: 100%;
+}
+
+/* Matches the page-action buttons next to it, and stretches to their height. */
+.ui-mode-switcher {
+  display: inline-flex;
+  gap: 0.125rem;
+  padding: 0.1875rem;
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: 0.25rem;
+  background-color: var(--sl-color-gray-6);
+}
+
+.ui-mode-switcher button {
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: 0.1875rem;
+  background: transparent;
+  color: var(--sl-color-gray-3);
+  cursor: pointer;
+  font: 500 0.875rem var(--sl-font);
+}
+
+.ui-mode-switcher button:hover {
+  color: var(--sl-color-white);
+}
+
+.ui-mode-switcher button:focus-visible {
+  outline: 2px solid var(--sl-color-accent);
+  outline-offset: 1px;
+}
+
+:root:not([data-ui-mode="zen"]) .ui-mode-switcher [data-ui-mode-set="commander"],
+:root[data-ui-mode="zen"] .ui-mode-switcher [data-ui-mode-set="zen"] {
+  background: var(--sl-color-gray-5);
+  color: var(--sl-color-white);
+}

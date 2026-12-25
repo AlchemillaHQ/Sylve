@@ -3,9 +3,13 @@
   import Throbber from "../../../../web/src/lib/components/custom/Throbber.svelte";
 
   // The demo root redirects to the interface's home page (Zen by default).
-  const demoUrl =
+  // In dev the demo runs on port 6173 (see scripts/dev.mjs) of whichever host
+  // serves the docs, so it is resolved in the browser; `localhost` would break
+  // for remote browsers.
+  let demoUrl = $state<string>(
     import.meta.env.PUBLIC_SYLVE_DEMO_URL ||
-    (import.meta.env.DEV ? "http://localhost:5173/" : "https://demo.sylve.io/");
+      (import.meta.env.DEV ? "" : "https://demo.sylve.io/"),
+  );
 
   const designWidth = 1440;
   const designHeight = 860;
@@ -48,6 +52,10 @@
   };
 
   onMount(() => {
+    if (!demoUrl) {
+      demoUrl = `${window.location.protocol}//${window.location.hostname}:6173/`;
+    }
+
     const observer = new ResizeObserver(([entry]) => {
       scale = Math.min(1, entry.contentRect.width / designWidth);
     });
@@ -82,7 +90,7 @@
         <span class="demo-note">Sample data</span>
         <a
           class="demo-launch"
-          href={demoUrl}
+          href={demoUrl || undefined}
           target="_blank"
           rel="noopener noreferrer"
         >
@@ -100,6 +108,7 @@
       <div class="demo-loading" class:hidden={loaded} role="status" aria-label="Loading Sylve demo">
         <Throbber showText={false} />
       </div>
+      {#if demoUrl}
       <iframe
         bind:this={demoFrame}
         src={demoUrl}
@@ -116,6 +125,7 @@
         sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-downloads allow-pointer-lock"
         referrerpolicy="no-referrer"
       ></iframe>
+      {/if}
     </div>
   </div>
 </section>

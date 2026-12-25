@@ -5,7 +5,7 @@ description: Define reusable network values once, then use them across Sylve.
 
 Network objects are named, reusable values for addresses, networks, ports, identities, and remote address sets. Create an object once, then select or reference it wherever Sylve accepts that type. Some fields also take typed values directly, such as firewall addresses, switch addresses, routes, and the IP address on a DHCP static lease, while a lease's MAC or DUID identifier remains object-backed.
 
-![The Network Objects table](./table.png)
+![The Network Objects table](./table.webp)
 
 ## Object types
 
@@ -31,11 +31,11 @@ A VNET jail needs one network and one gateway for each address family it uses. T
 
 Choose **Network → Objects → New**, give the object a purpose-based name, select a type, add its values, and click **Create**. Each value is a separate entry. A Port entry is one number or inclusive range, such as `443` or `8000:8010`.
 
-![Creating a Network object](./network-add.png)
+![Creating a Network object](./network-add.webp)
 
 Example objects: `Example Jail` as Network(s) `10.30.40.1/24`, `Example Host` as Host(s) `10.30.40.25`, `Example Service Port` as Port(s) `8181`, `Example Gateway MAC` as MAC(s), `Example DHCP DUID` as DUID(s), `Example Service DNS` as FQDN(s), and `Example Remote List` as List(s).
 
-![Creating a Host object](./host-add.png)
+![Creating a Host object](./host-add.webp)
 
 FQDN and List objects resolve or download their data on creation. The **Refresh** column records success, the last refresh time, or an error. List sources must be HTTP(S) and cannot include credentials.
 

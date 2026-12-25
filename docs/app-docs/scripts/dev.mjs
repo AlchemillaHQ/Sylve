@@ -9,10 +9,17 @@ const processes = [
   spawn("npm", ["run", "dev:docs"], {
     cwd: docsDirectory,
     stdio: "inherit",
+    // Astro backgrounds `astro dev` and exits when it detects an AI agent,
+    // which would make this script stop the demo too. `0` is Astro's opt-out.
+    env: { ...process.env, ASTRO_DEV_BACKGROUND: "0" },
   }),
   spawn(
     "npm",
-    ["run", "dev:demo", "--", "--host", "127.0.0.1", "--port", "5173", "--strictPort"],
+    // Listen on every interface, like the docs server, so the embedded demo
+    // also loads for browsers on other machines. Port 6173 keeps clear of a
+    // regular `web` dev server on Vite's default 5173; ProductDemo.svelte
+    // expects the same port.
+    ["run", "dev:demo", "--", "--host", "--port", "6173", "--strictPort"],
     {
       cwd: webDirectory,
       stdio: "inherit",

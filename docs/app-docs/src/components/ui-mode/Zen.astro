@@ -1,0 +1,12 @@
+---
+// Content shown only while the reader has Zen mode selected.
+// Use `inline` for words inside a sentence; the default is a block.
+interface Props {
+    inline?: boolean;
+}
+
+const { inline = false } = Astro.props;
+const Tag = inline ? 'span' : 'div';
+---
+
+<Tag class="ui-mode-block" data-ui-mode-block="zen"><slot /></Tag>

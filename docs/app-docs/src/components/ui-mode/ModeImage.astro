@@ -1,0 +1,37 @@
+---
+import type { ImageMetadata } from 'astro';
+import { Image } from 'astro:assets';
+
+// A screenshot with a Commander and a Zen version. Until the Zen screenshot
+// exists, Zen readers see the Commander one with a short note, so pages can be
+// converted one image at a time.
+interface Props {
+    commander: ImageMetadata;
+    zen?: ImageMetadata;
+    alt: string;
+    /** Alt text for the Zen screenshot when it shows something different. */
+    zenAlt?: string;
+}
+
+const { commander, zen, alt, zenAlt } = Astro.props;
+---
+
+{
+    zen ? (
+        <>
+            <div class="ui-mode-block" data-ui-mode-block="commander">
+                <Image src={commander} alt={alt} />
+            </div>
+            <div class="ui-mode-block" data-ui-mode-block="zen">
+                <Image src={zen} alt={zenAlt ?? alt} />
+            </div>
+        </>
+    ) : (
+        <div class="ui-mode-block ui-mode-image-fallback">
+            <Image src={commander} alt={alt} />
+            <p class="ui-mode-missing" data-ui-mode-block="zen">
+                Zen screenshot coming soon. This one shows Commander mode.
+            </p>
+        </div>
+    )
+}

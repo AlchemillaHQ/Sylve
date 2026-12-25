@@ -62,6 +62,98 @@ const ogImage = new URL("/og-default.png", Astro.site ?? Astro.url).toString();
   })();
 </script>
 <script is:inline>
+  // Zen / Commander interface mode (see src/components/ui-mode/). The choice is
+  // stored site-wide and applied as `data-ui-mode` on <html> before first paint.
+  (() => {
+    const KEY = "sylve-docs-ui-mode";
+    const DEFAULT_MODE = "commander";
+    const valid = (mode) => (mode === "zen" || mode === "commander" ? mode : null);
+    const read = () => {
+      try {
+        return valid(localStorage.getItem(KEY));
+      } catch {
+        return null;
+      }
+    };
+    const write = (mode) => {
+      try {
+        localStorage.setItem(KEY, mode);
+      } catch {}
+    };
+    // `?ui=zen` links straight to a mode and also becomes the stored choice.
+    const resolve = (url) => {
+      const fromUrl = valid(new URL(url, location.href).searchParams.get("ui"));
+      if (fromUrl) write(fromUrl);
+      return fromUrl || read() || DEFAULT_MODE;
+    };
+    const current = () => valid(document.documentElement.dataset.uiMode) || DEFAULT_MODE;
+    const syncButtons = () => {
+      const mode = current();
+      document.querySelectorAll("[data-ui-mode-set]").forEach((button) => {
+        button.setAttribute("aria-pressed", String(button.dataset.uiModeSet === mode));
+      });
+    };
+
+    document.documentElement.dataset.uiMode = resolve(location.href);
+
+    if (window.__sylveUiMode) return;
+    window.__sylveUiMode = true;
+
+    // Content above the viewport changes height when the mode flips. Keep the
+    // first visible element of the article where it was.
+    const visibleAnchor = () => {
+      const blocks = document.querySelectorAll(".sl-markdown-content > *, .sl-markdown-content .ui-mode-block > *");
+      for (const element of blocks) {
+        const rect = element.getBoundingClientRect();
+        if (rect.height > 0 && rect.bottom > 0) return element;
+      }
+      return null;
+    };
+
+    const setMode = (mode) => {
+      if (mode === current()) return;
+      const anchor = visibleAnchor();
+      const before = anchor?.getBoundingClientRect().top;
+
+      document.documentElement.dataset.uiMode = mode;
+      write(mode);
+      syncButtons();
+
+      const url = new URL(location.href);
+      if (url.searchParams.has("ui")) {
+        url.searchParams.set("ui", mode);
+        history.replaceState(history.state, "", url);
+      }
+
+      if (anchor && anchor.getBoundingClientRect().height > 0 && before !== undefined) {
+        window.scrollBy(0, anchor.getBoundingClientRect().top - before);
+      }
+    };
+
+    document.addEventListener("click", (event) => {
+      const button = event.target instanceof Element && event.target.closest("[data-ui-mode-set]");
+      if (button) setMode(valid(button.dataset.uiModeSet) || DEFAULT_MODE);
+    });
+
+    // The client router replaces every attribute on <html>; set the mode on the
+    // incoming document so the new page never flashes the other mode.
+    document.addEventListener("astro:before-swap", (event) => {
+      event.newDocument.documentElement.dataset.uiMode = resolve(event.to);
+    });
+    document.addEventListener("astro:page-load", syncButtons);
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", syncButtons, { once: true });
+    }
+
+    // Keep other open tabs in step.
+    window.addEventListener("storage", (event) => {
+      if (event.key !== KEY) return;
+      document.documentElement.dataset.uiMode = valid(event.newValue) || DEFAULT_MODE;
+      syncButtons();
+    });
+  })();
+</script>
+<script is:inline>
   (() => {
     if (window.__sylveSidebarScrollPersistence) return;
     window.__sylveSidebarScrollPersistence = true;

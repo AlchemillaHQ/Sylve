@@ -1,0 +1,10 @@
+---
+// Zen / Commander toggle. State, persistence, and click handling live in the
+// inline script in starlight/Head.astro so it survives client-side navigation;
+// the active styling comes from `data-ui-mode` on <html> (see global.css).
+---
+
+<div class="ui-mode-switcher" role="group" aria-label="Sylve interface mode">
+    <button type="button" data-ui-mode-set="commander" aria-pressed="true">Commander</button>
+    <button type="button" data-ui-mode-set="zen" aria-pressed="false">Zen</button>
+</div>
