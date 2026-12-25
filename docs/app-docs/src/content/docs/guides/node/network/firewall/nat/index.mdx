@@ -3,18 +3,21 @@ title: NAT Rules
 description: Publish internal services and translate source addresses through PF NAT rules.
 ---
 
+import { Image } from 'astro:assets';
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
 import natTable from './table.webp';
+import natTableZen from './table-zen.webp';
 import dnatOverview from './dnat-overview.webp';
+import dnatZen from './dnat-zen.webp';
 import dnatTarget from './dnat-target.webp';
 import masquerade from './masquerade.webp';
+import masqueradeZen from './masquerade-zen.webp';
 
-**Firewall → NAT Rules** manages PF address translation separately from [Traffic Rules](/guides/node/network/firewall/traffic/). DNAT and ordinary masquerade rules change an address or port without granting access, so a published service still needs an appropriate Traffic Rule and a masqueraded network still needs an outbound traffic policy. Policy-routed SNAT and BINAT are the exception: Sylve renders their companion PF pass-and-route rules, so the matching traffic does not need a duplicate Traffic Rule.
+**Firewall → NAT Rules** manages PF address translation separately from [Traffic Rules](/guides/node/network/firewall/traffic/). DNAT and ordinary masquerade rules change an address or port without granting access, so a published service still needs an appropriate Traffic Rule and a masqueraded network still needs an outbound traffic policy. There are two exceptions: a DNAT rule with <Commander inline>**Pass Redirected Traffic**</Commander><Zen inline>**Pass Forwarded Traffic**</Zen> passes its own traffic, and policy-routed SNAT and BINAT rules get companion PF pass-and-route rules from Sylve, so the matching traffic does not need a duplicate Traffic Rule.
 
 ## The example rules
 
 This node has one inbound Caddy rule and one interface-address SNAT rule for each LAN address family. The two SNAT rules are commonly called masquerade rules because PF substitutes the address currently assigned to `WAN`.
-
-<img src={natTable.src} alt="NAT Rules table showing Caddy HTTPS DNAT plus IPv4 and IPv6 LAN masquerade rules" />
 
 | Rule | Purpose |
 | --- | --- |
@@ -22,64 +25,137 @@ This node has one inbound Caddy rule and one interface-address SNAT rule for eac
 | **Masquerade LAN IPv4** | Translate packets sourced by **LAN Network** as they leave `WAN`, using the WAN IPv4 address. |
 | **Masquerade LAN IPv6** | Translate packets sourced by **LAN IPv6 Network** as they leave `WAN`, using the WAN IPv6 address. |
 
-The **Index** column is the NAT evaluation order. Drag a row by the handle in the first column to reorder it. **Hits** and **Bytes** are PF runtime counters for a rule; use them to confirm that real packets are reaching the expected translation.
+<ModeImage
+  commander={natTable}
+  zen={natTableZen}
+  alt="NAT Rules table showing Caddy HTTPS DNAT plus IPv4 and IPv6 LAN masquerade rules"
+  zenAlt="Zen NAT Rules page on the Outbound tab, showing the IPv4 and IPv6 LAN masquerade rules translating to the WAN interface address"
+/>
+
+<Commander>
+
+The **Index** column is the rule's stored position in the NAT order; drag a row by the handle in the first column to reorder it. The **Type** column shows **SNAT**, **DNAT**, or **BINAT**, and **Policy Routing** shows **Off** or the gateway in use. **Hits** and **Bytes** are counters for the rule; use them to confirm that real packets are reaching the expected translation.
+
+</Commander>
+
+<Zen>
+
+The page has a tab for each kind of rule, each with its count: **Port Forwards** (DNAT), **Outbound** (SNAT), and **One-to-One** (BINAT). The button at the top creates a rule of the open tab's kind: **New Port Forward**, **New Outbound Rule**, or **New One-to-One Rule**.
+
+| Column | Meaning |
+| --- | --- |
+| **#** | The rule's position among the rules of this kind. |
+| **Hits** | Packets translated, with bytes underneath. Use them to confirm that real packets are reaching the expected translation. Rules Sylve manages aren't counted. |
+| **Name** | The rule's name and description, with **Managed** or **Disabled** tags. Click it to edit the rule. |
+| **Interfaces** | The interfaces the rule applies to, and the gateway when it is policy routed. |
+| **Source / Destination** | The addresses the rule matches; the destination also shows the protocol and ports. |
+| **Forward To / Translate To** | Where a port forward sends traffic, or what an outbound or one-to-one rule translates to, with its ports and options. |
+
+Each row's **⋯** menu has **Edit**, **View Log** (for rules with **Log** on), **Duplicate**, **Enable** or **Disable**, **Add Return Route** (for outbound and one-to-one rules; see [Return routes](#return-routes)), the **Move** items, and **Delete**.
+
+</Zen>
 
 ## Publish Caddy with DNAT
 
-A **DNAT** rule is PF `rdr`: it matches traffic arriving on an ingress interface and redirects its destination to one internal host. The Caddy example is scoped to `WAN`, IPv4, TCP, and destination port `443`. Its source and original destination are left as **Any**, which means any client connecting to WAN on HTTPS can match it.
+A **DNAT** rule is PF `rdr`: it matches traffic arriving on an ingress interface and redirects its destination to an internal host. The Caddy example is scoped to `WAN`, IPv4, TCP, and destination port `443`. Its source and original destination are left as **Any**, which means any client connecting to WAN on HTTPS can match it.
 
-<img src={dnatOverview.src} alt="Caddy HTTPS DNAT rule configured for TCP IPv4 traffic entering WAN" />
+<Commander>
 
-The DNAT target must be a single host address, not a network or List object. Here it is the reusable **LAN Caddy Address** Host object. **Match Destination Port** is the public port to accept. **Rewrite To Port** is optional: leave it empty when Caddy listens on the same port, or set it when the internal service uses a different port.
+Click **New** and set **NAT Type** to **DNAT**.
 
-<img src={dnatTarget.src} alt="Caddy HTTPS DNAT target set to LAN Caddy Address with destination port 443" />
+<Image
+  src={dnatOverview}
+  alt="Caddy HTTPS DNAT rule configured for TCP IPv4 traffic entering WAN"
+/>
 
-For this rule to expose Caddy safely, add a narrow inbound Traffic Rule that permits the same intended traffic to the Caddy host. DNAT performs the redirection; the Traffic Rule supplies the pass or block decision. Alternatively, enable **Pass Redirected Traffic** to pass matching redirected traffic without a separate Traffic Rule; use it only when the DNAT match itself is narrow enough to permit.
+The **Target Host** is the reusable **LAN Caddy Address** Host object. **Match Destination Port** is the public port to accept. **Rewrite To Port** is optional: leave it empty when Caddy listens on the same port, or set it when the internal service uses a different port.
+
+<Image
+  src={dnatTarget}
+  alt="Caddy HTTPS DNAT target set to LAN Caddy Address with destination port 443"
+/>
+
+</Commander>
+
+<Zen>
+
+Open the **Port Forwards** tab and click **New Port Forward**. Choose `WAN` under **Interfaces**, keep **TCP**, set **Family** to **IPv4**, and enter `443` in **Destination Ports**, the public port to accept. **Forward To** is the reusable **LAN Caddy Address** Host object, picked with the object button. **Redirect Port** is optional: leave it as **Same Port** when Caddy listens on the same port, or set it when the internal service uses a different port.
+
+<Image
+  src={dnatZen}
+  alt="New Port Forward editor for Caddy HTTPS on WAN, TCP, IPv4, destination port 443, forwarding to LAN Caddy Address"
+/>
+
+</Zen>
+
+The target is one host: a literal address, an `(interface)` reference, or a single-address Host object. An FQDN object also works, with an **Address Scope** to use only its private or public addresses; with <Commander inline>**Round-robin Pool**</Commander><Zen inline>**Round Robin**</Zen> handling, PF spreads connections across all of its addresses. A redirect port needs a destination port, and must be one port or one range.
+
+For this rule to expose Caddy safely, add a narrow inbound Traffic Rule that permits the same intended traffic to the Caddy host. DNAT performs the redirection; the Traffic Rule supplies the pass or block decision. Alternatively, enable <Commander inline>**Pass Redirected Traffic**</Commander><Zen inline>**Pass Forwarded Traffic**</Zen> to pass matching redirected traffic without a separate Traffic Rule (PF `rdr pass`); use it only when the DNAT match itself is narrow enough to permit.
 
 ## Masquerade LAN with SNAT
 
-The form calls this **SNAT**. Choose **Interface Address** as the translation mode to make it a masquerade rule: PF uses the selected egress interface's current address automatically. This is usually the right choice for an uplink that receives its address through DHCP or SLAAC, because the rule follows an address change without editing the rule.
+<Commander inline>Choose **SNAT** as the **NAT Type** and **Interface Address** as the **Translate Mode**</Commander><Zen inline>On the **Outbound** tab, click **New Outbound Rule** and keep **Interface Address** under **Translate To**</Zen> to make a masquerade rule: PF uses the selected egress interface's current address automatically. This is usually the right choice for an uplink that receives its address through DHCP or SLAAC, because the rule follows an address change without editing the rule.
 
 The IPv4 example matches **LAN Network**, leaves Destination as **Any**, uses `WAN` as its egress interface, and has policy routing off. The IPv6 rule has the identical shape but uses **LAN IPv6 Network** and the IPv6 family.
 
-<img src={masquerade.src} alt="IPv4 LAN SNAT rule using LAN Network as its source and the WAN interface address as the translation target" />
+<ModeImage
+  commander={masquerade}
+  zen={masqueradeZen}
+  alt="IPv4 LAN SNAT rule using LAN Network as its source and the WAN interface address as the translation target"
+  zenAlt="Edit Rule editor for Masquerade LAN IPv4 with WAN as the interface, IPv4, LAN Network as the source, Interface Address as Translate To, and Policy Routing off"
+/>
 
 Use a separate rule for IPv4 and IPv6 when each subnet needs its own source object and family. NAT66 can be useful when the upstream expects it, but it is not a substitute for routed IPv6 when routing is available. Confirm the upstream network's expectation before adding IPv6 translation.
 
 ## Choose the right NAT type
 
-| Type | Direction and result |
-| --- | --- |
-| **DNAT** | Requires an ingress interface. Redirects the destination of matching incoming packets to one internal host, optionally changing the port. |
-| **SNAT** | Requires an egress interface. Rewrites the source of matching outgoing packets to either that interface's address or one specified host address. |
-| **BINAT** | Requires an egress interface. Creates a bidirectional address mapping. Use it only when a one-to-one mapping is what the network requires. |
+| Type | <Commander inline>Form name</Commander><Zen inline>Zen tab</Zen> | Direction and result |
+| --- | --- | --- |
+| **DNAT** | <Commander inline>**DNAT**</Commander><Zen inline>**Port Forwards**</Zen> | Requires an ingress interface. Redirects the destination of matching incoming packets to an internal host, optionally changing the port. |
+| **SNAT** | <Commander inline>**SNAT**</Commander><Zen inline>**Outbound**</Zen> | Requires an egress interface. Rewrites the source of matching outgoing packets to either that interface's address or a specified address. |
+| **BINAT** | <Commander inline>**BINAT**</Commander><Zen inline>**One-to-One**</Zen> | Requires an egress interface. Creates a bidirectional mapping between one internal address and one external address. Use it only when a one-to-one mapping is what the network requires. |
 
-All types can constrain the address family, protocol, source, and destination. Choose a literal IP or CIDR for a one-off rule, or choose a Host, Network, FQDN, or List object for a reusable endpoint match. A raw value and an object are alternatives for the same field, not additive filters. Literal address fields also accept the `(interface)` form, such as `(igb1.3)`, to follow that interface's current address.
+All types can constrain the address family, protocol, source, and destination. Choose a literal IP or CIDR for a one-off rule, or choose a Host, Network, FQDN, or List object for a reusable endpoint match. A raw value and an object are alternatives for the same field, not additive filters. Literal address fields also accept the `(interface)` form, such as `(igb1.3)`, to follow that interface's current address; the interface must exist on the node.
 
-DNAT ports are available only with TCP or UDP. SNAT and BINAT do not expose the redirect-port controls because they translate addresses, not a destination service port.
+A BINAT rule maps one address, so its source is required and must be a single address: a `/32` or `/128`, an `(interface)` reference, or an object that resolves to one address per family.
+
+DNAT ports are available only with TCP, UDP, or both. SNAT and BINAT do not expose the redirect-port controls because they translate addresses, not a destination service port.
 
 ## Translation and policy routing
 
-SNAT and BINAT provide two translation modes:
+SNAT and BINAT provide two translation modes, under <Commander inline>**Translate Mode**</Commander><Zen inline>**Translate To**</Zen>:
 
-- **Interface Address** uses the selected egress interface address. This is the masquerade mode used by the LAN examples.
-- **Specific Address** translates to one literal host address, a single-address Host object, or an FQDN object with **Address Scope** and **Target Handling** options. BINAT does not offer **Target Handling**.
+- **Interface Address** uses the selected egress interface address. This is the masquerade mode used by the LAN examples, and the default for SNAT. <Zen inline>New one-to-one rules start with **Specific Address**.</Zen>
+- **Specific Address** translates to one literal host address, a single-address Host object, or an FQDN object with **Address Scope** and <Commander inline>**Target Handling**</Commander><Zen inline>**Handling**</Zen> options. BINAT does not offer the handling option.
 
-**Policy Routing** is available only for SNAT and BINAT. Enabling it requires exactly one egress interface and a gateway that matches the rule's family. Sylve emits the matching PF pass-and-route companion rules, which both allow the selected traffic and direct it through that gateway. Do not add a duplicate Traffic Rule for that same policy-routed path. Use it only when traffic must leave through a specific uplink; leave it off for ordinary masquerade rules.
+**Policy Routing** is available only for SNAT and BINAT. Enabling it requires exactly one egress interface, an explicit IPv4 or IPv6 family, and a gateway address of that family. <Commander inline>The ingress interface becomes available to limit where the traffic arrives.</Commander><Zen inline>**Arrives On** can limit where the traffic arrives.</Zen> Sylve emits the matching PF pass-and-route companion rules ahead of the Traffic Rules, which both allow the selected traffic and direct it through that gateway. Do not add a duplicate Traffic Rule for that same policy-routed path. Use it only when traffic must leave through a specific uplink; leave it off for ordinary masquerade rules.
 
-### Use Route Helper for return routes
+### Return routes
 
-Select one policy-routed SNAT or BINAT rule and choose **Route Helper** in the toolbar. Sylve examines the rule's source and the selected egress path, then opens a prefilled Static Route form with one or more possible return-route suggestions.
+A policy-routed rule whose egress is a WireGuard client using its own routing table needs a return route in that table. Sylve can suggest one from the rule's source and egress path.
 
-This is a starting point, not an automatic route change. Inspect the suggested destination, FIB, next hop, and interface, then save the route only if it describes the return path you need. The helper also requires an explicit IPv4 or IPv6 family and a single egress interface that is a WireGuard client using its own routing table. If Sylve cannot derive a usable route from the rule's source, it reports that no suggestion is available.
+<Commander>
+
+Select the rule and choose **Route Helper** in the toolbar. Sylve opens a prefilled **Create Route** form; if there is more than one suggestion, choose one from **Suggestion** at the top.
+
+</Commander>
+
+<Zen>
+
+Choose **Add Return Route** from the rule's **⋯** menu. With one suggestion, Sylve opens **New Return Route** directly; with several, it lists them first. The item is unavailable when the rule doesn't use policy routing or its interface uses the main routing table.
+
+</Zen>
+
+This is a starting point, not an automatic route change. Inspect the suggested destination, FIB, next hop, and interface, then save the route only if it describes the return path you need. If Sylve cannot derive a usable route from the rule's source, it reports that no suggestion is available. See [Return route suggestions](/guides/node/network/routes/#return-route-suggestions).
 
 ## Operational details
 
 - **Enabled** controls whether the rule is rendered into PF. Disable a rule to preserve its definition without applying it.
 - **Log** sends matching NAT activity to [Firewall Logs](/guides/node/network/firewall/logs/). Log narrowly while testing, as busy source-NAT rules can generate a large volume of events.
-- Select multiple rows to use **Bulk Delete**. It permanently removes the selected visible rules after confirmation.
-- Rules managed by the WireGuard server appear with a **MANAGED** marker and cannot be edited or deleted here; change the WireGuard server configuration instead.
-- Create, edit, delete, and reorder operations apply the NAT configuration as a unit. If applying it fails, Sylve restores the preceding NAT-rule state.
+- PF uses the first NAT rule that matches. <Commander inline>Drag rows to change the order.</Commander><Zen inline>Use the **Move** items or **Reorder** to change the order within a tab; the order between kinds is kept.</Zen>
+- <Commander inline>Select two or more rows to use **Bulk Delete**.</Commander><Zen inline>Check rows and click **Delete Selected** to delete several at once.</Zen> It permanently removes the selected rules after confirmation.
+- Rules managed by the WireGuard server appear with a <Commander inline>**MANAGED**</Commander><Zen inline>**Managed**</Zen> marker, always come first, and cannot be edited or deleted here; change the WireGuard server configuration instead.
+- Create, edit, delete, and reorder operations check and apply the NAT configuration as a unit. If applying it fails, Sylve restores the preceding NAT-rule state. While the **Firewall** service is off, rules are only checked and stored.
 
 :::caution
 Do not publish a service with a broad DNAT rule. PF applies the redirect before filtering, so permit it with a narrow inbound Traffic Rule that matches the translated service address and port. NAT and firewall access control remain separate layers.

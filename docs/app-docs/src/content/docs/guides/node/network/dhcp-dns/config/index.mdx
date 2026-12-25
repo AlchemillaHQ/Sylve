@@ -3,6 +3,7 @@ title: Configuration
 description: Configure the switches and DNS behavior managed by Sylve’s DHCP & DNS service.
 ---
 
+import { Image } from "astro:assets";
 import { Commander, ModeImage, Zen } from "@/components/ui-mode";
 import table from "./table.webp";
 import update from "./update.webp";
@@ -29,8 +30,8 @@ The configuration here enables the `LAN` switch, uses three upstream resolvers, 
 
 Choose **Update** to edit the complete configuration in **Update DHCP Configuration**, then click **Save**. The **Switches** picker contains both Standard and Manual Switches.
 
-<ModeImage
-  commander={update}
+<Image
+  src={update}
   alt="Update DHCP Configuration dialog with domain lan, three DNS servers, LAN selected, and Expand Hosts enabled"
 />
 

@@ -3,31 +3,80 @@ title: Logs
 description: Follow live PF traffic and NAT rule hits from the node.
 ---
 
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
 import liveLogs from './live.webp';
+import liveLogsZen from './live-zen.webp';
 import filters from './filter.webp';
+import filtersZen from './filter-zen.webp';
+import detailsZen from './details-zen.webp';
 import cleared from './clear.webp';
+import clearedZen from './clear-zen.webp';
+import { Image } from 'astro:assets';
 
-The **Firewall → Logs** page is a live view of packets matched by the firewall's traffic or NAT rules that have logging enabled. It is a troubleshooting surface, not a persistent audit archive: opening the page starts at the current live cursor, so it does not replay earlier events.
+The **Firewall → Logs** page is a live view of packets matched by firewall rules that have **Log** on: [Traffic Rules](/guides/node/network/firewall/traffic/), [NAT Rules](/guides/node/network/firewall/nat/), and logging rules in [Advanced](/guides/node/network/firewall/advanced/) sections. It is a troubleshooting surface, not a persistent audit archive: Sylve keeps the last 6 hours of hits, up to 30,000, in memory, and a restart clears them.
 
-The connection button shows **Connected** with a green indicator while the node's firewall log source is available, **Connecting** with an amber indicator when the source is unavailable or the latest refresh failed, and **Paused** when automatic updates are stopped. The page polls for new events every second while it is visible. Click the button to pause or resume; **Refresh** still requests new events while paused.
+<Commander>
+
+Opening the page starts at the current live cursor, so it does not replay earlier hits. The connection button shows **Connected** with a green indicator while the node's firewall log source is available, **Connecting** with an amber indicator when the source is unavailable or the latest refresh failed, and **Paused** when automatic updates are stopped. The page polls for new events every second while it is visible. Click the button to pause or resume; **Refresh** still requests new events while paused.
+
+</Commander>
+
+<Zen>
+
+Opening the page replays the recent hits Sylve kept, newest first, then keeps adding new ones. The status at the top shows **Live** while it is following hits, **Paused** after you click **Pause**, and **Not Recording** when the log can't be read. It checks for new hits every 2 seconds, or every 15 seconds when the session is idle. Notices explain when nothing can be logged: the firewall is off, or no rule has **Log** on.
+
+</Zen>
 
 ## Read a live hit
 
-The existing `Log ICMP` traffic rule records the inbound ICMP request sent to `10.10.30.101`. The event identifies the matching rule, its action and direction, the bridge that received the packet, and the packet size.
+The existing `Log ICMP` traffic rule records inbound ICMP requests sent to `10.10.30.101`. Each hit identifies the matching rule, its action and direction, the bridge that received the packet, and the packet size.
 
-<img src={liveLogs.src} alt="Firewall live logs showing an inbound ICMP pass event for the Log ICMP traffic rule on bridge0" />
+<ModeImage
+  commander={liveLogs}
+  zen={liveLogsZen}
+  alt="Firewall live logs showing an inbound ICMP pass event for the Log ICMP traffic rule on bridge0"
+  zenAlt="Zen Firewall Logs page showing three inbound ICMP pass hits for the Log ICMP traffic rule on WAN (bridge0)"
+/>
+
+<Commander>
 
 | Column | Meaning |
 | --- | --- |
 | **Time** | When Sylve received the PF log event. |
-| **Type** | The kind of rule that produced the event: **TRAFFIC**, **NAT**, or **ADVANCED** for rules from Advanced Firewall or Advanced PF rows. |
+| **Type** | The kind of rule that produced the event: **TRAFFIC**, **NAT**, or **ADVANCED** for rules from Advanced Firewall sections. |
 | **Rule** | The resolved rule name and Sylve rule ID; advanced hits show **Advanced** without an ID. |
-| **Action** | The PF result such as **PASS**, **BLOCK**, or a NAT redirect plus the packet direction when available. |
+| **Action** | The PF result such as **PASS**, **BLOCK**, or a NAT redirect, plus the packet direction when available. |
 | **Interface** | The interface or bridge reported by PF. |
 | **Bytes** | Packet length reported for the event. |
 | **Details** | The raw PF log line, useful when matching the event to low-level firewall behavior. |
 
-## Filter the current view
+</Commander>
+
+<Zen>
+
+| Column | Meaning |
+| --- | --- |
+| **Time** | When Sylve received the hit. |
+| **Rule** | The rule's name, and whether it is a **Traffic Rule** or **NAT Rule**. |
+| **Action** | The PF result, such as **Pass**, **Block**, or a NAT action, with its direction. |
+| **Source / Destination** | The addresses and ports; the destination also shows the protocol. |
+| **Interface** | The switch or interface that saw the packet, with its FreeBSD name. |
+| **Size** | The packet length. |
+
+Click the details button at the end of a row to see the hit's fields, a link to its rule, and the raw **PF Log Line**.
+
+<Image
+  src={detailsZen}
+  alt="Hit details for an inbound ICMP pass: time, the Log ICMP rule link, WAN interface, protocol, source, destination, size, and the PF log line"
+/>
+
+</Zen>
+
+Hits from an Advanced PF row in Traffic Rules are not shown, because those rows cannot log through Sylve.
+
+## Filter the view
+
+<Commander>
 
 Choose **Filter** to narrow the rows already shown in the table. You can combine:
 
@@ -38,18 +87,56 @@ Choose **Filter** to narrow the rows already shown in the table. You can combine
 
 The active choices appear as removable chips beside the Filter button. In this example, the filter isolates inbound traffic-rule passes on `bridge0`.
 
-<img src={filters.src} alt="Firewall log filter popover set to traffic, pass, inbound, and bridge0 search with one matching ICMP event" />
+<Image
+  src={filters}
+  alt="Firewall log filter popover set to traffic, pass, inbound, and bridge0 search with one matching ICMP event"
+/>
 
 Filtering is local to the table, so it is immediate and does not change the firewall rule or discard incoming events. Use **Clear all filters** in the popover, or select an individual chip, to return to the full current view.
 
-## Refresh and clear
+</Commander>
 
-The circular-arrow button requests new events immediately instead of waiting for the next one-second poll. It only adds entries newer than the page’s current live cursor; it does not replay old traffic.
+<Zen>
 
-The broom button clears the rows displayed in this browser tab. It does **not** delete PF rules, change logging, or erase the node’s firewall configuration. New matching packets will appear again after the clear.
+The filters above the table ask Sylve for matching hits, including the ones it kept from before. You can combine:
 
-<img src={cleared.src} alt="Firewall logs after using the broom button to clear the local table view" />
+- **Rule**: all rules, all Traffic or NAT rules, one logged rule, or Advanced.
+- **Action**: **Pass**, **Block**, **Match**, **NAT**, **Redirect**, or **BINAT**.
+- **Direction**: inbound or outbound.
+- **Search**: addresses, ports, rule names, or interfaces.
+
+**Clear Filters** removes them all. **View Log** in a Traffic or NAT rule's menu opens this page filtered to that rule.
+
+<Image
+  src={filtersZen}
+  alt="Firewall Logs filtered to the Log ICMP rule, with the action filter open listing Pass, Block, Match, NAT, Redirect, and BINAT"
+/>
+
+</Zen>
+
+## Clear the list
+
+<Commander>
+
+The circular-arrow button requests new events immediately instead of waiting for the next one-second poll. It only adds entries newer than the page's current live cursor; it does not replay old traffic.
+
+The broom button clears the rows displayed in this browser tab. It does **not** delete PF rules, change logging, or erase the node's firewall configuration. New matching packets will appear again after the clear.
+
+</Commander>
+
+<Zen>
+
+The clear button beside **Pause** empties the list in this browser tab. It does **not** delete PF rules, change logging, or erase the hits Sylve keeps: new matching packets appear again, and changing a filter brings the kept hits back.
+
+</Zen>
+
+<ModeImage
+  commander={cleared}
+  zen={clearedZen}
+  alt="Firewall logs after using the broom button to clear the local table view"
+  zenAlt="Zen Firewall Logs page after clearing the list, showing No logged hits yet while still Live"
+/>
 
 :::tip
-For a targeted test, open Logs first, generate the traffic that should match a logged rule, then use Refresh. This keeps the event easy to identify before applying filters.
+For a targeted test, open Logs first, generate the traffic that should match a logged rule, then <Commander inline>use **Refresh**</Commander><Zen inline>watch it arrive within a couple of seconds</Zen>. This keeps the event easy to identify before applying filters.
 :::
