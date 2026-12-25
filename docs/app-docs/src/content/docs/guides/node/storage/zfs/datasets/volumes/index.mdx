@@ -104,7 +104,7 @@ Select **New Volume**, choose the parent, enter a name and size, then select **C
 | Block Size | Volume block size. | 4, 8, 16 (default), 32, 64, or 128 KiB. It cannot be changed later. |
 | Volume Mode | How FreeBSD exposes the volume. | **Device Only** (`dev`, default) gives a plain disk device for VMs and iSCSI. **GEOM** also lets FreeBSD read the partitions on it. **Hidden** exposes no device. **System Default** follows the node's `vfs.zfs.vol.mode`. |
 | Compression | Per-volume compression setting. | **Inherit** (default), **On**, **Off**, LZ4, Zstandard, Zstandard Fast, Gzip, LZJB, or ZLE. |
-| Encryption | Encryption for this volume. | **Off** by default, **On** (AES-256-GCM), or an AES-CCM/AES-GCM cipher: 128, 192, or 256 bit. Under an encrypted parent the default becomes **Inherit**, which shares the parent's key. |
+| Encryption | Encryption for this volume. | **Off** by default, **On** (AES-256-GCM), or an AES-CCM/AES-GCM cipher: 128, 192, or 256 bit. Under an encrypted parent, **Off** is not offered: choose **Inherit**, the default, to share the parent's key, or a cipher to give the volume its own passphrase. |
 | Passphrase | Key material for a separately encrypted volume. | Required when a cipher is chosen. 32 to 512 characters. Sylve can generate and copy a value. |
 | Checksum, Deduplication | Under **Advanced Settings**. | The same values as for a file system. Default: **Inherit**. |
 | Primary Cache | Under **Advanced Settings**. What ZFS may retain in ARC for this volume. | **Inherit** (default), **All**, **Metadata Only**, or **None**. Metadata Only suits VM disks, whose guests cache their own data. |

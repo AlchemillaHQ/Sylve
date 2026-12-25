@@ -25,7 +25,7 @@ A ZFS snapshot is a point-in-time, read-only view of a filesystem or volume. It 
 Snapshots created by Sylve's VM and Jail workflows are also visible here. For guest-specific recovery, use the snapshot controls on that guest's details page.
 
 :::note[Why new snapshots may take a moment to appear]
-The table reads from Sylve's snapshot index rather than running a costly full-pool `zfs list -t snapshot` scan on every view. When Sylve creates or deletes a snapshot, it rebuilds the index within a few seconds, and reads ZFS directly until then. Snapshots created outside Sylve, for example with the `zfs` command, appear after the next rebuild, such as the next time Sylve itself changes a snapshot.
+The table reads from Sylve's snapshot index rather than running a costly full-pool `zfs list -t snapshot` scan on every view. Sylve listens for ZFS events, so any new or deleted snapshot, including one made outside Sylve with the `zfs` command, marks the index stale. Sylve then rebuilds it within a few seconds, or longer when there are many snapshots, and the change appears at the page's next refresh.
 
 This design lets a node hold thousands, or even hundreds of thousands, of snapshots without imposing a matching frontend or backend penalty on every page view. The page also refreshes itself every 30 seconds while it is open.
 :::
@@ -122,7 +122,7 @@ To take snapshots on a schedule, open the **Schedules** tab and select **New Sch
 
 | Option | What it controls | Available values or behavior |
 | --- | --- | --- |
-| <Commander inline>Name \| Prefix</Commander><Zen inline>Name, or Name Prefix for a schedule</Zen> | Snapshot name for a one-time action, or the prefix used by a periodic job. | Required. One-time names must be unique on the dataset. Periodic snapshots are named `<prefix>-YYYY-MM-DD-HH-MM` from the scheduled time in the node's local time, such as `daily-2026-08-19-14-30`. <Zen inline>Each schedule on a dataset needs its own prefix.</Zen> |
+| <Commander inline>Name \| Prefix</Commander><Zen inline>Name, or Name Prefix for a schedule</Zen> | Snapshot name for a one-time action, or the prefix used by a periodic job. | Required. One-time names must be unique on the dataset. Periodic snapshots are named `<prefix>-YYYY-MM-DD-HH-MM` from the scheduled time in the node's local time, such as `daily-2026-08-19-14-30`. Each periodic job on a dataset needs its own prefix, whatever its schedule. |
 | <Commander inline>Pool and Dataset</Commander><Zen inline>File System or Volume</Zen> | Filesystem or volume to snapshot. | Required. |
 | <Commander inline>Interval Type and Simple interval</Commander><Zen inline>How Often</Zen> | When a periodic job runs. | Every Minute, Every Hour, Every Day, Every Week, Every Month, or Every Year. Every Month and Every Year run at midnight on the first day. <Commander inline>Choose **None** for a one-time snapshot.</Commander> |
 | Cron Expression | Custom recurring schedule. <Commander inline>Choose **Cron Expression** as the interval type.</Commander><Zen inline>Choose **Custom (Cron)** under How Often.</Zen> | A standard five-field cron expression, for example `0 0 * * *` for midnight every day, evaluated in the node's local time. |
@@ -157,7 +157,7 @@ New schedules start with **Keep Recent**, keeping the last 24. Thin Out Over Tim
 
 </Zen>
 
-Pruning only removes the job's own snapshots: those on its dataset whose names match its prefix and timestamp. Manual snapshots are never pruned. A recursive job also removes the same-named snapshots of child datasets. Pruning runs only after the job takes a new snapshot, so changing a policy takes effect at its next run. <Commander inline>Do not give two jobs on the same dataset the same prefix: each would prune the other's snapshots.</Commander>
+Pruning only removes the job's own snapshots: those on its dataset whose names match its prefix and timestamp. Manual snapshots are never pruned. A recursive job also removes the same-named snapshots of child datasets. Pruning runs only after the job takes a new snapshot, so changing a policy takes effect at its next run.
 
 ## View periodic jobs
 

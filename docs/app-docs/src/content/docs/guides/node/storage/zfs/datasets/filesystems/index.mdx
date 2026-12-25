@@ -72,7 +72,7 @@ Every property starts as **Inherit**, which shows the value it would inherit fro
 | Checksum | Integrity algorithm for data blocks. | **On**, **Off**, `fletcher2`, `fletcher4`, `sha256`, or `noparity`. |
 | Compression | Per-dataset compression setting. | **On**, **Off**, `lz4`, `zstd`, `zstd-fast`, `gzip`, `lzjb`, or `zle`. <Commander inline>Commander also accepts a custom ZFS value, such as `zstd-3`.</Commander> |
 | Deduplication | Block-level deduplication mode. | **Off**, **On**, or **Verify**. Enable only after sizing memory for the deduplication table. |
-| Encryption | Encryption for this dataset. | **Off** by default, **On** (AES-256-GCM), or an AES-CCM/AES-GCM cipher: 128, 192, or 256 bit. Under an encrypted parent the default becomes **Inherit**, which shares the parent's key. |
+| Encryption | Encryption for this dataset. | **Off** by default, **On** (AES-256-GCM), or an AES-CCM/AES-GCM cipher: 128, 192, or 256 bit. Under an encrypted parent, **Off** is not offered: choose **Inherit**, the default, to share the parent's key, or a cipher to give the filesystem its own passphrase. |
 | Passphrase | Key material used when creating a separately encrypted filesystem. | Required when Encryption is not **Off** or **Inherit**. 32 to 512 characters. Sylve can generate a value. |
 | Quota | Maximum space this filesystem and everything inside it may consume. | Optional size such as `256G`. Leave empty for no quota. It cannot exceed the parent's available space. |
 | ACL Inherit | How inherited NFSv4 ACL entries are handled on new children. | Discard, No Allow, Restricted, Passthrough, or Passthrough-X. |
