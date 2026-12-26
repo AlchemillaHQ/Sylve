@@ -64,6 +64,9 @@ under sponsorship from the FreeBSD Foundation.
 		const invalid = /^invalid value for Kerberos default (.+)$/.exec(raw)?.[1];
 		if (invalid) return `${invalid} has an invalid value`;
 		if (raw === 'expected key = value in Kerberos defaults') return 'Use key = value lines';
+		if (raw === 'keep comments in Kerberos defaults on their own line') {
+			return 'Put comments on their own line';
+		}
 		if (raw === 'unbalanced Kerberos defaults') return 'A { or } has no match';
 		if (raw === 'blocks are only supported for application defaults') {
 			return 'Blocks only work in application defaults';

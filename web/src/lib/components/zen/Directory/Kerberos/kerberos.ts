@@ -210,8 +210,7 @@ const ENCTYPES = [
 
 const DURATION = /^(?:[0-9]+|(?:[0-9]+[wdhms])+|[0-9]+:[0-5][0-9]:[0-5][0-9])$/;
 
-function validValue(key: string, raw: string): boolean {
-	const value = raw.split('#')[0].split(';')[0].trim();
+function validValue(key: string, value: string): boolean {
 	switch (key) {
 		case 'default_realm':
 			return NAME.test(value);
@@ -264,6 +263,7 @@ export function defaultsProblem(text: string, app: boolean): string {
 		const key = equals < 0 ? '' : line.slice(0, equals).trim();
 		const value = equals < 0 ? '' : line.slice(equals + 1).trim();
 		if (equals < 0 || !NAME.test(key) || !value) return `${at}Use key = value`;
+		if (/[#;]/.test(value)) return `${at}Put comments on their own line`;
 		if (value === '{') {
 			depth++;
 			if (!app) return `${at}Blocks only work in application defaults`;
@@ -298,7 +298,10 @@ export function effectiveDefaults(text: string, domain: string): Effective[] {
 		if (!line || line.startsWith('#') || line.startsWith(';') || equals < 0) continue;
 		custom.push({
 			key: line.slice(0, equals).trim(),
-			value: line.slice(equals + 1).trim(),
+			value: line
+				.slice(equals + 1)
+				.split(/[#;]/)[0]
+				.trim(),
 			custom: true
 		});
 	}

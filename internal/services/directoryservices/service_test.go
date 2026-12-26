@@ -172,13 +172,29 @@ func TestInvalidKerberosDefaults(t *testing.T) {
 		text string
 		app  bool
 	}{
-		{"[libdefaults]\nrdns = false", false}, {"include /etc/other.conf", false}, {"rdns = false\x00", false}, {"rdns = maybe", false}, {"ticket_lifetime = forever", false}, {"clockskew = -1", false}, {"default_keytab_name = /tmp/other", false}, {"rdns = false\\", false}, {"x = {\nforwardable = true", true}, {"x = {\ny = {\nz = {\n}\n}\n}", true}, {"unknown = true", true}, {"default_tkt_enctypes = made-up-enctype", false},
+		{"[libdefaults]\nrdns = false", false}, {"include /etc/other.conf", false}, {"rdns = false\x00", false}, {"rdns = maybe", false}, {"ticket_lifetime = forever", false}, {"clockskew = -1", false}, {"default_keytab_name = /tmp/other", false}, {"rdns = false\\", false}, {"x = {\nforwardable = true", true}, {"x = {\ny = {\nz = {\n}\n}\n}", true}, {"unknown = true", true}, {"default_tkt_enctypes = made-up-enctype", false}, {"ticket_lifetime = 10h # note", false}, {"rdns = false ; note", false}, {"pam = { # note\nforwardable = true\n}", true},
 	} {
 		t.Run(test.text, func(t *testing.T) {
 			if err := validateKerberosDefaults(test.text, test.app); !errors.Is(err, ErrInvalid) {
 				t.Fatalf("expected validation error, got %v", err)
 			}
 		})
+	}
+}
+
+func TestKerberosDefaultsCommentsOnOwnLine(t *testing.T) {
+	if err := validateKerberosDefaults("# note\n ; note\nticket_lifetime = 10h\n  # indented note", false); err != nil {
+		t.Fatalf("rejected whole-line comments: %v", err)
+	}
+	settings := directoryModels.KerberosSettings{LibDefaults: "# keep\nticket_lifetime = 10h # note\nrdns = true;note", AppDefaults: "pam = { # note\n forwardable = true ; note\n} # note"}
+	text := kerberosConfig(nil, settings, directoryModels.ActiveDirectory{}, "/etc/krb5.keytab")
+	for _, want := range []string{"# keep\n", "ticket_lifetime = 10h\n", "rdns = true\n", "pam = {\n forwardable = true\n}\n"} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("missing %q in:\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "# note") || strings.Contains(text, "; note") || strings.Contains(text, ";note") || strings.Count(text, "ticket_lifetime") != 1 {
+		t.Fatalf("trailing comments written:\n%s", text)
 	}
 }
 
