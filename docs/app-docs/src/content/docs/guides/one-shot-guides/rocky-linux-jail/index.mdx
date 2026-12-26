@@ -3,11 +3,17 @@ title: Rocky Linux Jail
 description: Create a Rocky Linux 10 jail with Sylve and FreeBSD Linux compatibility.
 ---
 
+import { ModeImage } from '@/components/ui-mode';
 import rockyStorage from "./storage.webp";
+import rockyStorageZen from "./storage-zen.webp";
 import rockyNetwork from "./network.webp";
+import rockyNetworkZen from "./network-zen.webp";
 import rockyAdvanced from "./advanced.webp";
+import rockyAdvancedZen from "./advanced-zen.webp";
 import rockyConsole from "./console.webp";
+import rockyConsoleZen from "./console-zen.webp";
 import rockyDownloader from "./rocky-linux-downloader.webp";
+import rockyDownloaderZen from "./rocky-linux-downloader-zen.webp";
 
 Rocky Linux is a glibc-based Linux distribution that works well for experimenting with FreeBSD's Linux binary compatibility layer, commonly called Linuxulator. Sylve runs the Rocky Linux userland inside a FreeBSD jail while the processes continue to use the FreeBSD host kernel.
 
@@ -50,9 +56,11 @@ Open **Utilities → Downloader**, select **New**, and configure the download:
 | **Extract Automatically** | Enabled automatically by **Base / RootFS** |
 | **Auto-convert to RAW** | Disabled |
 
-<img
-  src={rockyDownloader.src}
+<ModeImage
+  commander={rockyDownloader}
+  zen={rockyDownloaderZen}
   alt="Downloader dialog containing the December 19 Rocky Linux 10 rootfs URL, rocky-linux-10.tar.xz as the optional filename, Base / RootFS as the download type, automatic extraction enabled, and conversion and TLS-error options disabled"
+  zenAlt="Zen New Download dialog with the December 19 Rocky Linux 10 rootfs URL, File Name rocky-linux-10.tar.xz, Jail Base type selected, Extract Automatically enabled, and Convert to RAW and Ignore TLS Errors off"
 />
 
 **Base / RootFS** makes the extracted directory available in the jail's **Base** selector.
@@ -81,9 +89,11 @@ Select the intended ZFS **Pool**, then choose `rocky-linux-10.tar.xz` under **Ba
 
 Enable **FStab Additions** and select **Simple Linux**. Sylve generates the `devfs`, `tmpfs`, `fdescfs`, `linprocfs`, and `linsysfs` mounts required by the Linux compatibility environment. Review the generated entries but do not replace them with the FreeBSD defaults.
 
-<img
-  src={rockyStorage.src}
+<ModeImage
+  commander={rockyStorage}
+  zen={rockyStorageZen}
   alt="Create Jail Storage tab with a Rocky Linux root filesystem selected and the Simple Linux fstab preset generating compatibility mounts"
+  zenAlt="Zen New Jail Base System step with zroot selected and the extracted rocky-linux-10.tar.xz root filesystem chosen as the base"
 />
 
 :::caution
@@ -104,9 +114,11 @@ A VLAN policy appears only when the selected switch filters VLANs.
 
 The small create action beside an address, gateway, or MAC selector can create a [Network Object](/guides/node/network/objects/) without leaving the jail wizard.
 
-<img
-  src={rockyNetwork.src}
+<ModeImage
+  commander={rockyNetwork}
+  zen={rockyNetworkZen}
   alt="Create Jail Network tab with the WAN switch selected, a static IPv4 address and gateway, the IPv6 and MAC fields empty, DHCP and SLAAC disabled, and DNS resolver configuration enabled with the Cloudflare preset"
+  zenAlt="Zen New Jail Network step with LAN selected, static IPv4 address 192.168.1.240/24 and gateway 192.168.1.1, IPv6 None, Generate Automatically MAC, and Set DNS Servers enabled with the Cloudflare preset"
 />
 
 Use addresses appropriate for your network. Do not copy the example addresses from the screenshot unless they belong to your subnet and are unused.
@@ -121,9 +133,11 @@ Set **Type** to **Linux (Experimental)**. Changing the type applies Sylve's Linu
 
 Keep **Clean Environment** enabled and leave the lifecycle hooks disabled unless the workload requires a deliberate custom startup command. Do not add `/bin/sh /etc/rc`, which is a FreeBSD service startup command and is not appropriate for this Rocky Linux root filesystem.
 
-<img
-  src={rockyAdvanced.src}
+<ModeImage
+  commander={rockyAdvanced}
+  zen={rockyAdvancedZen}
   alt="Create Jail Advanced tab with Linux (Experimental) selected, the default Linux allowed options retained, Clean Environment enabled, and lifecycle hooks disabled"
+  zenAlt="Zen New Jail Advanced step with Linux default allowed actions checked, Clean Environment enabled, and Extra Mounts populated with the Simple Linux devfs, tmpfs, fdescfs, linprocfs, and linsysfs entries"
 />
 
 Review every tab and select **Create Jail**. Wait for creation to finish before opening the new jail.
@@ -158,9 +172,11 @@ Then install available Rocky Linux package updates:
 dnf upgrade -y
 ```
 
-<img
-  src={rockyConsole.src}
+<ModeImage
+  commander={rockyConsole}
+  zen={rockyConsoleZen}
   alt="Sylve console connected to the running RockyLinux jail, showing Rocky Linux 10.3, its static IPv4 address and routes, the Cloudflare resolvers and a successful dnf makecache"
+  zenAlt="Zen Console tab connected to the running RockyLinux 220 jail, showing Rocky Linux 10.3, static IPv4 address 192.168.1.240/24, routes, Cloudflare resolvers, and dnf makecache completing with Metadata cache created"
 />
 
 If `dnf makecache` cannot reach the repositories, inspect the address, default route, and `/etc/resolv.conf` separately. If the jail does not start, check its lifecycle logs and confirm that the Downloader item is fully extracted, **Simple Linux** fstab entries are present, and **Linux (Experimental)** is selected.
