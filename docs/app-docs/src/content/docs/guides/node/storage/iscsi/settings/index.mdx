@@ -1,0 +1,123 @@
+---
+title: Settings
+description: Check the iSCSI target service and add native ctl.conf sections to the targets Sylve manages.
+---
+
+import { Image } from 'astro:assets';
+import { Commander, Zen } from '@/components/ui-mode';
+import targetSettings from './iscsi-target-settings.webp';
+import settingsZen from './iscsi-settings-overview-zen.webp';
+import updateZen from './iscsi-settings-update-zen.webp';
+
+These settings apply to the iSCSI target service on this node, not to one target. They let you add native `ctl.conf` sections after the [targets](/guides/node/storage/iscsi/targets/) Sylve manages, for example a separate portal group or an NVMe/TCP controller. Changing them needs the **Sys.Modify** permission on the node.
+
+<Commander>
+
+In Commander, select **Target Settings** on **Storage → iSCSI → Targets**. The dialog shows the **Extra Target Configuration** field, its size, and the state of the saved configuration. Select **Save** to apply the text, or **Refresh Status** to check the state again.
+
+<Image
+  src={targetSettings}
+  alt="Target Settings dialog on the iSCSI Targets page with an empty Extra Target Configuration field, 0 of 256 KiB used, the saved configuration Checked, and the Refresh Status and Save buttons"
+/>
+
+</Commander>
+
+<Zen>
+
+In Zen, open **Shares → iSCSI → Settings**. **Target Service** shows whether `ctld` is sharing the saved targets, and **Extra Target Configuration** holds the extra sections in **ctl.conf Sections**. Change the text, then select **Save Changes** in the bar at the bottom; **Reset** discards your changes. Use the refresh button to check the configuration again.
+
+<Image
+  src={settingsZen}
+  alt="Zen iSCSI Settings with the target service Running, ctld sharing the saved targets, and an empty ctl.conf Sections field"
+/>
+
+</Zen>
+
+## Target service status
+
+<Commander>
+
+| Status | Meaning |
+| --- | --- |
+| **Checked** | The desired file and observable runtime checks match. This does **not** confirm reload completion, authentication, redirects, or daemon-only options. |
+| **Pending** | The desired file or observable runtime checks do not match. |
+| **Invalid** | The saved or merged configuration fails validation. The saved text remains available for repair. |
+| **Disabled** | iSCSI is disabled, the desired file matches, and the target daemon is stopped. |
+
+</Commander>
+
+<Zen>
+
+| Status | Meaning |
+| --- | --- |
+| **Running** | `ctld` is sharing the saved targets. |
+| **Off** | The iSCSI service is turned off, so no targets are shared. |
+| **Not Running** | `ctld` is not running. Saving a target or these settings starts it again. |
+| **Out of Date** | `ctld` is not running the saved targets. Saving a target or these settings applies them again. |
+| **Invalid** | The saved configuration fails validation, with the line and reason. |
+| **Still Running** | The iSCSI service is off, but `ctld` is still running and sharing targets. |
+
+</Zen>
+
+## Extra target configuration
+
+This is a bounded extra-config field, not an arbitrary configuration editor. It cannot insert clauses inside a managed target. An empty field removes the extra block.
+
+<Zen>
+
+<Image
+  src={updateZen}
+  alt="ctl.conf Sections holding a portal group named lab that listens on 127.0.0.1:3261 without discovery authentication, with the bar showing unsaved changes"
+/>
+
+</Zen>
+
+The supported grammar is based on FreeBSD `releng/15.0` `token.l` and `parse.y`. Use `auth-group`, `portal-group`, `transport-group`, `lun`, `target`, or `controller`. Define groups and named LUNs before their references. Each user target needs an explicit user `portal-group`; each controller needs an explicit user `transport-group`. Empty groups are permitted. An unused, non-redirecting group does not open its listeners, but its endpoints remain reserved.
+
+- Global directives, UCL, includes, implicit or explicit default listener groups, `listen-iser`, `foreign`, `offload`, `tag`, and target `port` are not supported.
+- Group names starting with `pg-` or `ag-`, and `default`, are reserved, without regard to case. Do not redefine the built-in auth groups, such as `no-authentication` and `no-access`, or reuse a managed target name. Built-in `no-authentication` is an explicit auth choice.
+- Use literal IPv4 or IPv6 listener addresses. Do not use hostnames, IPv4-mapped IPv6, or numeric zones. Link-local IPv6 needs a known interface-name zone; other addresses must not have a zone. TCP listeners cannot overlap managed or other user listeners, including unused groups and other protocols.
+- Omitted ports are `3260` for iSCSI, `4420` for NVMe/TCP, and `8009` for NVMe discovery/TCP. Saved editor text stays unchanged. Only parsed listener values are normalized in the file, with quoted canonical addresses and explicit ports.
+- Native backslashes are literal, not escape sequences. Empty quotes, quoted control characters, escaped quotes, and a backslash before a closing quote are rejected. The field limit is **256 KiB of UTF-8 text**; the request limit is **1 MiB**.
+- LUNs and namespaces support `block` (the default) or `ramdisk`. A block path must be absolute and must exist as a regular file or device. A ramdisk needs a size and no path. LUN IDs start at `0`; namespace IDs start at `1`; both are limited to `1023`. Serial numbers have a 16-byte limit; device IDs have a 64-byte limit.
+- Options must use identifier-like keys and cannot replace CTL ownership or core inventory fields. Names, paths, aliases, and option values cannot contain `<`, `>`, or `&`, because native inventory cannot safely report these values. Other syntax and values must pass the native validator.
+
+Sylve checks the complete merged file before saving. A validation error leaves the saved text and file unchanged, and shows the line and reason. A saved change that cannot be applied yet means runtime work is pending, not that the text was rejected. Repair the problem, then save again. <Commander inline>In Commander, saving unchanged text also retries.</Commander><Zen inline>In Zen, saving is available only after the text changes; saving a target also applies the configuration again.</Zen> Disabling iSCSI prevents starts and reloads during saves and target edits. A failed stop keeps the preceding file and remains pending.
+
+### Native examples
+
+Use existing backings and choose addresses on your storage network. These examples disable authentication; use them only on a protected test network. Do not give separate exports concurrent write access to one backing.
+
+NVMe/TCP uses namespace IDs starting at `1`:
+
+```text
+transport-group user-nvme {
+    listen tcp 192.0.2.10
+}
+controller nqn.2026-10.io.example:storage {
+    transport-group user-nvme
+    auth-group no-authentication
+    namespace 1 {
+        path /dev/zvol/tank/nvme-volume
+    }
+}
+```
+
+The omitted TCP port above is `4420`. Namespaces accept the same backing properties as iSCSI LUNs. A separate user iSCSI target can use a port that does not overlap managed listeners:
+
+```text
+portal-group user-iscsi {
+    listen 192.0.2.10:3261
+}
+target iqn.2026-10.io.example:extra {
+    portal-group user-iscsi
+    auth-group no-authentication
+    lun 0 {
+        path /srv/iscsi/extra.img
+    }
+}
+```
+
+:::caution
+The extra configuration can hold secrets, so only people who can change the node see it. Sylve redacts extra text and native output from its errors, logs, and audit records. Native ctld can still write configuration tokens to host syslog during validation or runtime. Protect local logs and any remote log destination. Sylve does not suppress this native path.
+:::

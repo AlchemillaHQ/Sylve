@@ -291,6 +291,7 @@ export default defineConfig({
                                             items: [
                                                 'guides/node/storage/iscsi/targets',
                                                 'guides/node/storage/iscsi/initiators',
+                                                'guides/node/storage/iscsi/settings',
                                             ],
                                         },
                                     ],
