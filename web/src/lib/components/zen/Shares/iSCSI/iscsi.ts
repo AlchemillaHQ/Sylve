@@ -92,7 +92,7 @@ export function targetState(
 		return {
 			label: 'Volume Missing',
 			tone: 'warning',
-			detail: `${missing.length === 1 ? `The volume ${missing[0]} is` : `The volumes ${missing.join(', ')} are`} missing or have no device. No target changes can be applied until ${missing.length === 1 ? 'it’s' : 'they’re'} back or removed.`
+			detail: `${missing.length === 1 ? `The volume ${missing[0]} is missing or has` : `The volumes ${missing.join(', ')} are missing or have`} no device. No target changes can be applied until ${missing.length === 1 ? 'it’s' : 'they’re'} back or removed.`
 		};
 	}
 	if (!serviceOn) {
@@ -404,8 +404,7 @@ const REQUEST_ERRORS: Record<string, string> = {
 	initiator_in_use_by_zfs_pool: 'A ZFS pool uses its disks. Export the pool first.',
 	unable_to_verify_initiator_not_in_use:
 		'Sylve couldn’t check whether a ZFS pool uses its disks. Try again.',
-	failed_to_remove_iscsi_session:
-		'Its session couldn’t be closed first. If it isn’t connected, connect it once and try again.',
+	failed_to_remove_iscsi_session: 'Its session couldn’t be closed. Try again.',
 	failed_to_connect_initiator: 'It couldn’t be connected.'
 };
 

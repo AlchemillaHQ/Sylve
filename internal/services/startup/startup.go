@@ -337,10 +337,6 @@ func (s *Service) Initialize(authService serviceInterfaces.AuthServiceInterface,
 	}
 
 	if slices.Contains(basicSettings.Services, models.ISCSI) {
-		if err := s.InitISCSI(ctx); err != nil {
-			return fmt.Errorf("failed to initialize iSCSI: %w", err)
-		}
-
 		if err := ensureISCSIInitiatorDaemon(ctx); err != nil {
 			logger.L.Error().Err(err).Msg("unable to start iscsid")
 		} else if err := s.ISCSI.WriteConfig(true); err != nil {

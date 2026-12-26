@@ -119,12 +119,39 @@ func (s *Service) WriteConfig(reload bool) error {
 	return s.writeConfig(reload)
 }
 
+func backupUnmanagedConfig(path string) error {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return err
+	}
+	if strings.HasPrefix(string(data), configMarker+"\n") {
+		return nil
+	}
+
+	backupPath := path + ".pre-sylve"
+	exists, err := utils.FileExists(backupPath)
+	if err != nil {
+		return err
+	}
+	if exists {
+		return os.Chmod(backupPath, 0600)
+	}
+	return utils.AtomicWriteFile(backupPath, data, 0600)
+}
+
 func (s *Service) writeConfig(reload bool) error {
 	cfg, err := s.generateConfig()
 	if err != nil {
 		return err
 	}
 
+	if err := backupUnmanagedConfig(s.initiatorPath()); err != nil {
+		logger.L.Error().Err(err).Msg("failed to back up unmanaged iSCSI initiator config")
+		return applyFailed("failed_to_backup_iscsi_config", err)
+	}
 	if err := utils.AtomicWriteFile(s.initiatorPath(), []byte(cfg), 0600); err != nil {
 		logger.L.Error().Err(err).Msg("failed to write iSCSI initiator config")
 		return applyFailed("failed_to_write_iscsi_config", err)
@@ -151,6 +178,30 @@ type initiatorSessionList struct {
 	} `json:"iscsictl"`
 }
 
+func (s *Service) initiatorSessions() (map[string]bool, error) {
+	out, err := s.runInitiatorCommand("--libxo", "json", "-L")
+	if err != nil {
+		return nil, err
+	}
+	var listed initiatorSessionList
+	if err := json.Unmarshal([]byte(out), &listed); err != nil {
+		return nil, errors.New("invalid_initiator_session_list")
+	}
+	existing := make(map[string]bool, len(listed.ISCSICtl.Sessions))
+	for _, session := range listed.ISCSICtl.Sessions {
+		existing[session.Name+"\x00"+session.Portal] = true
+	}
+	return existing, nil
+}
+
+func initiatorSessionKey(initiator iscsiModels.ISCSIInitiator) (string, bool) {
+	address, err := normalizeInitiatorTargetAddress(initiator.TargetAddress)
+	if err != nil {
+		return "", false
+	}
+	return initiator.TargetName + "\x00" + address, true
+}
+
 func (s *Service) addMissingSessions() error {
 	var initiators []iscsiModels.ISCSIInitiator
 	if err := s.DB.Order("id").Find(&initiators).Error; err != nil {
@@ -159,22 +210,13 @@ func (s *Service) addMissingSessions() error {
 	if len(initiators) == 0 {
 		return nil
 	}
-	out, err := s.runInitiatorCommand("--libxo", "json", "-L")
+	existing, err := s.initiatorSessions()
 	if err != nil {
 		return err
 	}
-	var listed initiatorSessionList
-	if err := json.Unmarshal([]byte(out), &listed); err != nil {
-		return errors.New("invalid_initiator_session_list")
-	}
-	existing := make(map[string]bool, len(listed.ISCSICtl.Sessions))
-	for _, session := range listed.ISCSICtl.Sessions {
-		existing[session.Name+"\x00"+session.Portal] = true
-	}
 	var failed error
 	for _, initiator := range initiators {
-		address, err := normalizeInitiatorTargetAddress(initiator.TargetAddress)
-		if err == nil && existing[initiator.TargetName+"\x00"+address] {
+		if key, ok := initiatorSessionKey(initiator); ok && existing[key] {
 			continue
 		}
 		if _, err := s.runInitiatorCommand("-An", initiator.Nickname); err != nil {
@@ -705,6 +747,10 @@ func (s *Service) writeTargetConfig(reload bool) error {
 }
 
 func (s *Service) writePreparedTargets(ctx context.Context, text string, state *targetConfiguration, reload bool) error {
+	if err := backupUnmanagedConfig(s.targetPath()); err != nil {
+		logger.L.Error().Err(err).Msg("failed to back up unmanaged iSCSI target config")
+		return applyFailed("failed_to_backup_target_config", err)
+	}
 	enabled, err := s.desiredTargetEnabled()
 	if err != nil {
 		return applyFailed("failed_to_read_target_service_state", nil)
