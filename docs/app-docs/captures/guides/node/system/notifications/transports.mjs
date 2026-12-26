@@ -39,7 +39,7 @@ async function openNew(page, type) {
     await page.click(typeCard(type));
 }
 
-/** @type {import('../../../../../../scripts/capture/types').CaptureScript} */
+/** @type {import('../../../../../scripts/capture/types').CaptureScript} */
 export default {
     shots: [
         {
