@@ -26,12 +26,19 @@ import (
 	ciface "github.com/alchemillahq/sylve/pkg/network/iface"
 )
 
-var lastSeen = make(map[string]time.Time)
-var dedupWindow = time.Second
+var (
+	lastSeenMu  sync.Mutex
+	lastSeen    = make(map[string]time.Time)
+	dedupWindow = time.Second
+)
 
 func shouldEmit(payload []byte) bool {
 	key := string(payload)
 	now := time.Now()
+
+	lastSeenMu.Lock()
+	defer lastSeenMu.Unlock()
+
 	if t, ok := lastSeen[key]; ok {
 		if now.Sub(t) < dedupWindow {
 			return false
