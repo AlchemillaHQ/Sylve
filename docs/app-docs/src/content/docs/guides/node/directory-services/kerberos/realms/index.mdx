@@ -1,0 +1,116 @@
+---
+title: Realms
+description: Tell Kerberos on a Sylve node where each realm's servers are.
+---
+
+import { Image } from 'astro:assets';
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
+import realms from './realms.webp';
+import realmsZen from './realms-zen.webp';
+import edit from './realm-edit.webp';
+import editZen from './realm-edit-zen.webp';
+import discover from './realm-discover.webp';
+import discoverZen from './realm-discover-zen.webp';
+import menuZen from './realm-menu-zen.webp';
+import remove from './realm-delete.webp';
+import removeZen from './realm-delete-zen.webp';
+
+A Kerberos realm is the authentication domain that issues tickets, such as `AD.EXAMPLE.COM` for an Active Directory domain. Each realm listed here tells Kerberos programs on this node which servers hand out tickets, change passwords, and run administration for that realm. Sylve writes the list into the node's `/etc/krb5.conf`, and maps the realm's DNS domain to it, so `ad.example.com` and its subdomains belong to `AD.EXAMPLE.COM`.
+
+You don't have to list a realm for Kerberos to work. Kerberos on the node finds a realm's servers through DNS service records whenever a server list is empty. Add a realm when its servers aren't published in DNS, or to pin specific servers. Changing realms needs the **Sys.Modify** permission on the node.
+
+[Active Directory](/guides/node/directory-services/active-directory/) adds a realm for the domain when the node joins, if you haven't chosen one, with empty server lists so it uses DNS.
+
+<ModeImage
+  commander={realms}
+  zen={realmsZen}
+  alt="Kerberos Realms table listing AD.SYLVE.TEST with server dc1.ad.sylve.test, PARTNER.EXAMPLE.NET using DNS discovery, and STORAGE.EXAMPLE.COM with three KDC servers"
+  zenAlt="Zen Kerberos Realms list with AD.SYLVE.TEST used by Active Directory, PARTNER.EXAMPLE.NET with every server found via DNS, and STORAGE.EXAMPLE.COM with two KDCs and 1 more"
+/>
+
+<Commander inline>A server list that is empty shows **DNS Discovery**.</Commander><Zen inline>A server list that is empty shows **Found via DNS**, and **Used By** shows **Active Directory** for the realm the domain uses.</Zen>
+
+## Add or edit a realm
+
+<Commander>
+
+Select **New**, or select a realm and choose **Edit Realm**. Enter one server per line, then select **Create Realm** or **Save Changes**.
+
+</Commander>
+
+<Zen>
+
+Select **New Realm**, or choose **Edit…** in a realm's **…** menu. Enter one server per line, then select **Add Realm** or **Save Changes**. Problems appear next to the field's label.
+
+</Zen>
+
+<ModeImage
+  commander={edit}
+  zen={editZen}
+  alt="Edit Kerberos Realm dialog for STORAGE.EXAMPLE.COM with three KDC servers, one administration server, and one password server"
+  zenAlt="Zen Edit STORAGE.EXAMPLE.COM dialog with three KDCs, including kdc3.storage.example.com:8888, and kdc1.storage.example.com as the password and admin server"
+/>
+
+| Field | What it controls |
+| --- | --- |
+| **Realm** | The realm's name, usually the Active Directory domain in capitals, such as `AD.EXAMPLE.COM`. It may contain letters, digits, dots, hyphens, and underscores, and Sylve saves it in capitals. Each realm can be listed once. |
+| <Commander inline>**KDC Servers**</Commander><Zen inline>**KDCs**</Zen> | The servers that hand out tickets, such as `dc1.ad.example.com`. |
+| **Password Servers** | The servers that change passwords (kpasswd). |
+| <Commander inline>**Administration Servers**</Commander><Zen inline>**Admin Servers**</Zen> | The kadmin servers, used to manage an MIT or Heimdal realm. Active Directory doesn't have one. |
+
+Each server is a host name or IP address, with `:port` for a non-standard port, such as `kdc3.example.com:8888` or `[2001:db8::10]:88`. A list can hold up to 32 servers. Leave a list empty to find those servers through DNS.
+
+Saving rewrites `/etc/krb5.conf` straight away. Programs that already hold tickets keep them.
+
+### Discover servers
+
+Select <Commander inline>**Discover Servers**</Commander><Zen inline>**Discover**</Zen> to fill in the lists from DNS. Sylve looks up the realm's `_kerberos._tcp`, `_kpasswd._tcp`, and `_kerberos-adm._tcp` service records, and adds a port only when it isn't the usual one. Discovery doesn't save anything.
+
+<ModeImage
+  commander={discover}
+  zen={discoverZen}
+  alt="Edit Kerberos Realm dialog for AD.SYLVE.TEST after Discover Servers, with dc1.ad.sylve.test as the KDC and password server and no administration server"
+  zenAlt="Zen Edit AD.SYLVE.TEST dialog after Discover, with dc1.ad.sylve.test in KDCs and Password Servers, and Admin Servers empty"
+/>
+
+:::note
+Discovery replaces all three lists, including servers you typed. A list with no matching service records is left empty. Discovery fails if the realm has no `_kerberos._tcp` records.
+:::
+
+## Delete a realm
+
+<Commander>
+
+Select a realm, choose **Delete Realm**, then **Continue**.
+
+</Commander>
+
+<Zen>
+
+Choose **Delete** in a realm's **…** menu, then **Delete Realm**.
+
+</Zen>
+
+<ModeImage
+  commander={remove}
+  zen={removeZen}
+  alt="Are you sure? dialog for permanently deleting Kerberos realm PARTNER.EXAMPLE.NET, with Cancel and Continue"
+  zenAlt="Zen Delete the PARTNER.EXAMPLE.NET realm? dialog explaining that Kerberos then finds its servers through DNS, if the domain publishes them"
+/>
+
+Deleting a realm removes its servers from `/etc/krb5.conf`. Kerberos then finds them through DNS, if the realm publishes them.
+
+The realm Active Directory uses can't be deleted or renamed, though you can change its servers. This includes the realm Sylve added when joining, even after the node leaves the domain, until you change the domain's realm on the Active Directory page. <Zen inline>Zen blocks **Delete** for that realm and locks its name.</Zen><Commander inline>Commander refuses the change when you save or delete.</Commander>
+
+<Zen>
+
+<Image
+  src={menuZen}
+  alt="Row menu for AD.SYLVE.TEST with Edit available and Delete blocked, with the tooltip Active Directory uses this realm"
+/>
+
+</Zen>
+
+:::caution
+Realms with empty server lists rely on DNS lookup, which Sylve turns on with `dns_lookup_kdc = true`. If you set it to `false` under [Kerberos Settings](/guides/node/directory-services/kerberos/settings/), list the servers for every realm.
+:::

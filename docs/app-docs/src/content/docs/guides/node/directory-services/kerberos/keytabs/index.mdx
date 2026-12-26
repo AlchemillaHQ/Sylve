@@ -1,0 +1,107 @@
+---
+title: Keytabs
+description: Upload Kerberos keytabs so a Sylve node can sign in as service principals.
+---
+
+import { Image } from 'astro:assets';
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
+import keytabs from './keytabs.webp';
+import keytabsZen from './keytabs-zen.webp';
+import create from './keytab-create.webp';
+import createZen from './keytab-create-zen.webp';
+import detailsZen from './keytab-details-zen.webp';
+import deleteZen from './keytab-delete-zen.webp';
+
+A keytab is a file holding the Kerberos keys of one or more principals, so a program can sign in as them without a password. Upload a keytab here when the node needs to act as a service principal, such as `nfs/zeus.ad.example.com@AD.EXAMPLE.COM` for [Kerberos-secured NFS](/guides/node/storage/nfs/settings/), or to let [Active Directory](/guides/node/directory-services/active-directory/) join the domain with a keytab instead of a password. Changing keytabs needs the **Sys.Modify** permission on the node.
+
+Sylve stores each keytab encrypted and never shows the keys inside, only the principals. It merges every keytab into the node's system keytab, `/etc/krb5.keytab`, after any keys that were there before Sylve took the file over. It keeps that original as `/etc/krb5.keytab.pre-sylve`.
+
+<ModeImage
+  commander={keytabs}
+  zen={keytabsZen}
+  alt="Kerberos Keytabs table listing AD_MACHINE_ACCOUNT from the AD machine account with five principals, and the uploaded keytabs LAB_JOINUSER and NFS_ZEUS"
+  zenAlt="Zen Kerberos Keytabs list with AD_MACHINE_ACCOUNT used by Active Directory as the machine account, LAB_JOINUSER used for the join sign-in, and NFS_ZEUS unused"
+/>
+
+| Column | Meaning |
+| --- | --- |
+| **Name** | The keytab's name in Sylve. <Zen inline>Select it to see all its principals.</Zen> |
+| **Principals** | The principals the keytab holds keys for. <Zen inline>Zen shows the first, and how many more there are.</Zen> |
+| **Source** | <Commander inline>**AD Machine Account**</Commander><Zen inline>**Active Directory**</Zen> for the machine keytab Sylve manages, or **Uploaded**. |
+| <Commander inline>**Updated At**</Commander><Zen inline>**Changed**</Zen> | When the keytab last changed. |
+
+<Zen inline>Zen also shows **Used By**: **Active Directory** with **Machine Account** or **Join Sign-In**, or **Unused**. Keytabs NFS uses still show **Unused**.</Zen><Commander inline>Commander doesn't show which feature uses a keytab.</Commander>
+
+## The machine keytab
+
+When the node joins Active Directory, Sylve adds the managed keytab `AD_MACHINE_ACCOUNT`. It holds the computer account, such as `ZEUS$@AD.EXAMPLE.COM`, and its `host/` and `cifs/` service principals. Samba keeps the keys up to date while the node is joined, and Sylve copies them every five minutes. Leaving the domain deletes it.
+
+The machine keytab can't be edited, replaced, or deleted. An upload can't contain its principals either.
+
+<Zen>
+
+<Image
+  src={detailsZen}
+  alt="Zen AD_MACHINE_ACCOUNT details with source Active Directory, used by the machine account, five principals including ZEUS$@AD.SYLVE.TEST, and the note that Active Directory keeps this keytab up to date while the node is joined"
+/>
+
+</Zen>
+
+## Upload a keytab
+
+<Commander>
+
+Select **New**, enter a **Name**, and drop the keytab file on the upload area or select **Browse**. Then select **Upload Keytab**.
+
+</Commander>
+
+<Zen>
+
+Select **New Keytab**, enter a **Name**, and select **Choose File…** to pick the keytab file. Then select **Add Keytab**.
+
+</Zen>
+
+<ModeImage
+  commander={create}
+  zen={createZen}
+  alt="Upload Kerberos Keytab dialog with the name NFS_HERA and the file nfs-hera.keytab of 322 bytes"
+  zenAlt="Zen New Keytab dialog with the name NFS_HERA and the file nfs-hera.keytab, 322 B"
+/>
+
+| Field | What it controls |
+| --- | --- |
+| **Name** | A name to tell keytabs apart, such as `NFS_ZEUS`, up to 120 characters and unique. `AD_MACHINE_ACCOUNT` is reserved. |
+| <Commander inline>**Keytab file**</Commander><Zen inline>**Keytab File**</Zen> | A standard version 2 keytab of up to 1 MiB, such as one exported with `ktpass` on Windows, `samba-tool domain exportkeytab`, or `ktutil`. It must hold at least one principal. |
+
+All keytabs together must fit in 1 MiB, the limit for the system keytab. If two keytabs hold the same key for a principal, the later one wins.
+
+## Edit a keytab
+
+<Commander inline>Select a keytab and choose **Edit Keytab**.</Commander><Zen inline>Choose **Edit…** in a keytab's **…** menu, or in its details.</Zen> Change the name, or pick a new file to replace its keys; without a file, the keys stay as they are. Select **Save Changes**.
+
+If Active Directory signs in with this keytab to join, a replacement file must still contain that principal.
+
+## Delete a keytab
+
+<Commander>
+
+Select a keytab, choose **Delete Keytab**, then **Continue**.
+
+</Commander>
+
+<Zen>
+
+Choose **Delete** in a keytab's **…** menu, then **Delete Keytab**.
+
+<Image
+  src={deleteZen}
+  alt="Zen Delete the NFS_ZEUS keytab? dialog saying Sylve removes its keys for the two nfs principals from this node"
+/>
+
+</Zen>
+
+Deleting a keytab removes its keys from `/etc/krb5.keytab`, so the node can no longer sign in as those principals. Neither the machine keytab nor the keytab Active Directory signs in with can be deleted. <Zen inline>Zen blocks **Delete** for them.</Zen><Commander inline>Commander refuses the join keytab when you confirm.</Commander>
+
+:::caution
+Sylve doesn't track keytabs used by NFS. Deleting or replacing the keytab with the node's `nfs/` principal breaks Kerberos-secured NFS until a keytab with that principal is uploaded again.
+:::

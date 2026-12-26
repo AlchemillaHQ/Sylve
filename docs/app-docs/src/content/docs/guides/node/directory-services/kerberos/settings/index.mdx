@@ -1,0 +1,111 @@
+---
+title: Settings
+description: Change the Kerberos library and application defaults on a Sylve node.
+---
+
+import { Image } from 'astro:assets';
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
+import settings from './settings.webp';
+import settingsZen from './settings-zen.webp';
+import edit from './settings-edit.webp';
+import libraryZen from './settings-library-zen.webp';
+import applicationZen from './settings-application-zen.webp';
+
+Sylve generates the node's `/etc/krb5.conf` from the [realms](/guides/node/directory-services/kerberos/realms/), [keytabs](/guides/node/directory-services/kerberos/keytabs/), and [Active Directory](/guides/node/directory-services/active-directory/) settings. These settings add your own `[libdefaults]` and `[appdefaults]` entries to it, for example to shorten ticket lifetimes. Don't edit the file directly; Sylve replaces it whenever Kerberos settings change. Changing these settings needs the **Sys.Modify** permission on the node.
+
+<ModeImage
+  commander={settings}
+  zen={settingsZen}
+  alt="Kerberos Settings table with Application Defaults and Library Defaults both Configured"
+  zenAlt="Zen Kerberos Settings with Library Defaults listing generated values and custom ticket_lifetime 10h and clockskew 300, and Application Defaults showing a pam block with forwardable = true"
+/>
+
+<Commander inline>Commander shows whether each section is **Configured** or uses the **Generated Defaults**.</Commander><Zen inline>Zen lists the library defaults in effect, marking your own values **Custom**, and shows the application defaults as written.</Zen>
+
+## Edit the defaults
+
+<Commander>
+
+Select **Update** to edit both sections in **Update Kerberos Settings**, then select **Save**.
+
+<Image
+  src={edit}
+  alt="Update Kerberos Settings dialog with Application Defaults holding a pam block and Library Defaults holding ticket_lifetime = 10h and clockskew = 300"
+/>
+
+</Commander>
+
+<Zen>
+
+Select **Edit** on **Library Defaults** or **Application Defaults**, then select **Save Changes**. Problems appear next to the field's label with the line number.
+
+<Image
+  src={libraryZen}
+  alt="Zen Edit Library Defaults dialog holding ticket_lifetime = 10h and clockskew = 300"
+/>
+
+</Zen>
+
+Saving rewrites `/etc/krb5.conf` straight away. Existing tickets keep their settings; new tickets use the new ones. Each section holds up to 64 KiB.
+
+## Library defaults
+
+Library defaults apply to every Kerberos program on the node. Write one `key = value` setting per line, without the `[libdefaults]` header. Lines starting with `#` or `;` are comments.
+
+```text
+ticket_lifetime = 10h
+clockskew = 300
+```
+
+A key you set replaces Sylve's generated value. Sylve generates these:
+
+| Key | Generated value |
+| --- | --- |
+| `default_keytab_name` | `FILE:/etc/krb5.keytab`. It can't be changed. |
+| `dns_lookup_kdc` | `true`, so realms without listed servers are found through DNS. |
+| `dns_lookup_realm` | `false` |
+| `rdns` | `false` |
+| `forwardable` | `true` |
+| `ticket_lifetime` | `24h` |
+| `renew_lifetime` | `7d` |
+| `default_realm` | The Active Directory domain, when one is set. |
+
+Supported keys: `default_realm`, `dns_lookup_realm`, `dns_lookup_kdc`, `dns_canonicalize_hostname`, `rdns`, `ticket_lifetime`, `renew_lifetime`, `forwardable`, `proxiable`, `clockskew`, `canonicalize`, `noaddresses`, `no-addresses`, `allow_weak_crypto`, `default_tkt_enctypes`, `default_tgs_enctypes`, `permitted_enctypes`, `udp_preference_limit`, `kdc_timeout`, `max_retries`, `ccache_type`, `verify_ap_req_nofail`, and `kdc_timesync`.
+
+| Value type | Accepted values |
+| --- | --- |
+| Lifetimes | A number of seconds, a duration such as `10h` or `1d12h`, or `H:MM:SS`. |
+| Numbers | `clockskew`, `udp_preference_limit`, `kdc_timeout`, and `max_retries` take whole numbers. `ccache_type` takes `1` to `4`, and `kdc_timesync` `0` or `1`. |
+| Encryption types | A space-separated list, such as `aes256-cts-hmac-sha1-96 aes128-cts-hmac-sha1-96`. |
+| Everything else | `true`, `false`, `yes`, or `no`. `dns_canonicalize_hostname` also takes `fallback`. |
+
+## Application defaults
+
+Application defaults apply to particular Kerberos programs, such as the PAM module. Write `key = value` lines, or a block for one program, without the `[appdefaults]` header. Blocks can be nested two levels deep, for example for one realm within a program.
+
+<Zen>
+
+<Image
+  src={applicationZen}
+  alt="Zen Edit Application Defaults dialog holding a pam block with forwardable = true"
+/>
+
+</Zen>
+
+```text
+pam = {
+  forwardable = true
+}
+```
+
+Supported keys: `forwardable`, `proxiable`, `no-addresses`, `noaddresses`, `ticket_lifetime`, `renew_lifetime`, `encrypt`, `forward`, `renewable`, `validate`, and `addressless`.
+
+## Rules for both sections
+
+- Square brackets, `include` keys, and backslashes or braces inside values aren't allowed, so the text can't add sections or pull in other files.
+- Put comments on their own line. A comment after a value becomes part of the value in `/etc/krb5.conf`.
+- Sylve checks every key and value before saving, and refuses the whole change if one is unsupported.
+
+:::caution
+If you set `dns_lookup_kdc = false`, Kerberos no longer finds servers through DNS. List the servers for every realm under [Realms](/guides/node/directory-services/kerberos/realms/) first, including the Active Directory realm.
+:::

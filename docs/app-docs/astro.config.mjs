@@ -324,6 +324,22 @@ export default defineConfig({
                                     ],
                                 },
                                 {
+                                    label: 'Directory Services',
+                                    collapsed: true,
+                                    items: [
+                                        'guides/node/directory-services/active-directory',
+                                        {
+                                            label: 'Kerberos',
+                                            collapsed: true,
+                                            items: [
+                                                'guides/node/directory-services/kerberos/realms',
+                                                'guides/node/directory-services/kerberos/keytabs',
+                                                'guides/node/directory-services/kerberos/settings',
+                                            ],
+                                        },
+                                    ],
+                                },
+                                {
                                     label: 'Authentication',
                                     collapsed: true,
                                     items: [

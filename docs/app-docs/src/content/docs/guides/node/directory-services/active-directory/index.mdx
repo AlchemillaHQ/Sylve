@@ -1,0 +1,282 @@
+---
+title: Active Directory
+description: Join a Sylve node to an Active Directory domain so Samba shares can use domain users and groups.
+---
+
+import { Image } from 'astro:assets';
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
+import overview from './ad-overview.webp';
+import overviewZen from './ad-overview-zen.webp';
+import notJoined from './ad-not-joined.webp';
+import notJoinedZen from './ad-not-joined-zen.webp';
+import details from './ad-details.webp';
+import domainZen from './ad-domain-zen.webp';
+import controllerZen from './ad-controller-zen.webp';
+import authentication from './ad-authentication.webp';
+import signInZen from './ad-sign-in-zen.webp';
+import options from './ad-options.webp';
+import optionsZen from './ad-options-zen.webp';
+import mappingZen from './ad-mapping-zen.webp';
+import mappingLockedZen from './ad-mapping-locked-zen.webp';
+import join from './ad-join.webp';
+import joinZen from './ad-join-zen.webp';
+import leave from './ad-leave.webp';
+import leaveZen from './ad-leave-zen.webp';
+import recovery from './ad-recovery.webp';
+import recoveryZen from './ad-recovery-zen.webp';
+
+Joining an Active Directory (AD) domain makes this node a member server of the domain. Domain users and groups can then be given access to [Samba shares](/guides/node/storage/samba/shares/), and appear as Unix users and groups on the node, for example in file ownership and in NFS user mappings. The node does not become a domain controller, and domain accounts cannot sign in to Sylve itself.
+
+Each node joins separately, with its own computer account. Changing these settings needs the **Sys.Modify** permission on the node; **Sys.Audit** is enough to view them.
+
+<ModeImage
+  commander={overview}
+  zen={overviewZen}
+  alt="Active Directory page for a node joined to AD.SYLVE.TEST, with connection status HEALTHY, domain controller dc1.ad.sylve.test, keytab join authentication, and RID identity mapping"
+  zenAlt="Zen Active Directory page showing Connected to AD.SYLVE.TEST, with the Domain, Domain Controller, Join Sign-In, Options, and Identity Mapping cards"
+/>
+
+## Before you begin
+
+- **Turn on Samba.** Turn on the **Samba** service in [System → Services](/guides/node/system/services/) before joining. Sylve uses Samba's Winbind to talk to the domain. <Commander inline>Commander shows **Active Directory** in the sidebar only while Samba is on.</Commander><Zen inline>Zen always shows it, but blocks **Join Domain** until Samba is on.</Zen> While the node is joined or AD is on, Samba can't be turned off. Sylve needs Samba 4.16 or newer.
+- **Check DNS.** The node's DNS servers must resolve the domain's service records, such as `_ldap._tcp.dc._msdcs.ad.example.com` and `_kerberos._tcp.ad.example.com`. Using the domain controllers as the node's DNS servers is the simplest way; see [Global Configuration](/guides/node/network/global-config/).
+- **Check the clock.** The node's clock must be within five minutes of the domain controller's, or the join and later connection checks fail. Keep time synchronization running on the node.
+- **Have a join account.** You need a domain account that is allowed to join computers to the domain, or a [keytab](/guides/node/directory-services/kerberos/keytabs/) for one.
+- **Choose an ID range.** Decide how domain accounts get Unix IDs before joining (see [Identity mapping](#identity-mapping)). Most settings in that section can't be changed once the node is joined.
+
+## Set up the domain
+
+<Commander>
+
+Select **Update** to open **Update Active Directory Configuration**. Its **Details** tab holds the domain, the **Authentication** tab holds how the node signs in to join, and the **Options** tab holds the controller, DNS, and identity-mapping settings. Select **Save Changes** to save all three tabs. Saving does not join the domain; that is a separate step.
+
+</Commander>
+
+<Zen>
+
+The page shows the settings in five cards. Select **Edit** on a card to change its settings; each card saves on its own with **Save Changes**. Saving does not join the domain; that is a separate step.
+
+</Zen>
+
+<ModeImage
+  commander={notJoined}
+  zen={notJoinedZen}
+  alt="Active Directory page before joining, with connection status DISABLED, Domain Membership Not Joined, and the Update and Join Domain buttons"
+  zenAlt="Zen Active Directory page showing Not Joined for AD.SYLVE.TEST, with the Join Domain button and keytab sign-in configured"
+/>
+
+### Domain
+
+<ModeImage
+  commander={details}
+  zen={domainZen}
+  alt="Details tab with domain AD.SYLVE.TEST, workgroup SYLVETEST, computer name ZEUS, Kerberos realm AD.SYLVE.TEST, and the discovery result for site Default-First-Site-Name"
+  zenAlt="Zen Edit Domain dialog with domain AD.SYLVE.TEST, workgroup SYLVETEST, computer name ZEUS, Kerberos realm AD.SYLVE.TEST, and the line Found SYLVETEST in site Default-First-Site-Name through dc1.ad.sylve.test"
+/>
+
+| Field | What it controls |
+| --- | --- |
+| **Domain** | The domain's DNS name, such as `ad.example.com`. Sylve saves it in capitals. |
+| **Workgroup** | The domain's NetBIOS name, up to 15 letters, digits, hyphens, or underscores, such as `EXAMPLE`. Leave it empty and Sylve looks it up when you save, which needs the domain to be reachable. Joining fails if it doesn't match the domain's real NetBIOS name. |
+| **Computer Name** | The name this node joins as, up to 15 characters and unique in the domain. It defaults to the node's host name in capitals. |
+| **Kerberos Realm** | Leave it on **Automatic** to find the domain's Kerberos servers through DNS; Sylve then adds a realm for the domain when it joins. To name the servers yourself, pick a realm from [Kerberos Realms](/guides/node/directory-services/kerberos/realms/). It must have the same name as the domain. <Zen inline>Zen marks other realms **Not This Domain**.</Zen> |
+
+Select <Commander inline>**Discover Domain**</Commander><Zen inline>**Discover**</Zen> to look up the domain without saving. Sylve finds its domain controllers through DNS, asks them for the domain's NetBIOS name and this node's AD site, and fills in **Workgroup** if it's empty. If the workgroup you entered is different, it says so.
+
+These four fields can't be changed while the node is joined. <Zen inline>Zen blocks the **Domain** card's **Edit** button until you leave.</Zen>
+
+### Domain controller and site
+
+<Zen>
+
+<Image
+  src={controllerZen}
+  alt="Zen Edit Domain Controller dialog with empty Preferred Controller and AD Site fields, both set to Automatic"
+/>
+
+</Zen>
+
+| Field | What it controls |
+| --- | --- |
+| <Commander inline>**Preferred Domain Controller**</Commander><Zen inline>**Preferred Controller**</Zen> | A domain controller to try first, such as `dc1.ad.example.com`. Leave it empty to find one through DNS. If it can't be reached, Sylve uses another controller. |
+| **AD Site** | The site this node is in, so it prefers nearby controllers, such as `Branch-Office`. Leave it empty to use the site the domain reports for this node. If no controller in the site answers, Sylve uses one from another site and warns about it. |
+
+<Commander inline>Both are on the **Options** tab.</Commander><Zen inline>They are on the **Domain Controller** card.</Zen> You can change them while joined. Sylve applies the change straight away by restarting Samba, which briefly disconnects SMB clients.
+
+### Join sign-in
+
+The node signs in to the domain with a domain account when it joins. It can use a keytab, so no password is needed, or a username and password.
+
+<ModeImage
+  commander={authentication}
+  zen={signInZen}
+  alt="Authentication tab with Join Authentication set to Kerberos keytab, keytab LAB_JOINUSER, principal joinuser@AD.SYLVE.TEST, and a trusted domain mapping for MAPLAB"
+  zenAlt="Zen Edit Join Sign-In dialog with Sign In With set to Keytab, keytab LAB_JOINUSER, and principal joinuser@AD.SYLVE.TEST"
+/>
+
+| Field | What it controls |
+| --- | --- |
+| <Commander inline>**Join Authentication**</Commander><Zen inline>**Sign In With**</Zen> | <Commander inline>**Kerberos keytab**</Commander><Zen inline>**Keytab**</Zen> or <Commander inline>**Username and password**</Commander><Zen inline>**Password**</Zen>. Switching to a keytab forgets any saved password. |
+| **Keytab** | A keytab uploaded under [Kerberos Keytabs](/guides/node/directory-services/kerberos/keytabs/). The machine keytab Sylve creates when joining can't be used. |
+| **Principal** | The account in the keytab that joins the domain, such as `joinuser@AD.EXAMPLE.COM`. |
+| **Username** | A domain account that can join computers, such as `joinuser` or `joinuser@AD.EXAMPLE.COM`. Sylve adds the domain when you leave it out. The `DOMAIN\user` form is not accepted. Leave it empty to enter it when you join. |
+| **Password** | The account's password, saved encrypted on the node and never shown again. Leave it empty to keep a saved password. Changing the domain or the username needs the password again. |
+| <Commander inline>**Clear Saved Password**</Commander><Zen inline>**Forget the Saved Password**</Zen> | Removes the saved password, so you enter it when joining. |
+
+<Commander inline>The **Authentication** tab also holds the trusted-domain mappings described in [Identity mapping](#identity-mapping).</Commander><Zen inline>Zen picks the principal for you when the keytab holds only one.</Zen>
+
+### Options
+
+<ModeImage
+  commander={options}
+  zen={optionsZen}
+  alt="Options tab with AD site and preferred domain controller on automatic discovery, computer account OU Sylve Lab/Computers, three options turned off, and the RID backend with range 1000000 to 1999999999"
+  zenAlt="Zen Edit Options dialog with Short Usernames off, Cache Directory Lookups and Register in the Domain's DNS on, and computer account OU Sylve Lab/Computers"
+/>
+
+| Field | What it controls |
+| --- | --- |
+| <Commander inline>**Use Unqualified Usernames**</Commander><Zen inline>**Short Usernames**</Zen> | Shows and accepts domain accounts as `alice` instead of `EXAMPLE\alice`. Accounts from trusted domains still need their domain. |
+| <Commander inline>**Disable Directory Enumeration and Cache** (turned on)</Commander><Zen inline>**Cache Directory Lookups** (turned off)</Zen> | Normally, account and group lookups are remembered for five minutes. Turn caching off if accounts and group memberships change often; lookups are slower, and user and group pickers then only find exact names. |
+| <Commander inline>**Skip AD DNS Registration** (turned on)</Commander><Zen inline>**Register in the Domain’s DNS** (turned off)</Zen> | When joining, the node normally adds its name to the domain's DNS. Turn registration off to manage the node's DNS record yourself. |
+| **Computer Account OU** | Where the domain creates the node's computer account, as a path such as `Computers/Servers`, not an LDAP distinguished name. Leave it empty for the domain's default container. |
+
+The DNS registration and OU settings only matter when joining. Changing the other options while joined restarts Samba, which briefly disconnects SMB clients.
+
+## Identity mapping
+
+Unix files and processes use numeric user and group IDs, while the domain identifies accounts by Windows security identifiers (SIDs). Identity mapping decides which Unix ID each domain account gets on this node. Filesystem permissions store these IDs, so the mapping must not change once files have domain owners or ACLs.
+
+<Commander>
+
+The backend and the domain's range are on the **Options** tab, under **Identity mapping**. Trusted-domain mappings are on the **Authentication** tab: select **Add Mapping**, fill in the row, and select **Apply Mapping**.
+
+</Commander>
+
+<Zen>
+
+Select **Edit** on the **Identity Mapping** card. Add a row for each trusted domain with **Add Trusted Domain**; Zen starts each new row above the highest range in use.
+
+<Image
+  src={mappingZen}
+  alt="Zen Edit Identity Mapping dialog with the RID backend, IDs 1000000 to 1999999999, and a trusted domain MAPLAB using AD attributes with IDs 2000000000 to 2099999999"
+/>
+
+</Zen>
+
+| Field | What it controls |
+| --- | --- |
+| **Backend** | How IDs are assigned. **RID** works each account's ID out from its SID, and needs nothing in the directory. <Commander inline>**AD / RFC2307**</Commander><Zen inline>**AD Attributes**</Zen> uses Unix IDs stored in the directory, so accounts without them get no ID. **AUTORID** hands out a block of IDs to each domain as it first sees it, including trusted domains. |
+| <Commander inline>**Range Low** and **Range High**</Commander><Zen inline>**First ID** and **Last ID**</Zen> | The IDs given to this domain's accounts, from `1000000` to `2147483647`, such as the default `1000000`–`1999999999`. Keep them clear of local users and groups. AUTORID needs at least 200,000 IDs and hands them out in blocks of 100,000. |
+| **Schema** | For the AD attributes backend: which attributes hold the IDs. RFC 2307 is the usual choice; SFU and SFU 2.0 are for older directories. |
+| **Trusted domains** | For RID and AD attributes: a NetBIOS name, backend, and range for each trusted domain whose accounts may use this node, up to 32. Without one, only accounts from the joined domain can be used. With AUTORID, <Commander inline>tick **Allow Trusted Domains**</Commander><Zen inline>turn on **Include Trusted Domains**</Zen> instead, and AUTORID gives each trusted domain its own block. |
+
+Ranges can't overlap each other. <Zen inline>Zen checks this as you type; Commander leaves it to the save.</Zen>
+
+:::caution
+Use the same backend and ranges on every node that shares files, or the same account gets different IDs on different nodes. While the node is joined, or while any Samba share has domain users or groups in its permissions, Sylve locks the domain, workgroup, backend, schema, the domain's range, and existing trusted-domain mappings. You can still add new trusted domains. Leaving the domain alone does not unlock them if shares still name domain accounts.
+:::
+
+<Zen>
+
+While the node is joined, Zen shows saved mappings locked and only lets you add new trusted domains.
+
+<Image
+  src={mappingLockedZen}
+  alt="Zen Edit Identity Mapping dialog while joined, with the backend and range disabled, the MAPLAB mapping locked, and a note that only new trusted domains can be added"
+/>
+
+</Zen>
+
+With AUTORID, IDs depend on the order in which domains are first seen. Keep its mapping database when restoring or moving the node, for example with a [recovery backup](#back-up-and-restore-the-domain-trust).
+
+## Join the domain
+
+Select **Join Domain**. The dialog shows how the node signs in. If no keytab or saved password is set up, enter a domain account that can join computers; it's used for this join only and isn't saved. Then select **Join Domain**.
+
+<ModeImage
+  commander={join}
+  zen={joinZen}
+  alt="Join Active Directory Domain dialog for AD.SYLVE.TEST using keytab principal joinuser@AD.SYLVE.TEST, with no password needed"
+  zenAlt="Zen Join AD.SYLVE.TEST dialog saying ZEUS joins AD.SYLVE.TEST and signs in with the keytab principal joinuser@AD.SYLVE.TEST"
+/>
+
+Credentials typed in the dialog take priority over the keytab, and the keytab over a saved password. Joining:
+
+1. checks the settings, the domain's DNS records, the workgroup, and the domain controller's clock;
+2. creates the computer account, in the chosen OU, and registers the node in the domain's DNS unless that is turned off;
+3. turns Active Directory on, adds Winbind to the node's user and group lookups, and restarts Samba as a domain member;
+4. stores the node's machine keytab as `AD_MACHINE_ACCOUNT` under [Kerberos Keytabs](/guides/node/directory-services/kerberos/keytabs/).
+
+Joining can take a minute. If it fails before the domain is contacted, Sylve puts everything back as it was. If the domain was contacted but the join didn't finish, the page shows <Commander inline>**FAULTED**</Commander><Zen inline>**Needs Attention**</Zen> and offers **Retry Join**. If the domain already accepted the node, retrying only finishes the setup on the node. Use <Commander inline>**Remove Membership**</Commander><Zen inline>**Remove Membership…** in the **…** menu</Zen> to give up instead.
+
+If the join worked but DNS registration failed, Sylve shows a warning. Check the node's DNS record in the domain, and that the join account may register it.
+
+## Check the connection
+
+| <Commander inline>Commander status</Commander><Zen inline>Zen status</Zen> | Meaning |
+| --- | --- |
+| <Commander inline>**HEALTHY**</Commander><Zen inline>**Connected**</Zen> | The last check passed. |
+| <Commander inline>**FAULTED**</Commander><Zen inline>**Connection Failed**</Zen> | The last check failed. The page shows the reason. |
+| <Commander inline>**UNKNOWN**</Commander><Zen inline>**Not Checked Yet**</Zen> | The node is joined, but hasn't been checked since Sylve started or the settings changed. |
+| <Commander inline>**DISABLED**</Commander><Zen inline>**Not Joined**, **Not Set Up**, or **Joined · Off**</Zen> | The node isn't joined, or is joined with Active Directory turned off. |
+| <Commander inline>**JOINING** or **LEAVING**</Commander><Zen inline>**Joining…** or **Leaving…**</Zen> | A join or leave is running. |
+| <Commander inline>**FAULTED**, with a message to retry</Commander><Zen inline>**Needs Attention**</Zen> | A join or leave was interrupted. Retry it, or remove the membership. |
+| <Commander inline>**FAULTED**, with a message to open Recovery</Commander><Zen inline>**Restore Interrupted**</Zen> | A restore was interrupted. Roll it back under Recovery. |
+
+Select **Check Connection** to test the membership now. Sylve checks the trust with the domain, then looks for a domain controller that answers for the domain, accepts this node, and has a clock within five minutes. The first one becomes the controller in use. <Zen inline>Zen also shows a second working controller as the **Backup Controller**.</Zen> Sylve also runs this check every five minutes while the node is joined.
+
+<Commander inline>Commander refreshes the page every three seconds.</Commander><Zen inline>Zen refreshes the page every 15 seconds, or every three seconds during a join or leave.</Zen>
+
+## Turn Active Directory off
+
+Turning Active Directory off stops domain access without leaving the domain. Samba keeps running as a standalone server, domain users lose access to shares, and the node stops looking up domain accounts. The computer account and the trust are kept, so turning it on again needs no credentials.
+
+<Commander inline>Untick **Enabled** on the **Details** tab and select **Save Changes**.</Commander><Zen inline>Choose **Turn Off** in the **…** menu; it applies straight away. **Turn On** switches it back.</Zen>
+
+## Leave the domain
+
+Select **Leave Domain**, then **Leave Domain** in the dialog. Sylve removes the node from the domain, turns Active Directory off, deletes the machine keytab, removes Winbind from the node's lookups, and restarts Samba as a standalone server.
+
+<ModeImage
+  commander={leave}
+  zen={leaveZen}
+  alt="Leave Active Directory Domain dialog warning that domain users lose access, with optional username and password and the Remove Local Membership Only option"
+  zenAlt="Zen Leave AD.SYLVE.TEST dialog warning that domain users lose access to shares, with optional Username and Password and the Only Remove It from This Node option"
+/>
+
+The username and password are optional. Without them, Sylve signs in with the join keytab if one is set up, otherwise with the node's own computer account. A saved join password is not used. Whether the computer account is deleted from the domain depends on the rights of the account that signs in.
+
+If the domain can't be reached, tick <Commander inline>**Remove Local Membership Only**</Commander><Zen inline>**Only Remove It from This Node**</Zen>. Sylve then turns Active Directory off and removes the machine keytab without contacting the domain. The computer account stays in the domain; delete it there yourself.
+
+Leaving keeps the Active Directory settings, saved join credentials, realms, uploaded keytabs, and the domain users and groups named in share permissions and file ACLs. Those entries stop working until the node joins again with the same identity mapping.
+
+If leaving is interrupted after the domain removed the node, select <Commander inline>**Retry Cleanup**</Commander><Zen inline>**Finish Leaving**</Zen> to finish on the node without contacting the domain.
+
+## Back up and restore the domain trust
+
+Recovery saves the node's domain membership to an encrypted file, so you can put it back if the node's Samba state is damaged, without joining again. It is available only while the node is joined, and works only on the same node with the same settings.
+
+<ModeImage
+  commander={recovery}
+  zen={recoveryZen}
+  alt="Directory Services Recovery dialog on the Backup tab, with Confirm Computer Name ZEUS, recovery passphrase fields, and the option to temporarily stop Samba and Winbind"
+  zenAlt="Zen Directory Services Recovery dialog on Back Up, with computer name ZEUS, passphrase fields, and Stop Samba and Winbind While It Works"
+/>
+
+<Commander inline>Select **Recovery**.</Commander><Zen inline>Choose **Recovery…** in the **…** menu.</Zen> Type the computer name to confirm, and a passphrase of at least 12 characters. <Commander inline>Tick **Allow Sylve to temporarily stop Samba and Winbind**:</Commander><Zen inline>Turn on **Stop Samba and Winbind While It Works**:</Zen> Sylve stops them while it works, which disconnects SMB clients, and starts again only the services that were running.
+
+- **Back up** downloads a `.sylve-ad` file. It holds the machine trust, the ID-mapping databases, the Kerberos keys and configuration, the key that encrypts saved keytabs and passwords, and a snapshot of Sylve's database. It does not include share data. Sylve doesn't keep the passphrase.
+- **Restore** puts a backup back. It needs the same node name, Samba version, and directory settings, and a reachable domain controller to verify the trust. It refuses older machine keys than the ones installed, and ID-mapping databases that have changed since the backup. It does not rejoin the domain or change shares and file ACLs. If it fails, Sylve puts back the state from before.
+- **Roll back** appears if a restore was interrupted. Enter the passphrase used for the restore to return to the state from before it. Until then, Sylve blocks changes to Directory Services and keeps Samba from starting.
+
+:::caution
+A recovery file contains the keys to the node's domain trust and a copy of Sylve's database. Store it and its passphrase in separate safe places.
+:::
+
+## How membership affects other features
+
+- **Samba shares:** domain users and groups can be added to share permissions, and are saved by their SID and Unix ID, up to 128 per share. While Active Directory is on, local users appear to SMB clients as `ZEUS\name` and local groups as `Unix Groups\name`, so they can't be confused with domain accounts. Identity-related Samba options, such as `idmap` settings, can't be set in Samba's extra global options; Directory Services manages them.
+- **User and group pickers:** Sylve finds domain users and groups by name, `DOMAIN\name`, `name@realm`, or SID, showing up to 25 results.
+- **NFS:** NFS user mappings can name domain accounts, such as `EXAMPLE\alice`. Kerberos-secured NFS needs an `nfs/` principal, which the machine keytab does not include; upload one under [Kerberos Keytabs](/guides/node/directory-services/kerberos/keytabs/).
+- **Sylve sign-in:** domain accounts can't sign in to Sylve. Joining changes only the node's user and group lookups, not its sign-in configuration.
