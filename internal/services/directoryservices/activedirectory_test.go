@@ -149,11 +149,12 @@ func TestJoinHealthDisableAndLeaveLifecycle(t *testing.T) {
 	if err := s.SetEnabled(ctx, true); err != nil {
 		t.Fatal(err)
 	}
+	realmID := ad.RealmID
 	if err := s.Leave(ctx, LeaveInput{}); err != nil {
 		t.Fatal(err)
 	}
 	ad, _ = s.GetAD()
-	if ad.Joined || ad.Enabled || ad.MembershipPending != "" {
+	if ad.Joined || ad.Enabled || ad.MembershipPending != "" || ad.RealmID != 0 {
 		t.Fatalf("leave state: %+v", ad)
 	}
 	keytabs, _ = s.ListKeytabs()
@@ -162,6 +163,9 @@ func TestJoinHealthDisableAndLeaveLifecycle(t *testing.T) {
 	}
 	if _, err := os.Stat(s.machineKeytabPath); !os.IsNotExist(err) {
 		t.Fatal("machine keytab was not removed")
+	}
+	if err := s.DeleteRealm(ctx, realmID); err != nil {
+		t.Fatalf("realm created by the join stayed locked after leaving: %v", err)
 	}
 }
 
@@ -578,6 +582,23 @@ func TestConfirmedJoinRetainsMarkerUntilLocalSetupSucceeds(t *testing.T) {
 				t.Fatalf("incomplete recovery: %+v", ad)
 			}
 		})
+	}
+}
+
+func TestBusyConnectionCheckReportsUnknown(t *testing.T) {
+	s := newTestService(t)
+	saveTestAD(t, s, true)
+	s.setState("", nil)
+	unlock, err := s.LockConfiguration()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unlock()
+	for _, check := range []bool{false, true} {
+		status, err := s.Status(context.Background(), check)
+		if err != nil || status.State != "UNKNOWN" {
+			t.Fatalf("check=%v: %+v %v", check, status, err)
+		}
 	}
 }
 

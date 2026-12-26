@@ -825,7 +825,7 @@ func (s *Service) Leave(ctx context.Context, input LeaveInput) (err error) {
 		err = s.applyMember(context.WithoutCancel(ctx), ad)
 	}
 	if err == nil {
-		ad.MembershipPending = ""
+		ad.MembershipPending, ad.RealmID = "", 0
 		err = s.DB.Save(&ad).Error
 	}
 	return err
@@ -971,6 +971,9 @@ func (s *Service) Status(ctx context.Context, check bool) (ADStatus, error) {
 	state, detail, checkedAt := s.state, s.lastError, s.checkedAt
 	health := s.health
 	s.stateMu.RUnlock()
+	if state == "" {
+		state = "UNKNOWN"
+	}
 	health.Warning = strings.TrimSpace(ad.JoinWarning + " " + health.Warning)
 	status := ADStatus{controllerHealth: health, State: state, Error: detail, Joined: ad.Joined, Enabled: ad.Enabled, Domain: ad.Domain, CheckedAt: checkedAt}
 	if s.RecoveryPending() {
@@ -1080,8 +1083,6 @@ func (s *Service) Status(ctx context.Context, check bool) (ADStatus, error) {
 		health.Warning = strings.TrimSpace(ad.JoinWarning + " " + health.Warning)
 		status.controllerHealth = health
 		status.CheckedAt = time.Now().UTC()
-	} else if status.State == "" {
-		status.State = "UNKNOWN"
 	}
 	return status, nil
 }
