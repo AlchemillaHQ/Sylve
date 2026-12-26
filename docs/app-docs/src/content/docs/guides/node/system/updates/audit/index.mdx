@@ -3,9 +3,22 @@ title: Package Audit
 description: Review known vulnerabilities in registered host packages and run a package audit.
 ---
 
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
+import overview from './updates-audit-overview.webp';
+import overviewZen from './updates-audit-overview-zen.webp';
+import run from './updates-audit-run.webp';
+import runZen from './updates-audit-run-zen.webp';
+
 **Audit** lists known vulnerabilities in registered packages, one row per advisory.
 
-![Audit page listing advisories for py312-setuptools, python312 and tree-sitter-cli with Package, Version, Advisory and CVE columns](./updates-audit-overview.webp)
+<ModeImage
+    commander={overview}
+    zen={overviewZen}
+    alt="Audit page listing advisories for py312-setuptools, python312 and tree-sitter-cli with Package, Version, Advisory and CVE columns"
+    zenAlt="Zen Audit page with Vulnerabilities, Updates, and Last Audit panels and a table of advisories with Package, Advisory, CVEs, and Update columns"
+/>
+
+<Commander>
 
 | Column | Shows |
 | --- | --- |
@@ -16,8 +29,30 @@ description: Review known vulnerabilities in registered host packages and run a 
 
 **Advisory ID** is a hidden column. Select a row and choose **Open Advisory** to open the VuXML entry in a new tab.
 
-Select **Audit** to run a new audit now. It opens a **Package Audit** operation dialog and updates the table when it finishes.
+</Commander>
 
-![Package Audit operation dialog showing Completed over the Audit page](./updates-audit-run.webp)
+<Zen>
 
-The audit is **not** a complete FreeBSD base or kernel security assessment, and it does not audit an unregistered standalone Sylve binary. Failed audits keep the last successful results and mark them as possibly out of date. An empty table after a failed or stale audit reads **No current audit results**, not **No known vulnerabilities found**.
+The **Vulnerabilities** panel shows the number of affected packages, advisories, and CVEs. The **Updates** panel shows how many have an upgrade available, and **Last Audit** shows when the last audit ran.
+
+| Column | Shows |
+| --- | --- |
+| Package | The affected package and audited version. |
+| Advisory | The advisory description and shortened advisory ID; select it to open the VuXML entry in a new tab. |
+| CVEs | CVE identifiers, or a count when there are more than two. |
+| Update | The available version, **No Longer Installed**, **Now _version_**, **None Yet**, or **Not Checked**. |
+
+Open a row's actions menu for **Open Advisory**, **Package Details**, and **Preview Upgrade**.
+
+</Zen>
+
+Select <Commander inline>**Audit**</Commander><Zen inline>**Audit Now** in the **Vulnerabilities** panel</Zen> to run an audit. It opens a <Commander inline>**Package Audit**</Commander><Zen inline>**Vulnerability Audit**</Zen> operation dialog and updates the table when it finishes.
+
+<ModeImage
+    commander={run}
+    zen={runZen}
+    alt="Package Audit operation dialog showing Completed over the Audit page"
+    zenAlt="Zen Vulnerability Audit dialog showing Audit Done and the note that the package list now shows any known vulnerabilities"
+/>
+
+The audit is **not** a complete FreeBSD base or kernel security assessment, and it does not audit an unregistered standalone Sylve binary. Failed audits keep the last successful results and mark them as possibly out of date. An empty table after a failed or stale audit reads <Commander inline>**No current audit results**</Commander><Zen inline>**No findings from the last audit, but it may be out of date**</Zen>, not **No known vulnerabilities found**.
