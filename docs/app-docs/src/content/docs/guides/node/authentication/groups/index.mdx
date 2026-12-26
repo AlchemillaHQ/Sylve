@@ -3,50 +3,88 @@ title: Groups
 description: Manage Sylve-controlled Unix groups and their PAM user members.
 ---
 
-Groups are managed Unix groups on the node. They organize [PAM Users](/guides/node/authentication/users/pam/) into reusable sets for filesystem permissions, Samba access, and other host-level access decisions.
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
+import overview from './authentication-groups-overview.webp';
+import overviewZen from './authentication-groups-overview-zen.webp';
+import create from './authentication-group-create.webp';
+import createZen from './authentication-group-create-zen.webp';
+import members from './authentication-group-members.webp';
+import membersZen from './authentication-group-members-zen.webp';
 
-Only PAM users can be members of a managed group because local users do not have Unix accounts. Creating a group creates the corresponding Unix group and its Sylve record.
+Groups are managed Unix groups on the node. They organize [PAM Users](/guides/node/authentication/users/pam/) for filesystem permissions, Samba access, and other host-level access decisions.
 
-![Groups table showing managed Unix groups, creation dates, and an expanded list of member PAM users](./authentication-groups-overview.webp)
+Only PAM users can be members of a managed group; local users do not have Unix accounts. Creating a group creates the Unix group and its Sylve record.
 
-The table shows each group's **Name**, **Management**, and **Created At**. Expand a row to view its PAM user members. **Management** is **Managed** for groups controlled by Sylve and **External** for read-only directory groups. The default group `sylve_g` is shown as **Default Sylve Group (sylve_g)**.
+<ModeImage
+    commander={overview}
+    zen={overviewZen}
+    alt="Groups table showing managed Unix groups, creation dates, and an expanded list of member PAM users"
+    zenAlt="Zen Unix Groups table showing each group's members, primary-group users, and current usage"
+/>
+
+<Commander>
+The table shows **Name**, **Management**, and **Created At**. Expand a row to view its PAM user members. **Management** is **Managed** for Sylve-controlled groups and **External** for read-only directory groups. The default `sylve_g` group is shown as **Default Sylve Group (sylve_g)**.
+</Commander>
+
+<Zen>
+The table shows **Group**, **Members**, **Primary For**, and **Used By**. Use the edit button in a group's **Members** column to change its members. Externally managed groups show **Managed outside Sylve**.
+</Zen>
 
 :::note
-These Unix groups control host filesystem and service access. They are separate from **Data Center → Permissions → Groups**, which organize Sylve accounts for role grants.
+These Unix groups control host filesystem and service access. They are separate from **Data Center → Permissions → Groups**, which organizes Sylve accounts for role grants.
 :::
-
 
 ## Groups and Samba shares
 
-Managed groups are the recommended way to grant the same Samba access to several people. Add the PAM users to a group here, then assign that group as a read-only or writable group on the relevant Samba share.
+Managed groups are the recommended way to grant the same Samba access to several people. Add the PAM users to a group here, then assign the group as read-only or writable on the relevant Samba share.
 
-Membership alone does not give a user access to every Samba share. The group must be selected on the share, and each person must also have a Samba user credential to authenticate to a non-guest share. Create that credential with **Samba User** when creating the PAM user, or select **Create or update Samba user** while editing it.
+Membership alone does not grant access to every Samba share. The group must be selected on the share, and each person also needs a Samba user credential to authenticate to a non-guest share. Create it with <Commander inline>**Samba User**</Commander><Zen inline>**Create a Samba Account**</Zen> when creating the PAM user, or select <Commander inline>**Create or update Samba user**</Commander><Zen inline>**Create or Update**</Zen> while editing it.
 
-If the same group is assigned both read-only and writable access to a share, writable access takes precedence. Guest shares do not use individual users or groups.
+Writable access takes precedence if a group is assigned both read-only and writable access to a share. Guest shares do not use individual users or groups.
 
 ## Create a group
 
-Select **New Group**, enter a unique group name, then select one or more PAM users as members. A group must have at least one member when it is created.
+Select **New Group**, enter a unique group name, and select one or more PAM users as members. A group must have at least one member when created.
 
 | Field | Description |
 | --- | --- |
-| Name | The managed Unix group name. Choose a clear, durable name because it can be used by filesystem and share permissions. |
-| Users | PAM users that should belong to the group. Local users are not available because they do not exist on the operating system. |
+| Name | The managed Unix group name. Choose a clear, durable name; filesystem and share permissions use it. |
+| Members | PAM users that belong to the group. Local users are not available because they have no Unix accounts. |
 
-![New Group form with a managed group name and selected PAM user members](./authentication-group-create.webp)
+<ModeImage
+    commander={create}
+    zen={createZen}
+    alt="New Group form with a managed group name and selected PAM user members"
+    zenAlt="Zen New Group dialog with the name backup-operators and selected PAM user members"
+/>
 
 ## View and edit members
 
-Expand a group in the table to see its current members. Use **Edit Users** to add or remove PAM users. Member changes are applied to the managed Unix group as well as Sylve’s record.
+<Commander>
+Expand a group to see its current members. Use **Edit Users** to add or remove PAM users; changes apply to both the managed Unix group and Sylve's record.
+</Commander>
 
-Be deliberate when changing a primary group. Sylve prevents removing a user from their primary group through this screen. It also keeps `root` in the protected `wheel` group.
+<Zen>
+Use the edit button in a group's **Members** column to open **Members of _group_**. Changes apply to both the managed Unix group and Sylve's record.
+</Zen>
 
-![Edit Users dialog for a managed group, showing the available and selected PAM user members](./authentication-group-members.webp)
+Be deliberate when changing a primary group. Sylve prevents removing a user from their primary group here and keeps `root` in the protected `wheel` group.
+
+<ModeImage
+    commander={members}
+    zen={membersZen}
+    alt="Edit Users dialog for a managed group, showing the available and selected PAM user members"
+    zenAlt="Zen Members of operators dialog listing available and selected PAM users with a Save Members action"
+/>
 
 ## Delete a group
 
 Deleting a group removes the managed Unix group and its Sylve group record. It does **not** delete its user accounts.
 
-Deletion is blocked when the group is a user’s primary group or when a Samba share still references it. Reassign the affected users or share before trying again. The built-in `sylve_g` and `wheel` groups are protected and cannot be deleted.
+<Zen>
+Open the group's actions menu and choose **Delete…**, then confirm.
+</Zen>
 
-Avoid removing a group until you have checked filesystem ownership, ACLs, Samba shares, service accounts, and scheduled jobs that may rely on it.
+Deletion is blocked while the group is a user's primary group or a Samba share references it; reassign the affected users or share first. The built-in `sylve_g` and `wheel` groups are protected and cannot be deleted.
+
+Before removing a group, check filesystem ownership, ACLs, Samba shares, service accounts, and scheduled jobs that may rely on it.
