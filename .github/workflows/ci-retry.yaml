@@ -4,7 +4,9 @@ run-name: ${{ github.event.workflow_run.display_title }}
 # Some GitHub runner hosts don't expose nested virtualization, which bhyve needs,
 # and GitHub's release downloads (anyvm.py for the FreeBSD VM) sometimes return
 # 504s for a while. Re-run those infrastructure failures until they pass, waiting
-# a little longer each time. Real failures aren't retried.
+# a little longer each time. The FreeBSD VM also sometimes stops answering ssh
+# mid-run; a change that hangs the VM fails the same way, so that one is only
+# retried twice. Real failures aren't retried.
 on:
   workflow_run:
     workflows: [CI]
@@ -25,9 +27,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ github.event.workflow_run.id }}
           RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        # Match GitHub's ##[error] lines only. The log also echoes each step's
+        # script, and ci.yaml's script contains these messages as plain text.
         run: |
-          if gh run view "$RUN_ID" --repo "$GITHUB_REPOSITORY" --log-failed |
-            grep -qE 'nested virtualization unavailable|Could not download anyvm\.py'; then
+          log="$(gh run view "$RUN_ID" --repo "$GITHUB_REPOSITORY" --log-failed)"
+          if grep -qE '##\[error\](nested virtualization unavailable|Could not download anyvm\.py)' <<<"$log" ||
+            { [ "$RUN_ATTEMPT" -lt 3 ] && grep -qF '##[error]ssh exited with code 255' <<<"$log"; }; then
             sleep $(( RUN_ATTEMPT < 5 ? RUN_ATTEMPT * 60 : 300 ))
             gh run rerun "$RUN_ID" --repo "$GITHUB_REPOSITORY" --failed
           else
