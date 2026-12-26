@@ -5,7 +5,7 @@
 	import Button from '$lib/components/ui/button/button.svelte';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import type { KerberosSettings } from '$lib/types/directory-services';
-	import { handleAPIError } from '$lib/utils/http';
+	import { reportDirectoryServiceError } from '$lib/utils/directory-services';
 	import { toast } from 'svelte-sonner';
 	import { onDestroy, untrack } from 'svelte';
 
@@ -30,7 +30,7 @@
 			const result = await updateKerberosSettings(form, { hostname: targetNode });
 			if (!mounted) return;
 			if (result.status === 'error') {
-				handleAPIError(result);
+				reportDirectoryServiceError(result);
 				return;
 			}
 			toast.success('Kerberos settings updated', { position: 'bottom-center' });

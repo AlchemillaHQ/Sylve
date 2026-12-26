@@ -173,7 +173,11 @@
 					<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
 						<CustomValueInput
 							label="Username"
-							placeholder={leave ? 'Optional; machine account by default' : 'joinuser@EXAMPLE.COM'}
+							placeholder={leave
+								? ad.keytabId
+									? 'Optional; configured keytab by default'
+									: 'Optional; machine account by default'
+								: 'joinuser@EXAMPLE.COM'}
 							bind:value={username}
 							disabled={busy}
 							autocomplete="off"

@@ -206,7 +206,9 @@ under sponsorship from the FreeBSD Foundation.
 				id="{id}-username"
 				label="Username"
 				help={leaving
-					? 'A domain account that can remove computers. Leave both empty to use this node’s own account.'
+					? current.keytabId
+						? `A domain account that can remove computers. Leave both empty to use the keytab principal ${current.kerberosPrincipal}.`
+						: 'A domain account that can remove computers. Leave both empty to use this node’s own account.'
 					: 'A domain account that can join computers, like joinuser or joinuser@AD.EXAMPLE.COM.'}
 				error={shown('username', usernameIssue)}
 			>
