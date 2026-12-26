@@ -313,33 +313,133 @@ func TestDeleteInitiatorLogsOutBeforeRemovingConfigAndRecord(t *testing.T) {
 	}
 }
 
-func TestDeleteInitiatorLogoutFailurePreservesRecord(t *testing.T) {
-	svc := newInitiatorTestService(t)
-	initiator := iscsiModels.ISCSIInitiator{
-		Nickname:      "fblock0",
-		TargetAddress: "192.0.2.10",
-		TargetName:    "iqn.2025-01.com.example:target0",
-		AuthMethod:    "None",
-	}
-	if err := svc.DB.Create(&initiator).Error; err != nil {
-		t.Fatalf("create fixture: %v", err)
-	}
+const (
+	noInitiatorSessions     = `{"__version": "1", "iscsictl": {}}`
+	sessionTarget0Portal    = `{"__version": "1", "iscsictl": {"session": [{"name":"iqn.2025-01.com.example:target0","portal":"192.0.2.10","state":"Disconnected"}]}}`
+	sessionTarget0Elsewhere = `{"__version": "1", "iscsictl": {"session": [{"name":"iqn.2025-01.com.example:target0","portal":"192.0.2.11","state":"Connected"}]}}`
+)
 
-	restoreCommand := utils.SetCommandWithContextForTest(func(string, ...string) *exec.Cmd {
-		return exec.Command("/usr/bin/false")
-	})
-	t.Cleanup(restoreCommand)
+func stubFailedSessionRemoval(t *testing.T, sessions string) *[][]string {
+	t.Helper()
+	var calls [][]string
+	t.Cleanup(utils.SetCommandWithContextForTest(func(command string, args ...string) *exec.Cmd {
+		calls = append(calls, append([]string{command}, args...))
+		switch {
+		case slices.Contains(args, "-L") && sessions != "":
+			return exec.Command("/usr/bin/printf", "%s", sessions)
+		case slices.Contains(args, "-An"):
+			return exec.Command("/usr/bin/true")
+		default:
+			return exec.Command("/usr/bin/false")
+		}
+	}))
+	return &calls
+}
 
-	err := svc.DeleteInitiator(initiator.ID)
-	if !errors.Is(err, ErrRuntimeFailed) || err.Error() != "failed_to_remove_iscsi_session" {
-		t.Fatalf("error = %v, want failed_to_remove_iscsi_session runtime failure", err)
+func TestDeleteInitiatorSessionRemoval(t *testing.T) {
+	tests := []struct {
+		name     string
+		sessions string
+		deleted  bool
+	}{
+		{name: "no session", sessions: noInitiatorSessions, deleted: true},
+		{name: "session on another portal", sessions: sessionTarget0Elsewhere, deleted: true},
+		{name: "session remains", sessions: sessionTarget0Portal},
+		{name: "sessions cannot be listed"},
 	}
-	var count int64
-	if err := svc.DB.Model(&iscsiModels.ISCSIInitiator{}).Where("id = ?", initiator.ID).Count(&count).Error; err != nil {
-		t.Fatalf("count initiator: %v", err)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			svc := newInitiatorTestService(t)
+			setInitiatorConfigPathForTest(t, t.TempDir()+"/iscsi.conf")
+			initiator := iscsiModels.ISCSIInitiator{
+				Nickname:      "fblock0",
+				TargetAddress: "192.0.2.10",
+				TargetName:    "iqn.2025-01.com.example:target0",
+				AuthMethod:    "None",
+			}
+			if err := svc.DB.Create(&initiator).Error; err != nil {
+				t.Fatalf("create fixture: %v", err)
+			}
+			if err := svc.writeConfig(false); err != nil {
+				t.Fatalf("write initial config: %v", err)
+			}
+			stubFailedSessionRemoval(t, tt.sessions)
+
+			err := svc.DeleteInitiator(initiator.ID)
+			var count int64
+			if err := svc.DB.Model(&iscsiModels.ISCSIInitiator{}).Where("id = ?", initiator.ID).Count(&count).Error; err != nil {
+				t.Fatalf("count initiator: %v", err)
+			}
+			config, readErr := os.ReadFile(configPath)
+			if readErr != nil {
+				t.Fatalf("read config: %v", readErr)
+			}
+			if tt.deleted {
+				if err != nil || count != 0 || strings.Contains(string(config), "fblock0 {") {
+					t.Fatalf("error = %v, count = %d, config = %q; want the initiator deleted", err, count, config)
+				}
+				return
+			}
+			if !errors.Is(err, ErrRuntimeFailed) || err.Error() != "failed_to_remove_iscsi_session" {
+				t.Fatalf("error = %v, want failed_to_remove_iscsi_session runtime failure", err)
+			}
+			if count != 1 || !strings.Contains(string(config), "fblock0 {") {
+				t.Fatalf("count = %d, config = %q; want the initiator kept", count, config)
+			}
+		})
 	}
-	if count != 1 {
-		t.Fatalf("initiator count = %d, want 1", count)
+}
+
+func TestUpdateInitiatorSessionRemoval(t *testing.T) {
+	tests := []struct {
+		name     string
+		sessions string
+		updated  bool
+	}{
+		{name: "no session", sessions: noInitiatorSessions, updated: true},
+		{name: "session remains", sessions: sessionTarget0Portal},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			svc := newInitiatorTestService(t)
+			setInitiatorConfigPathForTest(t, t.TempDir()+"/iscsi.conf")
+			initiator := iscsiModels.ISCSIInitiator{
+				Nickname:      "old-name",
+				TargetAddress: "192.0.2.10",
+				TargetName:    "iqn.2025-01.com.example:target0",
+				AuthMethod:    "None",
+			}
+			if err := svc.DB.Create(&initiator).Error; err != nil {
+				t.Fatalf("create fixture: %v", err)
+			}
+			if err := svc.writeConfig(false); err != nil {
+				t.Fatalf("write initial config: %v", err)
+			}
+			calls := stubFailedSessionRemoval(t, tt.sessions)
+
+			err := svc.UpdateInitiator(initiator.ID, "new-name", initiator.TargetAddress, initiator.TargetName, "", "None", "", "", "", "")
+			var stored iscsiModels.ISCSIInitiator
+			if err := svc.DB.First(&stored, initiator.ID).Error; err != nil {
+				t.Fatalf("load initiator: %v", err)
+			}
+			if !tt.updated {
+				if !errors.Is(err, ErrRuntimeFailed) || err.Error() != "failed_to_remove_iscsi_session" || stored.Nickname != "old-name" {
+					t.Fatalf("error = %v, nickname = %q; want failed_to_remove_iscsi_session and old-name kept", err, stored.Nickname)
+				}
+				return
+			}
+			if err != nil || stored.Nickname != "new-name" {
+				t.Fatalf("error = %v, nickname = %q; want new-name saved", err, stored.Nickname)
+			}
+			want := [][]string{
+				{"/usr/bin/iscsictl", "-c", configPath, "-Rn", "old-name"},
+				{"/usr/bin/iscsictl", "-c", configPath, "--libxo", "json", "-L"},
+				{"/usr/bin/iscsictl", "-c", configPath, "-An", "new-name"},
+			}
+			if !slices.EqualFunc(*calls, want, slices.Equal[[]string]) {
+				t.Fatalf("commands = %#v, want %#v", *calls, want)
+			}
+		})
 	}
 }
 

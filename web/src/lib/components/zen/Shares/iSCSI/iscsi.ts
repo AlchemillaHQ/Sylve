@@ -404,8 +404,7 @@ const REQUEST_ERRORS: Record<string, string> = {
 	initiator_in_use_by_zfs_pool: 'A ZFS pool uses its disks. Export the pool first.',
 	unable_to_verify_initiator_not_in_use:
 		'Sylve couldn’t check whether a ZFS pool uses its disks. Try again.',
-	failed_to_remove_iscsi_session:
-		'Its session couldn’t be closed first. If it isn’t connected, connect it once and try again.',
+	failed_to_remove_iscsi_session: 'Its session couldn’t be closed. Try again.',
 	failed_to_connect_initiator: 'It couldn’t be connected.'
 };
 

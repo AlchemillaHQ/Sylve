@@ -106,6 +106,22 @@ func (s *Service) ensureInitiatorMutationAllowed(initiator iscsiModels.ISCSIInit
 	return nil
 }
 
+func (s *Service) removeInitiatorSession(initiator iscsiModels.ISCSIInitiator) error {
+	_, removeErr := s.runInitiatorCommand("-Rn", initiator.Nickname)
+	if removeErr == nil {
+		return nil
+	}
+	sessions, err := s.initiatorSessions()
+	if err != nil {
+		return errors.Join(removeErr, err)
+	}
+	if key, ok := initiatorSessionKey(initiator); !ok || sessions[key] {
+		return removeErr
+	}
+	logger.L.Debug().Err(removeErr).Uint("initiator_id", initiator.ID).Msg("iSCSI initiator had no session to remove")
+	return nil
+}
+
 func (s *Service) CreateInitiator(nickname, targetAddress, targetName, initiatorName, authMethod, chapName, chapSecret, tgtChapName, tgtChapSecret string) error {
 	s.mutationMu.Lock()
 	defer s.mutationMu.Unlock()
@@ -238,7 +254,6 @@ func (s *Service) UpdateInitiator(id uint, nickname, targetAddress, targetName, 
 		}
 		return fmt.Errorf("failed_to_get_initiator: %w", err)
 	}
-	previousNickname := initiator.Nickname
 
 	if initiator.Nickname != nickname {
 		var duplicateCount int64
@@ -274,7 +289,7 @@ func (s *Service) UpdateInitiator(id uint, nickname, targetAddress, targetName, 
 	}
 	// Nickname-based removal reads the current entry from iscsi.conf, so the
 	// old session must be removed before changing the record or config file.
-	if _, err := s.runInitiatorCommand("-Rn", previousNickname); err != nil {
+	if err := s.removeInitiatorSession(initiator); err != nil {
 		logger.L.Error().Err(err).Uint("initiator_id", id).Msg("failed to remove previous iSCSI initiator session")
 		return runtimeFailed("failed_to_remove_iscsi_session", err)
 	}
@@ -322,7 +337,7 @@ func (s *Service) DeleteInitiator(id uint) error {
 	}
 	// Keep the nickname in iscsi.conf until iscsictl has used it to identify
 	// and remove the live session.
-	if _, err := s.runInitiatorCommand("-Rn", initiator.Nickname); err != nil {
+	if err := s.removeInitiatorSession(initiator); err != nil {
 		logger.L.Error().Err(err).Uint("initiator_id", id).Msg("failed to remove iSCSI initiator session")
 		return runtimeFailed("failed_to_remove_iscsi_session", err)
 	}

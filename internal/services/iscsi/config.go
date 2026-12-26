@@ -151,6 +151,30 @@ type initiatorSessionList struct {
 	} `json:"iscsictl"`
 }
 
+func (s *Service) initiatorSessions() (map[string]bool, error) {
+	out, err := s.runInitiatorCommand("--libxo", "json", "-L")
+	if err != nil {
+		return nil, err
+	}
+	var listed initiatorSessionList
+	if err := json.Unmarshal([]byte(out), &listed); err != nil {
+		return nil, errors.New("invalid_initiator_session_list")
+	}
+	existing := make(map[string]bool, len(listed.ISCSICtl.Sessions))
+	for _, session := range listed.ISCSICtl.Sessions {
+		existing[session.Name+"\x00"+session.Portal] = true
+	}
+	return existing, nil
+}
+
+func initiatorSessionKey(initiator iscsiModels.ISCSIInitiator) (string, bool) {
+	address, err := normalizeInitiatorTargetAddress(initiator.TargetAddress)
+	if err != nil {
+		return "", false
+	}
+	return initiator.TargetName + "\x00" + address, true
+}
+
 func (s *Service) addMissingSessions() error {
 	var initiators []iscsiModels.ISCSIInitiator
 	if err := s.DB.Order("id").Find(&initiators).Error; err != nil {
@@ -159,22 +183,13 @@ func (s *Service) addMissingSessions() error {
 	if len(initiators) == 0 {
 		return nil
 	}
-	out, err := s.runInitiatorCommand("--libxo", "json", "-L")
+	existing, err := s.initiatorSessions()
 	if err != nil {
 		return err
 	}
-	var listed initiatorSessionList
-	if err := json.Unmarshal([]byte(out), &listed); err != nil {
-		return errors.New("invalid_initiator_session_list")
-	}
-	existing := make(map[string]bool, len(listed.ISCSICtl.Sessions))
-	for _, session := range listed.ISCSICtl.Sessions {
-		existing[session.Name+"\x00"+session.Portal] = true
-	}
 	var failed error
 	for _, initiator := range initiators {
-		address, err := normalizeInitiatorTargetAddress(initiator.TargetAddress)
-		if err == nil && existing[initiator.TargetName+"\x00"+address] {
+		if key, ok := initiatorSessionKey(initiator); ok && existing[key] {
 			continue
 		}
 		if _, err := s.runInitiatorCommand("-An", initiator.Nickname); err != nil {
