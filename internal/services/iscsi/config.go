@@ -119,12 +119,39 @@ func (s *Service) WriteConfig(reload bool) error {
 	return s.writeConfig(reload)
 }
 
+func backupUnmanagedConfig(path string) error {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return err
+	}
+	if strings.HasPrefix(string(data), configMarker+"\n") {
+		return nil
+	}
+
+	backupPath := path + ".pre-sylve"
+	exists, err := utils.FileExists(backupPath)
+	if err != nil {
+		return err
+	}
+	if exists {
+		return os.Chmod(backupPath, 0600)
+	}
+	return utils.AtomicWriteFile(backupPath, data, 0600)
+}
+
 func (s *Service) writeConfig(reload bool) error {
 	cfg, err := s.generateConfig()
 	if err != nil {
 		return err
 	}
 
+	if err := backupUnmanagedConfig(s.initiatorPath()); err != nil {
+		logger.L.Error().Err(err).Msg("failed to back up unmanaged iSCSI initiator config")
+		return applyFailed("failed_to_backup_iscsi_config", err)
+	}
 	if err := utils.AtomicWriteFile(s.initiatorPath(), []byte(cfg), 0600); err != nil {
 		logger.L.Error().Err(err).Msg("failed to write iSCSI initiator config")
 		return applyFailed("failed_to_write_iscsi_config", err)
@@ -720,6 +747,10 @@ func (s *Service) writeTargetConfig(reload bool) error {
 }
 
 func (s *Service) writePreparedTargets(ctx context.Context, text string, state *targetConfiguration, reload bool) error {
+	if err := backupUnmanagedConfig(s.targetPath()); err != nil {
+		logger.L.Error().Err(err).Msg("failed to back up unmanaged iSCSI target config")
+		return applyFailed("failed_to_backup_target_config", err)
+	}
 	enabled, err := s.desiredTargetEnabled()
 	if err != nil {
 		return applyFailed("failed_to_read_target_service_state", nil)

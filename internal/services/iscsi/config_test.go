@@ -56,6 +56,154 @@ func TestWriteConfigReplacesExistingFileWithMode0600(t *testing.T) {
 	}
 }
 
+func TestBackupUnmanagedConfig(t *testing.T) {
+	tests := []struct {
+		name     string
+		content  string
+		missing  bool
+		existing string
+		want     string
+	}{
+		{name: "unmanaged", content: "chapiname = user;\nchapsecret = secretpassw0rd;\n", want: "chapiname = user;\nchapsecret = secretpassw0rd;\n"},
+		{name: "managed", content: configMarker + "\n"},
+		{name: "marker not first", content: "# unmanaged file\n" + configMarker + "\n", want: "# unmanaged file\n" + configMarker + "\n"},
+		{name: "existing backup kept", content: "new unmanaged config\n", existing: "original backup\n", want: "original backup\n"},
+		{name: "missing", missing: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "ctl.conf")
+			backup := path + ".pre-sylve"
+			if !tt.missing {
+				if err := os.WriteFile(path, []byte(tt.content), 0644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if tt.existing != "" {
+				if err := os.WriteFile(backup, []byte(tt.existing), 0644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := backupUnmanagedConfig(path); err != nil {
+				t.Fatalf("backupUnmanagedConfig: %v", err)
+			}
+			got, err := os.ReadFile(backup)
+			if tt.want == "" {
+				if !os.IsNotExist(err) {
+					t.Fatalf("unexpected backup %q: %v", got, err)
+				}
+				return
+			}
+			if err != nil || string(got) != tt.want {
+				t.Fatalf("backup = %q, %v; want %q", got, err, tt.want)
+			}
+			info, err := os.Stat(backup)
+			if err != nil || info.Mode().Perm() != 0600 {
+				t.Fatalf("backup mode = %v, %v; want 600", info, err)
+			}
+		})
+	}
+}
+
+func TestSetEnabledBacksUpUnmanagedConfigs(t *testing.T) {
+	svc := newTargetTestService(t)
+	if err := svc.SetEnabled(false); err != nil {
+		t.Fatal(err)
+	}
+	originals := map[string]string{
+		svc.initiatorPath(): "fblock0 { targetaddress = 192.0.2.10; targetname = iqn.2025-01.com.example:target0; }\n",
+		svc.targetPath():    "portal-group pg0 { listen 0.0.0.0 }\n",
+	}
+	for path, content := range originals {
+		if err := os.WriteFile(path, []byte(content), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if err := svc.SetEnabled(true); err != nil {
+		t.Fatalf("SetEnabled: %v", err)
+	}
+	for path, content := range originals {
+		backup, err := os.ReadFile(path + ".pre-sylve")
+		if err != nil || string(backup) != content {
+			t.Fatalf("%s backup = %q, %v; want %q", path, backup, err, content)
+		}
+		current, err := os.ReadFile(path)
+		if err != nil || !strings.HasPrefix(string(current), configMarker+"\n") {
+			t.Fatalf("%s = %q, %v; want a managed file", path, current, err)
+		}
+	}
+}
+
+func TestDisabledTargetMutationBacksUpUnmanagedConfig(t *testing.T) {
+	svc := newTargetTestService(t)
+	if err := svc.SetEnabled(false); err != nil {
+		t.Fatal(err)
+	}
+	const original = "portal-group pg0 { listen 0.0.0.0 }\n"
+	if err := os.WriteFile(svc.targetPath(), []byte(original), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := svc.CreateTarget("iqn.2025-01.com.example:target0", "", "None", "", "", "", ""); err != nil {
+		t.Fatalf("CreateTarget: %v", err)
+	}
+	backup, err := os.ReadFile(svc.targetPath() + ".pre-sylve")
+	if err != nil || string(backup) != original {
+		t.Fatalf("backup = %q, %v; want %q", backup, err, original)
+	}
+}
+
+func TestBackupFailureBlocksConfigWrites(t *testing.T) {
+	const original = "unmanaged config\n"
+	prepare := func(t *testing.T, path string) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(original), 0644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Mkdir(path+".pre-sylve", 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	unchanged := func(t *testing.T, path string) {
+		t.Helper()
+		if current, err := os.ReadFile(path); err != nil || string(current) != original {
+			t.Fatalf("%s = %q, %v; want it unchanged", path, current, err)
+		}
+	}
+
+	t.Run("initiator", func(t *testing.T) {
+		svc := newInitiatorTestService(t)
+		path := filepath.Join(t.TempDir(), "iscsi.conf")
+		setInitiatorConfigPathForTest(t, path)
+		prepare(t, path)
+
+		err := svc.WriteConfig(false)
+		if !errors.Is(err, ErrApplyFailed) || err.Error() != "failed_to_backup_iscsi_config" {
+			t.Fatalf("error = %v, want failed_to_backup_iscsi_config", err)
+		}
+		unchanged(t, path)
+	})
+
+	t.Run("target", func(t *testing.T) {
+		svc := newTargetTestService(t)
+		prepare(t, svc.targetPath())
+		run := svc.runtime.run
+		svc.runtime.run = func(ctx context.Context, input, command string, args ...string) (string, error) {
+			if command == "/usr/sbin/service" && len(args) > 0 && args[0] == "ctld" {
+				t.Fatalf("target service touched before the backup: %v", args)
+			}
+			return run(ctx, input, command, args...)
+		}
+
+		err := svc.WriteTargetConfig(true)
+		if !errors.Is(err, ErrApplyFailed) || err.Error() != "failed_to_backup_target_config" {
+			t.Fatalf("error = %v, want failed_to_backup_target_config", err)
+		}
+		unchanged(t, svc.targetPath())
+	})
+}
+
 func TestWriteTargetConfigValidationFailurePreservesActiveFile(t *testing.T) {
 	svc := newTargetTestService(t)
 	path := svc.targetPath()
