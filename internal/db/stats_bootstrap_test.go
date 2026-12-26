@@ -52,20 +52,13 @@ func TestResolveStatsAvailability(t *testing.T) {
 			wantState: StatsHistoryAvailable,
 		},
 		{
-			name:      "after 30 days resolves weekly",
+			name:      "after 30 days is outside supported range",
 			latestAt:  timePointer(now.Add(-30*day - time.Second)),
-			wantStep:  statsStepPointer(GFSStepWeekly),
-			wantState: StatsHistoryAvailable,
+			wantState: StatsHistoryOutsideSupportedRange,
 		},
 		{
-			name:      "exactly 70 days resolves weekly",
+			name:      "retained 70 day history is outside supported range",
 			latestAt:  timePointer(now.Add(-70 * day)),
-			wantStep:  statsStepPointer(GFSStepWeekly),
-			wantState: StatsHistoryAvailable,
-		},
-		{
-			name:      "after 70 days is outside supported range",
-			latestAt:  timePointer(now.Add(-70*day - time.Second)),
 			wantState: StatsHistoryOutsideSupportedRange,
 		},
 		{

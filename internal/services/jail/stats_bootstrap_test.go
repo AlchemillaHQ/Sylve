@@ -31,7 +31,7 @@ func newJailStatsTestService(t *testing.T) (*Service, jailModels.Jail) {
 	return &Service{DB: database}, jail
 }
 
-func TestGetJailUsageBootstrapReturnsConsistentWeeklySnapshot(t *testing.T) {
+func TestGetJailUsageBootstrapTreatsHistoryOlderThan30DaysAsOutsideRange(t *testing.T) {
 	service, jail := newJailStatsTestService(t)
 	now := time.Date(2026, time.August, 3, 12, 0, 0, 0, time.UTC)
 	stats := []jailModels.JailStats{
@@ -47,14 +47,14 @@ func TestGetJailUsageBootstrapReturnsConsistentWeeklySnapshot(t *testing.T) {
 	if err != nil {
 		t.Fatalf("get jail usage bootstrap: %v", err)
 	}
-	if got.ResolvedStep == nil || *got.ResolvedStep != db.GFSStepWeekly {
-		t.Fatalf("resolved step = %v, want weekly", got.ResolvedStep)
+	if got.ResolvedStep != nil {
+		t.Fatalf("resolved step = %v, want nil", *got.ResolvedStep)
 	}
-	if got.HistoryState != db.StatsHistoryAvailable {
-		t.Fatalf("history state = %q, want available", got.HistoryState)
+	if got.HistoryState != db.StatsHistoryOutsideSupportedRange {
+		t.Fatalf("history state = %q, want outside-supported-range", got.HistoryState)
 	}
-	if len(got.Points) != 3 || got.Points[2].CPUUsage != 3 {
-		t.Fatalf("points = %+v, want all points in the weekly window", got.Points)
+	if got.Points == nil || len(got.Points) != 0 {
+		t.Fatalf("points = %+v, want an empty non-nil array", got.Points)
 	}
 	if got.LastSampleAt == nil || !got.LastSampleAt.Equal(stats[2].CreatedAt) {
 		t.Fatalf("last sample = %v, want %v", got.LastSampleAt, stats[2].CreatedAt)

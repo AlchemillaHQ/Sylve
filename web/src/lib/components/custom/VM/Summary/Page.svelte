@@ -264,8 +264,8 @@
 		}
 		if (activeStats.historyState === 'outside-supported-range') {
 			return activeStats.lastSampleAt
-				? `Last telemetry was recorded ${dateToAgo(activeStats.lastSampleAt)}; graph history is available for 70 days.`
-				: 'The last telemetry is outside the supported 70-day graph range.';
+				? `Last telemetry was recorded ${dateToAgo(activeStats.lastSampleAt)}; graphs cover the last 30 days.`
+				: 'The last telemetry is older than the 30 days the graphs cover.';
 		}
 		if (statsPoints.length === 0) return 'No samples exist in the selected time range.';
 		return '';

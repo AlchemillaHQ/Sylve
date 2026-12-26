@@ -55,6 +55,5 @@ export type GFSStep = z.infer<typeof GFSStepSchema>;
 export const GUEST_STATS_RANGES: { label: string; value: GFSStep }[] = [
 	{ label: 'Last Hour', value: 'minutely' },
 	{ label: 'Last 24 Hours', value: 'hourly' },
-	{ label: 'Last 30 Days', value: 'daily' },
-	{ label: 'Last 70 Days', value: 'weekly' }
+	{ label: 'Last 30 Days', value: 'daily' }
 ];
