@@ -3,42 +3,100 @@ title: Settings
 description: Configure the Samba server identity, network binding, and Apple SMB support.
 ---
 
+import { Image } from 'astro:assets';
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
 import sambaSettingsOverview from './samba-settings-overview.webp';
+import sambaSettingsOverviewZen from './samba-settings-overview-zen.webp';
 import sambaSettingsUpdate from './samba-settings-update.webp';
+import sambaSettingsUpdateZen from './samba-settings-update-zen.webp';
+import sambaConnectedClientsZen from './samba-connected-clients-zen.webp';
 
-The Samba Settings page shows the active global configuration. Select **Update** to change it. These settings control the SMB server as a whole, while share-specific access and options are configured on the [Shares](/guides/node/storage/samba/shares/) page.
+These settings control the SMB server as a whole, while share-specific access and options are configured on the [Shares](/guides/node/storage/samba/shares/) page. The Samba service must be turned on in Services before they can be changed.
 
-<img src={sambaSettingsOverview.src} alt="Samba Settings table showing the server identity, interface restrictions, Apple extensions, mDNS advertisement, and Extra Global Configuration status" />
+<Commander>
+
+The Samba Settings page shows the active global configuration. Select **Update** to change it.
+
+</Commander>
+
+<Zen>
+
+The **Settings** page is a form with **Server**, **Network**, **Apple & Discovery**, and **Advanced Settings** sections. A status strip at the top shows whether Samba is running, its version, and how many clients are connected.
+
+</Zen>
+
+<ModeImage
+  commander={sambaSettingsOverview}
+  zen={sambaSettingsOverviewZen}
+  alt="Samba Settings table showing the server identity, interface restrictions, Apple extensions, mDNS advertisement, and Extra Global Configuration status"
+  zenAlt="Zen Samba Settings with Samba 4.23.13 running and 1 client connected, the workgroup WORKGROUP, description Sylve SMB Server, character set UTF-8, interfaces lo0 and WAN (bridge0), Listen Only on These Interfaces on, Apple Extensions off, and Advertise on the Network on"
+/>
 
 ## Update Samba settings
 
-Changing settings validates the requested values, rewrites the Samba configuration, and reloads Samba. If selected interfaces no longer exist, Sylve removes them from the saved selection. If no valid interface remains, it falls back to `lo0`.
+<Commander>
 
-<img src={sambaSettingsUpdate.src} alt="Update Samba Configuration dialog with server identity, interface restrictions, Apple extensions, mDNS advertisement, and an extra global Samba directive" />
+Select **Update**, change the settings in the **Update Samba Configuration** dialog, and select **Save**.
+
+</Commander>
+
+<Zen>
+
+Change the fields, then select **Save Changes** in the bar at the bottom; **Reset** discards your changes. Problems appear next to the field's label. When clients are connected, the bar says how many will be disconnected, and Sylve asks before restarting Samba. While Active Directory manages the node, the workgroup is set by the domain and cannot be changed here.
+
+</Zen>
+
+Saving validates the settings and checks the complete configuration with `testparm`; if Samba rejects it, nothing is saved. Sylve then rewrites the configuration and **restarts Samba, which disconnects connected clients**. Most clients reconnect on their own. If the settings were saved but Samba could not restart, Sylve says so; check that Samba is running.
+
+<ModeImage
+  commander={sambaSettingsUpdate}
+  zen={sambaSettingsUpdateZen}
+  alt="Update Samba Configuration dialog with server identity, interface restrictions, Apple extensions, mDNS advertisement, and an extra global Samba directive"
+  zenAlt="Zen Samba Settings with the description changed to Zeus File Server, Advanced Settings open with an empty Extra Configuration box, and the bar warning about unsaved changes and that saving restarts Samba, disconnecting 1 connected client"
+/>
 
 | Option | Behavior |
 | --- | --- |
-| Unix Charset | Character encoding Samba uses for Unix filenames. Required and must be supported by the node. Default deployments normally use `UTF-8`. |
-| Workgroup | SMB workgroup name announced by the server. Required and validated as a Samba workgroup name. Use the same value as Windows clients or your existing SMB environment when appropriate. |
-| Server String | Human-readable server description presented to SMB clients. Required. It cannot contain line breaks or a null character. |
-| Interfaces | Network interfaces Samba should use. Select one or more available non-TAP interfaces. Sylve saves their operating-system interface names, while the table shows a description when one is available. |
-| Bind Interfaces Only | Restricts Samba to the selected interfaces. Enable this when the SMB service must not listen on other node interfaces. |
-| Apple Extensions | Enables Apple-focused SMB extensions, including the `fruit` and `streams_xattr` modules on shares. It is required before a share can expose the Time Machine option. |
-| Advertise Samba (mDNS) | Controls whether Sylve publishes its managed Samba discovery records through mDNS. When enabled, Sylve ensures the mDNS service is enabled and rebuilds the advertisements after saving. This is enabled by default. |
-| Extra Global Configuration | Optional advanced Samba directives appended verbatim to the generated `[global]` section. Enter one directive per line. The Settings table reports only whether this field is configured. |
+| <Commander inline>Unix Charset</Commander><Zen inline>Character Set</Zen> | Character encoding Samba uses for Unix filenames. Required and must be supported by the node. Default: `UTF-8`. |
+| Workgroup | SMB workgroup name announced by the server. Required; up to 15 letters, digits, hyphens, or underscores, not starting with a hyphen. Default: `WORKGROUP`. Use the same value as Windows clients or your existing SMB environment when appropriate. |
+| <Commander inline>Server String</Commander><Zen inline>Description</Zen> | Human-readable server description presented to SMB clients. Required. One line, up to 100 bytes, not ending with a backslash. Default: `Sylve SMB Server`. |
+| Interfaces | Network interfaces Samba should use. Sylve saves their operating-system interface names. An interface that no longer exists is refused. If none are chosen, Samba listens only on `lo0`, so it is reachable from the node only. A VLAN-filtered Standard Switch cannot be chosen; choose its host VLAN interface instead. |
+| <Commander inline>Bind Interfaces Only</Commander><Zen inline>Listen Only on These Interfaces</Zen> | Restricts Samba to the selected interfaces. When off, Samba also accepts connections on every other interface of the node. On by default. |
+| Apple Extensions | Enables Apple-focused SMB extensions, including the `fruit` and `streams_xattr` modules on shares. It is required before a share can offer Time Machine. It also makes Samba require SMB2 or newer. |
+| <Commander inline>Advertise Samba (mDNS)</Commander><Zen inline>Advertise on the Network</Zen> | Controls whether Sylve publishes its managed Samba discovery records through mDNS. When enabled, Sylve ensures the mDNS service is enabled and rebuilds the advertisements after saving. This is enabled by default. |
+| <Commander inline>Extra Global Configuration</Commander><Zen inline>Extra Configuration</Zen> | Optional advanced Samba directives appended verbatim to the generated `[global]` section. Enter one directive per line. <Commander inline>The Settings table reports only whether this field is configured.</Commander><Zen inline>It is under **Advanced Settings**.</Zen> |
 
 :::caution[Extra global configuration can override managed settings]
-Sylve checks the complete generated file with `testparm` before applying it, but does not interpret or validate individual directives in **Extra Global Configuration**. Later values can override Sylve-managed values, expose data, weaken authentication, or prevent Samba from working as expected. Use this field only for a Samba option that Sylve does not expose, and test client access after saving.
+Sylve checks the complete generated file with `testparm` before applying it, but does not interpret or validate individual directives in the extra configuration. Later values can override Sylve-managed values, expose data, weaken authentication, or prevent Samba from working as expected. Use this field only for a Samba option that Sylve does not expose, such as protocol versions, encryption, or signing, and test client access after saving.
 :::
 
 :::note[mDNS behavior]
-**Advertise Samba (mDNS)** controls Samba discovery independently of Apple Extensions. Disabling it removes Sylve-managed Samba advertisements without disabling the mDNS service itself. Enabling it ensures mDNS is available and publishes applicable records: `_smb._tcp` for enabled Samba shares, plus Apple device and Time Machine records when Apple Extensions and Time Machine shares are enabled.
+Advertising controls Samba discovery independently of Apple Extensions. Disabling it removes Sylve-managed Samba advertisements without disabling the mDNS service itself. Enabling it ensures mDNS is available and, while the Samba service is on and at least one share is enabled, publishes `_smb._tcp` on port 445, plus Apple device information when Apple Extensions is on and Time Machine records for enabled Time Machine shares.
 :::
 
 :::note[Directory Services]
-When Directory Services has joined and enabled an Active Directory domain, Sylve appends the domain-member configuration and ID mappings to Samba's global configuration. **Extra Global Configuration** then rejects section headers and identity-mapping overrides such as `idmap` options, `passdb backend`, `winbind separator`, or `winbind nss info`. The Samba Server service also cannot be disabled while Directory Services depends on it.
+When Directory Services has joined and enabled an Active Directory domain, Sylve appends the domain-member configuration and ID mappings to Samba's global configuration, after the extra configuration, so the domain settings always win, including the workgroup. The extra configuration then rejects section headers and identity-mapping overrides such as `idmap` options, `passdb backend`, `username map`, `include`, `winbind separator`, or `winbind nss info`. The Samba Server service also cannot be disabled while Directory Services depends on it.
 :::
 
 :::caution
-Before enabling **Bind Interfaces Only**, verify that the selected interface has the network address your SMB clients use. Selecting the wrong interface can make every share unreachable until the setting is corrected.
+Before enabling <Commander inline>**Bind Interfaces Only**</Commander><Zen inline>**Listen Only on These Interfaces**</Zen>, verify that the selected interface has the network address your SMB clients use. Selecting the wrong interface can make every share unreachable until the setting is corrected.
 :::
+
+## Connected clients
+
+<Zen>
+
+Select the client count in the status strip, on this page or the Shares page, to open **Connected Clients**. It lists each connected client with its user, address, and SMB version, whether the connection is encrypted or signed, and the shares it has open. It only shows connections; it cannot disconnect them.
+
+<Image
+  src={sambaConnectedClientsZen}
+  alt="Connected Clients dialog with 1 client and 0 open files: randy from 127.0.0.1 over SMB 3.1.1, signed, with the TimeMachine share open"
+/>
+
+</Zen>
+
+<Commander>
+
+Commander does not list connected clients. Use `smbstatus` on the node, or switch to Zen.
+
+</Commander>

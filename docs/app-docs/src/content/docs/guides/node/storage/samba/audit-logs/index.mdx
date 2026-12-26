@@ -3,13 +3,34 @@ title: Audit Logs
 description: Review recorded Samba file-operation activity for audited shares.
 ---
 
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
 import sambaAuditLogsOverview from './samba-audit-logs-overview.webp';
+import sambaAuditLogsOverviewZen from './samba-audit-logs-overview-zen.webp';
 
-The Audit Logs page shows SMB activity recorded for shares that have **Audit logging** enabled. Enable auditing and select operations in the share's **Options** tab before expecting events here. The log watcher reads new Samba audit entries every two seconds and stores recognised events for the paginated table.
+The <Commander inline>**Audit Logs**</Commander><Zen inline>**Audit Log**</Zen> page shows SMB activity recorded for shares that have **Audit logging** enabled. Turn on auditing and select at least one operation in the share's <Commander inline>**Options**</Commander><Zen inline>**Audit**</Zen> tab before expecting events here; auditing with no operations selected records nothing. Sylve reads new Samba audit entries every two seconds and stores the events it recognises.
 
-<img src={sambaAuditLogsOverview.src} alt="Sylve Samba Audit Logs page showing recorded actions with share, user, client, client IP, count, path, target, and date columns" />
+<Commander>
+
+The table is server-paginated, newest first, and sorts by any column. It does not refresh by itself; reload the page to see new events.
+
+</Commander>
+
+<Zen>
+
+Search paths, users, shares, or clients, and narrow the log by share, action, time range (from the last hour to a custom range), or user. **Clear Filters** removes them all. The log refreshes itself every 30 seconds while the page is open. If no enabled share records activity, a note says so.
+
+</Zen>
+
+<ModeImage
+  commander={sambaAuditLogsOverview}
+  zen={sambaAuditLogsOverviewZen}
+  alt="Sylve Samba Audit Logs page showing recorded actions with share, user, client, client IP, count, path, target, and date columns"
+  zenAlt="Zen Samba Audit Log filtered to the TimeMachine share, showing randy from 127.0.0.1 connecting, creating a folder and files in MacBook-Air.backupbundle, renaming old-backup.tmp to checkpoint.tmp, deleting it, and disconnecting"
+/>
 
 ## Table fields
+
+<Commander>
 
 | Column | Meaning |
 | --- | --- |
@@ -17,11 +38,27 @@ The Audit Logs page shows SMB activity recorded for shares that have **Audit log
 | User | SMB user recorded by Samba for the operation. |
 | Client | SMB client or machine name reported by Samba. |
 | Client IP | Client address reported by Samba. |
-| Action | Recorded SMB operation. Sylve presents all supported actions with readable labels, including connection, file creation, directory creation, deletion, rename, open, close, read, and write. |
-| Count | Number of identical occurrences coalesced into this entry. Repeated syslog messages are counted rather than stored as duplicate rows. |
-| Path | Path involved in the operation, shown relative to the share's dataset mount point when the dataset is available. |
-| Target | Destination path for rename operations, also made relative to the share mount point. It is blank when the event has no target. |
-| Date | Time Sylve stored the recognised event. |
+| Action | Recorded SMB operation, such as Connect, Create File, Create Directory, Delete File/Directory, or Rename. |
+| Count | Number of identical occurrences combined into this entry. |
+| Path | Path involved in the operation, shown relative to the share's dataset mount point when the dataset is available, or `-` when it is the share itself. |
+| Target | Destination path for rename operations, also made relative to the share mount point, or `-` when the event has no target. |
+| Date | When the event happened. |
+
+</Commander>
+
+<Zen>
+
+| Column | Meaning |
+| --- | --- |
+| Time | When the event happened. Hover over it for the full date and time. |
+| User | SMB user recorded by Samba, with the client name and address below. |
+| Share | Samba share that produced the event. |
+| Action | Recorded SMB operation, such as Connect, Create Folder, Delete, or Rename. **×N** shows how many identical events were combined into this entry, and **Failed** marks an operation that failed. |
+| Path | Path involved in the operation, relative to the share's mount point, with `/` for the share itself. A rename also shows its target. Hover over it for the full path. |
+
+</Zen>
+
+Two identical events are combined when they happen in the same second, or when Samba logs a "last message repeated" line. Failed operations are recorded as well as successful ones. Sylve skips events that only probe whether a file exists, and the file-creation event Samba logs right after a new folder.
 
 ## Recorded operations
 
@@ -29,21 +66,21 @@ The share editor lets you select the following Samba audit operations:
 
 | Operation | Use |
 | --- | --- |
-| `connect` | A client connects to the share. |
-| `disconnect` | A client disconnects from the share. |
-| `create_file` | A file is created. |
-| `mkdirat` | A directory is created. |
-| `unlinkat` | A file or directory is deleted. |
-| `renameat` | A path is renamed. The table shows the source and target paths. |
-| `openat` | A file is opened. |
-| `close` | A file is closed. |
-| `read` | A client reads a file. |
-| `write` | A client writes to a file. |
+| Connect | A client connects to the share. |
+| Disconnect | A client disconnects from the share. |
+| Create File | A file is created. |
+| Create Folder (`mkdirat`) | A directory is created. |
+| Delete (`unlinkat`) | A file or directory is deleted. |
+| Rename (`renameat`) | A path is renamed. The table shows the source and target paths. |
+| Open (`openat`) | A file is opened. |
+| Close | A file is closed. |
+| Read | A client reads a file. |
+| Write | A client writes to a file. |
 
 :::note
-Audit logging can generate a large number of events, especially when auditing open, close, read, or write operations. Select only the operations needed for investigation or compliance. Sylve parses all operations available in the share editor, follows log rotation safely, and collapses repeated events into a count where Samba emits a repeated syslog message.
+Audit logging can generate a large number of events, especially when auditing open, close, read, or write operations. Select only the operations needed for investigation or compliance.
 :::
 
-Each audit record receives the retention setting of its share when it is recorded. Sylve prunes records whose positive retention period has elapsed every six hours. A retention value of `0` keeps records indefinitely.
+Samba sends audit events to syslog, which writes them to `/var/log/samba4/audit.log`; that file is rotated at 100 MB, keeping seven compressed copies. Sylve follows the rotation, and resumes where it left off after a restart.
 
-The table is server-paginated and can be sorted by ID, action, share, user, client, client IP, path, target, count, or date. It does not alter share configuration or filesystem data.
+Each audit record receives the retention setting of its share when it is recorded; records from an unknown share are kept 70 days. Sylve prunes records whose retention period has elapsed when it starts and every six hours. A retention value of `0` keeps records indefinitely. The page does not alter share configuration or filesystem data.

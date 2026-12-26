@@ -3,49 +3,120 @@ title: Shares
 description: Publish mounted ZFS filesystems as Samba shares and control their access.
 ---
 
+import { Image } from 'astro:assets';
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
 import sambaSharesOverview from './samba-shares-overview.webp';
+import sambaSharesOverviewZen from './samba-shares-overview-zen.webp';
+import sambaShareMenuZen from './samba-share-menu-zen.webp';
 import sambaShareDetails from './samba-share-details.webp';
+import sambaShareDetailsZen from './samba-share-details-zen.webp';
 import sambaShareAccess from './samba-share-access.webp';
+import sambaShareAccessZen from './samba-share-access-zen.webp';
 import sambaShareOptions from './samba-share-options.webp';
+import sambaShareOptionsZen from './samba-share-options-zen.webp';
+import sambaShareAdvancedZen from './samba-share-advanced-zen.webp';
 import sambaShareDelete from './samba-share-delete.webp';
+import sambaShareDeleteZen from './samba-share-delete-zen.webp';
 
-Samba shares publish a mounted ZFS filesystem over SMB. Each share is bound to exactly one dataset, and a dataset can belong to only one Samba share. Create the filesystem first, then use **Storage → Samba → Shares** to publish it.
+Samba shares publish a mounted ZFS filesystem over SMB. Each share is bound to exactly one dataset, and a dataset can belong to only one Samba share. Create the filesystem first, then use <Commander inline>**Storage → Samba → Shares**</Commander><Zen inline>**Shares → Samba → Shares**</Zen> to publish it.
+
+<Commander>
 
 The Shares table shows the share's status, name, dataset mount point, read and write principals, and creation time. Select a row to edit or delete that share.
 
-<img src={sambaSharesOverview.src} alt="Sylve Samba Shares page listing enabled and disabled shares with their mount points, read access, write access, and creation times" />
+</Commander>
+
+<Zen>
+
+A status strip at the top shows whether Samba is running, its version, and how many clients are connected; select the client count to see them, as described in [Settings](/guides/node/storage/samba/settings/#connected-clients). The list shows each share's status, name, dataset, who can access it, and how many clients are connected to it. Search by share name, dataset, or path. Select a share's name to edit it, or use the **…** menu at the end of its row for **Edit**, **Enable** or **Disable**, and **Delete**. Tick several shares to delete them together.
+
+A share's status is **Active**, **Disabled**, **Dataset Missing**, or **Not Mounted**. While Sylve applies a share's access to the files already in it, the status also shows the progress, and the menu has **Stop Applying Access**.
+
+</Zen>
+
+<ModeImage
+  commander={sambaSharesOverview}
+  zen={sambaSharesOverviewZen}
+  alt="Sylve Samba Shares page listing enabled and disabled shares with their mount points, read access, write access, and creation times"
+  zenAlt="Zen Samba Shares page searched for tank, with Samba 4.23.13 running and no clients connected, listing Backups as disabled with 1 user, and Media and TimeMachine as active"
+/>
+
+<Zen>
+
+<Image
+  src={sambaShareMenuZen}
+  alt="Row menu for the disabled Backups share with Edit, Enable, and Delete"
+/>
+
+</Zen>
 
 ## Create a share
 
+<Commander>
+
 Select **New**. The dialog has **Details**, **Access**, and **Options** tabs. Configure all three before selecting **Create Share**.
+
+</Commander>
+
+<Zen>
+
+Select **New Share**. The dialog has **General**, **Access**, **Audit**, and **Advanced** tabs; a tab with a problem is marked, and problems appear next to the field's label. Select **Create Share** when you are done.
+
+</Zen>
+
+Saving a share rewrites Samba's configuration, checks it with `testparm`, and reloads Samba without disconnecting clients. This happens only while the Samba service is turned on in Services.
 
 ### Details
 
-<img src={sambaShareDetails.src} alt="Create Samba Share dialog on the Details tab with a share name, mounted filesystem dataset, and the Enabled option selected" />
+<ModeImage
+  commander={sambaShareDetails}
+  zen={sambaShareDetailsZen}
+  alt="Create Samba Share dialog on the Details tab with a share name, mounted filesystem dataset, and the Enabled option selected"
+  zenAlt="Edit Share — TimeMachine dialog on the General tab with the dataset tank/timemachine, Enabled and Time Machine ticked, and a backup size limit of 500 GiB"
+/>
+
+These options are on the <Commander inline>**Details**</Commander><Zen inline>**General**</Zen> tab.
 
 | Option | Behavior |
 | --- | --- |
-| Name | Required share name. It must be unique and cannot contain square brackets or line breaks. This is the SMB share name clients browse. |
-| Dataset | Required mounted ZFS filesystem to publish. Sylve excludes unmounted datasets, the pool root, `pool/ROOT/...`, `pool/sylve/...`, and datasets already used by another Samba share. |
+| Name | Required share name, which clients see when they browse the node. Up to 80 characters, without leading or trailing spaces, control characters, or any of `\ / : * ? " < > \| [ ] ,`. `global`, `homes`, `printers`, `print$`, and `ipc$` are reserved. It must be unique, ignoring case. |
+| Dataset | Required mounted ZFS filesystem to publish. The root filesystem, system folders such as `/usr` or `/var`, boot environments, Sylve's own data, and datasets that contain them cannot be shared, nor can a dataset already used by another share. <Zen inline>Zen lists datasets that cannot be shared at the bottom, with the reason.</Zen> |
 | Enabled | When enabled, Sylve writes the share into Samba's configuration. A disabled share remains saved for later but is not published. |
+| Time Machine | Advertises this share as an Apple Time Machine destination. It needs **Apple Extensions** in Samba Settings. <Commander inline>Commander shows it only then.</Commander><Zen inline>Zen shows it as unavailable until then.</Zen> |
+| <Commander inline>Time Machine Max Size (GB)</Commander><Zen inline>Backup Size Limit (GiB)</Zen> | How much space Time Machine backups can use, in whole gigabytes. `0` means no limit. |
 
-When Sylve creates or enables a share, it applies `nfsv4` ACLs with `restricted` ACL mode and `passthrough` inheritance to its dataset. If a shared dataset is later deleted through a managed Sylve workflow, its share is disabled automatically.
+<Commander>
+
+In Commander, Time Machine and its size are on the **Options** tab.
+
+</Commander>
+
+When Sylve creates or enables a share, and on every change while it is enabled, it sets the dataset's ACL type to `nfsv4`, with `restricted` ACL mode and `passthrough` inheritance, and adds access entries for the share's users and groups to the dataset's top folder. New files and folders inherit them. Disabling or deleting the share removes those entries. If a shared dataset is later deleted through a managed Sylve workflow, its share is disabled automatically.
 
 ### Access
 
-Choose one access mode. Authenticated access requires at least one selected user or group. Guest modes clear the effective named permissions for the share.
+Choose one access mode. Authenticated access requires at least one selected user or group. Guest modes clear the named permissions for the share.
 
-<img src={sambaShareAccess.src} alt="Create Samba Share dialog on the Access tab with Authenticated access selected and read and write users and groups populated" />
+<ModeImage
+  commander={sambaShareAccess}
+  zen={sambaShareAccessZen}
+  alt="Create Samba Share dialog on the Access tab with Authenticated access selected and read and write users and groups populated"
+  zenAlt="Access tab for TimeMachine with Signed-In Users selected, @family under Can Read, and zed, randy, and one more under Can Read & Write, with a warning that a user has no Samba password"
+/>
 
 | Option | Behavior |
 | --- | --- |
-| Authenticated | Restricts access to the users and groups selected below. This is the appropriate choice for most private shares. |
-| Guest read-only | Allows anyone to browse and read files without credentials. |
-| Guest read/write | Allows anyone to read and modify files without credentials. Use only on a trusted network and a disposable or deliberately public dataset. |
-| Read Users | [PAM users](/guides/node/authentication/users/pam/) with a Samba credential, granted read access. |
-| Write Users | PAM users with a Samba credential, granted write access. Write access takes precedence, so a user in both lists is kept only as a writer. |
-| Read Groups | Local Sylve groups granted read access. |
-| Write Groups | Local Sylve groups granted write access. Write access takes precedence, so a group in both lists is kept only as a writer. |
+| <Commander inline>Authenticated</Commander><Zen inline>Signed-In Users</Zen> | Restricts access to the users and groups selected below. This is the appropriate choice for most private shares. |
+| <Commander inline>Guest read-only</Commander><Zen inline>Guests Read Only</Zen> | Allows anyone to browse and read files without credentials. |
+| <Commander inline>Guest read/write</Commander><Zen inline>Guests Read & Write</Zen> | Allows anyone to read and modify files without credentials. Use only on a trusted network and a disposable or deliberately public dataset. |
+| <Commander inline>Read Users and Read Groups</Commander><Zen inline>Can Read</Zen> | [PAM users](/guides/node/authentication/users/pam/) and groups granted read access. |
+| <Commander inline>Write Users and Write Groups</Commander><Zen inline>Can Read & Write</Zen> | PAM users and groups granted write access. Write access takes precedence, so a user or group in both lists is kept only as a writer. |
+
+<Zen>
+
+Zen warns about users who have no Samba password, because they cannot sign in. **Also apply to existing files and folders** also updates everything already inside the dataset in the background, instead of only the top folder. It does not change other datasets inside, and turning guest access off only changes the top folder.
+
+</Zen>
 
 :::note
 Local Sylve users cannot be share principals: Sylve-only accounts have no host account, so Samba cannot authenticate them. Create or import a PAM user and enable their Samba credential (**Samba User** when creating, or **Create or update Samba user** when editing) before adding them to a share.
@@ -57,26 +128,48 @@ When Directory Services has joined and enabled an Active Directory domain, direc
 Guest write access allows unauthenticated modification of the dataset. Treat it as public write access, not as a convenience setting for ordinary household or office shares.
 :::
 
-### Options
+### Auditing and advanced options
 
-Use this tab for Apple Time Machine support, per-share auditing, and default permissions for newly created files and directories.
+<Commander>
 
-<img src={sambaShareOptions.src} alt="Create Samba Share dialog on the Options tab showing Time Machine, audit logging with selected operations, advanced permission masks, and the share summary" />
+The **Options** tab holds Time Machine, per-share auditing, the default permissions for new files and folders under **Advanced permissions**, and extra Samba configuration. A summary of the share is shown at the bottom.
+
+</Commander>
+
+<Zen>
+
+The **Audit** tab holds per-share auditing, and the **Advanced** tab holds the default permissions for new files and folders and extra Samba configuration.
+
+</Zen>
+
+<ModeImage
+  commander={sambaShareOptions}
+  zen={sambaShareOptionsZen}
+  alt="Create Samba Share dialog on the Options tab showing Time Machine, audit logging with selected operations, advanced permission masks, and the share summary"
+  zenAlt="Audit tab for TimeMachine with Audit Logging on, the Sessions group (Connect, Disconnect) and Create File, Create Folder, Rename, and Delete ticked, Write and the Reads group unticked, and entries kept for 70 days"
+/>
 
 | Option | Behavior |
 | --- | --- |
-| Time Machine | Advertises this share as an Apple Time Machine destination. It is available only when **Apple Extensions** is enabled in Samba Settings. |
-| Time Machine Max Size (GB) | Maximum Time Machine backup size in whole gigabytes. `0` means no limit. Available when Time Machine is enabled. |
-| Audit logging | Enables recording of selected SMB operations for this share. |
-| Operations to Audit | Choose one or more of `connect`, `disconnect`, `create_file`, `mkdirat`, `unlinkat`, `renameat`, `openat`, `close`, `read`, and `write`. At least one operation is required when audit logging is enabled. |
-| Retention Days | How long Sylve keeps this share's audit records. Default: `70`. Enter a whole number of days, or `0` to retain records indefinitely. Changing it on an existing share also updates the retention applied to its existing records. |
+| Audit logging | Records the selected operations for this share in the [Audit Log](/guides/node/storage/samba/audit-logs/). <Zen inline>Turning it on in Zen selects Connect, Disconnect, Create Folder, Delete, Rename, and Write.</Zen> |
+| <Commander inline>Operations to Audit</Commander><Zen inline>Operations</Zen> | Choose one or more of Connect, Disconnect, Create File, Create Folder (`mkdirat`), Delete (`unlinkat`), Rename (`renameat`), Open (`openat`), Close, Read, and Write. At least one operation is required when audit logging is enabled. Open, Read, and Close log a lot. |
+| <Commander inline>Retention Days</Commander><Zen inline>Keep Entries For (Days)</Zen> | How long Sylve keeps this share's audit records. Default: `70`. Enter a whole number of days, or `0` to retain records indefinitely. Changing it on an existing share also updates the retention applied to its existing records. |
 | Create Mask | Four octal digits controlling permissions for new files. Default: `0664`. |
 | Directory Mask | Four octal digits controlling permissions for new directories. Default: `2775`, which preserves the shared group on child directories. |
-| Extra Share Configuration | Raw Samba directives appended after Sylve-managed settings. Enter one directive per line without a section header. Checked with `testparm` before saving, including for disabled shares. |
+| <Commander inline>Extra Share Configuration</Commander><Zen inline>Extra Configuration</Zen> | Raw Samba directives appended after Sylve-managed settings. Enter one directive per line without a section header. Checked with `testparm` before saving, including for disabled shares. |
+
+<Zen>
+
+<Image
+  src={sambaShareAdvancedZen}
+  alt="Advanced tab for TimeMachine with Create Mask 0664, Directory Mask 2775, and an empty Extra Configuration box"
+/>
+
+</Zen>
 
 ### Extra share configuration
 
-Use **Options → Extra share configuration** for Samba settings that Sylve does not expose. For example:
+Use the extra configuration field for Samba settings that Sylve does not expose. For example:
 
 ```ini
 smb encrypt = required
@@ -88,14 +181,29 @@ Extra directives can override the share path, access rules, VFS modules, and oth
 
 ### Discovery and Time Machine advertising
 
-When **Advertise Samba (mDNS)** is enabled in Samba Settings and at least one share is enabled, Sylve's mDNS service advertises the SMB server as `_smb._tcp` on port 445. With **Apple Extensions** enabled, it also advertises Apple device information. Each enabled share with **Time Machine** enabled is included in the `_adisk._tcp` advertisement, allowing compatible Apple devices to discover it as a backup destination.
+When **Advertise Samba (mDNS)** is enabled in Samba Settings, the Samba service is turned on in Services, and at least one share is enabled, Sylve's mDNS service advertises the SMB server as `_smb._tcp` on port 445. With **Apple Extensions** enabled, it also advertises Apple device information. Each enabled share with **Time Machine** enabled is included in the `_adisk._tcp` advertisement, allowing compatible Apple devices to discover it as a backup destination.
 
 Sylve rebuilds its managed mDNS records after a share is created, updated, deleted, enabled, or disabled. These Samba-generated records are managed by Sylve and are not editable as custom mDNS records.
 
 ## Edit or delete a share
 
-Select one share and choose **Edit Share** to change its dataset, status, access mode, principals, or options. Changing the dataset removes Sylve-managed Samba access entries from the old mounted dataset and applies the intended access to the new one.
+<Commander>
 
-Choose **Delete Share** to remove the share configuration. It does not delete the underlying ZFS filesystem or its data.
+Select one share and choose **Edit Share** to change its dataset, status, access mode, principals, or options. Choose **Delete Share** to remove the share configuration, then confirm.
 
-<img src={sambaShareDelete.src} alt="Sylve confirmation dialog asking to delete a Samba share while preserving its underlying dataset" />
+</Commander>
+
+<Zen>
+
+Select a share's name, or **Edit** in its menu, to change its dataset, status, access mode, principals, or options. Use **Enable** or **Disable** in the menu to turn a share on or off without opening it; if clients are connected, Sylve asks first, because they lose access. Choose **Delete** in the menu, or tick several shares and select **Delete Selected**, to remove them. The dialog warns when clients are connected.
+
+</Zen>
+
+Changing the dataset removes Sylve-managed Samba access entries from the old mounted dataset and applies the intended access to the new one. Deleting a share removes its configuration and its access entries, but not the underlying ZFS filesystem or its data.
+
+<ModeImage
+  commander={sambaShareDelete}
+  zen={sambaShareDeleteZen}
+  alt="Are you sure? dialog asking to permanently delete the Samba share Backups"
+  zenAlt="Delete Share? dialog explaining that Backups will no longer be shared on zeus, and that the dataset tank/backups and its files are kept"
+/>
