@@ -388,6 +388,7 @@ msgid "System"
 msgstr "System"
 
 #: src/lib/components/custom/VM/Create/Hardware.svelte
+#: src/lib/components/custom/VM/Create/Hardware.svelte
 #: src/lib/components/skeleton/BottomPanel.svelte
 #: src/lib/components/zen/System/Passthrough/Passthrough.svelte
 #: src/lib/components/zen/VMs/Create/Create.svelte
@@ -6872,9 +6873,8 @@ msgstr "TPM-Emulation"
 msgid "Enable Cloud-Init"
 msgstr "Cloud-Init aktivieren"
 
-#: src/lib/components/custom/VM/Options/IgnoreUMSR.svelte
-msgid "Ignore Unimplemented MSR Accesses"
-msgstr "Nicht implementierte MSR-Zugriffe ignorieren"
+#~ msgid "Ignore Unimplemented MSR Accesses"
+#~ msgstr "Nicht implementierte MSR-Zugriffe ignorieren"
 
 #: src/lib/components/custom/VM/Options/Page.svelte
 #: src/lib/components/custom/VM/Options/Page.svelte
@@ -7195,9 +7195,8 @@ msgstr "Aktivieren oder deaktivieren Sie die TPM-Emulation (Trusted Platform Mod
 msgid "Disable"
 msgstr "Deaktivieren"
 
-#: src/lib/components/custom/VM/Hardware/VNC.svelte
-msgid "Port must be between 5900 and 65535"
-msgstr "Der Port muss zwischen 5900 und 65535 liegen"
+#~ msgid "Port must be between 5900 and 65535"
+#~ msgstr "Der Port muss zwischen 5900 und 65535 liegen"
 
 #: src/lib/components/custom/VM/Hardware/VNC.svelte
 msgid "Invalid resolution selected"
@@ -7397,9 +7396,8 @@ msgstr "Einstellung für den Zugriff auf nicht implementierte MSRs konnte nicht 
 msgid "Modified unimplemented MSRs access setting"
 msgstr "Einstellung für den Zugriff auf nicht implementierte MSRs geändert"
 
-#: src/lib/components/custom/VM/Options/IgnoreUMSR.svelte
-msgid "Ignore Unknown MSR Accesses"
-msgstr "Unbekannte MSR-Zugriffe ignorieren"
+#~ msgid "Ignore Unknown MSR Accesses"
+#~ msgstr "Unbekannte MSR-Zugriffe ignorieren"
 
 #: src/lib/components/custom/VM/Options/IgnoreUMSR.svelte
 msgid "Enable this option to ignore accesses to unimplemented Model-Specific Registers (MSRs) by the VM. This can help prevent crashes or instability caused by such accesses, but may also lead to unexpected behavior if the guest OS relies on these MSRs."
@@ -7475,6 +7473,7 @@ msgstr "WoL-Einstellung geändert"
 #: src/lib/components/zen/Jails/Jail/Options/Startup.svelte
 #: src/lib/components/zen/Jails/Templates/Details.svelte
 #: src/lib/components/zen/VMs/VM/Options/Options.svelte
+#: src/lib/components/zen/VMs/VM/Options/Startup.svelte
 #: src/lib/components/zen/VMs/VM/Options/Startup.svelte
 msgid "Wake on LAN"
 msgstr "Wake on LAN"
@@ -8031,37 +8030,22 @@ msgstr "{0} gestoppt"
 msgid "View Logs"
 msgstr "Protokolle anzeigen"
 
-#: src/lib/components/custom/Container/Layout.svelte
-#: src/lib/components/custom/Jail/Layout.svelte
-#: src/lib/components/custom/VM/Summary/Page.svelte
-msgid "Hourly"
-msgstr "Stündlich"
+#~ msgid "Hourly"
+#~ msgstr "Stündlich"
 
-#: src/lib/components/custom/Container/Layout.svelte
-#: src/lib/components/custom/Jail/Layout.svelte
 #: src/lib/components/custom/Jail/Packages/Monitoring.svelte
 #: src/lib/components/custom/System/Updates/Monitoring.svelte
-#: src/lib/components/custom/VM/Summary/Page.svelte
 msgid "Daily"
 msgstr "Täglich"
 
-#: src/lib/components/custom/Container/Layout.svelte
-#: src/lib/components/custom/Jail/Layout.svelte
-#: src/lib/components/custom/VM/Summary/Page.svelte
-msgid "Weekly"
-msgstr "Wöchentlich"
+#~ msgid "Weekly"
+#~ msgstr "Wöchentlich"
 
-#: src/lib/components/custom/Container/Layout.svelte
-#: src/lib/components/custom/Jail/Layout.svelte
-#: src/lib/components/custom/VM/Summary/Page.svelte
-msgid "Monthly"
-msgstr "Monatlich"
+#~ msgid "Monthly"
+#~ msgstr "Monatlich"
 
-#: src/lib/components/custom/Container/Layout.svelte
-#: src/lib/components/custom/Jail/Layout.svelte
-#: src/lib/components/custom/VM/Summary/Page.svelte
-msgid "Yearly"
-msgstr "Jährlich"
+#~ msgid "Yearly"
+#~ msgstr "Jährlich"
 
 #: src/lib/components/custom/Container/Summary/Page.svelte
 #: src/lib/components/custom/Container/Summary/Page.svelte
@@ -8535,11 +8519,8 @@ msgstr "Konfiguriert"
 msgid "Not Configured"
 msgstr "Nicht konfiguriert"
 
-#: src/lib/components/custom/VM/Options/Page.svelte
-#: src/lib/components/custom/VM/Options/Page.svelte
-#: src/lib/components/custom/VM/Options/Page.svelte
-msgid "Ignore Unimplemented MSRs Accesses"
-msgstr "Zugriffe auf nicht implementierte MSRs ignorieren"
+#~ msgid "Ignore Unimplemented MSRs Accesses"
+#~ msgstr "Zugriffe auf nicht implementierte MSRs ignorieren"
 
 #: src/lib/components/custom/VM/Summary/Page.svelte
 msgid "Notes about VM"
@@ -13056,10 +13037,8 @@ msgstr "Bind-IP muss eine gültige IPv4- oder IPv6-Adresse sein"
 msgid "Bind IP"
 msgstr "Bind-IP"
 
-#: src/lib/components/custom/VM/Create/Advanced.svelte
-#: src/lib/components/skeleton/BottomPanel.svelte
-msgid "Ignore UMSRs"
-msgstr "UMSRs ignorieren"
+#~ msgid "Ignore UMSRs"
+#~ msgstr "UMSRs ignorieren"
 
 #: src/lib/components/custom/VM/Hardware/VNC.svelte
 #: src/lib/components/zen/VMs/Create/Create.svelte
@@ -13809,9 +13788,8 @@ msgstr ""
 msgid "VM Options - Extra Bhyve"
 msgstr ""
 
-#: src/lib/components/skeleton/BottomPanel.svelte
-msgid "VM Options - Ignore UMSRs"
-msgstr ""
+#~ msgid "VM Options - Ignore UMSRs"
+#~ msgstr ""
 
 #: src/lib/components/skeleton/BottomPanel.svelte
 msgid "VM Options - QEMU Guest Agent"
@@ -17679,17 +17657,11 @@ msgstr ""
 msgid "Loading telemetry…"
 msgstr ""
 
-#. 0: dateToAgo(activeStats.lastSampleAt)
-#. 0: dateToAgo(activeStats.lastSampleAt)
-#: src/lib/components/custom/Jail/Summary/Page.svelte
-#: src/lib/components/custom/VM/Summary/Page.svelte
-msgid "Last telemetry was recorded {0}; graph history is available for 70 days."
-msgstr ""
+#~ msgid "Last telemetry was recorded {0}; graph history is available for 70 days."
+#~ msgstr ""
 
-#: src/lib/components/custom/Jail/Summary/Page.svelte
-#: src/lib/components/custom/VM/Summary/Page.svelte
-msgid "The last telemetry is outside the supported 70-day graph range."
-msgstr ""
+#~ msgid "The last telemetry is outside the supported 70-day graph range."
+#~ msgstr ""
 
 #: src/lib/components/custom/Container/Summary/Page.svelte
 #: src/lib/components/custom/Jail/Summary/Page.svelte
@@ -19505,12 +19477,10 @@ msgid "Unable to load this jail's options."
 msgstr ""
 
 #: src/lib/components/custom/Jail/Snapshots/Page.svelte
-#: src/lib/components/custom/VM/Snapshots/Page.svelte
 msgid "Snapshot name must be 128 characters or fewer"
 msgstr ""
 
 #: src/lib/components/custom/Jail/Snapshots/Page.svelte
-#: src/lib/components/custom/VM/Snapshots/Page.svelte
 msgid "Snapshot description must be 4096 characters or fewer"
 msgstr ""
 
@@ -21490,9 +21460,8 @@ msgstr ""
 msgid "Compressed images must be extracted before they can be used here."
 msgstr ""
 
-#: src/lib/components/custom/VM/Hardware/Storage/EditStorageDialog.svelte
-msgid "Size � read-only"
-msgstr ""
+#~ msgid "Size � read-only"
+#~ msgstr ""
 
 #: src/lib/components/custom/Jail/Template/View.svelte
 msgid "Destinations beneath the captured jail root are automatically rebased to each new jail's actual root mountpoint. For older templates where that root cannot be recovered, entries are preserved but disabled for manual review."
@@ -27826,6 +27795,11 @@ msgstr ""
 #: src/lib/components/custom/Jail/Create/Network.svelte
 #: src/lib/components/custom/Jail/Create/Storage.svelte
 #: src/lib/components/custom/Jail/Network/Page.svelte
+#: src/lib/components/custom/VM/Create/CreateVM.svelte
+#: src/lib/components/custom/VM/Hardware/Page.svelte
+#: src/lib/components/custom/VM/Hardware/Storage/AddStorageDialog.svelte
+#: src/lib/components/custom/VM/Hardware/Storage/EditStorageDialog.svelte
+#: src/lib/components/custom/VM/Options/Page.svelte
 #: src/lib/components/custom/iSCSI/Targets.svelte
 #: src/lib/components/custom/iSCSI/Targets.svelte
 #: src/lib/components/zen/Containers/Container/Container.svelte
@@ -27903,6 +27877,13 @@ msgstr ""
 
 #: src/lib/components/custom/Jail/Create/Storage.svelte
 #: src/lib/components/custom/Jail/Network/Page.svelte
+#: src/lib/components/custom/VM/Create/CreateVM.svelte
+#: src/lib/components/custom/VM/Create/CreateVM.svelte
+#: src/lib/components/custom/VM/Hardware/Page.svelte
+#: src/lib/components/custom/VM/Hardware/Storage/AddStorageDialog.svelte
+#: src/lib/components/custom/VM/Hardware/Storage/EditStorageDialog.svelte
+#: src/lib/components/custom/VM/Hardware/Storage/EditStorageDialog.svelte
+#: src/lib/components/custom/VM/Options/Page.svelte
 #: src/lib/components/custom/iSCSI/Targets.svelte
 #: src/lib/components/zen/Jails/Create/Create.svelte
 msgid "Needs Sys.Modify on this node"
@@ -36102,7 +36083,6 @@ msgstr ""
 msgid "No snapshots yet."
 msgstr ""
 
-#: src/lib/components/zen/Snapshots/Take.svelte
 #: src/lib/components/zen/VMs/VM/Storage/Add.svelte
 #: src/lib/components/zen/VMs/VM/Storage/Edit.svelte
 msgid "Max 128 characters"
@@ -36780,6 +36760,9 @@ msgstr ""
 msgid "None. The container is only reachable from the node and its network."
 msgstr ""
 
+#: src/lib/components/custom/VM/Hardware/Page.svelte
+#: src/lib/components/custom/VM/Options/Page.svelte
+#: src/lib/components/custom/VM/Summary/Page.svelte
 #: src/lib/components/zen/Containers/Container/Options.svelte
 #: src/lib/components/zen/Containers/Container/Options.svelte
 #: src/lib/components/zen/Containers/Container/Options.svelte
@@ -39107,7 +39090,7 @@ msgstr ""
 msgid "Always, everywhere"
 msgstr ""
 
-#. 0: entry.level === path ? 'here' \\: 'on all VMs'
+#. 0: blockedWhere(entry)
 #: src/lib/components/zen/Datacenter/Permissions/Guest.svelte
 msgid "Blocked by a grant {0}"
 msgstr ""
@@ -40932,7 +40915,6 @@ msgid "Create Jails…"
 msgstr ""
 
 #: src/lib/components/zen/Jails/Templates/MakeTemplate.svelte
-#: src/lib/components/zen/VMs/Templates/MakeTemplate.svelte
 msgid "Use at most 120 characters"
 msgstr ""
 
@@ -44682,6 +44664,7 @@ msgstr ""
 
 #: src/lib/components/zen/VMs/Create/Create.svelte
 #: src/lib/components/zen/VMs/VM/Storage/Add.svelte
+#: src/lib/components/zen/VMs/VM/Storage/Add.svelte
 msgid "The ZFS pool that holds the disk."
 msgstr ""
 
@@ -44821,6 +44804,7 @@ msgid "Lets Sylve read the guest’s OS and addresses when the agent runs inside
 msgstr ""
 
 #: src/lib/components/zen/VMs/Create/Create.svelte
+#: src/lib/components/zen/VMs/VM/Options/Firmware.svelte
 #: src/lib/components/zen/VMs/VM/Options/Options.svelte
 #: src/lib/components/zen/VMs/VM/Options/Options.svelte
 msgid "Ignore MSRs"
@@ -45897,13 +45881,11 @@ msgstr ""
 msgid "You don’t have permission to change backup jobs"
 msgstr ""
 
-#: src/lib/components/zen/Datacenter/Backups/Jobs/JobList.svelte
-msgid "Its runner needs repair. Edit it and save to repair it."
-msgstr ""
+#~ msgid "Its runner needs repair. Edit it and save to repair it."
+#~ msgstr ""
 
-#: src/lib/components/zen/Datacenter/Backups/Jobs/JobList.svelte
-msgid "Repair it from its guest’s Backups tab first"
-msgstr ""
+#~ msgid "Repair it from its guest’s Backups tab first"
+#~ msgstr ""
 
 #: src/lib/components/zen/Datacenter/Backups/Jobs/JobList.svelte
 #: src/lib/components/zen/Datacenter/Backups/Targets/Targets.svelte
@@ -52641,9 +52623,8 @@ msgstr ""
 msgid "Use at least 128 MiB"
 msgstr ""
 
-#: src/lib/components/zen/VMs/VM/Hardware/Memory.svelte
-msgid "It’s more than this node has"
-msgstr ""
+#~ msgid "It’s more than this node has"
+#~ msgstr ""
 
 #: src/lib/components/zen/VMs/VM/Hardware/Memory.svelte
 msgid "The memory couldn’t be changed."
@@ -52653,12 +52634,10 @@ msgstr ""
 msgid "How much memory the VM has."
 msgstr ""
 
-#. 0: formatBytesBinary(hostTotal)
-#: src/lib/components/zen/VMs/VM/Hardware/Memory.svelte
-msgid " This node has {0}."
-msgstr ""
+#~ msgid " This node has {0}."
+#~ msgstr ""
 
-#. 0: hostTotal ? ` This node has ${formatBytesBinary(hostTotal)}.` \\: ''
+#. 0: hostTotal ? ` This node has ${formatBytesBinary(hostTotal)}, and 1 GiB of it stays with the host.` \\: ''
 #: src/lib/components/zen/VMs/VM/Hardware/Memory.svelte
 msgid "RAM for the guest, like 2 GiB or 512 MiB. At least 128 MiB.{0}"
 msgstr ""
@@ -56737,4 +56716,101 @@ msgstr ""
 
 #: src/lib/components/zen/Directory/Kerberos/Keytabs.svelte
 msgid "NFS uses this keytab’s service principal"
+msgstr ""
+
+#: src/lib/components/skeleton/BottomPanel.svelte
+msgid "VM Options - Ignore Unimplemented MSRs"
+msgstr ""
+
+#: src/lib/components/custom/VM/Create/Advanced.svelte
+#: src/lib/components/custom/VM/Options/IgnoreUMSR.svelte
+#: src/lib/components/custom/VM/Options/IgnoreUMSR.svelte
+#: src/lib/components/custom/VM/Options/Page.svelte
+#: src/lib/components/custom/VM/Options/Page.svelte
+#: src/lib/components/custom/VM/Options/Page.svelte
+#: src/lib/components/skeleton/BottomPanel.svelte
+msgid "Ignore Unimplemented MSRs"
+msgstr ""
+
+#: src/lib/components/zen/Snapshots/Take.svelte
+msgid "Max 128 bytes"
+msgstr ""
+
+#. 0: dateToAgo(activeStats.lastSampleAt)
+#. 0: dateToAgo(activeStats.lastSampleAt)
+#: src/lib/components/custom/Jail/Summary/Page.svelte
+#: src/lib/components/custom/VM/Summary/Page.svelte
+msgid "Last telemetry was recorded {0}; graphs cover the last 30 days."
+msgstr ""
+
+#: src/lib/components/custom/Jail/Summary/Page.svelte
+#: src/lib/components/custom/VM/Summary/Page.svelte
+msgid "The last telemetry is older than the 30 days the graphs cover."
+msgstr ""
+
+#: src/lib/components/custom/VM/Create/Advanced.svelte
+#: src/lib/components/custom/VM/Options/Page.svelte
+msgid "UEFI + CSMWrap needs it"
+msgstr ""
+
+#: src/lib/components/custom/VM/Hardware/Page.svelte
+#: src/lib/components/custom/VM/Options/Page.svelte
+#: src/lib/components/custom/VM/Summary/Page.svelte
+#: src/lib/components/custom/VM/Summary/Page.svelte
+msgid "Needs Guest.Config.Options on this VM"
+msgstr ""
+
+#: src/lib/components/custom/VM/Hardware/VNC.svelte
+msgid "Port must be between 1 and 65535"
+msgstr ""
+
+#: src/lib/components/custom/VM/Options/BootRom.svelte
+msgid "Boot ROM saved, but Ignore Unimplemented MSRs could not be turned on. UEFI + CSMWrap needs it"
+msgstr ""
+
+#: src/lib/components/custom/VM/Snapshots/Page.svelte
+msgid "Needs Guest.Snapshot on this VM"
+msgstr ""
+
+#: src/lib/components/custom/VM/Snapshots/Page.svelte
+msgid "This VM has no ZFS disks to snapshot"
+msgstr ""
+
+#: src/lib/components/custom/VM/Snapshots/Page.svelte
+msgid "Snapshot name must be 128 bytes or fewer"
+msgstr ""
+
+#: src/lib/components/custom/VM/Snapshots/Page.svelte
+msgid "Snapshot description must be 4096 bytes or fewer"
+msgstr ""
+
+#: src/lib/components/zen/VMs/Templates/MakeTemplate.svelte
+msgid "Use at most 120 bytes"
+msgstr ""
+
+#: src/lib/components/custom/VM/Hardware/Storage/EditStorageDialog.svelte
+msgid "Size · read-only"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/JobList.svelte
+msgid "It was turned off when its guest moved. Check its error, then enable it again to repair it."
+msgstr ""
+
+#. 0: formatBytesBinary(hostTotal)
+#: src/lib/components/zen/VMs/VM/Hardware/Memory.svelte
+msgid " This node has {0}, and 1 GiB of it stays with the host."
+msgstr ""
+
+#: src/lib/components/zen/VMs/VM/Storage/Add.svelte
+msgid "The ZFS pool the volume ends up on. Its own pool moves it; another pool copies it."
+msgstr ""
+
+#. 0: draft.pool
+#: src/lib/components/zen/VMs/VM/Storage/Add.svelte
+msgid "The volume moves into Sylve’s storage on {0}, so its current name goes away."
+msgstr ""
+
+#. 0: draft.pool; 1: importedVolume.pool
+#: src/lib/components/zen/VMs/VM/Storage/Add.svelte
+msgid "The volume is copied to {0}. The original on {1} stays as it is."
 msgstr ""

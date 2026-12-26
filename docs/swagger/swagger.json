@@ -58132,12 +58132,12 @@
             ],
             "properties": {
                 "description": {
-                    "type": "string",
-                    "maxLength": 4096
+                    "description": "At most 4096 bytes after surrounding whitespace is trimmed.",
+                    "type": "string"
                 },
                 "name": {
-                    "type": "string",
-                    "maxLength": 128
+                    "description": "At most 128 bytes after surrounding whitespace is trimmed.",
+                    "type": "string"
                 }
             }
         },

@@ -14532,10 +14532,10 @@ definitions:
   internal_handlers_vm.CreateVMSnapshotRequest:
     properties:
       description:
-        maxLength: 4096
+        description: At most 4096 bytes after surrounding whitespace is trimmed.
         type: string
       name:
-        maxLength: 128
+        description: At most 128 bytes after surrounding whitespace is trimmed.
         type: string
     required:
     - name

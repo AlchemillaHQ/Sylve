@@ -23,7 +23,9 @@ import (
 )
 
 type CreateVMSnapshotRequest struct {
-	Name        string `json:"name" binding:"required"`
+	// At most 128 bytes after surrounding whitespace is trimmed.
+	Name string `json:"name" binding:"required"`
+	// At most 4096 bytes after surrounding whitespace is trimmed.
 	Description string `json:"description"`
 }
 
