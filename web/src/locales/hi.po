@@ -26998,7 +26998,6 @@ msgstr ""
 msgid "Choose the target node pool for each pool this {0} uses."
 msgstr ""
 
-#: src/lib/components/custom/System/Power/PoolMapping.svelte
 #: src/lib/components/custom/VM/MigrateModal.svelte
 #: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
 msgid "Choose a pool"
@@ -56669,10 +56668,8 @@ msgstr ""
 msgid "The migration couldn’t be checked."
 msgstr ""
 
-#. 0: pool
-#: src/lib/components/custom/System/Power/PoolMapping.svelte
-msgid "Pool on the target node for {0}"
-msgstr ""
+#~ msgid "Pool on the target node for {0}"
+#~ msgstr ""
 
 #: src/lib/components/custom/System/Power/PoolMapping.svelte
 msgid "<0/> Checking the migration…"
@@ -56680,4 +56677,24 @@ msgstr ""
 
 #: src/lib/components/zen/System/Power/Confirm.svelte
 msgid "Each migration has to pass its check first"
+msgstr ""
+
+#. 0: node; 1: source
+#: src/lib/components/custom/System/Power/PoolMapping.svelte
+msgid "Pool on {0} for {1}"
+msgstr ""
+
+#. 0: node
+#: src/lib/components/custom/System/Power/PoolMapping.svelte
+msgid "Pool on {0}:"
+msgstr ""
+
+#. 0: node
+#: src/lib/components/custom/System/Power/PoolMapping.svelte
+msgid "Pools on {0}:"
+msgstr ""
+
+#. 0: pools.guestPools[0]; 1: node
+#: src/lib/components/custom/System/Power/PoolMapping.svelte
+msgid "There’s no {0} pool on {1}"
 msgstr ""
