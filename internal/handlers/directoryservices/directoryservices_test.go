@@ -166,3 +166,35 @@ func TestSavedADCredentialsAreNeverReturnedByConfigurationHandlers(t *testing.T)
 		t.Fatal("metadata configuration update discarded the saved password")
 	}
 }
+
+func TestADConfigurationReportsSharePrincipalsInUse(t *testing.T) {
+	db := testutil.NewSQLiteTestDB(t, &directoryModels.ActiveDirectory{}, &directoryModels.KerberosRealm{}, &directoryModels.KerberosKeytab{})
+	row := directoryModels.ActiveDirectory{ID: 1, Domain: "EXAMPLE.COM", Workgroup: "EXAMPLE", ComputerName: "SYLVE", IDMapBackend: "rid", RangeLow: 1000000, RangeHigh: 1999999999, IDMapSchema: "rfc2307"}
+	if err := db.Create(&row).Error; err != nil {
+		t.Fatal(err)
+	}
+	s := directoryservices.NewService(db)
+	inUse := false
+	s.SharePrincipalsInUse = func() (bool, error) { return inUse, nil }
+	router := gin.New()
+	router.GET("/ad", GetAD(s))
+	router.PUT("/ad", UpdateAD(s))
+	for _, want := range []bool{false, true} {
+		inUse = want
+		for _, method := range []string{http.MethodGet, http.MethodPut} {
+			body := ""
+			if method == http.MethodPut {
+				body = `{"domain":"EXAMPLE.COM","workgroup":"EXAMPLE","computerName":"OTHER","idmapBackend":"rid","rangeLow":1000000,"rangeHigh":1999999999,"idmapSchema":"rfc2307"}`
+			}
+			rr := request(router, method, "/ad", body)
+			var result struct {
+				Data struct {
+					SharePrincipalsInUse bool `json:"sharePrincipalsInUse"`
+				} `json:"data"`
+			}
+			if rr.Code != 200 || json.Unmarshal(rr.Body.Bytes(), &result) != nil || result.Data.SharePrincipalsInUse != want {
+				t.Fatalf("%s with shares in use %v: %d %s", method, want, rr.Code, rr.Body.String())
+			}
+		}
+	}
+}

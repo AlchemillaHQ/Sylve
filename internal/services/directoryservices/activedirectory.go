@@ -99,6 +99,15 @@ func getAD(db *gorm.DB) (directoryModels.ActiveDirectory, error) {
 
 func (s *Service) GetAD() (directoryModels.ActiveDirectory, error) { return getAD(s.DB) }
 
+func (s *Service) GetADConfiguration() (directoryModels.ActiveDirectory, error) {
+	ad, err := s.GetAD()
+	if err != nil || s.SharePrincipalsInUse == nil {
+		return ad, err
+	}
+	ad.SharePrincipalsInUse, err = s.SharePrincipalsInUse()
+	return ad, err
+}
+
 var netbiosName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,14}$`)
 
 func normalizeAD(input ADInput) directoryModels.ActiveDirectory {
@@ -249,6 +258,7 @@ func (s *Service) SaveAD(ctx context.Context, input ADInput) (directoryModels.Ac
 	}
 	row.Joined, row.Enabled = old.Joined, old.Enabled
 	row.JoinWarning = old.JoinWarning
+	row.SharePrincipalsInUse = inUse
 	if row.Enabled && s.ValidateSamba != nil {
 		if err := s.ValidateSamba(ctx, row); err != nil {
 			return row, err
@@ -815,7 +825,7 @@ func (s *Service) Leave(ctx context.Context, input LeaveInput) (err error) {
 		err = s.applyMember(context.WithoutCancel(ctx), ad)
 	}
 	if err == nil {
-		ad.MembershipPending = ""
+		ad.MembershipPending, ad.RealmID = "", 0
 		err = s.DB.Save(&ad).Error
 	}
 	return err
@@ -961,6 +971,9 @@ func (s *Service) Status(ctx context.Context, check bool) (ADStatus, error) {
 	state, detail, checkedAt := s.state, s.lastError, s.checkedAt
 	health := s.health
 	s.stateMu.RUnlock()
+	if state == "" {
+		state = "UNKNOWN"
+	}
 	health.Warning = strings.TrimSpace(ad.JoinWarning + " " + health.Warning)
 	status := ADStatus{controllerHealth: health, State: state, Error: detail, Joined: ad.Joined, Enabled: ad.Enabled, Domain: ad.Domain, CheckedAt: checkedAt}
 	if s.RecoveryPending() {
@@ -1070,8 +1083,6 @@ func (s *Service) Status(ctx context.Context, check bool) (ADStatus, error) {
 		health.Warning = strings.TrimSpace(ad.JoinWarning + " " + health.Warning)
 		status.controllerHealth = health
 		status.CheckedAt = time.Now().UTC()
-	} else if status.State == "" {
-		status.State = "UNKNOWN"
 	}
 	return status, nil
 }

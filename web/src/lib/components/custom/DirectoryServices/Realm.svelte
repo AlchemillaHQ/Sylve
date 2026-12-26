@@ -5,7 +5,7 @@
 	import Button from '$lib/components/ui/button/button.svelte';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import type { KerberosRealm } from '$lib/types/directory-services';
-	import { handleAPIError } from '$lib/utils/http';
+	import { reportDirectoryServiceError } from '$lib/utils/directory-services';
 	import { toast } from 'svelte-sonner';
 	import { onDestroy, untrack } from 'svelte';
 
@@ -38,8 +38,8 @@
 			const result = await discoverKerberosRealm(form.realm.trim(), { hostname: targetNode });
 			if (!mounted) return;
 			form.kdc = result.kdc.join('\n');
-			form.adminServer = result.adminServer.join('\n');
-			form.kpasswdServer = result.kpasswdServer.join('\n');
+			if (result.adminServer.length) form.adminServer = result.adminServer.join('\n');
+			if (result.kpasswdServer.length) form.kpasswdServer = result.kpasswdServer.join('\n');
 		} catch {
 			if (!mounted) return;
 			toast.error('Unable to discover Kerberos servers. Check the realm and node DNS.', {
@@ -74,7 +74,7 @@
 			);
 			if (!mounted) return;
 			if (result.status === 'error') {
-				handleAPIError(result);
+				reportDirectoryServiceError(result);
 				return;
 			}
 			toast.success(`Kerberos realm ${realm ? 'updated' : 'created'}`, {

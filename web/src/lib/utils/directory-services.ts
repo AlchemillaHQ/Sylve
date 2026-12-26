@@ -1,3 +1,8 @@
+import { isSessionEnded } from '$lib/api/common';
+import { reportAPIError } from '$lib/stores/error-details.svelte';
+import type { APIResponse } from '$lib/types/common';
+import { getAPIErrorText } from '$lib/utils/http';
+
 const directoryServiceErrorPrefix =
 	/^(?:(?:invalid_directory_service_config|directory_service_(?:entry_not_found|entry_in_use|operation_in_progress|unavailable)):\s*)+/;
 
@@ -166,6 +171,13 @@ function formatError(error: string): string {
 		return `The AD machine keytab could not be read. ${detail === fallback ? 'Check the keytab file and domain connection.' : detail}`;
 	}
 
+	const unsupportedDefault = message.match(/^unsupported Kerberos default: ([A-Za-z0-9._-]+)$/);
+	if (unsupportedDefault) return `The Kerberos default ${unsupportedDefault[1]} isn't supported.`;
+	const invalidDefault = message.match(/^invalid value for Kerberos default ([A-Za-z0-9._-]+)$/);
+	if (invalidDefault) return `The value for the Kerberos default ${invalidDefault[1]} is invalid.`;
+	if (message.startsWith('invalid Kerberos server: '))
+		return 'A Kerberos server is invalid. Use a hostname or IP address, optionally with a port.';
+
 	if (/^(?:invalid_samba_global_config|Samba configuration validation failed):/i.test(message))
 		return 'The Samba configuration is invalid. Review the Samba settings and any extra global options that conflict with directory service settings.';
 	if (/^failed to restart Samba service:/i.test(message))
@@ -252,4 +264,10 @@ export function formatDirectoryServiceError(error: string): string {
 		else errors[errors.length - 1] += '\n' + line;
 	}
 	return [...new Set(errors.map(formatError))].join(' ');
+}
+
+export function reportDirectoryServiceError(result: APIResponse) {
+	console.error('API Error', result);
+	if (isSessionEnded(result)) return;
+	reportAPIError(result, formatDirectoryServiceError(getAPIErrorText(result)));
 }

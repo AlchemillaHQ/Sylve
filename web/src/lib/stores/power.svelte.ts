@@ -15,7 +15,7 @@ import { languageArr, storage } from '$lib';
 import { getNodesResult } from '$lib/api/cluster/cluster';
 import { scheduleLeftPanelReload } from '$lib/api/events';
 import { failoverReplicationPolicy, listReplicationPolicies } from '$lib/api/cluster/replication';
-import { migrateJail, migrateVM } from '$lib/api/migration';
+import { migrateJail, migrateVM, validateMigration } from '$lib/api/migration';
 import {
 	cancelPowerOperation,
 	exitMaintenance,
@@ -54,6 +54,8 @@ import {
 	type PowerWarning
 } from '$lib/types/system/power';
 import { isAPIResponse, isRequestCancellation } from '$lib/utils/http';
+import { formatMigrationReason, formatMigrationReasons } from '$lib/utils/migration-messages';
+import { fillMissingPools } from '$lib/utils/migration-pools';
 import { useInterval, watch as watchValue } from 'runed';
 import { onMount } from 'svelte';
 import { toast } from 'svelte-sonner';
@@ -984,6 +986,17 @@ interface PowerPlanOption {
 	label: string;
 }
 
+export interface PowerPoolCheck {
+	targetNodeId: string;
+	guestPools: string[];
+	targetNodePools: string[];
+	targetPools: Record<string, string>;
+	checking: boolean;
+	reasons: string[];
+	warnings: string[];
+	error: string;
+}
+
 export function powerPlanValue(choice: PowerPlanChoice): string {
 	return choice.plan === 'stop' ? 'stop' : `${choice.plan}:${choice.targetNodeId}`;
 }
@@ -1012,8 +1025,10 @@ export class PowerPreflightCheck {
 	exitAfterBoot = $state(false);
 	reason = $state('');
 	choices = $state.raw<Record<string, PowerPlanChoice>>({});
+	pools = $state.raw<Record<string, PowerPoolCheck>>({});
 	#decided = false;
 	#sequence = 0;
+	#poolSequence: Record<string, number> = {};
 	#controller = new AbortController();
 
 	constructor(
@@ -1034,8 +1049,17 @@ export class PowerPreflightCheck {
 			!!this.preflight &&
 			this.preflight.supported &&
 			this.preflight.blockers.length === 0 &&
-			this.preflight.maintenance === this.withMaintenance
+			this.preflight.maintenance === this.withMaintenance &&
+			!this.migrationsPending
 		);
+	}
+
+	get migrationsPending(): boolean {
+		return (this.preflight?.guests ?? []).some((guest) => {
+			if (this.choice(guest).plan !== 'migrate') return false;
+			const check = this.poolCheck(guest);
+			return !check || check.checking || !!check.error || check.reasons.length > 0;
+		});
 	}
 
 	#options() {
@@ -1047,6 +1071,7 @@ export class PowerPreflightCheck {
 		if (this.maintenance === on || this.action === 'maintenance') return;
 		this.maintenance = on;
 		this.choices = {};
+		this.pools = {};
 		void this.refresh(true);
 	}
 
@@ -1058,6 +1083,94 @@ export class PowerPreflightCheck {
 
 	choose(guest: PowerPlannedGuest, choice: PowerPlanChoice) {
 		this.choices = { ...this.choices, [powerGuestKey(guest)]: choice };
+		if (choice.plan !== 'migrate') return;
+		const current = this.poolCheck(guest);
+		if (!current || current.error || current.reasons.length) {
+			void this.#checkMigration(guest, choice.targetNodeId, current?.targetPools ?? {});
+		}
+	}
+
+	poolCheck(guest: PowerPlannedGuest): PowerPoolCheck | undefined {
+		const check = this.pools[powerGuestKey(guest)];
+		const choice = this.choice(guest);
+		return choice.plan === 'migrate' && check?.targetNodeId === choice.targetNodeId
+			? check
+			: undefined;
+	}
+
+	choosePool(guest: PowerPlannedGuest, source: string, target: string) {
+		const check = this.poolCheck(guest);
+		if (!check) return;
+		void this.#checkMigration(guest, check.targetNodeId, {
+			...check.targetPools,
+			[source]: target
+		});
+	}
+
+	#setPools(key: string, check: PowerPoolCheck) {
+		this.pools = { ...this.pools, [key]: check };
+	}
+
+	async #checkMigration(
+		guest: PowerPlannedGuest,
+		targetNodeId: string,
+		targetPools: Record<string, string>
+	) {
+		const key = powerGuestKey(guest);
+		const sequence = (this.#poolSequence[key] ?? 0) + 1;
+		this.#poolSequence[key] = sequence;
+		const stale = () => this.#controller.signal.aborted || this.#poolSequence[key] !== sequence;
+		const previous = this.pools[key]?.targetNodeId === targetNodeId ? this.pools[key] : undefined;
+		const check: PowerPoolCheck = {
+			targetNodeId,
+			guestPools: previous?.guestPools ?? [],
+			targetNodePools: previous?.targetNodePools ?? [],
+			targetPools,
+			checking: true,
+			reasons: [],
+			warnings: [],
+			error: ''
+		};
+		this.#setPools(key, check);
+		try {
+			const result = await validateMigration(
+				guest.guestType,
+				guest.guestId,
+				targetNodeId,
+				targetPools,
+				this.node
+			);
+			if (stale()) return;
+			if (isAPIResponse(result)) {
+				const detail = typeof result.error === 'string' ? result.error : result.message;
+				this.#setPools(key, {
+					...check,
+					checking: false,
+					error: formatMigrationReasons(detail ?? '') || 'The migration couldn’t be checked.'
+				});
+				return;
+			}
+			const filled = fillMissingPools(result.guestPools, result.targetNodePools, targetPools);
+			if (filled) {
+				void this.#checkMigration(guest, targetNodeId, filled);
+				return;
+			}
+			this.#setPools(key, {
+				...check,
+				guestPools: result.guestPools,
+				targetNodePools: result.targetNodePools,
+				checking: false,
+				reasons: result.allowed ? [] : result.reasons.map(formatMigrationReason),
+				warnings: result.warnings.map(formatMigrationReason)
+			});
+		} catch (cause) {
+			if (stale() || isRequestCancellation(cause)) return;
+			this.#setPools(key, {
+				...check,
+				checking: false,
+				error: 'The migration couldn’t be checked.'
+			});
+		}
 	}
 
 	migrationTargets(guest: PowerPlannedGuest) {
@@ -1082,11 +1195,13 @@ export class PowerPreflightCheck {
 		for (const guest of this.preflight?.guests ?? []) {
 			const choice = this.choice(guest);
 			if (choice.plan === guest.plan && choice.targetNodeId === guest.targetNodeId) continue;
+			const targetPools = this.poolCheck(guest)?.targetPools ?? {};
 			placements.push({
 				guestType: guest.guestType,
 				guestId: guest.guestId,
 				plan: choice.plan,
-				...(choice.plan === 'stop' ? {} : { targetNodeId: choice.targetNodeId })
+				...(choice.plan === 'stop' ? {} : { targetNodeId: choice.targetNodeId }),
+				...(Object.keys(targetPools).length ? { targetPools } : {})
 			});
 		}
 		return placements;
@@ -1315,8 +1430,8 @@ async function moveGuestBack(
 		if (!current) return 'The node it’s on isn’t in the cluster anymore.';
 		const result =
 			guest.guestType === 'vm'
-				? await migrateVM(guest.guestId, home, {}, current.hostname)
-				: await migrateJail(guest.guestId, home, {}, current.hostname);
+				? await migrateVM(guest.guestId, home, guest.targetPools, current.hostname)
+				: await migrateJail(guest.guestId, home, guest.targetPools, current.hostname);
 		if (isAPIResponse(result)) {
 			return powerReason(
 				typeof result.error === 'string' ? result.error : result.message,

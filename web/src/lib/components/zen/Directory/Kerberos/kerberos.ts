@@ -27,6 +27,10 @@ export function adHref(hostname: string): string {
 	return `/${hostname}/directory-services/active-directory`;
 }
 
+export function nfsHref(hostname: string): string {
+	return `/${hostname}/storage/nfs/settings`;
+}
+
 const PREFIX =
 	/^(?:(?:invalid_directory_service_config|directory_service_(?:entry_not_found|entry_in_use|operation_in_progress|unavailable)):\s*)+/;
 
@@ -86,7 +90,7 @@ export function serversProblem(text: string): string {
 	return bad ? `${bad} isn’t a valid server` : '';
 }
 
-export type Use = { label: string; note: string };
+export type Use = { label: string; note: string; nfs?: boolean };
 
 export function realmUse(realm: KerberosRealm, ad: ActiveDirectory | null): Use | null {
 	return ad?.realmId === realm.id ? { label: 'Active Directory', note: '' } : null;
@@ -94,10 +98,29 @@ export function realmUse(realm: KerberosRealm, ad: ActiveDirectory | null): Use 
 
 export const MACHINE_KEYTAB = 'AD_MACHINE_ACCOUNT';
 
-export function keytabUse(keytab: KerberosKeytab, ad: ActiveDirectory | null): Use | null {
+export function keytabUse(
+	keytab: KerberosKeytab,
+	ad: ActiveDirectory | null,
+	nfsPrincipal: string
+): Use | null {
 	if (keytab.managed) return { label: 'Active Directory', note: 'Machine Account' };
 	if (ad?.keytabId === keytab.id) return { label: 'Active Directory', note: 'Join Sign-In' };
+	if (nfsPrincipal && keytab.principals.includes(nfsPrincipal)) {
+		return { label: 'NFS', note: 'Service Principal', nfs: true };
+	}
 	return null;
+}
+
+export function nfsNeeds(
+	keytab: KerberosKeytab,
+	keytabs: KerberosKeytab[],
+	nfsPrincipal: string
+): boolean {
+	return (
+		Boolean(nfsPrincipal) &&
+		keytab.principals.includes(nfsPrincipal) &&
+		!keytabs.some((other) => other.id !== keytab.id && other.principals.includes(nfsPrincipal))
+	);
 }
 
 export function keytabNameProblem(
@@ -187,8 +210,7 @@ const ENCTYPES = [
 
 const DURATION = /^(?:[0-9]+|(?:[0-9]+[wdhms])+|[0-9]+:[0-5][0-9]:[0-5][0-9])$/;
 
-function validValue(key: string, raw: string): boolean {
-	const value = raw.split('#')[0].split(';')[0].trim();
+function validValue(key: string, value: string): boolean {
 	switch (key) {
 		case 'default_realm':
 			return NAME.test(value);
@@ -241,6 +263,7 @@ export function defaultsProblem(text: string, app: boolean): string {
 		const key = equals < 0 ? '' : line.slice(0, equals).trim();
 		const value = equals < 0 ? '' : line.slice(equals + 1).trim();
 		if (equals < 0 || !NAME.test(key) || !value) return `${at}Use key = value`;
+		if (/[#;]/.test(value)) return `${at}Put comments on their own line`;
 		if (value === '{') {
 			depth++;
 			if (!app) return `${at}Blocks only work in application defaults`;
@@ -275,7 +298,10 @@ export function effectiveDefaults(text: string, domain: string): Effective[] {
 		if (!line || line.startsWith('#') || line.startsWith(';') || equals < 0) continue;
 		custom.push({
 			key: line.slice(0, equals).trim(),
-			value: line.slice(equals + 1).trim(),
+			value: line
+				.slice(equals + 1)
+				.split(/[#;]/)[0]
+				.trim(),
 			custom: true
 		});
 	}

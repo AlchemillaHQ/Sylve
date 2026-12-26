@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -270,7 +271,7 @@ func TestPowerStartWithMaintenancePlan(t *testing.T) {
 	router := powerRouter(stub)
 
 	response := powerRequest(router, http.MethodPost, "/power/operations", `{"action":"reboot","maintenance":true,"exitAfterBoot":true,"reason":"kernel",`+
-		`"guests":[{"guestType":"vm","guestId":101,"plan":"migrate","targetNodeId":"node-b"},{"guestType":"jail","guestId":5,"plan":"stop"}]}`)
+		`"guests":[{"guestType":"vm","guestId":101,"plan":"migrate","targetNodeId":"node-b","targetPools":{"tank":"fast"}},{"guestType":"jail","guestId":5,"plan":"stop"}]}`)
 	if response.Code != http.StatusAccepted {
 		t.Fatalf("start: %d %s", response.Code, response.Body)
 	}
@@ -278,7 +279,9 @@ func TestPowerStartWithMaintenancePlan(t *testing.T) {
 	if req.Action != models.PowerActionReboot || !req.Maintenance || !req.ExitAfterBoot || req.Reason != "kernel" || len(req.Placements) != 2 {
 		t.Fatalf("request = %+v", req)
 	}
-	if req.Placements[0] != (power.GuestPlacement{GuestType: "vm", GuestID: 101, Plan: models.PowerGuestPlanMigrate, TargetNodeID: "node-b"}) {
+	if !reflect.DeepEqual(req.Placements[0], power.GuestPlacement{
+		GuestType: "vm", GuestID: 101, Plan: models.PowerGuestPlanMigrate, TargetNodeID: "node-b", TargetPools: map[string]string{"tank": "fast"},
+	}) {
 		t.Fatalf("placement = %+v", req.Placements[0])
 	}
 	if req.CanMigrate == nil || !req.CanMigrate("vm", 101) {

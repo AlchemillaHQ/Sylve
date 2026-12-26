@@ -8,7 +8,7 @@
 	import Button from '$lib/components/ui/button/button.svelte';
 	import type { Row } from '$lib/types/components/tree-table';
 	import type { KerberosRealm } from '$lib/types/directory-services';
-	import { handleAPIError } from '$lib/utils/http';
+	import { reportDirectoryServiceError } from '$lib/utils/directory-services';
 	import { watch } from 'runed';
 	import { onDestroy, untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
@@ -75,7 +75,7 @@
 			const result = await deleteKerberosRealm(selected.id, { hostname: node });
 			if (generation !== requestGeneration) return;
 			if (result.status === 'error') {
-				handleAPIError(result);
+				reportDirectoryServiceError(result);
 				return;
 			}
 			toast.success('Kerberos realm deleted', { position: 'bottom-center' });

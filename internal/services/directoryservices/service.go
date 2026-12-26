@@ -46,6 +46,7 @@ type Service struct {
 	WriteSamba              func(context.Context, bool) error
 	ValidateSamba           func(context.Context, directoryModels.ActiveDirectory) error
 	SharePrincipalsInUse    func() (bool, error)
+	NFSPrincipal            func(context.Context) (string, error)
 	WithServiceSettingsLock func(func() error) error
 
 	mu                  sync.Mutex

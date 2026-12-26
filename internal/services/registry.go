@@ -201,6 +201,10 @@ func NewServiceRegistry(db *gorm.DB, telemetryDB *gorm.DB) *ServiceRegistry {
 	iscsiService := NewService[iscsi.Service](db)
 	nfsService := nfs.NewService(db)
 	nfsService.KerberosState = directoryService.NFSKeytabState
+	directoryService.NFSPrincipal = func(ctx context.Context) (string, error) {
+		config, err := nfsService.GetConfig(ctx)
+		return config.KerberosPrincipal, err
+	}
 	clusterService := NewService[cluster.Service](db, authService, jailService)
 	libvirtService.(*libvirt.Service).SetGuestIdentityCoordinator(
 		clusterService.(*cluster.Service),

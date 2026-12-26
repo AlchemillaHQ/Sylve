@@ -39488,8 +39488,6 @@ msgid "How domain accounts get Unix user and group IDs on this node."
 msgstr "How domain accounts get Unix user and group IDs on this node."
 
 #: src/lib/components/zen/Directory/ActiveDirectory/MappingDialog.svelte
-#: src/lib/components/zen/Directory/ActiveDirectory/MappingDialog.svelte
-#: src/lib/components/zen/Directory/ActiveDirectory/MappingDialog.svelte
 msgid "Leave the domain to change it"
 msgstr "Leave the domain to change it"
 
@@ -39971,10 +39969,13 @@ msgid "It has no principals"
 msgstr "It has no principals"
 
 #. 0: signIn
+#. 0: nfs
+#: src/lib/components/zen/Directory/Kerberos/KeytabEditor.svelte
 #: src/lib/components/zen/Directory/Kerberos/KeytabEditor.svelte
 msgid "It must include {0}"
 msgstr "It must include {0}"
 
+#: src/lib/components/zen/Directory/Kerberos/KeytabEditor.svelte
 #: src/lib/components/zen/Directory/Kerberos/KeytabEditor.svelte
 msgid "It’s missing a principal"
 msgstr "It’s missing a principal"
@@ -56666,3 +56667,78 @@ msgstr "SLAAC and static IPv6 addresses already include a link-local address."
 #: src/lib/components/custom/Jail/Network/Form.svelte
 msgid "Enable an IPv6 link-local (fe80::) address on this interface without SLAAC or a static IPv6 address."
 msgstr "Enable an IPv6 link-local (fe80::) address on this interface without SLAAC or a static IPv6 address."
+
+#: src/lib/stores/power.svelte.ts
+#: src/lib/stores/power.svelte.ts
+msgid "The migration couldn’t be checked."
+msgstr "The migration couldn’t be checked."
+
+#~ msgid "Pool on the target node for {0}"
+#~ msgstr "Pool on the target node for {0}"
+
+#: src/lib/components/custom/System/Power/PoolMapping.svelte
+msgid "<0/> Checking the migration…"
+msgstr "<0/> Checking the migration…"
+
+#: src/lib/components/zen/System/Power/Confirm.svelte
+msgid "Each migration has to pass its check first"
+msgstr "Each migration has to pass its check first"
+
+#. 0: node; 1: source
+#: src/lib/components/custom/System/Power/PoolMapping.svelte
+msgid "Pool on {0} for {1}"
+msgstr "Pool on {0} for {1}"
+
+#. 0: node
+#: src/lib/components/custom/System/Power/PoolMapping.svelte
+msgid "Pool on {0}:"
+msgstr "Pool on {0}:"
+
+#. 0: node
+#: src/lib/components/custom/System/Power/PoolMapping.svelte
+msgid "Pools on {0}:"
+msgstr "Pools on {0}:"
+
+#. 0: pools.guestPools[0]; 1: node
+#: src/lib/components/custom/System/Power/PoolMapping.svelte
+msgid "There’s no {0} pool on {1}"
+msgstr "There’s no {0} pool on {1}"
+
+#: src/lib/components/custom/DirectoryServices/Membership.svelte
+msgid "Optional; configured keytab by default"
+msgstr "Optional; configured keytab by default"
+
+#: src/lib/components/zen/Directory/ActiveDirectory/DomainDialog.svelte
+#: src/lib/components/zen/Directory/ActiveDirectory/MappingDialog.svelte
+msgid "Remove domain accounts from share permissions to change it"
+msgstr "Remove domain accounts from share permissions to change it"
+
+#: src/lib/components/zen/Directory/ActiveDirectory/DomainDialog.svelte
+msgid "Shares give domain accounts access, so the domain and workgroup can’t change until those accounts are removed from share permissions."
+msgstr "Shares give domain accounts access, so the domain and workgroup can’t change until those accounts are removed from share permissions."
+
+#: src/lib/components/zen/Directory/ActiveDirectory/MappingDialog.svelte
+msgid "Saved mappings can’t change while shares use domain accounts"
+msgstr "Saved mappings can’t change while shares use domain accounts"
+
+#: src/lib/components/zen/Directory/ActiveDirectory/MappingDialog.svelte
+msgid "While shares use domain accounts, only new trusted domains can be added; remove those accounts from share permissions to change the rest."
+msgstr "While shares use domain accounts, only new trusted domains can be added; remove those accounts from share permissions to change the rest."
+
+#. 0: current.kerberosPrincipal
+#: src/lib/components/zen/Directory/ActiveDirectory/Membership.svelte
+msgid "A domain account that can remove computers. Leave both empty to use the keytab principal {0}."
+msgstr "A domain account that can remove computers. Leave both empty to use the keytab principal {0}."
+
+#: src/lib/components/zen/Directory/Kerberos/DefaultsEditor.svelte
+msgid "Put comments on their own line"
+msgstr "Put comments on their own line"
+
+#. 0: nfs
+#: src/lib/components/zen/Directory/Kerberos/KeytabEditor.svelte
+msgid "NFS uses {0}, so a new file must include it. Up to 1 MiB."
+msgstr "NFS uses {0}, so a new file must include it. Up to 1 MiB."
+
+#: src/lib/components/zen/Directory/Kerberos/Keytabs.svelte
+msgid "NFS uses this keytab’s service principal"
+msgstr "NFS uses this keytab’s service principal"

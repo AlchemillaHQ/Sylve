@@ -3353,6 +3353,10 @@ definitions:
         type: integer
       targetNodeId:
         type: string
+      targetPools:
+        additionalProperties:
+          type: string
+        type: object
       taskId:
         type: integer
       timeoutSeconds:
@@ -4061,6 +4065,8 @@ definitions:
         type: integer
       realmId:
         type: integer
+      sharePrincipalsInUse:
+        type: boolean
       site:
         type: string
       skipDNSRegistration:
@@ -11473,6 +11479,10 @@ definitions:
         type: string
       targetNodeId:
         type: string
+      targetPools:
+        additionalProperties:
+          type: string
+        type: object
     type: object
   github_com_alchemillahq_sylve_internal_services_power.HistoryPage:
     properties:
@@ -11499,6 +11509,10 @@ definitions:
         type: string
       policyId:
         type: integer
+      targetPools:
+        additionalProperties:
+          type: string
+        type: object
     type: object
   github_com_alchemillahq_sylve_internal_services_power.Operation:
     properties:
@@ -11573,6 +11587,10 @@ definitions:
         type: integer
       targetNodeId:
         type: string
+      targetPools:
+        additionalProperties:
+          type: string
+        type: object
       timeoutSeconds:
         type: integer
     type: object

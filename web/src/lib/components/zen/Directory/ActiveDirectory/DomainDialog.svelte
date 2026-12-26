@@ -41,6 +41,8 @@ under sponsorship from the FreeBSD Foundation.
 	const id = $props.id();
 	const host = untrack(() => hostname);
 	const current = untrack(() => ad);
+	const locked = current.sharePrincipalsInUse;
+	const lockReason = 'Remove domain accounts from share permissions to change it';
 	const lifetime = new AbortController();
 
 	let form = $state({
@@ -177,7 +179,8 @@ under sponsorship from the FreeBSD Foundation.
 					variant="outline"
 					size="sm"
 					class="h-7 gap-1.5 text-xs"
-					disabled={saving || discovering}
+					disabled={saving || discovering || locked}
+					title={locked ? lockReason : undefined}
 					onclick={() => void discover()}
 				>
 					<span
@@ -196,7 +199,8 @@ under sponsorship from the FreeBSD Foundation.
 				autocomplete="off"
 				spellcheck="false"
 				class="font-mono placeholder:font-sans"
-				disabled={saving || discovering}
+				disabled={saving || discovering || locked}
+				title={locked ? lockReason : undefined}
 				onblur={() => touched.add('domain')}
 				aria-invalid={problem('domain') ? true : undefined}
 			/>
@@ -217,7 +221,8 @@ under sponsorship from the FreeBSD Foundation.
 				autocomplete="off"
 				spellcheck="false"
 				class="font-mono uppercase placeholder:font-sans placeholder:normal-case"
-				disabled={saving || discovering}
+				disabled={saving || discovering || locked}
+				title={locked ? lockReason : undefined}
 				onblur={() => touched.add('workgroup')}
 				aria-invalid={problem('workgroup') ? true : undefined}
 			/>
@@ -275,6 +280,12 @@ under sponsorship from the FreeBSD Foundation.
 			</Select.Root>
 		</FieldBlock>
 	</div>
+	{#if locked}
+		<p class="text-muted-foreground text-xs leading-5">
+			Shares give domain accounts access, so the domain and workgroup can’t change until those
+			accounts are removed from share permissions.
+		</p>
+	{/if}
 	{#if forgets}
 		<p class="text-muted-foreground text-xs leading-5">
 			The saved join password is for {current.domain}, so Sylve forgets it. Add one for the new

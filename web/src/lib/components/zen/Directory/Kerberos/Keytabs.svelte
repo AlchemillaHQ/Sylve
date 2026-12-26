@@ -15,6 +15,7 @@ under sponsorship from the FreeBSD Foundation.
 		getActiveDirectory,
 		getKerberosKeytabs
 	} from '$lib/api/directory-services';
+	import { getNFSConfig } from '$lib/api/nfs';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
 	import DataTable from '$lib/components/zen/DataTable/DataTable.svelte';
@@ -31,14 +32,14 @@ under sponsorship from the FreeBSD Foundation.
 	import Confirm from '../../Datacenter/Backups/Confirm.svelte';
 	import type { Outcome } from '../../Datacenter/Backups/shared';
 	import Heading from './Heading.svelte';
-	import { keytabUse, readable, recall, remember } from './kerberos';
+	import { keytabUse, nfsNeeds, readable, recall, remember } from './kerberos';
 	import KeytabDetails from './KeytabDetails.svelte';
 	import KeytabEditor from './KeytabEditor.svelte';
 	import UsedBy from './UsedBy.svelte';
 
 	let { hostname }: { hostname: string } = $props();
 
-	type Memory = { keytabs: KerberosKeytab[]; ad: ActiveDirectory | null };
+	type Memory = { keytabs: KerberosKeytab[]; ad: ActiveDirectory | null; nfsPrincipal: string };
 	type Dialog = { kind: 'create' } | { kind: 'details' | 'edit' | 'delete'; id: number };
 
 	const host = untrack(() => hostname);
@@ -46,6 +47,7 @@ under sponsorship from the FreeBSD Foundation.
 
 	let keytabs = $state.raw<KerberosKeytab[] | null>(remembered?.keytabs ?? null);
 	let ad = $state.raw<ActiveDirectory | null>(remembered?.ad ?? null);
+	let nfsPrincipal = $state(remembered?.nfsPrincipal ?? '');
 	let failed = $state(false);
 	let loading = $state(false);
 	let dialog = $state<Dialog | null>(null);
@@ -64,15 +66,17 @@ under sponsorship from the FreeBSD Foundation.
 		const mine = ++round;
 		loading = true;
 		try {
-			const [list, directory] = await Promise.all([
+			const [list, directory, nfs] = await Promise.all([
 				getKerberosKeytabs({ hostname: host }).catch(() => null),
-				getActiveDirectory({ hostname: host }).catch(() => null)
+				getActiveDirectory({ hostname: host }).catch(() => null),
+				getNFSConfig({ hostname: host }).catch(() => null)
 			]);
 			if (closed || mine !== round) return;
 			failed = !list;
 			if (list) keytabs = list;
 			if (directory) ad = directory;
-			if (keytabs) remember<Memory>('keytabs', host, { keytabs, ad });
+			if (nfs) nfsPrincipal = nfs.kerberosPrincipal;
+			if (keytabs) remember<Memory>('keytabs', host, { keytabs, ad, nfsPrincipal });
 		} finally {
 			if (!closed && mine === round) loading = false;
 		}
@@ -91,10 +95,13 @@ under sponsorship from the FreeBSD Foundation.
 	}
 
 	function deleteBlock(keytab: KerberosKeytab): string {
-		return (
-			editBlock(keytab) ||
-			(ad?.keytabId === keytab.id ? 'Active Directory signs in with this keytab' : '')
-		);
+		const blocked = editBlock(keytab);
+		if (blocked) return blocked;
+		if (ad?.keytabId === keytab.id) return 'Active Directory signs in with this keytab';
+		if (keytabs && nfsNeeds(keytab, keytabs, nfsPrincipal)) {
+			return 'NFS uses this keytab’s service principal';
+		}
+		return '';
 	}
 
 	async function remove(keytab: KerberosKeytab): Promise<Outcome> {
@@ -124,7 +131,7 @@ under sponsorship from the FreeBSD Foundation.
 			id: 'source',
 			header: 'Source'
 		}),
-		helper.accessor((keytab) => keytabUse(keytab, ad)?.label ?? '', {
+		helper.accessor((keytab) => keytabUse(keytab, ad, nfsPrincipal)?.label ?? '', {
 			id: 'used',
 			header: 'Used By',
 			cell: ({ row }) => renderSnippet(usedCell, row.original)
@@ -173,7 +180,7 @@ under sponsorship from the FreeBSD Foundation.
 {/snippet}
 
 {#snippet usedCell(keytab: KerberosKeytab)}
-	<UsedBy use={keytabUse(keytab, ad)} {hostname} />
+	<UsedBy use={keytabUse(keytab, ad, nfsPrincipal)} {hostname} />
 {/snippet}
 
 {#snippet updatedCell(keytab: KerberosKeytab)}
@@ -300,7 +307,7 @@ under sponsorship from the FreeBSD Foundation.
 		<KeytabDetails
 			{keytab}
 			{hostname}
-			use={keytabUse(keytab, ad)}
+			use={keytabUse(keytab, ad, nfsPrincipal)}
 			actions={[
 				{
 					id: 'delete',
@@ -326,6 +333,7 @@ under sponsorship from the FreeBSD Foundation.
 			{keytabs}
 			{keytab}
 			{ad}
+			{nfsPrincipal}
 			onClose={() => (dialog = null)}
 			onSaved={() => void load()}
 		/>

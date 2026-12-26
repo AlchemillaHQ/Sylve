@@ -9,7 +9,7 @@ under sponsorship from the FreeBSD Foundation.
 -->
 
 <script lang="ts">
-	import { adHref, type Use } from './kerberos';
+	import { adHref, nfsHref, type Use } from './kerberos';
 
 	let { use, hostname }: { use: Use | null; hostname: string } = $props();
 </script>
@@ -17,7 +17,7 @@ under sponsorship from the FreeBSD Foundation.
 {#if use}
 	<span class="grid grid-cols-[minmax(0,1fr)] justify-items-start">
 		<a
-			href={adHref(hostname)}
+			href={use.nfs ? nfsHref(hostname) : adHref(hostname)}
 			class="focus-visible:ring-ring text-zen-highlight-foreground max-w-full truncate rounded-sm underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none"
 		>
 			{use.label}

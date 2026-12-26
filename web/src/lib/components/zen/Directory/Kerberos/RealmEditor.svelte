@@ -126,8 +126,8 @@ under sponsorship from the FreeBSD Foundation.
 			});
 			if (closed) return;
 			form.kdc = found.kdc.join('\n');
-			form.kpasswd = found.kpasswdServer.join('\n');
-			form.admin = found.adminServer.join('\n');
+			if (found.kpasswdServer.length) form.kpasswd = found.kpasswdServer.join('\n');
+			if (found.adminServer.length) form.admin = found.adminServer.join('\n');
 		} catch (cause) {
 			if (closed) return;
 			const raw = cause instanceof APIRequestError ? rawError(cause.response) : '';

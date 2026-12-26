@@ -46,6 +46,7 @@ type principalCacheEntry struct {
 
 func principalCacheConfig(ad directoryModels.ActiveDirectory) string {
 	ad.JoinUsername, ad.JoinPasswordConfigured, ad.JoinPasswordCiphertext = "", false, nil
+	ad.SharePrincipalsInUse = false
 	data, _ := json.Marshal(ad)
 	return string(data)
 }

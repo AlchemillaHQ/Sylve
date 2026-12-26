@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -86,9 +87,14 @@ var ErrNoLeadershipCandidateForTest = errors.New("no_leadership_candidate")
 
 type fakeMigration struct {
 	denied map[uint]string
+	mu     sync.Mutex
+	pools  []map[string]string
 }
 
 func (m *fakeMigration) ValidateMigration(_ context.Context, req migrationIface.MigrateRequest) (*migrationIface.ValidateResult, error) {
+	m.mu.Lock()
+	m.pools = append(m.pools, req.TargetPools)
+	m.mu.Unlock()
 	if reason := m.denied[req.GuestID]; reason != "" {
 		return &migrationIface.ValidateResult{Allowed: false, Reasons: []string{reason}}, nil
 	}
@@ -169,7 +175,7 @@ func TestMaintenanceHandsOffMigratesThenStops(t *testing.T) {
 
 	op, err := h.service.StartWith(context.Background(), StartRequest{
 		Action: models.PowerActionMaintenance, Source: models.PowerSourceUser, RequestedBy: "alice", Reason: " disk swap ",
-		Placements: []GuestPlacement{{GuestType: taskModels.GuestTypeVM, GuestID: 102, Plan: models.PowerGuestPlanMigrate, TargetNodeID: "node-3"}},
+		Placements: []GuestPlacement{{GuestType: taskModels.GuestTypeVM, GuestID: 102, Plan: models.PowerGuestPlanMigrate, TargetNodeID: "node-3", TargetPools: map[string]string{"tank": "fast"}}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -205,8 +211,18 @@ func TestMaintenanceHandsOffMigratesThenStops(t *testing.T) {
 	}) || len(got) != 5 {
 		t.Fatalf("guests = %v", got)
 	}
-	if !slices.Equal(h.tasks.requested, []string{`vm:102:migrate:power:{"targetNodeUuid":"node-3"}`}) {
+	if !slices.Equal(h.tasks.requested, []string{`vm:102:migrate:power:{"targetNodeUuid":"node-3","targetPools":{"tank":"fast"}}`}) {
 		t.Fatalf("migration tasks = %v", h.tasks.requested)
+	}
+	validated := h.service.migration.(*fakeMigration)
+	validated.mu.Lock()
+	seen := slices.Clone(validated.pools)
+	validated.mu.Unlock()
+	if len(seen) != 1 || !maps.Equal(seen[0], map[string]string{"tank": "fast"}) {
+		t.Fatalf("migration checks saw pools %v", seen)
+	}
+	if !maps.Equal(view.Guests[1].TargetPools, map[string]string{"tank": "fast"}) {
+		t.Fatalf("the migrated guest's row kept pools %v", view.Guests[1].TargetPools)
 	}
 	if len(h.commandCalls()) != 0 {
 		t.Fatalf("maintenance ran a host command: %v", h.commandCalls())
@@ -396,6 +412,7 @@ func TestMaintenanceStartValidation(t *testing.T) {
 		"unknown guest":         {StartRequest{Placements: migrate(taskModels.GuestTypeVM, 999, "node-2")}, ErrInvalidPlacement},
 		"bad hand-off target":   {StartRequest{Placements: []GuestPlacement{{GuestType: "vm", GuestID: 101, Plan: models.PowerGuestPlanHandoff, TargetNodeID: "node-9"}}}, ErrInvalidPlacement},
 		"unknown plan":          {StartRequest{Placements: []GuestPlacement{{GuestType: "vm", GuestID: 102, Plan: "teleport"}}}, ErrInvalidPlacement},
+		"pools on a stop":       {StartRequest{Placements: []GuestPlacement{{GuestType: "vm", GuestID: 102, Plan: models.PowerGuestPlanStop, TargetPools: map[string]string{"tank": "fast"}}}}, ErrInvalidPlacement},
 		"no migrate permission": {StartRequest{Placements: migrate(taskModels.GuestTypeVM, 102, "node-2"), CanMigrate: func(string, uint) bool { return false }}, ErrMigrationNotAllowed},
 		"drain":                 {StartRequest{Action: models.PowerActionDrain}, ErrInvalidAction},
 		"long reason":           {StartRequest{Reason: strings.Repeat("x", 513)}, ErrMaintenanceReasonTooLong},

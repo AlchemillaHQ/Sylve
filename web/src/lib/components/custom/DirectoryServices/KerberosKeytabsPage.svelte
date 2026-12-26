@@ -8,7 +8,7 @@
 	import Button from '$lib/components/ui/button/button.svelte';
 	import type { Row } from '$lib/types/components/tree-table';
 	import type { KerberosKeytab } from '$lib/types/directory-services';
-	import { handleAPIError } from '$lib/utils/http';
+	import { reportDirectoryServiceError } from '$lib/utils/directory-services';
 	import { convertDbTime } from '$lib/utils/time';
 	import { watch } from 'runed';
 	import { onDestroy, untrack } from 'svelte';
@@ -77,7 +77,7 @@
 			const result = await deleteKerberosKeytab(selected.id, { hostname: node });
 			if (generation !== requestGeneration) return;
 			if (result.status === 'error') {
-				handleAPIError(result);
+				reportDirectoryServiceError(result);
 				return;
 			}
 			toast.success('Kerberos keytab deleted', { position: 'bottom-center' });

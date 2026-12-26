@@ -72,6 +72,7 @@ export const PowerMoveBackSchema = z.object({
 	kind: z.enum(['failover', 'migrate']),
 	policyId: z.number().int().nullish(),
 	currentNodeId: z.string(),
+	targetPools: z.record(z.string(), z.string()).catch({}).default({}),
 	automatic: z.boolean().default(false)
 });
 
@@ -167,6 +168,7 @@ export interface PowerGuestPlacement {
 	guestId: number;
 	plan: PowerGuestPlan;
 	targetNodeId?: string;
+	targetPools?: Record<string, string>;
 }
 export interface PowerStartRequest {
 	action: PowerAction;

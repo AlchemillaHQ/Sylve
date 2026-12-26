@@ -59,6 +59,7 @@ type ActiveDirectory struct {
 	JoinUsername           string  `json:"joinUsername" gorm:"not null;default:''"`
 	JoinPasswordCiphertext []byte  `json:"-" gorm:"type:blob"`
 	JoinPasswordConfigured bool    `json:"joinPasswordConfigured" gorm:"-"`
+	SharePrincipalsInUse   bool    `json:"sharePrincipalsInUse" gorm:"-"`
 	AllowTrustedDomains    bool    `json:"allowTrustedDomains"`
 	UseDefaultDomain       bool    `json:"useDefaultDomain"`
 	DisableCache           bool    `json:"disableCache"`

@@ -13,6 +13,7 @@
 		cancelMigration
 	} from '$lib/api/migration';
 	import { formatMigrationReason, formatMigrationReasons } from '$lib/utils/migration-messages';
+	import { fillMissingPools, needsPoolMapping, targetPoolFor } from '$lib/utils/migration-pools';
 	import type { ClusterNode } from '$lib/types/cluster/cluster';
 	import type { ValidateResult } from '$lib/types/migration';
 	import type { LifecycleTask } from '$lib/types/task/lifecycle';
@@ -138,34 +139,12 @@
 	let guestPools = $state.raw<string[]>([]);
 	let targetNodePools = $state.raw<string[]>([]);
 	let targetPools = $state<Record<string, string>>({});
-	let showPoolMapping = $derived(
-		guestPools.length > 0 &&
-			targetNodePools.length > 0 &&
-			(Object.keys(targetPools).length > 0 ||
-				guestPools.some((pool) => !targetNodePools.includes(pool)))
-	);
+	let showPoolMapping = $derived(needsPoolMapping(guestPools, targetNodePools, targetPools));
 
-	function targetPoolFor(pool: string): string {
-		return targetPools[pool] ?? (targetNodePools.includes(pool) ? pool : '');
-	}
-
-	// Gives each pool the target lacks a target pool nothing else uses, or
-	// merges it into the first one when none is left, so the usual case needs
-	// no choice. The picker still shows it and can change it.
 	function defaultMissingPools(): boolean {
-		const used = guestPools.map(targetPoolFor).filter(Boolean);
-		const next = { ...targetPools };
-		let changed = false;
-		for (const pool of guestPools) {
-			if (targetPoolFor(pool)) continue;
-			const free = targetNodePools.find((target) => !used.includes(target)) ?? targetNodePools[0];
-			if (!free) continue;
-			next[pool] = free;
-			used.push(free);
-			changed = true;
-		}
-		if (changed) targetPools = next;
-		return changed;
+		const next = fillMissingPools(guestPools, targetNodePools, targetPools);
+		if (next) targetPools = next;
+		return next !== null;
 	}
 
 	function cancellationAvailableInCurrentPhase(): boolean {
@@ -732,7 +711,7 @@
 										<span class="icon-[mdi--arrow-right] h-4 w-4 text-muted-foreground"></span>
 										<SimpleSelect
 											options={targetNodePools.map((target) => ({ value: target, label: target }))}
-											value={targetPoolFor(pool)}
+											value={targetPoolFor(pool, targetPools, targetNodePools)}
 											placeholder="Choose a pool"
 											disabled={validating}
 											onChange={(target) => onTargetPoolSelect(pool, target)}

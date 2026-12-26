@@ -172,13 +172,29 @@ func TestInvalidKerberosDefaults(t *testing.T) {
 		text string
 		app  bool
 	}{
-		{"[libdefaults]\nrdns = false", false}, {"include /etc/other.conf", false}, {"rdns = false\x00", false}, {"rdns = maybe", false}, {"ticket_lifetime = forever", false}, {"clockskew = -1", false}, {"default_keytab_name = /tmp/other", false}, {"rdns = false\\", false}, {"x = {\nforwardable = true", true}, {"x = {\ny = {\nz = {\n}\n}\n}", true}, {"unknown = true", true}, {"default_tkt_enctypes = made-up-enctype", false},
+		{"[libdefaults]\nrdns = false", false}, {"include /etc/other.conf", false}, {"rdns = false\x00", false}, {"rdns = maybe", false}, {"ticket_lifetime = forever", false}, {"clockskew = -1", false}, {"default_keytab_name = /tmp/other", false}, {"rdns = false\\", false}, {"x = {\nforwardable = true", true}, {"x = {\ny = {\nz = {\n}\n}\n}", true}, {"unknown = true", true}, {"default_tkt_enctypes = made-up-enctype", false}, {"ticket_lifetime = 10h # note", false}, {"rdns = false ; note", false}, {"pam = { # note\nforwardable = true\n}", true},
 	} {
 		t.Run(test.text, func(t *testing.T) {
 			if err := validateKerberosDefaults(test.text, test.app); !errors.Is(err, ErrInvalid) {
 				t.Fatalf("expected validation error, got %v", err)
 			}
 		})
+	}
+}
+
+func TestKerberosDefaultsCommentsOnOwnLine(t *testing.T) {
+	if err := validateKerberosDefaults("# note\n ; note\nticket_lifetime = 10h\n  # indented note", false); err != nil {
+		t.Fatalf("rejected whole-line comments: %v", err)
+	}
+	settings := directoryModels.KerberosSettings{LibDefaults: "# keep\nticket_lifetime = 10h # note\nrdns = true;note", AppDefaults: "pam = { # note\n forwardable = true ; note\n} # note"}
+	text := kerberosConfig(nil, settings, directoryModels.ActiveDirectory{}, "/etc/krb5.keytab")
+	for _, want := range []string{"# keep\n", "ticket_lifetime = 10h\n", "rdns = true\n", "pam = {\n forwardable = true\n}\n"} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("missing %q in:\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "# note") || strings.Contains(text, "; note") || strings.Contains(text, ";note") || strings.Count(text, "ticket_lifetime") != 1 {
+		t.Fatalf("trailing comments written:\n%s", text)
 	}
 }
 
@@ -246,6 +262,51 @@ func TestKeytabEncryptionReplacementAndProtection(t *testing.T) {
 	}
 	if _, err := s.SaveKeytab(ctx, 0, KeytabInput{Name: "shadow", File: base64.StdEncoding.EncodeToString(data)}); !errors.Is(err, ErrConflict) {
 		t.Fatalf("shadowed managed principal: %v", err)
+	}
+}
+
+func TestNFSPrincipalKeytabProtection(t *testing.T) {
+	s := newTestService(t)
+	ctx := context.Background()
+	const principal = "nfs/server.example.com@EXAMPLE.COM"
+	selected := principal
+	s.NFSPrincipal = func(context.Context) (string, error) { return selected, nil }
+	encode := func(principal string, kvno uint32) string {
+		return base64.StdEncoding.EncodeToString(testKeytab(principal, kvno, byte(kvno)))
+	}
+	first, err := s.SaveKeytab(ctx, 0, KeytabInput{Name: "nfs", File: encode(principal, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeleteKeytab(ctx, first.ID); !errors.Is(err, ErrConflict) {
+		t.Fatalf("deleted the only NFS keytab: %v", err)
+	}
+	if _, err := s.SaveKeytab(ctx, first.ID, KeytabInput{Name: "nfs", File: encode("other@EXAMPLE.COM", 2)}); !errors.Is(err, ErrConflict) {
+		t.Fatalf("replacement removed the NFS principal: %v", err)
+	}
+	if _, err := s.SaveKeytab(ctx, first.ID, KeytabInput{Name: "nfs-renamed"}); err != nil {
+		t.Fatalf("rename blocked: %v", err)
+	}
+	if _, err := s.SaveKeytab(ctx, first.ID, KeytabInput{Name: "nfs", File: encode(principal, 3)}); err != nil {
+		t.Fatalf("key rotation blocked: %v", err)
+	}
+	second, err := s.SaveKeytab(ctx, 0, KeytabInput{Name: "nfs-next", File: encode(principal, 4)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeleteKeytab(ctx, first.ID); err != nil {
+		t.Fatalf("delete blocked while another keytab provides the NFS principal: %v", err)
+	}
+	if err := s.DeleteKeytab(ctx, second.ID); !errors.Is(err, ErrConflict) {
+		t.Fatalf("deleted the last NFS keytab: %v", err)
+	}
+	selected = ""
+	if err := s.DeleteKeytab(ctx, second.ID); err != nil {
+		t.Fatalf("delete blocked without an NFS principal: %v", err)
+	}
+	s.NFSPrincipal = func(context.Context) (string, error) { return "", errors.New("nfs unavailable") }
+	if _, err := s.SaveKeytab(ctx, 0, KeytabInput{Name: "unrelated", File: encode("service@EXAMPLE.COM", 1)}); err == nil {
+		t.Fatal("ignored NFS configuration error")
 	}
 }
 
