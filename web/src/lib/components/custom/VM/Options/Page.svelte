@@ -12,7 +12,7 @@
 	import WoL from '$lib/components/custom/VM/Options/WoL.svelte';
 	import SpanWithIcon from '$lib/components/custom/SpanWithIcon.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import { allowed } from '$lib/stores/permissions.svelte';
+	import { allowed, nodePath } from '$lib/stores/permissions.svelte';
 	import type { APIResponse } from '$lib/types/common';
 	import type { Row } from '$lib/types/components/tree-table';
 	import type { Architecture } from '$lib/types/info/cpu';
@@ -158,7 +158,7 @@
 			},
 			{
 				id: 'vm-option-ignore-umsrs',
-				property: 'Ignore Unimplemented MSRs Accesses',
+				property: 'Ignore Unimplemented MSRs',
 				value: vm.current.ignoreUMSR
 			},
 			{
@@ -184,6 +184,7 @@
 	type OptionEditor = keyof typeof properties;
 
 	let canEditOptions = $derived(allowed('Guest.Config.Options', `/vm/${data.rid}`));
+	let isHostAdmin = $derived(allowed('Sys.Modify', nodePath(data.node)));
 
 	const optionsEditors: OptionEditor[] = [
 		'startOrder',
@@ -193,16 +194,20 @@
 		'qemuGuestAgent'
 	];
 
-	function permissionBlock(type: OptionEditor): string {
+	function editBlock(type: OptionEditor): string {
 		if (optionsEditors.includes(type) && !canEditOptions) {
 			return 'Needs Guest.Config.Options on this VM';
+		}
+		if (type === 'extraBhyveOptions' && !isHostAdmin) return 'Needs Sys.Modify on this node';
+		if (type === 'ignoreUMSR' && vm.current.bootRom === 'uefi_csmwrap' && vm.current.ignoreUMSR) {
+			return 'UEFI + CSMWrap needs it';
 		}
 		return '';
 	}
 </script>
 
 {#snippet button(type: OptionEditor, title: string, requireShutoff: boolean = true)}
-	{@const blocked = permissionBlock(type)}
+	{@const blocked = editBlock(type)}
 	<Button
 		onclick={() => {
 			properties[type].open = true;
@@ -237,8 +242,8 @@
 				{@render button('cloudInit', 'Cloud Init')}
 			{:else if activeRow.property === 'Extra Bhyve Options'}
 				{@render button('extraBhyveOptions', 'Extra Bhyve Options')}
-			{:else if activeRow.property === 'Ignore Unimplemented MSRs Accesses'}
-				{@render button('ignoreUMSR', 'Ignore Unimplemented MSRs Accesses')}
+			{:else if activeRow.property === 'Ignore Unimplemented MSRs'}
+				{@render button('ignoreUMSR', 'Ignore Unimplemented MSRs')}
 			{:else if activeRow.property === 'QEMU Guest Agent'}
 				{@render button('qemuGuestAgent', 'QEMU Guest Agent')}
 			{/if}

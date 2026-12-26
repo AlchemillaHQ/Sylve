@@ -3,18 +3,28 @@
 
 	interface Props {
 		onSelect: (intent: StorageIntent) => void;
+		adminBlocked: string;
 	}
 
-	let { onSelect }: Props = $props();
+	let { onSelect, adminBlocked }: Props = $props();
+
+	const adminIntents: StorageIntent[] = ['filesystem', 'advanced'];
+
+	function blockedReason(intent: StorageIntent): string {
+		return adminIntents.includes(intent) ? adminBlocked : '';
+	}
 </script>
 
 <div class="w-full space-y-3">
 	<div class="grid gap-2.5 sm:grid-cols-2">
 		{#each primaryIntents as option (option)}
 			{@const details = intentDetails[option]}
+			{@const blocked = blockedReason(option)}
 			<button
 				type="button"
-				class="group flex min-h-24 items-center gap-3.5 rounded-lg border bg-background p-4 text-left transition-colors hover:border-foreground/25 hover:bg-muted/30 focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] focus-visible:outline-none"
+				class="group flex min-h-24 items-center gap-3.5 rounded-lg border bg-background p-4 text-left transition-colors hover:border-foreground/25 hover:bg-muted/30 focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-border disabled:hover:bg-background"
+				disabled={!!blocked}
+				title={blocked || undefined}
 				onclick={() => onSelect(option)}
 			>
 				<span
@@ -30,7 +40,7 @@
 						></span>
 					</span>
 					<span class="mt-1 block text-sm leading-5 text-muted-foreground">
-						{details.description}
+						{blocked || details.description}
 					</span>
 				</span>
 			</button>
@@ -39,14 +49,16 @@
 
 	<button
 		type="button"
-		class="group flex w-full items-center gap-3 rounded-lg border bg-muted/20 px-4 py-3 text-left text-sm transition-colors hover:border-foreground/25 hover:bg-muted/40 focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] focus-visible:outline-none"
+		class="group flex w-full items-center gap-3 rounded-lg border bg-muted/20 px-4 py-3 text-left text-sm transition-colors hover:border-foreground/25 hover:bg-muted/40 focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-border disabled:hover:bg-muted/20"
+		disabled={!!adminBlocked}
+		title={adminBlocked || undefined}
 		onclick={() => onSelect('advanced')}
 	>
 		<span class="icon-[lucide--hard-drive-upload] size-4 shrink-0 text-muted-foreground"></span>
 		<span class="min-w-0 flex-1">
 			<span class="font-medium">Advanced host import</span>
 			<span class="ml-2 text-muted-foreground">
-				{intentDetails.advanced.description}
+				{adminBlocked || intentDetails.advanced.description}
 			</span>
 		</span>
 		<span

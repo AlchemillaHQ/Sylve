@@ -13,6 +13,7 @@
 	import CustomComboBox from '$lib/components/ui/custom-input/combobox.svelte';
 	import CustomValueInput from '$lib/components/ui/custom-input/value.svelte';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
+	import { allowed, nodePath } from '$lib/stores/permissions.svelte';
 	import type { Download } from '$lib/types/utilities/downloader';
 	import type { VM } from '$lib/types/vm/vm';
 	import { GZFSDatasetTypeSchema, type Dataset } from '$lib/types/zfs/dataset';
@@ -65,6 +66,8 @@
 	const toastOptions = {
 		position: 'bottom-center' as const
 	};
+
+	let isHostAdmin = $derived(allowed('Sys.Modify', nodePath(node)));
 
 	let intent = $state<StorageIntent | null>(null);
 	let properties = $state(createAttachOptions(''));
@@ -520,7 +523,10 @@
 		</Dialog.Header>
 
 		{#if intent === null}
-			<StorageChoiceStep onSelect={setIntent} />
+			<StorageChoiceStep
+				onSelect={setIntent}
+				adminBlocked={isHostAdmin ? '' : 'Needs Sys.Modify on this node'}
+			/>
 		{:else if selectedIntent}
 			<div class="space-y-3">
 				<div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_16rem] lg:items-stretch">

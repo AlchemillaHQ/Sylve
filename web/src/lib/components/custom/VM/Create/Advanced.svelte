@@ -272,9 +272,11 @@
 		></CustomCheckbox>
 
 		<CustomCheckbox
-			label="Ignore UMSRs"
+			label="Ignore Unimplemented MSRs"
 			bind:checked={ignoreUmsrs}
 			classes="flex items-center gap-2"
+			disabled={bootRom === 'uefi_csmwrap'}
+			title={bootRom === 'uefi_csmwrap' ? 'UEFI + CSMWrap needs it' : ''}
 		></CustomCheckbox>
 
 		<CustomCheckbox label="QEMU GA" bind:checked={qemuGuestAgent} classes="flex items-center gap-2"

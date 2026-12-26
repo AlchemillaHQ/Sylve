@@ -108,3 +108,18 @@ const PROBLEMS: Record<string, Problem> = {
 export function optionProblem(response: APIResponse, fallback: string): Problem {
 	return PROBLEMS[vmCode(response)] ?? { message: requestError(response, fallback) };
 }
+
+export type Step = { label: string; run: () => Promise<APIResponse> };
+
+function listOf(labels: string[]): string {
+	if (labels.length < 2) return labels.join('');
+	return `${labels.slice(0, -1).join(', ')} and ${labels.at(-1)}`;
+}
+
+export function partlySaved(steps: Step[], failedAt: number): string {
+	const saved = steps.slice(0, failedAt).map((step) => step.label);
+	const unsaved = steps.slice(failedAt).map((step) => step.label);
+	if (saved.length === 0) return '';
+	const text = `${listOf(saved)} ${saved.length === 1 ? 'was' : 'were'} saved, but ${listOf(unsaved)} ${unsaved.length === 1 ? 'wasn’t' : 'weren’t'}.`;
+	return text.charAt(0).toUpperCase() + text.slice(1);
+}

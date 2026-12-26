@@ -166,7 +166,7 @@ under sponsorship from the FreeBSD Foundation.
 					const value = cell.getValue() as number | null;
 					if (value === null || value === undefined) {
 						return vlanNoneCell(
-							`${row.switchName} has no default access VLAN; re-attach this NIC after setting one`
+							`${row.switchName} filters VLANs but has no default access VLAN, so the VM can't start with this NIC enabled. Set one in Network › Switches`
 						);
 					}
 

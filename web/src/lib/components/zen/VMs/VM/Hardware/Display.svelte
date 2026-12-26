@@ -111,9 +111,9 @@ under sponsorship from the FreeBSD Foundation.
 				target.rid,
 				draft.vnc,
 				draft.vnc ? (port ?? 0) : 0,
-				draft.vncBind.trim(),
-				draft.vncResolution,
-				draft.vncPassword,
+				draft.vnc ? draft.vncBind.trim() : target.vncBind || '127.0.0.1',
+				draft.vnc ? draft.vncResolution : target.vncResolution || '1024x768',
+				draft.vnc ? draft.vncPassword : target.vncPassword,
 				draft.vnc && draft.wait,
 				{ hostname }
 			);
@@ -125,7 +125,7 @@ under sponsorship from the FreeBSD Foundation.
 				return;
 			}
 			const issue = displayProblem(response);
-			if (issue.field) {
+			if (issue.field && draft.vnc) {
 				rejected = { field: issue.field, message: issue.message, value: draft[issue.field] };
 			} else {
 				saveError = issue.message;
