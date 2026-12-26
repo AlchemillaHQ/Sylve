@@ -56,7 +56,10 @@ under sponsorship from the FreeBSD Foundation.
 	const id = $props.id();
 	const host = untrack(() => hostname);
 	const current = untrack(() => ad);
-	const locked = current.joined;
+	const locked = current.joined || current.sharePrincipalsInUse;
+	const lockReason = current.joined
+		? 'Leave the domain to change it'
+		: 'Remove domain accounts from share permissions to change it';
 	let closed = false;
 	let next = 0;
 
@@ -209,7 +212,7 @@ under sponsorship from the FreeBSD Foundation.
 		help={BACKENDS.find((entry) => entry.value === backend)?.help ?? ''}
 		labelFor={false}
 	>
-		<div title={locked ? 'Leave the domain to change it' : undefined}>
+		<div title={locked ? lockReason : undefined}>
 			<Segmented
 				label="Backend"
 				options={BACKENDS.map((entry) => ({ value: entry.value, label: entry.label }))}
@@ -233,7 +236,7 @@ under sponsorship from the FreeBSD Foundation.
 				placeholder="First ID"
 				class="font-mono placeholder:font-sans"
 				disabled={saving || locked}
-				title={locked ? 'Leave the domain to change it' : undefined}
+				title={locked ? lockReason : undefined}
 				aria-invalid={attempted && primaryIssue ? true : undefined}
 			/>
 		</FieldBlock>
@@ -249,7 +252,7 @@ under sponsorship from the FreeBSD Foundation.
 				placeholder="Last ID"
 				class="font-mono placeholder:font-sans"
 				disabled={saving || locked}
-				title={locked ? 'Leave the domain to change it' : undefined}
+				title={locked ? lockReason : undefined}
 			/>
 		</FieldBlock>
 		{#if backend === 'ad'}
@@ -314,7 +317,9 @@ under sponsorship from the FreeBSD Foundation.
 						{#if fixed}
 							<div
 								class="bg-muted/40 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border px-3 py-2 text-sm"
-								title="Saved mappings can’t change while joined"
+								title={current.joined
+									? 'Saved mappings can’t change while joined'
+									: 'Saved mappings can’t change while shares use domain accounts'}
 							>
 								<span class="icon-[lucide--lock] text-muted-foreground size-3.5" aria-hidden="true"
 								></span>
@@ -410,9 +415,11 @@ under sponsorship from the FreeBSD Foundation.
 		<p class="text-destructive text-xs">ID ranges can’t overlap: {overlap}.</p>
 	{/if}
 	<p class="text-muted-foreground text-xs leading-5">
-		{locked
+		{current.joined
 			? 'While joined, only new trusted domains can be added; leave the domain to change the rest.'
-			: 'Keep these the same on every node that shares files, or the same account gets different IDs.'}
+			: locked
+				? 'While shares use domain accounts, only new trusted domains can be added; remove those accounts from share permissions to change the rest.'
+				: 'Keep these the same on every node that shares files, or the same account gets different IDs.'}
 		{#if autorid}
 			Keep AUTORID’s mapping database when restoring or moving this node.
 		{/if}

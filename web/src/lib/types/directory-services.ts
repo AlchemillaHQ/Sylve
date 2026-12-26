@@ -58,6 +58,7 @@ export const ActiveDirectorySchema = z.object({
 	kerberosPrincipal: z.string(),
 	joinUsername: z.string().default(''),
 	joinPasswordConfigured: z.boolean().default(false),
+	sharePrincipalsInUse: z.boolean().default(false),
 	allowTrustedDomains: z.boolean(),
 	useDefaultDomain: z.boolean(),
 	disableCache: z.boolean(),
@@ -72,7 +73,12 @@ export const ActiveDirectorySchema = z.object({
 export type ActiveDirectory = z.infer<typeof ActiveDirectorySchema>;
 export type ActiveDirectoryInput = Omit<
 	ActiveDirectory,
-	'enabled' | 'joined' | 'membershipPending' | 'joinPasswordConfigured' | 'joinWarning'
+	| 'enabled'
+	| 'joined'
+	| 'membershipPending'
+	| 'joinPasswordConfigured'
+	| 'sharePrincipalsInUse'
+	| 'joinWarning'
 > & {
 	joinPassword?: string;
 	clearJoinPassword?: boolean;

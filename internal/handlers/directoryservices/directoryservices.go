@@ -90,7 +90,7 @@ func entryID(c *gin.Context) (uint, bool) {
 // @Router /directory-services/active-directory [get]
 func GetAD(s *directoryservices.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		data, err := s.GetAD()
+		data, err := s.GetADConfiguration()
 		respond(c, data, err)
 	}
 }

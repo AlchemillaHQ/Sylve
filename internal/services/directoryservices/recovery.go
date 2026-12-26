@@ -420,6 +420,7 @@ func (s *Service) ExportRecovery(ctx context.Context, input RecoveryInput) (resu
 func sameRecoveryConfiguration(a, b directoryModels.ActiveDirectory) bool {
 	a.JoinPasswordCiphertext, b.JoinPasswordCiphertext = nil, nil
 	a.JoinPasswordConfigured, b.JoinPasswordConfigured = false, false
+	a.SharePrincipalsInUse, b.SharePrincipalsInUse = false, false
 	a.JoinWarning, b.JoinWarning = "", ""
 	return reflect.DeepEqual(a, b)
 }

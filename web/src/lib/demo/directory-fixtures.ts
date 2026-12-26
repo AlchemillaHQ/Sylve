@@ -62,6 +62,7 @@ function stateFor(hostname: string): State {
 				kerberosPrincipal: '',
 				joinUsername: '',
 				joinPasswordConfigured: false,
+				sharePrincipalsInUse: false,
 				allowTrustedDomains: false,
 				useDefaultDomain: false,
 				disableCache: false,

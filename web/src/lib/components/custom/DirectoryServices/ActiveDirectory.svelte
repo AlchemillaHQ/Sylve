@@ -81,6 +81,7 @@
 			form.joinUsername.trim() === ad.joinUsername &&
 			form.domain.trim().toUpperCase() === ad.domain
 	);
+	let mappingsLocked = $derived(ad.joined || ad.sharePrincipalsInUse);
 	let enabled = $state(untrack(() => ad.enabled));
 	const enabledId = $props.id();
 	let activeTab = $state('details');
@@ -358,14 +359,14 @@
 							placeholder="example.com"
 							bind:value={form.domain}
 							classes="space-y-1.5"
-							disabled={ad.joined || saving}
+							disabled={mappingsLocked || saving}
 						/>
 						<CustomValueInput
 							label="Workgroup"
 							placeholder="Automatic discovery"
 							bind:value={form.workgroup}
 							classes="space-y-1.5"
-							disabled={ad.joined || saving}
+							disabled={mappingsLocked || saving}
 							hint="The AD domain's NetBIOS name. Leave blank to discover it when saving."
 						/>
 						<CustomValueInput
@@ -550,7 +551,8 @@
 								><tbody
 									>{#each form.trustedDomains as item, i (i)}
 										{@const mappingLocked =
-											ad.joined && ad.trustedDomains.some((saved) => saved.domain === item.domain)}
+											mappingsLocked &&
+											ad.trustedDomains.some((saved) => saved.domain === item.domain)}
 										<tr class="border-t hover:bg-muted/20"
 											><td class="px-3 py-2">{item.domain}</td><td class="px-3 py-2"
 												>{item.backend.toUpperCase()}</td
@@ -707,7 +709,7 @@
 								bind:value={form.idmapBackend}
 								options={backends}
 								onChange={() => {}}
-								disabled={ad.joined || saving}
+								disabled={mappingsLocked || saving}
 							/>
 							<CustomValueInput
 								label="Range Low"
@@ -715,7 +717,7 @@
 								type="number"
 								bind:value={form.rangeLow}
 								classes="space-y-1.5"
-								disabled={ad.joined || saving}
+								disabled={mappingsLocked || saving}
 							/>
 							<CustomValueInput
 								label="Range High"
@@ -723,7 +725,7 @@
 								type="number"
 								bind:value={form.rangeHigh}
 								classes="space-y-1.5"
-								disabled={ad.joined || saving}
+								disabled={mappingsLocked || saving}
 							/>
 							{#if form.idmapBackend === 'ad'}<SimpleSelect
 									label="Schema"
@@ -731,7 +733,7 @@
 									bind:value={form.idmapSchema}
 									options={schemas}
 									onChange={() => {}}
-									disabled={ad.joined || saving}
+									disabled={mappingsLocked || saving}
 								/>{/if}
 						</div>
 					</section>
