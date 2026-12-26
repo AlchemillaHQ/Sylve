@@ -1,79 +1,130 @@
 ---
 title: Settings
-description: Monitor the NFS server and configure protocol versions, bind addresses, and Kerberos.
+description: Monitor the NFS server and configure protocol versions, listen addresses, and Kerberos.
 ---
 
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
 import nfsSettingsOverview from './nfs-settings-overview.webp';
+import nfsSettingsOverviewZen from './nfs-settings-overview-zen.webp';
 import nfsSettingsUpdate from './nfs-settings-update.webp';
+import nfsSettingsUpdateZen from './nfs-settings-update-zen.webp';
 import nfsExportPreview from './nfs-export-preview.webp';
+import nfsExportPreviewZen from './nfs-export-preview-zen.webp';
 
-The NFS Settings page shows the state of the NFS server and the options shared by every [NFS share](/guides/node/storage/nfs/shares/). Enable the **NFS** system service from **System → Services** before using it.
+The NFS Settings page shows the state of the NFS server and the options shared by every [NFS share](/guides/node/storage/nfs/shares/). Turn on the **NFS** system service in **System → Services** before using it.
 
-<img src={nfsSettingsOverview.src} alt="Sylve NFS Settings table showing a running NFS server with two enabled shares applied, NFSv3 and NFSv4 enabled, one bind address, and a fixed mountd port" />
+<ModeImage
+  commander={nfsSettingsOverview}
+  zen={nfsSettingsOverviewZen}
+  alt="Sylve NFS Settings table showing a running NFS server with two enabled shares applied, NFSv3 and NFSv4 enabled, one bind address, and a fixed mountd port"
+  zenAlt="Zen NFS Settings with NFS running and exporting 3 file systems, Protocol set to NFSv3 Only, listening on all addresses, an automatic mountd port and thread counts, and no Kerberos principal"
+/>
 
 ## Server status
 
-The first rows describe what is running now. Sylve checks NFS every 15 seconds.
+<Commander>
+
+The first rows describe what is running now. Sylve checks NFS every 15 seconds, and the page refreshes every 5 seconds.
 
 | Property | Meaning |
 | --- | --- |
 | Enabled | Whether the NFS system service is enabled. |
-| Status | **Running** when `nfsd` and `mountd` are serving, **Stopped** when they are not, or **Unknown** when NFS has not been checked recently. |
+| Status | **Running** when NFS is serving exports, **Stopped** when it is not, including when there are no enabled shares, **Not managed** when the service is off and Sylve is not managing NFS, or **Unknown** when NFS has not been checked recently. |
 | Enabled Shares | The number of enabled share rules. |
-| Apply Status | **Applied** when the running exports match the saved shares, **Idle** when there are no enabled shares, **Applying** or **Starting** during a change, and **Pending** when the last apply did not complete. |
+| Apply Status | **Applied** when the running exports match the saved shares, **Idle** when there are no enabled shares, **Applying** or **Starting** during a change, **Stopped** when the service is off, and **Pending** when the saved configuration is not applied: the last apply failed, the settings changed since, Sylve has not taken over NFS yet, or NFS has not been checked recently. |
 | Last Check | When Sylve last verified the running NFS server. |
 | Exported Filesystems | The number of distinct filesystems currently exported. |
-| Last Apply Error | The reason the last apply failed, or **None**. |
+| Last Apply Error | The reason the configuration is not applied, or **None**. |
 
 The remaining rows show the saved configuration described below.
 
+</Commander>
+
+<Zen>
+
+The status strip at the top shows **Running** and how many file systems are exported, **Idle** when there are no enabled shares, **Applying changes…** during a change, or why nothing is exported, for example because the NFS service is off. When the saved configuration is not applied, it shows **Changes aren't applied** with the reason, and a **Re-apply** button. Sylve checks NFS every 15 seconds.
+
+</Zen>
+
 ## Update NFS settings
 
-Select **Update** to change the server configuration.
+<Commander>
 
-<img src={nfsSettingsUpdate.src} alt="NFS Settings dialog with NFSv3 and NFSv4 selected, NFSv4.2 as the maximum version, one bind address, mountd port 4046, automatic threads, and no Kerberos principal" />
+Select **Update** to change the server configuration in the **NFS Settings** dialog, then select **Save Changes**.
+
+</Commander>
+
+<Zen>
+
+The **Protocol**, **Network**, **Performance**, and **Kerberos** sections hold the settings. Change them, then select **Save Changes** in the bar at the bottom; **Reset** discards your changes. Problems appear next to the field's label.
+
+</Zen>
+
+<ModeImage
+  commander={nfsSettingsUpdate}
+  zen={nfsSettingsUpdateZen}
+  alt="NFS Settings dialog with NFSv3 and NFSv4 selected, NFSv4.2 as the maximum version, one bind address, mountd port 4046, automatic threads, and no Kerberos principal"
+  zenAlt="Zen NFS Settings with Allow Unprivileged Ports ticked and the bar showing unsaved changes, warning that saving restarts NFS and briefly interrupts connected clients"
+/>
 
 | Option | What it controls |
 | --- | --- |
-| Protocol | **NFSv3**, **NFSv4**, or **NFSv3 and NFSv4**. Default: **NFSv3**. With NFSv4 only, Sylve does not start `rpcbind`, `statd`, or `lockd`, and `mountd` does not serve the NFSv3 MOUNT protocol. |
-| Maximum NFSv4 Version | The highest NFSv4 minor version offered: **NFSv4.0**, **NFSv4.1**, or **NFSv4.2**. Default: **NFSv4.2**. Available only when NFSv4 is enabled. |
-| Bind Addresses | Local addresses that `nfsd` and `mountd` listen on, up to 32. Choose interface addresses from the list or enter an address. Leave empty to listen on all interfaces. Each address must still be assigned to the node when NFS is applied. |
+| Protocol | **NFSv3**, **NFSv4**, or both. Default: **NFSv3**. With NFSv4 only, Sylve does not start `rpcbind`, `statd`, or `lockd`, and `mountd` does not serve the NFSv3 MOUNT protocol. |
+| <Commander inline>Maximum NFSv4 Version</Commander><Zen inline>Highest NFSv4 Version</Zen> | The highest NFSv4 minor version offered: **NFSv4.0**, **NFSv4.1**, or **NFSv4.2**. Default: **NFSv4.2**. Available only when NFSv4 is enabled. |
+| <Commander inline>Bind Addresses</Commander><Zen inline>Listen Addresses</Zen> | Local addresses that `nfsd` and `mountd` listen on, up to 32. Choose interface addresses from the list or enter an address. Leave empty to listen on all addresses. Each address must still be assigned to the node when NFS is applied. |
 | Mountd Port | A fixed port for `mountd`. Leave empty for an automatic port. A fixed port makes NFSv3 easier to allow through a firewall. |
 | Minimum Threads / Maximum Threads | The `nfsd` thread range. Leave both empty for automatic sizing, or set both between `1` and `256` with the minimum not above the maximum. |
 | Kerberos Principal | The `nfs/hostname@REALM` service principal used for Kerberos security. Only NFS principals installed in Directory Services keytabs are listed. Default: **None**. |
-| Numeric IDs (NFSv4) | Sends NFSv4 owners and groups as numeric IDs instead of `user@domain` names. Available only when NFSv4 is enabled. It cannot be used with Kerberos shares. |
-| UDP (NFSv3) | Also serves NFSv3 over UDP. Available only with NFSv3. |
-| Allow Unprivileged Ports | Accepts requests from client ports above 1023. Leave it cleared unless a client cannot use a privileged port. |
+| <Commander inline>Numeric IDs (NFSv4)</Commander><Zen inline>Numeric User IDs</Zen> | Sends NFSv4 owners and groups as numeric IDs instead of `user@domain` names. Available only when NFSv4 is enabled. It cannot be used with Kerberos shares. |
+| <Commander inline>UDP (NFSv3)</Commander><Zen inline>Allow UDP</Zen> | Also serves NFSv3 over UDP. Available only with NFSv3. With no listen addresses, NFS then listens on each of the node's addresses individually, so adding or removing an address later counts as a change that stops NFS until it is re-applied. |
+| Allow Unprivileged Ports | Accepts requests from client ports above 1023. Leave it cleared unless a client cannot use a privileged port; some, like macOS, need it. |
 
-Saving changed settings restarts `nfsd` and `mountd` when NFS is enabled. Connected clients are briefly interrupted. Saving unchanged settings does not restart anything.
+Saving changed settings applies them when the NFS service is on: Sylve stops `nfsd` and `mountd`, regenerates the exports, and starts them again if at least one share is enabled. Connected clients are briefly interrupted. Saving unchanged settings does nothing while the configuration is applied, but re-applies it when it is pending. While the NFS service is off, saving only stores the settings. If the settings are saved but cannot be applied, Sylve says why and NFS stops exporting until the cause is fixed.
 
 :::note
-When **Numeric IDs (NFSv4)** is cleared, Sylve runs `nfsuserd` with its default domain. NFSv4 clients must use the same ID-mapping domain, otherwise files appear owned by `nobody`. Sylve does not provide a setting for the NFSv4 domain.
+When numeric IDs are off, Sylve runs `nfsuserd` with its default domain. NFSv4 clients must use the same ID-mapping domain, otherwise files appear owned by `nobody`. Sylve does not provide a setting for the NFSv4 domain.
 :::
 
 ## Kerberos
 
 Shares using **KRB5**, **KRB5I**, or **KRB5P** require Kerberos on the node:
 
-1. Join the node to a domain and install an `nfs/hostname@REALM` principal through **Directory Services → Keytabs**.
+1. Join the node to a domain and install an `nfs/hostname@REALM` principal in **Directory Services → Kerberos → Keytabs**.
 2. Select that principal as **Kerberos Principal** on this page.
-3. Keep **Numeric IDs (NFSv4)** cleared when NFSv4 is enabled.
+3. Keep numeric IDs off when NFSv4 is enabled.
 
-Sylve then loads the kernel Kerberos support and starts `gssd` when an enabled share needs it. You cannot remove the principal or enable Numeric IDs while an enabled Kerberos share exists.
+Sylve then loads the kernel Kerberos support and starts `gssd` when an enabled share needs it. You cannot remove the principal or turn on numeric IDs while an enabled Kerberos share exists.
 
 ## Preview exports
 
-Select **Preview Exports** to validate the current shares and see the `/etc/exports` file Sylve would generate, without changing anything on the node. Preview runs the same dataset, identity mapping, and Kerberos checks as a real apply.
+Select **Preview Exports** to validate the current shares and see the `/etc/exports` file Sylve would generate from the saved settings and shares, without changing anything on the node. Preview runs the same dataset, identity mapping, and Kerberos checks as a real apply.
 
-<img src={nfsExportPreview.src} alt="NFS Export Preview dialog showing the generated exports file with an NFSv4 root line and two share rules" />
+<ModeImage
+  commander={nfsExportPreview}
+  zen={nfsExportPreviewZen}
+  alt="NFS Export Preview dialog showing the generated exports file with an NFSv4 root line and two share rules"
+  zenAlt="Exports Preview dialog showing the exports for shares 1, 7, and 5, including /tank/backups for 192.168.1.50 with root mapped to root, and /tank/media read-only for 192.168.1.0/24 with subfolders allowed"
+/>
 
-Each enabled share appears under a `# Share <id>` comment, with one line per authorized client. When NFSv4 is enabled, a `V4:` line sets the NFSv4 root and lists every security flavor used by an enabled share.
+Each enabled share appears under a `# Share <id>` comment, with one line per client, ordered by mountpoint. A line lists the mountpoint, the security flavors, any user mapping, `-alldirs`, `-ro`, and the client address or `-network`. When NFSv4 is enabled, a `V4: /` line sets the NFSv4 root and lists every security flavor used by an enabled share. With no enabled shares, nothing is exported.
 
 ## Re-apply after a problem
 
-On each check, Sylve verifies that the running NFS server still matches the saved configuration. If something changes, such as a shared dataset being unmounted or renamed, a bind address being removed, a mapped account's IDs changing, the Kerberos keytab changing, or `nfsd` stopping, Sylve withdraws all exports and stops serving. It does not restart NFS on its own. **Apply Status** changes to **Pending**, and **Last Apply Error** explains the cause.
+On each check, Sylve verifies that the running NFS server still matches the saved configuration. If something changes, such as a shared dataset being unmounted or renamed, a listen address being removed, a mapped account's IDs changing, the Kerberos keytab changing, or `nfsd` stopping, Sylve withdraws all exports and stops serving. It does not restart NFS on its own. <Commander inline>**Apply Status** changes to **Pending**, and **Last Apply Error** explains the cause.</Commander><Zen inline>The status strip shows **Changes aren't applied** with the cause.</Zen>
 
-Fix the cause, then select **Re-Apply / Retry** and confirm. Re-applying regenerates the exports and restarts `nfsd` and `mountd`, which briefly interrupts connected clients.
+<Commander>
+
+Fix the cause, then select **Re-Apply / Retry** and confirm. You can re-apply at any time while NFS is on.
+
+</Commander>
+
+<Zen>
+
+Fix the cause, then select **Re-apply** in the status strip and confirm. The button appears only while the configuration is not applied.
+
+</Zen>
+
+Re-applying regenerates the exports and restarts `nfsd` and `mountd`, which briefly interrupts connected clients.
 
 :::caution
 Disabling the NFS system service stops `nfsd` and `mountd` and leaves `/etc/exports` containing only Sylve's header. The original file saved as `/etc/exports.pre-sylve` is not restored automatically.

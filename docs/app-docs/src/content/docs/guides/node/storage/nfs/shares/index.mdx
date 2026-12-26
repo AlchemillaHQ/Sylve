@@ -3,81 +3,193 @@ title: Shares
 description: Export mounted ZFS filesystems over NFS and control which clients can reach them.
 ---
 
-import enableNFS from './enable-nfs.mp4'
+import { Image } from 'astro:assets';
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
+import enableNFS from './enable-nfs.mp4';
 import nfsSharesOverview from './nfs-shares-overview.webp';
+import nfsSharesOverviewZen from './nfs-shares-overview-zen.webp';
+import nfsShareMenuZen from './nfs-share-menu-zen.webp';
 import nfsShareDetails from './nfs-share-details.webp';
+import nfsShareDetailsZen from './nfs-share-details-zen.webp';
 import nfsShareAccess from './nfs-share-access.webp';
+import nfsShareAccessZen from './nfs-share-access-zen.webp';
+import nfsShareUsersZen from './nfs-share-users-zen.webp';
 import nfsShareRootConfirm from './nfs-share-root-confirm.webp';
+import nfsShareRootConfirmZen from './nfs-share-root-confirm-zen.webp';
 import nfsShareDelete from './nfs-share-delete.webp';
+import nfsShareDeleteZen from './nfs-share-delete-zen.webp';
 
 NFS shares export a mounted ZFS filesystem to other hosts over the Network File System protocol. Each share is a rule that names one dataset, the clients allowed to mount it, and how their identities are treated. Sylve writes the enabled rules to `/etc/exports` and runs `nfsd` and `mountd` itself.
 
-Enable the **NFS** system service from **System → Services** before creating shares. The **NFS** menu, with **Shares** and **Settings**, only appears while the service is enabled. Protocol versions, bind addresses, and Kerberos are configured on [Settings](/guides/node/storage/nfs/settings/).
+Turn on the **NFS** system service in **System → Services** before creating shares. The NFS menu, under <Commander inline>**Storage**</Commander><Zen inline>**Shares**</Zen>, with **Shares** and **Settings**, only appears while the service is on. Protocol versions, listen addresses, and Kerberos are configured on [Settings](/guides/node/storage/nfs/settings/).
+
+<Commander>
 
 <video class="enable-nfs-walkthrough-video" autoplay muted loop playsinline controls aria-label="Enable NFS walkthrough">
   <source src={enableNFS} type="video/mp4" />
 </video>
 
+</Commander>
+
+<Zen>
+
+In Zen, turn on the **NFS** switch in **System → Services** and confirm **Turn On**.
+
+</Zen>
+
 :::caution
 Enabling NFS gives Sylve full control of NFS on the node. Sylve stops any running `nfsd` and `mountd`, clears every kernel export, and replaces `/etc/exports` with its own generated file. An existing `/etc/exports` is copied once to `/etc/exports.pre-sylve` before Sylve takes it over. Do not edit `/etc/exports` by hand or run the base system's NFS rc.d service alongside Sylve.
 :::
 
-Select a row to edit or delete that share.
+<Commander>
 
-<img src={nfsSharesOverview.src} alt="Sylve NFS Shares page listing applied and disabled shares with their filesystems, mountpoints, access modes, security flavors, identity mapping, and authorized clients" />
+Select a row to edit or delete that share.
 
 | Column | Meaning |
 | --- | --- |
-| **Status** | **Applied** when the exports are active, **Applying** while Sylve reconfigures NFS, **Pending** when the last apply did not complete, **Disabled** for disabled rules, and **Inactive** or **Unavailable** when NFS is not running or Sylve cannot manage it. The status reflects the NFS service as a whole, so all enabled shares show the same value. |
+| **Status** | **Applied** when the exports are active, **Applying** while Sylve reconfigures NFS, **Pending** otherwise, **Disabled** for disabled rules, **Inactive** when the NFS service is off, **Unavailable** when Sylve cannot manage NFS, and **Unknown** when the status could not be read. The status reflects the NFS service as a whole, so all enabled shares show the same value. |
 | **Mapping** | **Root squash** when no mapping is set, **Root → user** for a Maproot mapping, or **All → user** for a Mapall mapping. |
 
-When an apply fails, an **NFS needs attention** banner appears above the table with the error and a link to **Settings**.
+When the NFS configuration is not applied, an **NFS needs attention** banner appears above the table with the reason and a link to **Settings**.
+
+</Commander>
+
+<Zen>
+
+A status strip at the top shows whether NFS is running and how many file systems it exports, or why nothing is exported. If changes are not applied, it shows the reason and a **Re-apply** button; see [Re-apply after a problem](/guides/node/storage/nfs/settings/#re-apply-after-a-problem).
+
+The list shows each share's status, dataset and description, clients, access level and user mapping, and security. A share's status is **Exported**, **Not Exported**, **Applying**, **Disabled**, **Dataset Missing**, **Not Mounted**, or **Inactive** when NFS is not running. Search by dataset, description, or client. Select a dataset's name to edit its share, or use the **…** menu at the end of its row for **Edit**, **Enable** or **Disable**, and **Delete**. Tick several shares to delete them together.
+
+</Zen>
+
+<ModeImage
+  commander={nfsSharesOverview}
+  zen={nfsSharesOverviewZen}
+  alt="Sylve NFS Shares page listing applied and disabled shares with their filesystems, mountpoints, access modes, security flavors, identity mapping, and authorized clients"
+  zenAlt="Zen NFS Shares page searched for tank, with NFS running and exporting 3 file systems: tank/apps/nextcloud disabled, everyone as zed, for 192.168.1.60; tank/backups exported read and write, root as root, for 192.168.1.50; and tank/media exported read only, root squashed, for 192.168.1.0/24"
+/>
+
+<Zen>
+
+<Image
+  src={nfsShareMenuZen}
+  alt="Row menu for the disabled share of tank/apps/nextcloud with Edit, Enable, and Delete"
+/>
+
+</Zen>
 
 ## Create a share
 
+<Commander>
+
 Select **New**. The dialog has **Details** and **Access** tabs. Configure both before selecting **Create Share**.
+
+</Commander>
+
+<Zen>
+
+Select **New Share**. The dialog has **General**, **Access**, and **Users** tabs; a tab with a problem is marked, and problems appear next to the field's label. Select **Create Share** when you are done. New shares start as read-only, for everyone, with root squashed.
+
+</Zen>
 
 ### Details
 
-<img src={nfsShareDetails.src} alt="Create NFS Share dialog on the Details tab with the zroot/backups filesystem selected, a description entered, and Enabled checked" />
+<ModeImage
+  commander={nfsShareDetails}
+  zen={nfsShareDetailsZen}
+  alt="Create NFS Share dialog on the Details tab with the zroot/backups filesystem selected, a description entered, and Enabled checked"
+  zenAlt="Edit Share — tank/backups dialog on the General tab with the description Hypervisor backups, Read & Write access, Enabled ticked, and Allow Mounting Subfolders off"
+/>
+
+These options are on the <Commander inline>**Details**</Commander><Zen inline>**General**</Zen> tab.
 
 | Option | Behavior |
 | --- | --- |
-| Filesystem | Required. The mounted ZFS filesystem to export. Datasets that cannot be exported are listed as unavailable with the reason. |
-| Description | Optional label shown in the table, up to 256 bytes. It is not written to the exports file, and changing only the description does not restart NFS. |
+| <Commander inline>Filesystem</Commander><Zen inline>Dataset</Zen> | Required. The mounted ZFS filesystem to export. Datasets that cannot be exported are listed as unavailable with the reason. <Zen inline>Sylve's own data and boot environments are not listed at all.</Zen> |
+| Description | Optional label shown in the list, up to 256 bytes. It is not written to the exports file, and changing only the description does not restart NFS. |
 | Enabled | When checked, the rule is exported. Clear it to keep the rule saved without exporting it. Default: checked. |
+
+<Zen>
+
+The **General** tab also has **Access Level**, **Read Only** or **Read & Write**, and **Allow Mounting Subfolders**, described with the [access options](#access).
+
+</Zen>
 
 A filesystem can be exported only when it:
 
 - is a ZFS filesystem, not a volume or snapshot, in one of Sylve's usable pools;
-- is mounted, unlocked, and has a normal absolute mountpoint (not `legacy`, `none`, or `/`);
+- is mounted directly from that dataset, unlocked, and has a normal absolute mountpoint (not `legacy`, `none`, or `/`);
 - has its effective ZFS `sharenfs` property set to `off`, including when inherited. Sylve never changes `sharenfs`;
-- is not a boot environment (`pool/ROOT/...`), Sylve's own data (`pool/sylve/...`), a dataset that contains either of those, or a dataset mounted on a system path such as `/usr`, `/var`, or `/etc`.
+- is not a boot environment (`pool/ROOT/...`), Sylve's own data (`pool/sylve/...` or its data folder), a dataset that contains either of those, or a dataset mounted on a system path: `/bin`, `/boot`, `/lib`, `/libexec`, `/rescue`, `/sbin`, `/usr` (except below `/usr/local` and `/usr/home`), `/etc`, `/var`, `/tmp`, `/dev`, `/proc`, `/root`, or `/compat`.
 
 Only the selected dataset is exported. Child datasets are separate filesystems and need their own shares.
 
 ### Access
 
-<img src={nfsShareAccess.src} alt="Create NFS Share dialog on the Access tab with SYS security, one authorized client address, Maproot User set to root, and Read-only cleared" />
+<ModeImage
+  commander={nfsShareAccess}
+  zen={nfsShareAccessZen}
+  alt="Create NFS Share dialog on the Access tab with SYS security, one authorized client address, Maproot User set to root, and Read-only cleared"
+  zenAlt="Access tab for tank/backups with Specific Clients selected, 192.168.1.50 as the only address, and SYS security ticked"
+/>
 
 | Option | Behavior |
 | --- | --- |
 | Security | Required. One or more of **SYS**, **KRB5**, **KRB5I**, and **KRB5P**. Default: **SYS**. Kerberos flavors require a Kerberos principal on [Settings](/guides/node/storage/nfs/settings/). |
-| Authorized Clients | IPv4 or IPv6 addresses and CIDR networks allowed to mount the share, up to 64 entries. Host bits are cleared, so `192.168.1.99/24` is saved as `192.168.1.0/24`. Hostnames, netgroups, scoped addresses such as `fe80::1%em0`, and `/0` networks are not accepted. Entries in one share must not overlap. |
-| Everyone | Exports the share to any host. It cannot be combined with Authorized Clients. |
+| <Commander inline>Authorized Clients</Commander><Zen inline>Addresses and Networks</Zen> | IPv4 or IPv6 addresses and CIDR networks allowed to mount the share, up to 64 entries. Host bits are cleared, so `192.168.1.99/24` is saved as `192.168.1.0/24`. Hostnames, netgroups, scoped addresses such as `fe80::1%em0`, multicast and unspecified addresses, and `/0` networks are not accepted. Entries in one share must not overlap. <Zen inline>Press Enter, a comma, or a space after each entry, or paste a list.</Zen> |
+| Everyone | Exports the share to any host. It cannot be combined with client addresses. <Zen inline>In Zen, choose **Everyone** or **Specific Clients** under **Who Can Connect**.</Zen> |
+| <Commander inline>Read-only</Commander><Zen inline>Access Level</Zen> | Exports the share read-only. Default: read-only. <Zen inline>On the **General** tab.</Zen> |
+| <Commander inline>All Directories</Commander><Zen inline>Allow Mounting Subfolders</Zen> | Lets clients mount any subdirectory of the dataset instead of only its mountpoint. Default: cleared. <Zen inline>On the **General** tab.</Zen> |
+
+### User mapping
+
+<Commander>
+
+The **Access** tab also sets how client users are treated:
+
+| Option | Behavior |
+| --- | --- |
 | Maproot User / Maproot Group | Maps requests from a remote `root` user to this local account. Leave empty for the default, which maps remote root to `nobody`. |
 | Mapall User / Mapall Group | Maps every remote user to this local account. Leave empty to keep client identities. |
-| Read-only | Exports the share read-only. Default: checked. |
-| All Directories | Lets clients mount any subdirectory of the dataset instead of only its mountpoint. Default: cleared. |
 
-A group requires the matching user, and Maproot and Mapall cannot be combined. Users and groups can be local accounts, such as [PAM users](/guides/node/authentication/users/pam/), or Directory Services accounts. Sylve resolves them to numeric IDs when it applies the configuration. When a group is left empty, the user's primary and supplementary groups are used.
+A group requires the matching user, and Maproot and Mapall cannot be combined.
 
-Sylve asks for confirmation before saving a share that maps remote users to `root` or `0`, or that gives **Everyone** read-write access.
+</Commander>
 
-<img src={nfsShareRootConfirm.src} alt="Confirmation dialog asking whether to allow remote root-level access to the NFS share before it is saved" />
+<Zen>
+
+The **Users** tab sets how client users are treated. Choose **Squash Root**, the default, so that root on clients acts as `nobody`; **Map Root**, so that root on clients acts as the user you choose under **Root Acts As**; or **Map Everyone**, so that every client user acts as the user you choose under **Everyone Acts As**. **Group** is optional.
+
+<Image
+  src={nfsShareUsersZen}
+  alt="Users tab for tank/backups with Map Root selected, Root Acts As set to root, and Group left at Default Group"
+/>
+
+</Zen>
+
+Users and groups can be local accounts, such as [PAM users](/guides/node/authentication/users/pam/), or Directory Services accounts. Sylve resolves them to numeric IDs when it applies the configuration, and refuses to save an enabled share whose user or group does not exist. When a group is left empty, the user's primary and supplementary groups are used; when a group is set, only that group is used.
+
+<Commander>
+
+Sylve asks for confirmation every time you save a share that maps remote users to `root` or `0`, or that gives **Everyone** read-write access.
+
+</Commander>
+
+<Zen>
+
+Sylve asks for confirmation when a change gives clients root access or lets everyone change files, unless the saved share already did. Select **Save Anyway** to continue.
+
+</Zen>
+
+<ModeImage
+  commander={nfsShareRootConfirm}
+  zen={nfsShareRootConfirmZen}
+  alt="Confirmation dialog asking whether to allow remote root-level access to the NFS share before it is saved"
+  zenAlt="Let Everyone Change Files? confirmation warning that any host that can reach this node can mount the share and create, change, or delete its files, with Cancel and Save Anyway"
+/>
 
 :::caution
-With **SYS** security, the NFS server trusts the user and group IDs that each client sends. Any host on an authorized network can act as any user, including root when Maproot is set to `root`. Restrict **Authorized Clients** to trusted hosts, keep the default root squash unless a client needs root access, and use **KRB5I** or **KRB5P** on networks you do not control.
+With **SYS** security, the NFS server trusts the user and group IDs that each client sends. Any host on an authorized network can act as any user, including root when root is mapped to `root`. Restrict the clients to trusted hosts, keep the default root squash unless a client needs root access, and use **KRB5I** or **KRB5P** on networks you do not control.
 :::
 
 ### Rules for several shares on one filesystem
@@ -86,19 +198,34 @@ You can create more than one enabled share on the same filesystem, for example a
 
 ## Edit, disable, or delete a share
 
-Select a row and select **Edit Share** to change the rule. Clear **Enabled** to stop exporting it while keeping its configuration. A share can always be disabled, even when its dataset is missing or unmounted.
+<Commander>
 
-Select **Delete Share** to remove the rule. Deleting a share does not delete or change the dataset or its files.
+Select a row and select **Edit Share** to change the rule. Clear **Enabled** to stop exporting it while keeping its configuration. Select **Delete Share** to remove the rule, then confirm.
 
-<img src={nfsShareDelete.src} alt="Sylve confirmation dialog warning that the selected NFS share will be permanently deleted" />
+</Commander>
+
+<Zen>
+
+Select a dataset's name, or **Edit** in its share's menu, to change the rule. Use **Disable** or **Enable** in the menu to stop or start exporting it while keeping its configuration. Select **Delete** in the menu, or tick several shares and select **Delete Selected**, to remove them.
+
+</Zen>
+
+A share can always be disabled, even when its dataset is missing or unmounted. Deleting a share does not delete or change the dataset or its files.
+
+<ModeImage
+  commander={nfsShareDelete}
+  zen={nfsShareDeleteZen}
+  alt="Sylve confirmation dialog warning that the selected NFS share will be permanently deleted"
+  zenAlt="Delete Share? dialog explaining that tank/apps/nextcloud will no longer be exported to its clients from zeus, that the dataset and its files are kept, and that NFS restarts after the deletion"
+/>
 
 :::caution
-Every change that affects access restarts NFS. Creating, enabling, disabling, deleting, or editing the access options of a share makes Sylve stop `nfsd` and `mountd`, clear all exports, regenerate `/etc/exports`, and start the services again. Connected clients are briefly interrupted, including clients of other shares.
+A change that affects an enabled share restarts NFS: creating, enabling, disabling, or deleting it, or editing its access options. Sylve stops `nfsd` and `mountd`, clears all exports, regenerates `/etc/exports`, and starts the services again, so connected clients are briefly interrupted, including clients of other shares. When no enabled shares remain, Sylve leaves NFS stopped. Changes to shares that are already disabled, or made while the NFS service is off, do not restart anything.
 :::
 
 ## Storage changes on shared datasets
 
-While a dataset is exported, Sylve blocks storage changes that affect it. This includes creating, deleting, or rolling back filesystems inside or above the shared dataset, changing its `mountpoint`, `canmount`, `readonly`, or `sharenfs` properties, and deleting its pool. Disable the affected shares first, then make the storage change and enable the shares again.
+While a dataset is exported, Sylve blocks storage changes that affect it. This includes creating, deleting, or rolling back filesystems inside or above the shared dataset, changing its `mountpoint`, `canmount`, `readonly`, or `sharenfs` properties, and creating or deleting its pool. Disable the affected shares first, then make the storage change and enable the shares again.
 
 Shares whose datasets are deleted through Sylve are disabled automatically.
 
@@ -112,7 +239,7 @@ mount -t nfs -o nfsv3,ro 192.168.1.132:/zroot/media /mnt/media
 
 A successful mount does not mean every client user can read the files. With **SYS** security, the node checks the numeric user and group IDs sent by the client against the dataset's permissions, and Sylve does not change those permissions:
 
-- `root` on the client is mapped to `nobody` unless **Maproot** is set. Listing the mount as root fails with **Permission denied** or an input/output error when the dataset does not allow other users.
+- `root` on the client is mapped to `nobody` unless root is mapped to another user. Listing the mount as root fails with **Permission denied** or an input/output error when the dataset does not allow other users.
 - Client users need the same numeric UIDs and GIDs as the accounts that are granted access on the node. Only the groups the client sends are checked.
 - A dataset that is also a [Samba share](/guides/node/storage/samba/shares/) carries the ACL Sylve applied for Samba, which grants access only to that share's users and groups.
 
