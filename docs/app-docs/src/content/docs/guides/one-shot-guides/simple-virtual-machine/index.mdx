@@ -4,27 +4,45 @@ description: Create a simple virtual machine in Sylve.
 ---
 
 import HostBridgeDiagram from "./HostBridgeDiagram.svelte";
+import { ModeImage } from '@/components/ui-mode';
 import standardSwitchGeneral from "./simple-vm-standard-switch-tab-general.webp";
+import standardSwitchGeneralZen from "./simple-vm-standard-switch-tab-general-zen.webp";
 import standardSwitchPorts from "./simple-vm-standard-switch-tab-ports.webp";
+import standardSwitchPortsZen from "./simple-vm-standard-switch-tab-ports-zen.webp";
 import standardSwitchIPv4 from "./simple-vm-standard-switch-tab-ipv4.webp";
+import standardSwitchIPv4Zen from "./simple-vm-standard-switch-tab-ipv4-zen.webp";
 import standardSwitchIPv6 from "./simple-vm-standard-switch-tab-ipv6.webp";
+import standardSwitchIPv6Zen from "./simple-vm-standard-switch-tab-ipv6-zen.webp";
 import standardSwitchExternalConfigurationWarning from "./simple-vm-standard-switch-address-warning.webp";
+import standardSwitchExternalConfigurationWarningZen from "./simple-vm-standard-switch-address-warning-zen.webp";
 import debianDownloadCreate from "./simple-vm-debian-download-create.webp";
+import debianDownloadCreateZen from "./simple-vm-debian-download-create-zen.webp";
 import debianDownloadReady from "./simple-vm-debian-download-ready.webp";
+import debianDownloadReadyZen from "./simple-vm-debian-download-ready-zen.webp";
 import vmCreateBasic from "./simple-vm-create-basic.webp";
+import vmCreateBasicZen from "./simple-vm-create-basic-zen.webp";
 import vmCreateStorage from "./simple-vm-create-storage.webp";
+import vmCreateStorageZen from "./simple-vm-create-storage-zen.webp";
 import vmEjectInstaller from "./simple-vm-eject-installer.webp";
+import vmEjectInstallerZen from "./simple-vm-eject-installer-zen.webp";
 import vmCreateNetwork from "./simple-vm-create-network.webp";
+import vmCreateNetworkZen from "./simple-vm-create-network-zen.webp";
 import vmCreateHardware from "./simple-vm-create-hardware.webp";
+import vmCreateHardwareZen from "./simple-vm-create-hardware-zen.webp";
 import vmCreateAdvanced from "./simple-vm-create-advanced.webp";
+import vmCreateAdvancedZen from "./simple-vm-create-advanced-zen.webp";
 import vmCreatedSummary from "./simple-vm-created-summary.webp";
+import vmCreatedSummaryZen from "./simple-vm-created-summary-zen.webp";
 import debianInstallerBoot from "./simple-vm-debian-installer-boot.webp";
+import debianInstallerBootZen from "./simple-vm-debian-installer-boot-zen.webp";
 import debianSoftwareSelection from "./simple-vm-debian-software-selection.webp";
+import debianSoftwareSelectionZen from "./simple-vm-debian-software-selection-zen.webp";
 import debianGnomeDesktop from "./simple-vm-debian-gnome-desktop.webp";
+import debianGnomeDesktopZen from "./simple-vm-debian-gnome-desktop-zen.webp";
 
-This guide is written for people starting from absolute zero and walks through the entire process from installation onward. If you have already completed some of the setup, use the page outline on the right to jump directly to the section relevant to you.
+This guide starts from a fresh FreeBSD node and walks through the entire installation process. If you have already completed part of the setup, use the page outline to jump to the relevant section.
 
-This guide requires **Sylve 0.3.0 or newer**. The screens and workflow described here may not be available in earlier releases.
+This guide requires **Sylve 0.3.0 or newer**. Earlier releases may not include these screens or workflows.
 
 ## Install Sylve
 
@@ -34,95 +52,95 @@ On the FreeBSD node, install Sylve from the package repository as `root`:
 pkg install sylve
 ```
 
-Install packages required for VM feature:
+Install the packages required for virtual machines:
 
 ```sh
 pkg install -y libvirt bhyve-firmware swtpm qemu-tools
 ```
 
-After the installation completes, enable Sylve so it starts automatically when FreeBSD boots, then start it now:
+Enable Sylve at boot, then start it:
 
 ```sh
 service sylve enable
 service sylve start
 ```
 
-Open `https://<your-node-ip>:8181` in a browser. A fresh package installation uses `admin` as both the username and password. Change these default credentials before exposing the node to an untrusted network. You can follow the account guidance in [Getting Started](/getting-started/).
+Open `https://<your-node-ip>:8181`. A fresh installation uses `admin` for both username and password; change these credentials before exposing the node to an untrusted network. See [Getting Started](/getting-started/) for account guidance.
 
 ## Confirm the installed version
 
-Sign in to the web interface and open the node's [**Summary**](/guides/node/) page. Find the Sylve version and confirm that it is `0.3.2` or newer.
+Sign in and open the node's [**Summary**](/guides/node/) page. Confirm the Sylve version is `0.3.2` or newer.
 
-You can also check the installed version from the command line:
+Or check from the command line:
 
 ```sh
 sylve --version
 ```
 
-Confirm that the command reports version `0.3.2` or newer before continuing.
+Verify that `sylve --version` reports `0.3.2` or newer before continuing.
 
 :::caution
-Do not continue with this guide if the node is running a version older than `0.3.2`. Upgrade Sylve, restart the required services, and verify the reported version again.
+Do not continue if the node runs a version older than `0.3.2`. Upgrade Sylve, restart the required services, and verify the version again.
 :::
 
 ## Initialize Sylve for virtual machines
 
-Sylve must have its **Virtualization** service enabled before it can create or manage virtual machines. How you enable it depends on whether the node has already been initialized.
+Enable the **Virtualization** service before creating or managing virtual machines. The steps depend on whether the node has been initialized.
 
 ### During first-time initialization
 
-After your first sign-in, Sylve opens the initialization dialog automatically. Select a ZFS pool that Sylve may use, enable **Virtualization** under **Compute**, and then select **Initialize**. In **Review changes to this host**, check the listed host changes and confirm **Initialize**.
+After your first sign-in, Sylve opens the initialization dialog. Select the ZFS pool Sylve may use, enable **Virtualization** under **Compute**, and select **Initialize**. Review the listed host changes in **Review changes to this host**, then confirm **Initialize**.
 
-The initialization check verifies the required virtualization packages, confirms that `qemu-img` is available, and loads the FreeBSD `vmm` kernel module when needed. Resolve any validation error shown by the dialog before continuing.
+The check verifies the required virtualization packages, confirms `qemu-img` is available, and loads the FreeBSD `vmm` module when needed. Resolve any validation error before continuing.
 
-For a complete explanation of the first-time setup screen, see [Initialization](/guides/).
+See [Initialization](/guides/) for details on the first-time setup screen.
 
 ### On an initialized node
 
-If the node was initialized without virtual-machine support, open **System → Services**, select the **Virtualization** row, and select **Enable**. Confirm the change when prompted.
+If the node was initialized without virtual machines, open **System → Services**, select the **Virtualization** row, select **Enable**, and confirm.
 
 :::caution[Reboot after enabling Virtualization]
-After enabling Virtualization from the Services page, a complete system reboot is highly recommended before proceeding. Although the saved setting changes immediately, virtualization monitoring and dependent services are initialized during node startup. Rebooting ensures that Sylve, libvirt, bhyve, and the required kernel modules all start from the same configuration.
+After enabling Virtualization on the Services page, reboot the node before proceeding. The saved setting applies immediately, but virtualization monitoring and dependent services initialize at startup. A reboot starts Sylve, libvirt, bhyve, and the required kernel modules from the same configuration.
 :::
 
-After the node returns, sign in again and confirm that **Virtualization** is shown as enabled under [System Services](/guides/node/system/services/).
+After the node returns, sign in again and confirm **Virtualization** is enabled on [System Services](/guides/node/system/services/).
 
 ## Prepare the host networking
 
-A virtual machine has a virtual network cable, but that cable still needs a way to reach the physical network. A bridge provides that connection.
+A VM has a virtual network cable, but it still needs a path to the physical network. A bridge provides that connection.
 
-Think of a bridge as a small Ethernet switch living inside the FreeBSD host. The node's physical interface, such as `em0`, plugs into one side. Virtual interfaces belonging to VMs plug into the other side. The bridge passes network traffic between them, allowing the VMs to communicate with the same network as the host.
+A bridge acts as a small Ethernet switch inside the FreeBSD host. The node's physical interface, such as `em0`, connects to one side; virtual interfaces for VMs connect to the other. Traffic between them gives VMs access to the same network as the host.
 
-In this guide, Sylve will create and manage that bridge as a **Standard Switch**. It will attach the node's existing `em0` interface as a physical port, then new VMs can attach their virtual interfaces to the same switch.
+This guide creates and manages that bridge as a **Standard Switch**, attaches `em0` as a physical port, and connects new VMs to the switch.
 
 <HostBridgeDiagram client:visible />
 
-Your interface may have a different name. Open **Network → Interfaces** and identify the physical interface that currently provides network access before continuing. Substitute that name wherever this guide uses `em0`.
+If your physical interface has a different name, identify it under **Network → Interfaces** and substitute that name wherever this guide uses `em0`.
 
 ### Record the current host configuration
 
-This guide assumes that `em0` is already configured in `/etc/rc.conf` with either DHCP or a static address. A DHCP configuration commonly looks like this:
+This guide assumes `em0` is configured in `/etc/rc.conf` with DHCP or a static address. A DHCP entry usually looks like this:
 
 ```ini
 ifconfig_em0="DHCP"
 ```
 
-A static configuration commonly looks like this:
+A static configuration usually looks like this:
 
 ```ini
 ifconfig_em0="inet 192.168.1.10/24"
 defaultrouter="192.168.1.1"
 ```
 
-Use the values already assigned to your node. Do not copy the example address unless it matches your network.
+Use your node's existing values; do not copy the example address unless it matches your network.
 
-Before creating the switch, remove the physical port's DHCP, static address, aliases, and IPv6 router-advertisement settings from `/etc/rc.conf`. For this guide, `em0` should either be omitted or retained only as a layer-2 interface:
+Before creating the switch, remove the port's DHCP, static address, aliases, and IPv6 router-advertisement settings from `/etc/rc.conf`. Omit `em0` or retain it only as a layer-2 interface:
 
 ```ini
 ifconfig_em0="up"
 ```
 
-For a static configuration, also remove the old `defaultrouter` entry after recording its value. The Standard Switch will own the host address and default route after creation. Editing `rc.conf` does not remove the address from the currently running interface, so do not restart networking between this step and creating the switch.
+For a static configuration, also remove the old `defaultrouter` entry after recording its value. The Standard Switch will own the host address and default route. Editing `rc.conf` does not remove addresses from the running interface, so do not restart networking between this step and creating the switch.
 
 :::caution[Keep local or out-of-band access available]
 The web connection may drop when the live address moves from the physical interface to the new bridge. Keep a local console or another management path available until the switch is verified.
@@ -133,65 +151,75 @@ The web connection may drop when the live address moves from the physical interf
 Open **Network → Switches → Standard**, select **New**, and configure the switch:
 
 1. On **General**, enter `WAN` as the switch name, keep the default **MTU**, leave **Private** disabled, and keep **Disable Port Offloads** enabled.
-2. On **Ports & VLANs**, select `em0`, or your equivalent physical interface, under **Ports**. Leave **VLANs** set to **None** unless your physical network requires tagging or VLAN filtering.
-3. On **IPv4**, choose **DHCP** if `em0` uses DHCP, then enable **Use DHCP Default Route**. For a static address, choose **Static**, enter the host address in CIDR notation under **Addresses**, enter the next-hop router under **Gateway**, and enable **IPv4 Default Route**.
+2. On **Ports & VLANs**, select `em0` under **Ports**. Leave **VLANs** set to **None** unless your network requires tagging or VLAN filtering.
+3. On **IPv4**, choose **DHCP** if `em0` uses DHCP, then enable **Use DHCP Default Route**. For a static address, choose **Static**, enter the address in CIDR notation under **Addresses** and the next-hop router under **Gateway**, then enable **IPv4 Default Route**.
 4. On **IPv6**, keep the default unless your network uses IPv6.
-5. On **General**, leave **Bridge MAC source** on **Automatic** or choose **From a Port** and `em0`. Confirm that an effective MAC is shown.
+5. On **General**, leave **Bridge MAC source** on **Automatic**, or choose **From a Port** and `em0`. Confirm an effective MAC is shown.
 6. Select **Create**.
 
-<img
-  src={standardSwitchGeneral.src}
+<ModeImage
+  commander={standardSwitchGeneral}
+  zen={standardSwitchGeneralZen}
   alt="Create Standard Switch dialog on the General tab with WAN as the name, MTU 1500, Private disabled, and Disable Bridge Offloads enabled"
+  zenAlt="Zen New Switch editor on the General tab with WAN as the name, MTU 1500, Bridge MAC Address From a Port using vtnet0, Private off, and Disable Port Offloads on"
 />
 
-<img
-  src={standardSwitchPorts.src}
+<ModeImage
+  commander={standardSwitchPorts}
+  zen={standardSwitchPortsZen}
   alt="Create Standard Switch dialog on the Ports & VLANs tab with em0 selected as the port, Use port MAC selected, and em0 as the MAC source port"
+  zenAlt="Zen New Switch editor on the Ports & VLANs tab with vtnet0 selected, em0 shown as already used by LAN, VLANs set to None, and vtnet0's 192.0.2.10/24 address flagged for removal"
 />
 
-<img
-  src={standardSwitchIPv4.src}
+<ModeImage
+  commander={standardSwitchIPv4}
+  zen={standardSwitchIPv4Zen}
   alt="Create Standard Switch dialog on the IPv4 tab with DHCP and Use DHCP Default Route enabled"
+  zenAlt="Zen New Switch editor on the IPv4 tab with Host IPv4 DHCP selected and Use the DHCP Default Route unchecked"
 />
 
-<img
-  src={standardSwitchIPv6.src}
+<ModeImage
+  commander={standardSwitchIPv6}
+  zen={standardSwitchIPv6Zen}
   alt="Create Standard Switch dialog on the IPv6 tab with no addresses and Disable IPv6, SLAAC, and IPv6 Default Route unchecked"
+  zenAlt="Zen New Switch editor on the IPv6 tab with Host IPv6 Link-Local selected and no static addresses or default route"
 />
 
-Because `em0` still has its live management address, Sylve warns that converting it to a bridge member will remove that address. Confirm that the replacement configuration is present on the switch, then select **Continue**.
+Because `em0` still has its live management address, Sylve warns that joining the bridge will remove it. Confirm the replacement configuration on the switch, then select **Continue**.
 
-If a second warning says that `em0` has configuration outside Sylve's managed Standard Switches, select **Cancel** and check `rc.conf` again. Do not continue until DHCP, static addresses, aliases, `accept_rtadv`, and ownership by any other bridge have been removed from the physical port. Sylve's confirmation does not rewrite that external configuration. The example below reports that `em0` is still assigned to `bridge0`.
+If a second warning reports configuration outside Sylve's managed switches, select **Cancel** and check `rc.conf`. Remove DHCP, static addresses, aliases, `accept_rtadv`, and membership in any other bridge from the physical port before continuing. Confirmation does not rewrite that external configuration. The example reports `em0` still assigned to `bridge0`.
 
-<img
-  src={standardSwitchExternalConfigurationWarning.src}
+<ModeImage
+  commander={standardSwitchExternalConfigurationWarning}
+  zen={standardSwitchExternalConfigurationWarningZen}
   alt="Standard Switch warning that em0 has configuration outside Sylve and is already assigned to bridge0"
+  zenAlt="Zen Remove Addresses From Ports? confirmation warning that the switch will remove vtnet0's 192.0.2.10/24 address, with Cancel and Continue actions"
 />
 
-When the switch is created, Sylve clears the live addresses from `em0`, attaches it to a managed FreeBSD bridge, and applies the selected network configuration to that bridge. Keep layer-3 configuration off `em0`, and do not add the Sylve-managed bridge to `rc.conf`. Sylve manages the bridge from the saved Standard Switch configuration.
+Creating the switch clears the live addresses from `em0`, attaches it to a Sylve-managed bridge, and applies the configured addresses to that bridge. Keep layer-3 configuration off `em0`, and do not add the managed bridge to `rc.conf`; Sylve manages it from the saved switch configuration.
 
 :::danger[Expect a brief network interruption]
-Moving the interface into the switch interrupts connectivity while its address is transferred to the bridge. If you are managing the node through `em0`, use local or out-of-band access, or perform this step during a maintenance window. An incorrect address or gateway can make the web interface unreachable.
+Moving the interface into the switch interrupts connectivity while its address moves to the bridge. If you manage the node through `em0`, use local or out-of-band access, or perform this step during a maintenance window. A wrong address or gateway can make the web interface unreachable.
 :::
 
-After connectivity returns, confirm that the `WAN` switch appears in the Standard Switches table. It should show `em0` under **Ports** and either **DHCP** or the configured static address under **IPv4**. A DHCP lease is not guaranteed to reuse the node's previous address, so reconnect using the address assigned to the bridge if it changes.
+After connectivity returns, confirm the `WAN` switch appears in the Standard Switches table. It should show `em0` under **Ports** and either **DHCP** or the configured static address under **IPv4**. A DHCP lease is not guaranteed to reuse the node's previous address, so reconnect using the address assigned to the bridge if it changes.
 
-For a complete explanation of every field and network mode, see [Standard Switches](/guides/node/network/switches/standard/).
+See [Standard Switches](/guides/node/network/switches/standard/) for every field and network mode.
 
 ## Download the Debian installer
 
-Before creating the VM, add its installation ISO to the node's Downloader library. This guide installs **Debian 13.6 with the GNOME desktop environment** using the official amd64 network installer:
+Before creating the VM, add its installer ISO to the Downloader library. This guide installs **Debian 13.6 with GNOME** from the official amd64 network installer:
 
 ```text
 https://cdimage.debian.org/debian-cd/current/amd64/iso-cd/debian-13.6.0-amd64-netinst.iso
 ```
 
-The netinst image is intentionally small and retrieves most packages during installation, so the VM will need working internet access. We will select GNOME later in the Debian installer.
+The netinst image is small and downloads most packages during installation, so the VM needs internet access. Select GNOME later in the Debian installer.
 
 :::tip[Consider Alpine Linux for servers]
-For most server workloads, we highly recommend considering [Alpine Linux](https://www.alpinelinux.org/). Its small footprint, resource efficiency, simple `apk` package manager, and straightforward OpenRC-based system make it an excellent guest when you do not need a full desktop environment. It leaves more CPU, memory, and storage available for the service the VM is meant to run.
+For most server workloads, consider [Alpine Linux](https://www.alpinelinux.org/). Its small footprint, resource efficiency, simple `apk` package manager, and OpenRC-based system make it a strong guest when you do not need a desktop. It leaves more CPU, memory, and storage for the service the VM will run.
 
-Debian with GNOME is used here because its graphical installer and desktop make every stage easy to see while learning the complete VM workflow.
+This guide uses Debian with GNOME because its graphical installer and desktop make each stage easy to see while learning the VM workflow.
 :::
 
 Open **Utilities → Downloader**, select **New**, and configure the download:
@@ -199,43 +227,49 @@ Open **Utilities → Downloader**, select **New**, and configure the download:
 1. Paste the Debian ISO URL into **Source**.
 2. Leave **Optional File Name** blank so Sylve uses the filename from the URL.
 3. Select **Uncategorized (ISOs, IMGs, etc.)** as the download type.
-4. Leave **Ignore TLS Errors**, **Extract Automatically**, and **Auto-convert to RAW** disabled. An installer ISO should be stored as-is.
+4. Leave **Ignore TLS Errors**, **Extract Automatically**, and **Auto-convert to RAW** disabled; store the installer ISO as-is.
 5. Select **Download**.
 
-<img
-  src={debianDownloadCreate.src}
+<ModeImage
+  commander={debianDownloadCreate}
+  zen={debianDownloadCreateZen}
   alt="New Download dialog containing the Debian 13.6 amd64 netinst URL, Uncategorized selected, and all processing options disabled"
+  zenAlt="Zen New Download dialog containing the Debian 13.6 amd64 netinst URL, File Name Automatic, General type selected, and extract, RAW conversion, and TLS options disabled"
 />
 
-The dialog closes after the request is accepted. Watch the new row in the Downloader table while it moves through **Pending** and **Processing**. Continue only after its state is **Done** and the filename is `debian-13.6.0-amd64-netinst.iso`.
+The dialog closes after the request is accepted. Watch the new row move through **Pending** and **Processing**. Continue only after its state is **Done** and its filename is `debian-13.6.0-amd64-netinst.iso`.
 
-<img
-  src={debianDownloadReady.src}
+<ModeImage
+  commander={debianDownloadReady}
+  zen={debianDownloadReadyZen}
   alt="Downloader table showing debian-13.6.0-amd64-netinst.iso in the Done state"
+  zenAlt="Zen Downloader table filtered to debian showing debian-13.6.0-amd64-netinst.iso as a 755 MiB General download in the Done state"
 />
 
-For other source types, uploads, processing options, and troubleshooting, see [Downloader](/guides/node/utilities/downloader/).
+See [Downloader](/guides/node/utilities/downloader/) for other source types, uploads, processing options, and troubleshooting.
 
 ## Create the virtual machine
 
-Open **Virtual Machines** beneath your node and select **Create VM**. The creation wizard groups the VM's identity, disk, network adapter, hardware allocation, and console settings into separate tabs.
+Open **Virtual Machines** under your node and select **Create VM**. The wizard separates identity, disk, network adapter, hardware, and console settings into tabs.
 
-The values below create a comfortable first Debian desktop VM with 3 vCPUs, 3 GiB of memory, and a 48 GiB disk. You may reduce or increase them to suit the resources available on your node, but remember that FreeBSD, ZFS, and any other guests also need memory and CPU time.
+The values below create a Debian desktop VM with 3 vCPUs, 3 GiB of memory, and a 48 GiB disk. Adjust them for your node, remembering that FreeBSD, ZFS, and other guests also need CPU time and memory.
 
 ### Basic
 
 Use the **Basic** tab to identify the guest:
 
-1. Confirm that the correct **Node** is selected if the field is shown.
+1. Confirm **Node** is selected if the field is shown.
 2. Enter `Debian-GNOME` as the **VM Name**.
-3. Keep the suggested **VM ID** unless you have a reason to use another available value.
+3. Keep the suggested **VM ID** unless you need another available value.
 4. Enter a helpful description such as `Debian 13 desktop with Gnome`.
 
-The VM ID must be unique across both VMs and jails in the cluster. A clear name and description make the guest easier to find later.
+VM IDs must be unique across VMs and jails in the cluster. A clear name and description make the guest easier to find.
 
-<img
-  src={vmCreateBasic.src}
+<ModeImage
+  commander={vmCreateBasic}
+  zen={vmCreateBasicZen}
   alt="Create VM wizard Basic tab with Debian GNOME as the name, the suggested VM ID, and Debian 13 desktop as the description"
+  zenAlt="Zen New VM Basics step with Debian-GNOME as the name, ID 218, Debian 13 desktop with Gnome as the description, and the Debian 13.6 netinst ISO selected as Install Media"
 />
 
 ### Storage
@@ -250,33 +284,37 @@ Configure the VM's boot disk and attach the installer:
 
 Debian supports the NVMe controller without additional drivers. The ISO is installation media, while the 48 GiB ZFS volume is the persistent disk onto which Debian will be installed.
 
-The creation wizard configures both attachments together. You do not need to use **Add storage** separately for this installation. After creation, the VM's **Storage** page lists the writable disk as **ZVOL** with **RW** access and the read-only ISO as **Media** with **RO** access.
+The wizard configures both attachments together; you do not need **Add storage** for this installation. After creation, the VM's **Storage** page lists the writable disk as **ZVOL** with **RW** access and the read-only ISO as **Media** with **RO** access.
 
 The screenshot below uses Debian 13.5 media. Select the installer downloaded earlier for this guide.
 
-<img
-  src={vmCreateStorage.src}
+<ModeImage
+  commander={vmCreateStorage}
+  zen={vmCreateStorageZen}
   alt="Create Virtual Machine Storage tab with ZFS Volume selected, Debian 13.5 installation media, storage pool zroot, a 48 GiB disk, and NVMe emulation"
+  zenAlt="Zen New VM Storage step with ZFS Volume selected, zroot pool, 48 GiB disk size, and NVMe emulation"
 />
 
 ### Network
 
-Connect the VM to the Standard Switch created earlier:
+Connect the VM to the switch created earlier:
 
 1. Select `WAN` under **Switch**.
 2. Select **VirtIO** as the emulation type.
 3. Leave **MAC Address** unselected so Sylve generates and manages a unique address automatically.
 
-VirtIO gives Debian an efficient paravirtualized network adapter. Selecting `WAN` plugs that adapter into the software bridge, allowing the installer and the finished guest to reach the same upstream network as the host.
+VirtIO provides an efficient paravirtualized adapter. Selecting `WAN` connects it to the software bridge, giving the installer and guest access to the same upstream network as the host.
 
-<img
-  src={vmCreateNetwork.src}
+<ModeImage
+  commander={vmCreateNetwork}
+  zen={vmCreateNetworkZen}
   alt="Create VM wizard Network tab with WAN selected, VirtIO emulation, and no manually selected MAC address"
+  zenAlt="Zen New VM Network step with LAN switch selected, VirtIO emulation, and Generate Automatically for the MAC address"
 />
 
 ### Hardware
 
-Allocate enough resources for the GNOME desktop:
+Allocate resources for the GNOME desktop:
 
 1. Set **CPU Sockets** to `1`.
 2. Set **CPU Cores** to `3`.
@@ -284,80 +322,88 @@ Allocate enough resources for the GNOME desktop:
 4. Enter `3 GiB` for **Memory Size**.
 5. Leave CPU pinning and **PCI Passthrough** unconfigured.
 
-CPU pinning and PCI passthrough are useful for specialized workloads, but neither is needed for this VM. Three GiB of memory is a practical starting point for Debian with GNOME without making the example unnecessarily large.
+CPU pinning and PCI passthrough suit specialized workloads but are not needed here. Three GiB of memory is a practical starting point for Debian with GNOME.
 
-<img
-  src={vmCreateHardware.src}
+<ModeImage
+  commander={vmCreateHardware}
+  zen={vmCreateHardwareZen}
   alt="Create VM wizard Hardware tab with one socket, three cores, one thread, 3 GiB of memory, and no CPU pins or PCI passthrough devices"
+  zenAlt="Zen New VM Hardware step with 1 socket, 3 cores, 1 thread giving 3 vCPUs, 3 GiB memory, CPU Pinning at 0 pinned, and no PCI passthrough devices set up"
 />
 
 ### Advanced
 
-The graphical Debian installer requires a graphical console. Configure the final tab as follows:
+The graphical Debian installer needs a graphical console. Configure the final tab:
 
 1. Keep **Enable VNC** enabled.
-2. Select a comfortable resolution such as `1280x720`.
+2. Select a resolution such as `1280x720`.
 3. Keep the generated **VNC Password** and store it if you plan to connect with an external VNC client.
 4. Keep **VNC Bind IP** set to `127.0.0.1` and use the automatically selected VNC port.
 5. Leave **VNC Wait** and **Serial Console** disabled.
 6. Keep **Boot ROM** set to **UEFI** and **Clock Offset** set to **UTC**.
 7. Leave **Start On Boot**, **TPM Emulation**, **Cloud-Init**, **Ignore UMSRs**, **QEMU GA**, and **Bhyve Options** disabled for now.
 
-Binding VNC to `127.0.0.1` avoids exposing the raw VNC server on the network. You will still be able to use Sylve's built-in console after creating and starting the VM. Cloud-init is not used because this guide performs an ordinary installation from an ISO.
+Binding VNC to `127.0.0.1` avoids exposing the raw VNC server to the network; Sylve's built-in console still works after the VM starts. This guide installs from an ISO, so Cloud-Init is not used.
 
-<img
-  src={vmCreateAdvanced.src}
+<ModeImage
+  commander={vmCreateAdvanced}
+  zen={vmCreateAdvancedZen}
   alt="Create VM wizard Advanced tab with VNC enabled at 1280x720, localhost binding, UEFI, UTC, and optional integrations disabled"
+  zenAlt="Zen New VM Console & Boot step with VNC Console enabled, Port 5906, Listen Address 127.0.0.1, Resolution 1280x720, UEFI boot firmware, TPM off, Start When the Node Boots off, and UTC clock"
 />
 
 ### Finish creation
 
-Review each tab, then select **Create**. Sylve validates the VM ID, storage capacity, installation media, switch, hardware allocation, and console settings before creating the guest.
+Review each tab, then select **Create**. Sylve validates the VM ID, storage, media, switch, hardware, and console settings before creating the guest.
 
-Do not start clicking through the Debian installer yet. The next section will start the VM, open its graphical console, and walk through installing Debian with GNOME.
+Do not start the Debian installer yet; the next section starts the VM and walks through installing Debian with GNOME.
 
-<img
-  src={vmCreatedSummary.src}
+<ModeImage
+  commander={vmCreatedSummary}
+  zen={vmCreatedSummaryZen}
   alt="Newly created Debian GNOME VM summary before its first start"
+  zenAlt="Zen Debian-GNOME 218 Summary page showing Stopped, 3 vCPUs, 3 GiB allocated memory, 48 GiB on zroot, LAN network, UEFI firmware, VNC on port 5906, UTC clock, and the Debian 13 desktop with Gnome description"
 />
 
-For a detailed reference covering every field in the wizard, see [Virtual Machine Creation](/guides/node/virtual-machines/creation/).
+See [Virtual Machine Creation](/guides/node/virtual-machines/creation/) for every wizard field.
 
 ## Install Debian with GNOME
 
-This section covers only the normal path through the Debian installer. Debian maintains a complete [Debian 13 installation guide](https://www.debian.org/releases/stable/amd64/) with detailed explanations, accessibility options, alternate partitioning layouts, troubleshooting, and advanced installation methods.
+This section follows the normal Debian installer path. The complete [Debian 13 installation guide](https://www.debian.org/releases/stable/amd64/) covers accessibility, partitioning, troubleshooting, and advanced methods.
 
 ### Start the VM and open its console
 
-From the new VM's **Summary** page, select **Start** and wait for the start task to complete. Then open **Console** beneath the VM. Because VNC is enabled, Sylve displays the graphical framebuffer directly in the browser.
+On the new VM's **Summary** page, select **Start** and wait for the task to finish. Open **Console** under the VM; with VNC enabled, Sylve displays the graphical framebuffer in the browser.
 
 The VM should boot from `debian-13.6.0-amd64-netinst.iso` and show the Debian installer menu. Select **Graphical install**.
 
-<img
-  src={debianInstallerBoot.src}
+<ModeImage
+  commander={debianInstallerBoot}
+  zen={debianInstallerBootZen}
   alt="Sylve VNC console showing the Debian installer boot menu with Graphical install selected"
+  zenAlt="Zen VNC console for Debian-GNOME showing the Debian GNU/Linux 13.6.0 UEFI installer menu with Graphical install selected"
 />
 
-If the console reports that the VM is not running, return to **Summary** and confirm its state. If startup fails, use **View Logs** on the Summary page to inspect the error before trying again.
+If the console says the VM is not running, confirm its state on **Summary**. If startup fails, use **View Logs** on **Summary** to inspect the error.
 
 ### Complete the basic installer flow
 
-Work through the installer using settings appropriate for your location and network:
+Follow the installer using settings for your location and network:
 
 1. Select your language, location, and keyboard layout.
-2. Allow Debian to configure the VirtIO network adapter. On a typical home or office network, it receives an address through DHCP from the upstream router.
+2. Allow Debian to configure the VirtIO network adapter. On typical home or office networks, it receives an address over DHCP from the upstream router.
 3. Enter a hostname such as `debian-gnome`. Leave the domain name blank unless your network uses one.
-4. Configure the root account when prompted, then create your normal user account and password. Debian may skip the separate root password when the chosen installer flow configures the first user for administrative access instead.
+4. Configure the root account when prompted, then create your user account and password. Debian may skip the root password when this flow configures the first user for administrative access.
 5. Select your time zone.
-6. For the simple layout used by this guide, choose **Guided - use entire disk**, select the 48 GiB virtual NVMe disk, and choose **All files in one partition**.
+6. For the simple layout used here, choose **Guided - use entire disk**, select the 48 GiB virtual NVMe disk, and choose **All files in one partition**.
 7. Review the proposed partition layout, select **Finish partitioning and write changes to disk**, and confirm the write.
-8. Select a nearby Debian archive mirror and configure an HTTP proxy only if your network requires one.
+8. Select a nearby Debian archive mirror, and configure an HTTP proxy only if needed.
 9. Choose whether to participate in the package usage survey.
 
 The guided partitioner changes only the VM's virtual disk. It does not repartition the FreeBSD host or the underlying ZFS pool.
 
 :::caution
-Confirm that the installer shows the VM's 48 GiB virtual disk before approving partition changes. Do not proceed if the disk list or size is not what you expect.
+Confirm the installer shows the VM's 48 GiB virtual disk before approving partition changes. Do not proceed if the disk list or size is unexpected.
 :::
 
 ### Select GNOME and finish
@@ -368,41 +414,47 @@ At **Software selection**, keep these items selected:
 - **GNOME**
 - **standard system utilities**
 
-You may also select **SSH server** if you want to administer the guest over SSH after installation. Avoid selecting multiple desktop environments for this simple VM.
+Select **SSH server** to administer the guest over SSH. Avoid selecting multiple desktop environments for this VM.
 
-<img
-  src={debianSoftwareSelection.src}
+<ModeImage
+  commander={debianSoftwareSelection}
+  zen={debianSoftwareSelectionZen}
   alt="Debian Software selection screen with Debian desktop environment, GNOME, and standard system utilities selected"
+  zenAlt="Zen VNC console for Debian-GNOME showing the Debian installer Software selection screen with Debian desktop environment, GNOME, and standard system utilities selected"
 />
 
-Continue and allow Debian to install the selected packages and boot loader. The netinst image downloads packages during this stage, so completion time depends on the VM's network connection and the selected mirror.
+Continue Debian's package and boot loader installation. The netinst image downloads packages during this stage; time depends on the VM's connection and chosen mirror.
 
-When Debian reports that installation is complete, select **Continue** and allow the VM to reboot. If it returns to the installer instead of booting the installed system, stop the VM from Sylve before continuing.
+When installation completes, select **Continue** and let the VM reboot. If it returns to the installer instead of the installed system, stop the VM in Sylve before continuing.
 
 ### Eject the installer ISO
 
-Once the VM is powered off, open its **Storage** page:
+After the VM powers off, open its **Storage** page:
 
-1. Select the Debian installer ISO row. Confirm that **Backing** is **Media** and **Access** is **RO**, so you do not select the writable system disk.
-2. Select **Eject** and wait for the action to complete.
-3. Confirm that the media row now shows **Disconnected** and the system disk remains **Connected**.
+1. Select the Debian installer ISO row. Confirm **Backing** is **Media** and **Access** is **RO** so you do not select the writable system disk.
+2. Select **Eject** and wait for the task to finish.
+3. Confirm the media row shows **Disconnected** and the system disk remains **Connected**.
 
-Ejecting leaves the attachment in the table and keeps the source ISO in Downloader. The VM will no longer boot from that media. To use it again, shut the VM off, select the same row, and choose **Insert**. You do not need to delete the attachment or add it again.
+Ejecting keeps the attachment in the table and the ISO in Downloader, but the VM will no longer boot from it. To reuse it, shut the VM off, select the same row, and select **Insert**; do not delete or re-add the attachment.
 
-Storage attachments cannot be changed while the VM is running. If Debian already booted successfully from the virtual disk, shut it down cleanly before ejecting the ISO.
+Storage attachments cannot be changed while the VM is running. If Debian booted from the virtual disk, shut it down cleanly before ejecting the ISO.
 
-The example below uses a VM named `Debian-13` with Debian 13.5 media and a 32 GiB system disk. Select the installer media in your own VM, not its system disk.
+The example uses a VM named `Debian-13` with Debian 13.5 media and a 32 GiB disk. Select the installer media in your VM, not its system disk.
 
-<img
-  src={vmEjectInstaller.src}
+<ModeImage
+  commander={vmEjectInstaller}
+  zen={vmEjectInstallerZen}
   alt="Storage page for the shut-off Debian-13 VM with connected read-only Debian installer media selected and the Eject action visible, alongside a connected writable 32 GiB ZVOL disk"
+  zenAlt="Zen Storage tab for the shut-off Debian-GNOME VM with the Installation media actions menu open showing Turn Off and Detach, alongside the 48 GiB Primary disk NVMe volume"
 />
 
-Start the VM again, open **Console**, and sign in to the GNOME desktop with the user account created during installation.
+Start the VM again, open **Console**, and sign in to the GNOME desktop with the account created during installation.
 
-<img
-  src={debianGnomeDesktop.src}
+<ModeImage
+  commander={debianGnomeDesktop}
+  zen={debianGnomeDesktopZen}
   alt="Sylve VNC console showing the first successful Debian GNOME desktop login"
+  zenAlt="Zen VNC console for Debian-GNOME showing the Debian GNOME desktop with a dark theme and a terminal running fastfetch"
 />
 
-The VM is now installed and connected through the `WAN` Standard Switch. For more detail about graphical and serial access, see [VM Console](/guides/node/virtual-machines/console/). For disk and installation-media management, see [VM Storage](/guides/node/virtual-machines/storage/).
+The VM is installed and connected through the `WAN` Standard Switch. See [VM Console](/guides/node/virtual-machines/console/) for graphical and serial access, and [VM Storage](/guides/node/virtual-machines/storage/) for disk and media management.
