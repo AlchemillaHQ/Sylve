@@ -4065,6 +4065,8 @@ definitions:
         type: integer
       realmId:
         type: integer
+      sharePrincipalsInUse:
+        type: boolean
       site:
         type: string
       skipDNSRegistration:
