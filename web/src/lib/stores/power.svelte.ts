@@ -993,6 +993,7 @@ export interface PowerPoolCheck {
 	targetPools: Record<string, string>;
 	checking: boolean;
 	reasons: string[];
+	warnings: string[];
 	error: string;
 }
 
@@ -1082,8 +1083,10 @@ export class PowerPreflightCheck {
 
 	choose(guest: PowerPlannedGuest, choice: PowerPlanChoice) {
 		this.choices = { ...this.choices, [powerGuestKey(guest)]: choice };
-		if (choice.plan === 'migrate' && this.poolCheck(guest)?.targetNodeId !== choice.targetNodeId) {
-			void this.#checkMigration(guest, choice.targetNodeId, {});
+		if (choice.plan !== 'migrate') return;
+		const current = this.poolCheck(guest);
+		if (!current || current.error || current.reasons.length) {
+			void this.#checkMigration(guest, choice.targetNodeId, current?.targetPools ?? {});
 		}
 	}
 
@@ -1125,6 +1128,7 @@ export class PowerPreflightCheck {
 			targetPools,
 			checking: true,
 			reasons: [],
+			warnings: [],
 			error: ''
 		};
 		this.#setPools(key, check);
@@ -1156,7 +1160,8 @@ export class PowerPreflightCheck {
 				guestPools: result.guestPools,
 				targetNodePools: result.targetNodePools,
 				checking: false,
-				reasons: result.allowed ? [] : result.reasons.map(formatMigrationReason)
+				reasons: result.allowed ? [] : result.reasons.map(formatMigrationReason),
+				warnings: result.warnings.map(formatMigrationReason)
 			});
 		} catch (cause) {
 			if (stale() || isRequestCancellation(cause)) return;

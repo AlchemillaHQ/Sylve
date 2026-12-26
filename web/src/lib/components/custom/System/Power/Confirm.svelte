@@ -156,7 +156,7 @@ under sponsorship from the FreeBSD Foundation.
 				{/if}
 				{#each powerWarningTexts(preflight, check.withMaintenance) as warning, index (index)}
 					<p class="flex items-start gap-2 text-xs" role="status">
-						<span class="icon-[mdi--alert-outline] mt-0.5 h-4 w-4 shrink-0 text-amber-500"></span>
+						<span class="icon-[mdi--alert-outline] h-4 w-4 shrink-0 text-amber-500"></span>
 						<span>{warning}</span>
 					</p>
 				{/each}

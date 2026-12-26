@@ -215,8 +215,11 @@ func TestMaintenanceHandsOffMigratesThenStops(t *testing.T) {
 		t.Fatalf("migration tasks = %v", h.tasks.requested)
 	}
 	validated := h.service.migration.(*fakeMigration)
-	if len(validated.pools) != 1 || !maps.Equal(validated.pools[0], map[string]string{"tank": "fast"}) {
-		t.Fatalf("migration checks saw pools %v", validated.pools)
+	validated.mu.Lock()
+	seen := slices.Clone(validated.pools)
+	validated.mu.Unlock()
+	if len(seen) != 1 || !maps.Equal(seen[0], map[string]string{"tank": "fast"}) {
+		t.Fatalf("migration checks saw pools %v", seen)
 	}
 	if !maps.Equal(view.Guests[1].TargetPools, map[string]string{"tank": "fast"}) {
 		t.Fatalf("the migrated guest's row kept pools %v", view.Guests[1].TargetPools)
