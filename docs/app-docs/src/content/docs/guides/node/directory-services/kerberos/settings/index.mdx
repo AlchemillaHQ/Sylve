@@ -103,7 +103,7 @@ Supported keys: `forwardable`, `proxiable`, `no-addresses`, `noaddresses`, `tick
 ## Rules for both sections
 
 - Square brackets, `include` keys, and backslashes or braces inside values aren't allowed, so the text can't add sections or pull in other files.
-- Put comments on their own line. A comment after a value becomes part of the value in `/etc/krb5.conf`.
+- Put comments on their own line. A `#` or `;` after a value is refused, so values can't contain them either.
 - Sylve checks every key and value before saving, and refuses the whole change if one is unsupported.
 
 :::caution

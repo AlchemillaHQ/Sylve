@@ -74,7 +74,7 @@ Select <Commander inline>**Discover Servers**</Commander><Zen inline>**Discover*
 />
 
 :::note
-Discovery replaces all three lists, including servers you typed. A list with no matching service records is left empty. Discovery fails if the realm has no `_kerberos._tcp` records.
+Discovery replaces the KDC list, and fails if the realm has no `_kerberos._tcp` records. It replaces the password and admin server lists only when DNS has records for them, so servers you typed there stay otherwise.
 :::
 
 ## Delete a realm
@@ -100,7 +100,7 @@ Choose **Delete** in a realm's **…** menu, then **Delete Realm**.
 
 Deleting a realm removes its servers from `/etc/krb5.conf`. Kerberos then finds them through DNS, if the realm publishes them.
 
-The realm Active Directory uses can't be deleted or renamed, though you can change its servers. This includes the realm Sylve added when joining, even after the node leaves the domain, until you change the domain's realm on the Active Directory page. <Zen inline>Zen blocks **Delete** for that realm and locks its name.</Zen><Commander inline>Commander refuses the change when you save or delete.</Commander>
+The realm Active Directory uses can't be deleted or renamed, though you can change its servers. Leaving the domain releases it, including the realm Sylve added when joining. <Zen inline>Zen blocks **Delete** for that realm and locks its name.</Zen><Commander inline>Commander refuses the change when you save or delete.</Commander>
 
 <Zen>
 

@@ -89,7 +89,7 @@ When numeric IDs are off, Sylve runs `nfsuserd` with its default domain. NFSv4 c
 
 Shares using **KRB5**, **KRB5I**, or **KRB5P** require Kerberos on the node:
 
-1. Join the node to a domain and install an `nfs/hostname@REALM` principal in **Directory Services → Kerberos → Keytabs**.
+1. Join the node to a [domain](/guides/node/directory-services/active-directory/) and install an `nfs/hostname@REALM` principal in [**Directory Services → Kerberos → Keytabs**](/guides/node/directory-services/kerberos/keytabs/).
 2. Select that principal as **Kerberos Principal** on this page.
 3. Keep numeric IDs off when NFSv4 is enabled.
 

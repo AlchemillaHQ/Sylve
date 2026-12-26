@@ -30,7 +30,7 @@ Sylve stores each keytab encrypted and never shows the keys inside, only the pri
 | **Source** | <Commander inline>**AD Machine Account**</Commander><Zen inline>**Active Directory**</Zen> for the machine keytab Sylve manages, or **Uploaded**. |
 | <Commander inline>**Updated At**</Commander><Zen inline>**Changed**</Zen> | When the keytab last changed. |
 
-<Zen inline>Zen also shows **Used By**: **Active Directory** with **Machine Account** or **Join Sign-In**, or **Unused**. Keytabs NFS uses still show **Unused**.</Zen><Commander inline>Commander doesn't show which feature uses a keytab.</Commander>
+<Zen inline>Zen also shows **Used By**: **Active Directory** with **Machine Account** or **Join Sign-In**, **NFS** with **Service Principal** for the keytab holding the principal set in [NFS Settings](/guides/node/storage/nfs/settings/), or **Unused**.</Zen><Commander inline>Commander doesn't show which feature uses a keytab.</Commander>
 
 ## The machine keytab
 
@@ -79,7 +79,7 @@ All keytabs together must fit in 1 MiB, the limit for the system keytab. If two 
 
 <Commander inline>Select a keytab and choose **Edit Keytab**.</Commander><Zen inline>Choose **Edit…** in a keytab's **…** menu, or in its details.</Zen> Change the name, or pick a new file to replace its keys; without a file, the keys stay as they are. Select **Save Changes**.
 
-If Active Directory signs in with this keytab to join, a replacement file must still contain that principal.
+If Active Directory signs in with this keytab to join, a replacement file must still contain that principal. The same applies to the NFS service principal, unless another keytab also holds it.
 
 ## Delete a keytab
 
@@ -100,8 +100,10 @@ Choose **Delete** in a keytab's **…** menu, then **Delete Keytab**.
 
 </Zen>
 
-Deleting a keytab removes its keys from `/etc/krb5.keytab`, so the node can no longer sign in as those principals. Neither the machine keytab nor the keytab Active Directory signs in with can be deleted. <Zen inline>Zen blocks **Delete** for them.</Zen><Commander inline>Commander refuses the join keytab when you confirm.</Commander>
+Deleting a keytab removes its keys from `/etc/krb5.keytab`, so the node can no longer sign in as those principals. These keytabs can't be deleted:
 
-:::caution
-Sylve doesn't track keytabs used by NFS. Deleting or replacing the keytab with the node's `nfs/` principal breaks Kerberos-secured NFS until a keytab with that principal is uploaded again.
-:::
+- the machine keytab;
+- the keytab Active Directory signs in with to join;
+- the only keytab holding the service principal set in [NFS Settings](/guides/node/storage/nfs/settings/).
+
+<Zen inline>Zen blocks **Delete** for them.</Zen><Commander inline>Commander disables **Delete Keytab** for the machine keytab, and refuses the others when you confirm, saying why.</Commander>

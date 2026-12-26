@@ -83,7 +83,7 @@ The page shows the settings in five cards. Select **Edit** on a card to change i
 
 Select <Commander inline>**Discover Domain**</Commander><Zen inline>**Discover**</Zen> to look up the domain without saving. Sylve finds its domain controllers through DNS, asks them for the domain's NetBIOS name and this node's AD site, and fills in **Workgroup** if it's empty. If the workgroup you entered is different, it says so.
 
-These four fields can't be changed while the node is joined. <Zen inline>Zen blocks the **Domain** card's **Edit** button until you leave.</Zen>
+These four fields can't be changed while the node is joined. <Zen inline>Zen blocks the **Domain** card's **Edit** button until you leave.</Zen> While any Samba share gives domain users or groups access, the domain and workgroup stay locked even after leaving; remove those accounts from share permissions to change them.
 
 ### Domain controller and site
 
@@ -174,12 +174,12 @@ Select **Edit** on the **Identity Mapping** card. Add a row for each trusted dom
 Ranges can't overlap each other. <Zen inline>Zen checks this as you type; Commander leaves it to the save.</Zen>
 
 :::caution
-Use the same backend and ranges on every node that shares files, or the same account gets different IDs on different nodes. While the node is joined, or while any Samba share has domain users or groups in its permissions, Sylve locks the domain, workgroup, backend, schema, the domain's range, and existing trusted-domain mappings. You can still add new trusted domains. Leaving the domain alone does not unlock them if shares still name domain accounts.
+Use the same backend and ranges on every node that shares files, or the same account gets different IDs on different nodes. While the node is joined, or while any Samba share has domain users or groups in its permissions, Sylve locks the domain, workgroup, backend, schema, the domain's range, and existing trusted-domain mappings. You can still add new trusted domains. Leaving the domain doesn't unlock them while shares still name domain accounts; both apps lock these fields and say why.
 :::
 
 <Zen>
 
-While the node is joined, Zen shows saved mappings locked and only lets you add new trusted domains.
+While the node is joined, or shares use domain accounts, Zen shows saved mappings locked and only lets you add new trusted domains.
 
 <Image
   src={mappingLockedZen}
@@ -249,7 +249,7 @@ The username and password are optional. Without them, Sylve signs in with the jo
 
 If the domain can't be reached, tick <Commander inline>**Remove Local Membership Only**</Commander><Zen inline>**Only Remove It from This Node**</Zen>. Sylve then turns Active Directory off and removes the machine keytab without contacting the domain. The computer account stays in the domain; delete it there yourself.
 
-Leaving keeps the Active Directory settings, saved join credentials, realms, uploaded keytabs, and the domain users and groups named in share permissions and file ACLs. Those entries stop working until the node joins again with the same identity mapping.
+Leaving keeps the Active Directory settings, saved join credentials, realms, uploaded keytabs, and the domain users and groups named in share permissions and file ACLs. Those entries stop working until the node joins again with the same identity mapping. Only the **Kerberos Realm** choice goes back to **Automatic**; the realm itself stays under [Kerberos Realms](/guides/node/directory-services/kerberos/realms/).
 
 If leaving is interrupted after the domain removed the node, select <Commander inline>**Retry Cleanup**</Commander><Zen inline>**Finish Leaving**</Zen> to finish on the node without contacting the domain.
 
