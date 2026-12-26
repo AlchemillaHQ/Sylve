@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -53,10 +54,11 @@ type MaintenanceMigration interface {
 }
 
 type GuestPlacement struct {
-	GuestType    string `json:"guestType"`
-	GuestID      uint   `json:"guestId"`
-	Plan         string `json:"plan"`
-	TargetNodeID string `json:"targetNodeId,omitempty"`
+	GuestType    string            `json:"guestType"`
+	GuestID      uint              `json:"guestId"`
+	Plan         string            `json:"plan"`
+	TargetNodeID string            `json:"targetNodeId,omitempty"`
+	TargetPools  map[string]string `json:"targetPools,omitempty"`
 }
 
 type StartRequest struct {
@@ -97,6 +99,9 @@ func (s *Service) validateStart(req *StartRequest) (map[string]GuestPlacement, e
 		}
 		switch placement.Plan {
 		case models.PowerGuestPlanStop, models.PowerGuestPlanHandoff:
+			if len(placement.TargetPools) > 0 {
+				return nil, fmt.Errorf("%w: %s only takes target pools when migrated", ErrInvalidPlacement, key)
+			}
 		case models.PowerGuestPlanMigrate:
 			if placement.TargetNodeID == "" ||
 				(placement.GuestType != taskModels.GuestTypeVM && placement.GuestType != taskModels.GuestTypeJail) {
@@ -216,7 +221,7 @@ func (s *Service) buildMaintenancePlan(ctx context.Context, placements map[strin
 			continue
 		}
 		if placement, chosen := placements[key]; chosen && placement.Plan == models.PowerGuestPlanMigrate {
-			guest.Plan, guest.TargetNodeID = models.PowerGuestPlanMigrate, placement.TargetNodeID
+			guest.Plan, guest.TargetNodeID, guest.TargetPools = models.PowerGuestPlanMigrate, placement.TargetNodeID, placement.TargetPools
 			migrations = append(migrations, guest)
 			continue
 		}
@@ -582,7 +587,7 @@ func (s *Service) migrateAway(a *activeOperation, guest *models.PowerOperationGu
 	defer cancel()
 	if s.migration != nil {
 		validation, err := s.migration.ValidateMigration(ctx, migrationIface.MigrateRequest{
-			GuestType: guest.GuestType, GuestID: guest.GuestID, TargetNodeUUID: guest.TargetNodeID,
+			GuestType: guest.GuestType, GuestID: guest.GuestID, TargetNodeUUID: guest.TargetNodeID, TargetPools: guest.TargetPools,
 		})
 		if err != nil {
 			return err
@@ -591,7 +596,10 @@ func (s *Service) migrateAway(a *activeOperation, guest *models.PowerOperationGu
 			return fmt.Errorf("migration_not_allowed: %s", strings.Join(validation.Reasons, "; "))
 		}
 	}
-	payload, err := json.Marshal(map[string]string{"targetNodeUuid": guest.TargetNodeID})
+	payload, err := json.Marshal(struct {
+		TargetNodeUUID string            `json:"targetNodeUuid"`
+		TargetPools    map[string]string `json:"targetPools,omitempty"`
+	}{guest.TargetNodeID, guest.TargetPools})
 	if err != nil {
 		return err
 	}
@@ -665,13 +673,33 @@ const (
 )
 
 type MoveBackGuest struct {
-	GuestType     string `json:"guestType"`
-	GuestID       uint   `json:"guestId"`
-	Name          string `json:"name"`
-	Kind          string `json:"kind"`
-	PolicyID      *uint  `json:"policyId,omitempty"`
-	CurrentNodeID string `json:"currentNodeId"`
-	Automatic     bool   `json:"automatic"`
+	GuestType     string            `json:"guestType"`
+	GuestID       uint              `json:"guestId"`
+	Name          string            `json:"name"`
+	Kind          string            `json:"kind"`
+	PolicyID      *uint             `json:"policyId,omitempty"`
+	CurrentNodeID string            `json:"currentNodeId"`
+	TargetPools   map[string]string `json:"targetPools,omitempty"`
+	Automatic     bool              `json:"automatic"`
+}
+
+func reversePools(pools map[string]string) map[string]string {
+	var back map[string]string
+	for _, source := range slices.Sorted(maps.Keys(pools)) {
+		target := strings.TrimSpace(pools[source])
+		source = strings.TrimSpace(source)
+		if source == "" || target == "" || source == target {
+			continue
+		}
+		if _, taken := back[target]; taken {
+			continue
+		}
+		if back == nil {
+			back = map[string]string{}
+		}
+		back[target] = source
+	}
+	return back
 }
 
 func (s *Service) moveBack(ctx context.Context, guests []models.PowerOperationGuest) []MoveBackGuest {
@@ -706,6 +734,7 @@ func (s *Service) moveBack(ctx context.Context, guests []models.PowerOperationGu
 				continue
 			}
 			entry.Kind, entry.CurrentNodeID = MoveBackMigrate, strings.TrimSpace(claim.OwnerNodeID)
+			entry.TargetPools = reversePools(guest.TargetPools)
 		default:
 			continue
 		}

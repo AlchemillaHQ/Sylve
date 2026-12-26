@@ -269,6 +269,7 @@ function finishMoves(run: DemoRun) {
 				kind: guest.plan === 'handoff' ? 'failover' : 'migrate',
 				policyId: guest.policyId ?? null,
 				currentNodeId: guest.targetNodeId,
+				targetPools: {},
 				automatic: false
 			}
 		});

@@ -32,19 +32,20 @@ const (
 var guestTypeOrder = []string{taskModels.GuestTypeContainer, taskModels.GuestTypeVM, taskModels.GuestTypeJail}
 
 type PlannedGuest struct {
-	GuestType      string   `json:"guestType"`
-	GuestID        uint     `json:"guestId"`
-	Name           string   `json:"name"`
-	StartOrder     int      `json:"startOrder"`
-	StartAtBoot    bool     `json:"startAtBoot"`
-	Step           int      `json:"step"`
-	TimeoutSec     int      `json:"timeoutSeconds"`
-	Plan           string   `json:"plan"`
-	Running        bool     `json:"running"`
-	PolicyID       *uint    `json:"policyId,omitempty"`
-	TargetNodeID   string   `json:"targetNodeId,omitempty"`
-	HandoffTargets []string `json:"handoffTargets,omitempty"`
-	Note           string   `json:"note,omitempty"`
+	GuestType      string            `json:"guestType"`
+	GuestID        uint              `json:"guestId"`
+	Name           string            `json:"name"`
+	StartOrder     int               `json:"startOrder"`
+	StartAtBoot    bool              `json:"startAtBoot"`
+	Step           int               `json:"step"`
+	TimeoutSec     int               `json:"timeoutSeconds"`
+	Plan           string            `json:"plan"`
+	Running        bool              `json:"running"`
+	PolicyID       *uint             `json:"policyId,omitempty"`
+	TargetNodeID   string            `json:"targetNodeId,omitempty"`
+	TargetPools    map[string]string `json:"targetPools,omitempty"`
+	HandoffTargets []string          `json:"handoffTargets,omitempty"`
+	Note           string            `json:"note,omitempty"`
 
 	stack string
 }

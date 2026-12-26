@@ -75,23 +75,24 @@ type PowerOperation struct {
 }
 
 type PowerOperationGuest struct {
-	ID           uint       `gorm:"primaryKey" json:"id"`
-	OperationID  uint       `gorm:"index;not null" json:"operationId"`
-	GuestType    string     `gorm:"not null" json:"guestType"`
-	GuestID      uint       `gorm:"not null" json:"guestId"`
-	Name         string     `json:"name"`
-	Step         int        `json:"step"`
-	StartOrder   int        `json:"startOrder"`
-	Plan         string     `gorm:"not null" json:"plan"`
-	PolicyID     *uint      `json:"policyId"`
-	TargetNodeID string     `json:"targetNodeId"`
-	WasRunning   bool       `json:"wasRunning"`
-	StartAtBoot  bool       `json:"startAtBoot"`
-	TimeoutSec   int        `json:"timeoutSeconds"`
-	Status       string     `gorm:"not null" json:"status"`
-	Result       string     `json:"result"`
-	TaskID       *uint      `json:"taskId"`
-	Error        string     `gorm:"type:text" json:"error"`
-	StartedAt    *time.Time `json:"startedAt"`
-	FinishedAt   *time.Time `json:"finishedAt"`
+	ID           uint              `gorm:"primaryKey" json:"id"`
+	OperationID  uint              `gorm:"index;not null" json:"operationId"`
+	GuestType    string            `gorm:"not null" json:"guestType"`
+	GuestID      uint              `gorm:"not null" json:"guestId"`
+	Name         string            `json:"name"`
+	Step         int               `json:"step"`
+	StartOrder   int               `json:"startOrder"`
+	Plan         string            `gorm:"not null" json:"plan"`
+	PolicyID     *uint             `json:"policyId"`
+	TargetNodeID string            `json:"targetNodeId"`
+	TargetPools  map[string]string `gorm:"serializer:json" json:"targetPools,omitempty"`
+	WasRunning   bool              `json:"wasRunning"`
+	StartAtBoot  bool              `json:"startAtBoot"`
+	TimeoutSec   int               `json:"timeoutSeconds"`
+	Status       string            `gorm:"not null" json:"status"`
+	Result       string            `json:"result"`
+	TaskID       *uint             `json:"taskId"`
+	Error        string            `gorm:"type:text" json:"error"`
+	StartedAt    *time.Time        `json:"startedAt"`
+	FinishedAt   *time.Time        `json:"finishedAt"`
 }

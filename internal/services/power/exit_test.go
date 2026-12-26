@@ -11,6 +11,7 @@ package power
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"testing"
 	"time"
@@ -243,7 +244,7 @@ func TestMoveBackListsGuestsStillAway(t *testing.T) {
 		{GuestType: "vm", GuestID: 101, Name: "web", Plan: models.PowerGuestPlanHandoff, PolicyID: &auto, Status: models.PowerGuestStatusDone, Result: ResultHandedOff},
 		{GuestType: "vm", GuestID: 102, Name: "db", Plan: models.PowerGuestPlanHandoff, PolicyID: &manual, Status: models.PowerGuestStatusDone, Result: ResultHandedOff},
 		{GuestType: "vm", GuestID: 103, Name: "cache", Plan: models.PowerGuestPlanHandoff, PolicyID: &home, Status: models.PowerGuestStatusDone, Result: ResultHandedOff},
-		{GuestType: "vm", GuestID: 104, Name: "api", Plan: models.PowerGuestPlanMigrate, Status: models.PowerGuestStatusDone, Result: ResultMigrated},
+		{GuestType: "vm", GuestID: 104, Name: "api", Plan: models.PowerGuestPlanMigrate, TargetPools: map[string]string{"tank": "fast", "ssd": "fast", "zroot": "data"}, Status: models.PowerGuestStatusDone, Result: ResultMigrated},
 		{GuestType: "jail", GuestID: 5, Name: "dns", Plan: models.PowerGuestPlanMigrate, Status: models.PowerGuestStatusDone, Result: ResultMigrated},
 		{GuestType: "vm", GuestID: 106, Name: "skipped", Plan: models.PowerGuestPlanHandoff, PolicyID: &manual, Status: models.PowerGuestStatusSkipped},
 	} {
@@ -261,6 +262,12 @@ func TestMoveBackListsGuestsStillAway(t *testing.T) {
 	want := []string{"web:failover:node-2:auto", "db:failover:node-3:manual", "api:migrate:node-3:manual"}
 	if !slices.Equal(got, want) {
 		t.Fatalf("move back = %v, want %v", got, want)
+	}
+	if pools := view.MoveBack[2].TargetPools; !maps.Equal(pools, map[string]string{"fast": "ssd", "data": "zroot"}) {
+		t.Fatalf("move back pools = %v, want each target pool mapped home", pools)
+	}
+	if view.MoveBack[0].TargetPools != nil {
+		t.Fatalf("a hand-off listed pools: %v", view.MoveBack[0].TargetPools)
 	}
 
 	one := uint(1)

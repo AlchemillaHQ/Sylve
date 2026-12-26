@@ -36,6 +36,7 @@ under sponsorship from the FreeBSD Foundation.
 	import Toggle from '../../VMs/Create/Toggle.svelte';
 	import FooterButton from './FooterButton.svelte';
 	import Pending from './Pending.svelte';
+	import PoolMapping from '$lib/components/custom/System/Power/PoolMapping.svelte';
 
 	let { node, action }: { node: string; action: PowerAction } = $props();
 
@@ -57,7 +58,9 @@ under sponsorship from the FreeBSD Foundation.
 					? powerReason(preflight.reason)
 					: blockers.length
 						? 'Wait for the items listed to finish'
-						: ''
+						: check.migrationsPending
+							? 'Each migration has to pass its check first'
+							: ''
 	);
 	const title = $derived(
 		kind === 'maintenance'
@@ -286,6 +289,7 @@ under sponsorship from the FreeBSD Foundation.
 																{options[0].label}
 															</span>
 														{/if}
+														<PoolMapping {check} {guest} zen />
 													</td>
 												{/if}
 												<td class="px-3 py-2 whitespace-nowrap">

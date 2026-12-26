@@ -34,6 +34,7 @@ under sponsorship from the FreeBSD Foundation.
 	} from '$lib/stores/power.svelte';
 	import type { PowerAction } from '$lib/types/system/power';
 	import Pending from './Pending.svelte';
+	import PoolMapping from './PoolMapping.svelte';
 	import { untrack } from 'svelte';
 
 	let { node, action }: { node: string; action: PowerAction } = $props();
@@ -221,6 +222,7 @@ under sponsorship from the FreeBSD Foundation.
 															{options[0].label}
 														</span>
 													{/if}
+													<PoolMapping {check} {guest} />
 												</td>
 											{/if}
 											<td class="px-3 py-1.5">

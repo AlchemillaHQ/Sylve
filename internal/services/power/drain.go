@@ -150,6 +150,7 @@ func (s *Service) addGuests(operationID uint, planned []PlannedGuest) ([]*models
 			Plan:         plan,
 			PolicyID:     guest.PolicyID,
 			TargetNodeID: guest.TargetNodeID,
+			TargetPools:  guest.TargetPools,
 			WasRunning:   guest.Running || guest.Plan == "",
 			StartAtBoot:  guest.StartAtBoot,
 			TimeoutSec:   guest.TimeoutSec,
