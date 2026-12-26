@@ -26,25 +26,40 @@ import (
 	ciface "github.com/alchemillahq/sylve/pkg/network/iface"
 )
 
-var (
-	lastSeenMu  sync.Mutex
-	lastSeen    = make(map[string]time.Time)
-	dedupWindow = time.Second
-)
+// wolDedup drops repeated magic packets for the same MAC. A broadcast wake
+// request reaches the listener on every interface at about the same time, so
+// without this one request would start the guest once per interface.
+type wolDedup struct {
+	mu        sync.Mutex
+	window    time.Duration
+	lastSeen  map[[6]byte]time.Time
+	lastSweep time.Time
+}
 
-func shouldEmit(payload []byte) bool {
-	key := string(payload)
-	now := time.Now()
+func newWoLDedup(window time.Duration) *wolDedup {
+	return &wolDedup{window: window, lastSeen: make(map[[6]byte]time.Time)}
+}
 
-	lastSeenMu.Lock()
-	defer lastSeenMu.Unlock()
+// allow reports whether a magic packet for mac arriving at now should be handled.
+func (d *wolDedup) allow(mac [6]byte, now time.Time) bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
 
-	if t, ok := lastSeen[key]; ok {
-		if now.Sub(t) < dedupWindow {
-			return false
+	// An entry older than the window can't suppress anything, so drop those
+	// once per window instead of keeping every MAC ever seen.
+	if now.Sub(d.lastSweep) >= d.window {
+		for k, t := range d.lastSeen {
+			if now.Sub(t) >= d.window {
+				delete(d.lastSeen, k)
+			}
 		}
+		d.lastSweep = now
 	}
-	lastSeen[key] = now
+
+	if t, ok := d.lastSeen[mac]; ok && now.Sub(t) < d.window {
+		return false
+	}
+	d.lastSeen[mac] = now
 	return true
 }
 
@@ -57,6 +72,7 @@ func (s *Service) StartWOLServer() error {
 	const bpf = "(udp and (port 7 or port 9)) or (ether proto 0x0842) or (vlan and ether proto 0x0842)"
 
 	var wg sync.WaitGroup
+	dedup := newWoLDedup(time.Second)
 
 	for _, iface := range ifaces {
 		if (iface.Flags&net.FlagUp) == 0 ||
@@ -142,7 +158,7 @@ func (s *Service) StartWOLServer() error {
 					goto next
 				}
 
-				if utils.IsWOLPacket(payload) && shouldEmit(payload) {
+				if utils.IsWOLPacket(payload) && dedup.allow([6]byte(payload[6:12]), time.Now()) {
 					mac := utils.FormatMAC(payload[6:12])
 					wol := utilitiesModels.WoL{
 						Mac:    mac,
