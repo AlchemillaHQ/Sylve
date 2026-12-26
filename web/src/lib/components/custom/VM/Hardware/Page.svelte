@@ -9,7 +9,7 @@
 	import Serial from '$lib/components/custom/VM/Options/Serial.svelte';
 	import SpanWithIcon from '$lib/components/custom/SpanWithIcon.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import { hostDetail } from '$lib/stores/permissions.svelte';
+	import { allowed, hostDetail } from '$lib/stores/permissions.svelte';
 	import type { APIResponse } from '$lib/types/common';
 	import type { RAMInfo } from '$lib/types/info/ram';
 	import type { PCIDevice, PPTDevice } from '$lib/types/system/pci';
@@ -198,6 +198,13 @@
 			}
 		}
 	);
+
+	let canEditOptions = $derived(allowed('Guest.Config.Options', `/vm/${data.rid}`));
+
+	function permissionBlock(property: keyof typeof properties): string {
+		if (property === 'serial' && !canEditOptions) return 'Needs Guest.Config.Options on this VM';
+		return '';
+	}
 
 	let activeRows: Row[] | null = $state(null);
 	let activeRow: Row | null = $derived(activeRows ? (activeRows[0] as Row) : ({} as Row));
@@ -413,15 +420,17 @@
 	property: 'ram' | 'cpu' | 'vnc' | 'pciDevices' | 'serial' | 'tpmEmulation',
 	title: string
 )}
+	{@const blocked = permissionBlock(property)}
 	<Button
 		onclick={() => {
 			properties[property].open = true;
 		}}
 		size="sm"
 		variant="outline"
-		class="h-6.5"
-		title={isDomainShutoff ? '' : `${title} can only be edited when the VM is shut off`}
-		disabled={!isDomainShutoff}
+		class="h-6.5 disabled:pointer-events-auto!"
+		title={blocked ||
+			(isDomainShutoff ? '' : `${title} can only be edited when the VM is shut off`)}
+		disabled={!!blocked || !isDomainShutoff}
 	>
 		<SpanWithIcon icon="icon-[mdi--pencil]" size="h-4 w-4" gap="gap-1" title="Edit {title}" />
 	</Button>

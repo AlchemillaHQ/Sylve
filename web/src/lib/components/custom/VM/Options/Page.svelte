@@ -12,6 +12,7 @@
 	import WoL from '$lib/components/custom/VM/Options/WoL.svelte';
 	import SpanWithIcon from '$lib/components/custom/SpanWithIcon.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
+	import { allowed } from '$lib/stores/permissions.svelte';
 	import type { APIResponse } from '$lib/types/common';
 	import type { Row } from '$lib/types/components/tree-table';
 	import type { Architecture } from '$lib/types/info/cpu';
@@ -179,33 +180,41 @@
 		ignoreUMSR: { open: false },
 		qemuGuestAgent: { open: false }
 	});
+
+	type OptionEditor = keyof typeof properties;
+
+	let canEditOptions = $derived(allowed('Guest.Config.Options', `/vm/${data.rid}`));
+
+	const optionsEditors: OptionEditor[] = [
+		'startOrder',
+		'wol',
+		'timeOffset',
+		'shutdownWaitTime',
+		'qemuGuestAgent'
+	];
+
+	function permissionBlock(type: OptionEditor): string {
+		if (optionsEditors.includes(type) && !canEditOptions) {
+			return 'Needs Guest.Config.Options on this VM';
+		}
+		return '';
+	}
 </script>
 
-{#snippet button(
-	type:
-		| 'startOrder'
-		| 'wol'
-		| 'timeOffset'
-		| 'bootRom'
-		| 'shutdownWaitTime'
-		| 'cloudInit'
-		| 'extraBhyveOptions'
-		| 'ignoreUMSR'
-		| 'qemuGuestAgent',
-	title: string,
-	requireShutoff: boolean = true
-)}
+{#snippet button(type: OptionEditor, title: string, requireShutoff: boolean = true)}
+	{@const blocked = permissionBlock(type)}
 	<Button
 		onclick={() => {
 			properties[type].open = true;
 		}}
 		size="sm"
 		variant="outline"
-		class="h-6.5"
-		title={requireShutoff && !isDomainShutoff
-			? `${title} can only be edited when the VM is shut off`
-			: ''}
-		disabled={requireShutoff ? !isDomainShutoff : false}
+		class="h-6.5 disabled:pointer-events-auto!"
+		title={blocked ||
+			(requireShutoff && !isDomainShutoff
+				? `${title} can only be edited when the VM is shut off`
+				: '')}
+		disabled={!!blocked || (requireShutoff ? !isDomainShutoff : false)}
 	>
 		<SpanWithIcon icon="icon-[mdi--pencil]" size="h-4 w-4" gap="gap-1" title="Edit {title}" />
 	</Button>

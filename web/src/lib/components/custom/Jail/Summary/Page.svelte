@@ -288,7 +288,8 @@
 					requestedStatsStep === null &&
 					jState.current?.state === 'ACTIVE' &&
 					Date.now() - lastAutomaticStatsResolution >= 60000;
-				if (!stats.loading && (stats.error || pollingStep === 'hourly' || shouldReResolve)) {
+				const isLiveStep = pollingStep === 'minutely' || pollingStep === 'hourly';
+				if (!stats.loading && (stats.error || isLiveStep || shouldReResolve)) {
 					if (shouldReResolve) void stats.refetch({ step: null });
 					else void refetchCurrentStats();
 				}

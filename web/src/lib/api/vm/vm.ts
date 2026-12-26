@@ -304,7 +304,7 @@ export async function deleteVMTemplate(
 
 export async function getStats(
 	rid: number,
-	step: GFSStep | 'minutely',
+	step: GFSStep,
 	options?: NodeAPIDataRequestOptions
 ): Promise<VMStat[] | APIResponse> {
 	return await apiRequestResult(

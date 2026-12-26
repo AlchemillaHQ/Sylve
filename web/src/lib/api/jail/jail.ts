@@ -369,7 +369,7 @@ export async function getJailGuestInfo(
 
 export async function getStats(
 	ctId: number,
-	step: GFSStep | 'minutely',
+	step: GFSStep,
 	options?: NodeAPIDataRequestOptions
 ): Promise<JailStat[] | APIResponse> {
 	return await apiRequestResult(

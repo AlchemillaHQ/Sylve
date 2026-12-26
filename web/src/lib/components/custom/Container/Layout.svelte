@@ -23,7 +23,7 @@
 	import { reload } from '$lib/stores/api.svelte';
 	import { confirmGuestAction } from '$lib/stores/guest-actions.svelte';
 	import type { ClusterNode } from '$lib/types/cluster/cluster';
-	import type { GFSStep } from '$lib/types/common';
+	import { GUEST_STATS_RANGES, type GFSStep } from '$lib/types/common';
 	import {
 		containerActionLabel,
 		containerTitle,
@@ -365,13 +365,7 @@
 					/>
 				</Button>
 				<SimpleSelect
-					options={[
-						{ label: 'Hourly', value: 'hourly' },
-						{ label: 'Daily', value: 'daily' },
-						{ label: 'Weekly', value: 'weekly' },
-						{ label: 'Monthly', value: 'monthly' },
-						{ label: 'Yearly', value: 'yearly' }
-					]}
+					options={GUEST_STATS_RANGES}
 					bind:value={summaryBar.step}
 					onChange={(value) => (summaryBar.step = value as GFSStep)}
 					classes={{ trigger: 'h-6!' }}
