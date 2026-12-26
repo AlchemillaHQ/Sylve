@@ -233,7 +233,8 @@
 						? 'active'
 						: vm.state === DomainState.DomainNostate
 							? 'orphan'
-							: 'inactive') as 'active' | 'inactive' | 'orphan'
+							: 'inactive') as 'active' | 'inactive' | 'orphan',
+					shutoff: vm.state === DomainState.DomainShutoff
 				})),
 				...(n.containers ?? []).map((container) => ({
 					id: `container-${container.ocId}`,

@@ -44,18 +44,19 @@
 
 		let error = '';
 		const isVNCEnabled = properties.vncEnabled;
-
-		if (!isValidIPv4(properties.bind) && !isValidIPv6(properties.bind)) {
-			error = 'Bind IP must be a valid IPv4 or IPv6 address';
-		}
-
-		if (properties.password.includes(',')) {
-			error = 'VNC password cannot contain commas';
-		}
+		const sent = isVNCEnabled ? properties : options;
 
 		if (isVNCEnabled) {
-			if (properties.port < 5900 || properties.port > 65535) {
-				error = 'Port must be between 5900 and 65535';
+			if (!isValidIPv4(properties.bind) && !isValidIPv6(properties.bind)) {
+				error = 'Bind IP must be a valid IPv4 or IPv6 address';
+			}
+
+			if (properties.password.includes(',')) {
+				error = 'VNC password cannot contain commas';
+			}
+
+			if (properties.port < 1 || properties.port > 65535) {
+				error = 'Port must be between 1 and 65535';
 			}
 
 			if (!properties.resolution || !resolutions.some((r) => r.value === properties.resolution)) {
@@ -63,7 +64,7 @@
 			}
 
 			const otherVm = vms.find(
-				(v) => v.id !== vm.id && Number(v.vncPort) === Number(properties.port)
+				(v) => v.id !== vm.id && v.vncEnabled && Number(v.vncPort) === Number(properties.port)
 			);
 
 			if (otherVm) {
@@ -84,10 +85,10 @@
 				vm.rid,
 				isVNCEnabled,
 				Number(properties.port),
-				properties.bind,
-				properties.resolution,
-				properties.password,
-				properties.wait ?? false,
+				sent.bind,
+				sent.resolution,
+				sent.password,
+				isVNCEnabled && properties.wait,
 				{ hostname: node }
 			);
 

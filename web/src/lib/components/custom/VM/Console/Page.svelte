@@ -789,14 +789,18 @@
 							role="status"
 							aria-live="polite"
 							aria-atomic="true"
-							title={`${serialControlLabel} · ${serialObserverCount} connected`}
+							title={serialObserverCount > 1
+								? `${serialControlLabel} · ${serialObserverCount} connected`
+								: serialControlLabel}
 						>
 							<span
 								class={`${hasSerialControl ? 'icon-[mdi--keyboard-outline] text-emerald-500' : 'icon-[mdi--eye-outline] text-amber-500'} h-4 w-4 shrink-0`}
 								aria-hidden="true"
 							></span>
 							<span class="max-w-40 truncate">{serialControlLabel}</span>
-							<span class="hidden shrink-0 xl:inline">· {serialObserverCount} connected</span>
+							{#if serialObserverCount > 1}
+								<span class="hidden shrink-0 xl:inline">· {serialObserverCount} connected</span>
+							{/if}
 						</div>
 
 						{#if !hasSerialControl}
@@ -958,7 +962,8 @@
 		class="min-w-45"
 		showResetButton={true}
 		onReset={() => {
-			fontSizeBindable = theme.current.fontSize || 14;
+			fontSizeBindable = 14;
+			setFontSize(14);
 			bgThemeBindable = '#282c34';
 			fgThemeBindable = '#FFFFFF';
 		}}

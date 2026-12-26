@@ -26,7 +26,7 @@
 	import { getNextGuestID, getNodes } from '$lib/api/cluster/cluster';
 	import { getNetworkObjects } from '$lib/api/network/object';
 	import { reload as reloadStore } from '$lib/stores/api.svelte';
-	import { hostDetail } from '$lib/stores/permissions.svelte';
+	import { allowed, hostDetail, nodePath } from '$lib/stores/permissions.svelte';
 	import { getBasicSettings } from '$lib/api/system/settings';
 	import { getBasicInfoResult } from '$lib/api/info/basic';
 	import type { BasicSettings } from '$lib/types/system/settings';
@@ -330,6 +330,18 @@
 		}
 	);
 
+	let isHostAdmin = $derived(allowed('Sys.Modify', nodePath(modal.node)));
+
+	watch(
+		() => isHostAdmin,
+		(admin) => {
+			if (admin) return;
+			modal.hardware.passthroughIds = [];
+			modal.advanced.extraBhyveOptionsEnabled = false;
+			modal.advanced.extraBhyveOptions = '';
+		}
+	);
+
 	let passablePci: PCIDevice[] = $derived.by(() => {
 		if (!pciDevices.current || !pptDevices.current) return [];
 		return buildPassablePCI(pciDevices.current, pptDevices.current).map(({ device }) => device);
@@ -569,6 +581,7 @@
 											devices={passablePci}
 											vms={vms.current}
 											pptDevices={pptDevices.current}
+											passthroughBlocked={isHostAdmin ? '' : 'Needs Sys.Modify on this node'}
 											bind:isPinningOpen={modal.hardware.isPinningOpen}
 											bind:sockets={modal.hardware.sockets}
 											bind:cores={modal.hardware.cores}
@@ -583,6 +596,7 @@
 										<Advanced
 											node={modal.node}
 											architecture={selectedNodeArchitecture}
+											hostOptionsBlocked={isHostAdmin ? '' : 'Needs Sys.Modify on this node'}
 											bind:vncEnabled={modal.advanced.vncEnabled}
 											bind:serial={modal.advanced.serial}
 											bind:vncPort={modal.advanced.vncPort}

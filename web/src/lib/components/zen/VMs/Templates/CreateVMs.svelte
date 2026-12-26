@@ -9,7 +9,7 @@ under sponsorship from the FreeBSD Foundation.
 -->
 
 <script lang="ts">
-	import { getNextGuestID } from '$lib/api/cluster/cluster';
+	import { getNextGuestID, getNodesResult } from '$lib/api/cluster/cluster';
 	import { createVMFromTemplate, type CreateVMFromTemplateRequest } from '$lib/api/vm/vm';
 	import { getPoolsResult } from '$lib/api/zfs/pool';
 	import { Input } from '$lib/components/ui/input/index.js';
@@ -63,9 +63,17 @@ under sponsorship from the FreeBSD Foundation.
 
 	onDestroy(() => (closed = true));
 
+	let clusterIds = $state.raw<Set<number>>(new Set());
+
 	getNextGuestID()
 		.then((next) => {
 			if (!closed && !first) first = String(next);
+		})
+		.catch(() => {});
+	getNodesResult()
+		.then((result) => {
+			if (closed || isAPIResponse(result)) return;
+			clusterIds = new Set(result.flatMap((node) => node.guestIDs ?? []));
 		})
 		.catch(() => {});
 	getPoolsResult(false, { hostname: untrack(() => hostname) })
@@ -133,7 +141,7 @@ under sponsorship from the FreeBSD Foundation.
 		if (start === null) return 'Use 1–9999';
 		const last = start + (how ?? 1) - 1;
 		if (last > 9999) return `The last ID would be ${last}`;
-		const used = ids.find((rid) => vms.some((vm) => vm.rid === rid));
+		const used = ids.find((rid) => clusterIds.has(rid) || vms.some((vm) => vm.rid === rid));
 		if (used !== undefined) return `${used} is in use`;
 		const denied = ids.find((rid) => !allowed('Guest.Allocate', `/vm/${rid}`));
 		if (denied !== undefined) return `You can’t create VM ${denied}`;

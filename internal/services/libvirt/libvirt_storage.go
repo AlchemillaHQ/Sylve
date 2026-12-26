@@ -1993,6 +1993,18 @@ func (s *Service) StorageAttach(
 	return nil, err
 }
 
+func roundUpToVolBlockSize(size int64, dataset *gzfs.Dataset) int64 {
+	property, ok := dataset.Properties["volblocksize"]
+	if !ok {
+		return size
+	}
+	block := int64(gzfs.ParseSize(property.Value))
+	if block <= 0 || size <= 0 {
+		return size
+	}
+	return (size + block - 1) / block * block
+}
+
 func (s *Service) StorageUpdate(
 	req libvirtServiceInterfaces.StorageUpdateRequest,
 	ctx context.Context,
@@ -2171,6 +2183,7 @@ func (s *Service) StorageUpdate(
 					return fmt.Errorf("volsize_property_not_found_in_zvol_dataset")
 				}
 				currentVolSize := gzfs.ParseSize(property.Value)
+				newSize = roundUpToVolBlockSize(newSize, datasets[0])
 				if uint64(newSize) < currentVolSize {
 					return fmt.Errorf("new_size_must_be_greater_than_or_equal_to_current_volsize")
 				}

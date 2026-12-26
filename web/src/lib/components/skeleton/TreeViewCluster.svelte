@@ -678,7 +678,7 @@
 					{/if}
 					<ContextMenu.Item
 						class="gap-2"
-						disabled={item.state === 'active' || convertTemplateLoading || !canAllocate}
+						disabled={!item.shutoff || convertTemplateLoading || !canAllocate}
 						onclick={() => openConvertTemplateDialog()}
 					>
 						<span class="icon-[mdi--content-copy] h-4 w-4"></span>

@@ -274,6 +274,36 @@ func TestStorageEmulationCompatibility(t *testing.T) {
 	}
 }
 
+func TestRoundUpToVolBlockSize(t *testing.T) {
+	volume := func(volblocksize string) *gzfs.Dataset {
+		properties := map[string]gzfs.ZFSProperty{}
+		if volblocksize != "" {
+			properties["volblocksize"] = gzfs.ZFSProperty{Value: volblocksize}
+		}
+		return &gzfs.Dataset{Properties: properties}
+	}
+
+	tests := []struct {
+		name    string
+		size    int64
+		dataset *gzfs.Dataset
+		want    int64
+	}{
+		{"aligned size is kept", 10 * 1024 * 1024 * 1024, volume("16384"), 10 * 1024 * 1024 * 1024},
+		{"unaligned size rounds up", 10*1024*1024*1024 + 1, volume("16384"), 10*1024*1024*1024 + 16384},
+		{"human readable block size", 20000, volume("8K"), 24576},
+		{"missing block size keeps size", 20000, volume(""), 20000},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := roundUpToVolBlockSize(tt.size, tt.dataset); got != tt.want {
+				t.Fatalf("roundUpToVolBlockSize(%d) = %d, want %d", tt.size, got, tt.want)
+			}
+		})
+	}
+}
+
 func TestResolveFilesystemSourcePathLoadsDatasetRelationFromDB(t *testing.T) {
 	db := testutil.NewSQLiteTestDB(t, &vmModels.VMStorageDataset{})
 	datasetRecord := vmModels.VMStorageDataset{

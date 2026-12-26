@@ -49,8 +49,8 @@ export function isValidCreateData(
 		return false;
 	}
 
-	if (modal.description && (modal.description.length < 1 || modal.description.length > 1024)) {
-		toast.error('Invalid description', toastConfig);
+	if (new TextEncoder().encode(modal.description).length > 1024) {
+		toast.error('Description must be 1024 bytes or fewer', toastConfig);
 		return false;
 	}
 
@@ -129,19 +129,19 @@ export function isValidCreateData(
 		return false;
 	}
 
-	if (!isValidIPv4(modal.advanced.vncBind) && !isValidIPv6(modal.advanced.vncBind)) {
-		toast.error('VNC bind IP must be a valid IPv4 or IPv6 address', toastConfig);
-		return false;
-	}
-
 	if (modal.advanced.vncEnabled) {
+		if (!isValidIPv4(modal.advanced.vncBind) && !isValidIPv6(modal.advanced.vncBind)) {
+			toast.error('VNC bind IP must be a valid IPv4 or IPv6 address', toastConfig);
+			return false;
+		}
+
 		if (modal.advanced.vncPort < 1 || modal.advanced.vncPort > 65535) {
 			toast.error('VNC port must be between 1 and 65535', toastConfig);
 			return false;
 		}
 
-		if (modal.advanced.vncPassword && modal.advanced.vncPassword.length < 1) {
-			toast.error('VNC password required', toastConfig);
+		if (modal.advanced.vncPassword.includes(',')) {
+			toast.error('VNC password cannot contain commas', toastConfig);
 			return false;
 		}
 
@@ -200,6 +200,49 @@ function toVMCreateErrorText(error: APIResponse['error']): string {
 }
 
 const vmCreateErrorMessageByCode: Record<string, string> = {
+	calculated_core_out_of_range: 'A pinned core is not on the selected node',
+	cluster_consensus_unavailable: 'The cluster is not ready yet. Try again in a moment',
+	core_conflict: 'A pinned core is already used by another VM',
+	core_index_out_of_range: 'A pinned core is not on the selected node',
+	cpu_pinning_exceeds_logical_cores: 'More cores are pinned than the selected node has',
+	cpu_pinning_exceeds_total_vcpus: 'More cores are pinned than the VM has vCPUs',
+	cpu_sockets_cores_threads_must_be_greater_than_1: 'Sockets, cores and threads must be at least 1',
+	cpu_topology_must_be_positive: 'Sockets, cores and threads must be at least 1',
+	cpu_topology_overflow: 'The CPU topology has too many vCPUs',
+	csmwrap_only_available_on_amd64: 'UEFI + CSMWrap is only available on amd64 nodes',
+	csmwrap_pci_slot_in_use:
+		'A passthrough device or Bhyve option uses the PCI slot UEFI + CSMWrap needs',
+	csmwrap_requires_two_vcpus: 'CSMWrap requires at least 2 vCPUs',
+	disk_size_must_be_greater_than_128mb: 'Disk size must be >= 128 MiB',
+	duplicate_core_across_sockets: 'A core is pinned more than once',
+	duplicate_core_within_socket: 'A core is pinned more than once',
+	duplicate_socket_in_request: 'A socket is listed more than once in CPU pinning',
+	empty_core_list_for_socket: 'A pinned socket has no cores selected',
+	failed_to_inspect_manual_switch_vlan_state:
+		'Could not read the VLAN state of the selected switch',
+	filtered_switch_qinq_unsupported: 'The selected switch uses QinQ, which Sylve does not support',
+	filtered_switch_vm_default_access_vlan_required:
+		'The selected switch filters VLANs but has no default access VLAN. Set one in Network › Switches',
+	guest_identity_claim_conflict: 'Another node is claiming this guest ID right now. Try again',
+	guest_identity_cluster_formation_in_progress:
+		'The cluster is not ready yet. Try again in a moment',
+	invalid_boot_rom: 'Select one of the listed boot ROMs',
+	invalid_description: 'Description must be 1024 bytes or fewer',
+	invalid_mac_object_type: 'The selected MAC object is not a MAC address object',
+	invalid_rid: 'VM ID must be between 1 and 9999',
+	mac_object_has_no_entries: 'The selected MAC object has no address',
+	mac_object_not_found: 'The selected MAC object no longer exists',
+	memory_limit_exceeds_host_capacity:
+		'Memory is more than the selected node can give; at least 1 GiB stays reserved for the host',
+	memory_must_be_greater_than_128mb: 'Memory must be >= 128 MiB',
+	no_vnc_resolution_selected: 'No VNC resolution selected',
+	passthrough_device_does_not_exist: 'A selected passthrough device is no longer set up',
+	replication_lease_not_owned: 'Another node owns this guest ID right now',
+	socket_capacity_exceeded: 'More cores are pinned on a socket than it has',
+	socket_index_out_of_range: 'A pinned socket is not on the selected node',
+	start_order_must_be_greater_than_or_equal_to_0: 'Startup/shutdown order must be 0 or more',
+	vnc_password_cannot_contain_commas: 'VNC password cannot contain commas',
+	vnc_port_must_be_between_1_and_65535: 'VNC port must be between 1 and 65535',
 	cloud_init_data_missing: 'Cloud-Init requires both user-data and metadata',
 	cloud_init_requires_iso: 'Cloud-Init requires an installation media image',
 	cloud_init_requires_storage: 'Cloud-Init requires a VM storage device',
@@ -297,6 +340,10 @@ export function getVMCreateErrorMessage(response: Pick<APIResponse, 'message' | 
 
 	if (code.startsWith('size_should_be_at_least_')) {
 		return 'Requested storage size is below the minimum supported size';
+	}
+
+	if (!vmCreateErrorMessageByCode[code] && code.startsWith('csmwrap_')) {
+		return 'UEFI + CSMWrap could not be prepared on the selected node, check backend logs for details';
 	}
 
 	return vmCreateErrorMessageByCode[code] || 'Failed to create VM, check backend logs for details';

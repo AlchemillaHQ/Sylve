@@ -59,8 +59,6 @@ func ResolveStatsAvailability(now time.Time, latestAt *time.Time) StatsAvailabil
 		availability.ResolvedStep = statsStepPointer(GFSStepHourly)
 	case age <= 30*day:
 		availability.ResolvedStep = statsStepPointer(GFSStepDaily)
-	case age <= 70*day:
-		availability.ResolvedStep = statsStepPointer(GFSStepWeekly)
 	default:
 		availability.ResolvedStep = nil
 		availability.HistoryState = StatsHistoryOutsideSupportedRange

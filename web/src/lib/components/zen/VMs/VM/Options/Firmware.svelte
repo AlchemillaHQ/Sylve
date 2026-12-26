@@ -13,7 +13,6 @@ under sponsorship from the FreeBSD Foundation.
 	import * as RadioGroup from '$lib/components/ui/radio-group/index.js';
 	import * as Select from '$lib/components/ui/select/index.js';
 	import * as Tooltip from '$lib/components/ui/tooltip/index.js';
-	import type { APIResponse } from '$lib/types/common';
 	import type { Architecture } from '$lib/types/info/cpu';
 	import type { VM, VMBootRom } from '$lib/types/vm/vm';
 	import { onDestroy, untrack } from 'svelte';
@@ -22,7 +21,7 @@ under sponsorship from the FreeBSD Foundation.
 	import FieldBlock from '../../Create/Field.svelte';
 	import { vcpus } from '../../vms';
 	import EditDialog from '../EditDialog.svelte';
-	import { CLOCKS, clockLabel, optionProblem, type Field } from './options';
+	import { CLOCKS, clockLabel, optionProblem, partlySaved, type Field, type Step } from './options';
 
 	let {
 		hostname,
@@ -89,32 +88,38 @@ under sponsorship from the FreeBSD Foundation.
 		saving = true;
 		saveError = '';
 		const options = { hostname };
-		const steps: (() => Promise<APIResponse>)[] = [];
+		const steps: Step[] = [];
 		if (draft.bootRom !== owner.bootRom) {
 			const next = draft.bootRom;
-			steps.push(() => modifyBootRom(owner.rid, next, options));
+			steps.push({ label: 'the boot ROM', run: () => modifyBootRom(owner.rid, next, options) });
 			if (next === 'uefi_csmwrap' && !owner.ignoreUMSR) {
-				steps.push(() => modifyIgnoreUMSR(owner.rid, true, options));
+				steps.push({
+					label: 'Ignore MSRs',
+					run: () => modifyIgnoreUMSR(owner.rid, true, options)
+				});
 			}
 		}
 		if (draft.clock !== (owner.timeOffset === 'utc' ? 'utc' : 'localtime')) {
 			const next = draft.clock as 'utc' | 'localtime';
-			steps.push(() => modifyClockOffset(owner.rid, next, options));
+			steps.push({ label: 'the clock', run: () => modifyClockOffset(owner.rid, next, options) });
 		}
+		let index = 0;
 		try {
-			for (const step of steps) {
-				const response = await step();
+			for (; index < steps.length; index += 1) {
+				const response = await steps[index].run();
 				if (closed) return;
 				if (response.status === 'success') continue;
 				const found = optionProblem(response, fallback);
+				const partial = partlySaved(steps, index);
 				if (found.field === 'bootRom' || found.field === 'clock') {
 					rejected = {
 						field: found.field,
 						message: found.message,
 						value: found.field === 'bootRom' ? draft.bootRom : draft.clock
 					};
+					saveError = partial;
 				} else {
-					saveError = found.message;
+					saveError = `${found.message} ${partial}`.trim();
 				}
 				onSaved();
 				return;
@@ -123,7 +128,10 @@ under sponsorship from the FreeBSD Foundation.
 			onSaved();
 			onClose();
 		} catch {
-			if (!closed) saveError = fallback;
+			if (!closed) {
+				saveError = `${fallback} ${partlySaved(steps, index)}`.trim();
+				if (index > 0) onSaved();
+			}
 		} finally {
 			if (!closed) saving = false;
 		}

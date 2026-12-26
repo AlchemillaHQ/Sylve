@@ -35,10 +35,13 @@ const CPU: Record<string, Problem<'cpu' | 'pinning'>> = {
 	empty_core_list_for_socket: { field: 'pinning', message: PINNING_FIT }
 };
 
+export const HOST_RESERVE = 1024 * 1024 * 1024;
+export const HOST_RESERVE_PROBLEM = 'It leaves less than 1 GiB for the host';
+
 const MEMORY: Record<string, Problem<'memory'>> = {
 	memory_must_be_at_least_128mb: { field: 'memory', message: 'Use at least 128 MiB' },
 	memory_must_be_greater_than_128mb: { field: 'memory', message: 'Use at least 128 MiB' },
-	memory_limit_exceeds_host_capacity: { field: 'memory', message: 'It’s more than this node has' }
+	memory_limit_exceeds_host_capacity: { field: 'memory', message: HOST_RESERVE_PROBLEM }
 };
 
 const RESOLUTION = { field: 'vncResolution', message: 'Pick a resolution' } as const;

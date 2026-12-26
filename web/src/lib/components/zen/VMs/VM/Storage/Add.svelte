@@ -98,6 +98,7 @@ under sponsorship from the FreeBSD Foundation.
 		rawPath: ''
 	});
 	let named = $state(mode === 'empty');
+	let poolPicked = $state(false);
 	const touched = new SvelteSet<Field>();
 	let attempted = $state(false);
 	let saving = $state(false);
@@ -114,10 +115,20 @@ under sponsorship from the FreeBSD Foundation.
 		return () => window.removeEventListener('beforeunload', warn);
 	});
 
-	let usesPool = $derived(
-		mode === 'empty' || mode === 'image' || (mode === 'import' && draft.source === 'raw')
-	);
+	let usesPool = $derived(mode === 'empty' || mode === 'image' || mode === 'import');
 	let usesDataset = $derived(mode === 'folder' || (mode === 'import' && draft.source === 'zvol'));
+	let importedVolume = $derived(
+		mode === 'import' && draft.source === 'zvol'
+			? volumes.find((dataset) => dataset.guid === draft.dataset)
+			: undefined
+	);
+	let importPoolHelp = $derived(
+		!importedVolume || !draft.pool
+			? 'The ZFS pool the volume ends up on. Its own pool moves it; another pool copies it.'
+			: importedVolume.pool === draft.pool
+				? `The volume moves into Sylve’s storage on ${draft.pool}, so its current name goes away.`
+				: `The volume is copied to ${draft.pool}. The original on ${importedVolume.pool} stays as it is.`
+	);
 	let bootable = $derived(mode !== 'folder');
 	let attached = $derived(attachedDatasets([target, ...others]));
 
@@ -302,7 +313,7 @@ under sponsorship from the FreeBSD Foundation.
 			body = {
 				attachType: 'import',
 				storageType: 'zvol',
-				pool: volumes.find((dataset) => dataset.guid === draft.dataset)?.pool ?? '',
+				pool: draft.pool,
 				dataset: draft.dataset,
 				emulation: draft.emulation as Writable,
 				name,
@@ -395,13 +406,8 @@ under sponsorship from the FreeBSD Foundation.
 	</Select.Root>
 {/snippet}
 
-{#snippet poolField()}
-	<FieldBlock
-		id="{id}-pool"
-		label="Pool"
-		help="The ZFS pool that holds the disk."
-		error={problem('pool')}
-	>
+{#snippet poolField(help: string)}
+	<FieldBlock id="{id}-pool" label="Pool" {help} error={problem('pool')}>
 		<Picker
 			id="{id}-pool"
 			value={draft.pool}
@@ -415,6 +421,7 @@ under sponsorship from the FreeBSD Foundation.
 			describedby={described('pool')}
 			onChange={(next) => {
 				draft.pool = next;
+				poolPicked = true;
 				touched.add('pool');
 			}}
 		/>
@@ -543,14 +550,20 @@ under sponsorship from the FreeBSD Foundation.
 					draft.dataset = next;
 					touched.add('dataset');
 					rename(datasetChoices.find((choice) => choice.value === next)?.label ?? '');
+					const volume = mode === 'import' ? volumes.find((entry) => entry.guid === next) : null;
+					if (volume && !poolPicked) draft.pool = volume.pool;
 				}}
 			/>
 		</FieldBlock>
 	{/if}
 
+	{#if mode === 'import' && draft.source === 'zvol'}
+		{@render poolField(importPoolHelp)}
+	{/if}
+
 	{#if mode === 'import' && draft.source === 'raw'}
 		<div class="grid gap-4 sm:grid-cols-2">
-			{@render poolField()}
+			{@render poolField('The ZFS pool that holds the disk.')}
 			<FieldBlock
 				id="{id}-rawPath"
 				label="File Path"
@@ -600,7 +613,7 @@ under sponsorship from the FreeBSD Foundation.
 					(next) => (draft.backing = next as 'zvol' | 'raw')
 				)}
 			</FieldBlock>
-			{@render poolField()}
+			{@render poolField('The ZFS pool that holds the disk.')}
 		</div>
 		<div class="grid gap-4 sm:grid-cols-2">
 			<FieldBlock

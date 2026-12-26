@@ -77,11 +77,8 @@ under sponsorship from the FreeBSD Foundation.
 	let runners = $derived(runnersOf(data, localName));
 	let here = $derived(guest ? nodeName(guest.node) : '');
 	let noun = $derived(guest ? scopeNoun(guest) : 'VM');
-	let repairHint = $derived(
-		guest
-			? 'Its runner needs repair. Edit it and save to repair it.'
-			: 'Repair it from its guest’s Backups tab first'
-	);
+	const repairHint =
+		'It was turned off when its guest moved. Check its error, then enable it again to repair it.';
 	let current = $derived(dialog ? (jobs?.find((job) => job.id === dialog?.id) ?? null) : null);
 
 	$effect(() => {

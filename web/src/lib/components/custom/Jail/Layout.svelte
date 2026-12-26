@@ -18,7 +18,7 @@
 	import { toast } from 'svelte-sonner';
 	import SpanWithIcon from '$lib/components/custom/SpanWithIcon.svelte';
 	import SimpleSelect from '$lib/components/custom/SimpleSelect.svelte';
-	import { parseGuestDeletionData, type GFSStep } from '$lib/types/common';
+	import { GUEST_STATS_RANGES, parseGuestDeletionData, type GFSStep } from '$lib/types/common';
 	import { useSafeGoto } from '$lib/hooks/navigation.svelte';
 	import MigrateModal from '$lib/components/custom/VM/MigrateModal.svelte';
 	import { allowed } from '$lib/stores/permissions.svelte';
@@ -476,13 +476,7 @@
 					</Button>
 				{/if}
 				<SimpleSelect
-					options={[
-						{ label: 'Hourly', value: 'hourly' },
-						{ label: 'Daily', value: 'daily' },
-						{ label: 'Weekly', value: 'weekly' },
-						{ label: 'Monthly', value: 'monthly' },
-						{ label: 'Yearly', value: 'yearly' }
-					]}
+					options={GUEST_STATS_RANGES}
 					bind:value={summaryBarExtras.gfsStep}
 					onChange={(value) => summaryBarExtras.refetchStats(value as GFSStep)}
 					classes={{ trigger: 'h-6!' }}

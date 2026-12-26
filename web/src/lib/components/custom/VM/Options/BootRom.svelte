@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { modifyBootRom } from '$lib/api/vm/vm';
+	import { modifyBootRom, modifyIgnoreUMSR } from '$lib/api/vm/vm';
 	import SpanWithIcon from '$lib/components/custom/SpanWithIcon.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import ComboBox from '$lib/components/ui/custom-input/combobox.svelte';
@@ -54,6 +54,19 @@
 				handleAPIError(response);
 				toast.error('Failed to modify boot ROM', { position: 'bottom-center' });
 				return;
+			}
+
+			if (comboBox.value === 'uefi_csmwrap' && !vm.ignoreUMSR) {
+				const msrResponse = await modifyIgnoreUMSR(vm.rid, true, { hostname: node });
+				if (msrResponse.status !== 'success') {
+					handleAPIError(msrResponse);
+					toast.error(
+						'Boot ROM saved, but Ignore Unimplemented MSRs could not be turned on. UEFI + CSMWrap needs it',
+						{ position: 'bottom-center' }
+					);
+					reload = true;
+					return;
+				}
 			}
 
 			toast.success(

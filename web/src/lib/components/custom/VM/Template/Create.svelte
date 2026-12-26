@@ -70,7 +70,10 @@
 		singleName = '';
 		multipleStartRID = nextGuestId || 0;
 		multipleCount = 1;
-		multipleNamePrefix = normalizedTemplateName(templateLabel) || 'vm';
+		multipleNamePrefix =
+			normalizedTemplateName(templateLabel)
+				.replace(/[^a-zA-Z0-9_-]+/g, '-')
+				.replace(/^-+|-+$/g, '') || 'vm';
 		rewriteCloudInitIdentity = false;
 		cloudInitPrefix = '';
 	}

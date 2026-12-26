@@ -44,6 +44,7 @@ export interface ResourceTreeItem {
 	icon: string;
 	href?: string;
 	state?: ResourceTreeState;
+	shutoff?: boolean;
 	resourceId?: number;
 	resourceType?: ResourceTreeResourceType;
 	jailType?: SimpleJail['type'];

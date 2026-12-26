@@ -27,6 +27,7 @@
 	interface Props {
 		node: string;
 		architecture: Architecture | undefined;
+		hostOptionsBlocked: string;
 		vncEnabled: boolean;
 		serial: boolean;
 		vncPort: number;
@@ -54,6 +55,7 @@
 	let {
 		node,
 		architecture,
+		hostOptionsBlocked,
 		vncEnabled = $bindable(),
 		serial = $bindable(),
 		vncPort = $bindable(),
@@ -270,9 +272,11 @@
 		></CustomCheckbox>
 
 		<CustomCheckbox
-			label="Ignore UMSRs"
+			label="Ignore Unimplemented MSRs"
 			bind:checked={ignoreUmsrs}
 			classes="flex items-center gap-2"
+			disabled={bootRom === 'uefi_csmwrap'}
+			title={bootRom === 'uefi_csmwrap' ? 'UEFI + CSMWrap needs it' : ''}
 		></CustomCheckbox>
 
 		<CustomCheckbox label="QEMU GA" bind:checked={qemuGuestAgent} classes="flex items-center gap-2"
@@ -282,6 +286,8 @@
 			label="Bhyve Options"
 			bind:checked={extraBhyveOptionsEnabled}
 			classes="flex items-center gap-2"
+			disabled={!!hostOptionsBlocked}
+			title={hostOptionsBlocked}
 		></CustomCheckbox>
 	</div>
 

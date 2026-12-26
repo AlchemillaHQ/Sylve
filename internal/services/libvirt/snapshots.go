@@ -871,7 +871,7 @@ func (s *Service) preflightVMSnapshotRestore(
 	warnings = append(warnings, pinWarnings...)
 	restored.CPUPinning = normalizedPins
 
-	normalizedPCI, pciWarnings, err := s.normalizeRestoredPCIDevices(rid, restored.PCIDevices)
+	normalizedPCI, pciWarnings, err := s.normalizeRestoredPCIDevices(restored.PCIDevices)
 	if err != nil {
 		return vmModels.VM{}, nil, err
 	}
@@ -1221,7 +1221,7 @@ func (s *Service) normalizeRestoredCPUPinning(
 	return out, warnings, nil
 }
 
-func (s *Service) normalizeRestoredPCIDevices(rid uint, pciDevices []int) ([]int, []string, error) {
+func (s *Service) normalizeRestoredPCIDevices(pciDevices []int) ([]int, []string, error) {
 	if len(pciDevices) == 0 {
 		return []int{}, nil, nil
 	}
@@ -1234,18 +1234,6 @@ func (s *Service) normalizeRestoredPCIDevices(rid uint, pciDevices []int) ([]int
 	available := make(map[int]struct{}, len(passthrough))
 	for _, dev := range passthrough {
 		available[dev.ID] = struct{}{}
-	}
-
-	var otherVMs []vmModels.VM
-	if err := s.DB.Select("rid", vmPCIDevicesColumn).Where("rid <> ?", rid).Find(&otherVMs).Error; err != nil {
-		return nil, nil, fmt.Errorf("failed_to_list_vm_pci_assignments_for_snapshot_restore: %w", err)
-	}
-
-	inUseByVM := make(map[int]uint, 64)
-	for _, vm := range otherVMs {
-		for _, pciID := range vm.PCIDevices {
-			inUseByVM[pciID] = vm.RID
-		}
 	}
 
 	warnings := make([]string, 0)
@@ -1262,15 +1250,6 @@ func (s *Service) normalizeRestoredPCIDevices(rid uint, pciDevices []int) ([]int
 			warnings = append(warnings, fmt.Sprintf(
 				"pci_device_%d_not_available_on_host; skipped",
 				pciID,
-			))
-			continue
-		}
-
-		if ownerRID, used := inUseByVM[pciID]; used {
-			warnings = append(warnings, fmt.Sprintf(
-				"pci_device_%d_already_assigned_to_vm_%d; skipped",
-				pciID,
-				ownerRID,
 			))
 			continue
 		}
