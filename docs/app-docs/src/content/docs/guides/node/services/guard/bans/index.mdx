@@ -1,0 +1,102 @@
+---
+title: Bans
+description: Review addresses blocked by Guard and ban or unban addresses manually.
+---
+
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
+import overview from './guard-bans-overview.webp';
+import overviewZen from './guard-bans-overview-zen.webp';
+import banAddress from './guard-ban-address.webp';
+import banAddressZen from './guard-ban-address-zen.webp';
+import unbanAddress from './guard-unban-address.webp';
+import unbanAddressZen from './guard-unban-address-zen.webp';
+
+**Services → Guard → Bans** lists active bans for enabled Guard protections. Guard watches failed Sylve and SSH sign-ins and bans an address or network that exceeds the limits in [Guard Settings](/guides/node/services/guard/settings/).
+
+Enable **Guard** and the **Firewall** in [Services](/guides/node/system/services/) first; Guard requires the Firewall to apply bans.
+
+<ModeImage
+    commander={overview}
+    zen={overviewZen}
+    alt="Commander Guard Bans table showing manual and automatic bans for Sylve Sign-Ins and SSH with expiry and offence columns"
+    zenAlt="Zen Guard Bans table showing manual and automatic bans with protection, reason, failures, ban time, expiry, and Manual and 2nd Ban badges"
+/>
+
+## How Guard bans addresses
+
+Guard counts failed sign-ins separately for each protection. When an address reaches the configured failures within the window, Guard bans it for that protection:
+
+- **Sylve Sign-Ins** counts wrong passwords, unknown users, and failed second-factor checks.
+- **SSH** reads `/var/log/auth.log` for failed passwords, invalid users, and connections exceeding maximum authentication attempts.
+
+Automatic bans normally cover one IPv4 address. For IPv6, Guard covers the configured prefix so moving to another address in the same network does not bypass the ban.
+
+With **Ban repeat offenders for longer** enabled, each new ban for the same address doubles the previous duration up to the configured longest ban. Expired bans are remembered for 30 days when counting repeat offences; lifting a ban manually clears that history.
+
+:::note
+Turning a protection or Guard off hides its bans and lifts enforcement. Unexpired bans return when it is turned back on.
+:::
+
+A ban applies only to the protection's configured scope: its protected ports or all traffic from the banned address. See [Block scope](/guides/node/services/guard/settings/#block-scope).
+
+## Ban an address manually
+
+Select <Commander inline>**Ban**</Commander><Zen inline>**Ban an Address**</Zen> to open the manual ban dialog.
+
+<ModeImage
+    commander={banAddress}
+    zen={banAddressZen}
+    alt="Commander Ban an Address dialog with 203.0.113.77 entered, Sylve Sign-Ins protection selected, and a 1 Hour duration"
+    zenAlt="Zen Ban an Address dialog with 203.0.113.77 entered, Sylve Sign-Ins protection selected, and a 1 Day duration"
+/>
+
+| Field | Description |
+| --- | --- |
+| **Address or Network** | An IPv4 or IPv6 address, or a CIDR network such as `203.0.113.0/24`. |
+| **Protection** | Which protection enforces the ban: **Sylve Sign-Ins** or **SSH**. Only enabled protections can be selected. |
+| **Duration** / **Ban For** | **1 Hour**, **1 Day**, **1 Week**, **30 Days**, or **Until Removed**. Commander defaults to 1 Hour; Zen defaults to 1 Day. |
+
+Manual bans show a **Manual** badge in Zen, the reason **Added by hand**, and no failure count. Guard blocks the address in the firewall immediately and drops its active states.
+
+Guard refuses a ban that overlaps loopback addresses, this node's addresses, a cluster peer, an entry on the Never Ban list, or a trusted proxy for Sylve Sign-Ins. Remove the overlap in [Guard Settings](/guides/node/services/guard/settings/) and try again.
+
+:::caution
+A ban blocks every client sharing that address or network. Do not ban a shared office NAT address, VPN exit, or management address unless you can still reach Sylve another way.
+:::
+
+## Lift a ban
+
+<Commander>
+1. Select an address in the table.
+2. Select **Unban**.
+3. Confirm **Lift the ban?**.
+</Commander>
+
+<Zen>
+1. Open the address's actions menu.
+2. Choose **Unban**.
+3. Confirm **Unban Address?**.
+</Zen>
+
+<ModeImage
+    commander={unbanAddress}
+    zen={unbanAddressZen}
+    alt="Commander Lift the ban confirmation for 198.51.100.44 explaining it can connect again straight away"
+    zenAlt="Zen Unban Address confirmation for 198.51.100.44 explaining it is let back in to SSH on dante right away"
+/>
+
+The ban is removed from the firewall immediately, and the address can connect again. Lifting it also forgets earlier offences, so a later automatic ban starts at the first offence. If the address keeps failing to sign in, Guard bans it again.
+
+## Table columns and states
+
+| Column or marker | Meaning |
+| --- | --- |
+| **Address** | The banned IPv4 or IPv6 address or network. The **Manual** badge marks a ban added by hand. |
+| **Protection** | **Sylve Sign-Ins** or **SSH**. |
+| **Reason** | Why Guard banned it: **Wrong password**, **Unknown user**, **Too many attempts in one connection**, or **Added by hand**. |
+| **Failures** | Failures counted before an automatic ban. Manual bans show a dash. |
+| **Banned** | When the ban started. |
+| **Expires** | When the ban ends, as a relative time in Zen; **Until Removed** for an indefinite ban. |
+| **Ban** / offence badge | **1st**, **2nd**, and later offences. Commander shows a **Ban** column; Zen adds a badge beside the address for multiple offences. |
+
+Expired bans disappear from the list. Zen shows a notice when Guard is off, no protection is enabled, or the service reports a problem.

@@ -312,6 +312,14 @@ export default defineConfig({
                                     items: [
                                         'guides/node/services/certificates',
                                         'guides/node/services/dynamic-dns',
+                                        {
+                                            label: 'Guard',
+                                            collapsed: true,
+                                            items: [
+                                                'guides/node/services/guard/bans',
+                                                'guides/node/services/guard/settings',
+                                            ],
+                                        },
                                     ],
                                 },
                                 {

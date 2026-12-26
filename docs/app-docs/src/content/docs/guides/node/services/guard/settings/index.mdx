@@ -1,0 +1,107 @@
+---
+title: Settings
+description: Configure Guard protections, ban thresholds, never-ban addresses, and IPv6 grouping.
+---
+
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
+import overview from './guard-settings-overview.webp';
+import overviewZen from './guard-settings-overview-zen.webp';
+import protectionEdit from './guard-protection-edit.webp';
+import addresses from './guard-addresses.webp';
+import addressesZen from './guard-addresses-zen.webp';
+
+**Services → Guard → Settings** configures Guard's protections, ban thresholds, and exempt addresses. Enable **Guard** and the **Firewall** in [Services](/guides/node/system/services/) first; Guard requires the Firewall. Viewing Guard requires host read access; changing settings requires host configuration permission.
+
+<ModeImage
+    commander={overview}
+    zen={overviewZen}
+    alt="Commander Guard Settings table listing Sylve Sign-Ins and SSH protections with status, thresholds, ban times, blocked ports, and active ban counts"
+    zenAlt="Zen Guard Settings page showing inline Sylve Sign-Ins and SSH protection controls with thresholds, ban times, repeat-ban settings, and traffic scopes"
+/>
+
+## Protections
+
+Guard provides two protections:
+
+| Protection | Watches | Default protected ports |
+| --- | --- | --- |
+| **Sylve Sign-Ins** | Failed Sylve sign-ins, including wrong passwords, unknown users, and failed second-factor checks. | Sylve's HTTP and HTTPS ports, such as `8181` and `8182`. |
+| **SSH** | Failed SSH logins from `/var/log/auth.log`, including failed passwords, invalid users, and exceeded authentication attempts. | The ports configured in `sshd`, usually `22`. |
+
+Both start enabled with the same defaults: **5** failures within **10 minutes** trigger a **1 hour** ban, repeat bans double up to **7 days**, and only the protection's ports are blocked. Each protection keeps its own counters and bans.
+
+If SSH cannot read `/var/log/auth.log`, the page reports **auth.log is missing** or **auth.log is unreadable**; SSH cannot watch new failures until the log is available.
+
+## Protection settings
+
+<Commander>
+1. Select a protection in the table.
+2. Select **Edit**.
+3. Update its fields and select **Save**.
+</Commander>
+
+<Zen>
+Edit the protection's fields directly in its card. When it has unsaved changes, use **Save Changes** in the sticky bar or **Reset** to discard them.
+</Zen>
+
+<Commander>
+![Edit Sylve Sign-Ins Protection dialog showing failure threshold, window, ban time, traffic scope, longest ban, repeat-ban, and enabled controls](./guard-protection-edit.webp)
+</Commander>
+
+| Setting | Description |
+| --- | --- |
+| **Enabled** / **On-Off** | Enables counting and enforcement. Turning it off lifts active bans until you turn it back on; unexpired bans return when re-enabled. |
+| <Commander inline>**Max Failures**</Commander><Zen inline>**Failures Before a Ban**</Zen> | Failures from one address within the window that trigger a ban. **1–100**. |
+| **Window** | How long failures count. **1 minute to 1 day**; older failures stop counting. |
+| **Ban Time** | How long the first ban lasts. **1 minute to 365 days**. |
+| <Commander inline>**Ban repeat offenders for longer**</Commander><Zen inline>**Ban Repeat Offenders for Longer**</Zen> | Doubles the ban duration for each new offence of the same address, up to the longest ban. When off, every ban uses **Ban Time**. |
+| <Commander inline>**Longest Ban**</Commander><Zen inline>**Up To**</Zen> | Maximum length for repeat-offender bans. At least **Ban Time** and at most **365 days**. |
+
+Changes apply immediately after saving. Commander saves changes in the edit dialog; Zen saves each protection card independently.
+
+### Block scope
+
+<Commander inline>**Blocks**</Commander><Zen inline>**Block**</Zen> controls what a ban blocks in the firewall:
+
+| Option | Effect |
+| --- | --- |
+| **Only Ports** (the protection's ports) | Banned addresses can still reach other services on the node. The label lists the ports, such as **Only Ports 8181 and 8182** for Sylve Sign-Ins or **Only Port 22** for SSH. |
+| **All Traffic from the Address** | Banned addresses cannot reach any service on the node. |
+
+Sylve sign-ins are refused either way while the address is banned. For a trusted proxy banned under **SSH**, Guard still limits the block to SSH ports even with **All Traffic from the Address** selected. Sylve Sign-Ins never bans trusted proxies.
+
+## Addresses
+
+<ModeImage
+    commander={addresses}
+    zen={addressesZen}
+    alt="Commander Never Ban dialog listing 192.0.2.0/24 and 2001:db8::/48 with IPv6 Prefix set to 64"
+    zenAlt="Zen Guard Settings Addresses section with Never Ban listing 192.0.2.0/24 and 2001:db8::/48 and IPv6 Prefix set to 64"
+/>
+
+<Commander>
+Select **Never Ban** in the toolbar to edit the address exemptions.
+</Commander>
+
+<Zen>
+Edit the **Addresses** card at the bottom of the page, then select **Save Changes**.
+</Zen>
+
+| Field | Description |
+| --- | --- |
+| **Never Ban** / **Addresses and Networks** | IPv4 or IPv6 addresses and CIDR networks that Guard never bans, one per line. Up to **256** entries; invalid entries are rejected on save. |
+| **IPv6 Prefix** | Prefix length from **32–128** (default **64**) used to group IPv6 failures and bans. An IPv6 address covers its whole network of this size, so changing to another address in the prefix does not bypass the ban. Changing the prefix resets current failure counters. |
+
+:::note
+Never Ban is only one source of exemptions. Guard always leaves loopback addresses, this node's addresses, cluster peer addresses, and configured `trustedProxies` for Sylve Sign-Ins alone.
+:::
+
+## Warnings and service state
+
+Guard shows a status notice when it is not running, reports an error, has every protection off, or cannot read `auth.log` for SSH.
+
+:::caution[Broad trusted proxies]
+Guard also warns when `trustedProxies` includes a range shorter than `/16` for IPv4 or `/32` for IPv6. Such a range prevents Sylve Sign-Ins from banning any address inside it; keep trusted proxy entries narrow.
+:::
+
+Turning Guard off in [Services](/guides/node/system/services/) stops banning and lifts current bans; unexpired bans come back when Guard is enabled again.
