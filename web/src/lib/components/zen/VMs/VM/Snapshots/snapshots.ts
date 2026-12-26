@@ -55,7 +55,7 @@ const MISMATCH = 'Its saved storage no longer matches this VM, so it can’t be 
 
 const PROBLEMS: Record<string, Problem> = {
 	snapshot_name_required: { field: 'name', message: 'Required' },
-	snapshot_name_too_long: { field: 'name', message: 'Max 128 characters' },
+	snapshot_name_too_long: { field: 'name', message: 'Max 128 bytes' },
 	snapshot_description_too_long: { field: 'description', message: 'Max 4096 bytes' },
 	vm_snapshot_requires_zfs_storage: { message: 'It has no ZFS disks to snapshot.' },
 	snapshot_not_found: { message: 'This snapshot no longer exists.' },

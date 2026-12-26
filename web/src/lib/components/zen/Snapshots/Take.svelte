@@ -45,7 +45,7 @@ under sponsorship from the FreeBSD Foundation.
 		const found: Partial<Record<Field, string>> = {};
 		const name = draft.name.trim();
 		if (!name) found.name = 'Required';
-		else if (encoder.encode(name).length > 128) found.name = 'Max 128 characters';
+		else if (encoder.encode(name).length > 128) found.name = 'Max 128 bytes';
 		if (encoder.encode(draft.description.trim()).length > 4096) {
 			found.description = 'Max 4096 bytes';
 		}

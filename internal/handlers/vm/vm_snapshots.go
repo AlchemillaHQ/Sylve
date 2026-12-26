@@ -23,8 +23,8 @@ import (
 )
 
 type CreateVMSnapshotRequest struct {
-	Name        string `json:"name" binding:"required,max=128"`
-	Description string `json:"description" binding:"max=4096"`
+	Name        string `json:"name" binding:"required"`
+	Description string `json:"description"`
 }
 
 type vmSnapshotService interface {

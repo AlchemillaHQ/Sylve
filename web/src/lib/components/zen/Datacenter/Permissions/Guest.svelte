@@ -111,6 +111,12 @@ under sponsorship from the FreeBSD Foundation.
 			: where;
 	}
 
+	function blockedWhere(entry: Reach): string {
+		if (entry.level === path) return 'here';
+		if (entry.level === '/') return 'everywhere';
+		return `on ${place(entry.level, nodes, resources).toLowerCase()}`;
+	}
+
 	function direct(entry: Reach): ACLGrant[] {
 		return entry.level === path ? entry.grants : [];
 	}
@@ -350,7 +356,7 @@ under sponsorship from the FreeBSD Foundation.
 		{:else if entry.blocked}
 			<span class="truncate text-amber-600 dark:text-amber-400">No Access</span>
 			<span class="text-muted-foreground max-w-full truncate text-xs">
-				Blocked by a grant {entry.level === path ? 'here' : 'on all VMs'}
+				Blocked by a grant {blockedWhere(entry)}
 			</span>
 		{:else}
 			{@const privileges = privilegesOf(entry.roles)}

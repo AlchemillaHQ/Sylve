@@ -6,6 +6,7 @@
 		listVMSnapshots,
 		rollbackVMSnapshot
 	} from '$lib/api/vm/snapshots';
+	import { getVmByIdResult } from '$lib/api/vm/vm';
 	import AlertDialog from '$lib/components/custom/Dialog/Alert.svelte';
 	import SpanWithIcon from '$lib/components/custom/SpanWithIcon.svelte';
 	import Search from '$lib/components/custom/TreeTable/Search.svelte';
@@ -41,6 +42,26 @@
 	let { data }: { data: Data } = $props();
 	let canSnapshot = $derived(allowed('Guest.Snapshot', `/vm/${data.rid}`));
 	let canRollback = $derived(allowed('Guest.Snapshot.Rollback', `/vm/${data.rid}`));
+
+	const vm = resource(
+		() => [data.node, data.rid] as const,
+		async ([node, rid], _, { signal }) => {
+			const result = await getVmByIdResult(rid, { hostname: node, signal });
+			return isAPIResponse(result) ? null : result;
+		},
+		{ initialValue: null }
+	);
+	let hasZfsDisk = $derived(
+		!vm.current ||
+			vm.current.storages.some((storage) => storage.type === 'zvol' || storage.type === 'raw')
+	);
+	let newBlocked = $derived(
+		!canSnapshot
+			? 'Needs Guest.Snapshot on this VM'
+			: !hasZfsDisk
+				? 'This VM has no ZFS disks to snapshot'
+				: ''
+	);
 
 	const initialSnapshots = () => data.snapshots;
 	let lastSnapshots = initialSnapshots();
@@ -178,14 +199,15 @@
 			toast.error('Snapshot name is required', { position: 'bottom-center' });
 			return;
 		}
-		if (name.length > 128) {
-			toast.error('Snapshot name must be 128 characters or fewer', {
+		const encoder = new TextEncoder();
+		if (encoder.encode(name).length > 128) {
+			toast.error('Snapshot name must be 128 bytes or fewer', {
 				position: 'bottom-center'
 			});
 			return;
 		}
-		if (description.length > 4096) {
-			toast.error('Snapshot description must be 4096 characters or fewer', {
+		if (encoder.encode(description).length > 4096) {
+			toast.error('Snapshot description must be 4096 bytes or fewer', {
 				position: 'bottom-center'
 			});
 			return;
@@ -284,9 +306,10 @@
 			onclick={() => {
 				createModal.open = true;
 			}}
-			disabled={createModal.creating || rollbacking || deleting || !canSnapshot}
+			disabled={createModal.creating || rollbacking || deleting || !!newBlocked}
+			title={newBlocked || undefined}
 			size="sm"
-			class="h-6"
+			class="h-6 disabled:pointer-events-auto!"
 		>
 			<SpanWithIcon icon="icon-[gg--add]" size="h-4 w-4" gap="gap-1" title="New" />
 		</Button>
