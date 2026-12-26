@@ -3,9 +3,30 @@ title: Services
 description: Select the ZFS pools Sylve may manage and control the node services that Sylve starts and configures.
 ---
 
-**System → Services** defines two important boundaries for a node: which ZFS pools Sylve is allowed to use, and which optional services it should manage. Select a row to reveal **Edit**, **Enable**, or **Disable**.
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
+import overview from './system-settings-overview.webp';
+import overviewZen from './system-settings-overview-zen.webp';
+import zfsPools from './system-settings-zfs-pools.webp';
+import zfsPoolsZen from './system-settings-zfs-pools-zen.webp';
+import confirm from './system-settings-service-confirm.webp';
+import confirmZen from './system-settings-service-confirm-zen.webp';
 
-![Services table with one allowed ZFS pool and enabled and disabled service states](./system-settings-overview.webp)
+**System → Services** defines two boundaries for a node: which ZFS pools Sylve is allowed to use, and which optional services it should manage.
+
+<Commander>
+Select a row to reveal **Edit**, **Enable**, or **Disable**.
+</Commander>
+
+<Zen>
+The page groups services into panels with switches. Select **Edit** in the **ZFS Pools** panel to change the allowed pools.
+</Zen>
+
+<ModeImage
+    commander={overview}
+    zen={overviewZen}
+    alt="Services table with one allowed ZFS pool and enabled and disabled service states"
+    zenAlt="Zen Services page with a ZFS Pools panel showing zroot and Guests, Networking, and Sharing panels with service switches"
+/>
 
 ## ZFS Pools
 
@@ -13,12 +34,25 @@ Sylve intentionally does not assume that every pool visible on a node belongs to
 
 Existing pools can be selected during initial node setup or later from this page. Newly created pools are added automatically when you create them through Sylve. For pool-layout and creation guidance, see [ZFS Pools](/guides/node/storage/zfs/pools/).
 
+<Commander>
 1. Select **ZFS Pools** in the table.
 2. Select **Edit ZFS Pools**.
 3. Choose one or more currently available pools.
 4. Save the complete selection.
+</Commander>
 
-![ZFS Pools edit dialog showing the available pool selection](./system-settings-zfs-pools.webp)
+<Zen>
+1. Select **Edit** in the **ZFS Pools** panel.
+2. Tick one or more currently available pools.
+3. Select **Save Changes**.
+</Zen>
+
+<ModeImage
+    commander={zfsPools}
+    zen={zfsPoolsZen}
+    alt="ZFS Pools edit dialog showing the available pool selection"
+    zenAlt="Zen ZFS Pools dialog showing zroot ticked and ready to save"
+/>
 
 ### What happens when you change the selection
 
@@ -31,7 +65,7 @@ Existing pools can be selected during initial node setup or later from this page
 The interface requires at least one selected pool. When removing a pool, Sylve blocks the change if it has VM storage, VM storage datasets, jail storage, or periodic snapshot jobs associated with it. Move or remove those dependencies first.
 
 :::caution
-Do not use this setting as a way to hide a pool that still holds Sylve-managed workloads. Removing a pool from the allow-list does not delete it, but it can leave those workloads outside the normal management path. Resolve all dependencies before removing it.
+Do not use this setting as a way to hide a pool that still holds Sylve-managed workloads. Removing a pool from the allow-list does not delete it, but it can leave those workloads outside the normal management path.
 :::
 
 ## Services
@@ -42,13 +76,18 @@ Service rows record whether a feature is enabled for this node. Enabling a featu
 After enabling or disabling any service, perform a complete node restart as soon as it is safe to do so. Some services apply their runtime state immediately, but a restart ensures that Sylve, the operating system, and every dependent service start from the same saved configuration. Continuing without one can produce undefined behavior in some service combinations.
 :::
 
-![Services confirmation dialog before enabling a node service](./system-settings-service-confirm.webp)
+<ModeImage
+    commander={confirm}
+    zen={confirmZen}
+    alt="Services confirmation dialog before enabling a node service"
+    zenAlt="Zen confirmation dialog asking to turn off a service, with Turn Off and Cancel actions"
+/>
 
 | Service | What enabling it provides | When the change takes effect |
 | --- | --- | --- |
 | **DHCP Server** | Sylve DHCP and DNS configuration using `dnsmasq`. | Starts or stops `dnsmasq` immediately. It is also started at node startup while enabled. |
 | **WoL Server** | Wake-on-LAN support from Sylve. | Starts with Sylve after a restart. |
-| **Samba Server** | SMB file sharing, share configuration, and audit-log collection. | Starts and reloads its configuration at startup. Restart the node after changing this setting. |
+| <Commander inline>**Samba Server**</Commander><Zen inline>**Samba**</Zen> | SMB file sharing, share configuration, and audit-log collection. | Starts and reloads its configuration at startup. Restart the node after changing this setting. |
 | **Virtualization** | VM management and VM runtime monitoring. | Starts its background monitoring at startup. Restart after changing this setting. |
 | **Containers** | OCI container management, images, networks, and stacks with Podman. Requires **Firewall** and **Podman** packages. | Enabling prepares Podman and container networks immediately. Disabling requires deleting every container first. Firewall cannot be disabled while Containers is enabled. Restart after changing this setting. |
 | **Jails** | Jail management and jail statistics monitoring. | Starts its monitoring at startup. Restart after changing this setting. |
@@ -57,6 +96,7 @@ After enabling or disabling any service, perform a complete node restart as soon
 | **iSCSI** | iSCSI initiators and targets. | Enabling writes the configuration, starts the initiator and target services, and connects configured initiator sessions. Restart after disabling if you need a clean runtime stop. |
 | **NFS** | NFS exports managed by Sylve. | Enabling applies managed NFS configuration and starts `nfsd` and `mountd` when enabled shares exist. Disabling withdraws exports and stops those managed services. If applying fails, the saved selection remains and is reported as pending. |
 | **mDNS Discovery** | Bonjour and mDNS service discovery, including managed Samba Apple and Time Machine advertisements. | Immediately publishes configured records when enabled, or unpublishes them when disabled. |
+| **Guard** | Bans and protection settings for Sylve Guard. | Applies its runtime state when the service is enabled or disabled. |
 
 ### Existing configuration and backups
 
@@ -65,7 +105,7 @@ Enabling a service can replace existing host configuration with files generated 
 | Service | Configuration file | Automatic preservation |
 | --- | --- | --- |
 | **Firewall** | `/etc/pf.conf` | Attempts a one-time copy to `/etc/pf.conf.pre-sylve` before applying the managed PF configuration. |
-| **Samba Server** | `/usr/local/etc/smb4.conf` | Copies an existing unmanaged file to `/usr/local/etc/smb4.conf.pre-sylve` during Samba initialization at startup. |
+| <Commander inline>**Samba Server**</Commander><Zen inline>**Samba**</Zen> | `/usr/local/etc/smb4.conf` | Copies an existing unmanaged file to `/usr/local/etc/smb4.conf.pre-sylve` during Samba initialization at startup. |
 | **iSCSI** | `/etc/iscsi.conf` and `/etc/ctl.conf` | Copies existing unmanaged files to `/etc/iscsi.conf.pre-sylve` and `/etc/ctl.conf.pre-sylve` at startup. Enabling iSCSI from this page writes configuration immediately and does not create these backups. |
 | **DHCP Server** | `/usr/local/etc/dnsmasq.conf` | Regenerates the file when DHCP and DNS settings are applied. There is no retained `.pre-sylve` backup. |
 
@@ -75,11 +115,20 @@ Automatic copies are a **best-effort safety net**, not a complete backup. Back u
 
 ### Enable or disable a service
 
+Read the confirmation carefully, especially for DHCP Server and Firewall.
+
+<Commander>
 1. Select the service row.
 2. Select **Enable** or **Disable**.
-3. Read the confirmation carefully, especially for DHCP Server and Firewall.
-4. Confirm the change.
-5. Restart the node after changing the setting.
+3. Confirm the change.
+4. Restart the node after changing the setting.
+</Commander>
+
+<Zen>
+1. Use the switch beside the service.
+2. Confirm with **Turn On** or **Turn Off**.
+3. Restart the node after changing the setting.
+</Zen>
 
 Sylve saves the service selection before applying a runtime change. If the runtime change fails, it rolls the selection back so the stored setting and the effective service state do not silently disagree.
 
@@ -89,7 +138,7 @@ Changing **DHCP Server** or **Firewall** can immediately affect network connecti
 
 ### Service-specific notes
 
-**Firewall** only manages the PF configuration it created. Disabling it stops the managed PF service state rather than removing your saved Sylve firewall rules. Re-enabling it applies the saved configuration again. Firewall cannot be disabled while **Containers** is enabled.
+**Firewall** only manages the PF configuration it created. Disabling it stops the managed PF service state rather than removing your saved Sylve firewall rules. Re-enabling it applies the saved configuration again.
 
 **WireGuard** requires the WireGuard service to be enabled before the Server and Clients pages can manage runtime configuration. Disabling it removes Sylve-managed runtime interfaces and associated managed firewall behavior, but retains the saved server, peer, and client configuration for later re-enablement.
 
@@ -97,8 +146,8 @@ Changing **DHCP Server** or **Firewall** can immediately affect network connecti
 
 **iSCSI** has a deliberate difference between enable and disable: enabling applies the configuration immediately, but disabling records the desired state without forcibly logging out sessions or stopping the system services. Restart the node when disabling iSCSI, and plan the change around any storage that depends on active iSCSI sessions.
 
-**Samba Server** cannot be disabled while Active Directory is enabled or joined, or while a membership change is pending. Enabling Samba is blocked while an interrupted Directory Services restore is pending. Enabling starts and reloads Samba immediately, disabling stops it.
+<Commander inline>**Samba Server**</Commander><Zen inline>**Samba**</Zen> cannot be disabled while Active Directory is enabled or joined, or while a membership change is pending. Enabling Samba is blocked while an interrupted Directory Services restore is pending. Enabling starts and reloads Samba immediately, disabling stops it.
 
-**Containers** requires the Firewall service first. Install `podman` with `cni-dnsname`, or `podman`, `netavark`, and `aardvark-dns` when using the netavark backend. Firewall cannot be disabled while Containers is enabled. Disable Containers only after deleting every container.
+**Containers** requires the Firewall service first. Install `podman` with `cni-dnsname`, or `podman`, `netavark`, and `aardvark-dns` when using the netavark backend. Disable Containers only after deleting every container.
 
 **NFS** is a node-wide switch for Sylve-managed exports. Enabling applies Sylve's generated `/etc/exports`, backs up an existing unmanaged file once, and starts `nfsd` and `mountd` when enabled shares exist. Disabling withdraws exports and stops the managed services, leaving `/etc/exports` with only Sylve's header. Either change can interrupt connected clients. If applying fails, the saved state remains pending in **NFS Settings**, which shows the error and **Re-Apply / Retry**. Use **NFS Settings** on the selected row for protocol versions, bind addresses, and Kerberos; see [NFS Settings](/guides/node/storage/nfs/settings/) and [NFS Shares](/guides/node/storage/nfs/shares/).
