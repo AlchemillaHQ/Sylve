@@ -92,7 +92,7 @@ export function targetState(
 		return {
 			label: 'Volume Missing',
 			tone: 'warning',
-			detail: `${missing.length === 1 ? `The volume ${missing[0]} is` : `The volumes ${missing.join(', ')} are`} missing or have no device. No target changes can be applied until ${missing.length === 1 ? 'it’s' : 'they’re'} back or removed.`
+			detail: `${missing.length === 1 ? `The volume ${missing[0]} is missing or has` : `The volumes ${missing.join(', ')} are missing or have`} no device. No target changes can be applied until ${missing.length === 1 ? 'it’s' : 'they’re'} back or removed.`
 		};
 	}
 	if (!serviceOn) {
