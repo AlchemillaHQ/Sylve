@@ -25,6 +25,7 @@
 		vms: SimpleVm[];
 		pinnedCPUs: CPUPin[];
 		isPinningOpen: boolean;
+		passthroughBlocked: string;
 	}
 
 	let {
@@ -38,7 +39,8 @@
 		passthroughIds = $bindable(),
 		pinnedCPUs = $bindable(),
 		vms,
-		isPinningOpen = $bindable()
+		isPinningOpen = $bindable(),
+		passthroughBlocked
 	}: Props = $props();
 
 	let humanSize = $state(formatBytesBinary(memory || 1024 * 1024 * 1024));
@@ -111,7 +113,10 @@
 		</div>
 	</div>
 
-	{#if checkboxItems.length > 0}
+	{#if checkboxItems.length > 0 && passthroughBlocked}
+		<p class="font-medium">PCI Passthrough</p>
+		<p class="text-muted-foreground text-sm">{passthroughBlocked}</p>
+	{:else if checkboxItems.length > 0}
 		<p class="font-medium">PCI Passthrough</p>
 		<div class="border p-4">
 			<ScrollArea orientation="vertical" class="h-full w-full">

@@ -27,6 +27,7 @@
 	interface Props {
 		node: string;
 		architecture: Architecture | undefined;
+		hostOptionsBlocked: string;
 		vncEnabled: boolean;
 		serial: boolean;
 		vncPort: number;
@@ -54,6 +55,7 @@
 	let {
 		node,
 		architecture,
+		hostOptionsBlocked,
 		vncEnabled = $bindable(),
 		serial = $bindable(),
 		vncPort = $bindable(),
@@ -282,6 +284,8 @@
 			label="Bhyve Options"
 			bind:checked={extraBhyveOptionsEnabled}
 			classes="flex items-center gap-2"
+			disabled={!!hostOptionsBlocked}
+			title={hostOptionsBlocked}
 		></CustomCheckbox>
 	</div>
 

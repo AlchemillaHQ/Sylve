@@ -437,7 +437,7 @@
 						result.message === 'replication_lease_not_owned'
 							? 'This VM is owned by another node right now'
 							: result.message === 'invalid_description'
-								? 'VM description must be 1024 characters or fewer'
+								? 'VM description must be 1024 bytes or fewer'
 								: 'Error updating VM description',
 						{ duration: 5000, position: 'bottom-center' }
 					);
