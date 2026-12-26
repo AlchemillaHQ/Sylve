@@ -3,11 +3,32 @@ title: Notification Rules
 description: Choose which Sylve events appear in the UI or are delivered through external notification channels.
 ---
 
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
+import overview from './notifications-rules-overview.webp';
+import overviewZen from './notifications-rules-overview-zen.webp';
+import create from './notifications-rule-create.webp';
+import createZen from './notifications-rule-create-zen.webp';
+import test from './notifications-rule-test.webp';
+import testZen from './notifications-rule-test-zen.webp';
+import bulkUpdate from './notifications-rules-bulk-update.webp';
+import bulkUpdateZen from './notifications-rules-bulk-update-zen.webp';
+
 Notification rules connect an event template and a target to delivery channels. A template describes the event family, such as a disk SMART condition or ZFS pool state. A target identifies the affected disk or pool. Each rule then controls whether that event appears in the Sylve interface or is delivered through ntfy, Pushover, email, and Discord.
 
-![Notification Rules table showing SMART event rules with In-App, ntfy, Pushover, Email, and Discord channel statuses](./notifications-rules-overview.webp)
+<ModeImage
+    commander={overview}
+    zen={overviewZen}
+    alt="Notification Rules table showing SMART and ZFS event rules with In-App, ntfy, Pushover, Email, and Discord channel statuses"
+    zenAlt="Zen Rules table listing ZFS Pool State, Disk S.M.A.R.T Temperature, Wear-Out, Health and Self-Test, ZFS Pool Scrub, host update rules, jail package rules, and Container Image Updates, with status counts and In-App, ntfy, Pushover, Email, and Discord checkboxes"
+/>
 
+<Commander>
 Expand a template row to see its target rules. **Name** shows the template on the group row and the target on child rows. **Status** shows **Active** when the target is available and **Inactive** when it is not; template rows show `-`. **Channels** shows enabled channels in color and disabled channels dimmed. Use **Refresh** to reload templates, targets, and rules after resources change.
+</Commander>
+
+<Zen>
+Each template row shows its description and target count. **Status** shows how many targets are watched, such as **1 Watched** or **5 Watched**, **None Watched** when no target has a rule, or **Watching** and **Target Gone** on target rows. The **In-App**, **ntfy**, **Pushover**, **Email**, and **Discord** columns use checkboxes. Expand a template with the chevron beside its name to see its target rows. Use the refresh button beside **Add Rule** to reload templates, targets, and rules after resources change.
+</Zen>
 
 ## Available templates
 
@@ -32,7 +53,13 @@ Templates and targets are supplied by the node and change as disks, pools, jails
 
 ## Create a rule
 
+<Commander>
 Select **New**, choose an available template and target, then choose the delivery channels.
+</Commander>
+
+<Zen>
+Select **Add Rule**, choose an available **Event** and **Target**, then tick the channels you want. **Add Rule** is unavailable when every available event target already has a rule.
+</Zen>
 
 | Channel | Delivery behavior |
 | --- | --- |
@@ -44,21 +71,50 @@ Select **New**, choose an available template and target, then choose the deliver
 
 The available templates and targets are supplied by the node, so the list changes as hardware and pools change. Current templates include disk SMART temperature, wearout, health, NVMe, and self-test events, as well as ZFS pool state events.
 
-![New Notification Rule dialog with the ZFS Pool State template selected, the target selector awaiting a choice, and all five delivery channels enabled](./notifications-rule-create.webp)
+<ModeImage
+    commander={create}
+    zen={createZen}
+    alt="New Notification Rule dialog with the Disk S.M.A.R.T Health template, the cd0 (QEMU QEMU DVD-ROM) target, and In-App, ntfy, Email, and Discord checked"
+    zenAlt="Zen Add Rule dialog with Event Disk S.M.A.R.T Health, Target ada0 (SUPERSONIC256), and In-App, ntfy, Email, and Discord checked"
+/>
 
 ## Test a rule
 
-Use **Test** to select a template, target, and available condition, then send a test event through the rule. This verifies the rule’s selected channels and their configured transports. Test an external transport first if you are unsure whether the destination itself is reachable.
+<Commander>
+Use **Test** to select a template, target, and available condition, then send a test event through the rule.
+</Commander>
 
-![Test Notification dialog with a SMART or ZFS event template, target, and condition selected](./notifications-rule-test.webp)
+<Zen>
+Use **Send Test…** in the toolbar or a row's actions menu to choose an **Event**, **Target**, and **Condition**, then send a test event with **Send Test**.
+</Zen>
+
+This verifies the rule's selected channels and their configured transports. Test an external transport first if you are unsure whether the destination itself is reachable.
+
+<ModeImage
+    commander={test}
+    zen={testZen}
+    alt="Test Notification Rule dialog with the ZFS Pool State template, the zroot target, and the Degraded condition"
+    zenAlt="Zen Send a Test dialog with Event ZFS Pool State, Target zroot, and Condition Degraded"
+/>
 
 ## Edit, bulk update, and delete
 
+<Commander>
 Select a rule to edit its channels or template configuration. Select multiple rules to apply the same channel choices, including Pushover, in one bulk update, or to delete them together.
+</Commander>
+
+<Zen>
+Change a channel checkbox on a target row to turn that channel on or off for the target. Change a template row's checkbox to apply the same choice to every target under that template; a mixed template shows an indeterminate checkbox. Use the row actions menu to remove one target rule, or all rules for a template.
+</Zen>
 
 Some rules are automatically managed while their target is active. Sylve prevents deleting an active auto-managed rule. Do not work around that protection by deleting the related target merely to remove the rule. Disable the channels instead if notifications are not wanted, or remove the resource only when it is genuinely no longer needed.
 
-![Bulk Update Notification Channels dialog for three selected rules with Enable, Disable, and No Change controls for all five channels](./notifications-rules-bulk-update.webp)
+<ModeImage
+    commander={bulkUpdate}
+    zen={bulkUpdateZen}
+    alt="Bulk Update Notification Channels dialog for three selected rules with Enable, Disable, and No Change controls for all five channels"
+    zenAlt="Zen Rules table with Disk S.M.A.R.T Health expanded to show its ada0 (SUPERSONIC256) target row and the inline In-App, ntfy, Pushover, Email, and Discord checkboxes"
+/>
 
 :::note
 An enabled external channel needs at least one enabled transport of its matching type. For example, a Pushover-enabled rule needs an enabled Pushover transport, and an Email-enabled rule needs an enabled SMTP transport.
