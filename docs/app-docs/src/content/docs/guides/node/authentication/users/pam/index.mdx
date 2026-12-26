@@ -3,17 +3,36 @@ title: PAM Users
 description: Manage Unix accounts that are registered with Sylve.
 ---
 
-PAM users connect a Unix identity on the node with a Sylve user record. Managed local accounts support operating-system access, ownership of files, SSH keys, Unix groups, and Samba integration. Externally managed identities, such as SSSD/FreeIPA users, can also be registered for system authentication without giving Sylve control of their Unix account.
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
+import overview from './authentication-pam-users-overview.webp';
+import overviewZen from './authentication-pam-users-overview-zen.webp';
+import identity from './authentication-pam-user-identity.webp';
+import identityZen from './authentication-pam-user-identity-zen.webp';
+import groups from './authentication-pam-user-groups.webp';
+import groupsZen from './authentication-pam-user-groups-zen.webp';
+import environment from './authentication-pam-user-environment.webp';
+import environmentZen from './authentication-pam-user-environment-zen.webp';
+import security from './authentication-pam-user-security.webp';
+import securityZen from './authentication-pam-user-security-zen.webp';
+import importUser from './authentication-pam-user-import.webp';
+import importUserZen from './authentication-pam-user-import-zen.webp';
 
-Creating a PAM user creates and configures the corresponding Unix account. Editing a managed account can change its groups, home directory settings, login shell, SSH public key, doas access, and Samba state. These Unix settings are read-only for externally managed accounts.
+PAM users link a Unix identity on the node to a Sylve user record. Managed local accounts support OS access, file ownership, SSH keys, Unix groups, and Samba integration. Externally managed identities, such as SSSD/FreeIPA users, can be registered for system authentication without giving Sylve control of their Unix account.
+
+Creating a PAM user creates and configures its Unix account. Editing a managed account can change its groups, home directory settings, login shell, SSH public key, doas access, and Samba state. Externally managed accounts keep these Unix settings read-only.
 
 ## Sign-in and permissions
 
-Only PAM users marked **Admin** can sign in to the Sylve web interface. A PAM user can use **System Auth (PAM)** at sign-in only when PAM authentication is enabled in the node configuration. The user must also be registered in Sylve, enabled, and an administrator.
+Only PAM users marked **Admin** can sign in to Sylve. A PAM user can use **System Auth (PAM)** at sign-in only when PAM authentication is enabled in the node configuration and the user is registered in Sylve, enabled, and an administrator.
 
-Non-admin PAM users are still useful for host-level work such as Unix ownership, SSH, Samba, and group membership. They simply cannot sign in to Sylve’s web interface.
+Non-admin PAM users still support host-level work such as Unix ownership, SSH, Samba, and group membership, but cannot sign in to Sylve.
 
-![PAM Users table showing managed Unix accounts, UIDs, account details, and available actions](./authentication-pam-users-overview.webp)
+<ModeImage
+    commander={overview}
+    zen={overviewZen}
+    alt="PAM Users table showing managed Unix accounts, UIDs, account details, and available actions"
+    zenAlt="Zen Users table showing Charlie Root, Jordan Lee, Sam Patel, and Zed with their UIDs, groups, shells, Active status, and last sign-in"
+/>
 
 ### Configure the PAM service
 
@@ -28,104 +47,155 @@ System Auth uses the `login` PAM service by default. To use a dedicated service,
 }
 ```
 
-Use a service name, not a file path. Configure `/etc/pam.d/sylve` on the host before using it, then restart Sylve to apply the setting. An omitted or blank value uses `login`. Sylve does not retry a failed custom service using `login`.
+Use a service name, not a file path. Configure `/etc/pam.d/sylve` on the host before using it, then restart Sylve. An omitted or blank value uses `login`; Sylve does not retry a failed custom service with `login`.
 
-When `auth.enablePAM` is `true`, sign-in for PAM-sourced accounts is verified through the configured PAM service, whether the **PAM** or **Sylve** realm is selected. When `false`, the **PAM** realm is hidden and the stored Sylve password is checked instead, provided the Unix account remains usable.
+With `auth.enablePAM` set to `true`, PAM-sourced sign-ins are verified through the configured PAM service for either the **PAM** or **Sylve** realm. When `false`, the **PAM** realm is hidden and Sylve checks the stored password instead, provided the Unix account remains usable.
 
-To allow both host-local and directory users to sign in, the selected service's authentication stack must accept local Unix passwords and the directory backend, such as `pam_sss`. A directory-only stack can reject users created in Sylve even though local account management still works. Apply shared authentication restrictions to both backends.
+For both host-local and directory users to sign in, the service's authentication stack must accept local Unix passwords and the directory backend, such as `pam_sss`. A directory-only stack can reject users created in Sylve even though local account management works. Apply shared authentication restrictions to both backends.
 
 Selecting a service does not change user management or add PAM account/session handling or interactive MFA support.
 
 ### Passkeys
 
-Select a PAM user and choose **Passkeys** in the toolbar to register or remove passkeys. Registration requires a stored Sylve password, sign-in access, HTTPS, and a browser or device that supports WebAuthn; up to 10 passkeys can be registered per account. Existing passkeys remain removable if registration becomes unavailable. Passkey sign-in requires an unlocked account and a usable Unix account.
+<Commander>
+Select a PAM user and choose **Passkeys** in the toolbar to register or remove passkeys.
+</Commander>
+
+<Zen>
+Open the user's actions menu and choose **Passkeys…** to register or remove passkeys.
+</Zen>
+
+Registration requires a stored Sylve password, sign-in access, HTTPS, and a WebAuthn-capable browser or device; each account can have up to 10 passkeys. Existing passkeys remain removable if registration becomes unavailable. Passkey sign-in requires an unlocked account and a usable Unix account.
 
 ## Create a PAM user
 
-Select **New User**. The form is organized into Identity, Groups, Environment, and Security sections so you can configure the Unix account deliberately.
+<Commander>
+Select **New User**. The form has **Identity**, **Groups**, **Environment**, and **Security** tabs.
+</Commander>
+
+<Zen>
+Select **New User** to open one scrolling form with the identity, group, environment, and security fields.
+</Zen>
 
 ### Identity
 
 | Field | Description |
 | --- | --- |
 | Full Name | A descriptive name for the account. |
-| Username | The Unix and Sylve account name. It must be unique and cannot be renamed after creation. |
-| E-Mail | An optional contact address stored with the Sylve record. |
-| Unix/PAM + Sylve Password | The password used for the Unix account and Sylve password authentication. It must be at least 8 characters, no more than 72 UTF-8 bytes, and match the confirmation. When Samba User is selected during creation, the same submitted password is also used to create its Samba credential. |
-| Fat Finger Protection | Requires confirmation before stopping, shutting down, or restarting VMs and jails. |
-| Samba User | When creating an account, creates the related Samba user. This requires Samba support and a password. |
-| Samba action | When editing an account, keeps the current Samba state, creates or updates the Samba user, or removes the Samba user. |
+| Username | The Unix and Sylve account name. Unique and cannot be changed after creation. |
+| <Commander inline>**E-Mail**</Commander><Zen inline>**Email**</Zen> | Optional contact address stored with the Sylve record. |
+| <Commander inline>**Unix/PAM + Sylve Password**</Commander><Zen inline>**Password** and **Confirm Password**</Zen> | Password for the Unix account and Sylve password authentication. It must be at least 8 characters, at most 72 UTF-8 bytes, and match the confirmation. If Samba is selected during creation, the same password creates the Samba credential. |
+| Fat Finger Protection | Requires confirmation before stopping, shutting down, or restarting a VM or jail. |
+| <Commander inline>**Samba User**</Commander><Zen inline>**Create a Samba Account**</Zen> | During creation, creates the related Samba user. Requires Samba support and a password. |
+| <Commander inline>**Samba action**</Commander><Zen inline>**Samba Account**</Zen> | During editing, keeps the current Samba state, creates or updates the Samba user, or removes it. |
 
-If you enable password authentication while editing, provide a new password. Creating or updating a Samba user also requires one.
+Enabling password authentication while editing requires a new password. Creating or updating a Samba user also requires one.
 
-![PAM User Identity tab showing user details, shared password fields, administrator access, and Samba user controls](./authentication-pam-user-identity.webp)
+<ModeImage
+    commander={identity}
+    zen={identityZen}
+    alt="PAM User Identity tab showing user details, shared password fields, administrator access, and Samba user controls"
+    zenAlt="Zen New User dialog showing Username jordan, Full Name Jordan Lee, Email, masked Password and Confirm Password, and Create a Samba Account"
+/>
 
 ### Groups
 
-Every PAM user has a primary Unix group and can belong to additional managed groups. You can create a private primary group for the user, select an existing primary group, and select auxiliary groups.
+Every PAM user has a primary Unix group and can belong to additional managed groups. You can create a private primary group, select an existing primary group, and select auxiliary groups.
 
-Groups in this form are managed Sylve groups. Create and maintain them from [Groups](/guides/node/authentication/groups/). Use groups to grant the same filesystem or Samba-related access to several PAM users without configuring each person separately.
+Groups in this form are managed Sylve groups; create and maintain them in [Groups](/guides/node/authentication/groups/). Use groups to grant the same filesystem or Samba-related access to several PAM users without configuring each separately.
 
-![PAM User Groups tab showing a primary group and selected auxiliary groups](./authentication-pam-user-groups.webp)
+<Commander>
+Use the **Groups** tab to choose the primary group and auxiliary groups.
+</Commander>
+
+<Zen>
+Use **Primary Group** and **Other Groups** in the same dialog. **Their Own Group** creates a private primary group for the account.
+</Zen>
+
+<ModeImage
+    commander={groups}
+    zen={groupsZen}
+    alt="PAM User Groups tab showing a primary group and selected auxiliary groups"
+    zenAlt="Zen New User dialog showing Primary Group set to Their Own Group (jordan) and the Other Groups selector"
+/>
 
 ## Samba access and groups
 
-A PAM user and a Samba user are related, but they are not the same thing:
+A PAM user and a Samba user are related but distinct:
 
 | Item | What it provides |
 | --- | --- |
 | PAM user | The underlying Unix account, its UID, filesystem ownership, and managed group membership. |
-| Samba user | A Samba credential for that Unix username, allowing the person to authenticate to non-guest Samba shares. |
-| Share permission | The actual read or write access to a specific share. Configure this on the share by adding the PAM user or one of their managed groups. |
+| Samba user | A Samba credential for that Unix username, used to authenticate to non-guest Samba shares. |
+| Share permission | Read or write access to a specific share. Configure it on the share by adding the PAM user or one of their managed groups. |
 
-For a typical private share, create the PAM user with **Samba User** enabled, add the person to a managed group, then add that group to the share’s read-only or writable groups. Group membership alone does not grant access to every share. The group must also be assigned on that specific share. A user or group given writable access takes precedence over a duplicate read-only assignment.
+For a typical private share, create the PAM user with <Commander inline>**Samba User**</Commander><Zen inline>**Create a Samba Account**</Zen> enabled, add the person to a managed group, then add that group to the share's read-only or writable groups. Group membership alone does not grant access: the group must also be assigned on that share. Writable access takes precedence over a duplicate read-only assignment for a user or group.
 
-Samba stores its own credential for the Unix username. If you later change the user’s password and leave **Samba action** set to **Keep current Samba state**, their Samba password remains unchanged. Select **Create or update Samba user** and provide the new password whenever you need to synchronize it. Selecting **Remove Samba user** removes only the Samba credential, not the PAM user or its Unix group memberships.
+Samba stores its own credential for the Unix username. Changing the user's password leaves the Samba password unchanged while **Samba action** is <Commander inline>**Keep current Samba state**</Commander><Zen inline>**Leave As Is**</Zen>. To synchronize it, select <Commander inline>**Create or update Samba user**</Commander><Zen inline>**Create or Update**</Zen> and provide the new password. Selecting <Commander inline>**Remove Samba user**</Commander><Zen inline>**Remove**</Zen> removes only the Samba credential, not the PAM user or its Unix group memberships.
 
-Guest shares do not use individual user or group permissions. Use a non-guest share when access should be restricted through PAM users or managed groups.
+Guest shares ignore individual user and group permissions. Use a non-guest share to restrict access through PAM users or managed groups.
 
 ### Environment
 
 | Field | Description |
 | --- | --- |
-| UID | The numeric Unix user ID. Newly created accounts and UID changes use Sylve’s managed range of 1000 through 65533. Imported identities may have larger valid FreeBSD UIDs. |
-| Home Directory | The account’s Unix home path. The default `/nonexistent` intentionally avoids creating a usable home directory. Choose a real path only when the account needs one. |
+| UID | Numeric Unix user ID. New accounts and UID changes use Sylve's managed range of 1000 through 65533. Imported identities may have larger valid FreeBSD UIDs. |
+| Home Directory | Unix home path. The default `/nonexistent` intentionally avoids creating a usable home directory; choose a real path only when needed. |
 | Home Permissions | Owner, group, and other read, write, and execute permissions applied when Sylve creates the home directory. |
-| Shell | The shell started for interactive login. Available choices include sh, csh, tcsh, Bash, Zsh, and `nologin`. Use `nologin` for accounts that must not open an interactive shell. |
+| Shell | Shell started for interactive login. Choices include sh, csh, tcsh, Bash, Zsh, and `nologin`. Use `nologin` for accounts that must not open an interactive shell. |
 
-Selecting a real home directory can create and manage that directory as part of the Unix account. Check the path and permissions before saving, particularly on a shared dataset or mounted storage.
+Selecting a real home directory can create and manage it as part of the Unix account. Check its path and permissions before saving, especially on shared or mounted storage.
 
-![PAM User Environment tab showing UID, home directory, shell, and home-directory permission controls](./authentication-pam-user-environment.webp)
+<ModeImage
+    commander={environment}
+    zen={environmentZen}
+    alt="PAM User Environment tab showing UID, home directory, shell, and home-directory permission controls"
+    zenAlt="Zen New User dialog showing UID 1004, Home Directory /home/jordan, Home Permissions, and Shell"
+/>
 
 ### Security
 
 | Option | Effect |
 | --- | --- |
-| SSH Public Key | An optional public key written for the account’s SSH authorization. Enter only the public key, never a private key. |
-| Disable Password | Prevents password authentication for the Unix account. |
-| Locked | Locks the Unix account. A locked account cannot be used normally until unlocked. |
-| Enable doas | Grants the managed doas configuration for this user when `doas` is available on the node. |
+| SSH Public Key | Optional public key written for SSH authorization. Enter only the public key, never a private key. |
+| <Commander inline>**Disable Password**</Commander><Zen inline>**Password Sign-In**</Zen> | Prevents password authentication for the Unix account. |
+| Locked | Locks the Unix account. A locked account cannot be used until unlocked. |
+| <Commander inline>**Enable doas**</Commander><Zen inline>**Run Commands as root**</Zen> | Grants the managed doas configuration when `doas` is available on the node. |
 
-![PAM User Security tab showing an SSH public key and account protection controls](./authentication-pam-user-security.webp)
+<ModeImage
+    commander={security}
+    zen={securityZen}
+    alt="PAM User Security tab showing an SSH public key and account protection controls"
+    zenAlt="Zen New User dialog showing SSH Public Key, Password Sign-In, Locked, and Fat Finger Protection toggles"
+/>
 
 ## Import an existing Unix account
 
-Use **Import** when the Unix account already exists but was not created by Sylve. Importing registers the account in Sylve without changing its existing Unix password, groups, or home directory.
+Use **Import** for an existing Unix account not created by Sylve. Importing registers it without changing its Unix password, groups, or home directory.
 
-Select a discovered user or enter a username and press Enter. Directory services often disable user enumeration, so an account can be importable by name even when it does not appear in the list. The username must resolve through the node’s configured name services. High UIDs, such as FreeIPA’s `344200007`, are supported; protected system identities are still excluded.
+Select a discovered user, or enter a username and press Enter. Directory services often disable user enumeration, so an account may be importable by name without appearing in the list. The username must resolve through the node's configured name services. High UIDs, such as FreeIPA's `344200007`, are supported; protected system identities are excluded.
 
-Sylve checks the local account database to determine ownership, independently of the UID range. Local accounts are adopted as managed PAM users. Directory accounts and groups are marked **External** and remain externally managed. Existing registrations retain their managed behavior after upgrading.
+Sylve checks the local account database to determine ownership independently of the UID range. Local accounts are adopted as managed PAM users; directory accounts and groups are marked **External** and remain externally managed. Existing registrations retain their managed behavior after upgrading.
 
-You may optionally set a **Sylve Password** during import. That password is stored for Sylve authentication only. If you leave it empty, the account uses System Auth (PAM) when PAM authentication is enabled. Choose the Admin setting carefully because only administrators can sign in to the web interface.
+You can optionally set a **Sylve Password** during import. It is stored for Sylve authentication only. If left empty, the account uses System Auth (PAM) when PAM authentication is enabled. In Commander, choose **Admin** carefully because only administrators can sign in to Sylve. In Zen, the import dialog has no administrator switch; imported users are not administrators.
 
-For externally managed users, subsequent password changes also affect only the optional Sylve password. **Lock Sylve Access** revokes Sylve sessions and blocks Sylve sign-in without locking the directory account. **Disable Sylve Password** disables only Sylve password authentication, not PAM. Directory passwords and Unix identity settings must be maintained through the directory service. Directory groups are read-only in Sylve, and externally managed users’ mirrored group memberships cannot be changed here.
+For externally managed users, later password changes affect only the optional Sylve password. **Lock Sylve Access** revokes Sylve sessions and blocks Sylve sign-in without locking the directory account. **Disable Sylve Password** disables only Sylve password authentication, not PAM. Maintain directory passwords and Unix identity settings through the directory service. Directory groups are read-only in Sylve, and externally managed users' mirrored group memberships cannot be changed here.
 
-![Import User dialog for registering an existing Unix account with optional Sylve credentials and administrator access](./authentication-pam-user-import.webp)
+<ModeImage
+    commander={importUser}
+    zen={importUserZen}
+    alt="Import User dialog for registering an existing Unix account with optional Sylve credentials and administrator access"
+    zenAlt="Zen Import a Unix User dialog with the Unix User selector, optional Sylve Password and Confirm Password, Fat Finger Protection, and Import User"
+/>
 
 ## Delete a PAM user
 
-Deleting a managed PAM user is destructive. Sylve removes the Unix account, related Samba user, doas configuration, and Sylve user record. The home directory is retained unless you explicitly select **Delete Home Directory**. Confirm that no service, scheduled job, share, dataset ownership rule, or person still depends on that account before deleting it.
+Deleting a managed PAM user is destructive. Sylve removes the Unix account, related Samba user, doas configuration, and Sylve user record. The home directory is retained unless you explicitly select <Commander inline>**Delete Home Directory**</Commander><Zen inline>**Also Delete Their Home Directory**</Zen>. Check that no service, scheduled job, share, dataset ownership rule, or person still depends on the account before deleting it.
 
-For an externally managed user, **Unregister** removes only the Sylve registration and revokes its sessions. The Unix account, directory groups, and home directory are left untouched. Home removal is not permitted for external registrations.
+<Zen>
+Use the user's actions menu and choose **Delete…**. Externally managed registrations show **Remove…** instead.
+</Zen>
+
+For an externally managed user, **Unregister** removes only the Sylve registration and revokes its sessions; the Unix account, directory groups, and home directory remain untouched. Home removal is not permitted for external registrations.
 
 The `root` account is protected from deletion.
