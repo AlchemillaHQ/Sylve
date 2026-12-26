@@ -41387,6 +41387,12 @@
                 "targetNodeId": {
                     "type": "string"
                 },
+                "targetPools": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
                 "taskId": {
                     "type": "integer"
                 },
@@ -53521,6 +53527,12 @@
                 },
                 "targetNodeId": {
                     "type": "string"
+                },
+                "targetPools": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
                 }
             }
         },
@@ -53561,6 +53573,12 @@
                 },
                 "policyId": {
                     "type": "integer"
+                },
+                "targetPools": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
                 }
             }
         },
@@ -53673,6 +53691,12 @@
                 },
                 "targetNodeId": {
                     "type": "string"
+                },
+                "targetPools": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
                 },
                 "timeoutSeconds": {
                     "type": "integer"

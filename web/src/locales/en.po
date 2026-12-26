@@ -27002,6 +27002,7 @@ msgstr "Stopping…"
 msgid "Choose the target node pool for each pool this {0} uses."
 msgstr "Choose the target node pool for each pool this {0} uses."
 
+#: src/lib/components/custom/System/Power/PoolMapping.svelte
 #: src/lib/components/custom/VM/MigrateModal.svelte
 #: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
 msgid "Choose a pool"
@@ -56666,3 +56667,21 @@ msgstr "SLAAC and static IPv6 addresses already include a link-local address."
 #: src/lib/components/custom/Jail/Network/Form.svelte
 msgid "Enable an IPv6 link-local (fe80::) address on this interface without SLAAC or a static IPv6 address."
 msgstr "Enable an IPv6 link-local (fe80::) address on this interface without SLAAC or a static IPv6 address."
+
+#: src/lib/stores/power.svelte.ts
+#: src/lib/stores/power.svelte.ts
+msgid "The migration couldn’t be checked."
+msgstr "The migration couldn’t be checked."
+
+#. 0: pool
+#: src/lib/components/custom/System/Power/PoolMapping.svelte
+msgid "Pool on the target node for {0}"
+msgstr "Pool on the target node for {0}"
+
+#: src/lib/components/custom/System/Power/PoolMapping.svelte
+msgid "<0/> Checking the migration…"
+msgstr "<0/> Checking the migration…"
+
+#: src/lib/components/zen/System/Power/Confirm.svelte
+msgid "Each migration has to pass its check first"
+msgstr "Each migration has to pass its check first"
