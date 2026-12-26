@@ -4,25 +4,39 @@ description: Create a FreeBSD jail in Sylve and use it to run AdGuard Home.
 ---
 
 import HostBridgeDiagram from "../simple-virtual-machine/HostBridgeDiagram.svelte";
+import { ModeImage } from '@/components/ui-mode';
 import jailBootstrap from "./simple-jail-bootstrap.webp";
+import jailBootstrapZen from "./simple-jail-bootstrap-zen.webp";
 import jailStorage from "./simple-jail-create-storage.webp";
+import jailStorageZen from "./simple-jail-create-storage-zen.webp";
 import jailCreateBasic from "./simple-jail-create-basic.webp";
+import jailCreateBasicZen from "./simple-jail-create-basic-zen.webp";
 import jailCreateNetwork from "./simple-jail-create-network.webp";
+import jailCreateNetworkZen from "./simple-jail-create-network-zen.webp";
 import jailCreateHardware from "./simple-jail-create-hardware.webp";
+import jailCreateHardwareZen from "./simple-jail-create-hardware-zen.webp";
 import jailCreateAdvanced from "./simple-jail-create-advanced.webp";
+import jailCreateAdvancedZen from "./simple-jail-create-advanced-zen.webp";
 import jailCreatedSummary from "./simple-jail-created-summary.webp";
+import jailCreatedSummaryZen from "./simple-jail-created-summary-zen.webp";
 import jailConsoleNetwork from "./simple-jail-console-network.webp";
+import jailConsoleNetworkZen from "./simple-jail-console-network-zen.webp";
 import adGuardHomeSetup from "./simple-jail-adguard-home-setup.webp";
 import adGuardHomeDashboard from "./simple-jail-adguard-home-dashboard.webp";
 import standardSwitchGeneral from "./simple-jail-standard-switch-tab-general.webp";
+import standardSwitchGeneralZen from "./simple-jail-standard-switch-tab-general-zen.webp";
 import standardSwitchPorts from "./simple-jail-standard-switch-tab-ports.webp";
+import standardSwitchPortsZen from "./simple-jail-standard-switch-tab-ports-zen.webp";
 import standardSwitchIPv4 from "./simple-jail-standard-switch-tab-ipv4.webp";
+import standardSwitchIPv4Zen from "./simple-jail-standard-switch-tab-ipv4-zen.webp";
 import standardSwitchIPv6 from "./simple-jail-standard-switch-tab-ipv6.webp";
+import standardSwitchIPv6Zen from "./simple-jail-standard-switch-tab-ipv6-zen.webp";
 import standardSwitchExternalConfigurationWarning from "./simple-jail-standard-switch-address-warning.webp";
+import standardSwitchExternalConfigurationWarningZen from "./simple-jail-standard-switch-address-warning-zen.webp";
 
-This guide is written for people starting from absolute zero and walks through the entire process from installation onward. If you have already completed some of the setup, use the page outline on the right to jump directly to the section relevant to you.
+This guide starts from a fresh FreeBSD node and walks through the entire setup. If part of the setup is already complete, use the page outline to jump to the relevant section.
 
-This guide requires **Sylve 0.3.0 or newer**. The built-in FreeBSD pkgbase bootstrap used below also requires a FreeBSD 15.0 or newer host. The screens and workflow described here may not be available in earlier Sylve releases.
+Requires **Sylve 0.3.0 or newer**. The built-in FreeBSD pkgbase bootstrap also requires a FreeBSD 15.0 or newer host. Earlier Sylve releases may not include these screens or workflows.
 
 ## Install Sylve
 
@@ -32,91 +46,91 @@ On the FreeBSD node, install Sylve from the package repository as `root`:
 pkg install sylve
 ```
 
-After the installation completes, enable Sylve so it starts automatically when FreeBSD boots, then start it now:
+Enable Sylve at boot, then start it:
 
 ```sh
 service sylve enable
 service sylve start
 ```
 
-Open `https://<your-node-ip>:8181` in a browser. A fresh package installation uses `admin` as both the username and password. Change these default credentials before exposing the node to an untrusted network. You can follow the account guidance in [Getting Started](/getting-started/).
+Open `https://<your-node-ip>:8181`. A fresh installation uses `admin` for both username and password; change these credentials before exposing the node to an untrusted network. See [Getting Started](/getting-started/) for account guidance.
 
 ## Confirm the installed version
 
-Sign in to the web interface and open the node's [**Summary**](/guides/node/) page. Find the Sylve version and confirm that it is `0.3.0` or newer.
+Sign in and open the node's [**Summary**](/guides/node/) page. Confirm the Sylve version is `0.3.0` or newer.
 
-You can also check the installed version from the command line:
+Or check from the command line:
 
 ```sh
 sylve --version
 ```
 
-Confirm that the command reports version `0.3.0` or newer before continuing.
+Verify that `sylve --version` reports `0.3.0` or newer before continuing.
 
 :::caution
-Do not continue with this guide if the node is running a version older than `0.3.0`. Upgrade Sylve, restart the required services, and verify the reported version again.
+Do not continue if the node runs a version older than `0.3.0`. Upgrade Sylve, restart the required services, and verify the version again.
 :::
 
 ## Initialize Sylve for jails
 
-Sylve must have its **Jails** service enabled before it can create or manage jails. How you enable it depends on whether the node has already been initialized.
+Enable the **Jails** service before creating or managing jails. The steps depend on whether the node has been initialized.
 
 ### During first-time initialization
 
-After your first sign-in, Sylve opens the initialization dialog automatically. Select a ZFS pool that Sylve may use, enable **Jails** under **Compute**, and then select **Initialize**.
+After your first sign-in, Sylve opens the initialization dialog automatically. Select the ZFS pool Sylve may use, enable **Jails** under **Compute**, and select **Initialize**.
 
-The initialization check verifies that FreeBSD resource accounting is enabled through `kern.racct.enable` and that jail filesystem visibility is restricted through `security.jail.enforce_statfs`. If resource accounting is not enabled, Sylve can add the required boot-time setting and require a reboot. Resolve any validation error shown by the dialog before continuing.
+The check verifies FreeBSD resource accounting through `kern.racct.enable` and jail filesystem restrictions through `security.jail.enforce_statfs`. If accounting is disabled, Sylve can add the required boot setting and require a reboot. Resolve any validation error before continuing.
 
-For a complete explanation of the first-time setup screen, see [Initialization](/guides/).
+See [Initialization](/guides/) for details on the first-time setup screen.
 
 ### On an initialized node
 
-If the node was initialized without jail support, open **System → Services**, select the **Jails** row, and select **Enable**. Confirm the change when prompted.
+If the node was initialized without jail support, open **System → Services**, select the **Jails** row, select **Enable**, and confirm.
 
 :::caution[Reboot after enabling Jails]
-After enabling Jails from the Services page, perform a complete system reboot before proceeding. Jail resource accounting is a boot-time feature, and Sylve's jail monitoring starts during node startup. Rebooting ensures that the host and Sylve use the same saved configuration.
+After enabling Jails on the Services page, reboot the node before proceeding. Resource accounting is a boot-time feature, and Sylve's jail monitoring starts during node startup. A reboot ensures the host and Sylve use the same configuration.
 :::
 
-After the node returns, sign in again and confirm that **Jails** is shown as enabled under [System Services](/guides/node/system/services/).
+After the node returns, sign in again and confirm **Jails** is enabled on [System Services](/guides/node/system/services/).
 
 ## Prepare the host networking
 
-A jail has a virtual network cable, but that cable still needs a way to reach the physical network. A bridge provides that connection.
+A jail has a virtual network cable, but it still needs a path to the physical network. A bridge provides that connection.
 
-Think of a bridge as a small Ethernet switch living inside the FreeBSD host. The node's physical interface, such as `em0`, plugs into one side. Virtual interfaces belonging to jails plug into the other side. The bridge passes network traffic between them, allowing the jails to communicate with the same network as the host.
+A bridge acts as a small Ethernet switch inside the FreeBSD host. The node's physical interface, such as `em0`, connects to one side; virtual interfaces for jails connect to the other. Traffic between them gives jails access to the same network as the host.
 
-In this guide, Sylve will create and manage that bridge as a **Standard Switch**. It will attach the node's existing `em0` interface as a physical port, then new jails can attach their virtual interfaces to the same switch.
+This guide creates and manages that bridge as a **Standard Switch**, attaches `em0` as a physical port, and connects new jails to the switch.
 
 <HostBridgeDiagram guestType="jail" client:visible />
 
-For every switch-backed VNET jail, Sylve creates an `epair`, which is a connected pair of virtual Ethernet interfaces. The `a` end stays on the host and joins the Standard Switch bridge. The matching `b` end moves into the jail's private VNET network stack. Together, the two ends behave like the two ends of a virtual Ethernet cable.
+For each switch-backed VNET jail, Sylve creates an `epair`: a connected pair of virtual Ethernet interfaces. The `a` end stays on the host and joins the Standard Switch bridge; the `b` end moves into the jail's private VNET stack. The pair acts like a virtual Ethernet cable.
 
-Your interface may have a different name. Open **Network → Interfaces** and identify the physical interface that currently provides network access before continuing. Substitute that name wherever this guide uses `em0`.
+If your physical interface has a different name, identify it under **Network → Interfaces** and substitute that name wherever this guide uses `em0`.
 
 ### Record the current host configuration
 
-This guide assumes that `em0` is already configured in `/etc/rc.conf` with either DHCP or a static address. A DHCP configuration commonly looks like this:
+This guide assumes `em0` is configured in `/etc/rc.conf` with DHCP or a static address. A DHCP entry usually looks like this:
 
 ```ini
 ifconfig_em0="DHCP"
 ```
 
-A static configuration commonly looks like this:
+A static configuration usually looks like this:
 
 ```ini
 ifconfig_em0="inet 192.168.1.10/24"
 defaultrouter="192.168.1.1"
 ```
 
-Use the values already assigned to your node. Do not copy the example address unless it matches your network.
+Use your node's existing values; do not copy the example address unless it matches your network.
 
-Before creating the switch, remove the physical port's DHCP, static address, aliases, and IPv6 router-advertisement settings from `/etc/rc.conf`. For this guide, `em0` should either be omitted or retained only as a layer-2 interface:
+Before creating the switch, remove the port's DHCP, static address, aliases, and IPv6 router-advertisement settings from `/etc/rc.conf`. Omit `em0` or retain it only as a layer-2 interface:
 
 ```ini
 ifconfig_em0="up"
 ```
 
-For a static configuration, also remove the old `defaultrouter` entry after recording its value. The Standard Switch will own the host address and default route after creation. Editing `rc.conf` does not remove the address from the currently running interface, so do not restart networking between this step and creating the switch.
+For a static configuration, also remove the old `defaultrouter` entry after recording its value. The Standard Switch will own the host address and default route. Editing `rc.conf` does not remove addresses from the running interface, so do not restart networking between this step and creating the switch.
 
 :::caution[Keep local or out-of-band access available]
 The web connection may drop when the live address moves from the physical interface to the new bridge. Keep a local console or another management path available until the switch is verified.
@@ -127,83 +141,97 @@ The web connection may drop when the live address moves from the physical interf
 Open **Network → Switches → Standard**, select **New**, and configure the switch:
 
 1. Enter `WAN` as the switch name.
-2. Leave **MTU** on the **General** tab and **VLAN child** on the **Ports & VLANs** tab at their defaults unless your physical network requires different values.
-3. If `em0` currently uses DHCP, enable **DHCP** on the **IPv4** tab. Enable **Use DHCP Default Route** because this is the node's uplink.
-4. If `em0` has a static address, enter that same host address in CIDR notation under **IPv4 Addresses**, enter its next-hop router under **IPv4 Gateway**, and enable **IPv4 Default Route**.
-5. Select `em0`, or your equivalent physical interface, under **Ports**.
-6. Under **Bridge MAC source**, select **Use port MAC**, then select `em0` as the **MAC source port**. Confirm that an **Effective MAC** is shown.
+2. Leave **MTU** on **General** and **VLAN child** on **Ports & VLANs** at their defaults unless your physical network needs other values.
+3. If `em0` uses DHCP, enable **DHCP** on **IPv4** and enable **Use DHCP Default Route** because this is the node's uplink.
+4. If `em0` has a static address, enter the host address in CIDR notation under **IPv4 Addresses**, enter the next-hop router under **IPv4 Gateway**, and enable **IPv4 Default Route**.
+5. Select `em0` under **Ports**.
+6. Under **Bridge MAC source**, select **Use port MAC**, then select `em0` as the **MAC source port**. Confirm an **Effective MAC** is shown.
 7. Leave **Private** disabled so guests can communicate through the physical network.
 8. Leave **Disable Bridge Offloads** enabled.
 9. Select **Create**.
 
 The node in the screenshots below uses `vtnet0` as its physical interface.
 
-<img
-  src={standardSwitchGeneral.src}
+<ModeImage
+  commander={standardSwitchGeneral}
+  zen={standardSwitchGeneralZen}
   alt="Create Standard Switch dialog on the General tab with WAN as the name, MTU 1500, Private disabled, and Disable Bridge Offloads enabled"
+  zenAlt="Zen New Switch editor on the General tab with WAN as the name, MTU 1500, Bridge MAC Address From a Port using vtnet0, Private off, and Disable Port Offloads on"
 />
 
-<img
-  src={standardSwitchPorts.src}
+<ModeImage
+  commander={standardSwitchPorts}
+  zen={standardSwitchPortsZen}
   alt="Create Standard Switch dialog on the Ports & VLANs tab with vtnet0 selected as the port, Use port MAC selected, and vtnet0 as the MAC source port"
+  zenAlt="Zen New Switch editor on the Ports & VLANs tab with vtnet0 selected, em0 shown as already used by LAN, VLANs set to None, and vtnet0's 192.0.2.10/24 address flagged for removal"
 />
 
-<img
-  src={standardSwitchIPv4.src}
+<ModeImage
+  commander={standardSwitchIPv4}
+  zen={standardSwitchIPv4Zen}
   alt="Create Standard Switch dialog on the IPv4 tab with DHCP and Use DHCP Default Route enabled"
+  zenAlt="Zen New Switch editor on the IPv4 tab with Host IPv4 DHCP selected and Use the DHCP Default Route unchecked"
 />
 
-<img
-  src={standardSwitchIPv6.src}
+<ModeImage
+  commander={standardSwitchIPv6}
+  zen={standardSwitchIPv6Zen}
   alt="Create Standard Switch dialog on the IPv6 tab with no addresses and Disable IPv6, SLAAC, and IPv6 Default Route unchecked"
+  zenAlt="Zen New Switch editor on the IPv6 tab with Host IPv6 Link-Local selected and no static addresses or default route"
 />
 
-Because `em0` still has its live management address, Sylve warns that converting it to a bridge member will remove that address. Confirm that the replacement configuration is present on the switch, then select **Continue**.
+Because `em0` still has its live management address, Sylve warns that joining the bridge will remove that address. Confirm the replacement configuration on the switch, then select **Continue**.
 
-If a second warning says that `em0` has configuration outside Sylve's managed Standard Switches, select **Cancel** and check `rc.conf` again. Do not continue until DHCP, static addresses, aliases, `accept_rtadv`, and ownership by any other bridge have been removed from the physical port. Sylve's confirmation does not rewrite that external configuration. The example below reports that `vtnet0` is still assigned to `bridge0`.
+If a second warning reports configuration outside Sylve's managed switches, select **Cancel** and check `rc.conf`. Remove DHCP, static addresses, aliases, `accept_rtadv`, and membership in any other bridge from the physical port before continuing. Confirmation does not rewrite that external configuration. The example reports `vtnet0` still assigned to `bridge0`.
 
-<img
-  src={standardSwitchExternalConfigurationWarning.src}
+<ModeImage
+  commander={standardSwitchExternalConfigurationWarning}
+  zen={standardSwitchExternalConfigurationWarningZen}
   alt="Standard Switch warning that vtnet0 has configuration outside Sylve and is also assigned to bridge bridge0"
+  zenAlt="Zen Remove Addresses From Ports? confirmation warning that the switch will remove vtnet0's 192.0.2.10/24 address, with Cancel and Continue actions"
 />
 
-When the switch is created, Sylve clears the live addresses from `em0`, attaches it to a managed FreeBSD bridge, and applies the selected network configuration to that bridge. Keep layer-3 configuration off `em0`, and do not add the Sylve-managed bridge to `rc.conf`. Sylve manages the bridge from the saved Standard Switch configuration.
+Creating the switch clears the live addresses from `em0`, attaches it to a Sylve-managed bridge, and applies the configured network settings to that bridge. Keep layer-3 configuration off `em0`, and do not add the managed bridge to `rc.conf`; Sylve manages it from the saved switch configuration.
 
 :::danger[Expect a brief network interruption]
-Moving the interface into the switch interrupts connectivity while its address is transferred to the bridge. If you are managing the node through `em0`, use local or out-of-band access, or perform this step during a maintenance window. An incorrect address or gateway can make the web interface unreachable.
+Moving the interface into the switch interrupts connectivity while its address moves to the bridge. If you manage the node through `em0`, use local or out-of-band access, or perform this step during a maintenance window. A wrong address or gateway can make the web interface unreachable.
 :::
 
-After connectivity returns, confirm that the `WAN` switch appears in the Standard Switches table. It should show `em0` under **Ports** and either **DHCP** or the configured static address under **IPv4**. A DHCP lease is not guaranteed to reuse the node's previous address, so reconnect using the address assigned to the bridge if it changes.
+After connectivity returns, confirm the `WAN` switch appears in the Standard Switches table. It should show `em0` under **Ports** and either **DHCP** or the configured static address under **IPv4**. A DHCP lease may not reuse the previous address, so reconnect using the address assigned to the bridge if it changes.
 
-For a complete explanation of every field and network mode, see [Standard Switches](/guides/node/network/switches/standard/).
+See [Standard Switches](/guides/node/network/switches/standard/) for every field and network mode.
 
 ## Bootstrap a FreeBSD jail base
 
-A jail shares the host kernel, but it still needs its own FreeBSD userland. Sylve can prepare that userland as a reusable ZFS dataset through FreeBSD pkgbase. Each jail created from it receives an independent copy.
+A jail shares the host kernel but needs its own FreeBSD userland. Sylve can prepare that userland as a reusable ZFS dataset through FreeBSD pkgbase; each jail created from it gets an independent copy.
 
-Select **Create Jail**, open the **Storage** tab, and select the ZFS pool that will contain the jail. Then select the download-box action beside **Base** to open **Bootstrap Jail Bases**.
+Select **Create Jail**, open **Storage**, and select the ZFS pool for the jail. Then select the download-box action beside **Base** to open **Bootstrap Jail Bases**.
 
 Choose the newest **Base** release that is not newer than the host:
 
 - On a FreeBSD 15.2 or newer host, select **Bootstrap** beside **FreeBSD 15.2 Base**.
 - On a FreeBSD 15.1 host, select **Bootstrap** beside **FreeBSD 15.1 Base**.
 
-The dialog only lists releases supported by Sylve that are not newer than the current host. Each entry shows the date its FreeBSD support ends, and a release past that date is no longer offered unless it is already installed. This guide uses the **Base** variant because its broader userland is a comfortable starting point for a first jail. The **Minimal** variant uses less storage and is useful when you already know which components the workload needs.
+The dialog lists supported releases not newer than the host. Each entry shows the date its FreeBSD support ends; releases past that date are no longer offered unless already installed. This guide uses the **Base** variant for its broader userland. **Minimal** uses less storage for workloads with known components.
 
-<img
-  src={jailBootstrap.src}
+<ModeImage
+  commander={jailBootstrap}
+  zen={jailBootstrapZen}
   alt="Bootstrap Jail Bases dialog on a FreeBSD 15.2 host with FreeBSD 15.1 Base, 15.1 Minimal and 15.2 Base installed and FreeBSD 15.2 Minimal installing packages"
+  zenAlt="Zen New Jail Base System step with zroot selected, A Base System chosen, and FreeBSD 15.2 Minimal available to download"
 />
 
-Bootstrapping creates a dataset below `<pool>/sylve/bootstraps`, retrieves the signed pkgbase repository metadata, installs the selected FreeBSD set and `pkg`, and writes the initial jail files. The package installation can take several minutes.
+Bootstrapping creates a dataset under `<pool>/sylve/bootstraps`, fetches the signed pkgbase metadata, installs the selected FreeBSD set and `pkg`, and writes the initial jail files. Package installation can take several minutes.
 
-Keep the dialog open until the selected entry reports **Installed**. If it fails, read the reported phase and error, clear or retry the failed bootstrap, and do not select it as a base until installation completes.
+Keep the dialog open until the selected entry reports **Installed**. If it fails, read the reported phase and error, clear or retry the bootstrap, and wait for installation to complete before selecting it as a base.
 
-Close the bootstrap dialog, then select the installed FreeBSD Base in the **Base** field. Leave the Create Jail wizard open for the next section.
+Close the dialog, then select the installed FreeBSD base in **Base**. Leave the Create Jail wizard open for the next section.
 
-<img
-  src={jailStorage.src}
+<ModeImage
+  commander={jailStorage}
+  zen={jailStorageZen}
   alt="Create Jail Storage tab with zroot as the pool and the installed FreeBSD 15.2 Base bootstrap selected"
+  zenAlt="Zen New Jail Base System step with zroot selected and FreeBSD 15.2 Base chosen as the base"
 />
 
 :::note[Reuse the bootstrap]
@@ -212,23 +240,25 @@ You only need to bootstrap a particular FreeBSD release and variant once per ZFS
 
 ## Create the jail
 
-The creation wizard groups the jail's identity, root filesystem, network, resource limits, and runtime behavior into separate tabs. The values below create a small FreeBSD jail for AdGuard Home with one CPU core, 1 GiB of memory, and its own DHCP address on the `WAN` switch.
+The creation wizard separates identity, root filesystem, network, resource limits, and runtime behavior into tabs. The values below create a small FreeBSD jail for AdGuard Home with one CPU core, 1 GiB of memory, and a DHCP address on the `WAN` switch.
 
 ### Basic
 
-Open the **Basic** tab and identify the jail:
+Open **Basic** and identify the jail:
 
-1. Confirm that the correct **Node** is selected if the field is shown.
+1. Confirm **Node** is selected if the field is shown.
 2. Enter `AdguardHome` as the **Jail Name**.
 3. Enter `adguardhome` as the **Hostname**.
-4. Keep the suggested **Jail ID** unless you have a reason to use another available value.
+4. Keep the suggested **Jail ID** unless you need another available value.
 5. Enter `Primary DNS server, It sends bad requests to a black hole!` as the **Description**.
 
-The Jail ID, also called the CTID, must be from `1` through `9999` and unique across both VMs and jails in the cluster. The jail name may contain letters, numbers, hyphens, and underscores. The hostname follows the normal hostname rules used inside FreeBSD.
+The Jail ID, also called the CTID, must be `1`–`9999` and unique across VMs and jails in the cluster. The jail name may contain letters, numbers, hyphens, and underscores. The hostname follows FreeBSD's hostname rules.
 
-<img
-  src={jailCreateBasic.src}
+<ModeImage
+  commander={jailCreateBasic}
+  zen={jailCreateBasicZen}
   alt="Create Jail Basic tab with AdguardHome as the jail name, adguardhome in the Hostname field, Jail ID 114, and a description identifying it as the primary DNS server"
+  zenAlt="Zen New Jail Basics step with AdguardHome, ID 219, hostname adguardhome, FreeBSD selected, and the Primary DNS server description"
 />
 
 ### Storage
@@ -239,11 +269,13 @@ Return to the **Storage** tab and confirm:
 2. The completed FreeBSD Base bootstrap is selected under **Base**.
 3. **FStab Additions** remains disabled.
 
-Sylve creates the jail root at `<pool>/sylve/jails/<Jail ID>` and copies the selected bootstrap into it. Fstab additions are not needed because this jail does not mount any extra host storage.
+Sylve creates the jail root at `<pool>/sylve/jails/<Jail ID>` and copies the selected bootstrap into it. Fstab additions are unnecessary because this jail does not mount extra host storage.
 
-<img
-  src={jailStorage.src}
+<ModeImage
+  commander={jailStorage}
+  zen={jailStorageZen}
   alt="Create Jail Storage tab with zroot as the pool, the installed FreeBSD 15.2 Base bootstrap selected, and FStab Additions disabled"
+  zenAlt="Zen New Jail Base System step with zroot selected, FreeBSD 15.2 Base chosen, and the extra mounts field left empty"
 />
 
 ### Network
@@ -257,15 +289,17 @@ Connect the jail to the Standard Switch created earlier:
 5. Leave **MAC Address** empty so Sylve generates a unique managed MAC object.
 6. Leave **Populate DNS Resolver Configuration** disabled.
 
-A VLAN policy appears only when the selected switch filters VLANs. The `WAN` switch in this guide does not, so there is nothing to set.
+A VLAN policy appears only when the selected switch filters VLANs. The `WAN` switch does not, so there is nothing to set.
 
-DHCP asks the upstream network for an IPv4 address, gateway, and DNS resolver information when the jail starts. Because this setup receives DNS servers through DHCP, Sylve does not need to write a separate resolver configuration into the jail. SLAAC allows the jail to configure IPv6 automatically when the upstream router advertises an IPv6 prefix.
+DHCP requests an IPv4 address, gateway, and DNS resolvers from the upstream network when the jail starts. Because this setup receives DNS servers through DHCP, Sylve does not write a separate resolver configuration. SLAAC configures IPv6 automatically when the upstream router advertises a prefix.
 
-If your network does not provide DHCP or IPv6 router advertisements, use static addresses and gateways appropriate for your network instead. If DHCP does not provide DNS servers, enable **Populate DNS Resolver Configuration** and enter a suitable resolver configuration. See [Jail Creation](/guides/node/jails/creation/) for the manual network and resolver fields.
+If your network does not provide DHCP or IPv6 router advertisements, use static addresses and gateways. If DHCP does not provide DNS servers, enable **Populate DNS Resolver Configuration** and enter resolver settings. See [Jail Creation](/guides/node/jails/creation/) for manual network and resolver fields.
 
-<img
-  src={jailCreateNetwork.src}
+<ModeImage
+  commander={jailCreateNetwork}
+  zen={jailCreateNetworkZen}
   alt="Create Jail Network tab with the WAN switch selected, the address, gateway and MAC fields empty, DHCP and SLAAC enabled, and Populate DNS Resolver Configuration disabled"
+  zenAlt="Zen New Jail Network step with WAN selected, DHCP and SLAAC enabled, Generate Automatically for the MAC address, and Set DNS Servers off"
 />
 
 ### Hardware
@@ -279,11 +313,13 @@ Apply modest limits for this first jail:
 5. Keep **Resource Limits** enabled.
 6. Leave **Custom Devfs Ruleset** disabled.
 
-Jails share the host kernel, so these values are enforced limits rather than emulated hardware or exclusive reservations. One core and 1 GiB are more than enough for AdGuard Home on a small network. You can change the limits later from the jail's [Hardware](/guides/node/jails/hardware/) page.
+Jails share the host kernel, so these values are enforced limits, not emulated hardware or exclusive reservations. One core and 1 GiB are sufficient for AdGuard Home on a small network. Adjust the limits later from the jail's [Hardware](/guides/node/jails/hardware/) page.
 
-<img
-  src={jailCreateHardware.src}
+<ModeImage
+  commander={jailCreateHardware}
+  zen={jailCreateHardwareZen}
   alt="Create Jail Hardware tab with one CPU core, 1 GiB memory, Boot Order 1, Start On Boot and Resource Limits enabled, and Custom Devfs Ruleset disabled"
+  zenAlt="Zen New Jail Resources step with Limit CPU and Memory and Start at Boot enabled, one CPU core, 1 GiB memory, Boot Order 1, and Custom devfs Ruleset off"
 />
 
 ### Advanced
@@ -296,41 +332,45 @@ Keep the standard FreeBSD runtime configuration:
 4. Leave **Additional Options** and both metadata fields disabled.
 5. Leave every lifecycle hook disabled.
 
-The default devfs permission is important for DHCP because the FreeBSD DHCP client needs access to a BPF device. With the custom Start and Stop hooks disabled, Sylve automatically runs `/bin/sh /etc/rc` when this FreeBSD jail starts and `/bin/sh /etc/rc.shutdown` when it stops.
+The default devfs permission is important for DHCP because the FreeBSD DHCP client needs a BPF device. With custom Start and Stop hooks disabled, Sylve automatically runs `/bin/sh /etc/rc` when the jail starts and `/bin/sh /etc/rc.shutdown` when it stops.
 
-<img
-  src={jailCreateAdvanced.src}
+<ModeImage
+  commander={jailCreateAdvanced}
+  zen={jailCreateAdvancedZen}
   alt="Create Jail Advanced tab with FreeBSD selected, the default allowed options retained, Clean Environment enabled, and all custom lifecycle hooks disabled"
+  zenAlt="Zen New Jail Advanced step with FreeBSD default allowed actions checked, Clean Environment enabled, and empty Extra Mounts, Extra Jail Settings, Metadata, and Environment fields"
 />
 
 ### Finish creation
 
-Review every tab, then select **Create Jail**. Sylve verifies the identity, pool, bootstrap, switch, network settings, limits, allowed options, and lifecycle hooks before it creates the jail.
+Review every tab, then select **Create Jail**. Sylve verifies the identity, pool, bootstrap, switch, network, limits, allowed options, and lifecycle hooks before creating the jail.
 
-Creation can take time because Sylve creates a new ZFS dataset and copies the complete bootstrap into it. Keep the page open until the request finishes. When creation succeeds, `AdguardHome` appears beneath the selected node in the sidebar.
+Creation can take time: Sylve creates a new ZFS dataset and copies the complete bootstrap into it. Keep the page open until the request finishes. On success, `AdguardHome` appears under the selected node in the sidebar.
 
-For a detailed reference covering every field in the wizard, see [Jail Creation](/guides/node/jails/creation/).
+See [Jail Creation](/guides/node/jails/creation/) for every wizard field.
 
 ## Start and verify the jail
 
-Open the new jail's **Summary** page, select **Start**, and wait for the lifecycle task to finish. Confirm that the status changes to **Running** before continuing. A successful queue response means the task was accepted, so wait for the final state rather than opening the console immediately.
+Open the new jail's **Summary** page, select **Start**, and wait for the lifecycle task to finish. Confirm the status changes to **Running**. A successful queue response only means the task was accepted; wait for the final state before opening the console.
 
-<img
-  src={jailCreatedSummary.src}
+<ModeImage
+  commander={jailCreatedSummary}
+  zen={jailCreatedSummaryZen}
   alt="AdguardHome jail Summary page showing a running jail with one CPU core, a 1 GiB memory limit, and its Primary DNS server description"
+  zenAlt="Zen AdguardHome 219 Summary page showing Running, one CPU core, a 1 GiB memory limit, FreeBSD 15.2-RELEASE, LAN network 192.168.1.102, and the Primary DNS server description"
 />
 
-If the jail does not start, select **View Logs** on the Summary page and inspect the lifecycle output. The most common causes in this workflow are an incomplete bootstrap, an unavailable switch port, or DHCP failing because the default devfs permission was removed.
+If the jail does not start, select **View Logs** on **Summary** and inspect the lifecycle output. The most common causes are an incomplete bootstrap, an unavailable switch port, or DHCP failing because the default devfs permission was removed.
 
 ### Open the console
 
-Open **Console** beneath the running jail. Sylve connects the browser to an interactive root shell inside the jail.
+Open **Console** under the running jail. Sylve connects the browser to an interactive root shell inside the jail.
 
 :::caution[Root access]
 The browser console runs as `root` inside the jail. Confirm that `AdguardHome` is selected before entering commands, and do not paste commands you have not reviewed.
 :::
 
-Check the operating-system version and hostname:
+Check the OS version and hostname:
 
 ```sh
 freebsd-version
@@ -339,18 +379,20 @@ hostname
 
 The reported FreeBSD version should match the selected bootstrap, and the hostname should be `adguardhome`.
 
-Inspect the network interfaces and routing table:
+Inspect the interfaces and routing table:
 
 ```sh
 ifconfig
 netstat -rn
 ```
 
-Find the non-loopback interface and note its `inet` address. DHCP should also have installed a default IPv4 route. Then test the address path and DNS resolution separately:
+Find the non-loopback interface and note its `inet` address. DHCP should also install a default IPv4 route. Test address reachability and DNS resolution separately:
 
-<img
-  src={jailConsoleNetwork.src}
+<ModeImage
+  commander={jailConsoleNetwork}
+  zen={jailConsoleNetworkZen}
   alt="AdguardHome Jail Console showing the FreeBSD version, hostname, DHCP address, and default IPv4 route"
+  zenAlt="Zen Console tab connected to AdguardHome 219 showing FreeBSD 15.2-RELEASE, hostname adguardhome, DHCP address 192.168.1.102, and default IPv4 route via 192.168.1.1"
 />
 
 ```sh
@@ -360,20 +402,20 @@ ping -c 3 freebsd.org
 
 If the first test fails, check the DHCP lease, switch, bridge port, and upstream network. If the first succeeds but the second fails, inspect `/etc/resolv.conf` and the DNS configuration chosen during creation.
 
-For more detail about connection controls and the shared administrative shell, see [Jail Console](/guides/node/jails/console/).
+See [Jail Console](/guides/node/jails/console/) for connection controls and the shared administrative shell.
 
 ## Install AdGuard Home
 
-AdGuard Home is a DNS server that blocks ads and trackers for devices that use it. The jail gives the service its own address on your network and keeps it separate from the FreeBSD host.
+AdGuard Home is a DNS server that blocks ads and trackers for devices that use it. The jail gives the service its own address on your network, separate from the FreeBSD host.
 
-The bootstrap includes `pkg`, so the jail can install ordinary FreeBSD packages. Update the repository catalog and install AdGuard Home:
+The bootstrap includes `pkg`, so the jail can install FreeBSD packages. Update the repository catalog and install AdGuard Home:
 
 ```sh
 pkg update
 pkg install adguardhome
 ```
 
-The FreeBSD package normally starts AdGuard Home as the unprivileged `unbound` user. AdGuard Home refuses its first launch as that user because the setup process requires administrator privileges. For this dedicated jail, configure the service to run as `root`, enable it so it starts with the jail, and then start it now:
+The FreeBSD package normally starts AdGuard Home as the unprivileged `unbound` user. AdGuard Home refuses its first launch as that user because setup requires administrator privileges. For this dedicated jail, run the service as `root`, enable it at jail startup, and start it now:
 
 ```sh
 sysrc adguardhome_user=root
@@ -381,15 +423,15 @@ sysrc adguardhome_enable=YES
 service adguardhome start
 ```
 
-This grants AdGuard Home root privileges inside the jail, not on the Sylve host. The default `allow.reserved_ports` jail option selected earlier permits the jail's root user to bind DNS port `53`. Running as `unbound` instead requires advanced host-level port access control, which is outside the scope of this first-jail guide.
+This grants root privileges inside the jail, not on the Sylve host. The default `allow.reserved_ports` option selected earlier lets the jail's root user bind DNS port `53`. Running as `unbound` instead requires advanced host-level port access control, outside this first-jail guide.
 
-Confirm that the service is running:
+Confirm the service is running:
 
 ```sh
 service adguardhome status
 ```
 
-If the service stops immediately, inspect its log:
+If it stops immediately, inspect its log:
 
 ```sh
 tail -n 100 /var/log/adguardhome.log
@@ -397,13 +439,13 @@ tail -n 100 /var/log/adguardhome.log
 
 The message `this is the first launch of adguard home; you must run it as administrator` means `adguardhome_user=root` was not saved before the service started.
 
-On its first start, AdGuard Home opens its setup interface on TCP port `3000`. From another computer on the same network, open:
+On first start, AdGuard Home opens its setup interface on TCP port `3000`. From another computer on the same network, open:
 
 ```text
 http://<jail-ip>:3000/
 ```
 
-You should see the AdGuard Home welcome page. If it does not open, confirm that the service is running and that you used the jail's address rather than the Sylve node's address. Then check the host firewall, upstream network policy, and client-to-jail routing.
+You should see the AdGuard Home welcome page. If it does not open, confirm the service is running and that you used the jail's address rather than the Sylve node's address. Check the host firewall, upstream network policy, and client-to-jail routing.
 
 <img
   src={adGuardHomeSetup.src}
@@ -425,7 +467,7 @@ After setup, the service reloads with its saved configuration. If you selected p
 http://<jail-ip>/
 ```
 
-Return to the jail console and confirm that AdGuard Home is listening for DNS requests on both TCP and UDP port `53`:
+Return to the jail console and confirm AdGuard Home is listening for DNS on TCP and UDP port `53`:
 
 ```sh
 sockstat -4 -6 -l | grep ':53'
@@ -438,10 +480,10 @@ sockstat -4 -6 -l | grep ':53'
 
 ### Send DNS queries through the jail
 
-For a safe first test, change the DNS server on one computer or phone to the jail's IPv4 address. Browse normally, then refresh the AdGuard Home dashboard. The query and blocked-request counters should begin to increase.
+For a safe first test, set the DNS server on one computer or phone to the jail's IPv4 address. Browse normally, then refresh the AdGuard Home dashboard. Query and blocked-request counters should increase.
 
 :::caution[Give a DNS server a stable address]
-This guide initially uses DHCP because it makes the first jail easy to start. Before configuring your router or several devices to use AdGuard Home, reserve the jail's current address in your DHCP server or change the jail to an appropriate static address from its [Network](/guides/node/jails/network/) page. If the DNS server's address changes, clients configured with the old address can lose name resolution.
+This guide initially uses DHCP to make the first jail easy to start. Before pointing your router or several devices at AdGuard Home, reserve the jail's current address in your DHCP server or assign a static address from its [Network](/guides/node/jails/network/) page. If the server's address changes, clients configured with the old address lose name resolution.
 :::
 
-The jail is now running AdGuard Home in an independently addressed FreeBSD userland on the `WAN` Standard Switch. Use its [Summary](/guides/node/jails/summary/) page for lifecycle controls and logs, [Network](/guides/node/jails/network/) for later interface changes, and [Snapshots](/guides/node/jails/snapshots/) or [Backups](/guides/node/jails/backups/) before making important configuration changes.
+The jail now runs AdGuard Home in an independently addressed FreeBSD userland on the `WAN` Standard Switch. Use [Summary](/guides/node/jails/summary/) for lifecycle controls and logs, [Network](/guides/node/jails/network/) for later interface changes, and [Snapshots](/guides/node/jails/snapshots/) or [Backups](/guides/node/jails/backups/) before important configuration changes.
