@@ -3,9 +3,41 @@ title: Package Updates
 description: Check, preview and install pkgbase host package updates, and configure update monitoring and notifications.
 ---
 
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
+import overview from './updates-packages-overview.webp';
+import overviewZen from './updates-packages-overview-zen.webp';
+import check from './updates-packages-check.webp';
+import checkZen from './updates-packages-check-zen.webp';
+import details from './updates-packages-details.webp';
+import detailsZen from './updates-packages-details-zen.webp';
+import menu from './updates-packages-menu.webp';
+import menuZen from './updates-packages-menu-zen.webp';
+import menuSelected from './updates-packages-menu-selected.webp';
+import menuSelectedZen from './updates-packages-menu-selected-zen.webp';
+import previewAll from './updates-packages-preview-all.webp';
+import previewAllZen from './updates-packages-preview-all-zen.webp';
+import previewSelected from './updates-packages-preview-selected.webp';
+import previewSelectedZen from './updates-packages-preview-selected-zen.webp';
+import vulnerable from './updates-packages-vulnerable.webp';
+import vulnerableZen from './updates-packages-vulnerable-zen.webp';
+import monitoring from './updates-monitoring.webp';
+import monitoringZen from './updates-monitoring-zen.webp';
+import monitoringFrequency from './updates-monitoring-frequency.webp';
+import monitoringFrequencyZen from './updates-monitoring-frequency-zen.webp';
+import monitoringCron from './updates-monitoring-cron.webp';
+import monitoringCronZen from './updates-monitoring-cron-zen.webp';
+
 **Packages** lists every package registered on the host, including base-system and kernel packages. Updates are node-local, and only `root` or `admin` can check, audit, preview, install or change monitoring.
 
-On every Updates page, the toolbar's clock button opens [Monitoring](#monitoring) and the refresh button reloads the inventory and latest results. While an operation runs, a spinner appears next to them; select it to reopen the operation.
+On every Updates page, the refresh button reloads the inventory and latest results.
+
+<Commander>
+The toolbar's clock button opens [Monitoring](#monitoring). While an operation runs, a spinner appears next to the toolbar buttons; select it to reopen the operation.
+</Commander>
+
+<Zen>
+The Packages page has **Updates**, **Vulnerabilities**, and **Scheduled Checks** panels. While an operation runs, a status row above the panels offers **View Progress**.
+</Zen>
 
 ## Supported hosts
 
@@ -27,7 +59,14 @@ Host transactions use `pkg-static`, which must be **2.8.4 or newer in the 2.x se
 
 ## Package list
 
-![Packages page listing host packages with Version, Available, Repository and Status columns, including FreeBSD-base packages marked Update available · Base system](./updates-packages-overview.webp)
+<ModeImage
+    commander={overview}
+    zen={overviewZen}
+    alt="Packages page listing host packages with Version, Available, Repository and Status columns, including FreeBSD-base packages marked Update available · Base system"
+    zenAlt="Zen Packages page with Updates, Vulnerabilities, and Scheduled Checks panels and a package table showing Package, Version, Status, and actions"
+/>
+
+<Commander>
 
 | Column | Shows |
 | --- | --- |
@@ -43,6 +82,27 @@ Use **Filter** to narrow the list to **Vulnerable only**, **Updates available**,
 
 ![Packages filtered to Vulnerable only, showing py312-setuptools, python312 and tree-sitter-cli with their advisory counts](./updates-packages-vulnerable.webp)
 
+</Commander>
+
+<Zen>
+
+| Column | Shows |
+| --- | --- |
+| Package | The package name and origin. |
+| Version | The installed version, with the available version shown below it when an update exists. |
+| Status | Advisory count, **Update**, **Locked**, package kind labels, or **OK**; **Not Audited Lately** when the audit is stale. |
+
+Use **All**, **Vulnerable**, and **Has Update** above the table to filter it. Open a package's actions menu for **Details** and **Preview Upgrade**.
+
+<ModeImage
+    commander={vulnerable}
+    zen={vulnerableZen}
+    alt="Packages filtered to Vulnerable only, showing py312-setuptools, python312 and tree-sitter-cli with their advisory counts"
+    zenAlt="Zen Packages table filtered to Vulnerable, showing packages such as brotli, curl, dbus, and expat with their update counts"
+/>
+
+</Zen>
+
 Notices may appear above the table:
 
 - **The last check failed: …** with the reason.
@@ -52,27 +112,72 @@ Notices may appear above the table:
 
 ## Check for updates
 
-Open the **Updates** menu and select **Check for updates**. The check refreshes the repository catalogs, records which packages have newer versions, audits registered packages for known vulnerabilities and checks for a new Sylve release. **It does not install anything.** Hover the menu item to see the last successful check.
+Select <Commander inline>**Check for updates** in the **Updates** menu</Commander><Zen inline>**Check Now** in the **Updates** panel</Zen>. The check refreshes the repository catalogs, records which packages have newer versions, audits registered packages for known vulnerabilities and checks for a new Sylve release. **It does not install anything.**
 
-![Updates menu open with Check for updates and Preview all upgrades](./updates-packages-menu.webp)
+<Commander>
+Hover **Check for updates** to see the last successful check.
+</Commander>
 
-Every check, audit and preview opens an operation dialog that follows its progress. A finished check reports **Available versions are shown in Packages. Nothing was installed.** Expand **Command output** to see the `pkg` output; it opens automatically when an operation fails.
+Every check, audit and preview opens an operation dialog that follows its progress.
 
-![Check for Updates operation dialog showing Completed and "Available versions are shown in Packages. Nothing was installed."](./updates-packages-check.webp)
+<ModeImage
+    commander={check}
+    zen={checkZen}
+    alt="Check for Updates operation dialog showing Completed and Available versions are shown in Packages. Nothing was installed."
+    zenAlt="Zen Update Check dialog showing Update Check Done and the note that the package list now shows available versions, with nothing changed"
+/>
+
+<Commander>
+A finished check reports **Available versions are shown in Packages. Nothing was installed.**
+</Commander>
+
+<Zen>
+A finished check shows **Update Check Done** and notes that the package list now shows the versions you can upgrade to, with nothing changed.
+</Zen>
+
+Expand <Commander inline>**Command output**</Commander><Zen inline>**Command Output**</Zen> to see the `pkg` output; it opens automatically when an operation fails.
 
 A check records package, audit and Sylve-release results separately. If only the vulnerability feed or GitHub is unreachable, available package updates are still shown and the operation reports the failing part.
 
 ## Preview upgrades
 
-**Preview all upgrades** resolves the complete host transaction: installed base and kernel packages, regular packages and enabled third-party kernel-module repositories. Locked packages are respected. A preview downloads and installs no packages, although catalog metadata may be refreshed.
+Choose <Commander inline>**Preview all upgrades** in the **Updates** menu</Commander><Zen inline>**Preview All Upgrades** in the **Upgrade** menu</Zen>. It resolves the complete host transaction: installed base and kernel packages, regular packages and enabled third-party kernel-module repositories. Locked packages are respected. A preview downloads and installs no packages, although catalog metadata may be refreshed.
 
-![Package Upgrade Preview dialog listing FreeBSD-base upgrades, the download size, a checked Create boot environment box, an unchecked acknowledgement and the Upgrade button](./updates-packages-preview-all.webp)
+<ModeImage
+    commander={previewAll}
+    zen={previewAllZen}
+    alt="Package Upgrade Preview dialog listing FreeBSD-base upgrades, the download size, a checked Create boot environment box, an unchecked acknowledgement and the Upgrade button"
+    zenAlt="Zen Upgrade Preview dialog with Preview Ready, a table of package changes, download and space details, Create a Boot Environment First on, and the acknowledgement checkbox"
+/>
 
+<Commander>
 To preview only some regular packages, select them in the table, open **Updates** and choose **Preview selected (n)**. You can also select one package, choose **Details** and use **Preview Upgrade**.
+</Commander>
 
-![Updates menu with curl selected, showing Preview selected (1)](./updates-packages-menu-selected.webp)
+<Zen>
+To preview only some regular packages, tick them in the table, open **Upgrade**, and choose **Preview Selected (n)**. You can also open a package's actions menu, choose **Details**, and use **Preview Upgrade**.
+</Zen>
 
-![Package Upgrade Preview for the selected curl package, proposing curl and its zstd dependency](./updates-packages-preview-selected.webp)
+<ModeImage
+    commander={menu}
+    zen={menuZen}
+    alt="Updates menu open with Check for updates and Preview all upgrades"
+    zenAlt="Zen Upgrade menu open with Preview Selected and Preview All Upgrades"
+/>
+
+<ModeImage
+    commander={menuSelected}
+    zen={menuSelectedZen}
+    alt="Updates menu with curl selected, showing Preview selected (1)"
+    zenAlt="Zen Upgrade menu with curl ticked in the table, showing Preview Selected (1)"
+/>
+
+<ModeImage
+    commander={previewSelected}
+    zen={previewSelectedZen}
+    alt="Package Upgrade Preview for the selected curl package, proposing curl and its zstd dependency"
+    zenAlt="Zen Upgrade Preview for the selected curl package, proposing updates for curl and related dependencies"
+/>
 
 **Preview selected** is unavailable, with the reason shown under it, when the selection includes:
 
@@ -88,19 +193,30 @@ Repeated previews reuse repository catalogs for up to five minutes when installe
 
 ## Package details
 
+<Commander>
 Select one package and choose **Details** to see its installed and available version, repository, origin, installed size, whether it was installed manually or as a dependency, whether it is locked, its type and any known vulnerabilities with their CVEs and advisory links.
+</Commander>
 
-![Package Details dialog for python312 showing version, repository, origin, size, type and two Python advisories with CVE numbers, plus the Preview Upgrade button](./updates-packages-details.webp)
+<Zen>
+Open a package's actions menu and choose **Details**. The dialog shows **Installed**, **Available**, **Size**, **Installed As**, **Repository**, **Type**, and **Locked**, with vulnerabilities and their CVEs below.
+</Zen>
 
-**Preview Upgrade** appears only for unlocked application packages and `pkg`. Base and kernel packages show **Use Updates → Preview all upgrades for base and kernel packages.**
+<ModeImage
+    commander={details}
+    zen={detailsZen}
+    alt="Package Details dialog for python312 showing version, repository, origin, size, type and two Python advisories with CVE numbers, plus the Preview Upgrade button"
+    zenAlt="Zen python312 Details dialog showing Installed, Available, Size, Installed As, Repository, Type, Locked, and two Python vulnerabilities, with Preview Upgrade"
+/>
+
+**Preview Upgrade** appears only for unlocked application packages and `pkg`. Base and kernel packages show <Commander inline>**Use Updates → Preview all upgrades for base and kernel packages.**</Commander><Zen inline>**Use Upgrade → Preview All Upgrades**</Zen>.
 
 ## Install upgrades
 
 A preview is short-lived and single-use. The dialog shows how long it remains valid; once expired it shows **This preview expired. Request a fresh preview.**
 
 1. Review the proposed changes and command output.
-2. Keep **Create boot environment** selected when it is offered.
-3. Select **I acknowledge the upgrade impact**.
+2. Keep <Commander inline>**Create boot environment**</Commander><Zen inline>**Create a Boot Environment First**</Zen> selected when it is offered.
+3. Select <Commander inline>**I acknowledge the upgrade impact**</Commander><Zen inline>**I Understand the Impact**</Zen>.
 4. Select **Upgrade**.
 
 After approval, Sylve rechecks installed inventory, repository configuration and catalog contents, downloads and verifies the package archives, creates the boot environment and installs the packages. It also verifies pkg's actual confirmation transaction. Sylve never installs unattended and never runs `pkg autoremove`.
@@ -113,7 +229,7 @@ If an installation fails part-way, the dialog warns that some packages may have 
 
 ### Boot environments and reboots
 
-On a compatible ZFS root, **Create boot environment** is selected by default. If the boot environment cannot be created, nothing is installed. On UFS or systems without usable boot environments, the dialog shows **Boot environment unavailable**; arrange another suitable backup before acknowledging.
+On a compatible ZFS root, <Commander inline>**Create boot environment**</Commander><Zen inline>**Create a Boot Environment First**</Zen> is selected by default. If the boot environment cannot be created, nothing is installed. On UFS or systems without usable boot environments, the dialog shows <Commander inline>**Boot environment unavailable**</Commander><Zen inline>**Boot Environment Unavailable**</Zen>; arrange another suitable backup before acknowledging.
 
 A boot environment is not a backup of separate data datasets or EFI partitions, and Sylve does not activate it or roll back to it automatically.
 
@@ -127,21 +243,56 @@ Review the FreeBSD boot-loader instructions before rebooting. Updating the packa
 
 ## Monitoring
 
+<Commander>
 Select the **clock** button on any Updates page to open **Monitoring**.
+</Commander>
 
-![Monitoring dialog with Frequency set to Daily and Recent activity showing the last package check, audit, attempt and next check](./updates-monitoring.webp)
+<Zen>
+Select **Edit** in the **Scheduled Checks** panel to change the check schedule.
+</Zen>
 
-**Frequency** offers **Never**, **Every 6 hours**, **Every 12 hours** and **Daily**. Monitoring is enabled daily by default.
+<ModeImage
+    commander={monitoring}
+    zen={monitoringZen}
+    alt="Monitoring dialog with Frequency set to Daily and Recent activity showing the last package check, audit, attempt and next check"
+    zenAlt="Zen Scheduled Checks dialog showing How Often set to Every Day"
+/>
 
-![Frequency menu open with Never, Every 6 hours, Every 12 hours and Daily](./updates-monitoring-frequency.webp)
+Use <Commander inline>**Frequency**</Commander><Zen inline>**How Often**</Zen>. It offers <Commander inline>**Never**, **Every 6 hours**, **Every 12 hours**, and **Daily**</Commander><Zen inline>**Off**, **Every 6 Hours**, **Every 12 Hours**, **Every Day**, and **Custom (Cron)**</Zen>. Monitoring is enabled daily by default.
 
-To use a custom schedule, type a five-field cron expression into the frequency search and choose **Use "…"**. The dialog describes the schedule in words. Cron uses the node's local time, with weekdays `0–6` and `0` for Sunday. For example, `0 3 * * 0` runs on Sundays at 03:00. Missed or overlapping runs are skipped, not queued.
+<ModeImage
+    commander={monitoringFrequency}
+    zen={monitoringFrequencyZen}
+    alt="Frequency menu open with Never, Every 6 hours, Every 12 hours and Daily"
+    zenAlt="Zen How Often menu open with Off, Every 6 Hours, Every 12 Hours, Every Day, and Custom (Cron)"
+/>
 
-![Monitoring dialog with the custom cron expression 0 3 * * 0 described as At 03:00 AM, only on Sunday (node local time)](./updates-monitoring-cron.webp)
+<Commander>
+To use a custom schedule, type a five-field cron expression into the frequency search and choose **Use "…"**.
+</Commander>
 
-Select **Save** to apply the schedule. Each scheduled run checks for package updates, audits packages and checks the release channel chosen on the [Sylve](/guides/node/system/updates/sylve/#release-channel) page. **Scheduled runs never install updates or reboot.**
+<Zen>
+To use a custom schedule, choose **Custom (Cron)**, then enter a five-field expression in **Cron Expression**.
+</Zen>
 
+The dialog describes the schedule in words. Cron uses the node's local time, with weekdays `0–6` and `0` for Sunday. For example, `0 3 * * 0` runs on Sundays at 03:00. Missed or overlapping runs are skipped, not queued.
+
+<ModeImage
+    commander={monitoringCron}
+    zen={monitoringCronZen}
+    alt="Monitoring dialog with the custom cron expression 0 3 * * 0 described as At 03:00 AM, only on Sunday (node local time)"
+    zenAlt="Zen Scheduled Checks dialog with How Often set to Custom (Cron) and the Cron Expression 0 3 * * 0"
+/>
+
+Select <Commander inline>**Save**</Commander><Zen inline>**Save Changes**</Zen> to apply the schedule. Each scheduled run checks for package updates, audits packages and checks the release channel chosen on the [Sylve](/guides/node/system/updates/sylve/#release-channel) page. **Scheduled runs never install updates or reboot.**
+
+<Commander>
 **Recent activity** shows the **Last package check**, **Last audit**, **Last attempt** and **Next check**. After failures it also shows **Failed checks in a row** and **Failed audits in a row**, with the last error.
+</Commander>
+
+<Zen>
+The **Scheduled Checks** panel line shows the next check, last attempt, or consecutive failures. Open [History](/guides/node/system/updates/history/) to review finished checks and audits.
+</Zen>
 
 ## Notifications
 
