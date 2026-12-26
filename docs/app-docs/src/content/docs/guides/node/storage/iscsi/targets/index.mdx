@@ -201,7 +201,7 @@ Back up `/etc/ctl.conf` before the first shared-listener upgrade. Use a maintena
 After a zvol rename, disconnect clients, restore the backing path, then remove and add the affected LUN assignment. This does not delete the zvol. Test client I/O before use.
 
 :::note
-At startup, Sylve backs up unmanaged `/etc/iscsi.conf` and `/etc/ctl.conf` files as `.pre-sylve`. It does not back up each change. Do not edit generated files; later changes replace them.
+Before Sylve first writes over an unmanaged `/etc/iscsi.conf` or `/etc/ctl.conf`, it keeps the original as `.pre-sylve`. An existing backup is never replaced, and Sylve's own generated files are not backed up on each change. Do not edit generated files; later changes replace them.
 :::
 
 Take an operator snapshot before migration. `.pre-sylve` is not a backup of the preceding generated file. If saved extra text is invalid at startup, Sylve continues startup and can use the last owned file only after independent syntax, listener, and backing checks. Without a valid owned file, it skips target startup. Initiator initialization remains separate. A failure after file replacement leaves the candidate file on disk, not a previous generated copy.

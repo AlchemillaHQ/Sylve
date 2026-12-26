@@ -131,9 +131,9 @@ Select an initiator's nickname, or **Edit** in its menu, to change its address, 
 
 </Zen>
 
-Editing first removes that initiator's existing session using its current nickname, writes the new configuration, then connects the updated entry. Other initiators are left alone. When editing an existing CHAP or Mutual CHAP entry, leave a secret field empty to retain the previously stored secret; Sylve never shows saved secrets. Enter a replacement value only when intentionally rotating the credential.
+Editing first removes that initiator's existing session, if it has one, using its current nickname, writes the new configuration, then connects the updated entry. Other initiators are left alone. When editing an existing CHAP or Mutual CHAP entry, leave a secret field empty to retain the previously stored secret; Sylve never shows saved secrets. Enter a replacement value only when intentionally rotating the credential.
 
-Deleting removes that initiator's live session, then the saved entry, and writes the updated configuration. This does not erase the remote LUN, but it removes the local connection to it, so its disks disappear from the node.
+Deleting removes that initiator's live session, if it has one, then the saved entry, and writes the updated configuration. An initiator that is not connected can be edited or deleted directly. This does not erase the remote LUN, but it removes the local connection to it, so its disks disappear from the node.
 
 <Zen>
 
@@ -145,15 +145,11 @@ Deleting removes that initiator's live session, then the saved entry, and writes
 </Zen>
 
 :::caution
-Editing and deleting both close the initiator's session first. If it is not connected, there is no session to close, so the change fails and nothing is saved. Connect the initiator once, then try again.
-:::
-
-:::caution
 Sylve blocks editing, deleting, and reconnecting a connected initiator when any iSCSI disk on the node backs an imported ZFS pool, even if the pool uses another initiator's disks. This prevents an accidental session change from taking a live pool offline. Export or safely replace the dependent ZFS pool first. If Sylve cannot verify whether iSCSI storage is in use by ZFS, it blocks the change until it can verify the state safely. Only ZFS pools are checked, not UFS mounts.
 :::
 
 If a configuration change is saved but the runtime action cannot be applied, the page warns that the change is pending. The stored entry remains updated, but its connection state may not reflect the new settings until the runtime issue is resolved and the entry can be reconnected.
 
 :::note
-Sylve regenerates `/etc/iscsi.conf` whenever an initiator is created, edited, or deleted. Do not hand-edit that generated file. At startup, if the iSCSI service is on, Sylve keeps an unmanaged `/etc/iscsi.conf` as `/etc/iscsi.conf.pre-sylve` before taking it over. Turning the service on, or adding an initiator, replaces an unmanaged file without that backup, so copy any hand-written configuration first.
+Sylve regenerates `/etc/iscsi.conf` whenever an initiator is created, edited, or deleted. Do not hand-edit that generated file. Before Sylve first writes over an unmanaged `/etc/iscsi.conf`, at startup or when you turn the service on or change an initiator, it keeps the original as `/etc/iscsi.conf.pre-sylve`. An existing backup is never replaced.
 :::
