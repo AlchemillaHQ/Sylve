@@ -27,6 +27,10 @@ export function adHref(hostname: string): string {
 	return `/${hostname}/directory-services/active-directory`;
 }
 
+export function nfsHref(hostname: string): string {
+	return `/${hostname}/storage/nfs/settings`;
+}
+
 const PREFIX =
 	/^(?:(?:invalid_directory_service_config|directory_service_(?:entry_not_found|entry_in_use|operation_in_progress|unavailable)):\s*)+/;
 
@@ -86,7 +90,7 @@ export function serversProblem(text: string): string {
 	return bad ? `${bad} isn’t a valid server` : '';
 }
 
-export type Use = { label: string; note: string };
+export type Use = { label: string; note: string; nfs?: boolean };
 
 export function realmUse(realm: KerberosRealm, ad: ActiveDirectory | null): Use | null {
 	return ad?.realmId === realm.id ? { label: 'Active Directory', note: '' } : null;
@@ -94,10 +98,29 @@ export function realmUse(realm: KerberosRealm, ad: ActiveDirectory | null): Use 
 
 export const MACHINE_KEYTAB = 'AD_MACHINE_ACCOUNT';
 
-export function keytabUse(keytab: KerberosKeytab, ad: ActiveDirectory | null): Use | null {
+export function keytabUse(
+	keytab: KerberosKeytab,
+	ad: ActiveDirectory | null,
+	nfsPrincipal: string
+): Use | null {
 	if (keytab.managed) return { label: 'Active Directory', note: 'Machine Account' };
 	if (ad?.keytabId === keytab.id) return { label: 'Active Directory', note: 'Join Sign-In' };
+	if (nfsPrincipal && keytab.principals.includes(nfsPrincipal)) {
+		return { label: 'NFS', note: 'Service Principal', nfs: true };
+	}
 	return null;
+}
+
+export function nfsNeeds(
+	keytab: KerberosKeytab,
+	keytabs: KerberosKeytab[],
+	nfsPrincipal: string
+): boolean {
+	return (
+		Boolean(nfsPrincipal) &&
+		keytab.principals.includes(nfsPrincipal) &&
+		!keytabs.some((other) => other.id !== keytab.id && other.principals.includes(nfsPrincipal))
+	);
 }
 
 export function keytabNameProblem(

@@ -220,6 +220,11 @@ func (s *Service) SaveKeytab(ctx context.Context, id uint, input KeytabInput) (*
 			return nil, fmt.Errorf("%w: machine keytabs are managed automatically", ErrConflict)
 		}
 	}
+	previous := row.Principals
+	nfs, err := s.nfsPrincipal(ctx)
+	if err != nil {
+		return nil, err
+	}
 	row.Name = name
 	if input.File != "" {
 		decoded, err := base64.StdEncoding.DecodeString(input.File)
@@ -260,6 +265,13 @@ func (s *Service) SaveKeytab(ctx context.Context, id uint, input KeytabInput) (*
 		if ad.KeytabID == id && id != 0 && !slices.Contains(row.Principals, ad.KerberosPrincipal) {
 			return fmt.Errorf("%w: replacement removes AD's selected principal", ErrConflict)
 		}
+		removed, err := nfsPrincipalRemoved(tx, nfs, id, previous, row.Principals)
+		if err != nil {
+			return err
+		}
+		if removed {
+			return fmt.Errorf("%w: replacement removes the NFS service principal", ErrConflict)
+		}
 		return recordError(tx.Save(&row).Error)
 	})
 	row.Ciphertext = nil
@@ -272,6 +284,10 @@ func (s *Service) DeleteKeytab(ctx context.Context, id uint) error {
 		return err
 	}
 	defer unlock()
+	nfs, err := s.nfsPrincipal(ctx)
+	if err != nil {
+		return err
+	}
 	return s.mutateKerberos(ctx, func(tx *gorm.DB) error {
 		var row directoryModels.KerberosKeytab
 		if err := tx.First(&row, id).Error; err != nil {
@@ -284,8 +300,35 @@ func (s *Service) DeleteKeytab(ctx context.Context, id uint) error {
 		if row.Managed || ad.KeytabID == id {
 			return fmt.Errorf("%w: AD requires this keytab", ErrConflict)
 		}
+		removed, err := nfsPrincipalRemoved(tx, nfs, id, row.Principals, nil)
+		if err != nil {
+			return err
+		}
+		if removed {
+			return fmt.Errorf("%w: NFS requires this keytab", ErrConflict)
+		}
 		return tx.Delete(&row).Error
 	})
+}
+
+func (s *Service) nfsPrincipal(ctx context.Context) (string, error) {
+	if s.NFSPrincipal == nil {
+		return "", nil
+	}
+	return s.NFSPrincipal(ctx)
+}
+
+func nfsPrincipalRemoved(tx *gorm.DB, principal string, id uint, before, after []string) (bool, error) {
+	if principal == "" || !slices.Contains(before, principal) || slices.Contains(after, principal) {
+		return false, nil
+	}
+	var others []directoryModels.KerberosKeytab
+	if err := tx.Omit("Ciphertext").Where("id <> ?", id).Find(&others).Error; err != nil {
+		return false, err
+	}
+	return !slices.ContainsFunc(others, func(keytab directoryModels.KerberosKeytab) bool {
+		return slices.Contains(keytab.Principals, principal)
+	}), nil
 }
 
 func getKerberosSettings(db *gorm.DB) (directoryModels.KerberosSettings, error) {

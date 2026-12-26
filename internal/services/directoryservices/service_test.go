@@ -249,6 +249,51 @@ func TestKeytabEncryptionReplacementAndProtection(t *testing.T) {
 	}
 }
 
+func TestNFSPrincipalKeytabProtection(t *testing.T) {
+	s := newTestService(t)
+	ctx := context.Background()
+	const principal = "nfs/server.example.com@EXAMPLE.COM"
+	selected := principal
+	s.NFSPrincipal = func(context.Context) (string, error) { return selected, nil }
+	encode := func(principal string, kvno uint32) string {
+		return base64.StdEncoding.EncodeToString(testKeytab(principal, kvno, byte(kvno)))
+	}
+	first, err := s.SaveKeytab(ctx, 0, KeytabInput{Name: "nfs", File: encode(principal, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeleteKeytab(ctx, first.ID); !errors.Is(err, ErrConflict) {
+		t.Fatalf("deleted the only NFS keytab: %v", err)
+	}
+	if _, err := s.SaveKeytab(ctx, first.ID, KeytabInput{Name: "nfs", File: encode("other@EXAMPLE.COM", 2)}); !errors.Is(err, ErrConflict) {
+		t.Fatalf("replacement removed the NFS principal: %v", err)
+	}
+	if _, err := s.SaveKeytab(ctx, first.ID, KeytabInput{Name: "nfs-renamed"}); err != nil {
+		t.Fatalf("rename blocked: %v", err)
+	}
+	if _, err := s.SaveKeytab(ctx, first.ID, KeytabInput{Name: "nfs", File: encode(principal, 3)}); err != nil {
+		t.Fatalf("key rotation blocked: %v", err)
+	}
+	second, err := s.SaveKeytab(ctx, 0, KeytabInput{Name: "nfs-next", File: encode(principal, 4)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeleteKeytab(ctx, first.ID); err != nil {
+		t.Fatalf("delete blocked while another keytab provides the NFS principal: %v", err)
+	}
+	if err := s.DeleteKeytab(ctx, second.ID); !errors.Is(err, ErrConflict) {
+		t.Fatalf("deleted the last NFS keytab: %v", err)
+	}
+	selected = ""
+	if err := s.DeleteKeytab(ctx, second.ID); err != nil {
+		t.Fatalf("delete blocked without an NFS principal: %v", err)
+	}
+	s.NFSPrincipal = func(context.Context) (string, error) { return "", errors.New("nfs unavailable") }
+	if _, err := s.SaveKeytab(ctx, 0, KeytabInput{Name: "unrelated", File: encode("service@EXAMPLE.COM", 1)}); err == nil {
+		t.Fatal("ignored NFS configuration error")
+	}
+}
+
 func TestKerberosMutationRollsBackFilesAndDatabase(t *testing.T) {
 	s := newTestService(t)
 	baseline := testKeytab("legacy@OTHER.COM", 1, 1)

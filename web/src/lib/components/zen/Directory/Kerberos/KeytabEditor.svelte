@@ -25,6 +25,7 @@ under sponsorship from the FreeBSD Foundation.
 		KEYTAB_LIMIT,
 		keytabFileProblem,
 		keytabNameProblem,
+		nfsNeeds,
 		rawError,
 		readable
 	} from './kerberos';
@@ -34,6 +35,7 @@ under sponsorship from the FreeBSD Foundation.
 		keytabs,
 		keytab = null,
 		ad,
+		nfsPrincipal = '',
 		onClose,
 		onSaved
 	}: {
@@ -41,6 +43,7 @@ under sponsorship from the FreeBSD Foundation.
 		keytabs: KerberosKeytab[];
 		keytab?: KerberosKeytab | null;
 		ad: ActiveDirectory | null;
+		nfsPrincipal?: string;
 		onClose: () => void;
 		onSaved: () => void;
 	} = $props();
@@ -54,6 +57,10 @@ under sponsorship from the FreeBSD Foundation.
 	const signIn =
 		existing && untrack(() => ad?.keytabId === existing.id)
 			? untrack(() => ad?.kerberosPrincipal ?? '')
+			: '';
+	const nfs =
+		existing && untrack(() => nfsNeeds(existing, keytabs, nfsPrincipal))
+			? untrack(() => nfsPrincipal)
 			: '';
 
 	let name = $state(existing?.name ?? '');
@@ -128,6 +135,8 @@ under sponsorship from the FreeBSD Foundation.
 				return field('file', 'It has no principals');
 			case "replacement removes AD's selected principal":
 				return field('file', signIn ? `It must include ${signIn}` : 'It’s missing a principal');
+			case 'replacement removes the NFS service principal':
+				return field('file', nfs ? `It must include ${nfs}` : 'It’s missing a principal');
 			case 'an upload cannot replace managed machine principals':
 				return field('file', 'It holds this node’s machine account keys');
 			case 'truncated keytab entry':
@@ -203,7 +212,9 @@ under sponsorship from the FreeBSD Foundation.
 		label="Keytab File"
 		help={signIn
 			? `Active Directory signs in as ${signIn}, so a new file must include it. Up to 1 MiB.`
-			: 'A Kerberos keytab, up to 1 MiB.'}
+			: nfs
+				? `NFS uses ${nfs}, so a new file must include it. Up to 1 MiB.`
+				: 'A Kerberos keytab, up to 1 MiB.'}
 		error={problem('file')}
 	>
 		<div class="flex min-w-0 items-center gap-3">
