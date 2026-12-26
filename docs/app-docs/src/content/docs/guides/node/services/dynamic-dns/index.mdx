@@ -3,90 +3,104 @@ title: Dynamic DNS
 description: Keep a DNS hostname synchronized with the changing public address of a Sylve node.
 ---
 
-**Services → Dynamic DNS** updates DNS records when the address you want to publish changes. It is useful for a node behind a changing ISP address, for a WireGuard endpoint, or for a public service hosted on the node.
+import { ModeImage } from '@/components/ui-mode';
+import overview from './dynamic-dns-overview.webp';
+import overviewZen from './dynamic-dns-overview-zen.webp';
+import createBasic from './dynamic-dns-create-basic.webp';
+import createBasicZen from './dynamic-dns-create-basic-zen.webp';
 
-Each entry combines a DNS provider, hostname and record type, an address source, and an update interval. Provider credentials are stored by Sylve and are never shown again in the table.
+**Services → Dynamic DNS** updates DNS records when the address you publish changes. Use it for a node behind a changing ISP address, a WireGuard endpoint, or a public service on the node.
 
-![Dynamic DNS table with provider, record type, source, published addresses, enabled and synchronization status](./dynamic-dns-overview.webp)
+Each entry combines a provider, hostname, record type, address source, and update interval. Sylve stores provider credentials and never shows them again in the table.
+
+<ModeImage
+    commander={overview}
+    zen={overviewZen}
+    alt="Commander Dynamic DNS table showing Sylve.app and Namecheap entries with Up to date and Publication pending statuses"
+    zenAlt="Zen Dynamic DNS table showing mir.sylve.app Up to Date and sylve-dns.example.com Publishing"
+/>
 
 ## Create an entry
 
-Select **New**, choose the provider and source, then save the entry. Sylve validates provider credentials and the target before it accepts the entry.
+Select **New**, choose the provider and source, then save. Sylve validates the credentials and target before accepting the entry.
 
-![Add Dynamic DNS Entry form configured with a provider, hostname, record type, update interval, credential, and address source](./dynamic-dns-create-basic.webp)
+<ModeImage
+    commander={createBasic}
+    zen={createBasicZen}
+    alt="Commander Add Dynamic DNS Entry dialog configured with Sylve.app, mir.sylve.app, IPv4 (A), a 10-minute interval, a masked update token, STUN source, and Enabled checked"
+    zenAlt="Zen New Dynamic DNS Entry dialog configured with Sylve.app, mir.sylve.app, a masked update token, IPv4, Check Every 10, Public (STUN), and Keep It Updated enabled"
+/>
 
 | Field | Description |
 | --- | --- |
 | **Provider** | The DNS service that owns the record: **Cloudflare**, **ClouDNS**, **Namecheap**, or **Sylve.app**. |
-| **Hostname** | The full record name to update, such as `home.example.com`. A Sylve.app entry must match the hostname assigned to that update token. |
+| **Hostname** | Full record name to update, such as `home.example.com`. A Sylve.app entry must match the hostname assigned to its update token. |
 | **Record Type** | **A** for IPv4, **AAAA** for IPv6, or **IPv4 + IPv6** for both. Namecheap supports A records only in this interface. |
-| **Interval** | How often enabled entries are considered for synchronization. Enter whole minutes from 1 to 1440. The default is 10 minutes. |
-| **Credential** | A Cloudflare API token, ClouDNS API password, Namecheap Dynamic DNS password, or per-hostname Sylve.app update token. When editing without changing provider, leave it blank to keep the stored credential. |
-| **ClouDNS API User ID** | Required for ClouDNS. Use the numeric API user ID created under **API & Resellers**, not your account login. |
-| **Namecheap Domain** | Required for Namecheap. Use the exact domain shown by Namecheap, such as `example.com`. |
-| **Enabled** | Includes the entry in scheduled synchronization. A disabled entry keeps its saved settings but is skipped by the worker. |
+| **Interval** | How often enabled entries are considered for synchronization, in whole minutes from 1 to 1440. Default: 10. |
+| **Credential** | Cloudflare API token, ClouDNS API password, Namecheap Dynamic DNS password, or per-hostname Sylve.app update token. When editing without changing provider, leave blank to keep the stored credential. |
+| **ClouDNS API User ID** | Numeric API user ID created under **API & Resellers** (not your account login). |
+| **Namecheap Domain** | Exact domain shown by Namecheap, such as `example.com`. |
+| **Enabled** | Includes the entry in scheduled synchronization. Disabled entries keep their settings but are skipped by the worker. |
 
 ### ClouDNS credentials and behavior
 
-ClouDNS authenticates API requests with an API user ID and a separate API password. In the ClouDNS control panel, open **API & Resellers**, create an API user, and use the generated numeric ID together with the password you set. The API password is not your ClouDNS account password.
+ClouDNS authenticates API requests with an API user ID and a separate API password. In the ClouDNS control panel, open **API & Resellers**, create an API user, and use its numeric ID with the password you set. This is not your ClouDNS account password.
 
-If you restrict the API user to specific IP addresses, include the public address the node uses for outbound API requests. Only primary API users are supported in this version; sub-users cannot be selected.
+If the API user is restricted to specific IP addresses, include the node's public outbound address. Only primary API users are supported; sub-users cannot be selected.
 
-Sylve creates the record when the exact hostname and record type do not exist in the zone, then manages all active plain records for that name and type. A hostname whose records exist but are all inactive is rejected with an error instead of being replaced, so activate the intended record in ClouDNS or delete it first.
+Sylve creates the record when the exact hostname and record type do not exist in the zone, then manages all active plain records for that name and type. If records exist but are all inactive, Sylve rejects the hostname instead of replacing them; activate the intended record in ClouDNS or delete it first.
 
-A successful ClouDNS sync confirms that the ClouDNS API accepted the change. Authoritative name servers and resolver caches can lag behind the API response, so treat the **Up to date** state as a report of the configured provider state rather than proof of global propagation.
+A successful ClouDNS sync confirms the API accepted the change. Authoritative name servers and resolver caches can lag behind, so treat **Up to date** as the configured provider state, not proof of global propagation.
 
 ### Free Sylve.app hostname and managed TLS
 
-[Sylve.app](https://sylve.app) is completely free and can provide a free subdomain such as `your-node.sylve.app`. Create the hostname there, then add its per-hostname update token to a **Sylve.app** Dynamic DNS entry in Sylve.
+[Sylve.app](https://sylve.app) is free and provides a subdomain such as `your-node.sylve.app`. Create the hostname there, then add its per-hostname update token as a **Sylve.app** Dynamic DNS entry.
 
-That entry is more than a DNS updater: it can be selected by **Services → Certificates** to obtain a free **Sylve.app Managed** TLS certificate for the same hostname. The certificate private key is generated and retained on the Sylve node. Sylve.app receives a certificate signing request, not the private key.
+The entry can also be selected in **Services → Certificates** to obtain a free **Sylve.app Managed** TLS certificate for the same hostname. The private key is generated and retained on the node; Sylve.app receives only a certificate signing request.
 
-Once a managed certificate references the entry, its identity is protected. Sylve blocks deletion of the entry and prevents changes to its provider or hostname until the managed certificate is deleted. This keeps DNS publication and certificate issuance bound to the same hostname.
+Once a managed certificate references the entry, Sylve blocks deleting it and prevents changing its provider or hostname until the certificate is deleted, keeping DNS and certificate issuance bound to the same hostname.
 
 ### Choose the address source
 
 | Source | Use it when | Configuration |
 | --- | --- | --- |
-| **STUN** | You need the public address as seen from the internet, which is common behind NAT. | Specify a STUN server. The default is `stun.l.google.com:19302`. |
-| **Interface** | The address assigned to a node interface is the address you want in DNS. | Select an eligible network interface, bridge, or WireGuard server interface. Loopback and jail `epair` interfaces are not offered. |
-| **Manual** | You need to publish a fixed address that Sylve should not discover itself. | Enter the IPv4 address, IPv6 address, or both required by the selected record type. |
+| **STUN** | Use the public address as seen from the internet, common behind NAT. | Specify a STUN server. The default is `stun.l.google.com:19302`. |
+| **Interface** | Publish the address assigned to a node interface. | Select an eligible network interface, bridge, or WireGuard server interface. Loopback and jail `epair` interfaces are not offered. |
+| **Manual** | Publish a fixed address that Sylve should not discover. | Enter the IPv4 address, IPv6 address, or both required by the selected record type. |
 
 :::note
-For **IPv4 + IPv6**, a source may provide only one family at a particular time. The table reports a partial result when only one record family was updated successfully.
+For **IPv4 + IPv6**, a source may provide only one family at a time. The table reports a partial result when only one family was updated.
 :::
 
 ## Monitor and sync
 
-Select an entry and choose **Sync** to request an update immediately. The scheduled worker checks enabled entries every minute and syncs each one when its configured interval is due.
+Select an entry and choose **Sync** to request an update immediately. **Sync** also runs for a disabled entry, but it does not bypass a scheduled retry or publication check; until that time passes, Sylve returns the stored state without another provider request. The scheduled worker checks enabled entries every minute and syncs each when its configured interval or retry time is due.
 
 | Table state | Meaning |
 | --- | --- |
 | **Up to date** | The provider confirms the requested address is published. |
-| **Partial** | One address family was updated, while the other was unavailable or failed. Review the entry's Last Error. |
-| **Publication pending** | The provider accepted or is still propagating an update. Sylve checks again after its retry time. |
-| **Error** | The update failed. Select **Last Error** to open and copy the complete error message. |
-| **Retry** | A transient provider failure has scheduled the next attempt. The table shows its time and the number of failed attempts. |
+| **Partial** | One address family was updated while the other was unavailable or failed. Review **Last Error**. |
+| **Publication pending** | Provider accepted or is still propagating an update; Sylve checks again after the retry time. |
+| **Error** | Update failed. Select **Last Error** to open and copy the message. |
+| **Retry** | Transient failure scheduled the next attempt; the table shows its time and failed attempts. |
 
-A non-retryable provider error disables the entry automatically; fix the reported cause, then edit and enable it again. For an enabled entry, transient failures schedule retries with increasing delay and leave it enabled.
+Non-retryable provider errors disable the entry automatically; fix the cause, then edit and enable it again. Transient failures keep it enabled and schedule retries with increasing delay.
 
-Select an entry and choose **Sync** to request an update immediately. **Sync** can also run for a disabled entry, but it does not bypass a scheduled retry or publication check; until that time passes, Sylve returns the stored state without another provider request. The scheduled worker checks enabled entries every minute and syncs each one when its configured interval or retry time is due.
-
-The **Refresh** action reloads entries, interfaces, and switches. It does not force a provider update. Use **Sync** for that.
+**Refresh** reloads entries, interfaces, and switches; it does not force a provider update. Use **Sync** for that.
 
 ## Edit and delete safely
 
-Select an entry to edit or delete it. Sylve prevents overlapping entries from managing the same provider hostname and record family. For example, an `A` entry conflicts with an existing combined `A + AAAA` entry for the same provider hostname.
+Select an entry to edit or delete it. Sylve prevents overlapping entries for the same provider hostname and record family; for example, an `A` entry conflicts with a combined `A + AAAA` entry.
 
 A Dynamic DNS entry that backs a **Sylve.app Managed** certificate has extra protection:
 
 - You cannot delete it while the managed certificate exists.
 - You cannot change its provider or hostname while that certificate uses it.
 
-Delete the managed certificate first if you genuinely need to replace that Dynamic DNS identity. This prevents the certificate and DNS record from becoming disconnected.
+To replace that Dynamic DNS identity, delete the managed certificate first so DNS and certificate issuance do not become disconnected.
 
 ## Use Dynamic DNS with certificates
 
-Create and verify the Dynamic DNS entry first, then create a **Sylve.app Managed** certificate from **Services → Certificates**. The certificate form lists eligible Sylve.app entries with configured credentials and uses the selected entry's hostname as the certificate domain.
+Create and verify the Dynamic DNS entry first, then create a **Sylve.app Managed** certificate from **Services → Certificates**. The form lists eligible Sylve.app entries with configured credentials and uses the selected entry's hostname as the certificate domain.
 
-For direct Let's Encrypt certificates, a Dynamic DNS entry can keep the hostname current, but you still need to expose TCP port 443 publicly for TLS-ALPN-01 validation.
+A Dynamic DNS entry can keep the hostname current for a direct Let's Encrypt certificate, but TCP port 443 must still be publicly reachable for TLS-ALPN-01 validation.
