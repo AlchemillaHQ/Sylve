@@ -3,6 +3,13 @@ title: Sylve Updates
 description: Check the running Sylve build, choose a release channel and update a standalone Sylve installation.
 ---
 
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
+import overview from './updates-sylve-overview.webp';
+import overviewZen from './updates-sylve-overview-zen.webp';
+import channel from './updates-sylve-channel.webp';
+import channelZen from './updates-sylve-channel-zen.webp';
+import preview from './updates-sylve-preview.webp';
+
 **System → Updates → Sylve** shows the running build and, for standalone installations, newer Sylve releases.
 
 :::caution[Updating Sylve can affect protected guests]
@@ -11,9 +18,20 @@ Updating Sylve restarts its management service through the normal graceful resta
 
 ## Current build
 
-![Sylve page with the Current Build card and the Sylve Updates card showing the Rolling Releases channel, a latest eligible build marked Update available and the Update & restart button](./updates-sylve-overview.webp)
+<ModeImage
+    commander={overview}
+    zen={overviewZen}
+    alt="Sylve page with the Current Build card and the Sylve Updates card showing the Rolling Releases channel, a latest eligible build marked Update available and the Update & restart button"
+    zenAlt="Zen Sylve page with Installed 0.3.1, Latest Release Not Checked, Release Channel Rolling, and a notice that this manual build cannot update itself"
+/>
 
+<Commander>
 **Current Build** shows the running **Version**, **Built at**, **Commit**, **Installation** and **Executable**. **Installation** is one of:
+</Commander>
+
+<Zen>
+The **Installed** panel shows the running version, build date, commit, and whether it is **Standalone**, **From a Package**, or **Manual Build**. The **Latest Release** panel shows **Not Checked**, **Up to Date**, **Nothing Newer**, **Check Failed**, or **Unavailable** with the reason.
+</Zen>
 
 | Installation | Meaning |
 | --- | --- |
@@ -26,31 +44,72 @@ A modified package installation must be repaired, or explicitly converted to sta
 
 ## Release channel
 
+<Commander>
 Choose the **Release channel** in the **Sylve Updates** card:
 
 - **Rolling Releases - Recommended:** the latest official `tip` build.
 - **Tagged Releases - Not recommended:** the latest published tagged release. These are updated less often.
+</Commander>
 
-![Release channel menu open with Rolling Releases - Recommended selected and Tagged Releases - Not recommended](./updates-sylve-channel.webp)
+<Zen>
+Select **Edit** in the **Release Channel** panel:
 
-The channel is saved as soon as you choose it and is checked immediately. Scheduled [monitoring](/guides/node/system/updates/packages/#monitoring) uses the same channel.
+- **Rolling (Recommended):** every commit on the main branch, as soon as it builds.
+- **Tagged:** versioned releases only, updated less often.
+</Zen>
+
+<ModeImage
+    commander={channel}
+    zen={channelZen}
+    alt="Release channel menu open with Rolling Releases - Recommended selected and Tagged Releases - Not recommended"
+    zenAlt="Zen Release Channel dialog with Rolling (Recommended) selected and Tagged available"
+/>
+
+<Commander>
+The channel is saved as soon as you choose it and is checked immediately.
+</Commander>
+
+<Zen>
+Select **Save Changes** in the Release Channel dialog to save the selection; the channel is checked immediately.
+</Zen>
+
+Scheduled [monitoring](/guides/node/system/updates/packages/#monitoring) uses the same channel.
 
 ## Check for a new release
 
-Opening the page does not contact GitHub: it shows the release stored by the last check, with **Last checked**. Select **Check For Updates** to ask GitHub now. The card then shows one of:
+Opening the page does not contact GitHub: it shows the release stored by the last check. <Commander inline>With **Last checked**, select **Check For Updates** to ask GitHub now.</Commander><Zen inline>Select **Check Now** in the **Latest Release** panel to ask GitHub now.</Zen> The card or panel then shows one of:
 
 - **Latest eligible build**, marked **Update available**, with its **Version**, **Built at**, **Commit** and the FreeBSD release it was **Built for**;
-- **Sylve is up to date.** or **No newer eligible release.**;
-- **Update incompatible** when the release needs a newer FreeBSD userland, or **Check unavailable** with the reason.
+- **Sylve is up to date.** or **No newer eligible release.** (Zen: **Up to Date** or **Nothing Newer**);
+- **Update incompatible** when the release needs a newer FreeBSD userland, or **Check unavailable** with the reason (in Zen, **Check Failed** or **Unavailable**).
 
 Lower Sylve versions are never offered. A rolling `0.3.1` cannot switch to tagged `0.3.1`, but it can move to a higher tagged version. Builds of the same version are ordered by their embedded build time; older or ambiguous builds are blocked. Older binaries without a build timestamp show **Unknown** for **Built at** and cannot take same-version updates; install a timestamped official build manually once, or update to a higher version.
 
 ## Update and restart
 
-Select **Update & restart**. Sylve resolves and verifies the release again and opens **Update Sylve** with the exact **Release**, **Commit**, **Built at**, **SHA-256** and **Built for** values that will be installed.
+<Commander>
+Select **Update & restart**.
+</Commander>
 
-![Update Sylve dialog showing Ready to update with the rolling release, commit, build time, SHA-256 and FreeBSD version, the restart warning and the acknowledgement checkbox](./updates-sylve-preview.webp)
+<Zen>
+For a standalone installation, select **Update Sylve…**.
+</Zen>
 
-Select **I acknowledge the restart and maintenance impact**, then **Update & restart**. Sylve downloads the release, checks its checksum, commit and build time, replaces the executable and restarts. The page shows a restart overlay and reconnects automatically, then reopens the operation. Completion is recorded only after the new process reports the expected version, commit and build time.
+Sylve resolves and verifies the release again and opens <Commander inline>**Update Sylve**</Commander><Zen inline>**Sylve Update Preview**</Zen> with the exact **Release**, **Commit**, **Built at**, **SHA-256** and **Built for** values that will be installed.
+
+<ModeImage
+    commander={preview}
+    alt="Update Sylve dialog showing Ready to update with the rolling release, commit, build time, SHA-256 and FreeBSD version, the restart warning and the acknowledgement checkbox"
+/>
+
+<Commander>
+Select **I acknowledge the restart and maintenance impact**, then **Update & restart**.
+</Commander>
+
+<Zen>
+Turn on the acknowledgement checkbox for the restart and maintenance impact, then confirm with **Update and Restart**.
+</Zen>
+
+Sylve downloads the release, checks its checksum, commit and build time, replaces the executable and restarts. The page shows a restart overlay and reconnects automatically, then reopens the operation. Completion is recorded only after the new process reports the expected version, commit and build time.
 
 The previous executable is kept as `/usr/local/sbin/sylve.prev` until the next update. To roll back by hand, stop Sylve, move `sylve.prev` over `/usr/local/sbin/sylve` and start Sylve again. There is no automatic downgrade or database rollback, and a newer build may already have migrated the database.
