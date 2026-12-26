@@ -3,49 +3,68 @@ title: Cloud-Init Templates
 description: Save reusable cloud-init documents and apply them while creating virtual machines.
 ---
 
-import overview from "./cloud-init-templates-overview.webp";
-import create from "./cloud-init-template-create.webp";
-import presets from "./cloud-init-template-presets.webp";
-import vmUseTemplate from "./cloud-init-vm-use-template.webp";
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
+import overview from './cloud-init-templates-overview.webp';
+import overviewZen from './cloud-init-templates-overview-zen.webp';
+import create from './cloud-init-template-create.webp';
+import createZen from './cloud-init-template-create-zen.webp';
+import presets from './cloud-init-template-presets.webp';
+import presetsZen from './cloud-init-template-presets-zen.webp';
+import vmUseTemplate from './cloud-init-vm-use-template.webp';
+import vmUseTemplateZen from './cloud-init-vm-use-template-zen.webp';
 
-Cloud-init configures a compatible virtual machine on its first boot. A template stores three cloud-init documents that you can copy into a new VM: **User Data**, **Meta Data**, and optional **Network Config**. Use it to consistently create users, install packages, add SSH keys, set hostnames, or configure a static network address.
+Cloud-init configures a compatible VM on first boot. A template stores three cloud-init documents to copy into a new VM: **User Data**, **Meta Data**, and optional **Network Config**. Use a template to create users, install packages, add SSH keys, set hostnames, or configure a static network address consistently.
 
-Templates are stored on the selected node. They are reusable starting points, not a live link: when you select a template during VM creation, Sylve copies its content into that VM. Editing or deleting the template later does not change VMs that already used it.
+Templates are stored on the selected node. They are reusable starting points, not live links: selecting one during VM creation copies its content into that VM. Later edits or deletion do not change existing VMs.
+
+Find it at <Commander inline>**Utilities → Cloud-Init Templates**</Commander><Zen inline>**Tools → Cloud Init Templates**</Zen>.
 
 ## What to prepare
 
-Cloud-init must be supported by the guest image. Cloud images for Debian, Ubuntu, Rocky Linux, and many FreeBSD images normally include it. When creating the VM, the selected installation media must be a Downloader entry whose **Type** is **Cloud-Init**. Sylve rejects regular `Base RootFS` and `Uncategorized` downloads for this workflow, even if their contents might otherwise be bootable.
+The guest image must support cloud-init. Debian, Ubuntu, Rocky Linux, and many FreeBSD cloud images include it. For VM creation, the installation media must be a Downloader entry with <Commander inline>**Download Type**</Commander><Zen inline>**Type**</Zen> set to <Commander inline>**Cloud-Init**</Commander><Zen inline>**Cloud Image**</Zen>. Sylve rejects regular `Base / RootFS` and `Uncategorized` downloads, even if they are bootable.
 
-Choose **Cloud-Init** as the type when downloading, importing, or uploading the cloud image in **Utilities → Downloader**. This marks the media as cloud-init capable so Sylve can use it during VM creation.
+Choose <Commander inline>**Cloud-Init**</Commander><Zen inline>**Cloud Image**</Zen> as the type when downloading, importing, or uploading a cloud image in <Commander inline>**Utilities → Downloader**</Commander><Zen inline>**Tools → Downloader**</Zen>. This marks the media as cloud-init capable for VM creation.
 
-Keep secrets out of general-purpose templates where possible. A template can contain users, password hashes, SSH public keys, and application configuration. Treat the page and its audit history as administrative data.
+Keep secrets out of general-purpose templates where possible. Templates can contain users, password hashes, SSH public keys, and application configuration; treat the page and its audit history as administrative data.
 
 ## Create a template
 
-Choose **New** to open the template editor. **Name**, **User Data**, and **Meta Data** are required. **Network Config** is optional, but its field is always saved, even when it is empty.
+<Commander>
+Choose **New** to open the template editor.
+</Commander>
 
-<img
-  src={overview.src}
-  alt="Cloud-Init Templates table showing reusable templates and previews of their User Data, Meta Data, and Network Config documents"
+<Zen>
+Choose **New Template** to open the editor. **Start From** fills the documents from a built-in example.
+</Zen>
+
+**Name**, **User Data**, and **Meta Data** are required. **Network Config** is optional, but is always saved, even when empty.
+
+<ModeImage
+    commander={overview}
+    zen={overviewZen}
+    alt="Cloud-Init Templates table showing reusable templates and previews of their User Data, Meta Data, and Network Config documents"
+    zenAlt="Zen Cloud Init Templates table listing Debian static IP, Debian web server (DHCP), and Docker templates with their users, network mode, and update time"
 />
 
-<img
-  src={create.src}
-  alt="Create Cloud-Init Template dialog with a template name and editable User Data, Meta Data, and Network Config documents"
+<ModeImage
+    commander={create}
+    zen={createZen}
+    alt="Create Cloud-Init Template dialog with a template name and editable User Data, Meta Data, and Network Config documents"
+    zenAlt="Zen New Template dialog with the name Docker Host, Start From Docker Host, and the Docker example's User Data, Meta Data, and Network Config"
 />
 
 | Field | What it controls |
 | --- | --- |
-| **Name** | Required display name for choosing the template later. Names are trimmed, support up to 255 characters, and must be unique without regard to case. |
-| **User Data** | Required cloud-config document. This is where you define users, SSH keys, packages, commands, hostname behavior, and other first-boot actions. Start it with `#cloud-config`. |
-| **Meta Data** | Required instance identity document. It commonly contains `instance-id` and `local-hostname`. |
-| **Network Config** | Optional cloud-init network document. Leave it empty when the guest should use its normal DHCP behavior. |
+| **Name** | Required display name for choosing the template later. Trimmed, up to 255 characters, unique regardless of case. |
+| **User Data** | Required cloud-config document. Defines users, SSH keys, packages, commands, hostname behavior, and other first-boot actions. Start it with `#cloud-config`. |
+| **Meta Data** | Required instance identity document, commonly containing `instance-id` and `local-hostname`. |
+| **Network Config** | Optional cloud-init network document. Leave empty for the guest's normal DHCP behavior. |
 
-The template library checks that these required documents are present, but it stores their content as text. Sylve validates cloud-init YAML when the configuration is applied to a VM, so test a new template with a disposable VM before using it broadly.
+The library checks required documents are present but stores their content as text. Sylve validates cloud-init YAML when applying it to a VM, so test new templates with a disposable VM before broader use.
 
 ### Minimal DHCP template
 
-Use a distinct `instance-id` for each independent VM. The following template lets the guest obtain networking through DHCP:
+Use a distinct `instance-id` for each VM. This template lets the guest get networking through DHCP:
 
 ```yaml title="User Data"
 #cloud-config
@@ -69,7 +88,7 @@ Leave **Network Config** empty for this example.
 
 ### Static-network example
 
-For a guest that uses cloud-init networking, add a document matching its interface name. Debian-style guests commonly use names such as `ens3` or `enp0s3`; FreeBSD examples in the built-in presets use `em0`.
+For cloud-init networking, add a document matching the guest interface name. Debian-style guests commonly use `ens3` or `enp0s3`; built-in FreeBSD presets use `em0`.
 
 ```yaml title="Network Config"
 version: 2
@@ -87,36 +106,62 @@ ethernets:
         - 1.0.0.1
 ```
 
-Do not reuse this example unchanged. Select an unused address and the interface name that exists in the guest.
+Do not reuse this example unchanged. Choose an unused address and an interface name that exists in the guest.
 
 ## Start from a built-in preset
 
-The button beside **User Data** opens a preset picker. The available presets are **Simple**, **FreeBSD with Static IP**, **Debian with Static IP**, and **Docker**. Selecting one fills all three documents and sets the template name. Review and edit the generated hostname, instance ID, usernames, SSH identity, network addresses, and package choices before saving.
+<Commander>
+The button beside **User Data** opens a preset picker with **Simple**, **FreeBSD with Static IP**, **Debian with Static IP**, and **Docker**. Selecting one fills all three documents and sets the template name.
+</Commander>
 
-<img
-  src={presets.src}
-  alt="Cloud-Init Template preset selector offering Simple, FreeBSD with Static IP, Debian with Static IP, and Docker templates"
+<Zen>
+Choose a preset in **Start From**: **Simple**, **FreeBSD With Static IP**, **Debian With Static IP**, or **Docker Host**. Selecting one fills all three documents; **Blank** clears them.
+</Zen>
+
+Review and edit the generated hostname, instance ID, usernames, SSH identity, network addresses, and package choices before saving.
+
+<ModeImage
+    commander={presets}
+    zen={presetsZen}
+    alt="Cloud-Init Template preset selector offering Simple, FreeBSD with Static IP, Debian with Static IP, and Docker templates"
+    zenAlt="Zen New Template dialog with the Start From menu open showing Blank, Simple, FreeBSD With Static IP, Debian With Static IP, and Docker Host"
 />
 
-The presets are convenience starting points. They do not discover guest interfaces, reserve an IP address, create a DHCP lease, or verify that a referenced GitHub account or SSH key is correct.
+Presets are convenience starting points. They do not discover guest interfaces, reserve IP addresses, create DHCP leases, or verify referenced GitHub accounts or SSH keys.
 
 ## Use a template for a new VM
 
-While creating a VM, open **Advanced**, enable **Cloud-Init**, then use the template button beside **Cloud-Init User Data**. Choose a template and Sylve fills the VM's User Data, Meta Data, and Network Config fields. Review the copied values before creating the VM.
+<Commander>
+While creating a VM, open **Advanced**, enable **Cloud-Init**, and use the template button beside **Cloud-Init User Data**. Choosing a template fills the VM's **User Data**, **Meta Data**, and **Network Config** fields.
+</Commander>
 
-<img
-  src={vmUseTemplate.src}
-  alt="Virtual machine creation Advanced section with Cloud-Init enabled and an existing Cloud-Init template selected to populate the three configuration fields"
+<Zen>
+While creating a VM, open **Cloud-Init & Extras**, enable **Cloud-Init**, and choose a template in **Template**. Sylve fills the VM's **User Data**, **Meta Data**, and **Network Config** fields.
+</Zen>
+
+Review the copied values before creating the VM.
+
+<ModeImage
+    commander={vmUseTemplate}
+    zen={vmUseTemplateZen}
+    alt="Virtual machine creation Advanced section with Cloud-Init enabled and an existing Cloud-Init template selected to populate the three configuration fields"
+    zenAlt="Zen New VM wizard on Cloud-Init & Extras with Cloud-Init enabled, Template set to Docker, and the template's User Data, Meta Data, and Network Config filled in"
 />
 
-Sylve creates a `cidata` ISO containing the cloud-init documents for the VM. You can later open the VM's Cloud Init option to change or clear the three documents, but the VM must be shut off for that operation. User Data and Meta Data must either both be provided or both be empty; Network Config may be present by itself when needed.
+Sylve creates a `cidata` ISO containing the VM's cloud-init documents. You can later open the VM's Cloud Init option to change or clear the three documents; the VM must be shut off. **User Data** and **Meta Data** must both be provided or both be empty; **Network Config** can appear alone.
 
 ## Edit and delete templates
 
-Select one row to reveal **Edit** and **Delete**. Editing replaces all three stored documents. In particular, clearing Network Config is an explicit change, so a template can be switched back to DHCP behavior.
+<Commander>
+Select a row to reveal **Edit** and **Delete**. Editing replaces all three stored documents. Clearing **Network Config** is an explicit change, so a template can switch back to DHCP behavior.
+</Commander>
 
-Deleting a template removes only the reusable library entry. It does not remove a cloud-init ISO or configuration already copied to a VM.
+<Zen>
+Open a template's actions menu to choose **Edit…**, **Duplicate…**, or **Delete…**. Editing replaces all three stored documents. Clearing **Network Config** is an explicit change, so a template can switch back to DHCP behavior.
+</Zen>
+
+Deleting a template removes only the library entry, not a cloud-init ISO or configuration already copied to a VM.
 
 :::note
-Cloud-init normally runs only during a guest's first boot for a given instance identity. To provision another VM from the same starting content, give it a new `instance-id` and hostname. For changes to an existing guest, use its normal configuration-management workflow unless that guest is deliberately configured to re-run cloud-init modules.
+Cloud-init normally runs only on a guest's first boot for a given instance identity. To provision another VM from the same content, give it a new `instance-id` and hostname. For changes to an existing guest, use its normal configuration-management workflow unless it is deliberately configured to re-run cloud-init modules.
 :::
