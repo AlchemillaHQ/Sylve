@@ -3,25 +3,55 @@ title: Tunables
 description: View and persist writable FreeBSD sysctl values through Sylve.
 ---
 
-Tunables lists the node’s FreeBSD sysctl values. Use this page only when you understand the setting you are changing and have a specific workload or operating-system requirement.
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
+import overview from './system-tunables-overview.webp';
+import overviewZen from './system-tunables-overview-zen.webp';
+import edit from './system-tunable-edit.webp';
+import editZen from './system-tunable-edit-zen.webp';
 
-The table shows each tunable’s name, current value, type, and whether the operating system marks it writable. Select a value to view it in full. Only writable values can be edited. Writable is **No** for kernel read-only values and for two tunables Sylve manages for standard switches: `net.link.bridge.inherit_mac` and `net.inet6.ip6.rfc6204w3`.
+Tunables lists the node's FreeBSD sysctl values. Use this page only when you understand the setting you are changing and have a specific workload or operating-system requirement.
 
-![Tunables table showing FreeBSD sysctl names, values, types, writable states, and the Configured Only control](./system-tunables-overview.webp)
+<ModeImage
+    commander={overview}
+    zen={overviewZen}
+    alt="Tunables table showing FreeBSD sysctl names, values, types, writable states, and the Configured Only control"
+    zenAlt="Zen Tunables table with Name, Value, Type, and Status columns, All and Set by Sylve filters, and tunable actions"
+/>
+
+<Commander>
+The table shows each tunable's name, current value, type, and whether the operating system marks it writable. Select a value to view it in full. Only writable values can be edited. Writable is **No** for kernel read-only values and for two tunables Sylve manages for standard switches: `net.link.bridge.inherit_mac` and `net.inet6.ip6.rfc6204w3`.
+</Commander>
+
+<Zen>
+The table shows each tunable's **Name**, **Value**, **Type**, and **Status**: **Set by Sylve**, **Writable**, or **Read-Only**. Select a writable tunable's name to edit it, or use its actions menu to choose **Edit Value…**, **View Value**, or **Stop Managing…**.
+</Zen>
 
 When you save a writable value, Sylve applies it and stores the requested value. Sylve reapplies stored tunables during startup, so this page is for persistent configuration rather than a temporary shell experiment.
 
-Use **Configured Only** to show only tunables that Sylve has stored. It is the safest way to audit values managed through this interface.
+Use <Commander inline>**Configured Only**</Commander><Zen inline>**Set by Sylve**</Zen> to show only tunables that Sylve has stored. It is the safest way to audit values managed through this interface.
 
-![Edit Tunable dialog for a writable FreeBSD sysctl value](./system-tunable-edit.webp)
+<ModeImage
+    commander={edit}
+    zen={editZen}
+    alt="Edit Tunable dialog for a writable FreeBSD sysctl value"
+    zenAlt="Zen Edit dialog for kern.maxfiles with the Value field and Save Changes"
+/>
 
 ## `vfs.zfs.arc.max` and automatic ARC tuning
 
 `vfs.zfs.arc.max` sets the maximum amount of memory ZFS may use for its Adaptive Replacement Cache, or ARC. Its value is expressed in bytes.
 
-When the node configuration enables `zfs.tune`, Sylve automatically sets this value at startup to 10% of the host’s memory, capped at 16 GiB. Saving `vfs.zfs.arc.max` through Tunables is different from saving an ordinary setting: Sylve treats it as your explicit override and skips that automatic calculation on later startups.
+When the node configuration enables `zfs.tune`, Sylve automatically sets this value at startup to 10% of the host's memory, capped at 16 GiB. Saving `vfs.zfs.arc.max` through Tunables is different from saving an ordinary setting: Sylve treats it as your explicit override and skips that automatic calculation on later startups.
 
-Use an explicit override only when you have sized ARC intentionally for the node’s workload and available memory. Tunables currently persists edited values and does not provide a UI action to remove a stored override, so treat this as a long-term configuration choice rather than a temporary experiment.
+Use an explicit override only when you have sized ARC intentionally for the node's workload and available memory.
+
+<Commander>
+Tunables persists edited values without a UI action to remove a stored override; treat it as a long-term configuration choice rather than a temporary experiment.
+</Commander>
+
+<Zen>
+To remove a stored override, choose **Stop Managing…** from the tunable's actions menu and confirm. Sylve stops applying it at boot; the current value stays until the next reboot, when FreeBSD's default or `/etc/sysctl.conf` applies.
+</Zen>
 
 :::caution
 Sysctl settings can affect networking, memory use, storage behavior, and system stability. Record the original value before changing one, change only one setting at a time, and keep console access available when modifying network-related values.
