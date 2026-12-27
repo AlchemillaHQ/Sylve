@@ -3,75 +3,86 @@ title: Console
 description: Access a running VM through its graphical VNC or text-based serial console.
 ---
 
-import vncConsole from "./vm-console-vnc.webp";
-import serialConsole from "./vm-console-serial.webp";
-import serialControl from "./vm-console-serial-control.webp";
-import consoleSettings from "./vm-console-settings.webp";
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
+import vncConsole from './vm-console-vnc.webp';
+import vncConsoleZen from './vm-console-vnc-zen.webp';
+import serialConsole from './vm-console-serial.webp';
+import serialConsoleZen from './vm-console-serial-zen.webp';
+import serialControl from './vm-console-serial-control.webp';
+import serialControlZen from './vm-console-serial-control-zen.webp';
+import consoleSettings from './vm-console-settings.webp';
+import consoleSettingsZen from './vm-console-settings-zen.webp';
 
-The **Console** page provides browser-based access to a running VM. It shows VNC, serial, or both, depending on the VM's hardware configuration. When both are enabled, use the toolbar to switch between them.
+The **Console** page gives browser access to a running VM through VNC, the serial console, or both, depending on the VM's [hardware](/guides/node/virtual-machines/hardware/). <Commander inline>When both are on, use **Switch to Serial Console** or **Switch to VNC Console** to change between them.</Commander><Zen inline>When both are on, use the **VNC** and **Serial** tabs to change between them, and the full-screen button to fill the screen.</Zen> Opening the console needs the **Guest.Console** permission on the VM.
 
 :::note
-The VM must be running before its console is available. A powered-off VM shows a status message instead of a console.
+The console works while the VM is running, paused, or shutting down. A stopped or crashed VM shows a message instead.
 :::
 
 ## Choose a console type
 
 | Console | Best for | What to configure |
 | --- | --- | --- |
-| **VNC** | Installers, desktop guests, UEFI setup, and any guest that needs a graphical display. | Enable and configure **VNC** from [VM Hardware](/guides/node/virtual-machines/hardware/). |
-| **Serial** | Server guests, boot troubleshooting, recovery work, and terminal-based administration. | Enable **Serial Console** from [VM Hardware](/guides/node/virtual-machines/hardware/) and configure the guest operating system to use its serial port. |
+| **VNC** | Installers, desktop guests, UEFI setup, and any guest that needs a graphical display. | Turn on VNC under [Hardware](/guides/node/virtual-machines/hardware/). |
+| **Serial** | Server guests, boot troubleshooting, recovery work, and terminal-based administration. | Turn on the serial console under [Hardware](/guides/node/virtual-machines/hardware/), and set up the guest operating system to use its serial port. |
 
-When both are enabled, Sylve remembers your last selected console separately for each VM on each node. If only one is enabled, that console opens automatically. If neither is enabled, the page explains that no console is configured.
+When both are on, Sylve remembers the console you used last for each VM in this browser. If only one is on, it opens directly. If neither is on, the page says that no console is set up.
 
 ### VNC
 
-The VNC console opens the VM's graphical framebuffer in the page. It is the right choice for interactive operating-system installers and graphical desktops. Configure the VNC bind address, port, password, and resolution in **VM Hardware** before using it.
+The VNC console shows the VM's graphical display in the page, so you can use operating-system installers and graphical desktops. Sylve passes the VM's VNC password for you, so there is no password prompt.
 
-If the VM is running but VNC cannot connect, first confirm that VNC is enabled and that the VM has started successfully. Review [VM Summary](/guides/node/virtual-machines/summary/) logs for startup errors.
+Only one browser can view a VM's VNC console at a time. A second viewer is refused, and can select **Overtake Session** to disconnect the first. If the VM is running but VNC can't connect, check that VNC is on and the VM started successfully, and look for errors in the [Summary](/guides/node/virtual-machines/summary/) logs.
 
-<img
-  src={vncConsole.src}
-  alt="Graphical VNC console for a running virtual machine with the console toolbar visible"
+<ModeImage
+  commander={vncConsole}
+  zen={vncConsoleZen}
+  alt="VNC console for alpine-web showing the alpine-web login prompt, with Switch to Serial Console in the toolbar"
+  zenAlt="Zen VNC console for alpine-web showing the alpine-web login prompt, with the VNC and Serial tabs and the full-screen button"
 />
 
 ### Serial
 
-The serial console is an in-browser terminal connected to the guest's serial device. Enable a serial console in VM Hardware and configure the guest bootloader and operating system to send a login prompt or console output to that device. Enabling the VM setting alone does not make every guest use serial output automatically.
+The serial console is a terminal in the page connected to the guest's serial port. The guest's bootloader and operating system must send their output and a login prompt to that port; turning the serial console on in Sylve doesn't make every guest use it.
 
-The toolbar provides **Disconnect** and **Reconnect** actions, a button to clear only the local terminal display, and console settings. A dropped connection shows a reconnect notice without changing the VM's state.
+The toolbar has **Disconnect** and <Commander inline>**Reconnect**</Commander><Zen inline>**Connect**</Zen>, a button that clears only your terminal, and the terminal settings. A dropped connection is retried a few times, then shows a notice; the VM itself isn't affected. A newly connected terminal first shows the most recent output.
 
-<img
-  src={serialConsole.src}
-  alt="Connected serial console showing guest output and controls to disconnect, clear the terminal, and open settings"
+<ModeImage
+  commander={serialConsole}
+  zen={serialConsoleZen}
+  alt="Serial console for alpine-web showing the alpine-web login prompt, with Disconnect, You have control, and the clear and settings buttons"
+  zenAlt="Zen serial console for alpine-web showing the alpine-web login prompt, with You have control, Disconnect, and the clear, settings, and full-screen buttons"
 />
 
 ## Serial-console control
 
-Multiple administrators can observe the same serial output, but only one browser has keyboard input control at a time. The toolbar identifies whether you have control, who currently controls it, and the number of connected observers.
+Several administrators can watch the same serial output, but only one browser types into it at a time. The first browser to connect gets control; when it leaves, control passes to the browser that has been connected longest. The toolbar shows **You have control**, **Controlled by** another user, or **View only**, and how many browsers are connected when there is more than one.
 
-If another administrator has control, your terminal is view-only. Select **Take Control** and confirm the prompt to make your browser the active input controller. The previous controller becomes an observer, while everyone continues to see the same output.
+If someone else has control, your terminal is view only. Select **Take Control** and confirm to type into it yourself. The other browser becomes view only, and everyone keeps seeing the same output. Agree with other operators before taking control, especially during recovery work or an installation.
 
-Coordinate with other operators before taking control, especially during recovery work or an operating-system installation.
-
-<img
-  src={serialControl.src}
-  alt="View-only serial console session identifying the active controller and offering the Take Control action"
+<ModeImage
+  commander={serialControl}
+  zen={serialControlZen}
+  alt="View-only serial console for alpine-web controlled by admin, with 2 connected and the Take Control button"
+  zenAlt="Zen serial console for alpine-web showing Controlled by admin · 2 Connected and the Take Control button"
 />
 
 ## Terminal settings
 
-Select the settings button in the serial-console toolbar to adjust the local terminal only:
+Select the settings button in the serial toolbar to change your own terminal:
 
 | Setting | Effect |
 | --- | --- |
-| **Font Size** | Changes the terminal font size from 8 to 24 pixels. You can also use the platform zoom modifier with `+` or `-`. |
-| **Background** | Changes the local terminal background colour. |
-| **Foreground** | Changes the local terminal text colour. |
-| **Reset** | Restores the default background and foreground colours while retaining the selected font size. |
+| **Font Size** | Sets the font size from 8 to 24 pixels. You can also zoom with Ctrl or Cmd and `+` or `-`. |
+| **Background** | Sets the terminal's background colour. |
+| <Commander inline>**Foreground**</Commander><Zen inline>**Text**</Zen> | Sets the terminal's text colour. |
+| **Reset** | Restores the default colours and a font size of 14. |
 
-These preferences are stored in the browser for that VM and node. They do not change the guest, its serial settings, or any other administrator's terminal.
+These settings are kept in your browser for that VM. They don't change the guest, its serial settings, or anyone else's terminal.
 
-<img
-  src={consoleSettings.src}
-  alt="Serial-console settings dialog with font-size, background-colour, and foreground-colour controls"
+<ModeImage
+  commander={consoleSettings}
+  zen={consoleSettingsZen}
+  alt="Console settings dialog for alpine-web with Font Size, Background, and Foreground"
+  zenAlt="Zen Terminal Settings dialog with Font Size, Background, Text, Reset, and Done"
 />

@@ -3,85 +3,153 @@ title: Summary
 description: Monitor a virtual machine, run lifecycle actions, review guest details, and access its logs.
 ---
 
-import overview from "./vm-summary-overview.webp";
-import logs from "./vm-summary-logs.webp";
-import deletion from "./vm-summary-delete.webp";
+import { Image } from 'astro:assets';
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
+import overview from './vm-summary-overview.webp';
+import overviewZen from './vm-summary-overview-zen.webp';
+import menuZen from './vm-summary-menu-zen.webp';
+import editZen from './vm-summary-edit-zen.webp';
+import logs from './vm-summary-logs.webp';
+import logsZen from './vm-summary-logs-zen.webp';
+import deletion from './vm-summary-delete.webp';
+import deletionZen from './vm-summary-delete-zen.webp';
 
-The **Summary** page is the operational view for one virtual machine. It combines its current runtime state, resource use, recent telemetry, guest-agent details, logs, and lifecycle actions.
+The **Summary** page is the operational view for one virtual machine. It combines its current state, resource use, recent telemetry, guest-agent details, logs, and lifecycle actions.
 
-<img
-  src={overview.src}
-  alt="Running virtual machine Summary page with lifecycle controls, status and resource cards, telemetry charts, and Guest Information"
+<ModeImage
+  commander={overview}
+  zen={overviewZen}
+  alt="Summary page for the running VM alpine-web with Reboot, Shutdown, Stop, View Logs, and Migrate, its status and resource use, the description, Guest Information for Alpine Linux v3.24, and the CPU Usage chart"
+  zenAlt="Zen Summary for alpine-web, running for 12 minutes, with CPU, Memory, Storage, and Network panels, the Details panel, and the Guest panel showing Alpine Linux v3.24 and eth0 on LAN at 192.168.12.84"
 />
 
 ## Status and resource use
 
-The upper-left card shows the VM's current status, allocated vCPU count, configured memory, and current CPU and RAM use. CPU and memory use are zero while the VM is stopped. When the VM is running, the progress bars and charts use collected telemetry.
+<Commander>
 
-Use the time-range control in the toolbar to change the history displayed by the **CPU Usage** and **Memory Usage** charts:
+The upper-left card shows the VM's status, how long ago it started or stopped, and its current CPU and memory use against the allocated vCPUs and memory. Below the guest information, four charts show **CPU Usage**, **Memory Usage**, **Disk Activity** (read and write), and **Network Activity** (received and sent).
 
-| Range | Best for |
-| --- | --- |
-| **Hourly** | Recent activity and short-lived spikes. |
-| **Daily** | Behaviour over the current day. |
-| **Weekly**, **Monthly**, or **Yearly** | Capacity trends and recurring workload patterns. |
+</Commander>
 
-An empty chart can mean that the VM has not produced telemetry for the selected period yet. Use the retry action shown by the chart if telemetry could not be loaded.
+<Zen>
 
-The VM name can be edited from the pencil icon beside the name. The **Description** card is an editable operator note, useful for recording the workload, owner, or a maintenance reminder.
+Four panels show **CPU**, **Memory**, **Storage**, and **Network**, each with its current value and a small chart. While the VM is stopped, they show **Not Running** with the allocated resources instead. The **Details** panel lists the firmware, consoles, start-at-boot setting, clock, TPM, guest agent, creation and last-start times, and description.
+
+</Zen>
+
+Use the range menu in the toolbar to choose how much history the charts show: **Last Hour**, **Last 24 Hours**, or **Last 30 Days**; older samples are averaged over longer intervals. <Commander inline>Commander starts on the range that holds the VM's latest samples.</Commander><Zen inline>Zen starts on **Last Hour**.</Zen> Network activity isn't measured for user-mode (SLIRP) network cards, because they have no host interface.
+
+## Name and description
+
+<Commander>
+
+Hover over the VM name and select the pencil to rename it; press Enter to save or Escape to cancel. The **Description** card is a free-text note, such as the workload, owner, or a maintenance reminder, and saves as you type.
+
+</Commander>
+
+<Zen>
+
+Select **Edit** in the **Details** panel to change the **Name** and **Description**, then select **Save Changes**.
+
+<Image
+  src={editZen}
+  alt="Zen Edit VM dialog for alpine-web with the name alpine-web and the description Example web server for the docs"
+/>
+
+</Zen>
+
+Names may contain letters, digits, hyphens, and underscores, and must be unique. Renaming doesn't need the VM to stop. Descriptions can be up to 1024 bytes. Changing either needs the **Guest.Config.Options** permission on the VM.
 
 ## Start, stop, and reboot
 
-The toolbar only shows actions that make sense for the VM's current state.
+<Commander>
+
+The toolbar only shows actions that make sense for the VM's current state. While an action runs, it shows the action in progress instead.
 
 | Action | What it does |
 | --- | --- |
 | **Start** | Starts a stopped VM. |
-| **Shutdown** | Requests a graceful guest shutdown. Use this whenever the guest operating system is healthy. |
-| **Stop** | Stops the VM without waiting for a graceful guest shutdown. Use it only when a graceful shutdown is not suitable. |
-| **Force Stop** | Becomes available while a shutdown is in progress when the VM must be stopped immediately. This can risk guest filesystem consistency. |
-| **Reboot** | Requests a VM reboot. |
-| **Migrate** | Opens the migration workflow when another eligible online cluster node is available. See [Migration](/guides/node/virtual-machines/migration/) for prerequisites, downtime, and target-specific caveats. |
+| **Shutdown** | Asks the guest to shut down. Use this whenever the guest operating system is healthy. |
+| **Stop** | Powers the VM off at once, without shutting the guest down. Unsaved data may be lost. |
+| **Force Stop** | Appears while a shutdown is in progress, to power the VM off without waiting for it. |
+| **Reboot** | Asks the guest to restart. |
+| **Migrate** | Moves the VM to another online cluster node. See [Migration](/guides/node/virtual-machines/migration/). |
 
-Lifecycle operations are queued jobs. While one is active, Sylve shows its progress and prevents conflicting lifecycle actions until it completes. A VM protected by replication can only be controlled by the node that owns its current replication lease.
+</Commander>
 
-## Logs and migration
+<Zen>
 
-Select **View Logs** in the toolbar to open the VM log viewer. It follows the newest output when opened, which is useful while diagnosing a failed start or watching an action complete.
+The main button in the header is **Start** while the VM is stopped and **Shut Down** while it runs. The **…** menu holds the other actions. Actions that can't be used right now stay in the menu with the reason in a tooltip.
 
-**Migrate** appears only when the cluster has another eligible online node and the VM is not in an orphaned state. The migration dialog validates the move before it starts. Do not begin another lifecycle operation while migration is active.
+| Action | What it does |
+| --- | --- |
+| **Start** | Starts a stopped VM. |
+| **Shut Down** | Asks the guest to shut down. Use this whenever the guest operating system is healthy. |
+| **Reboot** | Asks the guest to restart. |
+| **Force Stop** | Powers the VM off at once, without shutting the guest down, including while a shutdown is in progress. Unsaved data may be lost. |
+| **Migrate** | Moves the VM to another online cluster node. See [Migration](/guides/node/virtual-machines/migration/). |
+| **Make Template…** | Copies the stopped VM into a template. See [Templates](/guides/node/virtual-machines/templates/). |
+| **Delete** | Deletes the stopped VM; see below. |
 
-<img
-  src={logs.src}
-  alt="Virtual machine log viewer showing representative lifecycle and boot output"
+<Image
+  src={menuZen}
+  alt="Zen … menu for the running VM alpine-web with Reboot, Force Stop, Migrate, and the blocked Make Template… and Delete"
+/>
+
+</Zen>
+
+Lifecycle actions run as background tasks; Sylve shows their progress and blocks conflicting actions until they finish. When **Fat Finger Protection** is on for your [user account](/guides/node/authentication/users/pam/), Sylve asks before shutting down, stopping, or rebooting a VM. A VM protected by replication can only be controlled by the node that holds its replication lease.
+
+## Logs
+
+Select <Commander inline>**View Logs**</Commander><Zen inline>**View Log** in the **Details** panel</Zen> to see the last 512 lines of the VM's bhyve log, updated every few seconds. It is useful while diagnosing a failed start or watching an action complete.
+
+<ModeImage
+  commander={logs}
+  zen={logsZen}
+  alt="alpine-web Logs dialog showing recent bhyve messages for the VM"
+  zenAlt="Zen Log dialog for alpine-web showing recent bhyve messages for the VM"
 />
 
 ## Guest information
 
-When **QEMU GA** is enabled for the VM and a compatible QEMU Guest Agent is installed and running inside the guest, the **Guest Information** card appears below the summary cards.
+When the **QEMU Guest Agent** option is on for the VM and the agent runs inside the guest, Sylve shows details reported by the guest. Turn the option on under [Options](/guides/node/virtual-machines/options/), then install and start the agent in the guest, such as the `qemu-guest-agent` package.
 
-| View | Information shown |
-| --- | --- |
-| **OS Info** | The guest's operating-system name, kernel release, architecture, and version ID. |
-| **Network** | Guest-reported interfaces, MAC addresses, IP addresses, and received and transmitted byte counters. |
+<Commander>
 
-Use the refresh button in the card to request new guest-agent data. A **Stale Cache** label means Sylve is temporarily showing the most recently known response because the newest request did not succeed. If the guest is running but the agent cannot be reached, the page identifies it as unavailable.
+The **Guest Information** card has two views. **OS Info** shows the OS name, kernel, architecture, and version ID. **Network** shows each interface with its MAC address, IP addresses, and received and sent bytes. Use the refresh button to ask the agent again. **Stale Cache** means the latest request failed and Sylve shows the last answer; if the agent doesn't answer at all, the card says so.
 
-To enable this feature for a VM, use [VM Options](/guides/node/virtual-machines/options/) to enable **QEMU GA**, then install and start the matching guest agent in the operating system.
+</Commander>
 
-## Delete and recovery states
+<Zen>
 
-Select **Delete** for a stopped VM to open its removal confirmation. Choose whether Sylve should also delete the VM's managed MAC objects, raw disks, and ZFS volumes.
+The **Guest** panel appears while the VM runs. It shows the system, kernel, architecture, and up to three addresses; select **Show All Addresses** for every interface. Loopback and link-local-only interfaces are left out. Use the refresh button to ask the agent again. If the agent stops answering, the panel keeps its last report and says so.
 
-Deletion is rejected while any backup job or replication policy still references the VM, including disabled jobs or policies. Delete those jobs and remove the replication policy before deleting the guest so a future workload cannot inherit its backup or replication identity.
+</Zen>
 
-If you leave raw disks or volumes unselected, Sylve retains them as unmanaged ZFS data. Remove or reconcile that storage before reusing the same VM ID, otherwise it can conflict with the new VM's expected dataset layout.
+## Delete a VM
 
-When every child storage dataset under a selected VM root is removed, Sylve also removes snapshots directly attached to that empty root before destroying it. Any storage that could not be removed is reported for manual cleanup.
+<Commander inline>Select **Delete** next to **Start** on a stopped VM.</Commander><Zen inline>Choose **Delete** in the **…** menu of a stopped VM.</Zen> Choose whether to also delete the VM's ZFS volumes, raw disk images, and MAC objects. The MAC objects are selected by default; disks are kept unless you select them.
 
-An error state exposes **Force Delete** for best-effort cleanup. An orphaned state instead offers **Remove stale entry**, which removes only the local inventory and libvirt-domain record while preserving ZFS data and leaving other nodes untouched. Use these recovery actions only after confirming the VM's actual state and storage location.
-
-<img
-  src={deletion.src}
-  alt="Delete VM confirmation offering removal of managed MAC objects, raw disks, and ZFS volumes"
+<ModeImage
+  commander={deletion}
+  zen={deletionZen}
+  alt="Are you sure? dialog for deleting the VM with Delete MAC Object(s) selected and Delete RAW Disk(s) and Delete Volume(s) not selected"
+  zenAlt="Zen Delete VM? dialog saying alpine-web (200) is deleted from zeus, with Delete its ZFS volume unticked and Delete its MAC object ticked"
 />
+
+Disks you keep stay on the pool, and you can import them into another VM later. Remove them before reusing the same VM ID, or they conflict with the new VM's storage.
+
+Deletion is refused while a backup job or replication policy still refers to the VM, even a disabled one. Delete those jobs and the replication policy first, so a later VM can't inherit them.
+
+### Recovery actions
+
+If the VM's state is broken, Sylve offers recovery actions instead:
+
+| <Commander inline>Commander</Commander><Zen inline>Zen</Zen> | When | What it does |
+| --- | --- | --- |
+| **Force Delete** | <Commander inline>The VM is in an error state.</Commander><Zen inline>A normal delete failed.</Zen> | Removes the VM and everything Sylve knows about it, including its datasets, skipping steps that fail and reporting them. |
+| <Commander inline>**Reinitialize libvirt config**</Commander><Zen inline>**Re-register**</Zen> | Libvirt has lost the VM's definition. | Rebuilds the definition from Sylve's saved settings. Disks, UEFI variables, and TPM state are kept, and the VM isn't started. |
+| <Commander inline>**Remove stale entry**</Commander><Zen inline>**Remove Stale Entry**</Zen> | Libvirt has lost the VM's definition. | Removes the VM from Sylve on this node only. Its disks and datasets are kept, so you can import them again. |
+
+Use these only after confirming the VM's actual state and where its storage is.

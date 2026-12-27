@@ -1,157 +1,185 @@
 ---
 title: Creation
-description: Create a Bhyve virtual machine and configure its initial storage, network, and hardware.
+description: Create a bhyve virtual machine and configure its initial storage, network, and hardware.
 ---
 
-import basic from "./vm-create-basic.webp";
-import storage from "./vm-create-storage.webp";
-import network from "./vm-create-network.webp";
-import hardware from "./vm-create-hardware.webp";
-import cpuPinning from "./vm-create-cpu-pinning.webp";
-import advancedConsole from "./vm-create-advanced-console.webp";
-import cloudInit from "./vm-create-cloud-init.webp";
+import { Image } from 'astro:assets';
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
+import basic from './vm-create-basic.webp';
+import basicZen from './vm-create-basic-zen.webp';
+import storage from './vm-create-storage.webp';
+import storageZen from './vm-create-storage-zen.webp';
+import network from './vm-create-network.webp';
+import networkZen from './vm-create-network-zen.webp';
+import hardware from './vm-create-hardware.webp';
+import hardwareZen from './vm-create-hardware-zen.webp';
+import cpuPinning from './vm-create-cpu-pinning.webp';
+import advancedConsole from './vm-create-advanced-console.webp';
+import consoleZen from './vm-create-console-zen.webp';
+import cloudInit from './vm-create-cloud-init.webp';
+import cloudInitZen from './vm-create-cloud-init-zen.webp';
 
-Select **Create VM** from the Virtual Machines page to open the creation wizard. It creates the VM definition, its initial storage when requested, and any selected network or PCI assignments in one operation.
+<Commander>
+
+Select **Create VM** in the header to open **Create Virtual Machine**. Its tabs are **Basic**, **Storage**, **Network**, **Hardware**, and **Advanced**. The dialog's header can reset the form, or minimize it while you look something up; a dot on **Create VM** reminds you that it's still open.
+
+</Commander>
+
+<Zen>
+
+Open **Virtual Machines › Instances** and select **New VM**. The wizard has six steps: **Basics**, **Hardware**, **Storage**, **Network**, **Console & Boot**, and **Cloud-Init & Extras**. Move between them with **Next** and **Back** or the step list. Problems appear next to the field's label, and the step is marked until you fix them.
+
+</Zen>
+
+The wizard creates the VM definition, its first disk, and any selected network card and PCI devices in one step. It doesn't start the VM.
 
 :::note
-The node must have the Virtualization service enabled before the **Create VM** action is available. Enable it from [System Services](/guides/node/system/services/). If you have just enabled or disabled the service, restart the node before creating or running VMs.
+The node must have the Virtualization service turned on, under [System Services](/guides/node/system/services/). If you have just turned it on or off, restart the node before creating or running VMs. Creating a VM needs the **Guest.Allocate** permission on VMs, plus **Datastore.AllocateSpace** on the pool and **Network.Use** on the switch.
 :::
 
-Before starting, make sure the destination node has a suitable ZFS pool. A switch is optional, but a cloud-init guest usually needs one to reach its network services on first boot.
+Before starting, make sure the node has a ZFS pool that is one of its usable pools, under the node's basic settings. A switch is optional, but a cloud-init guest usually needs one to reach its network services on first boot.
 
-## Basic
+## Basics
 
-Choose where the VM belongs and give it an identity that is easy to recognize later.
+<ModeImage
+  commander={basic}
+  zen={basicZen}
+  alt="Basic tab with the VM name debian-db, the suggested VM ID, and the description PostgreSQL for the web servers"
+  zenAlt="Zen New VM wizard on Basics with the name debian-db, ID 201, the description PostgreSQL for the web servers, and the install media debian-13.6.0-amd64-netinst.iso"
+/>
 
 | Field | Purpose |
 | --- | --- |
-| **Node** | The node that will own the VM. This appears when creating from a cluster view. Changing the node clears node-specific selections such as pools, switches, passthrough devices, and CPU pins. |
-| **VM Name** | A human-readable, valid VM name. |
-| **VM ID** | A numeric guest identifier from `1` to `9999`. Sylve suggests the next available value and verifies that it does not conflict with a VM or jail anywhere in the cluster. |
-| **Description** | Optional context for operators, such as the guest's role, owner, or intended workload. |
-
-<img
-  src={basic.src}
-  alt="Create VM wizard on the Basic tab with a selected node, VM name, identifier, and description"
-/>
+| **Node** | <Commander inline>The node that will own the VM, shown in a cluster. Changing it clears node-specific choices, such as the pool, media, switch, MAC address, PCI devices, and CPU pins.</Commander><Zen inline>Zen always creates the VM on the node you're viewing.</Zen> |
+| <Commander inline>**VM Name**</Commander><Zen inline>**Name**</Zen> | A unique name made of letters, digits, hyphens, and underscores. |
+| <Commander inline>**VM ID**</Commander><Zen inline>**ID**</Zen> | A number from `1` to `9999`. VMs and jails share these IDs; Sylve suggests the next free one and checks the whole cluster. |
+| **Description** | Optional notes, such as the guest's role or owner, up to 1024 bytes. |
+| <Commander inline>**Installation Media**, on the **Storage** tab</Commander><Zen inline>**Install Media**</Zen> | An ISO or disk image from [Downloader](/guides/node/utilities/downloader/) to boot from, or **None**. Compressed images must be extracted first. |
 
 ## Storage
 
-Storage is the VM's primary boot disk. Select a pool, its size, and the device model presented to the guest. The wizard also lets you attach one installation image.
+The first disk is the VM's boot disk. You can add more disks after creating the VM.
 
-| Type | Use it when | Result |
+<ModeImage
+  commander={storage}
+  zen={storageZen}
+  alt="Storage tab with ZFS Volume selected, the installation media debian-13.6.0-amd64-netinst.iso, storage pool zroot, a 16G disk, and NVMe emulation"
+  zenAlt="Zen New VM wizard on Storage with ZFS Volume selected, the pool zroot with its free space, a 16 GiB size, and NVMe emulation"
+/>
+
+| <Commander inline>Type</Commander><Zen inline>Disk</Zen> | Use it when | Result |
 | --- | --- | --- |
-| **ZFS Volume** | You want a ZFS-managed virtual disk. This is the normal choice for Sylve-managed VM storage. | Creates a ZFS zvol in the selected pool. |
-| **Raw Disk** | You specifically need a file-backed disk image. | Creates a raw disk image in the selected pool. |
-| **No Storage** | The VM will boot from a later-attached disk, network source, or another device. | Creates no primary disk. |
+| **ZFS Volume** | You want a ZFS-managed virtual disk. This is the normal choice. | Creates a ZFS volume (zvol) on the pool. |
+| <Commander inline>**Raw Disk**</Commander><Zen inline>**Raw Image**</Zen> | You specifically need a file-backed disk image. | Creates a raw image file on the pool. |
+| <Commander inline>**No Storage**</Commander><Zen inline>**No Disk**</Zen> | The VM will boot from a disk you add later, or from the network. | Creates no disk. |
 
-The minimum initial disk size is 128 MiB. Sylve checks that the selected pool exists, is usable, and has enough free space before creating the VM. If the **Storage Pool** list is empty, [create or import a ZFS pool](/guides/node/storage/zfs/pools/) on the selected node first.
-
-For **Emulation Type**, choose the guest-visible disk controller:
+Choose the **Pool**, the size, and the emulation. The disk must be at least 128 MiB and fit in the pool's free space. Only the node's usable pools are listed<Zen inline>, with their free space</Zen>; if the list is empty, [create or import a pool](/guides/node/storage/zfs/pools/) and add it to the usable pools. <Commander inline>Commander starts with a 1 GiB disk.</Commander><Zen inline>Zen starts with a 16 GiB disk.</Zen>
 
 | Emulation | Guidance |
 | --- | --- |
-| **NVMe** | A good default for modern guests with NVMe support. |
-| **VirtIO** | A paravirtualized disk controller for guests with VirtIO drivers. |
-| **AHCI-HD** | A compatibility-oriented SATA controller for guests that need it. |
-
-Under **Installation Media**, select an available download or explicitly choose **None**. Regular ISO and supported disk-image downloads are available for ordinary installs. If the list does not contain the image you need, add it through [Downloader](/guides/node/utilities/downloader/), then return to this wizard. When cloud-init is enabled in the Advanced tab, this list is limited to downloads marked as cloud-init images.
-
-:::caution
-Cloud-init requires a primary disk and a cloud-init image. A normal installer ISO cannot provide the cloud-init datasource expected by the guest.
-:::
-
-<img
-  src={storage.src}
-  alt="Create VM wizard on the Storage tab with a ZFS volume, selected pool, NVMe disk emulation, and installation media"
-/>
+| **NVMe** | A good default for modern guests. |
+| **VirtIO** | A fast paravirtualized disk for guests with VirtIO drivers. |
+| <Commander inline>**AHCI-HD**</Commander><Zen inline>**AHCI (SATA)**</Zen> | A SATA disk that works with almost any guest. |
 
 ## Network
 
-Attach the VM to a **Standard** or **Manual** switch, or choose **SLIRP** for built-in user-mode networking. A Standard Switch is a Sylve-managed FreeBSD bridge, normally connected to a physical interface; a Manual Switch represents a bridge you manage yourself; SLIRP provides outbound access without a host bridge and makes the guest unreachable from outside.. Leave the switch set to **None** when the VM should initially have no virtual NIC.
+Attach the VM to a standard or manual switch, or to user-mode networking (SLIRP). A standard switch is a bridge Sylve manages, normally connected to a physical interface; a manual switch is a bridge you manage yourself; SLIRP gives the guest outbound access only, so nothing outside can reach it. Leave the switch at <Commander inline>**None**</Commander><Zen inline>**No Network**</Zen> to create the VM without a network card; you can add one later.
+
+<ModeImage
+  commander={network}
+  zen={networkZen}
+  alt="Network tab with the standard switch LAN selected, VirtIO emulation, and the MAC address left to Select MAC address"
+  zenAlt="Zen New VM wizard on Network with the switch LAN, VirtIO emulation, and the MAC address set to Generate Automatically"
+/>
 
 | Field | Purpose |
 | --- | --- |
-| **Switch** | A Standard or Manual switch, or **SLIRP**. |
-| **Emulation Type** | **VirtIO** for guests with VirtIO network drivers, or **E1000** for broader out-of-the-box compatibility. |
-| **MAC Address** | An unused managed MAC object to assign to the NIC. Leave it unselected for Sylve to generate and attach a unique managed MAC address. |
+| **Switch** | A standard or manual switch, or SLIRP. A switch that filters VLANs but has no default access VLAN can't be used. |
+| <Commander inline>**Emulation Type**</Commander><Zen inline>**Emulation**</Zen> | <Commander inline>**E1000**</Commander><Zen inline>**Intel E1000**</Zen>, the default, works with almost any guest; **VirtIO** is faster but needs drivers in some guests. |
+| **MAC Address** | An unused MAC object from [Network Objects](/guides/node/network/objects/). Leave it <Commander inline>unselected</Commander><Zen inline>at **Generate Automatically**</Zen> and Sylve creates a MAC object for the card. |
 
-Standard and Manual choices show their VLAN filtering state; a VLAN-filtered switch with no default access VLAN is unavailable for VMs until one is configured. The selected MAC address cannot already belong to another network interface. To pin a specific address, select an unused managed MAC object from [Network Objects](/guides/node/network/objects/). If no suitable switch is listed, create a [Standard Switch](/guides/node/network/switches/standard/) or [Manual Switch](/guides/node/network/switches/manual/) first.
-
-<img
-  src={network.src}
-  alt="Create VM wizard on the Network tab with a selected Standard Switch, VirtIO emulation, and managed MAC-address selector"
-/>
+If no suitable switch is listed, create a [standard switch](/guides/node/network/switches/standard/) or [manual switch](/guides/node/network/switches/manual/) first.
 
 ## Hardware
 
-Set the CPU topology and memory allocation for the guest. Each CPU field must be at least one, so one socket, one core, and one thread creates a single vCPU.
+Set the CPU topology and memory.
 
 :::tip[Think in sockets × cores × threads per core]
-The **Threads** value is the number of threads for each core, not the VM's total thread count. For a 16-vCPU guest with one thread per core, use `1 × 16 × 1`: one socket, 16 cores, and one thread per core. Do not use `1 × 16 × 16`, which presents 256 vCPUs because all three values are multiplied.
+The threads value is the number of threads for each core, not the VM's total. For a 16-vCPU guest, use `1 × 16 × 1`: one socket, 16 cores, and one thread per core. Don't use `1 × 16 × 16`, which gives 256 vCPUs, because the three values are multiplied.
 :::
+
+<ModeImage
+  commander={hardware}
+  zen={hardwareZen}
+  alt="Hardware tab with 1 CPU socket, 1 core, 1 thread, the CPU Pinning Manage button, and the memory size"
+  zenAlt="Zen New VM wizard on Hardware with 1 socket, 2 cores, and 1 thread for 2 vCPUs, the CPU Pinning Manage button, 2 GiB of memory, and PCI Passthrough with no devices set up on this node"
+/>
 
 | Field | Purpose |
 | --- | --- |
-| **CPU Sockets, Cores, and Threads** | Defines the topology reported to the guest. Their product is the VM's vCPU count. |
-| **CPU Pinning** | Select **Manage** to optionally pin guest vCPUs to specific host CPU threads. |
-| **Memory Size** | Guest RAM allocation. The minimum is 128 MiB, and Sylve rejects an allocation that would leave less than 1 GiB available to the host. Leave sufficient memory for FreeBSD, ZFS, and other workloads. |
-| **PCI Passthrough** | Assigns prepared PCI devices to the VM. Only devices prepared in the node's PCI Passthrough settings appear here. |
+| **CPU** sockets, cores, and threads | The topology the guest sees. Their product is the VM's vCPU count, which can't exceed the node's limit. <Commander inline>Commander starts at 1 vCPU.</Commander><Zen inline>Zen starts at 2 vCPUs (1 × 2 × 1).</Zen> |
+| **CPU Pinning** | Optionally pins the guest to specific host CPU cores. Select **Manage** to choose them. |
+| **Memory** | The guest's RAM, such as `2 GiB` or `512 MiB`. It must be at least 128 MiB and leave 1 GiB of the node's memory for the host. <Commander inline>Commander starts at 1 GiB.</Commander><Zen inline>Zen starts at 2 GiB.</Zen> |
+| **PCI Passthrough** | Gives the guest host devices prepared under [PCI Passthrough](/guides/node/system/pci-passthrough/). It needs the **Sys.Modify** permission on the node. |
 
-CPU pinning is optional. Sylve rejects duplicate selections, pins outside the VM's configured vCPU count, pins beyond the host's logical CPUs, and pins already reserved by another VM. Use it when you need predictable CPU placement, not as a requirement for normal VMs.
+CPU pinning is optional; use it when you need predictable CPU placement. The **CPU Pinning** dialog shows each socket with its available and busy cores. Sylve refuses duplicate cores, more pinned cores than vCPUs, cores beyond the host's CPUs, and cores another VM is already pinned to.
 
-PCI devices may be selected by more than one VM definition, but only one running VM can use a device at a time. If the PCI list is empty, [prepare the device for PCI passthrough](/guides/node/system/pci-passthrough/) and restart the node before relying on it for a guest.
+<Commander>
 
-<img
-  src={hardware.src}
-  alt="Create VM wizard on the Hardware tab with CPU topology, memory allocation, and an available PCI passthrough device"
+<Image
+  src={cpuPinning}
+  alt="CPU Pinning dialog showing socket 0, an Intel Core i5-6500T, with 2 cores available and 2 busy"
 />
 
-<img
-  src={cpuPinning.src}
-  alt="CPU Pinning selector showing host CPU threads selected for VM pinning"
+</Commander>
+
+Several VMs can be given the same PCI device, but only one of them can run at a time.
+
+## Console and boot
+
+<ModeImage
+  commander={advancedConsole}
+  zen={consoleZen}
+  alt="Advanced tab with the VNC resolution, password, bind IP, and port, the Boot ROM, clock offset, and startup order, and the VNC, serial, start, TPM, Cloud-Init, MSR, guest agent, and bhyve option checkboxes"
+  zenAlt="Zen New VM wizard on Console & Boot with the VNC console on, port, listen address 127.0.0.1, a generated password, resolution 1024x768, UEFI boot firmware, TPM, start at boot, and the UTC clock"
 />
-
-## Advanced
-
-The Advanced tab controls the VM console, boot firmware, startup behavior, and optional guest integrations.
 
 | Setting | Purpose |
 | --- | --- |
-| **Enable VNC** | Enables the graphical VNC console. Set its resolution, bind IP, port, and password here. The password generator creates a strong value that you can replace. |
-| **VNC Wait** | Makes the VM wait for a VNC framebuffer connection during startup. |
-| **Serial Console** | Provides a serial console for guests configured to use one. |
-| **Boot ROM** | Firmware choices follow the selected node's architecture: **UEFI (Default)** or **UEFI + CSMWrap (Experimental)** on `amd64`, **U-Boot (Default)** on `arm64`, or **None** when the guest does not need Sylve-managed firmware. The wizard waits until it can determine the node architecture before enabling creation. |
-| **Clock Offset** | Presents the guest RTC as **UTC** or **Local Time**. Choose the convention expected by the guest operating system. |
-| **Start On Boot** | Starts the VM automatically when its node starts. |
-| **Startup/Shutdown Order** | Sets the relative order used for managed startup and shutdown. |
-| **TPM Emulation** | Adds an emulated TPM for guests that require it. |
-| **Ignore UMSRs** | Instructs Bhyve to ignore unimplemented model-specific-register accesses. Use this only for a guest that needs it, since it can conceal a compatibility issue. |
-| **QEMU GA** | Enables the QEMU Guest Agent connection for compatible guests, allowing Sylve to obtain guest details such as operating-system and network information. |
-| **Bhyve Options** | Adds extra Bhyve arguments, one per line. Use only options you understand and have tested for the guest. |
+| <Commander inline>**Enable VNC**</Commander><Zen inline>**VNC Console**</Zen> | A graphical console you can open in Sylve. Set its <Commander inline>resolution, bind IP, port, and password</Commander><Zen inline>port, listen address, password, and resolution</Zen>. The port is the next free one from 5900; the address `127.0.0.1` keeps it reachable only through Sylve; the password can't contain commas. <Commander inline>Commander starts at 640x480.</Commander><Zen inline>Zen starts at 1024x768.</Zen> |
+| <Commander inline>**VNC Wait**</Commander><Zen inline>**Wait for VNC**</Zen> | Holds the VM at startup until a VNC client connects. |
+| **Serial Console** | A text console for guests that use their serial port. |
+| <Commander inline>**Boot ROM**</Commander><Zen inline>**Boot Firmware**</Zen> | **UEFI**, or **UEFI + CSM** for guests that need legacy BIOS, on `amd64` nodes; **U-Boot** on `arm64` nodes; or **None** for debugging. |
+| **TPM** | An emulated TPM 2.0 chip, which Windows 11 needs. |
+| <Commander inline>**Start On Boot**</Commander><Zen inline>**Start When the Node Boots**</Zen> | Starts the VM when the node starts. |
+| <Commander inline>**Startup/Shutdown Order**</Commander><Zen inline>**Start Order**</Zen> | Lower numbers start first. <Zen inline>Shown when the VM starts with the node.</Zen> |
+| <Commander inline>**Clock Offset**</Commander><Zen inline>**Clock**</Zen> | **UTC** or **Local Time**. Windows guests usually expect local time; most others expect UTC. |
 
-**UEFI + CSMWrap (Experimental)** runs a bundled CSMWrap helper before the guest so `amd64` guests that require legacy BIOS/CSM boot can start under UEFI. It is experimental, targets FreeBSD 15+ hosts, requires at least two vCPUs, and is not offered on `arm64`. Graphics and device support vary by guest, so test the VM before relying on it; selecting this option also enables **Ignore UMSRs** in the wizard.
+**UEFI + CSM** runs a bundled CSMWrap helper before the guest, so `amd64` guests that need legacy BIOS can start under UEFI. It is experimental, needs at least two vCPUs, and turns on ignoring unimplemented MSRs, which it needs. Graphics and device support vary by guest, so test the VM before relying on it.
 
-<img
-  src={advancedConsole.src}
-  alt="Create VM wizard on an AMD64 node showing VNC, UEFI firmware, clock, and startup settings"
+## Cloud-Init and extras
+
+<ModeImage
+  commander={cloudInit}
+  zen={cloudInitZen}
+  alt="Advanced tab with Enable Cloud-Init ticked, showing the Cloud-Init User Data, Meta Data, and Network Config fields"
+  zenAlt="Zen New VM wizard on Cloud-Init & Extras with Cloud-Init on, the Template picker, User Data, Meta Data, Network Config, and Extra bhyve Options, and Basics marked because the install media isn't a cloud image"
 />
 
-### Cloud-init
+| Setting | Purpose |
+| --- | --- |
+| <Commander inline>**Enable Cloud-Init**</Commander><Zen inline>**Cloud-Init**</Zen> | Sets up a cloud image on first boot instead of running an installer. Fill in **User Data** and **Meta Data**; **Network Config** is optional and defaults to DHCP. |
+| **Template** | Fills the three fields from a [Cloud-Init template](/guides/node/utilities/cloud-init-templates/). <Commander inline>Select the template button next to the user data.</Commander> |
+| <Commander inline>**QEMU GA**</Commander><Zen inline>**QEMU Guest Agent**</Zen> | Lets Sylve read the guest's OS and addresses when the agent runs inside it. |
+| <Commander inline>**Ignore Unimplemented MSRs**</Commander><Zen inline>**Ignore MSRs**</Zen> | Ignores guest access to model-specific CPU registers bhyve doesn't emulate. Use it only for guests that crash without it, since it can hide a problem. |
+| <Commander inline>**Bhyve Options**</Commander><Zen inline>**Extra bhyve Options**</Zen> | Extra bhyve arguments, one per line. It needs the **Sys.Modify** permission on the node. Use only options you have tested. |
 
-Enable **Cloud-Init** to initialize a compatible cloud image without performing a manual installer workflow. The wizard requires both **User Data** and **Meta Data**. **Network Config** is optional.
+:::caution
+Cloud-Init needs a disk and a cloud image as the installation media. An installer ISO can't provide the data cloud-init expects. If no cloud image is available, add one in [Downloader](/guides/node/utilities/downloader/).
+:::
 
-You can type the YAML directly or select an existing [Cloud-Init template](/guides/node/utilities/cloud-init-templates/) to populate all three fields. Return to the Storage tab afterwards and choose the cloud-init image that the guest will boot from. If no suitable image is available, use [Downloader](/guides/node/utilities/downloader/) to add one marked as a cloud-init image.
+## Create the VM
 
-Cloud-init is useful for creating repeatable guests, such as an application node with a known user, SSH keys, packages, and first-boot configuration.
+<Commander inline>Select **Create Virtual Machine**.</Commander><Zen inline>Select **Create VM**; it is available from any step, and jumps to the first step with a problem.</Zen> Sylve checks the name and ID, the pool's free space, the switch and MAC address, the CPU topology, memory, VNC settings, Cloud-Init data, firmware, and PCI devices before making any changes.
 
-<img
-  src={cloudInit.src}
-  alt="Cloud-Init enabled in the VM creation wizard with a selected template and populated user, metadata, and network configuration"
-/>
-
-### Finish creation
-
-Review the information in each tab, then select **Create Virtual Machine**. Sylve validates the VM identity and guest ID availability, pool capacity, selected network and MAC address, CPU topology and node vCPU limit, memory headroom, VNC settings, Cloud-Init YAML, firmware, and passthrough mappings before making changes.
-
-After creation, open the VM from the sidebar to review its configuration and start it when you are ready.
+After creation, open the VM to review its settings and start it when you're ready.
