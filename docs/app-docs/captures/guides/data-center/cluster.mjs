@@ -1,14 +1,12 @@
 // Captures for /guides/data-center/cluster/.
 //
-// The shots need three kinds of node, so run the script once for each:
+// The shots need two kinds of node, so run the script once for each:
 //
-// - A member of a healthy cluster that isn't the leader (zeus here):
-//     npm run capture -- guides/data-center/cluster --only cluster-overview,cluster-add-node,cluster-leave,cluster-remove-blocked
+// - The leader of a healthy cluster, with another member to remove (PEER,
+//   hera by default):
+//     npm run capture -- guides/data-center/cluster --only cluster-overview,cluster-add-node,cluster-leave,cluster-remove
 //   Generating the key replaces the cluster's join key; generate a new one
 //   afterwards so the key in the screenshot no longer works.
-//
-// - The leader (ares here), with another member to remove (PEER, hera by default):
-//     SYLVE_URL=https://<leader> npm run capture -- guides/data-center/cluster --only cluster-remove
 //
 // - A standalone node, such as the jail from scripts/capture/fresh-node.sh
 //   once it's initialized. CLUSTER_PEER is the address typed as the cluster
@@ -16,6 +14,11 @@
 //     SYLVE_URL=https://10.99.0.2 npm run capture -- guides/data-center/cluster --only cluster-standalone,cluster-create,cluster-join
 //
 // Nothing is submitted: every dialog is captured and left open.
+//
+// Two Zen images come from a real leave and rejoin instead:
+// cluster-leave-guests-zen is the Leave Cluster dialog after the guests check
+// refuses the leave (it lists the node's guests), and cluster-join-progress-zen
+// is the Joining a Cluster banner at Awaiting Promotion, cropped to the banner.
 
 const peer = process.env.PEER || 'hera';
 const joinThrough = process.env.CLUSTER_PEER || '10.10.30.101';
@@ -92,19 +95,6 @@ export default {
                 }
                 await blur(page);
                 await sleep(800);
-            },
-        },
-        {
-            // On a member that isn't the leader, Zen disables the item and says why.
-            name: 'cluster-remove-blocked',
-            modes: ['zen'],
-            path,
-            waitFor: clustered,
-            async run({ page, sleep }) {
-                await page.click(`table button[aria-label="Actions for ${peer}"]`);
-                await page.waitForSelector(menuItem('Remove from Cluster'), { visible: true });
-                await page.hover(menuItem('Remove from Cluster'));
-                await sleep(1200);
             },
         },
         { name: 'cluster-standalone', path, waitFor: standalone, delay: 2500 },

@@ -24,7 +24,7 @@ import guestAgent from './vm-options-qemu-guest-agent.webp';
 The **Options** tab holds settings for the whole VM that don't belong to a disk, network card, or device. <Commander inline>Select a row, then its **Edit** button, such as **Edit Boot ROM**.</Commander><Zen inline>Select **Edit** on a panel to change its settings; the **QEMU Guest Agent** and **Ignore MSRs** toggles in **Guest** apply as soon as you change them.</Zen>
 
 :::note
-The start-at-boot setting, start order, Wake on LAN, and shutdown wait time can change while the VM runs. Everything else needs the VM shut down. Most options need the **Guest.Config.Options** permission on the VM; Cloud-Init needs **Guest.Config.Cloudinit**, and extra bhyve options need **Sys.Modify** on the node.
+The start-at-boot setting, start order, Wake on LAN, and shutdown wait time can change while the VM runs. Everything else needs the VM shut down. Starting at boot and the start order, Wake on LAN, the clock offset, the shutdown wait time, and the QEMU guest agent need the **Guest.Config.Options** permission on the VM. The boot ROM and **Ignore Unimplemented MSRs** need **Guest.Config.HWType**, Cloud-Init needs **Guest.Config.Cloudinit**, and extra bhyve options need **Sys.Modify** on the node.
 :::
 
 <ModeImage

@@ -15,7 +15,9 @@ import bulkDeleteNotesZen from './notes-assets/bulk-delete-notes-zen.webp';
 
 **Notes** is a lightweight record attached to the active node. Use it for information that should remain close to the host: maintenance context, recovery instructions, ownership, unusual configuration choices, or a handoff for another operator.
 
-Each note has a <Commander inline>**name**</Commander><Zen inline>**title**</Zen> for scanning the table and Markdown **content** that is rendered when you view it; headings, lists, links, code, and short procedures all work. The <Commander inline>name</Commander><Zen inline>title</Zen> must be 3 to 128 characters, and the content at least 3.
+Each note has a <Commander inline>**name**</Commander><Zen inline>**title**</Zen> for scanning the table and Markdown **content** that is rendered when you view it; headings, lists, links, code, and short procedures all work. The <Commander inline>name</Commander><Zen inline>title</Zen> must be 3 to 128 characters, and the content at least 3, not counting spaces at either end.
+
+Viewing notes needs the **Sys.Audit** permission on the node, and creating, editing, and deleting them needs **Sys.Modify** on the node. <Commander inline>Without it, Commander disables **New**, **Edit**, **Delete**, and **Bulk Delete**, with the reason **Needs Sys.Modify on this node**.</Commander><Zen inline>Without it, Zen hides **New Note** and the editing actions.</Zen> If the notes can't be loaded, the page says so and offers **Retry**.
 
 ## Create a Note
 
@@ -95,7 +97,7 @@ Choose **Delete** from the note's actions menu. Read the confirmation message ca
 ## Bulk Delete Notes
 
 <Commander>
-To remove several notes together, select multiple rows with `Ctrl` on Windows and Linux, or `Command` on macOS. The action bar changes to **Bulk Delete**. Select it, confirm the displayed count, then choose **Continue** to permanently remove the selected notes.
+To remove several notes together, click each row to select it; Shift-click selects a range. The action bar changes to **Bulk Delete**. Select it, confirm the displayed count, then choose **Continue** to permanently remove the selected notes.
 </Commander>
 
 <Zen>

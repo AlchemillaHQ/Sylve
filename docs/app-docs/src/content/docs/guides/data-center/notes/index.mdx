@@ -24,9 +24,9 @@ import bulkDeleteZen from './datacenter-notes-bulk-delete-zen.webp';
 
 <Commander inline>The table shows each note's **Name**, the start of its **Content**, and when it was **Created** and **Updated**.</Commander><Zen inline>The table shows each note's **Title** and when it was **Created** and **Updated**, most recently updated first. **Search notes…** matches titles and content.</Zen>
 
-Viewing notes needs the **Sys.Audit** permission on `/`; creating, editing, and deleting them needs **Sys.Modify** on `/`. <Zen inline>Without it, Zen hides **New Note** and the editing actions.</Zen><Commander inline>Commander shows the buttons anyway, and saving fails.</Commander>
+Viewing notes needs the **Sys.Audit** permission on `/`; creating, editing, and deleting them needs **Sys.Modify** on `/`. <Zen inline>Without it, Zen hides **New Note** and the editing actions.</Zen><Commander inline>Without it, Commander disables **New**, **Edit**, **Delete**, and **Bulk Delete**, with the reason **Needs Sys.Modify on /**.</Commander>
 
-Changes go through the cluster leader, so they fail while the cluster has no quorum; Sylve shows an error and nothing changes. Reading notes always works, from the node's own copy.
+Changes go through the cluster leader, so they fail while the cluster has no quorum or the leader can't be reached; Sylve shows an error and nothing changes. Reading notes uses the node's own copy. If they can't be loaded, the page says so and offers **Retry**<Commander inline>, and keeps showing the last list it loaded</Commander>.
 
 ## Where notes live
 
@@ -40,7 +40,7 @@ This is a quick way to confirm that shared state replicates before you rely on i
 
 ## Create a note
 
-<Commander inline>Select **New**, enter a **Name** and **Content**, then select **Create**.</Commander><Zen inline>Select **New Note**, enter a **Title** and **Content**, then select **Save Note**.</Zen> The title must be 3 to 128 characters and the content at least 3. Content is Markdown, so you can use headings, lists, tables, and links.
+<Commander inline>Select **New**, enter a **Name** and **Content**, then select **Create**.</Commander><Zen inline>Select **New Note**, enter a **Title** and **Content**, then select **Save Note**.</Zen> The title must be 3 to 128 characters and the content at least 3, not counting spaces at either end; the title is saved without them. <Commander inline>Commander says which limit a note misses.</Commander><Zen inline>Zen keeps **Save Note** disabled until both are long enough.</Zen> Content is Markdown, so you can use headings, lists, tables, and links.
 
 <ModeImage
   commander={create}

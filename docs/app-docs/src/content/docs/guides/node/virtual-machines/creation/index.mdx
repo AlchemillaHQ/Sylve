@@ -94,7 +94,7 @@ Attach the VM to a standard or manual switch, or to user-mode networking (SLIRP)
 
 | Field | Purpose |
 | --- | --- |
-| **Switch** | A standard or manual switch, or SLIRP. A switch that filters VLANs but has no default access VLAN can't be used. |
+| **Switch** | A standard or manual switch, or SLIRP. A switch that filters VLANs but has no default access VLAN can't be used, nor can a switch you don't have **Network.Use** on. |
 | <Commander inline>**Emulation Type**</Commander><Zen inline>**Emulation**</Zen> | <Commander inline>**E1000**</Commander><Zen inline>**Intel E1000**</Zen>, the default, works with almost any guest; **VirtIO** is faster but needs drivers in some guests. |
 | **MAC Address** | An unused MAC object from [Network Objects](/guides/node/network/objects/). Leave it <Commander inline>unselected</Commander><Zen inline>at **Generate Automatically**</Zen> and Sylve creates a MAC object for the card. |
 

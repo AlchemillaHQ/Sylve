@@ -82,7 +82,7 @@ To pin the VM to specific host cores, select **Manage** under **CPU Pinning**. P
 
 ### Memory
 
-Enter the memory as a size, such as `2 GiB` or `512 MiB`. It must be at least 128 MiB and leave 1 GiB of the node's memory for the host. Treat that as a minimum guardrail, not a sizing recommendation: FreeBSD, ZFS, and other VMs need memory too.
+Enter the memory as a size, such as `2 GiB` or `512 MiB`. It must be at least 128 MiB and leave 1 GiB of the node's memory for the host. Treat that as a minimum guardrail, not a sizing recommendation: FreeBSD, ZFS, and other VMs need memory too. Changing the memory needs the **Guest.Config.Memory** permission on the VM.
 
 <ModeImage
   commander={memory}
@@ -95,7 +95,7 @@ Enter the memory as a size, such as `2 GiB` or `512 MiB`. It must be at least 12
 
 ### VNC
 
-VNC gives the VM a graphical console. <Commander inline>Set **Bind IP**, **Bind Port**, **Resolution**, and **Password**, and tick **Enable VNC**.</Commander><Zen inline>Turn on **VNC Console**, then set **Port**, **Listen Address**, **Password**, and **Resolution**.</Zen>
+VNC gives the VM a graphical console. <Commander inline>Set **Bind IP**, **Bind Port**, **Resolution**, and **Password**, and tick **Enable VNC**.</Commander><Zen inline>Turn on **VNC Console**, then set **Port**, **Listen Address**, **Password**, and **Resolution**.</Zen> Changing it needs the **Guest.Config.HWType** permission.
 
 | Setting | What it controls |
 | --- | --- |
