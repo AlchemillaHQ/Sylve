@@ -29,8 +29,7 @@
 		stopTimeout: 'runtime',
 		annotations: 'advanced',
 		extraHosts: 'advanced',
-		shmSize: 'advanced',
-		devfsRuleset: 'advanced'
+		shmSize: 'advanced'
 	};
 
 	let rows = $derived([
@@ -73,14 +72,13 @@
 		{
 			id: 'devfsRuleset',
 			property: 'Custom Devfs Ruleset',
-			value: current.devfsRuleset.trim()
-				? `${
-						current.devfsRuleset
-							.trim()
-							.split('\n')
-							.filter((line) => line.trim()).length
-					} rules`
-				: 'Default'
+			value:
+				current.devfsRuleset
+					.trim()
+					.split('\n')
+					.map((line) => line.trim())
+					.filter(Boolean)
+					.join(' · ') || 'Default'
 		},
 		{
 			id: 'boot',
@@ -106,6 +104,7 @@
 		command: ['Command', 'icon-[mdi--console-line]'],
 		environment: ['Environment', 'icon-[mdi--variable]'],
 		runtime: ['Restart and Stop', 'icon-[mdi--restart]'],
+		devfsRuleset: ['Custom Devfs Ruleset', 'icon-[mdi--hard-drive]'],
 		advanced: ['Jail Permissions and Hosts', 'icon-[mdi--shield-key-outline]']
 	};
 
@@ -137,6 +136,7 @@
 
 	async function save() {
 		if (section) return container.update(dialog.spec);
+		if (dialog.id === 'devfsRuleset') return container.update(dialog.spec);
 		if (dialog.id === 'title') return container.setOptions({ title: dialog.title });
 		if (dialog.id === 'autoSnapshot')
 			return container.setOptions({ autoSnapshot: dialog.autoSnapshot });
@@ -158,11 +158,20 @@
 		bind:open={dialog.open}
 		{title}
 		{icon}
-		width={section ? 'sm:max-w-3xl' : ''}
+		width={section ? 'sm:max-w-3xl' : dialog.id === 'devfsRuleset' ? 'sm:max-w-2xl' : ''}
 		onSave={save}
 	>
 		{#if section}
 			<Spec bind:spec={dialog.spec} {section} node={data.node} pool={current.pool} />
+		{:else if dialog.id === 'devfsRuleset'}
+			<CustomValueInput
+				label="Custom Devfs Ruleset"
+				placeholder="add path 'dri' unhide"
+				hint="Devfs rules added to the container's /dev ruleset. Leave it empty for the default container ruleset."
+				type="textarea"
+				textAreaClasses="min-h-32 font-mono"
+				bind:value={dialog.spec.devfsRuleset}
+			/>
 		{:else if dialog.id === 'title'}
 			<CustomValueInput
 				label="Title"

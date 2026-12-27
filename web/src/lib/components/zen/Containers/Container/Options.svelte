@@ -217,6 +217,18 @@ under sponsorship from the FreeBSD Foundation.
 			</dl>
 		</Panel>
 
+		<Panel title="Device Rules" icon="icon-[lucide--hard-drive]" class="@3xl:col-span-2" divided>
+			{#snippet aside()}
+				<EditButton blocked={block('Guest.Config.Options')} onclick={() => (editing = 'devfs')} />
+			{/snippet}
+			{#if container.devfsRuleset.trim()}
+				<pre
+					class="bg-muted/40 overflow-x-auto rounded-md border p-3 font-mono text-xs leading-5 whitespace-pre-wrap">{container.devfsRuleset.trim()}</pre>
+			{:else}
+				<p class="text-muted-foreground text-sm">Default container ruleset</p>
+			{/if}
+		</Panel>
+
 		<Panel title="Advanced" icon="icon-[lucide--shield-check]" class="@3xl:col-span-2" divided>
 			{#snippet aside()}
 				<EditButton
@@ -242,15 +254,6 @@ under sponsorship from the FreeBSD Foundation.
 					muted={!container.shmSize}
 					mono={Boolean(container.shmSize)}
 				/>
-				<Fact label="Custom Devfs Ruleset" class="col-span-full">
-					{@render chips(
-						container.devfsRuleset
-							.split('\n')
-							.map((line) => line.trim())
-							.filter(Boolean),
-						'Default'
-					)}
-				</Fact>
 			</dl>
 		</Panel>
 	</div>

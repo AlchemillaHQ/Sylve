@@ -19,6 +19,7 @@ under sponsorship from the FreeBSD Foundation.
 		draft = $bindable(),
 		hostAdmin,
 		disabled = false,
+		showDevfs = true,
 		problem,
 		touch
 	}: {
@@ -26,6 +27,7 @@ under sponsorship from the FreeBSD Foundation.
 		draft: Draft;
 		hostAdmin: boolean;
 		disabled?: boolean;
+		showDevfs?: boolean;
 		problem: (field: Field) => string;
 		touch: (field: Field) => void;
 	} = $props();
@@ -93,14 +95,16 @@ under sponsorship from the FreeBSD Foundation.
 		'Names added to the container’s /etc/hosts, one name:address per line.',
 		'db.local:192.168.1.20'
 	)}
-	{@render area(
-		'devfsRuleset',
-		'devfsRuleset',
-		'Custom Devfs Ruleset',
-		'Devfs rules added to the container’s /dev ruleset, such as unhiding GPU devices. Leave it empty for the default container ruleset.',
-		"add path 'dri' unhide\nadd path 'dri/*' unhide",
-		hostAdmin || draft.devfsRuleset.trim() ? '' : 'Only node admins can set custom devfs rules'
-	)}
+	{#if showDevfs}
+		{@render area(
+			'devfsRuleset',
+			'devfsRuleset',
+			'Custom Devfs Ruleset',
+			'Devfs rules added to the container’s /dev ruleset, such as unhiding GPU devices. Leave it empty for the default container ruleset.',
+			"add path 'dri' unhide\nadd path 'dri/*' unhide",
+			hostAdmin || draft.devfsRuleset.trim() ? '' : 'Only node admins can set custom devfs rules'
+		)}
+	{/if}
 	{@render text(
 		'shmSize',
 		'shmSize',
