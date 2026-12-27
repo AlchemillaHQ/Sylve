@@ -3,30 +3,70 @@ title: Notes
 description: Keep shared Markdown notes for Data Center operators.
 ---
 
-**Data Center → Notes** stores notes in the cluster rather than on one individual node. Use it for operational runbooks, maintenance context, recovery contacts, and handover information that should follow the Data Center.
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
+import overview from './datacenter-notes-overview.webp';
+import overviewZen from './datacenter-notes-overview-zen.webp';
+import create from './datacenter-note-create.webp';
+import createZen from './datacenter-note-create-zen.webp';
+import view from './datacenter-note-view.webp';
+import viewZen from './datacenter-note-view-zen.webp';
+import bulkDelete from './datacenter-notes-bulk-delete.webp';
+import bulkDeleteZen from './datacenter-notes-bulk-delete-zen.webp';
 
-![Shared Data Center Notes table with operational notes and the New button](./datacenter-notes-overview.webp)
+**Data Center → Notes** keeps Markdown notes in the cluster's shared state, so every member shows the same notes. Use it for runbooks, maintenance plans, contacts, and handover notes that belong to the Data Center rather than one node. For notes about a single node, use the node's own [Notes](/guides/node/notes/).
+
+<ModeImage
+  commander={overview}
+  zen={overviewZen}
+  alt="Data Center Notes table with Maintenance window, On-call contacts, and Upgrade log, their content previews, and creation and update times"
+  zenAlt="Zen Data Center Notes listing Upgrade log, On-call contacts, and Maintenance window with their creation and update times, a search box, and New Note"
+/>
+
+<Commander inline>The table shows each note's **Name**, the start of its **Content**, and when it was **Created** and **Updated**.</Commander><Zen inline>The table shows each note's **Title** and when it was **Created** and **Updated**, most recently updated first. **Search notes…** matches titles and content.</Zen>
+
+Viewing notes needs the **Sys.Audit** permission on `/`; creating, editing, and deleting them needs **Sys.Modify** on `/`. <Zen inline>Without it, Zen hides **New Note** and the editing actions.</Zen><Commander inline>Commander shows the buttons anyway, and saving fails.</Commander>
+
+Changes go through the cluster leader, so they fail while the cluster has no quorum; Sylve shows an error and nothing changes. Reading notes always works, from the node's own copy.
+
+## Where notes live
+
+On a standalone node, notes are stored on that node. When the node creates a cluster, its notes become the cluster's. When a node **joins** a cluster, its own notes are replaced by the cluster's, and when it **leaves**, its copy of the cluster's notes is deleted. Keep anything you can't lose in your own documentation too.
 
 ## Use notes as a cluster smoke test
 
-After creating or joining a cluster, create a short Data Center note on one node, then open **Data Center → Notes** from another member and confirm that it appears. Editing or deleting that test note should also be reflected across the cluster.
+After creating or joining a cluster, create a short note on one node, then open **Data Center → Notes** on another member and check that it appears. Edit or delete it, and check again.
 
-This is a useful quick check that shared Raft-backed data is functioning before you rely on cluster-wide configuration such as backup targets and jobs. It does not replace checking quorum, member health, or workload-specific recovery behaviour.
+This is a quick way to confirm that shared state replicates before you rely on it for backup targets and jobs. It doesn't replace checking quorum, member health, or how your workloads recover.
 
 ## Create a note
 
-Select **New**, then enter a **Name** and **Content**. Both are required. Content supports Markdown and is rendered when you view a note, which makes it suitable for headings, lists, links, and short procedures.
+<Commander inline>Select **New**, enter a **Name** and **Content**, then select **Create**.</Commander><Zen inline>Select **New Note**, enter a **Title** and **Content**, then select **Save Note**.</Zen> The title must be 3 to 128 characters and the content at least 3. Content is Markdown, so you can use headings, lists, tables, and links.
 
-![New Data Center Note dialog containing a Markdown maintenance runbook entry](./datacenter-note-create.webp)
+<ModeImage
+  commander={create}
+  zen={createZen}
+  alt="New Note dialog with the name Backup restore drill and a Markdown checklist as content"
+  zenAlt="Zen New Note dialog with the title Backup restore drill, a Markdown checklist as content, and Save Note"
+/>
 
 ## View and edit notes
 
-Select one note to reveal **View**, **Edit**, and **Delete**. The table shows a short content preview along with creation and update times. Use **View** to see the rendered Markdown, and **Edit** to modify the source text. The editor's reset control restores the currently saved version while the dialog is open.
+<Commander inline>Select a note, then **View** to read it with its Markdown rendered, or **Edit** to change it and select **Save**. While editing, the reset button restores the note as it was when the list loaded.</Commander><Zen inline>Select a note's title to read it with its Markdown rendered, and **Edit Note** to change it. A note's **…** menu also has **View**, **Edit**, and **Delete**.</Zen>
 
-![Rendered Markdown content in the Data Center Note view dialog](./datacenter-note-view.webp)
+<ModeImage
+  commander={view}
+  zen={viewZen}
+  alt="View Note dialog for Maintenance window with its rendered Markdown runbook"
+  zenAlt="Zen dialog for Maintenance window with its rendered Markdown runbook and Edit Note"
+/>
 
 ## Delete notes
 
-Select one note to delete it, or select multiple rows and use **Bulk Delete**. Deletion is permanent, so retain longer runbooks in your version-controlled documentation as well when appropriate.
+<Commander inline>Select a note and choose **Delete**. To delete several, click each row to select it (Shift-click selects a range), then choose **Bulk Delete**. Confirm with **Continue**.</Commander><Zen inline>Choose **Delete** in a note's **…** menu and confirm with **Delete Note**. To delete several, tick them, select **Delete Selected**, and confirm with **Delete Notes**.</Zen> Deleting is permanent and removes the notes on every member.
 
-![Bulk Delete confirmation for several selected Data Center notes](./datacenter-notes-bulk-delete.webp)
+<ModeImage
+  commander={bulkDelete}
+  zen={bulkDeleteZen}
+  alt="Are you sure? confirmation for deleting the 2 selected notes"
+  zenAlt="Zen Delete Notes? confirmation for 2 selected notes"
+/>

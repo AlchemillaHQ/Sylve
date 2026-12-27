@@ -3,16 +3,35 @@ title: Cluster
 description: Connect Sylve nodes into a shared Data Center.
 ---
 
+import { Image } from 'astro:assets';
 import QuorumCalculator from '../../../../../components/QuorumCalculator.astro';
-import clusterOverview from './clustering-overview-v031.webp';
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
+import overview from './cluster-overview.webp';
+import overviewZen from './cluster-overview-zen.webp';
+import standalone from './cluster-standalone.webp';
+import standaloneZen from './cluster-standalone-zen.webp';
+import create from './cluster-create.webp';
+import createZen from './cluster-create-zen.webp';
+import addNode from './cluster-add-node.webp';
+import addNodeZen from './cluster-add-node-zen.webp';
+import join from './cluster-join.webp';
+import joinZen from './cluster-join-zen.webp';
+import joinProgressZen from './cluster-join-progress-zen.webp';
+import removePeer from './cluster-remove-peer-warning-v031.webp';
+import removeBlockedZen from './cluster-remove-blocked-zen.webp';
+import leave from './cluster-leave.webp';
+import leaveZen from './cluster-leave-zen.webp';
+import leaveGuestsZen from './cluster-leave-guests-zen.webp';
 
-A Sylve cluster gives you one Data Center view for its member nodes. Cluster state backs shared features such as backup targets and jobs, while each node continues to run its own workloads and services.
+A Sylve cluster gives you one Data Center view for its member nodes. Cluster state backs shared features such as notes, backup targets and jobs, replication, and permissions, while each node continues to run its own workloads and services.
 
 Sylve uses [HashiCorp Raft](https://github.com/hashicorp/raft), a battle-tested implementation of the **Raft** consensus model, to keep that shared state consistent. Raft gives the cluster a clear leader, replicated changes, and quorum-based safety when members fail or reconnect. It is a proven foundation for distributed control planes: Kubernetes commonly uses etcd, whose own distributed store is built on Raft.
 
 Sylve does not depend on etcd. Instead, it builds its own focused control plane directly on HashiCorp Raft. This keeps the cluster stack contained and simple to operate while providing the consensus guarantees needed for Sylve's shared Data Center configuration.
 
 Use a stable, private network between the nodes and keep every node on the same Sylve version. A three-voter cluster is the practical minimum for fault tolerance: it can retain quorum after one voter is lost. A smaller cluster can be useful for evaluation, but it cannot tolerate the same failures.
+
+Viewing **Data Center → Cluster** needs the **Sys.Audit** permission on `/`. Creating, joining, leaving, and removing members, and generating join keys, need a built-in superuser, `root@pam` or `admin@sylve`, signed in to that node. <Zen inline>For other users, Zen disables those actions and says why.</Zen><Commander inline>For other users, Commander shows the buttons, but the action fails.</Commander>
 
 ## Quorum calculator
 
@@ -28,9 +47,9 @@ Cluster communication is foundational infrastructure. Do not expose its internal
 
 ## Before you begin
 
-- Decide the stable IP address each node will use for cluster communication. It can be IPv4 or IPv6, but not an IPv6 link-local (`fe80::/10`) address. A cluster uses one address family: the first node's address sets it, and Sylve refuses to join a node whose address is of the other family. Every member must be able to reach every other member's address.
+- Decide the stable IP address each node will use for cluster communication. It can be IPv4 or IPv6, but not an IPv6 link-local (`fe80::/10`) address. A cluster uses one address family: the first node's address sets it, and Sylve refuses to join a node whose address is of the other family. Every member must be able to reach every other member's address. You can change a member's address later with `sylve datacenter cluster readdress`; see the [Data Center CLI guide](/guides/node/cli-console/data-center/).
 - Confirm all nodes are running the same Sylve version.
-- Keep the system clock synchronized on every node; a node whose clock differs from the leader by more than about 30 seconds is rejected with `cluster_join_clock_drift`. See [Keep the system clock accurate](/getting-started/) for NTP setup.
+- Keep the system clock synchronized on every node. Sylve refuses a join with `cluster_join_clock_drift` when the member you join through is more than 20 seconds ahead of the joining node, or more than 4 minutes behind it. See [Keep the system clock accurate](/getting-started/) for NTP setup.
 - Plan the voter count before adding production workloads. Three voters allow one voter failure without losing quorum.
 - Ensure the nodes can communicate over the cluster network on `8180/TCP` for Raft, `8183/TCP` for Sylve's embedded SSH service, and `8184/TCP` for the internal cluster API. With IPv6 cluster addresses, open these ports for IPv6 too, and allow the ICMPv6 neighbour discovery messages IPv6 depends on.
 - Sylve turns off IPv6 duplicate address detection (`net.inet6.ip6.dad_count=0`) when it starts, so FreeBSD won't warn if two hosts use the same IPv6 address. Make sure each node's cluster address is unique.
@@ -45,102 +64,205 @@ A member whose certificate changes is no longer recognized. This happens when a 
 
 ## Create the first cluster node
 
-Open **Data Center → Cluster** on the first node and select **Create Cluster**. Enter the node's cluster IP address, then confirm. That node becomes the initial Raft voter and cluster leader.
+On a standalone node, **Data Center → Cluster** offers to create or join a cluster.
 
-![Create Cluster dialog with the initial node's cluster IP address](./clustering-create-cluster.webp)
+<ModeImage
+  commander={standalone}
+  zen={standaloneZen}
+  alt="Cluster page of a standalone node with Create Cluster and Join Cluster and an empty member table"
+  zenAlt="Zen Cluster page of a standalone node with the Create a Cluster and Join a Cluster cards"
+/>
 
-After creation, return to the Cluster page to see its member table. The leader is marked in the table, and **View Join Information** generates the join key another node needs.
+<Commander inline>Select **Create Cluster**, enter the node's cluster IP address as **Node IP**, then select **Create**.</Commander><Zen inline>Select **Create Cluster** on the **Create a Cluster** card, enter the node's cluster IP address as **Node IP**, then select **Create Cluster**.</Zen> The node becomes the first voter and the cluster leader. Its notes, backup targets and jobs, and other shared settings become the cluster's.
 
-<img
-  src={clusterOverview.src}
-  alt="Cluster table showing altair as the single online voter and leader, with Sylve Version displaying 0.3.0 - 392ff93 alongside its address, guest count, and resource usage"
+<ModeImage
+  commander={create}
+  zen={createZen}
+  alt="Create Cluster dialog with the node's cluster IP address"
+  zenAlt="Zen Create a Cluster dialog with the Node IP field and Create Cluster"
+/>
+
+Creating fails if the address isn't one of this node's, if port `8180` can't be opened, or if two of the node's own guests have the same numeric ID.
+
+Once created, the page lists the members.
+
+<ModeImage
+  commander={overview}
+  zen={overviewZen}
+  alt="Cluster table with ares as leader, hera, and zeus, all online voters on Sylve 0.3.1, with their addresses, guests, and resource usage"
+  zenAlt="Zen Cluster page with Quorate, ares as leader, zeus as this node, 3 voters, and the members ares, hera, and zeus"
 />
 
 ## Join another node
 
-On any member, select **View Join Information**, then **Generate Join Key**. The dialog shows the key and the address to join through, which is that member's cluster address. Copy the key before closing the dialog. It isn't shown again; generate a new one if you lose it.
+### Generate a join key
 
-A join key admits one node. Generating a new key replaces the previous one, and a completed join or any member removal spends it, so generate a key for each node you add. Treat an unused key as a credential: a node that has it and can reach that member can request admission to the cluster.
+On any member, <Commander inline>select **View Join Information**, then **Generate Join Key**.</Commander><Zen inline>select **Add Node**, then **Generate Join Key**.</Zen> The dialog shows the key and **Join Through**, the address to join through, which is that member's own cluster address. <Commander inline>**Copy** copies the key and closes the dialog.</Commander><Zen inline>**Copy Key** copies the key.</Zen> The key isn't shown again; generate a new one if you lose it.
 
-On the node to add, open **Data Center → Cluster**, select **Join Cluster**, and provide the following values.
+<ModeImage
+  commander={addNode}
+  zen={addNodeZen}
+  alt="Cluster Information dialog showing the node ID, the leader node, the join-through address 10.10.30.101, and a generated join key"
+  zenAlt="Zen Add a Node dialog with Join Through 10.10.30.101, the leader's address, a join key, Generate New Key, and Copy Key"
+/>
+
+Enter the **Join Through** address on the new node, not the leader's address shown beside it: a key only works through the member that generated it.
+
+The cluster has one join key at a time. Generating a key on any member replaces the previous one, and the key is spent as soon as a node is admitted, or when any member is removed, so generate a key for each node you add. A refused join doesn't spend it. Treat an unused key as a credential: a node that has it and can reach that member can request admission to the cluster. Generating a key needs quorum.
+
+### Join through the key
+
+On the node to add, open **Data Center → Cluster** and <Commander inline>select **Join Cluster**.</Commander><Zen inline>select **Join Cluster** on the **Join a Cluster** card.</Zen> Fill in the fields, then select <Commander inline>**Join**</Commander><Zen inline>**Join Cluster**</Zen>.
 
 | Field | What to enter |
 | --- | --- |
 | **Node IP** | The joining node's own cluster IP address, in the cluster's address family (IPv4 or IPv6). |
-| **Cluster Node IP** | The **Join Through** address shown with the key: the cluster IP of the member that generated it. Enter only the address, not a URL or port. An IPv6 address can be entered with or without brackets. |
+| **Cluster Node IP** | The **Join Through** address shown with the key. Enter only the address, not a URL or port. An IPv6 address can be entered with or without brackets. |
 | **Join Key** | The key generated on that member. |
 
-The key only works with the member that generated it. Joining through another member is refused.
+If the node has grants or custom roles, the dialog warns that the cluster's permissions replace them and lists what is removed. Joining replaces the node's whole access model, including groups and realms, with the cluster's; the built-in `root` and `admin` accounts keep full access.
 
-The **Join Cluster** dialog warns that the cluster's permissions replace this node's. It lists local grants and custom roles that will be removed; the built-in root and admin accounts keep full access.
-
-![Cluster Information dialog showing the node ID, leader node, join-through address, and a generated join key](./clustering-join-information.webp)
-
-![Join Cluster dialog with the joining node address, the member's cluster address, and the join key fields](./clustering-join-cluster.webp)
+<ModeImage
+  commander={join}
+  zen={joinZen}
+  alt="Join Cluster dialog with the node address 10.10.30.101, the cluster node 10.10.30.103, a join key, and the warning that the cluster's permissions replace this node's grants"
+  zenAlt="Zen Join a Cluster dialog with Node IP 10.10.30.101, Cluster Node IP 10.10.30.103, a join key, and the warning that the cluster's permissions replace this node's grants"
+/>
 
 Before anything changes on the joining node, Sylve checks:
 
-- the join key;
-- that both nodes run exactly the same Sylve version;
+- the join key, and that the member at **Cluster Node IP** generated it;
+- that the joining node runs exactly the same Sylve version as that member and the leader;
 - that their clocks agree;
+- that the node's address and ID aren't already in use, and that the address is in the cluster's family;
 - that no member already has the joining node's hostname;
-- that none of the joining node's local user names is already used by a shared local user in the cluster;
-- that none of the joining node's VM RIDs or Jail CTIDs is claimed by another member. A VM RID and a Jail CTID with the same number conflict, even though the guest types differ.
+- that none of the joining node's local user names, other than `admin`, is already used by a shared user in the cluster;
+- that none of the joining node's VM, jail, or container IDs is claimed by another member. A VM and a jail with the same number conflict, even though the guest types differ.
 
-A refused join leaves the node exactly as it was. Fix the reported problem and join again with a new key.
+A refused join leaves the node exactly as it was. Fix the reported problem and join again; the same key still works.
 
-Once admitted, the node replaces its local copy of clustered state, such as notes, backup targets and jobs, with the cluster's. It joins as a **Non Voter**, catches up with the cluster, and the leader then promotes it to **Voter**. It doesn't affect quorum while it catches up. VMs and Jails can't be created or deleted on the joining node until it votes.
+### Join progress
 
-The **Cluster Join** progress control shows **Contacting Leader**, **Catching Up** and then **Awaiting Promotion**. If the cluster can't be reached, Sylve keeps the join and retries it automatically, including after a restart. The control then shows **Retrying Automatically**, with the last error under **Technical Details**. Don't reset the joining node merely because a retry is in progress. If a joining node makes no progress for 10 minutes, for example because it is switched off, the leader removes it, and the node asks to join again when it's back.
+Once admitted, the node replaces its local copy of the shared state, such as notes, backup targets and jobs, replication policies, cluster options, and permissions, with the cluster's. It joins as a **Non Voter**, catches up with the cluster, and the leader then promotes it to **Voter**. It doesn't affect quorum while it catches up. VMs and jails can't be created or deleted on the joining node until it votes.
 
-On cooperative leave, the surviving cluster releases the departing node's guest ID claims after its membership is removed. Remaining members can then use those numbers. The departed node keeps its local guests and can rejoin with any current guest set whose numeric IDs are all free in the cluster. If another node reused one of its IDs, the entire join is rejected until the conflicting local guest ID is changed or the cluster conflict is otherwise resolved. A guest deleted while standalone needs no separate release when the node returns.
+<Commander inline>The **Cluster Join** button in the toolbar shows the progress: **Contacting Leader**, **Catching Up**, and then **Awaiting Promotion**; select it for details.</Commander><Zen inline>A **Joining a Cluster** banner shows the progress: **Contacting Leader**, **Catching Up**, and then **Awaiting Promotion**, with how much of the cluster state is synchronized.</Zen> If the cluster can't be reached, Sylve keeps the join and retries it automatically, including after a restart, and shows the last error under **Technical Details**. Don't reset the joining node merely because a retry is in progress.
+
+<Zen>
+
+<Image
+  src={joinProgressZen}
+  alt="Zen Joining a Cluster banner at Awaiting Promotion with 553,060 of 553,060 entries synchronized"
+/>
+
+</Zen>
+
+If an admitted node makes no progress for 10 minutes, for example because it's switched off, the leader removes it, which also spends the current join key. When the node comes back, it finds it's no longer a member and becomes standalone; generate a new key and join it again.
+
+:::caution
+A node whose join hasn't been admitted yet can be reset with **Leave / Reset Cluster** in Commander. That reset also deletes the node's own notes, backup targets, jobs, and replication policies, not just the pending join.
+:::
+
+When a node leaves or is removed, the cluster releases its guest IDs, so other members can use those numbers. The departed node keeps its local guests and can rejoin as long as all its guest IDs are still free in the cluster. If another node reused one of them, the join is refused until you change the conflicting ID.
 
 ## Read the member table
 
+<Commander>
+
 | Column | Meaning |
 | --- | --- |
-| **Hostname** | Hostname reported by the member. The cluster leader has a crown icon. |
-| **Node ID** | Sylve's stable identifier for the member. |
+| **Hostname** | Hostname reported by the member. The leader has a crown icon, and an amber server icon marks a member in maintenance. |
+| **Status** | Whether Sylve can currently reach the member: **Online** or **Offline**. |
+| **Suffrage** | The member's Raft role. A **Voter** takes part in quorum; a **Non Voter** doesn't. A joining node is a **Non Voter** until it has caught up. |
+| **Sylve Version** | Version and build commit reported by the member. |
 | **Address** | The Raft address used for cluster consensus: the member's cluster IP and port `8180`. IPv6 addresses appear in brackets, such as `[2001:db8::10]:8180`. |
-| **Status** | Whether Sylve can currently see the member as online or offline. |
-| **Suffrage** | The member's Raft role. A **Voter** participates in quorum; a **Non Voter** does not. A joining node is a **Non Voter** until it has caught up. |
-| **Sylve Version** | Version and build commit reported by the member. The commit is shown when available. A join requires the joining node to run exactly the version of the member it joins through. |
-| **Guests** | Number of guests currently associated with that member. |
-| **CPU**, **RAM**, **Disk** | The member's current reported resource usage. Use these indicators when deciding where work can move before planned maintenance. |
+| **Guests** | Number of guests on that member. |
+| **CPU**, **RAM**, **Disk** | The member's current resource usage. Use these when deciding where work can move before planned maintenance. |
+| **Node ID** | Sylve's stable identifier for the member. |
+
+</Commander>
+
+<Zen>
+
+Four panels sum up the cluster: **Quorum** (**Quorate**, **Degraded**, or **No Quorum**, with how many voters are online), **Leader**, **This Node**, and **Members**.
+
+| Column | Meaning |
+| --- | --- |
+| **Node** | Hostname and node ID. **Leader** and **This Node** mark the leader and the node you're signed in to, and **Maintenance** a member in maintenance. |
+| **Status** | Whether Sylve can currently reach the member: **Online** or **Offline**. |
+| **Role** | The member's Raft role. A **Voter** takes part in quorum; a **Non-voter** doesn't. A joining node is a **Non-voter** until it has caught up. |
+| **Address** | The Raft address used for cluster consensus: the member's cluster IP and port `8180`. IPv6 addresses appear in brackets, such as `[2001:db8::10]:8180`. |
+| **Version** | Version and the start of the build commit; hover for the full commit. |
+| **Guests** | Number of guests on that member. |
+
+A member's **…** menu has **Reboot…**, **Shut Down…**, **Enter Maintenance…**, **Power History**, and **Remove from Cluster**.
+
+</Zen>
 
 Compare build commits as well as versions when checking an upgrade, especially with `tip` builds: two binaries can report the same release version but come from different commits. A missing commit does not prove that the builds match. You can also inspect reported commits with `sylve datacenter cluster members`; see the [Data Center CLI guide](/guides/node/cli-console/data-center/).
 
 ## Remove a peer
 
-Only the current cluster leader can remove another member. Select a non-leader row, then select **Remove Peer**. Removing a voter immediately reduces the cluster's redundancy, so confirm that the remaining voters will still satisfy your required quorum.
+Only the current leader can remove another member. <Commander inline>On the leader, select a member other than the leader, then select **Remove Peer**.</Commander><Zen inline>On the leader, choose **Remove from Cluster** in the member's **…** menu. On other members the item is disabled and names the leader.</Zen> Removing a voter immediately reduces the cluster's redundancy, so confirm that the remaining voters will still satisfy your required quorum.
 
-![Remove Peer confirmation for an offline cluster member, warning that the node will no longer participate in quorum](./cluster-remove-peer-warning-v031.webp)
+<Commander>
 
-The leader removes the member from Raft without contacting it first, so an offline member is removed the same way. The removed node notices within about 30 seconds, clears its clustered state, and restarts as a standalone node that keeps its guests. A node that is offline does this when it comes back.
+<Image
+  src={removePeer}
+  alt="Remove Peer confirmation for an offline non-voter, warning that it will no longer take part in quorum, with Cancel, Force Remove…, and Remove Peer"
+/>
 
-Sylve checks cluster-owned dependencies before changing Raft membership. Removal is blocked if the node still owns or is involved in resources such as guests, backup jobs or operations, replication policies or leases, restore operations, guest operations, runner rebinds, or lifecycle tasks. The dialog lists blockers that must be resolved. If all blockers are guests, it offers **Leave and keep guests** instead of a resource list. The node is then removed and its guests stay on it. Their numeric IDs become reusable by other members once it is removed.
+</Commander>
 
-Removing a peer does not erase its workloads or storage. It also spends the current join key. If leadership changes while the dialog is open, refresh the Cluster page and retry on the new leader.
+<Zen>
 
-If a removal fails while the target is offline, the dialog offers **Force Remove…**. Use it only after externally fencing the target's power, storage, or network. Force removal removes the member and keeps its guests on it. It cannot bypass missing quorum, and other cluster-owned dependencies still block it. If the target comes back, it notices that it was removed and resets itself to a standalone node.
+<Image
+  src={removeBlockedZen}
+  alt="Zen member menu for hera on zeus with Remove from Cluster disabled and the tooltip Only the leader (ares) can remove members"
+/>
+
+</Zen>
+
+The leader removes the member from Raft without contacting it, so an offline member is removed the same way. The removed node notices within about 30 seconds, clears its shared state, and restarts as a standalone node that keeps its guests. A node that is offline does this when it comes back.
+
+Sylve checks cluster-owned dependencies before changing Raft membership. Removal is blocked if the node still owns or is involved in guests, backup jobs or operations, replication policies, leases, or operations, restore or guest operations, or runner rebinds, and the dialog lists them. If the only blockers are guests, it offers <Commander inline>**Leave and keep guests**</Commander><Zen inline>**Remove and Keep Guests**</Zen> instead: the node is removed and its guests stay on it, and their IDs become free for other members.
+
+Removing a peer doesn't erase its workloads or storage. It also spends the current join key. If leadership changes while the dialog is open, refresh the page and retry on the new leader.
+
+For a member that is offline, the dialog also offers **Force Remove…**. Use it only after fencing the member's power, storage, or network yourself: tick the confirmation, then select **Force Remove Membership**. Force removal removes the member and keeps its guests on it. It can't get past a missing quorum, and other cluster-owned dependencies still block it. If the member comes back, it notices that it was removed and resets itself to a standalone node.
 
 ## Leave or reset the current node
 
-Select **Leave / Reset Cluster** on the member that should leave. The node waits for its active changes to finish and checks that nothing in the cluster still depends on it. If it is the leader, it hands leadership to another voter. It then asks the leader to remove it, clears its local clustered state, and restarts Sylve as a standalone node. The confirmation warns that local copies of clustered notes, backup targets, jobs, and events are cleared.
+On the member that should leave, <Commander inline>select **Leave / Reset Cluster**, then **Continue**.</Commander><Zen inline>choose **Leave Cluster** in the **…** menu next to **Add Node**, then **Leave Cluster** in the dialog.</Zen>
 
-The **Cluster Leave** progress control shows **Removing Membership** and then **Cleaning Local State**. If the leader can't be reached or hasn't confirmed the removal yet, the leave stays pending and is retried every few seconds. The control shows the reason. Until the leader has removed the node, **Cancel Leave** returns it to normal cluster operation. If the leave reports a problem you can fix, such as an active console or operation, resolve it and select **Retry Leave**. If a leader cannot transfer leadership, restore connectivity to another voter before retrying.
+<ModeImage
+  commander={leave}
+  zen={leaveZen}
+  alt="Are you sure? confirmation warning that all clustered data on this node, including notes, backup targets, jobs, and events, will be reset"
+  zenAlt="Zen Leave the cluster? dialog saying zeus leaves and resets its clustered data, then Sylve restarts"
+/>
 
-If the normal leave is blocked only by local guests, the page offers **Leave and keep guests**. The node keeps its VM and jail registrations while its clustered configuration is cleared and Sylve restarts. The surviving cluster releases those guest IDs for reuse when it removes the node. Backup jobs, replication policies and leases, active operations, and lifecycle tasks still block a leave.
+The node waits for its active changes to finish and checks that nothing in the cluster still depends on it. If it is the leader, it hands leadership to another voter. It then asks the leader to remove it, clears its copy of the shared state, and restarts Sylve as a standalone node.
 
-A reset on a node whose join hasn't finished just resets that node.
+The confirmation mentions notes, backup targets, jobs, and events, but more is cleared: replication policies and leases, the cluster's encryption-key records and SSH identities, maintenance records, cluster options, and the node's guest ID claims. Queued and running lifecycle tasks are marked failed. Users, groups, roles, grants, and realms stay, and the node's guests stay registered.
 
-![Leave or reset confirmation warning that clustered notes, backup targets, jobs, and events on this node will be cleared](./clustering-leave-reset-warning.webp)
+If only the node's own guests block the leave, Sylve offers to leave anyway and keep them as standalone guests. <Zen inline>The dialog lists the guests and offers **Leave and Keep Guests**.</Zen><Commander inline>Commander shows a **Leave and keep guests** button.</Commander> The cluster frees their IDs when it removes the node. Backup jobs, replication policies and leases, active operations, and lifecycle tasks still block a leave.
+
+<Zen>
+
+<Image
+  src={leaveGuestsZen}
+  alt="Zen Leave the cluster? dialog listing the guests that still belong to zeus, with Leave and Keep Guests"
+/>
+
+</Zen>
+
+If the node has an active console or operation, the leave fails straight away with the reason; finish it and leave again. Once the leave is under way, <Commander inline>the **Cluster Leave** button in the toolbar</Commander><Zen inline>a **Leaving the Cluster** banner</Zen> shows **Removing Membership** and then **Cleaning Local State**. If the leader can't be reached, hasn't confirmed the removal, or the node can't hand over leadership, the leave stays pending, is retried every few seconds, and shows the reason. Until the leader has removed the node, **Cancel Leave** returns it to normal cluster operation. **Retry Leave** tries again straight away. If a leader can't transfer leadership, restore connectivity to another voter before retrying.
 
 ### Force a local reset
 
-**Force Local Reset** is available only after a leave failure. It clears this machine's local cluster state and does not remove the member from surviving Raft membership. The dialog therefore requires the local Node ID and acknowledgements that remote membership is repaired or will be repaired separately, and that duplicate workloads and shared storage are externally fenced.
+**Force Local Reset…** appears when a leave reports a problem. It clears this machine's local cluster state and does not remove the member from the surviving Raft membership. The dialog therefore requires the local node ID and acknowledgements that remote membership is repaired or will be repaired separately, and that duplicate workloads and shared storage are fenced.
 
-Use it only when the normal leave workflow cannot be recovered. Keep the reset node isolated until its old membership is removed with **Remove Peer** on the cluster leader. The node restarts after the local reset.
+Use it only when the normal leave can't be recovered. Keep the reset node isolated until its old membership is removed on the leader. The node restarts after the local reset.
 
 ### The `raft.reset` recovery flag
 
@@ -157,7 +279,7 @@ If a failed node was removed while offline, keep it isolated until its stale clu
 On startup with this flag, Sylve clears the old Raft storage and bootstraps a one-node Raft group. It does **not** clear the local cluster row or replicated configuration, and it does not make the node standalone. Sylve automatically changes `raft.reset` back to `false` in `config.json`. The flag alone is insufficient to prepare a safe rejoin.
 
 :::caution
-Use this flag only as part of a specific recovery procedure on a stopped node whose old membership has already been removed. Do not set it on a healthy cluster member. Use **Leave / Reset Cluster** for a normal leave, or the guarded **Force Local Reset** action after a failed leave.
+Use this flag only as part of a specific recovery procedure on a stopped node whose old membership has already been removed. Do not set it on a healthy cluster member. Leave the cluster normally for a planned leave, or use the guarded **Force Local Reset** after a failed leave.
 :::
 
 ## Recover from losing a majority
@@ -187,7 +309,7 @@ Sylve 0.3.2 changes how members store cluster state and how they authenticate ea
 A node that is offline during the upgrade rejoins once it is upgraded and started. A rejoining node can be refused for one of two reasons:
 
 - **Its hostname is in use:** another member already has its hostname. Rename it and restart Sylve.
-- **A guest ID is in use:** one of its VM RIDs or Jail CTIDs is used on another member. Change the conflicting ID.
+- **A guest ID is in use:** one of its VM, jail, or container IDs is used on another member. Change the conflicting ID.
 
 Either way, the node keeps running standalone, with its guests, until you fix the problem, and then it rejoins on its own.
 
@@ -224,15 +346,24 @@ A clean Sylve service shutdown fences the local replication leases and stops rep
 
 ### Rolling upgrade order
 
-Upgrade healthy followers first and the current leader last. This keeps the leader available for cluster writes during most of the maintenance and avoids an unnecessary election at the beginning. Recheck the crown icon before each node because leadership can change while the upgrade is in progress.
+Upgrade healthy followers first and the current leader last. This keeps the leader available for cluster writes during most of the maintenance and avoids an unnecessary election at the beginning. Check which node leads before each node, because leadership can change while the upgrade is in progress.
 
 Never take more voters offline at once than the cluster can tolerate. In a three-voter cluster, upgrade exactly one voter at a time. A two-voter cluster loses quorum when either voter is stopped, so it cannot provide an uninterrupted rolling control-plane upgrade. Non-voting members do not contribute to quorum.
 
-On each selected node, use either the FreeBSD package or a GitHub release binary.
+Update each node from the web interface, or on the command line with `pkg` or a release binary. Either way, the update is local to that node: Sylve doesn't coordinate updates across the cluster, so it's up to you to go one node at a time, and each update restarts Sylve on that node, with the effect on replication-protected guests described above.
 
-On registered pkgbase hosts, **Node → System → Updates** provides approved package transactions. Standalone installations can also preview GitHub release updates there. These are node-local operations, not cluster-wide orchestration; the workload and quorum precautions above still apply.
+#### From the web interface
 
-To upgrade with `pkg`, run:
+Sign in to the node you're upgrading as `root` or `admin` and open its **System → Updates**. Which page does the work depends on how Sylve is installed:
+
+- **Standalone installations**, such as those set up by the ISO installer, update on the [Sylve](/guides/node/system/updates/sylve/) page. <Commander inline>Select **Check For Updates**, then **Update & restart**.</Commander><Zen inline>Select **Check Now** in the **Latest Release** panel, then **Update Sylve…**.</Zen> Check the release, commit, and SHA-256 in the preview, acknowledge the restart, and confirm. Sylve downloads and verifies the build, replaces its executable, keeps the old one as `/usr/local/sbin/sylve.prev`, and restarts; the page reconnects by itself.
+- **Package installations** on a registered FreeBSD 15 or newer pkgbase host update on the [Packages](/guides/node/system/updates/packages/) page; the Sylve page links there. Check for updates, preview the upgrade, keep the boot environment option on, acknowledge, and select **Upgrade**. When the upgrade replaces Sylve's executable, Sylve restarts itself to verify the new build.
+
+Choose the same [release channel](/guides/node/system/updates/sylve/#release-channel) on every node. On the **Rolling** channel, a check made later can find a newer build of the same version, so compare the commits in the member table after each node and make sure every node ends on the same build.
+
+#### With `pkg`
+
+On a package installation that the web interface can't update, such as a host that isn't pkgbase, run:
 
 ```sh
 service sylve stop
@@ -241,9 +372,11 @@ pkg upgrade sylve
 service sylve start
 ```
 
-Alternatively, download the binary from the [Sylve releases page](https://github.com/AlchemillaHQ/Sylve/releases). Replace `v0.3.2` with the exact target release, and replace `amd64` with `arm64` on ARM64 systems:
+#### With a release binary
 
 Only use this method for a standalone installation. If Sylve is still registered with pkg, first follow the [standalone cutover procedure](/getting-started/#switching-an-existing-pkg-installation-to-standalone), including preserving/restoring its RC script. A locked package is still package-managed.
+
+Download the binary from the [Sylve releases page](https://github.com/AlchemillaHQ/Sylve/releases). Replace `v0.3.2` with the exact target release, and replace `amd64` with `arm64` on ARM64 systems:
 
 ```sh
 service sylve stop
@@ -255,7 +388,9 @@ service sylve start
 
 Use the same release version and architecture-appropriate binary across every cluster member. You may upgrade to the `tip` build, but its downloadable binary can change while the reported Sylve version remains the same. Download it once and distribute that exact binary to equivalent cluster members, or compare checksums to confirm every node received the same build.
 
-Then verify the node before moving to the next one:
+#### Verify each node
+
+Before moving to the next node, check it in **Data Center → Cluster**, or on the command line:
 
 ```sh
 service sylve status
@@ -273,4 +408,4 @@ During the mixed-version window, avoid cluster configuration changes, peer remov
 - Review failed or interrupted tasks before resuming scheduled maintenance.
 - Verify important workloads, replication policies, backup jobs, and backup targets.
 
-An offline member during a normal upgrade is still a cluster member. Do not select **Remove Peer**, **Leave / Reset Cluster**, or set `raft.reset` merely because the service is temporarily stopped. Those are membership and recovery actions, not upgrade steps.
+An offline member during a normal upgrade is still a cluster member. Do not remove it, make it leave, or set `raft.reset` merely because the service is temporarily stopped. Those are membership and recovery actions, not upgrade steps.

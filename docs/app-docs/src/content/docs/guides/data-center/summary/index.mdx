@@ -3,31 +3,77 @@ title: Summary
 description: Read the health, resource capacity, and node status of your Data Center.
 ---
 
-**Data Center → Summary** is the default landing page for the Data Center. It combines the current cluster health, aggregate CPU, memory, and disk usage, and, when clustering is enabled, the status of every member node.
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
+import overview from './datacenter-summary-overview.webp';
+import overviewZen from './datacenter-summary-overview-zen.webp';
 
-![Data Center Summary showing a healthy cluster, aggregate CPU, RAM, and disk usage, and its member nodes](./datacenter-summary-overview.webp)
+**Data Center → Summary** shows the cluster's health, the combined CPU, memory, and storage of its nodes, and the status of every member. On a standalone node it shows that node alone.
+
+<Commander>
+
+In Commander, it's the page Sylve opens after you sign in. It updates when Sylve reports a change in the cluster.
+
+</Commander>
+
+<Zen>
+
+In Zen, Sylve opens the node's own summary after you sign in. To reach this page, choose **Data Center** in the scope switcher at the top, then **Summary**. It refreshes every 10 to 30 seconds while the tab is visible; the refresh button in the header updates it straight away.
+
+</Zen>
+
+<ModeImage
+  commander={overview}
+  zen={overviewZen}
+  alt="Data Center Summary showing a quorate cluster with 3 nodes online, CPU, RAM, and Disk charts, and the online nodes ares, hera, and zeus"
+  zenAlt="Zen Data Center Summary showing a quorate cluster with ares as leader, CPU, Memory, and Storage, the three nodes with their usage, guests, and version, and the Workloads and Data Protection panels"
+/>
+
+The page needs the **Sys.Audit** permission on `/`. Without it, Sylve asks you to pick a guest or node you can use instead.
 
 ## Health
 
-The **Health** card reports whether the Data Center is operating as a single node or whether the cluster has quorum.
+The **Health** <Commander inline>card</Commander><Zen inline>panel</Zen> shows whether the node is standalone and whether the cluster has quorum.
 
-| Status | Meaning |
+| <Commander inline>Status</Commander><Zen inline>Label</Zen> | Meaning |
 | --- | --- |
-| **Single Node** | This Sylve node is not clustered. |
-| **Quorate: Yes** | The cluster has enough online voters to make shared configuration changes safely. |
-| **Quorate: Yes (Degraded)** | The cluster retains quorum, but one or more members are unavailable or degraded. Investigate before another failure occurs. |
-| **Quorate: No** | Too few voters are available for quorum. Clustered changes are restricted until enough members recover. |
+| **Single Node** | This node isn't in a cluster. |
+| <Commander inline>**Quorate: Yes**</Commander><Zen inline>**Quorate**</Zen> | There's a leader, and every voter is online. |
+| <Commander inline>**Quorate: Yes (Degraded)**</Commander><Zen inline>**Degraded**</Zen> | There's a leader and a majority of voters is online, but at least one voter is offline. One more failure can cost the cluster its quorum. |
+| <Commander inline>**Quorate: No**</Commander><Zen inline>**No Quorum**</Zen> | Fewer than a majority of voters is online, or no leader is known. Changes to shared configuration, such as notes or backup jobs, fail until the cluster recovers. |
 
-The Nodes count beside it separates online and offline members.
+Only voters count. Non-voters, such as a node still joining, don't affect quorum. A node counts as online while it answers Sylve's health check; it's marked offline after two failed checks in a row.
+
+<Commander inline>**Nodes** shows **Online** and **Offline** counts; a standalone node shows **Online: 1** and **Offline: N/A**.</Commander><Zen inline>Below the label, Zen shows how many nodes are online and which one leads.</Zen>
 
 ## Resources
 
-The CPU, RAM, and Disk charts show total capacity and current usage. On a cluster, the totals aggregate online nodes. Offline nodes do not contribute to the displayed capacity or usage, so a sudden change in the totals can be a useful signal to inspect the Nodes table.
+<Commander inline>The **CPU**, **RAM**, and **Disk** charts</Commander><Zen inline>The **CPU**, **Memory**, and **Storage** panels</Zen> show total capacity and current usage. In a cluster they add up the online nodes; offline nodes don't count, so a sudden drop in the totals can mean a node went offline. Storage counts the size of the nodes' ZFS pools, not their raw disks.
 
-On a standalone node, the same charts show the local node's resources.
+Nodes report their usage when it changes noticeably, by a percentage point of CPU or five of memory or storage, so the totals can lag slightly behind each node's own summary.
 
 ## Nodes
 
-When clustering is enabled, the Nodes table lists each member's status, hostname, stable node ID, and most recent ping time. Use it to correlate an offline member with the cluster health card before opening **Cluster** for membership details or starting a recovery procedure.
+<Commander>
 
-![Data Center Summary showing a degraded but quorate cluster with one member offline](./datacenter-summary-degraded.webp)
+In a cluster, the **Nodes** table lists each member's **Status**, **Hostname**, **ID**, and **Last Ping**.
+
+</Commander>
+
+<Zen>
+
+The **Nodes** panel lists every member with its status, CPU, memory, and storage use, number of guests, and Sylve version. **Leader** and **This Node** mark the leader and the node you're signed in to, and each node's ID is under its name. Select an online node to open its summary.
+
+</Zen>
+
+<Commander inline>**Last Ping**</Commander><Zen inline>**Last Seen**</Zen> shows when Sylve last recorded a change for the node: its status, address, hostname, version, guests, or a noticeable change in usage. A healthy node whose usage holds steady can show an older time. For an offline node, it's roughly when the node went offline.
+
+Use the table to tie an offline member to the health status, then open [Cluster](/guides/data-center/cluster/) for membership details.
+
+<Zen>
+
+Below the nodes, Zen adds two more panels:
+
+- **Workloads** counts the running and total virtual machines, jails, and containers across the cluster.
+- **Data Protection** counts backup jobs and replication policies, flags failed or blocked ones, and shows what runs next. See [Backup jobs](/guides/data-center/backups/jobs/) and [Replication](/guides/data-center/replication/).
+
+</Zen>
