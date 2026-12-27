@@ -3,163 +3,218 @@ title: Storage
 description: Create, import, connect, and delete virtual-machine disks, media, and 9P filesystem shares.
 ---
 
-import overview from "./vm-storage-overview.webp";
-import addChoices from "./vm-storage-add-choices.webp";
-import newDisk from "./vm-storage-new-disk.webp";
-import fromImage from "./vm-storage-from-image.webp";
-import media from "./vm-storage-media.webp";
-import filesystemShare from "./vm-storage-9p-share.webp";
-import importedStorage from "./vm-storage-import.webp";
-import editStorage from "./vm-storage-edit.webp";
-import deleteStorage from "./vm-storage-delete.webp";
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
+import overview from './vm-storage-overview.webp';
+import overviewZen from './vm-storage-overview-zen.webp';
+import addChoices from './vm-storage-add-choices.webp';
+import addChoicesZen from './vm-storage-add-choices-zen.webp';
+import newDisk from './vm-storage-new-disk.webp';
+import newDiskZen from './vm-storage-new-disk-zen.webp';
+import fromImage from './vm-storage-from-image.webp';
+import fromImageZen from './vm-storage-from-image-zen.webp';
+import media from './vm-storage-media.webp';
+import mediaZen from './vm-storage-media-zen.webp';
+import filesystemShare from './vm-storage-9p-share.webp';
+import filesystemShareZen from './vm-storage-9p-share-zen.webp';
+import importedStorage from './vm-storage-import.webp';
+import importedStorageZen from './vm-storage-import-zen.webp';
+import editStorage from './vm-storage-edit.webp';
+import editStorageZen from './vm-storage-edit-zen.webp';
+import deleteStorage from './vm-storage-delete.webp';
+import deleteStorageZen from './vm-storage-delete-zen.webp';
 
-The **Storage** page lists the disks, media, and filesystem shares configured for a VM. **Status** shows Connected or Disconnected, **Backing** distinguishes ZVOL, RAW, Media, and 9P, and **Access** shows RW (writable) or RO (read-only). The table also shows names, emulation, boot order, sizes, and resolved paths.
+The **Storage** tab lists the VM's disks, installation media, and shared folders.
 
-Connected means the attachment is included in the VM's configuration, not that the VM is running.
+<Commander>
+
+**Status** shows **Connected** or **Disconnected**, **Backing** shows ZVOL, RAW, Media, or 9P, and **Access** shows RW (writable) or RO (read-only). The table also shows each item's name, emulation, boot order, size, and path. Connected means the item is part of the VM's configuration, not that the VM is running.
+
+</Commander>
+
+<Zen>
+
+The table lists each item's name and type, emulation, size, boot order, and source, such as its dataset, pool, or download. Items that are turned off show **Off**. Use an item's **…** menu to edit, turn off or on, or detach it.
+
+</Zen>
 
 :::note
-Shut the VM off before adding, editing, connecting, disconnecting, or deleting storage.
+Shut the VM down before adding, editing, connecting, disconnecting, or deleting storage.
 :::
 
-<img src={overview.src} alt="VM Storage table with a connected ZVOL disk, disconnected installer media, and a connected 9P filesystem share." />
+<ModeImage
+  commander={overview}
+  zen={overviewZen}
+  alt="Storage table for alpine-web with disconnected installation media, a connected 9P share of zroot/web-content, and connected Primary disk and Data disk ZFS volumes"
+  zenAlt="Zen Storage tab for alpine-web listing the turned-off installation media, the Primary disk and Data disk ZFS volumes, and the Web content shared folder with tag www"
+/>
 
 ## Add storage
 
-Select **Add storage**, then choose an operation:
+<Commander>
 
-| Choice | Purpose |
+Select **Add storage**, then choose what to do. Each choice opens its own form with an **Operation preview** that explains the source, the action, and the result, such as whether the source is copied, moved, or shared. The back arrow returns to the choices.
+
+</Commander>
+
+<Zen>
+
+Select **Add Storage** and choose what to add. Choices you can't use stay in the menu with the reason, such as when there is no image to use yet.
+
+</Zen>
+
+| <Commander inline>Commander</Commander><Zen inline>Zen</Zen> | Purpose |
 | --- | --- |
-| **Create empty disk** | Allocate a new writable disk for an OS installation or guest data. |
-| **Create disk from image** | Copy a downloaded disk image into writable managed storage. |
-| **Attach read-only media** | Reference an installer ISO or disk image directly from Downloader. |
-| **Share filesystem** | Share an existing host ZFS filesystem through VirtIO 9P. |
-| **Advanced host import** | Import a regular RAW file on the host or an existing ZFS volume. |
+| <Commander inline>**Create empty disk**</Commander><Zen inline>**Empty Disk**</Zen> | A new writable disk for an OS installation or data. |
+| <Commander inline>**Create disk from image**</Commander><Zen inline>**Disk From Image**</Zen> | A writable copy of a downloaded disk image. |
+| <Commander inline>**Attach read-only media**</Commander><Zen inline>**Installation Media**</Zen> | An installer ISO or disk image used directly from Downloader. |
+| <Commander inline>**Share filesystem**</Commander><Zen inline>**Shared Folder**</Zen> | An existing host ZFS filesystem shared with the guest through VirtIO 9P. |
+| <Commander inline>**Advanced host import**</Commander><Zen inline>**Import Existing**</Zen> | A RAW file on the host, or an existing ZFS volume. |
 
-Each choice opens its own form. Review the **Operation preview** before submitting: it explains the source, action, result, and whether the source is copied, moved, or shared. The back arrow returns to the choices.
+Creating a disk needs the **Guest.Config.Disk** permission on the VM and **Datastore.AllocateSpace** on the pool. Sharing a folder or importing host storage needs the **Sys.Modify** permission on the node.
 
-<img src={addChoices.src} alt="Add storage choices for an empty disk, disk from image, read-only media, filesystem share, and advanced host import." />
+<ModeImage
+  commander={addChoices}
+  zen={addChoicesZen}
+  alt="Add storage dialog with Create empty disk, Create disk from image, Attach read-only media, Share filesystem, and Advanced host import"
+  zenAlt="Zen Add Storage menu with Empty Disk, Disk From Image, Installation Media, Shared Folder, and Import Existing"
+/>
 
 ### Create an empty disk
 
-Choose **Create empty disk**. Enter a **Name** and **Size**, choose **Backing** and **Pool**, then select **Emulation** and an unused **Boot order**.
+Enter a **Name** and **Size**, choose the **Backing** and **Pool**, then the emulation and an unused boot order. Use **ZFS Volume** for a ZFS block device, or a RAW file for a file-backed disk. Sizes accept values such as `64 GiB`. The [pool](/guides/node/storage/zfs/pools/) must have enough free space.
 
-Use **ZFS Volume** for a native ZFS block device or **RAW file** for a file-backed disk. Sizes accept values such as `64 GiB` or an exact byte count. The selected [pool](/guides/node/storage/zfs/pools/) must have enough free space.
+Sylve creates the disk under the VM's own datasets. An empty disk still needs to be partitioned and formatted inside the guest.
 
-Select **Create disk**. Sylve creates and attaches storage under the VM's managed hierarchy. An empty disk still needs an OS installation or partitioning and formatting inside the guest.
-
-<img src={newDisk.src} alt="Create empty disk form for a 64 GiB data-disk ZFS volume in zroot, using NVMe and boot order 2." />
+<ModeImage
+  commander={newDisk}
+  zen={newDiskZen}
+  alt="Create empty disk form with name, size 10 GiB, ZFS Volume backing on zroot, NVMe emulation, boot order 3, and the operation preview"
+  zenAlt="Zen Add Empty Disk dialog for alpine-web with name, emulation, ZFS Volume backing, pool, size, and boot order"
+/>
 
 ### Create a writable disk from an image
 
-Choose **Create disk from image**:
+Pick a completed download as the image, review the name, then choose the backing, pool, emulation, and boot order. Leave the size empty to use the image's own size, or enter a larger one. Sylve copies or converts the image into a separate ZFS volume or RAW file; the download stays unchanged and can be reused. A larger disk doesn't grow the partitions or filesystems inside the image.
 
-1. Select a completed download under **Source disk image**.
-2. Review the suggested **Name**.
-3. Leave **Target size · optional** empty to use the image's virtual capacity, or enter a larger capacity.
-4. Select **Backing**, **Pool**, **Emulation**, and an unused **Boot order**.
-5. Review the preview and select **Create writable disk**.
+Installer ISOs must be attached as media instead. Images that depend on another backing file are refused, and compressed images must be extracted first. If no image appears, add it in [Downloader](/guides/node/utilities/downloader/) and wait until it's done. Keep the dialog open until the copy finishes.
 
-Sylve copies or converts the image into a separate managed ZFS volume or RAW file. The Downloader source stays unchanged and can be reused. The target cannot be smaller than the image's virtual capacity. A larger target does not automatically expand partitions or filesystems inside the guest.
+<ModeImage
+  commander={fromImage}
+  zen={fromImageZen}
+  alt="Create disk from image form with a source disk image picker, an optional target size, backing, pool, emulation, and boot order"
+  zenAlt="Zen Add Disk From Image dialog for alpine-web with the image picker, name, emulation, backing, pool, optional size, and boot order"
+/>
 
-Installer ISOs must use **Attach read-only media**. Images that depend on an external backing file are rejected; prepare a self-contained disk image first. Compressed images must be extracted before selection. If no compatible downloads appear, add or process the image in [Downloader](/guides/node/utilities/downloader/) and wait for **Done**. Compressed torrent images must be extracted externally and added to Downloader by host path.
+### Attach installation media
 
-Keep the dialog open while the disk is being copied and wait for completion before starting the VM.
+Pick an ISO or disk image from Downloader, enter a name, and review the emulation and boot order. The download is used directly, without a writable copy. ISOs start with **AHCI CD-ROM** emulation. A disk image attached this way stays read-only; create a disk from the image when the guest needs to write to it.
 
-<img src={fromImage.src} alt="Create disk from image form using a Home Assistant OS image with a 32 GiB target ZFS volume in zroot and a preview confirming the source stays unchanged." />
+<ModeImage
+  commander={media}
+  zen={mediaZen}
+  alt="Attach read-only media form with a Downloader media picker, name, emulation, boot order, and the direct-reference preview"
+  zenAlt="Zen Attach Installation Media dialog for alpine-web with the image picker, name, AHCI CD-ROM emulation, and boot order"
+/>
 
-### Attach read-only media
+### Share a folder with 9P
 
-Choose **Attach read-only media**, select **Downloader media**, enter a **Name**, and review **Emulation** and **Boot order**. Select **Attach media**.
+Pick the ZFS filesystem, enter a name, and a <Commander inline>**Guest-visible target**</Commander><Zen inline>**Mount Tag**</Zen>, such as `www`. The guest mounts the share by this tag, for example with `mount -t 9p www /mnt`. It must be unique on the VM, start with a letter or digit, and use only letters, digits, periods, underscores, and hyphens.
 
-This references the source directly without creating a writable copy. ISO media uses **AHCI CD-ROM**. A supported disk image can use a disk emulation, but this attachment remains read-only. Use **Create disk from image** when the guest needs to write to the disk.
-
-<img src={media.src} alt="Attach read-only media form with a Fedora Workstation installer ISO, AHCI CD-ROM emulation, and a direct-reference operation preview." />
-
-### Share a filesystem with 9P
-
-Choose **Share filesystem**, select the **ZFS filesystem**, and enter an **Attachment label** and **Guest-visible target**. The target identifies the share inside the guest. It must be unique within the VM, begin with a letter or number, and contain only letters, numbers, periods, underscores, and hyphens.
-
-Enable **Read-only share** when the VM must not modify files. It is disabled by default. Select **Share filesystem** to expose the mounted host filesystem through VirtIO 9P. Sylve shares the dataset in place without copying it or taking ownership of it. The guest needs a compatible 9P client and its own mount configuration.
-
-A filesystem share is not a boot disk and has no boot order.
+Turn on <Commander inline>**Read-only share**</Commander><Zen inline>**Read-Only**</Zen> when the guest must not change files. Sylve shares the filesystem in place, without copying it or taking it over. The guest needs a 9P client and its own mount configuration. A shared folder isn't a boot disk and has no boot order.
 
 :::caution
-VMs with 9P filesystem storage cannot be protected by Sylve replication. Remove the share before configuring replication for that VM.
+A VM with a connected shared folder can't be protected by Sylve replication. Turn the share off before setting up replication for the VM.
 :::
 
-<img src={filesystemShare.src} alt="Share filesystem form for zroot/9p-test with attachment label shared-data, guest-visible target shared_data, and Read-only share enabled." />
+<ModeImage
+  commander={filesystemShare}
+  zen={filesystemShareZen}
+  alt="Share filesystem form with a ZFS filesystem picker, attachment label, guest-visible target, and Read-only share"
+  zenAlt="Zen Share a Folder dialog for alpine-web with File System, Name, Mount Tag, and Read-Only"
+/>
 
 ### Import existing host storage
 
-Choose **Advanced host import**, enter a **Name**, and select **Host source**:
-
-| Host source | Fields and result |
+| Source | What happens |
 | --- | --- |
-| **Regular RAW file** | Enter an **Absolute host path** to a regular RAW file and choose a **Destination pool**. Sylve copies the file into managed storage and leaves the source in place. |
-| **Existing ZFS volume** | Select an unattached **ZFS volume** and a **Destination pool**. A same-pool volume is moved into the VM's managed namespace. A cross-pool volume is copied through ZFS snapshot transfer. |
+| <Commander inline>**Regular RAW file**</Commander><Zen inline>**RAW File on the Host**</Zen> | Enter the absolute path of a RAW file and choose a pool. Sylve copies the file into the VM's storage and leaves the original. |
+| <Commander inline>**Existing ZFS volume**</Commander><Zen inline>**Existing ZFS Volume**</Zen> | Pick a volume that no VM uses, and a pool. On the same pool, the volume is moved into the VM's storage, so its old name goes away; on another pool, it's copied and the original stays. |
 
-Choose **Emulation** and an unused **Boot order**, review the preview, then select **Import storage**. For downloaded images needing format conversion, use **Create disk from image**.
+Then enter a name and choose the emulation and boot order. Use a disk from an image for downloads that need converting.
 
-:::caution
-Importing a zvol from the same pool renames the original dataset. Make a separate ZFS copy first if the source must remain independently available.
-:::
+<ModeImage
+  commander={importedStorage}
+  zen={importedStorageZen}
+  alt="Advanced host import form with the host source, ZFS volume, destination pool, emulation, boot order, and the operation preview"
+  zenAlt="Zen Import Existing Storage dialog for alpine-web with Existing ZFS Volume, the volume picker, pool zroot, name, NVMe emulation, and boot order 3"
+/>
 
-<img src={importedStorage.src} alt="Advanced host import form for an existing ZFS volume into zroot, with NVMe emulation and a preview explaining same-pool moves and cross-pool copies." />
-
-## Choose emulation and boot order
+## Emulation and boot order
 
 | Emulation | Use it for |
 | --- | --- |
-| **NVMe** | Modern guests with NVMe support. The initial choice for new writable disks. |
+| **NVMe** | Modern guests. The default for new writable disks. |
 | **VirtIO Block** | Guests with VirtIO block drivers. |
-| **AHCI Hard Disk** | SATA-style disk compatibility. |
-| **AHCI CD-ROM** | Read-only optical media. |
-| **VirtIO 9P** | Filesystem shares. Sylve selects it automatically. |
+| <Commander inline>**AHCI Hard Disk**</Commander><Zen inline>**AHCI Disk**</Zen> | SATA disks, for guests that need them. |
+| **AHCI CD-ROM** | Installation media. |
+| **VirtIO 9P** | Shared folders. Sylve picks it automatically. |
 
-**Boot order** must be a unique non-negative value among the VM's block disks and media. Lower values appear earlier in Sylve's generated device order. Filesystem shares have no boot order.
+**Boot order** must be unique among the VM's disks and media, from `0` up. Lower values come first in the device order Sylve generates. Shared folders have no boot order.
 
 :::note
-Bhyve does not provide a strict per-device boot-order mechanism. Sylve sorts attachments into an ordered PCI device layout so that UEFI firmware normally sees the intended order. If multiple devices are bootable, confirm the guest's UEFI boot entries and test the result.
+bhyve has no strict per-device boot order. Sylve arranges the devices so that UEFI firmware normally sees them in the intended order. If several devices are bootable, check the guest's UEFI boot entries and test the result.
 :::
 
 ## Edit storage
 
-Select a row and choose **Edit**. Managed disks allow changes to name, size, emulation, and boot order. Disks can grow but cannot shrink. Growing a disk does not automatically grow guest partitions or filesystems.
+<Commander inline>Select a row and choose **Edit**.</Commander><Zen inline>Choose **Edit** in the item's **…** menu.</Zen> Disks can change their name, size, emulation, and boot order; media can change their name, emulation, and boot order; shared folders can change their name, mount tag, and read-only setting. Changing a shared folder's tag or read-only setting needs the **Sys.Modify** permission on the node.
 
-Media size is read-only. A filesystem share's editor shows its dataset and lets you change its name, **9P target name**, and **Read-only share** setting. Select **Save changes** when finished. Connection state is controlled through the table actions below.
+Disks can grow but never shrink, and Sylve rounds the new size up to the volume's block size. Growing a disk doesn't grow the guest's partitions or filesystems.
 
-<img src={editStorage.src} alt="Edit dialog for the Primary ZVOL disk showing its managed dataset path, 16 GiB size, NVMe emulation, boot order, and Save changes action." />
+<ModeImage
+  commander={editStorage}
+  zen={editStorageZen}
+  alt="Edit dialog for the Primary disk with its dataset, 8 GiB size, NVMe emulation, boot order 1, and Save changes"
+  zenAlt="Zen Edit ZFS Volume dialog for Primary disk with name, emulation, size, and boot order"
+/>
 
-## Connect, eject, or unshare
+## Turn storage off or on
 
-Select a row to show the action appropriate to its backing:
+<Commander>
 
-| Attachment | Disconnect action | Reconnect action |
+Select a row to show the action for its type:
+
+| Item | Turn off | Turn on |
 | --- | --- | --- |
-| ZVOL or RAW disk | **Disconnect** | **Connect** |
-| Downloader media | **Eject** | **Insert** |
-| 9P filesystem share | **Unshare** | **Share** |
+| Disk | **Disconnect** | **Connect** |
+| Installation media | **Eject** | **Insert** |
+| Shared folder | **Unshare** | **Share** |
 
-These actions retain the attachment and underlying data. Disconnected storage is omitted from the VM's device configuration until reconnected. The VM must be shut off for either action.
+</Commander>
 
-After installing an operating system, shut the VM off, select its installer media, and choose **Eject**. This prevents the next boot from returning to the installer. The media row remains available for **Insert** later, and the source stays in Downloader.
+<Zen>
+
+Choose **Turn Off** or **Turn On** in the item's **…** menu.
+
+</Zen>
+
+Turning storage off keeps the item and its data, but leaves it out of the VM until you turn it on again. After installing an operating system, turn the installation media off so the next boot doesn't return to the installer; the download stays in Downloader.
 
 ## Delete storage
 
-Select a row and choose **Delete** to remove the attachment and its saved configuration from the VM.
+<Commander inline>Select a row and choose **Delete**.</Commander><Zen inline>Choose **Detach** in the item's **…** menu.</Zen> This removes the item from the VM; by default its data stays on the host. For disks, you can tick <Commander inline>**Also permanently delete backing storage**</Commander><Zen inline>**Also delete its data**</Zen> to destroy the disk and its data as well. Downloads and shared folders always stay.
 
-By default, backing data remains on the host. For managed RAW disks and ZFS volumes, the confirmation also offers **Also permanently delete backing storage**, initially unchecked. Enable it only when you want to destroy the disk and its data, then select **Delete storage and backing**. Sylve validates that the backing belongs to that managed VM attachment before deleting it.
-
-This option is unavailable for Downloader media and 9P shares. Their source download or shared ZFS dataset remains after attachment deletion.
+<ModeImage
+  commander={deleteStorage}
+  zen={deleteStorageZen}
+  alt="Delete storage? dialog for Data disk with its backing path and 4 GiB size, Also permanently delete backing storage ticked, and Delete storage and backing"
+  zenAlt="Zen Detach Data disk? dialog with Also delete its data ticked for zroot/sylve/virtual-machines/200/zvol-61, and Detach and Delete Data"
+/>
 
 :::danger
-Deleting backing storage permanently destroys its data. Keep a separate backup of anything you need before selecting this option.
+Deleting a disk's data destroys it permanently. Keep a backup of anything you need first.
 :::
 
-The example below shows permanent backing deletion selected.
-
-<img src={deleteStorage.src} alt="Delete storage confirmation for the Primary disk with Also permanently delete backing storage selected and a warning that its data will be destroyed." />
-
 :::caution
-Changing a VM's storage topology is blocked while it is protected by a replication policy. Disable replication protection and wait until it is fully cleared before adding, removing, or changing storage attachments.
+Adding, removing, connecting, renaming, or resizing storage is blocked while the VM is protected by a replication policy.
 :::

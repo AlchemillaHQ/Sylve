@@ -3,93 +3,164 @@ title: Templates
 description: Capture a VM as a reusable ZFS-backed template and create one or many independent VMs from it.
 ---
 
-VM templates let you standardize an operating-system image and its Sylve configuration, then create new VMs from that known starting point. A template stores its own ZFS-backed copy of the source VM's cloneable storage. The source VM stays intact, and VMs created later have their own independent storage datasets.
+import { Image } from 'astro:assets';
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
+import templatesZen from './vm-templates-zen.webp';
+import convertAction from './vm-template-convert-action.webp';
+import convert from './vm-template-convert.webp';
+import convertZen from './vm-template-convert-zen.webp';
+import view from './vm-template-view.webp';
+import viewZen from './vm-template-view-zen.webp';
+import createSingle from './vm-template-create-single.webp';
+import createSingleZen from './vm-template-create-single-zen.webp';
+import createMultiple from './vm-template-create-multiple.webp';
+import createMultipleZen from './vm-template-create-multiple-zen.webp';
+import remove from './vm-template-delete.webp';
+import removeZen from './vm-template-delete-zen.webp';
+
+VM templates let you standardize an operating system and its Sylve settings, then create new VMs from that known starting point. A template stores its own copy of the source VM's disks. The source VM stays as it is, and each VM created later gets its own independent disks.
+
+<Commander>
+
+In Commander, templates appear in the resource tree under the node's **Templates** group, when the tree's **Group templates** preference is on, which it is by default. Their actions are in the right-click menu of a VM or a template.
+
+</Commander>
+
+<Zen>
+
+In Zen, templates have their own page, **Virtual Machines › Templates**. It lists each template with its source VM, hardware, disks, network, and creation time. Use a template's **…** menu to create VMs from it, see its details, or delete it.
+
+<Image
+  src={templatesZen}
+  alt="Zen Templates page listing alpine-web Template, made from alpine-web VM 200, with 2 vCPUs and 1 GiB, UEFI, 12 GiB on 2 disks on zroot, and LAN and SLIRP (Off) networks"
+/>
+
+</Zen>
 
 ## Prepare the source VM
 
-Configure and test the VM as you want future VMs to begin. Install the operating system, apply updates, configure the boot disk and network interfaces, and optionally add Cloud-Init data.
+Configure and test the VM as you want new VMs to start: install the operating system, apply updates, set up the boot disk and network cards, and optionally add Cloud-Init data.
 
 :::caution
-The source VM must be shut down before conversion. Sylve enforces this so its disk contents are captured from a stopped, consistent VM state.
+Shut the source VM down first. Sylve copies its disks only from a stopped VM, so they are in a consistent state.
 :::
 
-Templates require at least one managed **Raw Disk** or **ZFS Volume**. Filesystem shares and other non-cloneable storage are not captured. Sylve also checks that the source pools have enough free space to store the template copy.
+A template needs at least one ZFS volume or raw disk. Shared folders and installation media aren't copied, and network cards on a switch that no longer exists stop the template from being made. Sylve checks that the pools have enough free space for the copy.
 
-## Convert a VM to a template
+## Make a template
 
-Open the source VM's actions(Right-click) and choose **Create Template**. Enter a unique template name, then confirm the conversion. The new template appears in the sidebar's Templates section when its task completes.
+<Commander inline>Right-click the stopped VM in the tree and choose **Create Template**. Enter a **Template Name** and select **Create Template**.</Commander><Zen inline>Choose **Make Template…** in the VM's **…** menu, or select **New Template** on the Templates page and pick the VM. Enter a **Name** and select **Make Template**.</Zen> Template names can be up to 120 bytes and must be unique on the node, ignoring case. Making the template runs in the background; <Commander inline>it appears in the tree when it's done</Commander><Zen inline>a banner shows its progress</Zen>.
 
-![Stopped source VM action menu with Convert to Template available](./vm-template-convert-action.webp)
+<Commander>
 
-![Convert to Template dialog with a clear unique template name](./vm-template-convert.webp)
+<Image
+  src={convertAction}
+  alt="Right-click menu for the stopped VM alpine-web in the resource tree with Start, Migrate, and Create Template"
+/>
 
-During conversion, Sylve copies each supported storage dataset to the template hierarchy on its original pool. The template is separate from the source VM, so you may keep, repurpose, or delete the original VM after checking that the template is usable.
+</Commander>
 
-### What the template retains
+<ModeImage
+  commander={convert}
+  zen={convertZen}
+  alt="Create VM Template dialog with the template name alpine-web Template"
+  zenAlt="Zen New Template dialog with the VM alpine-web chosen and the name alpine-web Template"
+/>
 
-The template preserves the VM's intended configuration, including CPU topology, RAM, storage layout and boot order, network switch connections and emulation, firmware, console configuration, Cloud-Init data, selected options, and supported device settings.
+Sylve copies each disk into the template's own datasets on the same pool. The template is separate from the source VM, so you can keep, change, or delete the VM once you've checked the template works. Making a template needs the **Guest.Allocate** permission on the VM.
 
-### What each new VM receives instead
+### What the template keeps
 
-Some values are intentionally regenerated or reset so copies do not conflict with the source or one another.
+The template keeps the VM's CPU topology, memory, disk layout and boot order, network switches and emulation, firmware, console settings, Cloud-Init data, description, and the other VM options, such as the clock, shutdown wait time, guest agent, and extra bhyve options.
 
-| Setting | Behavior for a VM created from the template |
+### What each new VM gets instead
+
+Some values are regenerated or reset, so new VMs don't clash with the source or each other.
+
+| Setting | For a VM created from the template |
 | --- | --- |
-| **RID and name** | New values chosen in the creation dialog. |
-| **Storage** | New independent Raw Disk or ZFS Volume datasets, created from the template copy. |
-| **MAC addresses** | New unique MAC objects for every template network interface. |
-| **VNC port and password** | A new available port and a new generated password. |
-| **Start at Boot, Start Order, Wake on LAN** | Reset to disabled, order `0`, and disabled respectively. |
-| **CPU pinning and PCI passthrough assignments** | Not carried over. Assign them deliberately to each new VM. |
-| **TPM and firmware runtime state** | Fresh per-VM state. Do not expect enrolled TPM secrets or mutable firmware variables from the source VM to be reused. |
+| **ID and name** | New values chosen when you create it. |
+| **Disks** | New independent copies of the template's disks. |
+| **MAC addresses** | A new MAC object for every network card. |
+| **VNC port and password** | A free port and a new password. |
+| **Start at boot, start order, Wake on LAN** | Off, `0`, and off. |
+| **CPU pinning and PCI passthrough** | Not carried over; assign them to each new VM. |
+| **TPM and firmware state** | Fresh for each VM. Whether TPM emulation is on is kept, but not the source's TPM secrets or UEFI variables. |
 
 ## Inspect a template
 
-Open a template's **View** action to check it before deploying from it. The dialog groups the retained configuration into **Basic**, **Storage**, **Network**, and **Cloud-Init** tabs.
+<Commander inline>Right-click the template and choose **View Template**. The dialog groups its settings into **Basic**, **Storage**, **Network**, and **Cloud-Init** tabs.</Commander><Zen inline>Select the template's name, or **Details** in its menu. The dialog lists its hardware, disks, networks, and description, with each Cloud-Init section and a **Copy** button.</Zen> Check the disk layout and pools, that every switch still exists, and that no credentials or machine-specific identity were left in the Cloud-Init data.
 
-Use this view to confirm the required disk layout and pool origin, that every required switch still exists, and that no credentials or machine-specific identity were accidentally left in Cloud-Init data.
-
-![Template View dialog with Basic details and tabs for Storage, Network, and Cloud-Init](./vm-template-view.webp)
+<ModeImage
+  commander={view}
+  zen={viewZen}
+  alt="VM Template - alpine-web Template dialog on the Basic tab, with Storage, Network, and Cloud-Init tabs"
+  zenAlt="Zen alpine-web Template details made from alpine-web VM 200, with CPU, memory, firmware, console, and the disks and networks"
+/>
 
 ## Create VMs from a template
 
-Choose **Create VM** on a template. The dialog loads the template and the node's available ZFS pools, then offers **Single** and **Multiple** creation modes.
+<Commander>
 
-### Single VM
-
-Choose a unique **RID**, optionally set a name, and select a destination pool for every template storage item. Sylve suggests the original pool when it is available, but each disk can be mapped to a different available pool.
-
-![Create VM from template in Single mode with a new RID, name, and per-disk storage pool mappings](./vm-template-create-single.webp)
-
-### Multiple VMs
-
-Choose a **Starting RID**, a **Count**, and an optional **Name Prefix**. Sylve creates a consecutive RID range. A batch can contain up to 200 VMs, and every RID and generated name must be available before creation begins.
-
-![Create VMs from template in Multiple mode with a RID range, name prefix, storage mappings, and Cloud-Init identity rewriting](./vm-template-create-multiple.webp)
+Right-click the template and choose **Create VM**. Choose **Single** to create one VM, or **Multiple** to create several with consecutive IDs.
 
 | Field | Description |
 | --- | --- |
-| **RID / Starting RID** | The one RID, or first RID in the consecutive range. RIDs must be from `1` to `9999`. |
-| **Name / Name Prefix** | An optional name for one VM, or prefix used to name every VM in a batch. |
-| **Count** | Number of VMs in a multiple-creation batch, from 1 to 200. |
-| **Storage Pool Mapping** | Destination ZFS pool for each Raw Disk or ZFS Volume in the template. |
+| **RID** / **Starting RID** | The VM's ID, or the first ID of the range, from `1` to `9999`. |
+| **Name** / **Name Prefix** | An optional name for one VM, or the prefix for every VM in a batch, which gets its ID added. Left empty, the source VM's name is used. |
+| **Count** | How many VMs to create, from 1 to 200. |
+| **Storage Pool Mapping** | The pool for each disk's copy. |
 
-### Cloud-Init identity rewriting
+</Commander>
 
-If the template contains Cloud-Init data, you can enable **Rewrite cloud-init hostname + instance-id**. Sylve updates the metadata identity for each created VM so Cloud-Init treats it as a new instance. An optional **Identity Prefix** lets you choose the generated hostname prefix.
+<Zen>
 
-Enable this when using a Cloud-Init image to create more than one instance. It avoids reusing the template's machine identity and helps first-boot configuration run as expected.
+Choose **Create VMs…** in the template's menu. Set **How Many** to create one VM or several with consecutive IDs.
 
-## Preflight checks and recovery
+| Field | Description |
+| --- | --- |
+| **How Many** | How many VMs to create, from 1 to 200. |
+| **ID** / **First ID** | The VM's ID, or the first ID of the range, from `1` to `9999`. Zen suggests the next free one. |
+| **Name** / **Name Prefix** | The VM's name, or the prefix for every VM, which gets a hyphen and its ID added. |
+| **Disk Pools** | The pool for each disk's copy, with its free space. |
 
-Before creating anything, Sylve checks the template storage datasets, selected pools and free capacity, RID and VM-name availability, and template network switches. If a check fails, no new VM is created. If a later creation step in a batch fails, Sylve cleans up VMs already created by that request.
+</Zen>
+
+<ModeImage
+  commander={createSingle}
+  zen={createSingleZen}
+  alt="Create VM - alpine-web Template dialog in Single mode with the RID, name, and a pool for each disk"
+  zenAlt="Zen Create VMs from alpine-web Template dialog for one VM with ID 201, the name alpine-web-201, and a pool for each disk"
+/>
+
+<ModeImage
+  commander={createMultiple}
+  zen={createMultipleZen}
+  alt="Create VM - alpine-web Template dialog in Multiple mode with the starting RID 201, a count, the name prefix alpine-web-Template, and a pool for each disk"
+  zenAlt="Zen Create VMs from alpine-web Template dialog for 3 VMs with IDs 201–203, the name prefix alpine-web giving alpine-web-201 to alpine-web-203, and a pool for each disk"
+/>
+
+IDs must be free across the whole cluster, for VMs and jails alike, and no target dataset may exist already. Creating VMs runs in the background. It needs the **Guest.Clone** permission, **Guest.Allocate** for each new VM, **Datastore.AllocateSpace** on each pool, **Network.Use** on each switch, and **Sys.Modify** on the node if the template has extra bhyve options.
+
+### Give each VM its own Cloud-Init identity
+
+If the template has Cloud-Init data, turn on <Commander inline>**Rewrite cloud-init hostname + instance-id**</Commander><Zen inline>**Give Each VM Its Own Hostname**</Zen>. Sylve sets each VM's `local-hostname` and `instance-id` to the prefix plus its ID, so Cloud-Init treats it as a new machine. Set the prefix in <Commander inline>**Identity Prefix**</Commander><Zen inline>**Hostname Prefix**</Zen>. Turn this on when creating several VMs from a Cloud-Init image.
+
+## Checks and recovery
+
+Before creating anything, Sylve checks the template's disks, the pools and their free space, the IDs and names, and the switches. If a check fails, no VM is created. If a later step in a batch fails, Sylve removes the VMs that request already created.
 
 :::note
-Templates are node-local. Create the template and its VMs on the same node, or use the relevant migration and backup workflows to move workloads between nodes.
+Templates belong to one node. Create the template and its VMs on the same node, or move workloads with migration or backups.
 :::
 
 ## Delete a template
 
-Deleting a template removes its template storage datasets and its template definition. It does not delete VMs that were previously created from it because their storage is independent. Keep the template while you need to create more identical VMs or retain it as a reusable golden image.
+<Commander inline>Right-click the template and choose **Delete Template**, then confirm.</Commander><Zen inline>Choose **Delete** in the template's menu, then **Delete Template**.</Zen> Sylve deletes the template and its disk copies. VMs created from it, and the source VM, are kept, because their disks are independent. A template can't be deleted while VMs are being created from it. Deleting needs the **Guest.Allocate** permission on VMs.
 
-![Template deletion confirmation explaining that template storage is removed while existing VMs remain](./vm-template-delete.webp)
+<ModeImage
+  commander={remove}
+  zen={removeZen}
+  alt="Are you sure? dialog for permanently deleting the template alpine-web Template"
+  zenAlt="Zen Delete alpine-web Template? dialog explaining that its disk copies are deleted and that VMs made from it, and alpine-web VM 200, are kept"
+/>

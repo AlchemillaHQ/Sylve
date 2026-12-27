@@ -3,58 +3,87 @@ title: Snapshots
 description: Create local, crash-consistent recovery points for a virtual machine and restore its disk state and configuration.
 ---
 
-VM snapshots are local ZFS recovery points. They capture the VM's managed ZFS storage and the Sylve VM configuration needed to reconstruct it, including its storage, network interfaces, CPU configuration, VNC settings, serial setting, TPM setting, and other supported hardware settings.
+import { ModeImage, Commander, Zen } from '@/components/ui-mode';
+import overview from './vm-snapshots-overview.webp';
+import overviewZen from './vm-snapshots-overview-zen.webp';
+import create from './vm-snapshot-create.webp';
+import createZen from './vm-snapshot-create-zen.webp';
+import rollback from './vm-snapshot-rollback.webp';
+import rollbackZen from './vm-snapshot-rollback-zen.webp';
+import remove from './vm-snapshot-delete.webp';
+import removeZen from './vm-snapshot-delete-zen.webp';
+
+VM snapshots are local ZFS recovery points. They capture the VM's disks and the Sylve settings needed to rebuild it, including its storage, network cards, CPU, VNC, serial, TPM, and other hardware settings. Viewing snapshots needs the **Guest.Audit** permission on the VM; taking and deleting them needs **Guest.Snapshot**, and rolling back needs **Guest.Snapshot.Rollback**.
 
 :::caution
-Snapshots are **crash-consistent**, not memory snapshots. Sylve does not quiesce the guest or capture RAM and CPU execution state. Treat a snapshot of a running VM like an unexpected power loss: applications may need their own recovery when it starts again.
+Snapshots are **crash-consistent**, not memory snapshots. Sylve doesn't pause the guest or capture its memory. A snapshot of a running VM is like pulling the power at that moment: applications may need their own recovery when it starts from it.
 :::
 
-![VM Snapshots table showing a parent and child recovery point, creation times, and the New action](./vm-snapshots-overview.webp)
+<ModeImage
+  commander={overview}
+  zen={overviewZen}
+  alt="Snapshots tree for alpine-web with clean-install and its child before-nginx, their descriptions, and creation times"
+  zenAlt="Zen Snapshots tab for alpine-web listing before-nginx and clean-install with their descriptions, creation times, and sizes"
+/>
 
-## Create a snapshot
+<Commander>
 
-Select **New**, enter a meaningful **Name**, and optionally add a **Description**. Names can be up to 128 characters and descriptions up to 4,096 characters.
+Snapshots are shown as a tree, oldest first: each new snapshot is a child of the one taken before it. The columns are **Name**, **Description**, and **Created**; a hidden **ZFS Snapshot Name** column shows the generated ZFS name.
 
-Sylve creates a recursive ZFS snapshot under every managed ZFS root used by the VM. When a VM has storage across multiple pools, Sylve captures each root in sequence and records them as one VM recovery point. A snapshot is not a single atomic write across pools, so keep the guest quiet or shut it down first when application-level consistency matters.
+</Commander>
 
-![New VM Snapshot dialog with a recovery point name, optional description, and crash-consistent notice](./vm-snapshot-create.webp)
+<Zen>
 
-Snapshots require managed ZFS-backed VM storage. A VM that uses only storage without a ZFS root cannot use this feature. Rolling back or deleting a snapshot is blocked while a replication policy protects the VM or a replication run is active.
+Snapshots are listed newest first, with their description under the name, when they were taken, and how much space each holds. Use a snapshot's **…** menu to roll back to it or delete it.
 
-## Read the snapshot tree
+</Zen>
 
-Snapshots are displayed oldest first as a tree. Each new snapshot is recorded as a child of the most recently created snapshot, so the layout shows the recovery-point history clearly.
+## Take a snapshot
 
-| Column | Meaning |
-| --- | --- |
-| **Name** | The name you supplied when creating the recovery point. |
-| **Description** | The optional operational note attached to it. |
-| **Created** | How long ago the snapshot was created. Hover to see its full timestamp. |
-| **ZFS Snapshot Name** | The generated ZFS snapshot identifier. This column is hidden by default and can be copied when shown. |
+<Commander inline>Select **New**.</Commander><Zen inline>Select **Take Snapshot**.</Zen> Enter a **Name** and, optionally, a **Description**, then confirm. Names can be up to 128 bytes and descriptions up to 4096 bytes. The VM doesn't need to stop.
+
+<ModeImage
+  commander={create}
+  zen={createZen}
+  alt="New VM Snapshot dialog with the name after-nginx, a description, and the crash-consistent notice"
+  zenAlt="Zen Take Snapshot dialog for alpine-web with the name after-nginx and a description"
+/>
+
+Sylve takes a recursive ZFS snapshot of each of the VM's dataset roots. A VM needs at least one ZFS volume or raw disk; installation media and shared folders aren't captured. When a VM has disks on several pools, Sylve snapshots each pool in turn and records them as one recovery point, so they aren't taken at exactly the same instant. Keep the guest quiet, or shut it down, when application consistency matters.
 
 ## Roll back a VM
 
-Select one snapshot, then choose **Rollback**. Sylve performs preflight checks before changing storage, stops the VM if it is running, rolls back every recorded ZFS root, restores the saved VM configuration, and redefines the VM. If it was running before rollback, Sylve attempts to start it again afterward.
+<Commander inline>Select a snapshot, then choose **Rollback**.</Commander><Zen inline>Choose **Roll Back** in the snapshot's **…** menu.</Zen> Sylve checks that the rollback can work before changing anything. It then powers off a running VM, rolls back every recorded dataset root, restores the saved settings, and redefines the VM. If the VM was running, Sylve starts it again.
 
 :::caution
-Rollback permanently destroys every newer ZFS snapshot under the VM's managed datasets, including snapshots that are not listed in this table. Ensure that you do not need any newer recovery point before confirming the action.
+Rollback permanently destroys every newer ZFS snapshot of the VM's datasets, including newer Sylve snapshots, local snapshots made by backup jobs, and any other ZFS snapshots. <Zen inline>Zen lists what will be deleted for good.</Zen><Commander inline>Make sure you don't need them first.</Commander>
 :::
 
-Sylve may show warnings if it has to reconcile historical hardware, network, or storage references with the current node. Review any warnings before relying on the restarted VM.
+<ModeImage
+  commander={rollback}
+  zen={rollbackZen}
+  alt="Rollback confirmation for clean-install warning that newer ZFS snapshots are destroyed and a running VM is stopped and restarted"
+  zenAlt="Zen Roll back to clean-install? dialog showing before-nginx and 1 backup snapshot of its disks under Deleted for good"
+/>
 
-![Rollback confirmation warning that newer ZFS snapshots are destroyed and a previously running VM is restarted](./vm-snapshot-rollback.webp)
+If Sylve has to reconcile older hardware, network, or storage settings with the node, it reports warnings after the rollback. Review them before relying on the VM.
 
 ## Delete a snapshot
 
-Select a snapshot and choose **Delete** to remove that recovery point from every recorded VM ZFS root. This cannot be undone. Deleting a snapshot removes only that entry from the displayed history; any child entries are retained and reparented in the history tree.
+<Commander inline>Select a snapshot and choose **Delete**.</Commander><Zen inline>Choose **Delete** in the snapshot's **…** menu.</Zen> The recovery point is removed from every dataset root, which can't be undone. The VM itself doesn't change; snapshots taken after it stay, and move up in the history.
 
-![Delete confirmation dialog for a selected VM recovery point](./vm-snapshot-delete.webp)
+<ModeImage
+  commander={remove}
+  zen={removeZen}
+  alt="Delete confirmation for the snapshot before-nginx"
+  zenAlt="Zen Delete before-nginx? dialog explaining that alpine-web doesn't change and how much space is freed"
+/>
 
 ## Snapshots, backups, and replication
 
-Use VM snapshots for quick, local rollback before an upgrade, configuration change, or risky maintenance task. They are not a substitute for a separate recovery copy.
+Use VM snapshots for quick local rollback before an upgrade, a configuration change, or risky maintenance. They aren't a separate recovery copy:
 
-- Use [Backups](/guides/data-center/backups/jobs/) to retain recoverable VM data on a backup target.
-- Use [Replication](/guides/data-center/replication/) to maintain a coordinated replica on another cluster node.
+- Use [Backups](/guides/node/virtual-machines/backups/) to keep recoverable copies on a backup target.
+- Use [Replication](/guides/data-center/replication/) to keep a replica on another cluster node.
 
-Snapshots are managed independently from those workflows. Create a backup or configure replication when the recovery point must survive a pool, node, or site failure.
+Rolling back or deleting snapshots is blocked while an enabled replication policy protects the VM or a replication run is active, and only the node holding the VM's replication lease can manage its snapshots. Restoring the VM from a backup replaces its snapshot list with the one saved in the backup.

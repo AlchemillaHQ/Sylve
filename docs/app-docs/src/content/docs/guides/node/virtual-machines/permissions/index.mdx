@@ -3,57 +3,100 @@ title: Permissions
 description: Grant users and groups a role on one virtual machine.
 ---
 
-The **Permissions** tab lists the grants that apply to one virtual machine. A grant gives a user or group a role on the VM's permission path, `/vm/<ID>`, for example `/vm/100`. Use it to let someone operate a single VM without giving them access to the rest of the node.
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
+import overview from './vm-permissions-overview.webp';
+import overviewZen from './vm-permissions-overview-zen.webp';
+import add from './vm-permissions-add.webp';
+import addZen from './vm-permissions-add-zen.webp';
+import remove from './vm-permissions-remove.webp';
+import removeZen from './vm-permissions-remove-zen.webp';
 
-![VM Permissions tab listing two user grants, alex@pam with GuestUser and randy@pam with GuestAdmin](./vm-permissions-overview.webp)
+A grant gives a user or group a role on the VM's permission path, `/vm/<ID>`, for example `/vm/200`. Use the **Permissions** tab to let someone work with a single VM without giving them access to the rest of the node.
+
+<ModeImage
+  commander={overview}
+  zen={overviewZen}
+  alt="Permissions tab for alpine-web listing two user grants, carol@sylve with GuestUser and zed@pam with GuestAdmin"
+  zenAlt="Zen Permissions tab for alpine-web listing everyone who can reach it, with Carol's GuestUser and Z's GuestAdmin from This VM, built-in admins with Full Access, and others from Everywhere"
+/>
+
+<Commander>
+
+The tab lists only the grants made directly on this VM.
 
 | Column | Shows |
 | --- | --- |
 | **Type** | **User** or **Group**. |
-| **User or Group** | The subject that receives the role. Users are shown as `name@realm`, such as `alex@pam`. |
+| **User or Group** | Who gets the role. Users are shown as `name@realm`, such as `carol@sylve`. |
 | **Role** | The role granted on this VM. |
 
-Only grants made directly on this VM are listed. Grants on broader paths, such as `/vm` or `/`, still apply and are managed under [Data Center → Permissions → Grants](/guides/data-center/permissions/grants/). Adding or removing grants requires the **Permissions.Modify** privilege on the VM; without it, **Add** and **Remove** are disabled.
+Grants on broader paths, such as `/vm` or `/`, can still apply to the VM. Manage them under [Data Center → Permissions → Grants](/guides/data-center/permissions/grants/).
+
+</Commander>
+
+<Zen>
+
+The tab lists everyone who can reach the VM, and where their access comes from, including grants on broader paths.
+
+| Column | Shows |
+| --- | --- |
+| **Who** | The user's name and `name@realm`, or a group that has a grant here but no members yet. |
+| **Access Here** | The roles that apply to this VM, with a summary of what they cover. Hover over a role to see its privileges. **Full Access** marks a built-in admin, and **No Access** a user blocked by a **NoAccess** grant. |
+| **From** | Where the access comes from: **This VM**, a broader place such as **Everywhere** or **All VMs**, **Built-in admin**, and the group it comes through. |
+
+Use a row's **…** menu to edit or remove a grant made on this VM. For access from a broader place, **Change Access Here…** adds a grant on this VM that replaces it, and **Open Grants** opens [Data Center → Permissions → Grants](/guides/data-center/permissions/grants/).
+
+</Zen>
+
+Adding or removing grants needs the **Permissions.Modify** permission on the VM; without it, <Commander inline>**Add** and **Remove** are disabled</Commander><Zen inline>**Add Access** and the grant actions are disabled</Zen>.
 
 ## Add a grant
 
-Select **Add**, then choose:
+<Commander inline>Select **Add**, choose the **Type**, the **User** or **Group**, and the **Role**, then select **Add**.</Commander><Zen inline>Select **Add Access**, choose **User** or **Group** under **Who**, pick the user or group and a **Role**, then select **Add Grant**. Zen shows what the role allows on this VM.</Zen> The grant applies immediately.
 
 | Field | Description |
 | --- | --- |
-| **Type** | **User** or **Group**. Changing it clears the selected subject. |
-| **User** / **Group** | For a user, pick an existing user or type a name as `name@realm`. For a group, pick an existing permission group. |
+| <Commander inline>**Type**</Commander><Zen inline>**Who**</Zen> | **User** or **Group**. Changing it clears the selected user or group. |
+| **User** / **Group** | An existing user, or a user typed as `name@realm`; or an existing permission group. |
 | **Role** | A built-in or custom role. |
 
-![Add a grant on /vm/100 dialog with Type User, User alex@pam and Role GuestUser](./vm-permissions-add.webp)
+<ModeImage
+  commander={add}
+  zen={addZen}
+  alt="Add a grant on /vm/200 dialog with the Type User, a user, and a role to choose"
+  zenAlt="Zen New Grant dialog with User or Group under Who, Choose a User, Choose a Role, and Add Grant"
+/>
 
-Select **Add** to save. The grant applies immediately.
-
-A user who has any grant other than **NoAccess** can sign in to Sylve and sees only what their roles allow. In a cluster, grants are stored in the cluster configuration, so saving one needs a healthy cluster with quorum.
+A user with any grant other than **NoAccess** can sign in to Sylve, and sees only what their roles allow. In a cluster, grants are stored in the cluster configuration, so saving one needs a cluster with quorum.
 
 ## Built-in roles
 
 | Role | Allows |
 | --- | --- |
 | **Administrator** | Every privilege, including changing users and permissions. |
-| **GuestAdmin** | Full control of the guest: power, console, CPU, memory, disks, networks, cloud-init, hardware type, options, cloning, migration and snapshots, plus allocating datastore space and using networks. |
-| **GuestUser** | Viewing the guest, power actions, the console and cloud-init settings. |
-| **Auditor** | Read-only access to guests, datastores, networks, the system and its logs. |
+| **GuestAdmin** | Full control of the guest: power, console, CPU, memory, disks, networks, Cloud-Init, hardware type, options, cloning, migration, and snapshots, plus allocating datastore space and using networks. |
+| **GuestUser** | Viewing the guest, power actions, the console, and Cloud-Init settings. |
+| **Auditor** | Read-only access to guests, datastores, networks, the system, and its logs. |
 | **DatastoreUser** | Viewing datastores and allocating space and templates. |
-| **SysAdmin** | Node-level system tasks: viewing, logs, the console, configuration changes and power. |
-| **NoAccess** | Nothing. It removes any access the subject would otherwise have here. |
+| **SysAdmin** | Node-level system tasks: viewing, logs, the console, configuration changes, and power. |
+| **NoAccess** | Nothing. It removes any access the user or group would otherwise have here. |
 
-Built-in roles cannot be changed. Custom roles are created under [Data Center → Permissions → Roles](/guides/data-center/permissions/roles/), and permission groups under [Data Center → Permissions → Groups](/guides/data-center/permissions/groups/).
+Built-in roles can't be changed. Create custom roles under [Data Center → Permissions → Roles](/guides/data-center/permissions/roles/), and permission groups under [Data Center → Permissions → Groups](/guides/data-center/permissions/groups/).
 
 ## How grants combine
 
-- A grant on a broader path, such as `/vm`, also applies to this VM. A grant made on this VM replaces the ones it would otherwise inherit.
+- A grant on a broader path, such as `/vm` or `/`, also applies to this VM when it applies below its path. A grant made on this VM replaces the ones it would otherwise inherit.
 - On the same path, a user's own grants take precedence over grants to their groups. Grants from several groups add up.
 - **NoAccess** removes all access on the path, even when other grants would allow it.
-- `root` and other administrators are not limited by grants.
+- `root@pam` and `admin@sylve` are built-in admins: grants don't limit them, and they can't be blocked.
 
 ## Remove a grant
 
-Select a grant, then select **Remove** and confirm. The subject loses that role on this VM straight away.
+<Commander inline>Select a grant, then select **Remove** and **Continue**.</Commander><Zen inline>Choose **Remove** in the row's **…** menu, then **Remove Access**. Zen says whether the user keeps access from another grant, and whether they can still sign in.</Zen> The user or group loses that role on this VM straight away.
 
-![Remove confirmation for the GuestAdmin grant for randy@pam](./vm-permissions-remove.webp)
+<ModeImage
+  commander={remove}
+  zen={removeZen}
+  alt="Are you sure? dialog for permanently deleting the GuestAdmin grant for zed@pam"
+  zenAlt="Zen Remove This Access? dialog saying Z no longer gets GuestAdmin on this VM, can't reach it anymore, and can't sign in anymore"
+/>

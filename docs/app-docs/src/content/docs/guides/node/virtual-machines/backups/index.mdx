@@ -3,84 +3,102 @@ title: Backups
 description: Create, run, and restore backup jobs that protect this virtual machine.
 ---
 
-The **Backups** tab is the VM-scoped view of Data Center backup jobs. It shows only jobs that protect this VM, while retaining the same job actions and restore workflow. Use it to create a VM backup policy without having to find the guest again in the cluster-wide list.
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
+import overview from './vm-backups-overview.webp';
+import overviewZen from './vm-backups-overview-zen.webp';
+import create from './vm-backup-create.webp';
+import createZen from './vm-backup-create-zen.webp';
+import actions from './vm-backup-actions.webp';
+import actionsZen from './vm-backup-actions-zen.webp';
+import restore from './vm-backup-restore.webp';
+import restoreZen from './vm-backup-restore-zen.webp';
 
-Before creating a job, add and validate a remote [backup target](/guides/data-center/backups/targets/). A backup is a separate recovery copy, unlike a local [VM snapshot](/guides/node/virtual-machines/snapshots/) that remains on the node's storage.
+The **Backups** tab shows the Data Center [backup jobs](/guides/data-center/backups/jobs/) that protect this VM, so you can create and restore them without finding the VM again in the cluster-wide list. Viewing it needs the **Sys.Audit** permission on `/`; changing jobs needs **Sys.Modify** on `/` and a cluster with quorum.
 
-![VM-scoped Backups tab showing a job's status, source, target, retention, schedule, and last run](./vm-backups-overview.webp)
+First add a [backup target](/guides/data-center/backups/targets/). A backup is a separate recovery copy on that target, unlike a local [snapshot](/guides/node/virtual-machines/snapshots/) that stays on the node.
 
-## Create a VM backup job
+<ModeImage
+  commander={overview}
+  zen={overviewZen}
+  alt="Backups tab for alpine-web with the job alpine-web daily, enabled and successful, from zeus to Loki, keeping 7, at 02:00"
+  zenAlt="Zen Backups tab for alpine-web with the job alpine-web daily from zeus to Loki, run at 02:00, last run Succeeded, Keep 7 here only, and Enabled"
+/>
 
-Select **New**. Because you opened the tab from a VM, Sylve fixes the source to the current VM and uses its current owner as the runner. Select the target, name the job, choose its schedule and retention, then save it.
+## Create a backup job
+
+<Commander inline>Select **New**.</Commander><Zen inline>Select **New Backup Job**; it needs an enabled backup target.</Zen> Because you opened the tab from a VM, Sylve fixes the source to this VM and runs the job on the node the VM is on. Name the job, pick the target, and choose the schedule and retention, then select <Commander inline>**Create**</Commander><Zen inline>**Create Job**</Zen>.
 
 | Field | Description |
 | --- | --- |
-| **Name** | A name that identifies this VM's backup policy. |
-| **Target** | The validated remote target that receives the backup data. |
-| **Run On Node** | The VM's current owner. This is selected automatically because backups must run where the VM currently lives. |
-| **Mode** | Fixed to **Virtual Machine**; backs up the guest as a VM job with its lifecycle metadata and all child disk datasets. |
-| **Virtual Machine** | Fixed to the current VM. |
-| **Schedule (Cron, 5-field)** | When the job runs, for example `0 2 * * *` for 02:00 every day. |
-| **Keep Last Snapshots** | Number of backup recovery points to retain. Set `0` to disable count-based retention. |
-| **Keep Archived Generations** | Number of newest archived generations to retain on the target after older restores or topology changes. Set `0` to keep all. |
-| **Enabled** | Saves the policy without scheduling it when unchecked. |
-| **Recursive backup** | Required for VM jobs. It includes every child disk dataset belonging to the VM. |
-| **Prune on target** | Applies the retention count to backup copies stored on the target. When disabled, target copies continue accumulating even when local snapshots are pruned. |
-| **Stop before backup** | Stops a running VM while the backup snapshot is taken and starts it again right away, before the transfer. |
+| **Name** | At least two characters, shown in the job list, events, and restores. |
+| **Target** | The backup target that receives the snapshots. |
+| <Commander inline>**Schedule (Cron, 5-field)**</Commander><Zen inline>**How Often**</Zen> | When the job runs<Zen inline>, from presets such as **Every Day**, or **Custom (Cron)**</Zen>, such as `0 2 * * *` for 02:00 every day. |
+| <Commander inline>**Keep Last Snapshots**</Commander><Zen inline>**Snapshots to Keep**</Zen> | How many backup snapshots to keep, 7 by default. `0` turns off count-based pruning. |
+| <Commander inline>**Keep Archived Generations**</Commander><Zen inline>**Archived Chains to Keep**</Zen> | How many archived chains to keep on the target after restores of older points. `0` keeps them all. |
+| <Commander inline>**Prune on target**</Commander><Zen inline>**Prune on Target**</Zen> | Also applies the snapshot count to the copies on the target. Otherwise copies on the target keep piling up. |
+| <Commander inline>**Stop before backup**</Commander><Zen inline>**Stop Guest First**</Zen> | Stops a running VM while the snapshot is taken, then starts it again before the transfer. |
+| **Enabled** | Untick to save the job without scheduling it. |
 
-![VM-scoped backup job form with the VM source fixed, target, schedule, retention, archived generations, and Stop before backup](./vm-backup-create.webp)
+VM jobs always include every disk of the VM, so the recursive option is always on.
+
+<ModeImage
+  commander={create}
+  zen={createZen}
+  alt="New backup job form for alpine-web with the VM source fixed, the target, schedule, retention, and Stop before backup"
+  zenAlt="Zen New Backup Job dialog with the name, the fixed source alpine-web, the target, How Often, Snapshots to Keep, Archived Chains to Keep, and the job options"
+/>
 
 ### Consistency and downtime
 
-With **Stop before backup** disabled, the backup captures the running guest's ZFS state without quiescing applications. This avoids backup downtime but applications inside the VM should be able to recover from a crash-consistent copy.
+Without stopping the guest, the backup captures the running VM's disks without pausing applications. That avoids downtime, but applications inside the VM must be able to recover from a crash-consistent copy.
 
-Enable **Stop before backup** when you need an offline, application-consistent backup and the planned downtime is acceptable. For database or other write-heavy workloads, this is often the simpler and safer choice unless the guest handles its own backup consistency. Downtime covers only the stop, the snapshot, and the start: Sylve restarts the VM as soon as the snapshot exists and transfers it to the target while the VM runs. A VM that was already stopped remains stopped.
+Stop the guest first when you need an offline, application-consistent backup and the brief downtime is acceptable; for databases and other write-heavy workloads this is often the simpler choice. The downtime covers only the stop, the snapshot, and the start: Sylve restarts the VM as soon as the snapshot exists and transfers it while the VM runs. A VM that was already stopped stays stopped.
 
-When nothing in the VM has changed since its last backup, a run takes no new snapshot and transfers nothing; see [Unchanged sources](/guides/data-center/backups/jobs/#unchanged-sources). A running VM backed up with **Stop before backup** always transfers, because its UEFI firmware updates its variable store on every boot, including the restart after the snapshot.
+When nothing in the VM has changed since its last backup, a run takes no new snapshot and sends nothing; see [Unchanged sources](/guides/data-center/backups/jobs/#unchanged-sources). A VM backed up with a stop always sends data, because its UEFI firmware updates its variables on every boot.
 
 ## What a VM job protects
 
-Sylve discovers every managed ZFS storage root belonging to the VM, including storage on different pools, and commits them as one backup generation. Child disk datasets are included automatically, which is why recursive backup is mandatory for VM jobs.
-
-The backup does not flatten a multi-pool VM into one dataset. A complete generation is restorable only when every recorded VM storage root is present on the target. Sylve snapshots all of the VM's storage roots before transferring any of them: atomically within each pool and milliseconds apart across pools.
+Sylve finds every dataset root of the VM, including disks on different pools, and records them together as one backup. It snapshots all roots before sending any of them: atomically within each pool, and milliseconds apart across pools. A backup can be restored only when every recorded root is on the target.
 
 :::note
-The VM's **name** and **RID** are its identity in the policy. If the VM moves to another node through a supported migration or failover workflow, Sylve updates its runner through that workflow. Do not create a second policy merely because its owner changed.
+The VM's name and ID identify it in the job. If the VM moves to another node by migration or failover, Sylve moves the job with it; don't create a second job because the VM moved.
 :::
 
-## Run and monitor a job
+## Run and manage a job
 
-Select a job to expose its actions.
+<Commander inline>Select a job to show its actions.</Commander><Zen inline>Use a job's **…** menu, or select its name to edit it.</Zen>
 
 | Action | Result |
 | --- | --- |
-| **Run Now** | Queues an immediate backup without changing the cron schedule. |
-| **Edit** | Changes policy settings such as the name, schedule, enabled state, retention, pruning, and stop-before-backup behavior. |
-| **Restore** | Opens recovery-point selection for this job. |
-| **Error** | Opens the full error text when the last run failed. |
-| **Delete** | Removes the job definition but leaves existing data on the backup target. |
+| **Run Now** | Runs a backup now, without changing the schedule. |
+| **Edit** | Changes the name, schedule, retention, pruning, and stop setting. The target, source, and runner are fixed after creation. |
+| <Commander inline>**Restore**</Commander><Zen inline>**Restore…**</Zen> | Opens the backup points to restore from; see below. |
+| **Delete** | Removes the job and its schedule. The backups it made stay on the node and the target, but nothing prunes them any more. |
 
-Jobs with **Runner rebind pending** or **Repair required** need their ownership or placement workflow repaired before they can run or restore. Use the [backup events](/guides/data-center/backups/events/) page for a complete run history and progress details.
+<Commander inline>**View Error** appears when the last run failed and opens the full error text. To enable or disable a job, edit it.</Commander><Zen inline>Zen also has **Disable** and **Enable**, and shows a failed run's error in a popover on **Last Run**.</Zen> If the VM has moved and the job needs repair, <Commander inline>**Edit** offers **Use current VM owner**</Commander><Zen inline>the menu offers **Move to** the VM's node</Zen>. Run history and progress are on the [backup events](/guides/data-center/backups/events/) page.
 
-![Selected VM backup job with Run Now, Edit, Restore, Error, and Delete actions](./vm-backup-actions.webp)
+<ModeImage
+  commander={actions}
+  zen={actionsZen}
+  alt="Selected backup job alpine-web daily with New, Edit, Delete, Run Now, and Restore"
+  zenAlt="Zen menu for alpine-web daily with Run Now, Restore…, Edit, Disable, and Delete"
+/>
 
 ## Restore this VM
 
-Select a job, choose **Restore**, then select the desired generation and snapshot. Encrypted sources require the relevant encryption passphrase during restore. If the selected recovery point is still on the VM's local pools with identical contents, Sylve copies it locally instead of pulling it from the target.
+<Commander inline>Select a job and choose **Restore**, then pick the generation and the backup point.</Commander><Zen inline>Choose **Restore…** in the job's menu and pick a backup point; older chains are under the chain menu.</Zen> For an encrypted backup, enter the passphrase if this node doesn't already have the key, and choose whether to remember it. Then select **Restore**; progress shows on the [backup events](/guides/data-center/backups/events/) page.
 
-If the selected recovery point is still on the VM's local pools with identical contents, Sylve copies it locally instead of pulling it from the target.
+<ModeImage
+  commander={restore}
+  zen={restoreZen}
+  alt="Restore from Backup dialog with the current generation, one backup point from 12/27/2026, and the restore warning"
+  zenAlt="Zen Restore alpine-web daily dialog with the latest backup point from Dec 27, 2026 and the warning that VM alpine-web on zeus is replaced"
+/>
 
-**Encryption Passphrase (Optional)** unlocks encrypted backups when this node does not already have a usable key. Enable **Remember Passphrase** to store it in the cluster key store for later restores; otherwise it is used for this restore only. Legacy VM restore points created before v0.3.0 are blocked because Sylve cannot verify that every disk root is complete.
+Restoring replaces the VM's disks in place with the chosen point, and **deletes all local snapshots** of the replaced datasets; the backups on the target stay. The VM's snapshot list is replaced with the one saved in the backup. If the chosen point is still on the VM's own pools with the same contents, Sylve copies it locally instead of pulling it from the target. A restore is blocked while a backup of the job runs. Backup points made before VM backups recorded every disk can't be restored, because Sylve can't prove they are complete.
 
+For a VM with disks on several pools, Sylve checks every destination before changing data and restores all roots together. If a later step fails, it rolls back the roots already restored where it can.
 
-For a VM with storage on more than one pool, Sylve preflights every destination before changing data and restores the complete root set as a coordinated operation. If a later root or VM metadata reconciliation fails, it rolls back roots already restored where possible.
+After you restore an older point, the target holds points newer than the VM. The next backup keeps them as an archived chain and continues from the restored point; see [Rollbacks and older restores](/guides/data-center/backups/jobs/#rollbacks-and-older-restores).
 
-:::caution
-When restoring a multi-pool VM as a new VM, the selected root moves to the chosen destination pool, but additional storage roots retain their original pool names. Those pools must exist on the restore node. Sylve does not currently consolidate every disk into the selected destination pool.
-:::
-
-After you restore an older recovery point, the target holds recovery points newer than the VM. The next backup keeps them as an archived generation and continues from the restored point, sending only the changes made since then. See [Rollbacks and older restores](/guides/data-center/backups/jobs/#rollbacks-and-older-restores).
-
-For recovery onto another node, dataset, or target path, use **OOB Restore** from [Data Center → Backups → Jobs](/guides/data-center/backups/jobs/).
-
-![VM backup Restore dialog with a selected generation, recovery snapshot, and encryption passphrase prompt](./vm-backup-restore.webp)
+To restore onto another node, dataset, or target path, use **OOB Restore** under [Data Center → Backups → Jobs](/guides/data-center/backups/jobs/).

@@ -3,68 +3,100 @@ title: Network
 description: Attach a VM to Sylve switches and configure its virtual network interfaces.
 ---
 
-The **Network** tab manages the virtual network interfaces connected to a VM. Each interface connects the guest to a standard switch, a manual switch, or the built-in **SLIRP** user-mode network, and has its own MAC address and emulated network card model.
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
+import overview from './vm-network-overview.webp';
+import overviewZen from './vm-network-overview-zen.webp';
+import attach from './vm-network-attach.webp';
+import attachZen from './vm-network-attach-zen.webp';
+import edit from './vm-network-edit.webp';
+import editZen from './vm-network-edit-zen.webp';
+import detach from './vm-network-detach.webp';
+import detachZen from './vm-network-detach-zen.webp';
+
+The **Network** tab manages the VM's network cards. Each card connects the guest to a standard switch, a manual switch, or user-mode networking (SLIRP), and has its own MAC address and emulated card model. Changing network cards needs the **Guest.Config.Network** permission on the VM and **Network.Use** on the switch.
 
 :::caution
-Shut the VM down before attaching, editing, disabling, or detaching an interface. Sylve only changes the VM's network definition while its domain is shut off.
+Shut the VM down before adding, editing, turning off, or detaching a network card.
 :::
 
-![VM Network tab showing attached interfaces, their status, switches, MAC addresses, and emulated NIC models](./vm-network-overview.webp)
+<ModeImage
+  commander={overview}
+  zen={overviewZen}
+  alt="Network table for alpine-web with an enabled card on LAN using MAC object alpine-web-LAN and VirtIO, and a disabled SLIRP card"
+  zenAlt="Zen Network tab for the running VM alpine-web with a VirtIO card on the LAN standard switch showing guest address 192.168.12.84/24, and a turned-off User Mode (SLIRP) card"
+/>
 
-## Before you attach an interface
-
-You can attach a [standard switch](/guides/node/network/switches/standard/), a [manual switch](/guides/node/network/switches/manual/), or the built-in **SLIRP** network without creating a switch first. A standard switch is Sylve-managed and is the usual choice for a new configuration. A manual switch connects the VM to an existing bridge that you manage outside the standard-switch workflow. **SLIRP** provides user-mode outbound network access; the guest is not reachable from outside and no host bridge, switch, or VLAN is involved.
-
-The switch picker lists switches already available on the node, plus **SLIRP** when your role permits it. Standard and manual choices show their VLAN filtering state. A VLAN-filtered switch must have a default access VLAN to be used by a VM, and the runtime bridge state must be available; otherwise the choice is disabled in the picker. See [Switches](/guides/node/network/switches/) for the underlying bridge and uplink configuration.
-
-See [Switches](/guides/node/network/switches/) for the underlying bridge and uplink configuration.
-
-## Attach a network
-
-Select **New**, then choose a switch, a network-card emulation model, and a MAC address.
-
-| Field | Description |
-| --- | --- |
-| **Switch** | A standard or manual switch, or **SLIRP** for outbound-only user-mode networking. |
-| **Emulation** | The guest-visible NIC model: **VirtIO** or **E1000**. |
-| **MAC** | A named MAC network object, or the automatic option that creates a new one for this interface. |
-
-Choose **VirtIO** for modern operating systems with VirtIO network drivers. Choose **E1000** when a guest needs broad emulated Intel NIC compatibility, such as an installer or older operating system without VirtIO support.
-
-When you leave MAC on its automatic option, Sylve generates a valid unique MAC address and saves it as a named MAC object. The name is derived from the VM and switch, making it easy to find later under [Network Objects](/guides/node/network/objects/).
-
-![New Network dialog with a selected switch, VirtIO emulation, and managed MAC object](./vm-network-attach.webp)
-
-Sylve rejects a MAC address that is already attached to another VM or jail. This prevents duplicate guest addresses on your network.
-
-## Edit an interface
-
-Select one interface in the table and choose **Edit**. You can move it to another available switch, change between VirtIO and E1000, choose a different MAC object, or toggle **Enabled (Available to VM)**.
-
-Disabled interfaces remain saved in the VM configuration but are omitted from the guest when the VM starts. This is useful when you want to keep an interface's settings without exposing that network to the guest.
-
-![Edit Network dialog with a selected switch, MAC object, emulation model, and Enabled setting](./vm-network-edit.webp)
-
-:::note
-Changing the selected MAC changes the guest interface identity. DHCP reservations, firewall rules, DNS records, and software licensing tied to the previous MAC may need to be updated.
-:::
-
-## Detach an interface
-
-Select an interface and choose **Detach** to remove it from the VM. The confirmation dialog names the switch that will be detached.
-
-Detaching an interface does **not** delete its MAC object. Reuse it for another interface if you need to preserve the guest's network identity, or remove it later from [Network Objects](/guides/node/network/objects/) once nothing uses it.
-
-![Detach confirmation naming the VM interface's connected switch](./vm-network-detach.webp)
-
-## What the table shows
+<Commander>
 
 | Column | Meaning |
 | --- | --- |
-| **Status** | Whether the interface is enabled and will be included in the VM's active network configuration. |
-| **Name** | The selected switch. If the switch was removed separately, Sylve identifies it as an unknown switch instead. |
-| **Status** | **Enabled** or **Disabled**. Disabled interfaces are omitted from the guest when the VM starts. |
-| **Switch** | The selected standard or manual switch name, or **SLIRP**. If a switch was removed separately, Sylve identifies it as an unknown switch with its type and ID. |
-| **MAC Address** | The MAC object name and address when the interface uses an object, or the saved address otherwise. |
-| **Emulation** | The network card model presented to the guest: VirtIO or E1000. |
-| **VLAN** | For an interface on a VLAN-filtered switch, the default access VLAN inherited from that switch, otherwise `-`. If the switch has no default access VLAN, the cell identifies the missing setting and the NIC must be re-attached after it is configured. |
+| **Status** | **Enabled** or **Disabled**. Disabled cards are left out of the VM when it starts. |
+| **Switch** | The standard or manual switch, or SLIRP. A switch deleted elsewhere shows as unknown, with its type and ID. |
+| **MAC Address** | The MAC object's name and address. |
+| **Emulation** | The card model the guest sees: VirtIO or E1000. |
+| **VLAN** | For a card on a switch that filters VLANs, the switch's default access VLAN, otherwise `-`. |
+
+</Commander>
+
+<Zen>
+
+| Column | Meaning |
+| --- | --- |
+| **Switch** | The switch and its type, or User Mode (SLIRP). Cards that are turned off show **Off** and are left out of the VM when it starts. |
+| **Emulation** | The card model the guest sees: VirtIO or Intel E1000. |
+| **VLAN** | For a card on a switch that filters VLANs, the switch's default access VLAN. Shown only when such a card exists. |
+| **MAC Address** | The MAC object's name and address. |
+| **Guest Addresses** | The addresses the guest reports, while the VM runs with the QEMU guest agent answering. |
+
+</Zen>
+
+## Before you attach a card
+
+You can attach a [standard switch](/guides/node/network/switches/standard/), a [manual switch](/guides/node/network/switches/manual/), or SLIRP without creating a switch. A standard switch is managed by Sylve and is the usual choice. A manual switch connects the VM to a bridge you manage yourself. SLIRP gives the guest outbound access only: nothing outside can reach it, and no host bridge, switch, or VLAN is involved. SLIRP is offered only when your role may use it.
+
+A switch that filters VLANs can only be used once it has a default access VLAN; until then it is unavailable in the list. If you remove that VLAN later, the VM can't start while the card is on; turn the card off or set the VLAN again under [Switches](/guides/node/network/switches/standard/).
+
+## Attach a card
+
+<Commander inline>Select **New**.</Commander><Zen inline>Select **Add Network**.</Zen> Choose a switch, an emulation, and a MAC address, then select <Commander inline>**Attach Network**</Commander><Zen inline>**Add Network**</Zen>.
+
+| Field | Description |
+| --- | --- |
+| **Switch** | A standard or manual switch, or SLIRP. |
+| **Emulation** | **VirtIO** is faster and suits modern guests with VirtIO drivers; <Commander inline>**E1000**</Commander><Zen inline>**Intel E1000**</Zen> works with almost any guest, including installers and older systems. |
+| **MAC Address** | An unused MAC object from [Network Objects](/guides/node/network/objects/). Leave it <Commander inline>empty</Commander><Zen inline>at **Generate Automatically**</Zen> and Sylve creates a MAC object named after the VM and switch, such as `alpine-web-LAN`. |
+
+Sylve refuses a MAC address that another VM or jail already uses, so guests don't share addresses.
+
+<ModeImage
+  commander={attach}
+  zen={attachZen}
+  alt="New Network dialog with the Switch, Emulation, and MAC fields and the Attach Network button"
+  zenAlt="Zen Add Network dialog for alpine-web with Switch, Emulation, and MAC Address"
+/>
+
+## Edit a card
+
+<Commander inline>Select a card and choose **Edit**.</Commander><Zen inline>Choose **Edit** in the card's **…** menu.</Zen> You can move it to another switch, change the emulation, or pick another MAC object<Zen inline>, or **Generate a New One**</Zen>. <Commander inline>Untick **Enabled (Available to VM)** to turn the card off.</Commander><Zen inline>Use **Turn Off** and **Turn On** in the menu to turn the card off or on.</Zen> A card that is off keeps its settings, but the guest doesn't see it.
+
+<ModeImage
+  commander={edit}
+  zen={editZen}
+  alt="Edit network dialog for the LAN card with the switch, emulation, MAC object alpine-web-LAN, and Enabled (Available to VM)"
+  zenAlt="Zen Edit Network dialog for the LAN card with Switch LAN, Emulation VirtIO, and the current MAC address"
+/>
+
+:::note
+Changing the MAC address changes the guest's network identity. DHCP reservations, firewall rules, DNS records, and licences tied to the old address may need updating.
+:::
+
+## Detach a card
+
+<Commander inline>Select a card and choose **Detach**.</Commander><Zen inline>Choose **Detach** in the card's **…** menu.</Zen> The card is removed from the VM. Its MAC object stays under [Network Objects](/guides/node/network/objects/), so you can reuse it to keep the guest's network identity. <Zen inline>If only this VM uses the MAC object and you are a host administrator, you can tick **Also delete its MAC object**.</Zen><Commander inline>Delete the MAC object later under Network Objects once nothing uses it.</Commander>
+
+<ModeImage
+  commander={detach}
+  zen={detachZen}
+  alt="Detach confirmation saying the VM alpine-web will be detached from the switch LAN and the MAC object won't be deleted"
+  zenAlt="Zen Detach LAN? dialog saying the network card is removed from alpine-web, with the option to also delete its MAC object"
+/>

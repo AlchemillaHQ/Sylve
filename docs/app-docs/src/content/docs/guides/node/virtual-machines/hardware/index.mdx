@@ -3,87 +3,156 @@ title: Hardware
 description: Configure a virtual machine's CPU, memory, VNC, serial console, PCI devices, and TPM emulation.
 ---
 
-The **Hardware** tab controls the virtual hardware presented to a VM: CPU topology and pinning, memory, remote console access, PCI passthrough, and TPM emulation.
+import { Image } from 'astro:assets';
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
+import overview from './vm-hardware-overview.webp';
+import overviewZen from './vm-hardware-overview-zen.webp';
+import cpuTopology from './vm-hardware-cpu-topology.webp';
+import cpuTopologyZen from './vm-hardware-cpu-topology-zen.webp';
+import cpuPinning from './vm-hardware-cpu-pinning.webp';
+import cpuPinningZen from './vm-hardware-cpu-pinning-zen.webp';
+import memory from './vm-hardware-memory.webp';
+import memoryZen from './vm-hardware-memory-zen.webp';
+import vnc from './vm-hardware-vnc.webp';
+import vncZen from './vm-hardware-vnc-zen.webp';
+import serial from './vm-hardware-serial.webp';
+import pciPassthrough from './vm-hardware-pci-passthrough.webp';
+import pciPassthroughZen from './vm-hardware-pci-passthrough-zen.webp';
+import tpm from './vm-hardware-tpm.webp';
+
+The **Hardware** tab controls the virtual hardware the VM sees: CPU topology and pinning, memory, the VNC display, the serial console, PCI passthrough, and TPM emulation.
 
 :::caution
-Shut the VM down before making hardware changes. Sylve disables the edit action while the VM is running and the backend also rejects hardware changes unless the VM is fully stopped.
+Shut the VM down before changing its hardware. <Commander inline>Commander only shows the edit buttons while the VM is stopped.</Commander><Zen inline>Zen keeps the **Edit** buttons visible, but blocks them with **Shut it down first** while the VM runs.</Zen>
 :::
 
-![VM Hardware tab showing vCPUs, RAM, VNC, serial console, PCI devices, and TPM emulation](./vm-hardware-overview.webp)
+<ModeImage
+  commander={overview}
+  zen={overviewZen}
+  alt="Hardware table for alpine-web listing 1 socket × 2 cores × 1 thread, 1 GiB of RAM, VNC enabled at 1024x768 on port 5901, the serial console enabled, no PCI devices, and TPM emulation disabled"
+  zenAlt="Zen Hardware tab for alpine-web with the Processor, Memory, Display, Devices, and PCI Passthrough panels"
+/>
 
-## Hardware overview
+<Commander>
 
-Select an entry in the table, then choose **Edit** to open its configuration. The table is also a quick view of the VM's current topology and enabled capabilities.
+Select a row, then the **Edit** button for it, such as **Edit CPU** or **Edit VNC**.
 
-| Entry | What it controls |
+| Row | What it controls |
 | --- | --- |
-| **vCPUs** | CPU topology and optional pinning of guest vCPUs to host logical CPUs. |
-| **RAM** | The memory allocated to the VM. |
-| **VNC** | The graphical console listener, its bind address, port, resolution, and password. |
-| **Serial Console** | Whether Sylve presents a serial device to the guest. |
-| **PCI Devices** | Prepared PCI devices passed directly through to the VM. |
-| **TPM Emulation** | A virtual Trusted Platform Module for guests that require TPM features. |
+| **vCPUs** | CPU topology and optional CPU pinning. |
+| **RAM** | The VM's memory. |
+| **VNC** | The graphical console: listen address, port, resolution, and password. |
+| **Serial Console** | Whether the VM has a serial port. |
+| **PCI Devices** | Host devices passed through to the VM. |
+| **TPM Emulation** | An emulated TPM for guests that need one. |
+
+</Commander>
+
+<Zen>
+
+Select **Edit** on a panel to change its settings. The **Processor**, **Memory**, **Display**, and **PCI Passthrough** panels open an editor; the **Serial Console** and **TPM** toggles in **Devices** apply as soon as you change them. **Memory** also shows the node's total and free memory.
+
+</Zen>
 
 ## CPU and memory
 
 ### CPU topology and pinning
 
-Set the number of **sockets**, **cores**, and **threads per core**. Their product is the total number of vCPUs presented to the guest. For example, `1 × 4 × 2` presents eight vCPUs.
+Set the number of sockets, cores, and threads per core. Their product is the number of vCPUs the guest sees, so `1 × 4 × 2` gives eight vCPUs. The total can't exceed the node's limit. Changing the CPU needs the **Guest.Config.CPU** permission on the VM.
 
-:::tip[Do not enter the total vCPU count twice]
-For a 16-vCPU guest with one thread per core, configure `1 × 16 × 1`: one socket, 16 cores, and one thread per core. Setting both **Cores** and **Threads** to `16` creates `1 × 16 × 16`, or 256 vCPUs. Use more than one thread per core only when you deliberately want that topology exposed to the guest.
+:::tip[Don't enter the total vCPU count twice]
+For a 16-vCPU guest with one thread per core, use `1 × 16 × 1`. Setting both cores and threads to `16` gives `1 × 16 × 16`, or 256 vCPUs. Use more than one thread per core only when you want the guest to see that topology.
 :::
 
-Optionally choose host logical CPUs in **CPU Selector** to pin individual guest vCPUs. Pinning is useful for workloads that need predictable CPU placement. Sylve validates the selected topology and rejects duplicate pins, pins outside the host CPU range, pin counts larger than the VM's vCPU count, and pins already reserved by another VM.
+<ModeImage
+  commander={cpuTopology}
+  zen={cpuTopologyZen}
+  alt="CPU dialog with CPU Sockets 1, CPU Cores 2, CPU Threads 1, and the CPU Pinning Manage button"
+  zenAlt="Zen Processor dialog for alpine-web with 1 socket, 2 cores, and 1 thread for 2 vCPUs, and the CPU Pinning button"
+/>
 
-#### Configure the topology
+To pin the VM to specific host cores, select **Manage** under **CPU Pinning**. Pick a socket, select its cores, and apply. Pinning helps workloads that need predictable CPU placement. Sylve refuses duplicate cores, more pinned cores than vCPUs, cores beyond the host's CPUs, and cores already pinned to another VM. With **UEFI + CSM** firmware, the VM needs at least two vCPUs.
 
-![CPU topology editor showing sockets, cores, and threads for a VM](./vm-hardware-cpu-topology.webp)
-
-#### Pin guest vCPUs
-
-![CPU Selector assigning individual guest vCPUs to host logical CPUs](./vm-hardware-cpu-pinning.webp)
+<ModeImage
+  commander={cpuPinning}
+  zen={cpuPinningZen}
+  alt="CPU Pinning dialog showing socket 0 with available and busy cores"
+  zenAlt="Zen CPU Pinning dialog showing socket 0 with available and busy cores"
+/>
 
 ### Memory
 
-RAM is configured in MiB. Sylve requires at least 128 MiB and the UI prevents an allocation that would leave less than 1 GiB available to the host. Treat that as a minimum guardrail, not a sizing recommendation. FreeBSD, ZFS, and other services need memory too, especially on nodes with active ARC caching or several running VMs.
+Enter the memory as a size, such as `2 GiB` or `512 MiB`. It must be at least 128 MiB and leave 1 GiB of the node's memory for the host. Treat that as a minimum guardrail, not a sizing recommendation: FreeBSD, ZFS, and other VMs need memory too.
 
-![RAM editor setting the VM memory allocation in MiB](./vm-hardware-memory.webp)
+<ModeImage
+  commander={memory}
+  zen={memoryZen}
+  alt="RAM dialog with 1 GiB entered"
+  zenAlt="Zen Memory dialog for alpine-web with 1 GiB entered"
+/>
 
 ## Console hardware
 
 ### VNC
 
-Enable VNC to give the VM a graphical console. Choose an IPv4 or IPv6 **Bind IP**, a port from `5900` to `65535`, a resolution, and optionally a password. Sylve checks the selected port against other VMs and against host TCP listeners before saving it.
+VNC gives the VM a graphical console. <Commander inline>Set **Bind IP**, **Bind Port**, **Resolution**, and **Password**, and tick **Enable VNC**.</Commander><Zen inline>Turn on **VNC Console**, then set **Port**, **Listen Address**, **Password**, and **Resolution**.</Zen>
 
-**Wait for VNC** makes the guest wait for a VNC client connection before continuing. This is useful when you need to observe early boot or an installer.
+| Setting | What it controls |
+| --- | --- |
+| Address | The IPv4 or IPv6 address VNC listens on. The default `127.0.0.1` keeps it reachable only through Sylve's [console](/guides/node/virtual-machines/console/). |
+| Port | A port from 1 to 65535, not used by another VM or a service on the node. Sylve suggests the next free one from 5900. |
+| Resolution | The display size, from 640x480 to 3840x2160. |
+| Password | Needed by VNC clients that connect directly. It can't contain commas. |
+| **Wait for VNC** | Holds the VM at startup until a VNC client connects, to watch early boot or an installer. |
 
-![VNC editor with bind address, port, resolution, password, and Wait for VNC enabled](./vm-hardware-vnc.webp)
+<ModeImage
+  commander={vnc}
+  zen={vncZen}
+  alt="VNC dialog with bind IP 127.0.0.1, port 5901, resolution 1024x768, a password, and Enable VNC ticked"
+  zenAlt="Zen Display dialog for alpine-web with the VNC console on, port 5901, listen address 127.0.0.1, the password, and resolution 1024x768"
+/>
 
-The VNC value in the Hardware table is clickable. Select it to copy a VNC connection URI for an external client. If you configured a password, the copied URI includes it, so handle the clipboard contents as sensitive.
-
-For using the in-browser graphical or serial console, see [Console](/guides/node/virtual-machines/console/).
+<Commander inline>Select the VNC value in the table to copy a `vnc://` address for an external client. It uses the node's address when VNC listens on all addresses, otherwise the listen address. If a password is set, the address includes it, so treat the clipboard as sensitive.</Commander><Zen inline>Zen shows whether a password is set, but never the password itself.</Zen>
 
 ### Serial console
 
-Enable **Serial Console** to add a serial device to the VM. The guest operating system must also be configured to send a login prompt and kernel output to that device. Once the guest is ready, open the serial console from the [Console](/guides/node/virtual-machines/console/) tab.
+The serial console adds a serial port to the VM. The guest must also send its login prompt and output to that port. Once it does, open it from the [Console](/guides/node/virtual-machines/console/) tab. <Commander inline>Select **Edit Serial Console**, then **Enable** or **Disable**.</Commander><Zen inline>Use the **Serial Console** toggle in **Devices**.</Zen> Changing it needs the **Guest.Config.Options** permission.
 
-![Serial Console confirmation dialog for enabling the VM serial device](./vm-hardware-serial.webp)
+<Commander>
+
+<Image
+  src={serial}
+  alt="Serial Console dialog for alpine-web with the Disable button"
+/>
+
+</Commander>
 
 ## PCI passthrough
 
-PCI passthrough gives a VM direct access to a prepared physical device, such as a GPU, NIC, storage controller, or USB controller. First prepare the device under [PCI Passthrough](/guides/node/system/pci-passthrough/), restart the node as recommended there, then select it here.
+PCI passthrough gives the VM direct access to a physical device, such as a GPU, network card, storage controller, or USB controller. First prepare the device under [PCI Passthrough](/guides/node/system/pci-passthrough/) and restart the node as recommended there, then select it here. Passing devices through needs the **Sys.Modify** permission on the node.
 
-The picker identifies devices that are already assigned to another VM. A device assigned to a stopped VM can be reassigned after you remove it from that VM. A device in use by a running VM cannot be used elsewhere, and Sylve prevents the conflicting VM from starting.
+The same device can be given to several VMs, but only one of them can run at a time: a VM can't start while another running VM holds the device. <Commander inline>Commander marks devices used by a running VM and assigned to a stopped one.</Commander><Zen inline>Zen notes which other VMs the device is also given to.</Zen> A device that is no longer set up for passthrough is listed so you can untick it. Passed-through devices also lock the VM's memory, and a VM has a limited number of PCI slots.
 
-![PCI device picker showing prepared passthrough hardware and its assignment status](./vm-hardware-pci-passthrough.webp)
+<ModeImage
+  commander={pciPassthrough}
+  zen={pciPassthroughZen}
+  alt="PCI Devices dialog with a device search and No PCI passthrough devices available on this node"
+  zenAlt="Zen PCI Passthrough dialog for alpine-web saying no devices are set up for passthrough on this node"
+/>
 
 ## TPM emulation
 
-Enable **TPM Emulation** when the guest requires a TPM, for example for an operating-system feature that stores credentials or encryption state in TPM-backed storage.
+TPM emulation adds an emulated TPM 2.0 chip, which Windows 11 and some encryption features need. <Commander inline>Select **Edit TPM Emulation**, then **Enable TPM** or **Disable TPM**.</Commander><Zen inline>Use the **TPM** toggle in **Devices**.</Zen> Changing it needs the **Guest.Config.HWType** permission.
+
+<Commander>
+
+<Image
+  src={tpm}
+  alt="TPM Emulation dialog for alpine-web with the Enable TPM button"
+/>
+
+</Commander>
 
 :::caution
-Do not disable TPM emulation casually after the guest has started using it. A guest that has enrolled keys, encryption protectors, or boot state with the virtual TPM can fail to boot or require recovery after it is removed.
+Don't turn TPM emulation off casually once the guest uses it. A guest that has enrolled keys, encryption protectors, or boot state with the TPM can fail to boot or need recovery without it.
 :::
-
-![TPM Emulation confirmation dialog for a virtual machine](./vm-hardware-tpm.webp)
