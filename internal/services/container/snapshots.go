@@ -428,6 +428,9 @@ func (s *Service) checkRestored(ctx context.Context, member, restored containerM
 }
 
 func (s *Service) recreate(ctx context.Context, record containerModels.Container, start bool) error {
+	if err := s.syncContainerDevFSRules(record.OCID, record.DevFSRuleset); err != nil {
+		return err
+	}
 	sources, _, err := s.resolveMounts(ctx, &record)
 	if err != nil {
 		return err

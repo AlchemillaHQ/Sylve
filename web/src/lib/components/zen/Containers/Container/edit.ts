@@ -73,8 +73,8 @@ export const SECTIONS: Record<
 	advanced: {
 		title: 'Edit Advanced',
 		icon: 'icon-[lucide--shield-check]',
-		fields: ['annotations', 'extraHosts', 'shmSize'],
-		keys: ['annotations', 'extraHosts', 'shmSize'],
+		fields: ['annotations', 'extraHosts', 'shmSize', 'devfsRuleset'],
+		keys: ['annotations', 'extraHosts', 'shmSize', 'devfsRuleset'],
 		wide: true
 	}
 };

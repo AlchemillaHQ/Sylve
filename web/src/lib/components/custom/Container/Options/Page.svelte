@@ -29,7 +29,8 @@
 		stopTimeout: 'runtime',
 		annotations: 'advanced',
 		extraHosts: 'advanced',
-		shmSize: 'advanced'
+		shmSize: 'advanced',
+		devfsRuleset: 'advanced'
 	};
 
 	let rows = $derived([
@@ -69,6 +70,18 @@
 		},
 		{ id: 'extraHosts', property: 'Extra Hosts', value: current.extraHosts.join(', ') || 'None' },
 		{ id: 'shmSize', property: 'Shared Memory Size', value: current.shmSize || 'Podman default' },
+		{
+			id: 'devfsRuleset',
+			property: 'Custom Devfs Ruleset',
+			value: current.devfsRuleset.trim()
+				? `${
+						current.devfsRuleset
+							.trim()
+							.split('\n')
+							.filter((line) => line.trim()).length
+					} rules`
+				: 'Default'
+		},
 		{
 			id: 'boot',
 			property: 'Start At Boot / Start Order',

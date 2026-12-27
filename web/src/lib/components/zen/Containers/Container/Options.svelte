@@ -224,8 +224,8 @@ under sponsorship from the FreeBSD Foundation.
 					onclick={() => (editing = 'advanced')}
 				/>
 			{/snippet}
-			<dl class="grid grid-cols-2 gap-x-6 gap-y-4 @3xl:grid-cols-3">
-				<Fact label="Jail Permissions" class="col-span-full @3xl:col-span-1">
+			<dl class="grid grid-cols-2 gap-x-6 gap-y-4">
+				<Fact label="Jail Permissions" class="col-span-full">
 					{@render chips(
 						Object.entries(container.annotations).map(
 							([key, value]) => `${key.replace(/^org\.freebsd\.jail\./, '')}=${value}`
@@ -242,6 +242,15 @@ under sponsorship from the FreeBSD Foundation.
 					muted={!container.shmSize}
 					mono={Boolean(container.shmSize)}
 				/>
+				<Fact label="Custom Devfs Ruleset" class="col-span-full">
+					{@render chips(
+						container.devfsRuleset
+							.split('\n')
+							.map((line) => line.trim())
+							.filter(Boolean),
+						'Default'
+					)}
+				</Fact>
 			</dl>
 		</Panel>
 	</div>

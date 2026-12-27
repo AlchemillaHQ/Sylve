@@ -20,15 +20,16 @@ import (
 )
 
 type restricted struct {
-	hostNetwork bool
-	mounts      []containerModels.Mount
-	annotations map[string]string
-	lowPorts    []uint16
+	hostNetwork  bool
+	mounts       []containerModels.Mount
+	annotations  map[string]string
+	devfsRuleset string
+	lowPorts     []uint16
 }
 
 // A stack's "./" datasets live under the stack, so they don't reach the host.
 func restrictedOf(spec containerServiceInterfaces.Spec) restricted {
-	r := restricted{hostNetwork: spec.Network == containerServiceInterfaces.HostNetwork}
+	r := restricted{hostNetwork: spec.Network == containerServiceInterfaces.HostNetwork, devfsRuleset: spec.DevFSRuleset}
 	for _, mount := range spec.Mounts {
 		if mount.Type == containerModels.MountPath ||
 			(mount.Type == containerModels.MountDataset && !strings.HasPrefix(mount.Source, "./")) {
@@ -47,7 +48,7 @@ func restrictedOf(spec containerServiceInterfaces.Spec) restricted {
 }
 
 func (r restricted) any() bool {
-	return r.hostNetwork || len(r.mounts) > 0 || len(r.annotations) > 0 || len(r.lowPorts) > 0
+	return r.hostNetwork || len(r.mounts) > 0 || len(r.annotations) > 0 || r.devfsRuleset != "" || len(r.lowPorts) > 0
 }
 
 func allowSwitch(c *gin.Context, authService *auth.Service, service containerServiceInterfaces.ContainerServiceInterface, network string) bool {

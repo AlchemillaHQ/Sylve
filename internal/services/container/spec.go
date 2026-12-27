@@ -179,6 +179,11 @@ func (s *Service) normalizeSpec(ctx context.Context, spec containerServiceInterf
 	if spec.ShmSize != "" && !sizeRegex.MatchString(spec.ShmSize) {
 		return spec, nil, fmt.Errorf("invalid_shm_size: %s", spec.ShmSize)
 	}
+	rules, err := validateContainerDevFSRules(spec.DevFSRuleset)
+	if err != nil {
+		return spec, nil, err
+	}
+	spec.DevFSRuleset = rules
 
 	targets := map[string]bool{}
 	for i, mount := range spec.Mounts {
@@ -383,6 +388,19 @@ func newCreateSpec(record containerModels.Container, sources []string) createSpe
 		}
 		spec.Mounts = append(spec.Mounts, bind)
 	}
+	if strings.TrimSpace(record.DevFSRuleset) != "" {
+		options := []string{fmt.Sprintf("ruleset=%d", containerDevFSRulesetNumber(record.OCID))}
+		if record.OS == "linux" {
+			options = append(options, "rule=path shm unhide mode 1777")
+		}
+		spec.Mounts = append(spec.Mounts,
+			createMount{Destination: "/dev", Type: "devfs", Source: "devfs", Options: options},
+			createMount{Destination: "/dev/fd", Type: "fdescfs", Source: "fdesc"},
+		)
+		if record.OS == "linux" {
+			spec.Mounts = append(spec.Mounts, createMount{Destination: "/dev/shm", Type: "tmpfs", Source: "shm", Options: []string{"notmpcopyup"}})
+		}
+	}
 	if record.Restart == "on-failure" && record.RestartRetries > 0 {
 		spec.RestartTries = &record.RestartRetries
 	}
@@ -410,6 +428,7 @@ func applySpec(record *containerModels.Container, spec containerServiceInterface
 	record.Restart, record.RestartRetries = spec.Restart, spec.RestartRetries
 	record.StopTimeout = spec.StopTimeout
 	record.Annotations, record.ExtraHosts, record.ShmSize = spec.Annotations, spec.ExtraHosts, spec.ShmSize
+	record.DevFSRuleset = spec.DevFSRuleset
 	record.Network, record.NetworkID = network, nil
 	if network != nil {
 		record.NetworkID = &network.ID

@@ -33,7 +33,7 @@ under sponsorship from the FreeBSD Foundation.
 
 {#snippet area(
 	field: Field | null,
-	key: 'annotations' | 'extraHosts',
+	key: 'annotations' | 'extraHosts' | 'devfsRuleset',
 	label: string,
 	help: string,
 	placeholder: string,
@@ -77,21 +77,29 @@ under sponsorship from the FreeBSD Foundation.
 	</FieldBlock>
 {/snippet}
 
-{@render area(
-	'annotations',
-	'annotations',
-	'Jail Permissions',
-	'Annotations for the container, one name=value per line. The org.freebsd.jail.* ones set jail parameters.',
-	'org.freebsd.jail.allow.mlock=true\norg.freebsd.jail.allow.sysvipc=true',
-	hostAdmin || draft.annotations.trim() ? '' : 'Only node admins can set these'
-)}
 <div class="grid gap-4 sm:grid-cols-2">
+	{@render area(
+		'annotations',
+		'annotations',
+		'Jail Permissions',
+		'Annotations for the container, one name=value per line. The org.freebsd.jail.* ones set jail parameters.',
+		'org.freebsd.jail.allow.mlock=true\norg.freebsd.jail.allow.sysvipc=true',
+		hostAdmin || draft.annotations.trim() ? '' : 'Only node admins can set these'
+	)}
 	{@render area(
 		'extraHosts',
 		'extraHosts',
 		'Extra Hosts',
 		'Names added to the container’s /etc/hosts, one name:address per line.',
 		'db.local:192.168.1.20'
+	)}
+	{@render area(
+		'devfsRuleset',
+		'devfsRuleset',
+		'Custom Devfs Ruleset',
+		'Devfs rules added to the container’s /dev ruleset, such as unhiding GPU devices. Leave it empty for the default container ruleset.',
+		"add path 'dri' unhide\nadd path 'dri/*' unhide",
+		hostAdmin || draft.devfsRuleset.trim() ? '' : 'Only node admins can set custom devfs rules'
 	)}
 	{@render text(
 		'shmSize',
