@@ -177,6 +177,44 @@ func TestClusterMemberRemovalDropsTheNodesClaimsAndIdentity(t *testing.T) {
 	}
 }
 
+func TestClusterMemberForgetKeepsTheJoinKey(t *testing.T) {
+	fsm := newGuestIdentityFSM(t)
+	if err := applyGuestIdentityFSMCommand(t, fsm, "claim", claimSet("node-a", GuestIdentityEntry{GuestKind: ReplicationGuestTypeVM, GuestID: 100})); err != nil {
+		t.Fatal(err)
+	}
+	if err := setClusterJoinKeyTxn(fsm.DB, &ClusterJoinKey{Hash: "fresh-key"}); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(ClusterMemberRemoval{NodeID: "node-a"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	joinKey := func() string {
+		var option ClusterOption
+		if err := fsm.DB.First(&option, 1).Error; err != nil {
+			t.Fatal(err)
+		}
+		return option.JoinKeyHash
+	}
+
+	if err := applyFSMCommand(t, fsm, Command{Type: "cluster_member", Action: "forget", Data: raw}); err != nil {
+		t.Fatal(err)
+	}
+	if got := guestIdentityClaimRows(t, fsm); len(got) != 0 {
+		t.Fatalf("claims after forget = %v", got)
+	}
+	if got := joinKey(); got != "fresh-key" {
+		t.Fatalf("join key after forget = %q, want it kept", got)
+	}
+
+	if err := applyFSMCommand(t, fsm, Command{Type: "cluster_member", Action: "remove", Data: raw}); err != nil {
+		t.Fatal(err)
+	}
+	if got := joinKey(); got != "" {
+		t.Fatalf("join key after remove = %q, want it rotated", got)
+	}
+}
+
 func TestGuestIdentityClaimsSurviveSnapshotRoundTrip(t *testing.T) {
 	source := newGuestIdentityFSM(t)
 	if err := applyGuestIdentityFSMCommand(t, source, "claim", claimSet("node-a", GuestIdentityEntry{GuestKind: ReplicationGuestTypeJail, GuestID: 450})); err != nil {

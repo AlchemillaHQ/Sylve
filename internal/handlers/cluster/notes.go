@@ -11,6 +11,7 @@ package clusterHandlers
 import (
 	"errors"
 	"net/http"
+	"strings"
 
 	"github.com/alchemillahq/sylve/internal"
 	clusterModels "github.com/alchemillahq/sylve/internal/db/models/cluster"
@@ -47,6 +48,11 @@ func writeNoteMutationError(c *gin.Context, operation string, err error) {
 			message = "node_readdress_fenced"
 		}
 		detail = message
+	case noteForwardFailure(err) != "":
+		status = http.StatusServiceUnavailable
+		message = noteForwardFailure(err)
+		detail = message
+		logger.L.Warn().Err(err).Str("operation", operation).Msg("cluster_note_forward_failed")
 	default:
 		logger.L.Error().Err(err).Str("operation", operation).Msg("cluster_note_mutation_failed")
 	}
@@ -55,6 +61,29 @@ func writeNoteMutationError(c *gin.Context, operation string, err error) {
 		Status:  "error",
 		Message: message,
 		Error:   detail,
+		Data:    nil,
+	})
+}
+
+func noteForwardFailure(err error) string {
+	text := err.Error()
+	for _, code := range []string{
+		"raft_proposal_forward_failed",
+		"raft_proposal_response_invalid",
+		"raft_proposal_abandoned",
+	} {
+		if strings.Contains(text, code) {
+			return code
+		}
+	}
+	return ""
+}
+
+func writeInvalidNote(c *gin.Context, code string) {
+	c.JSON(http.StatusBadRequest, internal.APIResponse[any]{
+		Status:  "error",
+		Message: code,
+		Error:   code,
 		Data:    nil,
 	})
 }
@@ -138,6 +167,10 @@ func CreateNote(cS *cluster.Service) gin.HandlerFunc {
 			writeClusterJSONBindError(c, err, "invalid_request")
 			return
 		}
+		if code := req.Normalize(); code != "" {
+			writeInvalidNote(c, code)
+			return
+		}
 
 		err := cS.ProposeNoteCreate(c.Request.Context(), req.Title, req.Content)
 		if err != nil {
@@ -188,6 +221,10 @@ func UpdateNote(cS *cluster.Service) gin.HandlerFunc {
 		var req internal.NoteRequest
 		if err := c.ShouldBindJSON(&req); err != nil {
 			writeClusterJSONBindError(c, err, "invalid_request")
+			return
+		}
+		if code := req.Normalize(); code != "" {
+			writeInvalidNote(c, code)
 			return
 		}
 

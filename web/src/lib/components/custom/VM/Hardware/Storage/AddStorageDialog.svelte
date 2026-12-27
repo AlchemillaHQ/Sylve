@@ -68,6 +68,17 @@
 	};
 
 	let isHostAdmin = $derived(allowed('Sys.Modify', nodePath(node)));
+	let poolOptions = $derived(
+		pools.map((pool) => {
+			const usable = allowed('Datastore.AllocateSpace', `/storage/${pool.name}`);
+			return {
+				value: pool.name,
+				label: usable ? pool.name : `${pool.name} (needs Datastore.AllocateSpace)`,
+				disabled: !usable
+			};
+		})
+	);
+	let firstUsablePool = $derived(poolOptions.find((option) => !option.disabled)?.value ?? '');
 
 	let intent = $state<StorageIntent | null>(null);
 	let properties = $state(createAttachOptions(''));
@@ -161,7 +172,7 @@
 
 	function setIntent(nextIntent: StorageIntent) {
 		intent = nextIntent;
-		if (!properties.pool) properties.pool = pools[0]?.name ?? '';
+		if (!properties.pool) properties.pool = firstUsablePool;
 		if (properties.bootOrder === null) properties.bootOrder = nextBootOrder();
 
 		if (nextIntent === 'empty' || nextIntent === 'from-image') {
@@ -201,7 +212,7 @@
 
 	function resetAttachForm() {
 		intent = null;
-		properties = createAttachOptions(pools[0]?.name ?? '');
+		properties = createAttachOptions(firstUsablePool);
 		suggestedImageName = '';
 		zvolCombobox = { open: false, value: '' };
 		imageCombobox = { open: false, value: '' };
@@ -597,7 +608,7 @@
 								<SimpleSelect
 									label="Pool"
 									placeholder="Select pool"
-									options={pools.map((pool) => ({ value: pool.name, label: pool.name }))}
+									options={poolOptions}
 									bind:value={properties.pool}
 									onChange={(value) => (properties.pool = value)}
 									classes={storageSelectClasses}
@@ -703,7 +714,7 @@
 								<SimpleSelect
 									label="Destination pool"
 									placeholder="Select pool"
-									options={pools.map((pool) => ({ value: pool.name, label: pool.name }))}
+									options={poolOptions}
 									bind:value={properties.pool}
 									onChange={(value) => (properties.pool = value)}
 									classes={storageSelectClasses}

@@ -1753,7 +1753,6 @@ msgstr "重置"
 #: src/lib/components/custom/Authentication/ChangePassword.svelte
 #: src/lib/components/custom/Authentication/TwoFactor.svelte
 #: src/lib/components/custom/Cluster/RemovePeer.svelte
-#: src/lib/components/custom/Cluster/RemovePeer.svelte
 #: src/lib/components/custom/DataCenter/Replication/Events.svelte
 #: src/lib/components/custom/DataCenter/Replication/Events.svelte
 #: src/lib/components/custom/Jail/Create/CreateJail.svelte
@@ -1775,7 +1774,6 @@ msgstr "重置"
 #: src/lib/components/zen/Datacenter/Cluster/AddNode.svelte
 #: src/lib/components/zen/Datacenter/Cluster/ForceReset.svelte
 #: src/lib/components/zen/Datacenter/Cluster/Leave.svelte
-#: src/lib/components/zen/Datacenter/Cluster/Remove.svelte
 #: src/lib/components/zen/Datacenter/Cluster/Remove.svelte
 #: src/lib/components/zen/Datacenter/Cluster/Remove.svelte
 #: src/lib/components/zen/Datacenter/Permissions/Users/Passkeys.svelte
@@ -1956,7 +1954,6 @@ msgstr "这是一条笔记"
 #: src/lib/components/custom/Network/Routes/Form.svelte
 #: src/lib/components/custom/Network/Switch/Standard/Form.svelte
 #: src/lib/components/custom/Network/WireGuard/Server/Server.svelte
-#: src/lib/components/custom/Node/Notes.svelte
 #: src/lib/components/custom/Notifications/CreateOrEdit.svelte
 #: src/lib/components/custom/Samba/Config.svelte
 #: src/lib/components/custom/Services/Certificates/Form.svelte
@@ -2146,8 +2143,6 @@ msgid "Suffrage"
 msgstr "投票权"
 
 #: src/lib/components/custom/DataCenter/Cluster.svelte
-#: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
-#: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
 msgid "Voter"
 msgstr "投票者"
 
@@ -2542,9 +2537,8 @@ msgstr "属性"
 msgid "Value"
 msgstr "值"
 
-#: src/lib/components/custom/Cluster/JoinInformation.svelte
-msgid "Leader Node"
-msgstr "主节点"
+#~ msgid "Leader Node"
+#~ msgstr "主节点"
 
 #: src/lib/components/custom/Cluster/JoinInformation.svelte
 #: src/lib/components/custom/DataCenter/Backups/Events/Page.svelte
@@ -2616,6 +2610,7 @@ msgid "Log out"
 msgstr "退出登录"
 
 #: src/lib/components/custom/Authentication/TwoFactor.svelte
+#: src/lib/components/custom/DataCenter/Cluster.svelte
 #: src/lib/components/custom/Dialog/Alert.svelte
 #: src/lib/components/custom/Jail/Layout.svelte
 #: src/lib/components/custom/Network/Switch/Standard/Standard.svelte
@@ -2650,6 +2645,7 @@ msgstr "您确定吗？"
 #: src/lib/components/custom/Container/Create.svelte
 #: src/lib/components/custom/Container/Layout.svelte
 #: src/lib/components/custom/Container/Summary/Page.svelte
+#: src/lib/components/custom/DataCenter/Cluster.svelte
 #: src/lib/components/custom/DataCenter/Replication/Policies.svelte
 #: src/lib/components/custom/Dialog/Alert.svelte
 #: src/lib/components/custom/DirectoryServices/ActiveDirectory.svelte
@@ -12467,9 +12463,9 @@ msgstr "未知错误"
 #: src/lib/components/custom/Authentication/Passkeys.svelte
 #: src/lib/components/custom/Charts/LineBrush/Multiple.svelte
 #: src/lib/components/custom/Charts/LineBrush/Single.svelte
-#: src/lib/components/custom/Cluster/RemovePeer.svelte
 #: src/lib/components/custom/DataCenter/Backups/Jobs/OOBRestore.svelte
 #: src/lib/components/custom/DataCenter/Backups/Jobs/Restore.svelte
+#: src/lib/components/custom/DataCenter/Notes.svelte
 #: src/lib/components/custom/DirectoryServices/KerberosKeytabsPage.svelte
 #: src/lib/components/custom/DirectoryServices/KerberosRealmsPage.svelte
 #: src/lib/components/custom/DirectoryServices/KerberosSettingsPage.svelte
@@ -12477,11 +12473,11 @@ msgstr "未知错误"
 #: src/lib/components/custom/Disk/SmartSelfTest.svelte
 #: src/lib/components/custom/Jail/Create/Bootstrap.svelte
 #: src/lib/components/custom/Jail/Create/Bootstrap.svelte
+#: src/lib/components/custom/Node/Notes.svelte
 #: src/lib/components/custom/System/Power/Operation.svelte
 #: src/lib/components/custom/VM/Summary/Page.svelte
 #: src/lib/components/custom/iSCSI/ExtraConfig.svelte
 #: src/lib/components/zen/Containers/Container/Options.svelte
-#: src/lib/components/zen/Datacenter/Cluster/Remove.svelte
 #: src/lib/components/zen/Notes/Notes.svelte
 #: src/lib/components/zen/System/Power/Operation.svelte
 #: src/lib/components/zen/Tools/Downloader/Upload.svelte
@@ -13205,6 +13201,7 @@ msgid "Transport {0}"
 msgstr "传输 {0}"
 
 #: src/lib/components/custom/Container/RegistryForm.svelte
+#: src/lib/components/custom/Node/Notes.svelte
 #: src/lib/components/custom/Notifications/RulesPage.svelte
 #: src/lib/components/custom/iSCSI/Config.svelte
 msgid "<0/> Save"
@@ -20269,9 +20266,8 @@ msgstr ""
 msgid "Node <0/> will no longer participate in quorum. This action cannot be undone."
 msgstr ""
 
-#: src/lib/components/custom/DataCenter/Cluster.svelte
-msgid "This will reset all clustered data and configuration on THIS node, including all notes, backup targets, jobs and events. This action cannot be undone."
-msgstr ""
+#~ msgid "This will reset all clustered data and configuration on THIS node, including all notes, backup targets, jobs and events. This action cannot be undone."
+#~ msgstr ""
 
 #: src/lib/components/custom/Cluster/RemovePeer.svelte
 msgid "This node is currently online"
@@ -20671,13 +20667,11 @@ msgstr ""
 msgid "Force Remove Peer"
 msgstr ""
 
-#: src/lib/components/custom/Cluster/RemovePeer.svelte
-msgid "This removes only Raft membership for <0/>."
-msgstr ""
+#~ msgid "This removes only Raft membership for <0/>."
+#~ msgstr ""
 
-#: src/lib/components/custom/Cluster/RemovePeer.svelte
-msgid "The target is not contacted or cleaned. Force removal cannot bypass missing Raft quorum."
-msgstr ""
+#~ msgid "The target is not contacted or cleaned. Force removal cannot bypass missing Raft quorum."
+#~ msgstr ""
 
 #: src/lib/components/custom/Cluster/RemovePeer.svelte
 msgid "The node still owns cluster resources"
@@ -20767,7 +20761,6 @@ msgstr ""
 
 #: src/lib/components/custom/Cluster/JoinProgress.svelte
 #: src/lib/components/custom/Cluster/LeaveProgress.svelte
-#: src/lib/components/custom/Cluster/RemovePeer.svelte
 #: src/lib/components/zen/Containers/Create/Create.svelte
 #: src/lib/components/zen/Datacenter/Backups/Confirm.svelte
 #: src/lib/components/zen/Datacenter/Backups/Events/Event.svelte
@@ -20777,7 +20770,6 @@ msgstr ""
 #: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
 #: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
 #: src/lib/components/zen/Datacenter/Cluster/Leave.svelte
-#: src/lib/components/zen/Datacenter/Cluster/Remove.svelte
 #: src/lib/components/zen/Datacenter/Permissions/Users/Passkeys.svelte
 #: src/lib/components/zen/Datacenter/Replication/Events/Event.svelte
 #: src/lib/components/zen/Datacenter/Replication/Policies/Editor.svelte
@@ -20812,6 +20804,7 @@ msgstr ""
 
 #: src/lib/components/custom/Cluster/LeaveProgress.svelte
 #: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
+#: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
 msgid "Force Local Reset…"
 msgstr ""
 
@@ -20819,66 +20812,49 @@ msgstr ""
 msgid "Lifecycle Task"
 msgstr ""
 
-#: src/lib/components/custom/Cluster/RemovePeer.svelte
-msgid "<0/> Removing node safely"
-msgstr ""
+#~ msgid "<0/> Removing node safely"
+#~ msgstr ""
+
+#~ msgid "The target is fencing local work and leaving Raft."
+#~ msgstr ""
+
+#~ msgid "The target was unreachable before removal started."
+#~ msgstr ""
+
+#~ msgid "Fix connectivity and retry, or externally fence the target before force removal."
+#~ msgstr ""
+
+#~ msgid "The removal outcome is uncertain."
+#~ msgstr ""
+
+#~ msgid "Do not force remove or immediately retry. Check the target's leave status first."
+#~ msgstr ""
+
+#~ msgid "Membership was removed, but target cleanup is unconfirmed."
+#~ msgstr ""
+
+#~ msgid "Keep the target isolated and inspect its local leave status before using it again."
+#~ msgstr ""
+
+#~ msgid "The target is still running active work."
+#~ msgstr ""
+
+#~ msgid "Close open consoles or wait for running operations on the target, then retry."
+#~ msgstr ""
+
+#~ msgid "Sylve could not verify every member version."
+#~ msgstr ""
+
+#~ msgid "Make sure the remaining cluster members are online and reachable, then retry."
+#~ msgstr ""
+
+#~ msgid "Every participating node must run the same Sylve version."
+#~ msgstr ""
+
+#~ msgid "Upgrade the reported member and retry."
+#~ msgstr ""
 
 #: src/lib/components/custom/Cluster/RemovePeer.svelte
-msgid "The target is fencing local work and leaving Raft."
-msgstr ""
-
-#: src/lib/components/custom/Cluster/RemovePeer.svelte
-msgid "The target was unreachable before removal started."
-msgstr ""
-
-#: src/lib/components/custom/Cluster/RemovePeer.svelte
-msgid "Fix connectivity and retry, or externally fence the target before force removal."
-msgstr ""
-
-#: src/lib/components/custom/Cluster/RemovePeer.svelte
-#: src/lib/components/zen/Datacenter/Cluster/Remove.svelte
-msgid "The removal outcome is uncertain."
-msgstr ""
-
-#: src/lib/components/custom/Cluster/RemovePeer.svelte
-msgid "Do not force remove or immediately retry. Check the target's leave status first."
-msgstr ""
-
-#: src/lib/components/custom/Cluster/RemovePeer.svelte
-msgid "Membership was removed, but target cleanup is unconfirmed."
-msgstr ""
-
-#: src/lib/components/custom/Cluster/RemovePeer.svelte
-msgid "Keep the target isolated and inspect its local leave status before using it again."
-msgstr ""
-
-#: src/lib/components/custom/Cluster/RemovePeer.svelte
-msgid "The target is still running active work."
-msgstr ""
-
-#: src/lib/components/custom/Cluster/RemovePeer.svelte
-msgid "Close open consoles or wait for running operations on the target, then retry."
-msgstr ""
-
-#: src/lib/components/custom/Cluster/RemovePeer.svelte
-msgid "Sylve could not verify every member version."
-msgstr ""
-
-#: src/lib/components/custom/Cluster/RemovePeer.svelte
-msgid "Make sure the remaining cluster members are online and reachable, then retry."
-msgstr ""
-
-#: src/lib/components/custom/Cluster/RemovePeer.svelte
-msgid "Every participating node must run the same Sylve version."
-msgstr ""
-
-#: src/lib/components/custom/Cluster/RemovePeer.svelte
-msgid "Upgrade the reported member and retry."
-msgstr ""
-
-#: src/lib/components/custom/Cluster/RemovePeer.svelte
-#: src/lib/components/custom/Cluster/RemovePeer.svelte
-#: src/lib/components/zen/Datacenter/Cluster/Remove.svelte
 #: src/lib/components/zen/Datacenter/Cluster/Remove.svelte
 msgid "Force Remove…"
 msgstr ""
@@ -21316,9 +21292,8 @@ msgstr ""
 msgid "Unshare"
 msgstr ""
 
-#: src/lib/components/custom/VM/Storage/Page.svelte
-msgid "VM must be shut off to add storage"
-msgstr ""
+#~ msgid "VM must be shut off to add storage"
+#~ msgstr ""
 
 #: src/lib/components/custom/VM/Hardware/Storage/AddStorageDialog.svelte
 msgid "Configuration"
@@ -21854,7 +21829,6 @@ msgstr ""
 msgid "Leaving…"
 msgstr ""
 
-#: src/lib/components/custom/Cluster/RemovePeer.svelte
 #: src/lib/components/custom/DataCenter/Cluster.svelte
 msgid "Leave and keep guests"
 msgstr ""
@@ -26914,14 +26888,11 @@ msgstr ""
 msgid "Join key copied"
 msgstr ""
 
-#: src/lib/components/custom/Cluster/JoinInformation.svelte
-#: src/lib/components/zen/Datacenter/Cluster/AddNode.svelte
-msgid "Join Through"
-msgstr ""
+#~ msgid "Join Through"
+#~ msgstr ""
 
-#: src/lib/components/custom/Cluster/JoinInformation.svelte
-msgid "A join key admits one node, which joins through this node. Generating a new key replaces the previous one."
-msgstr ""
+#~ msgid "A join key admits one node, which joins through this node. Generating a new key replaces the previous one."
+#~ msgstr ""
 
 #: src/lib/components/custom/Cluster/JoinInformation.svelte
 msgid "Generating"
@@ -27516,6 +27487,7 @@ msgstr ""
 #: src/routes/[node]/storage/zfs/datasets/snapshots/+page.svelte
 #: src/routes/[node]/storage/zfs/datasets/volumes/+page.svelte
 #: src/routes/datacenter/summary/+page.ts
+#: src/routes/datacenter/summary/+page.ts
 msgid "Sys.Audit"
 msgstr ""
 
@@ -27789,9 +27761,11 @@ msgid "Inherit network from the host · Needs Sys.Modify on this node"
 msgstr ""
 
 #: src/lib/components/custom/Container/Layout.svelte
+#: src/lib/components/custom/DataCenter/Notes.svelte
 #: src/lib/components/custom/Jail/Create/Network.svelte
 #: src/lib/components/custom/Jail/Create/Storage.svelte
 #: src/lib/components/custom/Jail/Network/Page.svelte
+#: src/lib/components/custom/Node/Notes.svelte
 #: src/lib/components/custom/VM/Create/CreateVM.svelte
 #: src/lib/components/custom/VM/Hardware/Page.svelte
 #: src/lib/components/custom/VM/Hardware/Storage/AddStorageDialog.svelte
@@ -27874,6 +27848,7 @@ msgstr ""
 
 #: src/lib/components/custom/Jail/Create/Storage.svelte
 #: src/lib/components/custom/Jail/Network/Page.svelte
+#: src/lib/components/custom/Node/Notes.svelte
 #: src/lib/components/custom/VM/Create/CreateVM.svelte
 #: src/lib/components/custom/VM/Create/CreateVM.svelte
 #: src/lib/components/custom/VM/Hardware/Page.svelte
@@ -27887,6 +27862,8 @@ msgid "Needs Sys.Modify on this node"
 msgstr ""
 
 #: src/lib/components/custom/VM/Create/Network.svelte
+#: src/lib/components/custom/VM/Create/Network.svelte
+#: src/lib/components/custom/VM/Hardware/Network.svelte
 #: src/lib/components/custom/VM/Hardware/Network.svelte
 #: src/lib/components/zen/Jails/Create/Create.svelte
 #: src/lib/components/zen/Jails/Jail/Network/Network.svelte
@@ -28436,6 +28413,8 @@ msgid "Cluster Node IP must be an IPv4 or IPv6 address that this node can reach"
 msgstr ""
 
 #: src/lib/components/custom/Cluster/Join.svelte
+#: src/lib/components/custom/Cluster/JoinInformation.svelte
+#: src/lib/components/zen/Datacenter/Cluster/AddNode.svelte
 #: src/lib/components/zen/Datacenter/Cluster/Join.svelte
 #: src/lib/components/zen/Datacenter/Cluster/Join.svelte
 msgid "Cluster Node IP"
@@ -35764,7 +35743,6 @@ msgstr ""
 msgid "This Node"
 msgstr ""
 
-#: src/lib/components/zen/Datacenter/Cluster/AddNode.svelte
 #: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
 #: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
 #: src/lib/components/zen/Datacenter/Nodes.svelte
@@ -36680,6 +36658,7 @@ msgstr ""
 msgid "Saving recreates the container{0}. Its volumes keep their data."
 msgstr ""
 
+#: src/lib/components/custom/VM/Hardware/Page.svelte
 #: src/lib/components/zen/Containers/Container/Hardware.svelte
 #: src/lib/components/zen/Jails/Jail/Hardware/Hardware.svelte
 #: src/lib/components/zen/VMs/VM/Hardware/Hardware.svelte
@@ -36703,6 +36682,7 @@ msgstr ""
 msgid "Core"
 msgstr ""
 
+#: src/lib/components/custom/VM/Hardware/Page.svelte
 #: src/lib/components/zen/Containers/Container/Hardware.svelte
 #: src/lib/components/zen/Containers/Container/Options.svelte
 #: src/lib/components/zen/Jails/Jail/Hardware/Hardware.svelte
@@ -36728,6 +36708,7 @@ msgstr ""
 msgid "Loading the container"
 msgstr ""
 
+#: src/lib/components/custom/VM/Network/Page.svelte
 #: src/lib/components/zen/Containers/Container/Network.svelte
 #: src/lib/components/zen/Containers/Container/Options.svelte
 #: src/lib/components/zen/Jails/Jail/Network/Network.svelte
@@ -36943,6 +36924,7 @@ msgstr ""
 msgid "Mounts"
 msgstr ""
 
+#: src/lib/components/custom/VM/Storage/Page.svelte
 #: src/lib/components/zen/Containers/Container/Storage.svelte
 #: src/lib/components/zen/VMs/VM/Storage/Storage.svelte
 msgid "Guest.Config.Disk"
@@ -37178,6 +37160,7 @@ msgstr ""
 msgid "Apps come from the daemonless catalog."
 msgstr ""
 
+#: src/lib/components/custom/VM/Hardware/Storage/AddStorageDialog.svelte
 #: src/lib/components/zen/Containers/Create/Create.svelte
 #: src/lib/components/zen/Jails/Create/Create.svelte
 #: src/lib/components/zen/Jails/Templates/CreateJails.svelte
@@ -38582,10 +38565,11 @@ msgstr ""
 msgid "Start a cluster with this node as its first member."
 msgstr ""
 
-#: src/lib/components/zen/Datacenter/Cluster/Create.svelte
-msgid "The address other nodes reach this node on, IPv4 or IPv6 without a port. Cluster traffic uses ports 8180 and 8184."
-msgstr ""
+#~ msgid "The address other nodes reach this node on, IPv4 or IPv6 without a port. Cluster traffic uses ports 8180 and 8184."
+#~ msgstr ""
 
+#: src/lib/components/custom/Cluster/JoinInformation.svelte
+#: src/lib/components/custom/DataCenter/Cluster.svelte
 #: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
 msgid "Only superusers can change the cluster"
 msgstr ""
@@ -38712,7 +38696,7 @@ msgstr ""
 msgid "Quorum"
 msgstr ""
 
-#. 0: votersOnline; 1: voters; 2: voters === 1 ? 'voter' \\: 'voters'
+#. 0: voterTally.online; 1: voterTally.total; 2: voterTally.total === 1 ? 'voter' \\: 'voters'
 #: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
 msgid "{0} of {1} {2} online"
 msgstr ""
@@ -38729,9 +38713,8 @@ msgstr ""
 msgid "Start a cluster with this node as its first member. Add other nodes afterwards with a join key."
 msgstr ""
 
-#: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
-msgid "This node still has cluster state. Reset it first."
-msgstr ""
+#~ msgid "This node still has cluster state. Reset it first."
+#~ msgstr ""
 
 #: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
 #: src/lib/components/zen/Datacenter/Cluster/Join.svelte
@@ -38742,9 +38725,8 @@ msgstr ""
 msgid "Add this node to an existing cluster. Generate a join key on one of its nodes with Add Node first."
 msgstr ""
 
-#: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
-msgid "A join is already running on this node"
-msgstr ""
+#~ msgid "A join is already running on this node"
+#~ msgstr ""
 
 #: src/lib/components/zen/Datacenter/Cluster/ForceReset.svelte
 msgid "The local cluster state couldn’t be reset."
@@ -38798,14 +38780,16 @@ msgstr ""
 msgid "Add this node to an existing cluster with a join key."
 msgstr ""
 
+#: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
+#: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
+#: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
 #: src/lib/components/zen/Datacenter/Cluster/Join.svelte
 #: src/lib/components/zen/Directory/ActiveDirectory/Membership.svelte
 msgid "Joining…"
 msgstr ""
 
-#: src/lib/components/zen/Datacenter/Cluster/Join.svelte
-msgid "The address the cluster reaches this node on, IPv4 or IPv6 without a port. Cluster traffic uses ports 8180 and 8184."
-msgstr ""
+#~ msgid "The address the cluster reaches this node on, IPv4 or IPv6 without a port. Cluster traffic uses ports 8180 and 8184."
+#~ msgstr ""
 
 #: src/lib/components/zen/Datacenter/Cluster/Join.svelte
 msgid "The address shown with the join key, of the cluster node that generated it."
@@ -38835,15 +38819,15 @@ msgstr ""
 msgid "Leave the cluster?"
 msgstr ""
 
-#. 0: reset ? 'stops joining and clears its cluster state' \\: 'leaves the cluster and resets its clustered data'
-#: src/lib/components/zen/Datacenter/Cluster/Leave.svelte
-msgid "<0/> {0}: notes, backup targets, jobs and events. Sylve then restarts on this node."
-msgstr ""
+#~ msgid "<0/> {0}: notes, backup targets, jobs and events. Sylve then restarts on this node."
+#~ msgstr ""
 
+#: src/lib/components/custom/DataCenter/Cluster.svelte
 #: src/lib/components/zen/Datacenter/Cluster/Leave.svelte
 msgid "These guests still belong to this node"
 msgstr ""
 
+#: src/lib/components/custom/DataCenter/Cluster.svelte
 #: src/lib/components/zen/Datacenter/Cluster/Leave.svelte
 msgid "Leave anyway to keep them on this node as standalone guests."
 msgstr ""
@@ -38852,54 +38836,44 @@ msgstr ""
 msgid "Leave and Keep Guests"
 msgstr ""
 
-#: src/lib/components/zen/Datacenter/Cluster/Remove.svelte
-msgid "The node was unreachable before removal started."
-msgstr ""
+#~ msgid "The node was unreachable before removal started."
+#~ msgstr ""
 
-#: src/lib/components/zen/Datacenter/Cluster/Remove.svelte
-msgid "Fix connectivity and retry, or fence it off before forcing the removal."
-msgstr ""
+#~ msgid "Fix connectivity and retry, or fence it off before forcing the removal."
+#~ msgstr ""
 
-#: src/lib/components/zen/Datacenter/Cluster/Remove.svelte
-msgid "Don’t force it or retry right away. Check the node’s leave status first."
-msgstr ""
+#~ msgid "Don’t force it or retry right away. Check the node’s leave status first."
+#~ msgstr ""
 
-#: src/lib/components/zen/Datacenter/Cluster/Remove.svelte
-msgid "It left the membership, but its cleanup isn’t confirmed."
-msgstr ""
+#~ msgid "It left the membership, but its cleanup isn’t confirmed."
+#~ msgstr ""
 
-#: src/lib/components/zen/Datacenter/Cluster/Remove.svelte
-msgid "Keep it isolated and check its local leave status before using it again."
-msgstr ""
+#~ msgid "Keep it isolated and check its local leave status before using it again."
+#~ msgstr ""
 
-#: src/lib/components/zen/Datacenter/Cluster/Remove.svelte
-msgid "The node is still running active work."
-msgstr ""
+#~ msgid "The node is still running active work."
+#~ msgstr ""
 
-#: src/lib/components/zen/Datacenter/Cluster/Remove.svelte
-msgid "Close open consoles or wait for running operations on it, then retry."
-msgstr ""
+#~ msgid "Close open consoles or wait for running operations on it, then retry."
+#~ msgstr ""
 
-#: src/lib/components/zen/Datacenter/Cluster/Remove.svelte
-msgid "Sylve couldn’t check every member’s version."
-msgstr ""
+#~ msgid "Sylve couldn’t check every member’s version."
+#~ msgstr ""
 
-#: src/lib/components/zen/Datacenter/Cluster/Remove.svelte
-msgid "Make sure the other members are online and reachable, then retry."
-msgstr ""
+#~ msgid "Make sure the other members are online and reachable, then retry."
+#~ msgstr ""
 
-#: src/lib/components/zen/Datacenter/Cluster/Remove.svelte
-msgid "Every member taking part must run the same Sylve version."
-msgstr ""
+#~ msgid "Every member taking part must run the same Sylve version."
+#~ msgstr ""
 
-#: src/lib/components/zen/Datacenter/Cluster/Remove.svelte
-msgid "Upgrade the member the details name, then retry."
-msgstr ""
+#~ msgid "Upgrade the member the details name, then retry."
+#~ msgstr ""
 
 #: src/lib/components/zen/Datacenter/Cluster/Remove.svelte
 msgid "This node is no longer the leader. Retry on the current leader."
 msgstr ""
 
+#: src/lib/components/zen/Datacenter/Cluster/Remove.svelte
 #: src/lib/components/zen/Datacenter/Cluster/Remove.svelte
 msgid "Raft can’t commit the removal without quorum."
 msgstr ""
@@ -38927,9 +38901,8 @@ msgstr ""
 msgid "Remove {0} from the cluster?"
 msgstr ""
 
-#: src/lib/components/zen/Datacenter/Cluster/Remove.svelte
-msgid "This only removes it from the Raft membership. Sylve doesn’t contact or clean up the node, and this can’t get past a missing quorum."
-msgstr ""
+#~ msgid "This only removes it from the Raft membership. Sylve doesn’t contact or clean up the node, and this can’t get past a missing quorum."
+#~ msgstr ""
 
 #: src/lib/components/zen/Datacenter/Cluster/Remove.svelte
 msgid "It still owns cluster resources"
@@ -38939,9 +38912,8 @@ msgstr ""
 msgid "Its power, storage or network is fenced off from the cluster"
 msgstr ""
 
-#: src/lib/components/zen/Datacenter/Cluster/Remove.svelte
-msgid "<0/> Removing safely. The node is fencing its local work and leaving Raft."
-msgstr ""
+#~ msgid "<0/> Removing safely. The node is fencing its local work and leaving Raft."
+#~ msgstr ""
 
 #: src/lib/components/zen/Datacenter/Cluster/Remove.svelte
 msgid "Only guests still belong to it. Remove it anyway to keep them on that node as standalone guests."
@@ -43875,6 +43847,7 @@ msgid "Cancel Prepare"
 msgstr ""
 
 #: src/lib/components/custom/System/Power/Operation.svelte
+#: src/lib/components/zen/Datacenter/Cluster/Leave.svelte
 #: src/lib/components/zen/System/Passthrough/Passthrough.svelte
 #: src/lib/components/zen/System/Power/Operation.svelte
 msgid "Cancelling…"
@@ -52639,6 +52612,10 @@ msgstr ""
 msgid "RAM for the guest, like 2 GiB or 512 MiB. At least 128 MiB.{0}"
 msgstr ""
 
+#: src/lib/components/custom/VM/Hardware/Page.svelte
+#: src/lib/components/custom/VM/Hardware/Page.svelte
+#: src/lib/components/custom/VM/Options/Page.svelte
+#: src/lib/components/custom/VM/Options/Page.svelte
 #: src/lib/components/zen/VMs/VM/Hardware/Hardware.svelte
 #: src/lib/components/zen/VMs/VM/Hardware/Hardware.svelte
 #: src/lib/components/zen/VMs/VM/Options/Options.svelte
@@ -52960,6 +52937,7 @@ msgstr ""
 msgid "UEFI boots most modern guests. UEFI + CSM adds a legacy BIOS for older ones and turns on Ignore MSRs. None loads no firmware and is only for debugging."
 msgstr ""
 
+#: src/lib/components/custom/VM/Options/Page.svelte
 #: src/lib/components/zen/VMs/VM/Options/Options.svelte
 msgid "Guest.Config.Cloudinit"
 msgstr ""
@@ -56810,4 +56788,216 @@ msgstr ""
 #. 0: draft.pool; 1: importedVolume.pool
 #: src/lib/components/zen/VMs/VM/Storage/Add.svelte
 msgid "The volume is copied to {0}. The original on {1} stays as it is."
+msgstr ""
+
+#: src/lib/components/custom/Cluster/JoinInformation.svelte
+msgid "On the joining node, enter the Cluster Node IP and the key. A join key admits one node, which joins through this node. Generating a new key replaces the previous one."
+msgstr ""
+
+#: src/lib/components/custom/Cluster/RemovePeer.svelte
+msgid "The node is no longer a cluster member."
+msgstr ""
+
+#: src/lib/components/custom/Cluster/RemovePeer.svelte
+msgid "This is the node you are using. Leave the cluster instead."
+msgstr ""
+
+#: src/lib/components/custom/Cluster/RemovePeer.svelte
+msgid "This node is leaving the cluster, so it cannot remove other nodes."
+msgstr ""
+
+#: src/lib/components/custom/Cluster/RemovePeer.svelte
+msgid "This node is changing its address. Retry once that finishes."
+msgstr ""
+
+#: src/lib/components/custom/Cluster/RemovePeer.svelte
+msgid "This node is not accepting changes right now. Retry shortly."
+msgstr ""
+
+#: src/lib/components/custom/Cluster/RemovePeer.svelte
+msgid "Raft cannot commit the removal without quorum."
+msgstr ""
+
+#: src/lib/components/custom/Cluster/RemovePeer.svelte
+msgid "This removes the Raft membership of <0/> and keeps any guests on that node."
+msgstr ""
+
+#: src/lib/components/custom/Cluster/RemovePeer.svelte
+msgid "The target is not contacted. Force removal cannot bypass missing Raft quorum."
+msgstr ""
+
+#: src/lib/components/custom/Cluster/RemovePeer.svelte
+msgid "<0/> Removing node from the cluster"
+msgstr ""
+
+#: src/lib/components/custom/Cluster/RemovePeer.svelte
+msgid "The node clears its own cluster state once it notices the removal."
+msgstr ""
+
+#: src/lib/components/custom/Cluster/RemovePeer.svelte
+msgid "Only guests still belong to this node"
+msgstr ""
+
+#: src/lib/components/custom/Cluster/RemovePeer.svelte
+msgid "Remove it anyway to keep them on that node as standalone guests."
+msgstr ""
+
+#: src/lib/components/custom/Cluster/RemovePeer.svelte
+msgid "Remove and keep guests"
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Cluster.svelte
+msgid "This stops the join. Nothing on this node changes: its notes, backup targets, jobs, guests and users stay as they are."
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Cluster.svelte
+msgid "This clears the cluster data on THIS node: notes, backup targets and jobs, replication policies, encryption keys it only got from other nodes, cluster SSH keys, maintenance state, guest ID claims and events. Queued and running guest tasks are marked as failed. Guests, users and permissions stay. This action cannot be undone."
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Cluster.svelte
+#: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
+msgid "Join cancelled"
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Cluster.svelte
+#: src/lib/components/custom/DataCenter/Cluster.svelte
+#: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
+#: src/lib/components/zen/Datacenter/Cluster/Leave.svelte
+msgid "Cancel Join"
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Notes.svelte
+msgid "Needs Sys.Modify on /"
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Notes.svelte
+#: src/lib/components/custom/Node/Notes.svelte
+msgid "Name must be 3 to 128 characters"
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Notes.svelte
+#: src/lib/components/custom/Node/Notes.svelte
+msgid "Content must be at least 3 characters"
+msgstr ""
+
+#. 0: notes.current.length > 0 ? '\; showing the last loaded list' \\: ''
+#. 0: notes.current.length > 0 ? '\; showing the last loaded list' \\: ''
+#: src/lib/components/custom/DataCenter/Notes.svelte
+#: src/lib/components/custom/Node/Notes.svelte
+msgid "Could not load notes{0}."
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Overview.svelte
+msgid "The cluster status couldn’t be loaded"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Overview.svelte
+msgid "No nodes have reported yet"
+msgstr ""
+
+#: src/lib/components/zen/Notes/Notes.svelte
+msgid "The title needs 3 to 128 characters."
+msgstr ""
+
+#: src/lib/components/zen/Notes/Notes.svelte
+msgid "The note needs at least 3 characters."
+msgstr ""
+
+#: src/lib/components/zen/Notes/Notes.svelte
+#: src/lib/components/zen/Notes/Notes.svelte
+msgid "The cluster leader couldn’t be reached. Try again."
+msgstr ""
+
+#: src/lib/components/zen/Notes/Notes.svelte
+msgid "The request was cancelled before it reached the cluster. Try again."
+msgstr ""
+
+#: src/lib/components/zen/Notes/Notes.svelte
+msgid "Use 3 to 128 characters"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
+#: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
+msgid "Waiting for the cluster’s state"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
+msgid "Not known yet"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
+msgid "Members appear once this node has the cluster’s state."
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
+msgid "This node still has state from an earlier cluster. Reset it before creating or joining a cluster."
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
+#: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
+msgid "Reset the earlier cluster state first"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Cluster/Create.svelte
+msgid "The address other nodes reach this node on, IPv4 or IPv6 without a port. Cluster traffic uses ports 8180, 8183 and 8184."
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Cluster/Join.svelte
+msgid "The address the cluster reaches this node on, IPv4 or IPv6 without a port. Cluster traffic uses ports 8180, 8183 and 8184."
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Cluster/Leave.svelte
+msgid "Cancel the join?"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Cluster/Leave.svelte
+msgid "stops joining the cluster. Nothing on it changes: its notes, backup targets, jobs, guests and users stay as they are."
+msgstr ""
+
+#. 0: mode === 'reset' ? 'stops joining and clears' \\: 'leaves the cluster and clears'
+#: src/lib/components/zen/Datacenter/Cluster/Leave.svelte
+msgid "{0} its cluster data: notes, backup targets and jobs, replication policies, encryption keys it only got from other nodes, cluster SSH keys, maintenance state, guest ID claims and events. Queued and running guest tasks are marked as failed. Guests, users and permissions stay. Sylve then restarts on this node."
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Cluster/Remove.svelte
+msgid "This is the node you’re using. Leave the cluster instead."
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Cluster/Remove.svelte
+msgid "This node is leaving the cluster, so it can’t remove others."
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Cluster/Remove.svelte
+msgid "This node is changing its address. Try again once that finishes."
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Cluster/Remove.svelte
+msgid "This node isn’t accepting changes right now. Try again shortly."
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Cluster/Remove.svelte
+msgid "This removes it from the Raft membership and keeps any guests on that node. Sylve doesn’t contact the node, and this can’t get past a missing quorum."
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Cluster/Remove.svelte
+msgid "<0/> Removing it from the cluster. The node clears its own cluster state once it notices."
+msgstr ""
+
+#: src/lib/components/custom/VM/Create/Network.svelte
+msgid "Needs Network.Use on this switch"
+msgstr ""
+
+#. 0: privilege
+#. 0: privilege
+#: src/lib/components/custom/VM/Hardware/Page.svelte
+#: src/lib/components/custom/VM/Options/Page.svelte
+msgid "Needs {0} on this VM"
+msgstr ""
+
+#: src/lib/components/custom/VM/Network/Page.svelte
+msgid "Needs Guest.Config.Network on this VM"
+msgstr ""
+
+#: src/lib/components/custom/VM/Storage/Page.svelte
+msgid "Needs Guest.Config.Disk on this VM"
 msgstr ""

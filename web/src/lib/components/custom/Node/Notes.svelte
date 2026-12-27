@@ -8,6 +8,7 @@
 	import CustomValueInput from '$lib/components/ui/custom-input/value.svelte';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import ScrollArea from '$lib/components/ui/scroll-area/scroll-area.svelte';
+	import { allowed, nodePath } from '$lib/stores/permissions.svelte';
 	import type { APIResponse } from '$lib/types/common';
 	import type { Column, Row } from '$lib/types/components/tree-table';
 	import type { Note } from '$lib/types/info/notes';
@@ -17,25 +18,37 @@
 	import { toast } from 'svelte-sonner';
 	import type { CellComponent } from 'tabulator-tables';
 	import { resource, watch } from 'runed';
+	import { untrack } from 'svelte';
 	import { storage } from '$lib';
 
 	interface Data {
-		notes: Note[];
+		hostname: string;
+		notes: Note[] | APIResponse;
 	}
 
 	let { data }: { data: Data } = $props();
 
+	let canModify = $derived(allowed('Sys.Modify', nodePath(data.hostname)));
+	let modifyBlocked = $derived(canModify ? '' : 'Needs Sys.Modify on this node');
+	let loadFailed = $state(untrack(() => isAPIResponse(data.notes)));
+	let saving = $state(false);
+
 	// svelte-ignore state_referenced_locally
 	const notes = resource(
 		[],
-		async () => {
-			const result = await getNotes();
-			updateCache('notes', result);
-			return result || ([] as Note[]);
+		async (_key, _previousKey, { data: previous }): Promise<Note[]> => {
+			const result = await getNotes({ hostname: data.hostname, preserveErrors: true });
+			if (isAPIResponse(result)) {
+				loadFailed = true;
+				return previous ?? [];
+			}
+			loadFailed = false;
+			updateCache('notes', result, data.hostname);
+			return result;
 		},
 		{
 			lazy: true,
-			initialValue: data.notes as Note[]
+			initialValue: isAPIResponse(data.notes) ? [] : data.notes
 		}
 	);
 
@@ -81,34 +94,54 @@
 		}
 	}
 
+	function noteProblem(): string {
+		const titleLength = [...modalState.title.trim()].length;
+		if (titleLength < 3 || titleLength > 128) return 'Name must be 3 to 128 characters';
+		if ([...modalState.content.trim()].length < 3) return 'Content must be at least 3 characters';
+		return '';
+	}
+
 	async function saveNote() {
-		if (!modalState.title.trim() || !modalState.content.trim()) return;
-		if (modalState.isEditMode && selectedId !== null) {
-			const response = await updateNote(selectedId, modalState.title, modalState.content);
-			notes.refetch();
-			if (response.status === 'success') {
-				toast.success('Note updated', { position: 'bottom-center' });
-				handleNote(undefined, false, true);
-			} else {
-				handleAPIError(response);
-				toast.error('Failed to update note', {
-					position: 'bottom-center'
-				});
+		if (saving || !canModify) return;
+		const problem = noteProblem();
+		if (problem) {
+			toast.error(problem, { position: 'bottom-center' });
+			return;
+		}
+
+		const title = modalState.title.trim();
+		const options = { hostname: data.hostname };
+		saving = true;
+		try {
+			if (modalState.isEditMode && selectedId !== null) {
+				const response = await updateNote(selectedId, title, modalState.content, options);
+				notes.refetch();
+				if (response.status === 'success') {
+					toast.success('Note updated', { position: 'bottom-center' });
+					handleNote(undefined, false, true);
+				} else {
+					handleAPIError(response);
+					toast.error('Failed to update note', {
+						position: 'bottom-center'
+					});
+				}
+				return;
 			}
-		} else {
-			const response = await createNote(modalState.title, modalState.content);
+
+			const response = await createNote(title, modalState.content, options);
 			notes.refetch();
 			if ((response as Note).id) {
 				toast.success('Note created', { position: 'bottom-center' });
 				handleNote(undefined, false, true);
+				return;
 			}
 
-			if ((response as APIResponse).error) {
-				handleAPIError(response as APIResponse);
-				toast.error('Failed to create note', {
-					position: 'bottom-center'
-				});
-			}
+			handleAPIError(response as APIResponse);
+			toast.error('Failed to create note', {
+				position: 'bottom-center'
+			});
+		} finally {
+			saving = false;
 		}
 	}
 
@@ -197,7 +230,9 @@
 				onclick={() => activeRow && handleDelete(activeRow[0]?.id)}
 				size="sm"
 				variant="outline"
-				class="h-6.5"
+				class="h-6.5 disabled:pointer-events-auto!"
+				disabled={!canModify}
+				title={modifyBlocked || undefined}
 			>
 				<SpanWithIcon icon="icon-[mdi--delete]" size="h-4 w-4" gap="gap-2" title="Delete" />
 			</Button>
@@ -213,7 +248,9 @@
 				}}
 				size="sm"
 				variant="outline"
-				class="h-6.5"
+				class="h-6.5 disabled:pointer-events-auto!"
+				disabled={!canModify}
+				title={modifyBlocked || undefined}
 			>
 				<SpanWithIcon icon="icon-[mdi--note-edit]" size="h-4 w-4" gap="gap-2" title="Edit" />
 			</Button>
@@ -229,7 +266,9 @@
 				}}
 				size="sm"
 				variant="outline"
-				class="h-6.5"
+				class="h-6.5 disabled:pointer-events-auto!"
+				disabled={!canModify}
+				title={modifyBlocked || undefined}
 			>
 				<SpanWithIcon
 					icon="icon-[material-symbols--delete-sweep]"
@@ -246,7 +285,13 @@
 	<div class="flex h-10 w-full items-center gap-2 border-b p-2">
 		<Search bind:query />
 
-		<Button onclick={() => handleNote()} size="sm" class="h-6  ">
+		<Button
+			onclick={() => handleNote()}
+			size="sm"
+			class="h-6 disabled:pointer-events-auto!"
+			disabled={!canModify}
+			title={modifyBlocked || undefined}
+		>
 			<div class="flex items-center">
 				<span class="icon-[gg--add] mr-1 h-4 w-4"></span>
 				<span>New</span>
@@ -258,6 +303,26 @@
 		{@render button('delete-note')}
 		{@render button('bulk-delete-note')}
 	</div>
+
+	{#if loadFailed}
+		<div
+			class="flex items-center justify-between gap-3 border-b border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm"
+			role="alert"
+		>
+			<span class="text-amber-700 dark:text-amber-400">
+				Could not load notes{notes.current.length > 0 ? '; showing the last loaded list' : ''}.
+			</span>
+			<Button
+				size="sm"
+				variant="outline"
+				class="h-6"
+				disabled={notes.loading}
+				onclick={() => notes.refetch()}
+			>
+				Retry
+			</Button>
+		</div>
+	{/if}
 
 	<Dialog.Root bind:open={modalState.isOpen}>
 		<Dialog.Content
@@ -334,7 +399,18 @@
 			<Dialog.Footer class="flex justify-end">
 				<div class="flex w-full items-center justify-end gap-2">
 					{#if modalState.isEditMode}
-						<Button onclick={saveNote} type="submit" size="sm" class="w-full lg:w-28">Save</Button>
+						<Button
+							onclick={saveNote}
+							type="submit"
+							size="sm"
+							class="w-full lg:w-28"
+							disabled={saving}
+						>
+							{#if saving}
+								<span class="icon-[mdi--loading] mr-2 h-4 w-4 animate-spin"></span>
+							{/if}
+							Save
+						</Button>
 					{/if}
 				</div>
 			</Dialog.Footer>
@@ -357,8 +433,7 @@
 		actions={{
 			onConfirm: async () => {
 				const id = activeRow ? activeRow[0]?.id : null;
-				const result = await deleteNote(id as number);
-				// notesQuery.refetch();
+				const result = await deleteNote(id as number, { hostname: data.hostname });
 				notes.refetch();
 				if (isAPIResponse(result) && result.status === 'success') {
 					handleNote(undefined, false, true);
@@ -383,7 +458,7 @@
 				const ids = activeRow
 					? activeRow.map((row) => (typeof row.id === 'number' ? row.id : parseInt(row.id)))
 					: [];
-				const result = await deleteNotes(ids);
+				const result = await deleteNotes(ids, { hostname: data.hostname });
 				notes.refetch();
 				if (isAPIResponse(result) && result.status === 'success') {
 					handleNote(undefined, false, true);

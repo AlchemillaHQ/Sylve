@@ -17,15 +17,23 @@ under sponsorship from the FreeBSD Foundation.
 
 	let {
 		hostname,
-		reset = false,
+		mode = 'leave',
 		onLeave,
 		onClose
 	}: {
 		hostname: string;
-		reset?: boolean;
+		mode?: 'leave' | 'reset' | 'cancel';
 		onLeave: (retainGuests: boolean) => Promise<LeaveResult>;
 		onClose: () => void;
 	} = $props();
+
+	const TITLES = {
+		leave: 'Leave the cluster?',
+		reset: 'Reset cluster state?',
+		cancel: 'Cancel the join?'
+	};
+	const ACTIONS = { leave: 'Leave Cluster', reset: 'Reset Cluster State', cancel: 'Cancel Join' };
+	const WORKING = { leave: 'Leaving…', reset: 'Resetting…', cancel: 'Cancelling…' };
 
 	let working = $state(false);
 	let failure = $state('');
@@ -73,9 +81,7 @@ under sponsorship from the FreeBSD Foundation.
 				<AlertDialog.Title class="flex min-h-9 items-center gap-2.5 text-base leading-snug">
 					<span class="icon-[lucide--log-out] text-destructive size-5 shrink-0" aria-hidden="true"
 					></span>
-					<span class="min-w-0 break-all"
-						>{reset ? 'Reset cluster state?' : 'Leave the cluster?'}</span
-					>
+					<span class="min-w-0 break-all">{TITLES[mode]}</span>
 				</AlertDialog.Title>
 			</AlertDialog.Header>
 			<AlertDialog.Cancel disabled={working}>
@@ -90,10 +96,16 @@ under sponsorship from the FreeBSD Foundation.
 		<div class="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
 			<AlertDialog.Description class="w-full text-left leading-relaxed text-pretty break-words">
 				<span class="text-foreground text-sm font-semibold break-all">{hostname}</span>
-				{reset
-					? 'stops joining and clears its cluster state'
-					: 'leaves the cluster and resets its clustered data'}: notes, backup targets, jobs and
-				events. Sylve then restarts on this node.
+				{#if mode === 'cancel'}
+					stops joining the cluster. Nothing on it changes: its notes, backup targets, jobs, guests
+					and users stay as they are.
+				{:else}
+					{mode === 'reset' ? 'stops joining and clears' : 'leaves the cluster and clears'} its cluster
+					data: notes, backup targets and jobs, replication policies, encryption keys it only got from
+					other nodes, cluster SSH keys, maintenance state, guest ID claims and events. Queued and running
+					guest tasks are marked as failed. Guests, users and permissions stay. Sylve then restarts on
+					this node.
+				{/if}
 			</AlertDialog.Description>
 			{#if conflict}
 				<div class="rounded-md border p-3 text-sm">
@@ -132,11 +144,11 @@ under sponsorship from the FreeBSD Foundation.
 			>
 				{#if working}
 					<span class="icon-[lucide--loader-circle] size-4 animate-spin" aria-hidden="true"></span>
-					{reset ? 'Resetting…' : 'Leaving…'}
+					{WORKING[mode]}
 				{:else if conflict}
 					Leave and Keep Guests
 				{:else}
-					{reset ? 'Reset Cluster State' : 'Leave Cluster'}
+					{ACTIONS[mode]}
 				{/if}
 			</Button>
 		</AlertDialog.Footer>

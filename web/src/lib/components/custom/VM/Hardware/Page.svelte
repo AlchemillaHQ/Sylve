@@ -203,9 +203,18 @@
 	let canEditOptions = $derived(allowed('Guest.Config.Options', `/vm/${data.rid}`));
 	let isHostAdmin = $derived(allowed('Sys.Modify', nodePath(data.node)));
 
+	const editorPrivileges: Partial<Record<keyof typeof properties, string>> = {
+		cpu: 'Guest.Config.CPU',
+		ram: 'Guest.Config.Memory',
+		vnc: 'Guest.Config.HWType',
+		tpmEmulation: 'Guest.Config.HWType'
+	};
+
 	function permissionBlock(property: keyof typeof properties): string {
 		if (property === 'serial' && !canEditOptions) return 'Needs Guest.Config.Options on this VM';
 		if (property === 'pciDevices' && !isHostAdmin) return 'Needs Sys.Modify on this node';
+		const privilege = editorPrivileges[property];
+		if (privilege && !allowed(privilege, `/vm/${data.rid}`)) return `Needs ${privilege} on this VM`;
 		return '';
 	}
 

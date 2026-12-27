@@ -10,6 +10,7 @@
 	import * as AlertDialog from '$lib/components/ui/alert-dialog/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import CustomCheckbox from '$lib/components/ui/custom-input/checkbox.svelte';
+	import { allowed } from '$lib/stores/permissions.svelte';
 	import type { APIResponse } from '$lib/types/common';
 	import type { Row } from '$lib/types/components/tree-table';
 	import type { Download } from '$lib/types/utilities/downloader';
@@ -229,7 +230,12 @@
 		return connected ? 'icon-[mdi--lan-disconnect]' : 'icon-[mdi--lan-connect]';
 	}
 
+	let diskBlocked = $derived(
+		allowed('Guest.Config.Disk', `/vm/${data.rid}`) ? '' : 'Needs Guest.Config.Disk on this VM'
+	);
+
 	function selectedActionTitle(action: string, readyLabel: string): string {
+		if (diskBlocked) return diskBlocked;
 		if (!isDomainShutoff) return `VM must be shut off to ${action}`;
 		return readyLabel;
 	}
@@ -338,7 +344,7 @@
 				.trim()
 				.toLowerCase() === 'shutoff'
 	);
-	let selectedActionDisabled = $derived(!isDomainShutoff || operationLoading);
+	let selectedActionDisabled = $derived(!!diskBlocked || !isDomainShutoff || operationLoading);
 </script>
 
 <div class="flex h-full w-full flex-col">
@@ -348,9 +354,9 @@
 				properties.attach.open = true;
 			}}
 			size="sm"
-			class="h-6"
-			title={!isDomainShutoff ? 'VM must be shut off to add storage' : 'Add storage'}
-			disabled={!isDomainShutoff || operationLoading}
+			class="h-6 disabled:pointer-events-auto!"
+			title={selectedActionTitle('add storage', 'Add storage')}
+			disabled={selectedActionDisabled}
 		>
 			<SpanWithIcon icon="icon-[gg--add]" size="h-4 w-4" gap="gap-1" title="Add storage" />
 		</Button>

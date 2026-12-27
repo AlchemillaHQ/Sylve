@@ -96,7 +96,7 @@ func (s *Service) promoteNonvoters(ctx context.Context, now time.Time) {
 			continue
 		}
 		logger.L.Warn().Err(err).Str("node_id", nodeID).Uint64("applied_index", last.appliedIndex).Msg("cluster_join_abandoned")
-		if err := s.RemoveMember(ctx, nodeID, true); err != nil {
+		if err := s.removeMember(ctx, nodeID, true, true); err != nil {
 			logger.L.Warn().Err(err).Str("node_id", nodeID).Msg("cluster_join_abandoned_removal_failed")
 		}
 	}

@@ -12,5 +12,5 @@
 		<Notes {data} />
 	{/key}
 {:else}
-	<ClassicNotes data={{ notes: Array.isArray(data.notes) ? data.notes : [] }} />
+	<ClassicNotes data={{ hostname: data.hostname, notes: data.notes }} />
 {/if}

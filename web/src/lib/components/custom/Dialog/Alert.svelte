@@ -69,7 +69,11 @@
 	}
 
 	function handleEscapeKeydown(event: KeyboardEvent) {
-		if (busy) event.preventDefault();
+		if (busy) {
+			event.preventDefault();
+			return;
+		}
+		actions.onCancel();
 	}
 </script>
 

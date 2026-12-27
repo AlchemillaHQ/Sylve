@@ -29,52 +29,26 @@ under sponsorship from the FreeBSD Foundation.
 	const id = $props.id();
 	const target = untrack(() => member);
 	const name = target.hostname || target.id;
-	const OUTCOMES: Record<string, { title: string; detail: string }> = {
-		cluster_target_unreachable: {
-			title: 'The node was unreachable before removal started.',
-			detail: 'Fix connectivity and retry, or fence it off before forcing the removal.'
-		},
-		cluster_removal_start_uncertain: {
-			title: 'The removal outcome is uncertain.',
-			detail: 'Don’t force it or retry right away. Check the node’s leave status first.'
-		},
-		cluster_removal_cleanup_unconfirmed: {
-			title: 'It left the membership, but its cleanup isn’t confirmed.',
-			detail: 'Keep it isolated and check its local leave status before using it again.'
-		},
-		cluster_leave_active_mutations: {
-			title: 'The node is still running active work.',
-			detail: 'Close open consoles or wait for running operations on it, then retry.'
-		},
-		cluster_version_check_unavailable: {
-			title: 'Sylve couldn’t check every member’s version.',
-			detail: 'Make sure the other members are online and reachable, then retry.'
-		},
-		cluster_version_mismatch: {
-			title: 'Every member taking part must run the same Sylve version.',
-			detail: 'Upgrade the member the details name, then retry.'
-		}
+	const FAILURES: Record<string, string> = {
+		not_leader: 'This node is no longer the leader. Retry on the current leader.',
+		peer_not_found: `${name} is no longer a member.`,
+		peer_removal_target_is_local: 'This is the node you’re using. Leave the cluster instead.',
+		node_leave_fenced: 'This node is leaving the cluster, so it can’t remove others.',
+		node_readdress_fenced: 'This node is changing its address. Try again once that finishes.',
+		mutation_admission_failed: 'This node isn’t accepting changes right now. Try again shortly.',
+		cluster_consensus_unavailable: 'Raft can’t commit the removal without quorum.'
 	};
 
 	let busy = $state(false);
 	let force = $state(false);
 	let fenced = $state(false);
 	let conflict = $state.raw<PeerRemovalConflict | null>(null);
-	let outcome = $state('');
-	let outcomeDetail = $state('');
-	let retain = $state(false);
 	let failure = $state('');
 	let closed = false;
 
 	onDestroy(() => (closed = true));
 
 	let guests = $derived(guestOnly(conflict));
-	let canForce = $derived(
-		outcome === 'cluster_target_unreachable' || (outcome !== '' && !target.online)
-	);
-	let canRetry = $derived(
-		outcome === 'cluster_leave_active_mutations' || outcome === 'cluster_version_check_unavailable'
-	);
 
 	function readConflict(data: unknown): PeerRemovalConflict | null {
 		const parsed = PeerRemovalConflictSchema.safeParse(data);
@@ -85,18 +59,13 @@ under sponsorship from the FreeBSD Foundation.
 		force = true;
 		fenced = false;
 		conflict = null;
-		outcome = '';
-		outcomeDetail = '';
 		failure = '';
 	}
 
 	async function confirm(retainGuests: boolean) {
 		if (busy) return;
 		busy = true;
-		retain = retainGuests;
 		conflict = null;
-		outcome = '';
-		outcomeDetail = '';
 		failure = '';
 		try {
 			const response = await removePeer(target.id, retainGuests);
@@ -107,21 +76,8 @@ under sponsorship from the FreeBSD Foundation.
 					conflict = readConflict(response.data);
 					return;
 				}
-				if (OUTCOMES[code]) {
-					outcome = code;
-					outcomeDetail = errorDetail(response);
-					if (code === 'cluster_removal_cleanup_unconfirmed') {
-						await refreshClusterAfterLifecycleChange();
-						onDone();
-					}
-					return;
-				}
-				if (code === 'not_leader') {
-					onDone();
-					failure = 'This node is no longer the leader. Retry on the current leader.';
-					return;
-				}
-				failure = `${name} couldn’t be removed. ${errorDetail(response)}`.trim();
+				if (code === 'not_leader' || code === 'peer_not_found') onDone();
+				failure = FAILURES[code] ?? `${name} couldn’t be removed. ${errorDetail(response)}`.trim();
 				return;
 			}
 			await refreshClusterAfterLifecycleChange();
@@ -225,8 +181,8 @@ under sponsorship from the FreeBSD Foundation.
 		<div class="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 text-sm">
 			{#if force}
 				<AlertDialog.Description class="leading-relaxed text-pretty break-words">
-					This only removes it from the Raft membership. Sylve doesn’t contact or clean up the node,
-					and this can’t get past a missing quorum.
+					This removes it from the Raft membership and keeps any guests on that node. Sylve doesn’t
+					contact the node, and this can’t get past a missing quorum.
 				</AlertDialog.Description>
 				<p class="text-muted-foreground font-mono text-xs break-all">{target.id}</p>
 				{#if conflict}
@@ -247,21 +203,8 @@ under sponsorship from the FreeBSD Foundation.
 				<AlertDialog.Description class="flex items-center gap-2 leading-relaxed">
 					<span class="icon-[lucide--loader-circle] size-4 shrink-0 animate-spin" aria-hidden="true"
 					></span>
-					Removing safely. The node is fencing its local work and leaving Raft.
+					Removing it from the cluster. The node clears its own cluster state once it notices.
 				</AlertDialog.Description>
-			{:else if outcome}
-				<div class="rounded-md border border-amber-500/40 bg-amber-500/10 p-3">
-					<p class="font-medium">{OUTCOMES[outcome].title}</p>
-					<p class="text-muted-foreground mt-1">{OUTCOMES[outcome].detail}</p>
-				</div>
-				{#if outcomeDetail}
-					<details class="text-muted-foreground text-xs">
-						<summary class="cursor-pointer select-none">Technical Details</summary>
-						<p class="bg-muted mt-1.5 max-h-24 overflow-auto rounded p-2 font-mono break-all">
-							{outcomeDetail}
-						</p>
-					</details>
-				{/if}
 			{:else if conflict}
 				{#if guests}
 					<AlertDialog.Description class="leading-relaxed text-pretty break-words">
@@ -305,16 +248,6 @@ under sponsorship from the FreeBSD Foundation.
 						Force Remove Membership
 					{/if}
 				</Button>
-			{:else if outcome}
-				{#if canForce}
-					<Button variant="outline" onclick={startForce}>Force Remove…</Button>
-				{/if}
-				{#if canRetry}
-					<Button onclick={() => void confirm(retain)}>Retry</Button>
-				{/if}
-				{#if !canForce && !canRetry}
-					<Button variant="outline" onclick={onClose}>Close</Button>
-				{/if}
 			{:else if conflict}
 				{#if guests}
 					<Button variant="destructive" disabled={busy} onclick={() => void confirm(true)}>

@@ -338,6 +338,71 @@ func TestPersistCurrentClusterNodes(t *testing.T) {
 	}
 }
 
+func TestMarkClusterNodesSeenStampsOnlyHealthyNodes(t *testing.T) {
+	db := newClusterServiceTestDB(t, &clusterModels.ClusterNode{})
+	s := withFSM(&Service{DB: db})
+
+	current := map[string]curInfo{
+		"node-1": {nodeUUID: "node-1", api: "https://node-1:8184", canonHost: "node-1", healthOK: true},
+		"node-2": {nodeUUID: "node-2", api: "https://node-2:8184", canonHost: "node-2", healthOK: true},
+	}
+	if _, err := s.persistCurrentClusterNodes(current); err != nil {
+		t.Fatalf("persist: %v", err)
+	}
+
+	first := time.Date(2026, time.March, 1, 10, 0, 0, 0, time.UTC)
+	if err := s.markClusterNodesSeen(current, first); err != nil {
+		t.Fatalf("first mark: %v", err)
+	}
+
+	var before clusterModels.ClusterNode
+	if err := db.Where("node_uuid = ?", "node-1").First(&before).Error; err != nil {
+		t.Fatalf("read node-1: %v", err)
+	}
+
+	down := current["node-1"]
+	down.healthOK = false
+	current["node-1"] = down
+	second := first.Add(time.Minute)
+	if err := s.markClusterNodesSeen(current, second); err != nil {
+		t.Fatalf("second mark: %v", err)
+	}
+
+	var nodes []clusterModels.ClusterNode
+	if err := db.Order("node_uuid").Find(&nodes).Error; err != nil {
+		t.Fatalf("read nodes: %v", err)
+	}
+	if nodes[0].LastSeenAt == nil || !nodes[0].LastSeenAt.Equal(first) {
+		t.Fatalf("node-1 last seen = %v, want %v", nodes[0].LastSeenAt, first)
+	}
+	if nodes[1].LastSeenAt == nil || !nodes[1].LastSeenAt.Equal(second) {
+		t.Fatalf("node-2 last seen = %v, want %v", nodes[1].LastSeenAt, second)
+	}
+	if !nodes[0].UpdatedAt.Equal(before.UpdatedAt) {
+		t.Fatalf("marking a node seen changed updated_at from %v to %v", before.UpdatedAt, nodes[0].UpdatedAt)
+	}
+}
+
+func TestSyncClusterHealthKeepsLeaderLastSeen(t *testing.T) {
+	db := newClusterServiceTestDB(t, &clusterModels.ClusterNode{})
+	s := withFSM(&Service{DB: db, NodeID: "node-1"})
+
+	seen := time.Date(2026, time.March, 1, 10, 0, 0, 0, time.UTC)
+	if err := s.SyncClusterHealth([]clusterServiceInterfaces.NodeHealthSync{{
+		NodeUUID: "node-2", Status: nodeStatusOffline, LastSeenAt: &seen,
+	}}); err != nil {
+		t.Fatalf("sync cluster health: %v", err)
+	}
+
+	var node clusterModels.ClusterNode
+	if err := db.Where("node_uuid = ?", "node-2").First(&node).Error; err != nil {
+		t.Fatalf("read synced node: %v", err)
+	}
+	if node.LastSeenAt == nil || !node.LastSeenAt.Equal(seen) {
+		t.Fatalf("last seen = %v, want the leader's %v", node.LastSeenAt, seen)
+	}
+}
+
 func TestSyncClusterHealthPersistsSylveBuild(t *testing.T) {
 	db := newClusterServiceTestDB(t, &clusterModels.ClusterNode{})
 	s := withFSM(&Service{DB: db, NodeID: "node-1"})

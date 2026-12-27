@@ -447,10 +447,14 @@ func (s *Service) PopulateClusterNodes() error {
 	cfg := cfgFuture.Configuration()
 
 	current := s.collectCurrentClusterInfo(cfg)
+	seenAt := time.Now()
 
 	changed, err := s.persistCurrentClusterNodes(current)
 	if err != nil {
 		return err
+	}
+	if err := s.markClusterNodesSeen(current, seenAt); err != nil {
+		logger.L.Debug().Err(err).Msg("PopulateClusterNodes: failed to record node last-seen times")
 	}
 	if changed {
 		publishLeftPanelRefresh()
@@ -483,6 +487,7 @@ func (s *Service) PopulateClusterNodes() error {
 					Disk:         node.Disk,
 					DiskUsage:    node.DiskUsage,
 					GuestIDs:     node.GuestIDs,
+					LastSeenAt:   node.LastSeenAt,
 				})
 			}
 		}
@@ -494,6 +499,10 @@ func (s *Service) PopulateClusterNodes() error {
 			Msg("PopulateClusterNodes: failed to build DB-backed sync payload, falling back to probe payload")
 		syncPayload = make([]clusterServiceInterfaces.NodeHealthSync, 0, len(current))
 		for _, cur := range current {
+			var lastSeenAt *time.Time
+			if cur.healthOK {
+				lastSeenAt = &seenAt
+			}
 			syncPayload = append(syncPayload, clusterServiceInterfaces.NodeHealthSync{
 				NodeUUID:     cur.nodeUUID,
 				Hostname:     preferredHostname(cur),
@@ -509,6 +518,7 @@ func (s *Service) PopulateClusterNodes() error {
 				Disk:         cur.disk,
 				DiskUsage:    cur.diskUsage,
 				GuestIDs:     cur.guestIDs,
+				LastSeenAt:   lastSeenAt,
 			})
 		}
 	}
@@ -518,10 +528,33 @@ func (s *Service) PopulateClusterNodes() error {
 	return nil
 }
 
+func (s *Service) markClusterNodesSeen(current map[string]curInfo, now time.Time) error {
+	seen := make([]string, 0, len(current))
+	for nodeUUID, cur := range current {
+		if cur.healthOK {
+			seen = append(seen, nodeUUID)
+		}
+	}
+	if len(seen) == 0 {
+		return nil
+	}
+	return s.DB.Model(&clusterModels.ClusterNode{}).
+		Where("node_uuid IN ?", seen).
+		UpdateColumn("last_seen_at", now).Error
+}
+
+func statusUpdates(status string, now time.Time) map[string]any {
+	updates := map[string]any{"status": status, "updated_at": now}
+	if status == nodeStatusOnline {
+		updates["last_seen_at"] = now
+	}
+	return updates
+}
+
 func (s *Service) updateNodeStatus(nodeID, status string, now time.Time) (int64, error) {
 	result := s.DB.Model(&clusterModels.ClusterNode{}).
 		Where("node_uuid = ? AND status <> ?", nodeID, status).
-		Updates(map[string]any{"status": status, "updated_at": now})
+		Updates(statusUpdates(status, now))
 
 	return result.RowsAffected, result.Error
 }
@@ -595,7 +628,7 @@ func (s *Service) applyLeaderPeerStatuses(onlinePeerIDs, offlinePeerIDs []string
 		if len(onlinePeerIDs) > 0 {
 			result := tx.Model(&clusterModels.ClusterNode{}).
 				Where("node_uuid IN ? AND status <> ?", onlinePeerIDs, nodeStatusOnline).
-				Updates(map[string]any{"status": nodeStatusOnline, "updated_at": now})
+				Updates(statusUpdates(nodeStatusOnline, now))
 			if result.Error != nil {
 				return result.Error
 			}
@@ -608,7 +641,7 @@ func (s *Service) applyLeaderPeerStatuses(onlinePeerIDs, offlinePeerIDs []string
 		if len(offlinePeerIDs) > 0 {
 			result := tx.Model(&clusterModels.ClusterNode{}).
 				Where("node_uuid IN ? AND status <> ?", offlinePeerIDs, nodeStatusOffline).
-				Updates(map[string]any{"status": nodeStatusOffline, "updated_at": now})
+				Updates(statusUpdates(nodeStatusOffline, now))
 			if result.Error != nil {
 				return result.Error
 			}
@@ -731,6 +764,7 @@ func (s *Service) syncClusterHealthToFollowers() {
 			Disk:         node.Disk,
 			DiskUsage:    node.DiskUsage,
 			GuestIDs:     node.GuestIDs,
+			LastSeenAt:   node.LastSeenAt,
 		})
 	}
 

@@ -46,6 +46,7 @@ func (s *Service) SyncClusterHealth(payload []clusterServiceInterfaces.NodeHealt
 				Disk:         node.Disk,
 				DiskUsage:    node.DiskUsage,
 				GuestIDs:     node.GuestIDs,
+				LastSeenAt:   node.LastSeenAt,
 			})
 		}
 
@@ -54,7 +55,7 @@ func (s *Service) SyncClusterHealth(payload []clusterServiceInterfaces.NodeHealt
 				Columns: []clause.Column{{Name: "node_uuid"}},
 				DoUpdates: clause.AssignmentColumns([]string{
 					"hostname", "sylve_version", "sylve_commit", "protocol", "api", "status", "cpu", "cpu_usage",
-					"memory", "memory_usage", "disk", "disk_usage", "guest_ids", "updated_at",
+					"memory", "memory_usage", "disk", "disk_usage", "guest_ids", "last_seen_at", "updated_at",
 				}),
 			}).Create(&insertRows).Error; err != nil {
 				return err

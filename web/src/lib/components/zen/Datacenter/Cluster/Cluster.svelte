@@ -53,7 +53,8 @@ under sponsorship from the FreeBSD Foundation.
 		getClusterJoinPhaseMeta,
 		getClusterLeaveErrorMessage,
 		getClusterLeavePhaseMeta,
-		getQuorumStatus
+		getQuorumStatus,
+		voterCounts
 	} from '$lib/utils/cluster';
 	import { isAPIResponse, removeCache, updateCache } from '$lib/utils/http';
 	import { createColumnHelper, renderSnippet, type Row } from '@tanstack/svelte-table';
@@ -127,16 +128,24 @@ under sponsorship from the FreeBSD Foundation.
 	let list = $derived(details ? members(details, nodes) : []);
 	let leader = $derived(list.find((member) => member.leader) ?? null);
 	let self = $derived(list.find((member) => member.local) ?? null);
+	let syncing = $derived(
+		clustered && activeJoin !== null && (nodes.length === 0 || (details?.nodes.length ?? 0) === 0)
+	);
+	let stale = $derived(
+		!clustered &&
+			activeJoin === null &&
+			details?.cluster.raftBootstrap !== null &&
+			details?.cluster.raftBootstrap !== undefined
+	);
 	let quorum = $derived(
-		details && clustered && nodesKnown ? getQuorumStatus(details, nodes) : null
+		details && clustered && nodesKnown && !syncing ? getQuorumStatus(details, nodes) : null
 	);
 	let leaving = $derived(Boolean(leaveStatus?.phase));
 	let selfName = $derived(self?.hostname || 'This node');
-	let voters = $derived(list.filter((member) => member.role === 'Voter').length);
-	let votersOnline = $derived(
-		list.filter((member) => member.role === 'Voter' && member.online).length
+	let voterTally = $derived(details ? voterCounts(details, nodes) : { total: 0, online: 0 });
+	let offline = $derived(
+		nodesKnown && !syncing ? list.filter((member) => !member.online).length : 0
 	);
-	let offline = $derived(nodesKnown ? list.filter((member) => !member.online).length : 0);
 	let memberDetail = $derived(
 		[roleCounts(list), offline ? `${offline} Offline` : ''].filter(Boolean).join(' · ') || '—'
 	);
@@ -328,6 +337,12 @@ under sponsorship from the FreeBSD Foundation.
 				message: getClusterLeaveErrorMessage(`${response.message}: ${errorDetail(response)}`),
 				detail: errorDetail(response)
 			};
+		}
+		if (response.message === 'cluster_join_cancelled') {
+			if (owns) connection.plannedRestart = null;
+			reloadAll();
+			toast.success('Join cancelled', { position: 'bottom-center' });
+			return { kind: 'done' };
 		}
 		showRestart();
 		await refreshClusterAfterLifecycleChange();
@@ -651,12 +666,12 @@ under sponsorship from the FreeBSD Foundation.
 					</p>
 				</div>
 			</div>
-			{#if !status.retrying && (canJoin || canReset)}
+			{#if canJoin || canReset}
 				<div class="flex flex-wrap items-center gap-2">
 					{#if canReset}
 						{@render blockedButton(
-							'Reset Cluster State',
-							'icon-[lucide--rotate-ccw]',
+							clustered ? 'Reset Cluster State' : 'Cancel Join',
+							clustered ? 'icon-[lucide--rotate-ccw]' : 'icon-[lucide--x]',
 							superBlock,
 							'outline',
 							() => (dialog = 'leave')
@@ -938,7 +953,18 @@ under sponsorship from the FreeBSD Foundation.
 			{#if clustered}
 				<div class="grid gap-4 @2xl:grid-cols-2 @5xl:grid-cols-4">
 					<Panel title="Quorum" icon="icon-[lucide--activity]">
-						{#if quorum}
+						{#if syncing}
+							<p class="flex min-w-0 items-center gap-2.5">
+								<span
+									class="icon-[lucide--loader-circle] text-muted-foreground size-6 shrink-0 animate-spin"
+									aria-hidden="true"
+								></span>
+								<span class="truncate text-[28px] leading-8 font-semibold tracking-tight"
+									>Joining…</span
+								>
+							</p>
+							<p class="text-muted-foreground mt-1 text-xs">Waiting for the cluster’s state</p>
+						{:else if quorum}
 							<p class="flex min-w-0 items-center gap-2.5">
 								<span class="{quorumStyle[quorum].icon} size-6 shrink-0" aria-hidden="true"></span>
 								<span class="truncate text-[28px] leading-8 font-semibold tracking-tight"
@@ -946,8 +972,8 @@ under sponsorship from the FreeBSD Foundation.
 								>
 							</p>
 							<p class="text-muted-foreground mt-1 text-xs">
-								{votersOnline} of {voters}
-								{voters === 1 ? 'voter' : 'voters'} online
+								{voterTally.online} of {voterTally.total}
+								{voterTally.total === 1 ? 'voter' : 'voters'} online
 							</p>
 						{:else}
 							{@render bar('h-8 w-36')}
@@ -955,7 +981,9 @@ under sponsorship from the FreeBSD Foundation.
 						{/if}
 					</Panel>
 					<Panel title="Leader" icon="icon-[lucide--crown]">
-						{#if nodesKnown || !leader}
+						{#if syncing}
+							<p class="truncate text-[28px] leading-8 font-semibold tracking-tight">Joining…</p>
+						{:else if nodesKnown || !leader}
 							<p class="truncate text-[28px] leading-8 font-semibold tracking-tight">
 								{leader ? leader.hostname || 'Unknown' : 'None'}
 							</p>
@@ -963,11 +991,13 @@ under sponsorship from the FreeBSD Foundation.
 							{@render bar('h-8 w-28')}
 						{/if}
 						<p class="text-muted-foreground mt-1 truncate font-mono text-xs">
-							{leader?.address || 'No leader elected'}
+							{leader?.address || (syncing ? 'Not known yet' : 'No leader elected')}
 						</p>
 					</Panel>
 					<Panel title="This Node" icon="icon-[lucide--server]">
-						{#if nodesKnown}
+						{#if syncing}
+							<p class="truncate text-[28px] leading-8 font-semibold tracking-tight">Joining…</p>
+						{:else if nodesKnown}
 							<p class="truncate text-[28px] leading-8 font-semibold tracking-tight">
 								{self?.hostname || 'Unknown'}
 							</p>
@@ -987,12 +1017,14 @@ under sponsorship from the FreeBSD Foundation.
 								>{list.length === 1 ? 'Node' : 'Nodes'}</span
 							>
 						</p>
-						<p class="text-muted-foreground mt-1 truncate text-xs">{memberDetail}</p>
+						<p class="text-muted-foreground mt-1 truncate text-xs">
+							{syncing ? 'Waiting for the cluster’s state' : memberDetail}
+						</p>
 					</Panel>
 				</div>
 
 				<DataTable
-					data={list}
+					data={syncing ? [] : list}
 					{columns}
 					getRowId={(member) => member.id}
 					getRowLabel={(member) => member.hostname || member.id}
@@ -1000,18 +1032,44 @@ under sponsorship from the FreeBSD Foundation.
 					initialPageSize={100}
 					columnWidths={{ status: '7rem', role: '7rem', guests: '5rem', actions: '3.5rem' }}
 					columnClasses={{ actions: 'pr-3' }}
-					emptyMessage="No members have reported yet."
+					emptyMessage={syncing
+						? 'Members appear once this node has the cluster’s state.'
+						: 'No members have reported yet.'}
 					compact
 					{mobileRow}
 				/>
 			{:else if !activeJoin}
 				<div class="grid gap-4">
+					{#if stale}
+						<section
+							class="bg-card flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500/40 p-4"
+							role="alert"
+						>
+							<div class="flex min-w-0 items-start gap-2.5">
+								<span
+									class="icon-[lucide--triangle-alert] mt-0.5 size-5 shrink-0 text-amber-500"
+									aria-hidden="true"
+								></span>
+								<p class="text-sm">
+									This node still has state from an earlier cluster. Reset it before creating or
+									joining a cluster.
+								</p>
+							</div>
+							{@render blockedButton(
+								'Force Local Reset…',
+								'icon-[lucide--octagon-alert]',
+								superBlock,
+								'outline',
+								() => (dialog = 'force')
+							)}
+						</section>
+					{/if}
 					{@render choice(
 						'Create a Cluster',
 						'icon-[carbon--assembly-cluster]',
 						'Start a cluster with this node as its first member. Add other nodes afterwards with a join key.',
 						'Create Cluster',
-						superBlock || (canCreate ? '' : 'This node still has cluster state. Reset it first.'),
+						superBlock || (canCreate ? '' : 'Reset the earlier cluster state first'),
 						'default',
 						() => (dialog = 'create')
 					)}
@@ -1020,7 +1078,7 @@ under sponsorship from the FreeBSD Foundation.
 						'icon-[lucide--log-in]',
 						'Add this node to an existing cluster. Generate a join key on one of its nodes with Add Node first.',
 						'Join Cluster',
-						superBlock || (canJoin ? '' : 'A join is already running on this node'),
+						superBlock || (canJoin ? '' : 'Reset the earlier cluster state first'),
 						'outline',
 						() => (dialog = 'join')
 					)}
@@ -1035,11 +1093,11 @@ under sponsorship from the FreeBSD Foundation.
 {:else if dialog === 'join'}
 	<Join onClose={() => (dialog = null)} onDone={reloadAll} />
 {:else if dialog === 'add'}
-	<AddNode leader={details?.leaderAddress ?? ''} onClose={() => (dialog = null)} />
+	<AddNode onClose={() => (dialog = null)} />
 {:else if dialog === 'leave'}
 	<Leave
 		hostname={selfName}
-		reset={!clustered}
+		mode={!clustered ? 'cancel' : activeJoin ? 'reset' : 'leave'}
 		onLeave={runLeave}
 		onClose={() => (dialog = null)}
 	/>

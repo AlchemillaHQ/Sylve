@@ -19,7 +19,7 @@ under sponsorship from the FreeBSD Foundation.
 	import Fact from '../../VMs/VM/Fact.svelte';
 	import { errorDetail } from './cluster';
 
-	let { leader, onClose }: { leader: string; onClose: () => void } = $props();
+	let { onClose }: { onClose: () => void } = $props();
 
 	let key = $state('');
 	let address = $state('');
@@ -97,8 +97,7 @@ under sponsorship from the FreeBSD Foundation.
 		<div class="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 text-sm">
 			{#if key}
 				<dl class="grid gap-4 sm:grid-cols-2">
-					<Fact label="Join Through" value={address} mono />
-					<Fact label="Leader" value={leader || '—'} mono />
+					<Fact label="Cluster Node IP" value={address} mono />
 				</dl>
 				<div class="space-y-1.5">
 					<div class="flex items-center justify-between gap-2">

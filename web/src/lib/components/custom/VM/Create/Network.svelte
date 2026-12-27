@@ -65,7 +65,10 @@ under sponsorship from the FreeBSD Foundation.
 	runtimeAvailable = true
 )}
 	{@const i = `radio-${type}-${id}`}
-	{@const unavailable = !runtimeAvailable || (vlanFiltering && defaultAccessVlan === null)}
+	{@const denied =
+		(type === 'standard' || type === 'manual') && !allowed('Network.Use', `/switch/${name}`)}
+	{@const unavailable =
+		denied || !runtimeAvailable || (vlanFiltering && defaultAccessVlan === null)}
 	<div
 		class:opacity-60={unavailable}
 		class="mb-2 flex items-center space-x-3 rounded-lg border p-4"
@@ -74,7 +77,9 @@ under sponsorship from the FreeBSD Foundation.
 		<Label for={i} class="flex flex-col items-start gap-2">
 			<p class="">{name}</p>
 			<p class="text-muted-foreground text-sm">
-				{#if !runtimeAvailable}
+				{#if denied}
+					Needs Network.Use on this switch
+				{:else if !runtimeAvailable}
 					Runtime bridge state unavailable
 				{:else if type === 'none'}
 					No network switch will be allocated now, you can add it later

@@ -146,7 +146,12 @@ under sponsorship from the FreeBSD Foundation.
 		return Boolean(networkSwitch && isSwitchVMCompatible(networkSwitch));
 	}
 
+	function canUseSwitch(networkSwitch: (typeof usable)[number]): boolean {
+		return allowed('Network.Use', `/switch/${networkSwitch.name}`);
+	}
+
 	function switchOptionLabel(networkSwitch: (typeof usable)[number]): string {
+		if (!canUseSwitch(networkSwitch)) return `${networkSwitch.name} (needs Network.Use)`;
 		if (!isSwitchRuntimeAvailable(networkSwitch)) {
 			return `${networkSwitch.name} (runtime bridge state unavailable)`;
 		}
@@ -299,7 +304,7 @@ under sponsorship from the FreeBSD Foundation.
 					...usable.map((networkSwitch) => ({
 						value: networkSwitch.name,
 						label: switchOptionLabel(networkSwitch),
-						disabled: !isSwitchVMCompatible(networkSwitch)
+						disabled: !isSwitchVMCompatible(networkSwitch) || !canUseSwitch(networkSwitch)
 					}))
 				]}
 				bind:value={properties.switchId}

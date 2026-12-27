@@ -156,6 +156,11 @@ func (s *Service) startLeave(ctx context.Context, keepGuests bool) error {
 	if strings.TrimSpace(record.LeavePhase) != "" || !record.Enabled && !record.HasIncompleteJoin() {
 		return nil
 	}
+	if !record.Enabled {
+		if cancelled, err := s.cancelPendingJoin(); err != nil || cancelled {
+			return err
+		}
+	}
 	// Before draining: a drain that fails reopens the gate, which a readdress
 	// keeps closed.
 	if strings.TrimSpace(record.ReaddressPhase) != "" {
@@ -205,6 +210,31 @@ func (s *Service) startLeave(ctx context.Context, keepGuests bool) error {
 	}
 	s.leaveComplete.Store(false)
 	return nil
+}
+
+func (s *Service) CancelPendingJoin() (bool, error) {
+	s.leaveInitiationMu.Lock()
+	defer s.leaveInitiationMu.Unlock()
+	return s.cancelPendingJoin()
+}
+
+func (s *Service) cancelPendingJoin() (bool, error) {
+	s.membershipLifecycleMu.Lock()
+	defer s.membershipLifecycleMu.Unlock()
+	record, err := s.loadClusterRecord()
+	if err != nil {
+		return false, err
+	}
+	if record.Enabled || !record.HasIncompleteJoin() || strings.TrimSpace(record.LeavePhase) != "" {
+		return false, nil
+	}
+	if err := s.dropJoinIntent(record); err != nil {
+		return false, err
+	}
+	s.joinMu.Lock()
+	s.joinAttempts, s.joinLastError = 0, ""
+	s.joinMu.Unlock()
+	return true, nil
 }
 
 func (s *Service) leavePreflight(ctx context.Context, keepGuests bool) error {
@@ -418,12 +448,35 @@ func (s *Service) CancelLeave(ctx context.Context) error {
 	return s.clearLeave()
 }
 
+func forceLocalResetAllowed(record clusterModels.Cluster, leaderKnown bool) bool {
+	switch {
+	case strings.TrimSpace(record.LeavePhase) != "":
+		return true
+	case record.Enabled:
+		return !leaderKnown
+	default:
+		return record.RaftBootstrap != nil
+	}
+}
+
+func (s *Service) leaderKnown() bool {
+	r := s.Raft()
+	if r == nil || r.State() == raft.Shutdown {
+		return false
+	}
+	leaderAddress, _ := r.LeaderWithID()
+	return leaderAddress != ""
+}
+
 func (s *Service) ForceLocalReset(ctx context.Context) error {
 	s.leaveInitiationMu.Lock()
 	defer s.leaveInitiationMu.Unlock()
 	record, err := s.loadClusterRecord()
 	if err != nil {
 		return err
+	}
+	if !forceLocalResetAllowed(record, s.leaderKnown()) {
+		return &ClusterLeaveError{Code: "cluster_force_reset_not_needed"}
 	}
 	drainCtx, cancel := context.WithTimeout(ctx, leaveDrainTimeout)
 	err = s.DrainMutations(drainCtx)

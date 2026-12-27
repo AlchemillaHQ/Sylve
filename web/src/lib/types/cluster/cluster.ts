@@ -79,6 +79,7 @@ export const ClusterNodeSchema = z.object({
 	diskUsage: z.number(),
 	createdAt: z.string(),
 	updatedAt: z.string(),
+	lastSeenAt: z.string().nullish(),
 	guestIDs: z.union([z.array(z.number()), z.null()]).default([]),
 	maintenance: NodeMaintenanceSchema.nullish()
 });

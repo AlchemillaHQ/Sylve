@@ -137,7 +137,7 @@ export function clusterRows(
 				diskUsed: clamp(node.diskUsage),
 				guests: guestCount(resource) ?? node.guestIDs?.length ?? null,
 				version: node.sylveVersion,
-				seen: node.updatedAt
+				seen: node.lastSeenAt ?? null
 			};
 		})
 		.sort((a, b) => a.hostname.localeCompare(b.hostname));
@@ -209,7 +209,9 @@ export function healthOf(
 	nodes: ClusterNode[],
 	clustered: boolean
 ): Health {
-	if (!clustered || !details) return { tone: 'success', label: 'Single Node' };
+	if (!details) return { tone: 'warning', label: 'Unavailable' };
+	if (!clustered) return { tone: 'success', label: 'Single Node' };
+	if (nodes.length === 0) return { tone: 'warning', label: 'Waiting' };
 	const quorum = getQuorumStatus(details, nodes);
 	if (quorum === 'ok') return { tone: 'success', label: 'Quorate' };
 	if (quorum === 'warning') return { tone: 'warning', label: 'Degraded' };
