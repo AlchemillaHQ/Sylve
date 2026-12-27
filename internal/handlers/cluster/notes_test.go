@@ -90,6 +90,31 @@ func TestClusterNotesHandlerValidationFailures(t *testing.T) {
 		}
 	})
 
+	for _, test := range []struct {
+		name    string
+		body    string
+		message string
+	}{
+		{name: "blank title", body: `{"title":"     ","content":"ok content"}`, message: "invalid_note_title"},
+		{name: "short trimmed title", body: `{"title":"  ab  ","content":"ok content"}`, message: "invalid_note_title"},
+		{name: "blank content", body: `{"title":"ok title","content":"   x"}`, message: "invalid_note_content"},
+	} {
+		t.Run("create "+test.name, func(t *testing.T) {
+			rr := performJSONRequest(t, r, http.MethodPost, "/cluster/notes", []byte(test.body))
+			if rr.Code != http.StatusBadRequest {
+				t.Fatalf("expected status 400, got %d with body %s", rr.Code, rr.Body.String())
+			}
+
+			var resp handlerAPIResponse[any]
+			if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
+				t.Fatalf("invalid json response: %v", err)
+			}
+			if resp.Message != test.message {
+				t.Fatalf("expected %s message, got %q", test.message, resp.Message)
+			}
+		})
+	}
+
 	t.Run("update invalid id", func(t *testing.T) {
 		rr := performJSONRequest(t, r, http.MethodPut, "/cluster/notes/abc", []byte(`{"title":"ok title","content":"ok content"}`))
 		if rr.Code != http.StatusBadRequest {
@@ -169,6 +194,19 @@ func TestClusterNotesHandlerCreateSuccess(t *testing.T) {
 	}
 	if createJSON.Message != "note_created" {
 		t.Fatalf("expected note_created message, got %q", createJSON.Message)
+	}
+
+	wide := strings.Repeat("😀", 128)
+	wideResp := performJSONRequest(t, r, http.MethodPost, "/cluster/notes", []byte(`{"title":"  `+wide+`  ","content":"wide content"}`))
+	if wideResp.Code != http.StatusCreated {
+		t.Fatalf("expected 128-character title to be created, got %d with body %s", wideResp.Code, wideResp.Body.String())
+	}
+	var stored clusterModels.ClusterNote
+	if err := db.Where("content = ?", "wide content").First(&stored).Error; err != nil {
+		t.Fatalf("failed to load stored note: %v", err)
+	}
+	if stored.Title != wide {
+		t.Fatalf("expected the stored title to be trimmed, got %q", stored.Title)
 	}
 }
 
@@ -281,6 +319,8 @@ func TestWriteNoteMutationErrorMappings(t *testing.T) {
 		{name: "leadership lost", err: raft.ErrLeadershipLost, wantStatus: http.StatusConflict, wantMessage: "cluster_leadership_changed"},
 		{name: "raft shutdown", err: raft.ErrRaftShutdown, wantStatus: http.StatusServiceUnavailable, wantMessage: "cluster_consensus_unavailable"},
 		{name: "enqueue timeout", err: raft.ErrEnqueueTimeout, wantStatus: http.StatusServiceUnavailable, wantMessage: "cluster_consensus_unavailable"},
+		{name: "forward failed", err: errors.New("raft_proposal_forward_failed: connection refused"), wantStatus: http.StatusServiceUnavailable, wantMessage: "raft_proposal_forward_failed"},
+		{name: "forward response invalid", err: errors.New("raft_proposal_response_invalid: unexpected EOF"), wantStatus: http.StatusServiceUnavailable, wantMessage: "raft_proposal_response_invalid"},
 		{name: "unexpected", err: errors.New("database failed"), wantStatus: http.StatusInternalServerError, wantMessage: "note_update_failed"},
 	}
 
