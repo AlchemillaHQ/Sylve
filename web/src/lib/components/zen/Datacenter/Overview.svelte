@@ -65,7 +65,6 @@ under sponsorship from the FreeBSD Foundation.
 
 	let details = $derived(snapshot.details);
 	let clustered = $derived(details?.cluster.enabled ?? false);
-	let clusterView = $derived(clustered && snapshot.nodes.length > 0);
 	let hostname = $derived(
 		snapshot.basic?.hostname || storage.localHostname || storage.hostname || ''
 	);
@@ -97,25 +96,29 @@ under sponsorship from the FreeBSD Foundation.
 	);
 	let running = $derived(workloads?.reduce((sum, entry) => sum + entry.running, 0) ?? 0);
 	let rows = $derived.by<NodeRow[]>(() => {
-		if (clusterView && details) {
+		if (clustered && details) {
 			return clusterRows(snapshot.nodes, details, snapshot.resources ?? [], local);
 		}
 		return [localRow(local, guestTotal)];
 	});
 	let sums = $derived(totals(rows));
-	let health = $derived(healthOf(details, snapshot.nodes, clusterView));
+	let health = $derived(healthOf(details, snapshot.nodes, clustered));
 	let leader = $derived(rows.find((row) => row.leader)?.hostname ?? '');
 	let healthDetail = $derived(
-		clusterView
-			? [`${sums.online} of ${rows.length} nodes online`, leader ? `Leader ${leader}` : '']
-					.filter(Boolean)
-					.join(' · ')
-			: 'Not part of a cluster'
+		!details
+			? 'The cluster status couldn’t be loaded'
+			: !clustered
+				? 'Not part of a cluster'
+				: rows.length === 0
+					? 'No nodes have reported yet'
+					: [`${sums.online} of ${rows.length} nodes online`, leader ? `Leader ${leader}` : '']
+							.filter(Boolean)
+							.join(' · ')
 	);
 	let cpuDetail = $derived(
 		sums.cpu
 			? `${sums.cpu.size} vCPUs` +
-					(clusterView ? ` across ${sums.online} ${sums.online === 1 ? 'node' : 'nodes'}` : '')
+					(clustered ? ` across ${sums.online} ${sums.online === 1 ? 'node' : 'nodes'}` : '')
 			: ''
 	);
 
@@ -426,7 +429,7 @@ under sponsorship from the FreeBSD Foundation.
 				</Panel>
 			</div>
 
-			<Nodes {rows} clustered={clusterView} />
+			<Nodes {rows} {clustered} />
 
 			<div class="grid gap-4 @3xl:grid-cols-2">
 				<Panel title="Workloads" icon="icon-[lucide--boxes]">
@@ -465,7 +468,7 @@ under sponsorship from the FreeBSD Foundation.
 				<Protection
 					loading={snapshot.protection === null}
 					backups={snapshot.protection?.jobs ? protectionOf(snapshot.protection.jobs) : null}
-					replication={snapshot.protection?.policies
+					replication={clustered && snapshot.protection?.policies
 						? protectionOf(snapshot.protection.policies)
 						: null}
 					targets={snapshot.protection?.targets ?? null}

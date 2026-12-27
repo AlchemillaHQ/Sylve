@@ -469,7 +469,7 @@
 									</Table.Cell>
 									<Table.Cell>{node.hostname}</Table.Cell>
 									<Table.Cell>{node.nodeUUID}</Table.Cell>
-									<Table.Cell>{dateToAgo(node.updatedAt)}</Table.Cell>
+									<Table.Cell>{node.lastSeenAt ? dateToAgo(node.lastSeenAt) : '-'}</Table.Cell>
 								</Table.Row>
 							{/each}
 						</Table.Body>
