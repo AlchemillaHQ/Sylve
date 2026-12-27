@@ -194,11 +194,19 @@
 		'qemuGuestAgent'
 	];
 
+	const editorPrivileges: Partial<Record<OptionEditor, string>> = {
+		bootRom: 'Guest.Config.HWType',
+		ignoreUMSR: 'Guest.Config.HWType',
+		cloudInit: 'Guest.Config.Cloudinit'
+	};
+
 	function editBlock(type: OptionEditor): string {
 		if (optionsEditors.includes(type) && !canEditOptions) {
 			return 'Needs Guest.Config.Options on this VM';
 		}
 		if (type === 'extraBhyveOptions' && !isHostAdmin) return 'Needs Sys.Modify on this node';
+		const privilege = editorPrivileges[type];
+		if (privilege && !allowed(privilege, `/vm/${data.rid}`)) return `Needs ${privilege} on this VM`;
 		if (type === 'ignoreUMSR' && vm.current.bootRom === 'uefi_csmwrap' && vm.current.ignoreUMSR) {
 			return 'UEFI + CSMWrap needs it';
 		}
