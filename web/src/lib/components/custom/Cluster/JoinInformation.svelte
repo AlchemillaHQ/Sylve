@@ -2,26 +2,27 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import * as Table from '$lib/components/ui/table/index.js';
-	import type { ClusterDetails } from '$lib/types/cluster/cluster';
 	import { toast } from 'svelte-sonner';
 	import { storage } from '$lib';
 	import { generateJoinKey } from '$lib/api/cluster/cluster';
+	import { isSuperuser } from '$lib/stores/permissions.svelte';
 	import { isAPIResponse } from '$lib/utils/http';
 	import { watch } from 'runed';
 	import SpanWithIcon from '../SpanWithIcon.svelte';
 
 	interface Props {
 		open: boolean;
-		cluster: ClusterDetails | undefined;
 	}
 
-	let { open = $bindable(), cluster }: Props = $props();
+	let { open = $bindable() }: Props = $props();
 	let joinKey = $state('');
 	let joinAddress = $state('');
 	let loading = $state(false);
 	let requestGeneration = 0;
+	let generateBlocked = $derived(isSuperuser() ? '' : 'Only superusers can change the cluster');
 
 	async function generate() {
+		if (generateBlocked) return;
 		const generation = ++requestGeneration;
 		loading = true;
 		const result = await generateJoinKey();
@@ -54,8 +55,6 @@
 		toast.success('Join key copied', {
 			position: 'bottom-center'
 		});
-
-		open = false;
 	}
 </script>
 
@@ -83,14 +82,12 @@
 					<Table.Cell>Node ID</Table.Cell>
 					<Table.Cell>{storage.nodeId}</Table.Cell>
 				</Table.Row>
-				<Table.Row>
-					<Table.Cell>Leader Node</Table.Cell>
-					<Table.Cell class="whitespace-normal break-all">{cluster?.leaderAddress}</Table.Cell>
-				</Table.Row>
 				{#if joinKey}
 					<Table.Row>
-						<Table.Cell>Join Through</Table.Cell>
-						<Table.Cell class="whitespace-normal break-all">{joinAddress}</Table.Cell>
+						<Table.Cell>Cluster Node IP</Table.Cell>
+						<Table.Cell class="whitespace-normal break-all font-mono text-xs"
+							>{joinAddress}</Table.Cell
+						>
 					</Table.Row>
 					<Table.Row>
 						<Table.Cell>Join Key</Table.Cell>
@@ -101,13 +98,20 @@
 		</Table.Root>
 
 		<p class="text-muted-foreground text-sm">
-			A join key admits one node, which joins through this node. Generating a new key replaces the
-			previous one.
+			On the joining node, enter the Cluster Node IP and the key. A join key admits one node, which
+			joins through this node. Generating a new key replaces the previous one.
 		</p>
 
 		<Dialog.Footer class="flex justify-end">
 			<div class="flex w-full items-center justify-end gap-2">
-				<Button onclick={generate} variant="outline" size="sm" disabled={loading}>
+				<Button
+					onclick={generate}
+					variant="outline"
+					size="sm"
+					class="disabled:pointer-events-auto!"
+					disabled={loading || !!generateBlocked}
+					title={generateBlocked || undefined}
+				>
 					{#if loading}
 						<div class="flex items-center gap-2">
 							<span class="icon-[mdi--loading] animate-spin h-4 w-4"></span>

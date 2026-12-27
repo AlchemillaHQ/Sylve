@@ -175,6 +175,12 @@ func TestLeaveDropsAJoinThatNeverStarted(t *testing.T) {
 	if err := service.DB.Create(&vmModels.VM{RID: 100, Name: "kept-vm"}).Error; err != nil {
 		t.Fatal(err)
 	}
+	if err := service.DB.AutoMigrate(&clusterModels.ClusterNote{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := service.DB.Create(&clusterModels.ClusterNote{Title: "standalone note", Content: "kept"}).Error; err != nil {
+		t.Fatal(err)
+	}
 	if err := service.Leave(context.Background(), false); err != nil {
 		t.Fatalf("leave: %v", err)
 	}
@@ -185,6 +191,54 @@ func TestLeaveDropsAJoinThatNeverStarted(t *testing.T) {
 	var guests int64
 	if err := service.DB.Model(&vmModels.VM{}).Count(&guests).Error; err != nil || guests != 1 {
 		t.Fatalf("guests after reset = %d, %v", guests, err)
+	}
+	var notes int64
+	if err := service.DB.Model(&clusterModels.ClusterNote{}).Count(&notes).Error; err != nil || notes != 1 {
+		t.Fatalf("notes after cancelling the join = %d, %v", notes, err)
+	}
+	requireAdmitted(t, service, true)
+}
+
+func TestForceLocalResetNeedsANodeThatCantLeaveNormally(t *testing.T) {
+	bootstrap := false
+	for _, test := range []struct {
+		name        string
+		record      clusterModels.Cluster
+		leaderKnown bool
+		want        bool
+	}{
+		{name: "standalone", record: clusterModels.Cluster{}, want: false},
+		{name: "healthy member", record: clusterModels.Cluster{Enabled: true}, leaderKnown: true, want: false},
+		{name: "member without a leader", record: clusterModels.Cluster{Enabled: true}, want: true},
+		{name: "leave in progress", record: clusterModels.Cluster{Enabled: true, LeavePhase: LeavePhaseRemoving}, leaderKnown: true, want: true},
+		{name: "stale cluster state", record: clusterModels.Cluster{RaftBootstrap: &bootstrap}, want: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			if got := forceLocalResetAllowed(test.record, test.leaderKnown); got != test.want {
+				t.Fatalf("forceLocalResetAllowed = %v, want %v", got, test.want)
+			}
+		})
+	}
+
+	service := newLeaveTestService(t, clusterModels.Cluster{})
+	var leaveErr *ClusterLeaveError
+	if err := service.ForceLocalReset(context.Background()); !errors.As(err, &leaveErr) || leaveErr.Code != "cluster_force_reset_not_needed" {
+		t.Fatalf("force reset on a standalone node = %v", err)
+	}
+	requireAdmitted(t, service, true)
+}
+
+func TestCancelPendingJoinLeavesStartedJoinsAlone(t *testing.T) {
+	service := newLeaveTestService(t, clusterModels.Cluster{
+		Enabled: true, Key: guestIdentityJoinTestKey, JoinLeaderIP: "127.0.0.1", RaftIP: "192.0.2.20",
+	})
+	cancelled, err := service.CancelPendingJoin()
+	if err != nil || cancelled {
+		t.Fatalf("cancel = %v, %v; want a started join to need a full reset", cancelled, err)
+	}
+	record, err := service.loadClusterRecord()
+	if err != nil || !record.HasIncompleteJoin() {
+		t.Fatalf("cluster record after refused cancel = %+v, %v", record, err)
 	}
 }
 

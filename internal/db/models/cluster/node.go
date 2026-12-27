@@ -35,11 +35,13 @@ type ClusterNode struct {
 	UpdatedAt    time.Time  `json:"updatedAt" gorm:"autoUpdateTime"`
 }
 
+const MemberForgetProtocol = 5
+
 type ClusterMemberRemoval struct {
 	NodeID string `json:"nodeId"`
 }
 
-func removeClusterMemberTxn(tx *gorm.DB, p *ClusterMemberRemoval) error {
+func forgetClusterMemberTxn(tx *gorm.DB, p *ClusterMemberRemoval) error {
 	nodeID, err := normalizeGuestIdentityNodeID(p.NodeID)
 	if err != nil {
 		return err
@@ -50,7 +52,11 @@ func removeClusterMemberTxn(tx *gorm.DB, p *ClusterMemberRemoval) error {
 	if err := tx.Where("node_uuid = ?", nodeID).Delete(&ClusterSSHIdentity{}).Error; err != nil {
 		return err
 	}
-	if err := tx.Where("node_id = ?", nodeID).Delete(&NodeMaintenance{}).Error; err != nil {
+	return tx.Where("node_id = ?", nodeID).Delete(&NodeMaintenance{}).Error
+}
+
+func removeClusterMemberTxn(tx *gorm.DB, p *ClusterMemberRemoval) error {
+	if err := forgetClusterMemberTxn(tx, p); err != nil {
 		return err
 	}
 	// A removal rotates the join key: one taken before can't bring a node back.

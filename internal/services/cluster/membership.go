@@ -137,6 +137,21 @@ func (s *Service) AuthoritativeMembershipStatus(nodeID string, callerPin [sha256
 }
 
 func (s *Service) RemoveMember(ctx context.Context, nodeID string, keepGuests bool) error {
+	return s.removeMember(ctx, nodeID, keepGuests, false)
+}
+
+func (s *Service) applyMemberRemoval(nodeID string, keepJoinKey bool) error {
+	removal := clusterModels.ClusterMemberRemoval{NodeID: nodeID}
+	if keepJoinKey {
+		err := s.apply("cluster_member", "forget", removal)
+		if !errors.Is(err, ErrClusterProtocolOutdated) {
+			return err
+		}
+	}
+	return s.apply("cluster_member", "remove", removal)
+}
+
+func (s *Service) removeMember(ctx context.Context, nodeID string, keepGuests, keepJoinKey bool) error {
 	ctx, release, err := s.EnterMutation(ctx)
 	if err != nil {
 		return err
@@ -182,7 +197,7 @@ func (s *Service) RemoveMember(ctx context.Context, nodeID string, keepGuests bo
 		return fmt.Errorf("failed_to_remove_peer: %w", err)
 	}
 	// The removal stands; the departed-member sweep retries what fails here.
-	if err := s.apply("cluster_member", "remove", clusterModels.ClusterMemberRemoval{NodeID: nodeID}); err != nil {
+	if err := s.applyMemberRemoval(nodeID, keepJoinKey); err != nil {
 		logger.L.Warn().Err(err).Str("node_id", nodeID).Msg("cluster_member_cleanup_deferred")
 	}
 	if err := s.ClearClusterNode(nodeID); err != nil {

@@ -10,9 +10,10 @@
 		onRetry: () => void;
 		onCancel: () => void;
 		onForceReset: () => void;
+		blocked?: string;
 	}
 
-	let { status, onRetry, onCancel, onForceReset }: Props = $props();
+	let { status, onRetry, onCancel, onForceReset, blocked = '' }: Props = $props();
 	let phase = $derived(getClusterLeavePhaseMeta(status.phase));
 	let friendlyError = $derived(
 		status.lastError ? getClusterLeaveErrorMessage(status.lastError) : ''
@@ -66,10 +67,28 @@
 			{/if}
 			<div class="flex flex-wrap justify-end gap-2">
 				{#if status.phase !== 'cleaning'}
-					<Button size="sm" variant="outline" onclick={onCancel}>Cancel Leave</Button>
+					<Button
+						size="sm"
+						variant="outline"
+						disabled={!!blocked}
+						title={blocked || undefined}
+						onclick={onCancel}>Cancel Leave</Button
+					>
 				{/if}
-				<Button size="sm" variant="secondary" onclick={onRetry}>Retry Leave</Button>
-				<Button size="sm" variant="destructive" onclick={onForceReset}>Force Local Reset…</Button>
+				<Button
+					size="sm"
+					variant="secondary"
+					disabled={!!blocked}
+					title={blocked || undefined}
+					onclick={onRetry}>Retry Leave</Button
+				>
+				<Button
+					size="sm"
+					variant="destructive"
+					disabled={!!blocked}
+					title={blocked || undefined}
+					onclick={onForceReset}>Force Local Reset…</Button
+				>
 			</div>
 		{/if}
 	</Popover.Content>
