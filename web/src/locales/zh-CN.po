@@ -1954,7 +1954,6 @@ msgstr "这是一条笔记"
 #: src/lib/components/custom/Network/Routes/Form.svelte
 #: src/lib/components/custom/Network/Switch/Standard/Form.svelte
 #: src/lib/components/custom/Network/WireGuard/Server/Server.svelte
-#: src/lib/components/custom/Node/Notes.svelte
 #: src/lib/components/custom/Notifications/CreateOrEdit.svelte
 #: src/lib/components/custom/Samba/Config.svelte
 #: src/lib/components/custom/Services/Certificates/Form.svelte
@@ -12474,6 +12473,7 @@ msgstr "未知错误"
 #: src/lib/components/custom/Disk/SmartSelfTest.svelte
 #: src/lib/components/custom/Jail/Create/Bootstrap.svelte
 #: src/lib/components/custom/Jail/Create/Bootstrap.svelte
+#: src/lib/components/custom/Node/Notes.svelte
 #: src/lib/components/custom/System/Power/Operation.svelte
 #: src/lib/components/custom/VM/Summary/Page.svelte
 #: src/lib/components/custom/iSCSI/ExtraConfig.svelte
@@ -13201,6 +13201,7 @@ msgid "Transport {0}"
 msgstr "传输 {0}"
 
 #: src/lib/components/custom/Container/RegistryForm.svelte
+#: src/lib/components/custom/Node/Notes.svelte
 #: src/lib/components/custom/Notifications/RulesPage.svelte
 #: src/lib/components/custom/iSCSI/Config.svelte
 msgid "<0/> Save"
@@ -21291,9 +21292,8 @@ msgstr ""
 msgid "Unshare"
 msgstr ""
 
-#: src/lib/components/custom/VM/Storage/Page.svelte
-msgid "VM must be shut off to add storage"
-msgstr ""
+#~ msgid "VM must be shut off to add storage"
+#~ msgstr ""
 
 #: src/lib/components/custom/VM/Hardware/Storage/AddStorageDialog.svelte
 msgid "Configuration"
@@ -27765,6 +27765,7 @@ msgstr ""
 #: src/lib/components/custom/Jail/Create/Network.svelte
 #: src/lib/components/custom/Jail/Create/Storage.svelte
 #: src/lib/components/custom/Jail/Network/Page.svelte
+#: src/lib/components/custom/Node/Notes.svelte
 #: src/lib/components/custom/VM/Create/CreateVM.svelte
 #: src/lib/components/custom/VM/Hardware/Page.svelte
 #: src/lib/components/custom/VM/Hardware/Storage/AddStorageDialog.svelte
@@ -27847,6 +27848,7 @@ msgstr ""
 
 #: src/lib/components/custom/Jail/Create/Storage.svelte
 #: src/lib/components/custom/Jail/Network/Page.svelte
+#: src/lib/components/custom/Node/Notes.svelte
 #: src/lib/components/custom/VM/Create/CreateVM.svelte
 #: src/lib/components/custom/VM/Create/CreateVM.svelte
 #: src/lib/components/custom/VM/Hardware/Page.svelte
@@ -27860,6 +27862,8 @@ msgid "Needs Sys.Modify on this node"
 msgstr ""
 
 #: src/lib/components/custom/VM/Create/Network.svelte
+#: src/lib/components/custom/VM/Create/Network.svelte
+#: src/lib/components/custom/VM/Hardware/Network.svelte
 #: src/lib/components/custom/VM/Hardware/Network.svelte
 #: src/lib/components/zen/Jails/Create/Create.svelte
 #: src/lib/components/zen/Jails/Jail/Network/Network.svelte
@@ -36654,6 +36658,7 @@ msgstr ""
 msgid "Saving recreates the container{0}. Its volumes keep their data."
 msgstr ""
 
+#: src/lib/components/custom/VM/Hardware/Page.svelte
 #: src/lib/components/zen/Containers/Container/Hardware.svelte
 #: src/lib/components/zen/Jails/Jail/Hardware/Hardware.svelte
 #: src/lib/components/zen/VMs/VM/Hardware/Hardware.svelte
@@ -36677,6 +36682,7 @@ msgstr ""
 msgid "Core"
 msgstr ""
 
+#: src/lib/components/custom/VM/Hardware/Page.svelte
 #: src/lib/components/zen/Containers/Container/Hardware.svelte
 #: src/lib/components/zen/Containers/Container/Options.svelte
 #: src/lib/components/zen/Jails/Jail/Hardware/Hardware.svelte
@@ -36702,6 +36708,7 @@ msgstr ""
 msgid "Loading the container"
 msgstr ""
 
+#: src/lib/components/custom/VM/Network/Page.svelte
 #: src/lib/components/zen/Containers/Container/Network.svelte
 #: src/lib/components/zen/Containers/Container/Options.svelte
 #: src/lib/components/zen/Jails/Jail/Network/Network.svelte
@@ -36917,6 +36924,7 @@ msgstr ""
 msgid "Mounts"
 msgstr ""
 
+#: src/lib/components/custom/VM/Storage/Page.svelte
 #: src/lib/components/zen/Containers/Container/Storage.svelte
 #: src/lib/components/zen/VMs/VM/Storage/Storage.svelte
 msgid "Guest.Config.Disk"
@@ -37152,6 +37160,7 @@ msgstr ""
 msgid "Apps come from the daemonless catalog."
 msgstr ""
 
+#: src/lib/components/custom/VM/Hardware/Storage/AddStorageDialog.svelte
 #: src/lib/components/zen/Containers/Create/Create.svelte
 #: src/lib/components/zen/Jails/Create/Create.svelte
 #: src/lib/components/zen/Jails/Templates/CreateJails.svelte
@@ -52603,6 +52612,10 @@ msgstr ""
 msgid "RAM for the guest, like 2 GiB or 512 MiB. At least 128 MiB.{0}"
 msgstr ""
 
+#: src/lib/components/custom/VM/Hardware/Page.svelte
+#: src/lib/components/custom/VM/Hardware/Page.svelte
+#: src/lib/components/custom/VM/Options/Page.svelte
+#: src/lib/components/custom/VM/Options/Page.svelte
 #: src/lib/components/zen/VMs/VM/Hardware/Hardware.svelte
 #: src/lib/components/zen/VMs/VM/Hardware/Hardware.svelte
 #: src/lib/components/zen/VMs/VM/Options/Options.svelte
@@ -52924,6 +52937,7 @@ msgstr ""
 msgid "UEFI boots most modern guests. UEFI + CSM adds a legacy BIOS for older ones and turns on Ignore MSRs. None loads no firmware and is only for debugging."
 msgstr ""
 
+#: src/lib/components/custom/VM/Options/Page.svelte
 #: src/lib/components/zen/VMs/VM/Options/Options.svelte
 msgid "Guest.Config.Cloudinit"
 msgstr ""
@@ -56857,15 +56871,19 @@ msgid "Needs Sys.Modify on /"
 msgstr ""
 
 #: src/lib/components/custom/DataCenter/Notes.svelte
+#: src/lib/components/custom/Node/Notes.svelte
 msgid "Name must be 3 to 128 characters"
 msgstr ""
 
 #: src/lib/components/custom/DataCenter/Notes.svelte
+#: src/lib/components/custom/Node/Notes.svelte
 msgid "Content must be at least 3 characters"
 msgstr ""
 
 #. 0: notes.current.length > 0 ? '\; showing the last loaded list' \\: ''
+#. 0: notes.current.length > 0 ? '\; showing the last loaded list' \\: ''
 #: src/lib/components/custom/DataCenter/Notes.svelte
+#: src/lib/components/custom/Node/Notes.svelte
 msgid "Could not load notes{0}."
 msgstr ""
 
@@ -56963,4 +56981,23 @@ msgstr ""
 
 #: src/lib/components/zen/Datacenter/Cluster/Remove.svelte
 msgid "<0/> Removing it from the cluster. The node clears its own cluster state once it notices."
+msgstr ""
+
+#: src/lib/components/custom/VM/Create/Network.svelte
+msgid "Needs Network.Use on this switch"
+msgstr ""
+
+#. 0: privilege
+#. 0: privilege
+#: src/lib/components/custom/VM/Hardware/Page.svelte
+#: src/lib/components/custom/VM/Options/Page.svelte
+msgid "Needs {0} on this VM"
+msgstr ""
+
+#: src/lib/components/custom/VM/Network/Page.svelte
+msgid "Needs Guest.Config.Network on this VM"
+msgstr ""
+
+#: src/lib/components/custom/VM/Storage/Page.svelte
+msgid "Needs Guest.Config.Disk on this VM"
 msgstr ""
