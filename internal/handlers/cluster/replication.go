@@ -44,6 +44,7 @@ type ReplicationFailoverRequest struct {
 	Mode             string `json:"mode"`
 	ConfirmDataLoss  *bool  `json:"confirmDataLoss"`
 	MovePinnedSource *bool  `json:"movePinnedSource"`
+	ConfirmOwnerOff  *bool  `json:"confirmOwnerOff"`
 }
 
 func replicationErrorContains(text string, markers ...string) bool {
@@ -99,6 +100,7 @@ func replicationPolicyErrorDetails(operation string, err error) (int, string, st
 		"target_node_offline",
 		"target_node_in_maintenance",
 		"requires_online_owner",
+		"requires_fencing",
 		"no_healthy_target",
 		"not_configured_for_policy",
 		"no_complete_verified_generation",
@@ -602,6 +604,7 @@ func FailoverReplicationPolicy(cS *cluster.Service, zS *zelta.Service) gin.Handl
 		}
 
 		confirmDataLoss := req.ConfirmDataLoss != nil && *req.ConfirmDataLoss
+		confirmOwnerOff := req.ConfirmOwnerOff != nil && *req.ConfirmOwnerOff
 		movePinnedSource := true
 		if req.MovePinnedSource != nil {
 			movePinnedSource = *req.MovePinnedSource
@@ -613,6 +616,7 @@ func FailoverReplicationPolicy(cS *cluster.Service, zS *zelta.Service) gin.Handl
 			mode,
 			confirmDataLoss,
 			movePinnedSource,
+			confirmOwnerOff,
 		); err != nil {
 			writeReplicationPolicyError(c, "failover_replication_policy_failed", err)
 			return

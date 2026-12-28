@@ -2226,6 +2226,22 @@ export async function handleDemoRequest<T = unknown>(
 			demoPowerPeers()
 		) as DemoClientResponse<T>;
 	}
+	if (path === '/system/fencing' && method === 'GET') {
+		return success({
+			enabled: true,
+			available: true,
+			mode: 'software',
+			drivers: [],
+			effectiveMs: 17000,
+			kernel: '15.0-RELEASE',
+			tested: true,
+			state: 'standby',
+			debuggerOnPanic: 0,
+			panicRebootWait: 15,
+			memlocked: true,
+			helperPid: 1042
+		}) as DemoClientResponse<T>;
+	}
 	if (path === '/system/updates' || path.startsWith('/system/updates/')) {
 		return demoHostUpdates(
 			hostname,

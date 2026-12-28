@@ -45,6 +45,7 @@ under sponsorship from the FreeBSD Foundation.
 	const owner = ownerOf(target);
 
 	let online = $derived(nodes.find((node) => node.nodeUUID === owner)?.status === 'online');
+	let fenced = $derived(nodes.find((node) => node.nodeUUID === owner)?.fence?.state === 'armed');
 	let mode = $state<'safe' | 'force'>(untrack(() => (online ? 'safe' : 'force')));
 	let destination = $state(AUTO);
 	let pin = $state(true);
@@ -71,6 +72,7 @@ under sponsorship from the FreeBSD Foundation.
 	);
 	let reachable = $derived(choices.filter((choice) => choice.online && !choice.maintenance));
 	let force = $derived(mode === 'force' || !online);
+	let needsPoweredOff = $derived(force && !online && !fenced);
 	let issues = $derived({
 		destination: reachable.length ? '' : 'No target node is online',
 		accepted: force && !accepted ? 'Required' : '',
@@ -89,6 +91,7 @@ under sponsorship from the FreeBSD Foundation.
 				targetNodeId: destination === AUTO ? undefined : destination,
 				mode: force ? 'force' : 'safe',
 				confirmDataLoss: force ? true : undefined,
+				confirmOwnerOff: needsPoweredOff ? accepted : undefined,
 				movePinnedSource: target.sourceMode === 'pinned_primary' ? pin : undefined
 			});
 			if (closed) return;
@@ -223,7 +226,12 @@ under sponsorship from the FreeBSD Foundation.
 					aria-invalid={attempted && issues.accepted ? true : undefined}
 				/>
 				<Label for="{id}-accept" class="leading-snug font-normal">
-					I understand the newest writes on {nodeName(nodes, owner)} may be lost.
+					{#if needsPoweredOff}
+						I have checked that {nodeName(nodes, owner)} is powered off, and I accept losing its newest
+						writes.
+					{:else}
+						I understand the newest writes on {nodeName(nodes, owner)} may be lost.
+					{/if}
 					{#if attempted && issues.accepted}
 						<span class="text-destructive text-xs">(Required)</span>
 					{/if}

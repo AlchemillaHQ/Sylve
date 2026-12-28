@@ -21,6 +21,8 @@ import (
 
 const replicationProcessFenceTimeout = 2*replicationLeaseRenewalInterval + replicationSelfFenceInterval
 
+var ErrReplicationStartupDeferred = errors.New("replication_startup_authority_deferred_until_listeners_start")
+
 func (s *Service) resetReplicationProcessAuthority() {
 	s.replicationFenceMu.Lock()
 	s.replicationLeaseAuthorities = make(map[uint]replicationLeaseAuthority)
@@ -69,6 +71,8 @@ func (s *Service) PrepareReplicationStartup(ctx context.Context) error {
 	if localNodeID == "" {
 		return fmt.Errorf("replication_startup_local_node_id_unavailable")
 	}
+	tokenRegime := s.refreshReplicationTokenRegime()
+	s.beginReplicationFencingGrace(ctx, localNodeID)
 	if err := s.selfFenceReplicationLeasesForLocalNode(ctx, localNodeID, false); err != nil {
 		return fmt.Errorf("replication_startup_cold_fence_failed: %w", err)
 	}
@@ -80,6 +84,9 @@ func (s *Service) PrepareReplicationStartup(ctx context.Context) error {
 	if len(policyIDs) == 0 {
 		s.setReplicationStartupReady(true)
 		return nil
+	}
+	if tokenRegime && !s.Cluster.LocalNodeIsLeader() && s.deferReplicationStartupAuthorityOnce() {
+		return ErrReplicationStartupDeferred
 	}
 
 	renewalAttempted := false
@@ -150,6 +157,32 @@ func (s *Service) CanAutostartReplicationGuest(guestType string, guestID uint) (
 		return false, nil
 	}
 	return s.validateLocalReplicationPolicyLease(&policy) == nil, nil
+}
+
+func (s *Service) deferReplicationStartupAuthorityOnce() bool {
+	s.fencing.mu.Lock()
+	defer s.fencing.mu.Unlock()
+	if s.fencing.startupDefers > 0 {
+		return false
+	}
+	s.fencing.startupDefers++
+	return true
+}
+
+func (s *Service) ShutdownReplicationFencing(ctx context.Context) error {
+	if s == nil || s.Fencer == nil || s.Cluster == nil {
+		return nil
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	ctx, cancel := context.WithTimeout(ctx, replicationProcessFenceTimeout)
+	defer cancel()
+	localNodeID := strings.TrimSpace(s.Cluster.LocalNodeID())
+	if localNodeID == "" {
+		return fmt.Errorf("replication_shutdown_local_node_id_unavailable")
+	}
+	return s.stopReplicationFencingForShutdown(ctx, localNodeID)
 }
 
 func (s *Service) FenceReplicationShutdown(ctx context.Context) error {

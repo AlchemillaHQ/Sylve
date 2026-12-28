@@ -205,6 +205,9 @@
 		if (combined.includes('confirm_data_loss_required')) {
 			return 'Force recovery needs data-loss confirmation before starting.';
 		}
+		if (combined.includes('owner_powered_off_confirmation_required')) {
+			return 'Confirm that the active node is powered off. It has no armed fencing, so its copy may still be running.';
+		}
 		if (combined.includes('replication_target_not_configured_for_policy')) {
 			return "The selected target server is not in this policy's target list.";
 		}
@@ -252,6 +255,9 @@
 		}
 		if (combined.includes('cluster_protocol_outdated')) {
 			return 'Update Sylve on every node before turning on the DEGRADED handoff.';
+		}
+		if (combined.includes('auto_force_requires_fencing_on_node')) {
+			return 'Auto (force) needs working fencing on every node it uses. Check Fencing on each node summary, or choose Auto (safe).';
 		}
 		return policyModal.edit ? 'Failed to update policy' : 'Failed to create policy';
 	}
@@ -378,6 +384,9 @@
 		}
 		if (values.includes('backup_job_runner_rebind_repair_required')) {
 			return 'One or more backup jobs require repair after ownership changed.';
+		}
+		if (values.includes('auto_force_inactive_no_fencing')) {
+			return 'Automatic failover is inactive: a node this policy uses has no working fencing.';
 		}
 		return 'This policy is currently blocked by HA constraints.';
 	}
@@ -964,6 +973,13 @@
 	let selectedPolicyOwnerOnline = $derived.by(() =>
 		selectedPolicyOwnerNodeId ? isOnlineNode(selectedPolicyOwnerNodeId) : true
 	);
+	let selectedPolicyOwnerFenced = $derived.by(
+		() =>
+			nodes.find((node) => node.nodeUUID === selectedPolicyOwnerNodeId)?.fence?.state === 'armed'
+	);
+	let failoverNeedsOwnerOff = $derived(
+		failoverModal.mode === 'force' && !selectedPolicyOwnerOnline && !selectedPolicyOwnerFenced
+	);
 	let failoverModeCards = $derived.by(() => failoverModeOptions(selectedPolicyOwnerOnline));
 
 	let failoverTargetOptions = $derived.by(() => {
@@ -1062,6 +1078,16 @@
 						renderWithIcon('mdi:server-network', 'Backup runner pending', 'text-amber-500')
 					);
 				}
+				if (healthReasons.includes('auto_force_inactive_no_fencing')) {
+					icons.push(
+						renderWithIcon(
+							'mdi:alert-circle-outline',
+							'Auto failover inactive',
+							'text-amber-500',
+							'A node this policy uses has no working fencing'
+						)
+					);
+				}
 
 				const lastStatus = String(row.lastStatus || '').toLowerCase();
 				if (row.isSyncing) {
@@ -1093,7 +1119,15 @@
 			}
 		},
 		{ field: 'activeNode', title: 'Active Node' },
-		{ field: 'mode', title: 'Behavior' },
+		{
+			field: 'mode',
+			title: 'Behavior',
+			formatter: (cell: CellComponent) =>
+				`<div class="flex flex-col gap-1">${String(cell.getValue() || '')
+					.split(' | ')
+					.map((part) => `<span>${escapeHtml(part)}</span>`)
+					.join('')}</div>`
+		},
 		{
 			field: 'haState',
 			title: 'Protection',
@@ -1733,7 +1767,8 @@
 			targetNodeId: failoverModal.targetNodeId.trim() || undefined,
 			mode: failoverModal.mode,
 			confirmDataLoss: failoverModal.mode === 'force' ? true : undefined,
-			movePinnedSource: failoverModal.movePinnedSource
+			movePinnedSource: failoverModal.movePinnedSource,
+			confirmOwnerOff: failoverNeedsOwnerOff ? failoverModal.confirmDataLoss : undefined
 		});
 
 		failoverLoading = false;
@@ -2060,6 +2095,10 @@
 										bind:checked={policyModal.confirmAutoForce}
 										classes="flex items-start gap-2"
 									/>
+									<p class="text-muted-foreground mt-2 text-xs">
+										Every node it uses needs working fencing. Without it, the old copy may still be
+										running, so Sylve won't recover the guest automatically.
+									</p>
 								</div>
 							{/if}
 						</div>
@@ -2417,7 +2456,9 @@
 					<div class="rounded-md border border-red-500/40 bg-red-500/10 p-3">
 						<div class="space-y-3">
 							<CustomCheckbox
-								label="I understand Force recovery may lose the newest writes from the old active node."
+								label={failoverNeedsOwnerOff
+									? `I have checked that ${nodeNameByID[selectedPolicyOwnerNodeId] || 'the current active node'} is powered off, and I accept losing its newest writes.`
+									: 'I understand Force recovery may lose the newest writes from the old active node.'}
 								bind:checked={failoverModal.confirmDataLoss}
 								classes="flex items-start gap-2"
 							/>

@@ -41,6 +41,7 @@ export type ReplicationPolicyFailoverInput = {
 	mode: 'safe' | 'force';
 	confirmDataLoss?: boolean;
 	movePinnedSource?: boolean;
+	confirmOwnerOff?: boolean;
 };
 
 export async function listReplicationPolicies(): Promise<ReplicationPolicy[]> {

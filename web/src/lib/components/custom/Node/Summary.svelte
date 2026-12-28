@@ -1,6 +1,10 @@
 <script lang="ts">
 	import { storage } from '$lib';
 	import { getBasicInfo } from '$lib/api/info/basic';
+	import { getFencingStatus } from '$lib/api/system/fencing';
+	import Fencing from '$lib/components/custom/Node/Fencing.svelte';
+	import { FencingStatusSchema, type FencingStatus } from '$lib/types/system/fencing';
+	import { fenceModeLabel, fenceReason, fenceStateLabel } from '$lib/utils/system/fencing';
 	import { getCPUInfo } from '$lib/api/info/cpu';
 	import { getRAMInfo, getSwapInfo } from '$lib/api/info/ram';
 	import { getNodeSummaryHistory } from '$lib/api/info/summary';
@@ -34,6 +38,23 @@
 	}
 
 	let { data }: { data: Data } = $props();
+	const noFencing: FencingStatus = FencingStatusSchema.parse({});
+	let fencingOpen = $state(false);
+	const fencing = resource(
+		() => 'fencing-status',
+		async () => {
+			const result = await getFencingStatus();
+			return 'enabled' in result ? (result as FencingStatus) : noFencing;
+		},
+		{ initialValue: noFencing }
+	);
+	let fencingLabel = $derived.by(() => {
+		const status = fencing.current;
+		if (!status.enabled) return 'Off (not clustered)';
+		if (status.mode === 'none') return `Unavailable: ${fenceReason(status.reason)}`;
+		const mode = fenceModeLabel(status.mode, status.drivers);
+		return `${mode} · ${fenceStateLabel(status.armed ? 'armed' : status.state)}`;
+	});
 	const historyReconcileInterval = 5 * 60 * 1000;
 	let lastHistoryFullRefreshAt = Date.now();
 
@@ -156,6 +177,7 @@
 			if (storage.visible) {
 				swapInfo.refetch();
 				totalDiskUsage.refetch();
+				fencing.refetch();
 			}
 		}
 	});
@@ -179,6 +201,7 @@
 				ramInfo.refetch();
 				swapInfo.refetch();
 				totalDiskUsage.refetch();
+				fencing.refetch();
 				void summaryHistory.refetch('full');
 			}
 		},
@@ -290,6 +313,20 @@
 							{/if}
 						</Table.Cell>
 					</Table.Row>
+					<Table.Row>
+						<Table.Cell>Fencing</Table.Cell>
+						<Table.Cell class="whitespace-normal">
+							{#if fencing.current.enabled}
+								<button
+									type="button"
+									class="hover:text-foreground decoration-muted-foreground/50 cursor-pointer text-left underline underline-offset-4"
+									onclick={() => (fencingOpen = true)}>{fencingLabel}</button
+								>
+							{:else}
+								<span>{fencingLabel}</span>
+							{/if}
+						</Table.Cell>
+					</Table.Row>
 				</Table.Body>
 			</Table.Root>
 		</Card.Content>
@@ -343,3 +380,11 @@
 		titleIconClass="icon-[mdi--network]"
 	/>
 </div>
+
+<Fencing
+	bind:open={fencingOpen}
+	status={fencing.current}
+	onChanged={() => {
+		void fencing.refetch();
+	}}
+/>

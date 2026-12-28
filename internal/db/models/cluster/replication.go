@@ -187,6 +187,8 @@ type ReplicationLease struct {
 	LastActor   string    `json:"lastActor"`
 	CreatedAt   time.Time `gorm:"autoCreateTime" json:"createdAt"`
 	UpdatedAt   time.Time `gorm:"autoUpdateTime" json:"updatedAt"`
+
+	AuthorityToken string `gorm:"-" json:"authorityToken,omitempty"`
 }
 
 // ReplicationGuestOperation is a durable, Raft-replicated exclusion lock for
@@ -378,6 +380,7 @@ type ReplicationOwnershipTransitionPayload struct {
 	Lease                          ReplicationLease            `json:"lease"`
 	Transition                     ReplicationPolicyTransition `json:"transition"`
 	ProtectionState                string                      `json:"protectionState,omitempty"`
+	OwnerOffConfirmed              bool                        `json:"ownerOffConfirmed,omitempty"`
 }
 
 // ReplicationDisabledOwnerReassignment moves the dormant ownership metadata
@@ -2045,11 +2048,15 @@ func validateReplicationOwnershipTransitionPredecessor(
 }
 
 func applyReplicationOwnershipTransition(db *gorm.DB, payload *ReplicationOwnershipTransitionPayload) error {
-	return applyReplicationOwnershipTransitionVersion(db, payload, false)
+	return applyReplicationOwnershipTransitionVersion(db, payload, 1)
 }
 
 func applyReplicationOwnershipTransitionV2(db *gorm.DB, payload *ReplicationOwnershipTransitionPayload) error {
-	return applyReplicationOwnershipTransitionVersion(db, payload, true)
+	return applyReplicationOwnershipTransitionVersion(db, payload, 2)
+}
+
+func applyReplicationOwnershipTransitionV3(db *gorm.DB, payload *ReplicationOwnershipTransitionPayload) error {
+	return applyReplicationOwnershipTransitionVersion(db, payload, 3)
 }
 
 func replicationTargetLegacyGenerationMatches(
@@ -2112,7 +2119,8 @@ func abandonReplicationRunOperationsBeforeEpochTxn(tx *gorm.DB, policyID uint, o
 	return nil
 }
 
-func applyReplicationOwnershipTransitionVersion(db *gorm.DB, payload *ReplicationOwnershipTransitionPayload, v2 bool) error {
+func applyReplicationOwnershipTransitionVersion(db *gorm.DB, payload *ReplicationOwnershipTransitionPayload, version int) error {
+	v2 := version >= 2
 	if payload == nil {
 		return fmt.Errorf("replication_ownership_transition_required")
 	}
@@ -2232,6 +2240,11 @@ func applyReplicationOwnershipTransitionVersion(db *gorm.DB, payload *Replicatio
 			}
 			if !matches {
 				return fmt.Errorf("replication_force_target_generation_changed")
+			}
+		}
+		if version >= 3 && payload.Transition.AllowUnsafe {
+			if err := requirePreviousOwnerFencedTxn(tx, &policy, payload); err != nil {
+				return err
 			}
 		}
 

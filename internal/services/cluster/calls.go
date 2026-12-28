@@ -130,6 +130,10 @@ func CallNode[Req, Resp any](ctx context.Context, s *Service, nodeID, name strin
 	return callNode[Req, Resp](ctx, s, nodeID, name, req, s.AppliedIndex())
 }
 
+func CallNodeNow[Req, Resp any](ctx context.Context, s *Service, nodeID, name string, req Req) (Resp, error) {
+	return callNode[Req, Resp](ctx, s, nodeID, name, req, 0)
+}
+
 // A call that must answer at once passes index 0: a readdress may run with no
 // leader to bring the node up to date.
 func callNode[Req, Resp any](ctx context.Context, s *Service, nodeID, name string, req Req, index uint64) (Resp, error) {

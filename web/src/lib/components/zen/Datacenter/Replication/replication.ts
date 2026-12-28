@@ -99,7 +99,9 @@ const REASONS: Record<string, string> = {
 	transition_would_remove_remote_target: 'That move would leave no other node to replicate to',
 	quorum_lost: 'The cluster has no quorum',
 	backup_job_runner_rebind_pending: 'Backup jobs are still moving to the new active node',
-	backup_job_runner_rebind_repair_required: 'A backup job needs repair after the move'
+	backup_job_runner_rebind_repair_required: 'A backup job needs repair after the move',
+	auto_force_inactive_no_fencing:
+		'Automatic failover is inactive: a node it uses has no working fencing'
 };
 
 export function nodeName(nodes: ClusterNode[], id: string): string {
@@ -393,6 +395,18 @@ const MESSAGES: [string, string][] = [
 	[
 		'safe_failover_requires_online_owner',
 		'A safe move needs the active node online. Use Force Recovery only if it’s down.'
+	],
+	[
+		'auto_force_requires_fencing_on_node',
+		'Auto (force) needs working fencing on every node it uses. Check Fencing on each node’s summary, or choose Auto (safe).'
+	],
+	[
+		'owner_powered_off_confirmation_required',
+		'Confirm that the active node is powered off. It has no armed fencing, so its copy may still be running.'
+	],
+	[
+		'previous_owner_not_fenced',
+		'The active node had no armed fencing, so Sylve didn’t start the guest elsewhere.'
 	],
 	[
 		'confirm_data_loss_required',

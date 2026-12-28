@@ -9,6 +9,7 @@
 package power
 
 import (
+	"bytes"
 	"context"
 	"strconv"
 	"strings"
@@ -97,7 +98,7 @@ func (s *Service) EnsureInitShutdownTimeout(ctx context.Context) {
 	if s.isJailed() || s.setSysctlInt == nil {
 		return
 	}
-	if state, _ := s.inspectRCScript(ctx); state != RCScriptCurrent {
+	if _, data := s.inspectRCScript(ctx); !bytes.Contains(data, []byte(rcHookMarker)) {
 		return
 	}
 	need := s.worstCaseSeconds(ctx)

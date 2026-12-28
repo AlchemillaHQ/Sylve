@@ -824,7 +824,7 @@ func TestConsoleInfo(t *testing.T) {
 		if path != h.service.rcPath {
 			t.Fatalf("read %s", path)
 		}
-		return []byte("stop_precmd=sylve_stopprecmd\n${procname} ${sylve_args} host shutdown-guests --budget 0\n"), nil
+		return rcScript, nil
 	}
 	status, err := h.service.Status(context.Background())
 	if err != nil {

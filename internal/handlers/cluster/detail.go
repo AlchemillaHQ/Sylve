@@ -27,10 +27,11 @@ import (
 type ClusterNodeView struct {
 	clusterModels.ClusterNode
 	Maintenance *clusterModels.NodeMaintenance `json:"maintenance,omitempty"`
+	Fence       *clusterModels.NodeFence       `json:"fence,omitempty"`
 }
 
 // @Summary Get All Cluster Nodes
-// @Description Get all nodes in the cluster, with the maintenance entry of each node that is in maintenance
+// @Description Get all nodes in the cluster, with the maintenance entry of each node that is in maintenance and each node's fencing record
 // @Tags Cluster
 // @Accept json
 // @Produce json
@@ -70,6 +71,11 @@ func Nodes(cS *cluster.Service, authService *auth.Service) gin.HandlerFunc {
 			c.JSON(500, internal.APIResponse[any]{Status: "error", Message: "list_nodes_failed", Error: err.Error()})
 			return
 		}
+		fences, err := cS.NodeFences()
+		if err != nil {
+			c.JSON(500, internal.APIResponse[any]{Status: "error", Message: "list_nodes_failed", Error: err.Error()})
+			return
+		}
 		views := make([]ClusterNodeView, len(nodes))
 		for i, node := range nodes {
 			views[i].ClusterNode = node
@@ -78,6 +84,9 @@ func Nodes(cS *cluster.Service, authService *auth.Service) gin.HandlerFunc {
 					entry.Reason, entry.RequestedBy, entry.OperationUUID, entry.BootID = "", "", "", ""
 				}
 				views[i].Maintenance = &entry
+			}
+			if fence, ok := fences[node.NodeUUID]; ok {
+				views[i].Fence = &fence
 			}
 		}
 

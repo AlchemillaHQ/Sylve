@@ -94,7 +94,7 @@ var errUnknownCommand = errors.New("raft_command_unknown")
 // Adding a command bumps ClusterProtocol and registers it with OnSince at the
 // new value (a changed command gets a new action), so a leader proposes it
 // only once every member runs a build that knows it.
-const ClusterProtocol = 6
+const ClusterProtocol = 7
 
 const ReplicationV2Protocol = 6
 
@@ -106,6 +106,7 @@ type FSMDispatcher struct {
 	protocols    map[string]int
 	types        map[string]bool
 	afterApply   map[string][]func()
+	afterCommand map[string][]func(string, json.RawMessage)
 	appliedIndex atomic.Uint64
 }
 
@@ -156,6 +157,24 @@ func (f *FSMDispatcher) AfterApply(commandType string, fn func()) {
 		f.afterApply = make(map[string][]func())
 	}
 	f.afterApply[commandType] = append(f.afterApply[commandType], fn)
+}
+
+func (f *FSMDispatcher) AfterApplyCommand(commandType string, fn func(action string, data json.RawMessage)) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.afterCommand == nil {
+		f.afterCommand = make(map[string][]func(string, json.RawMessage))
+	}
+	f.afterCommand[commandType] = append(f.afterCommand[commandType], fn)
+}
+
+func (f *FSMDispatcher) runAfterCommand(cmd Command) {
+	f.mu.RLock()
+	hooks := append([]func(string, json.RawMessage){}, f.afterCommand[cmd.Type]...)
+	f.mu.RUnlock()
+	for _, fn := range hooks {
+		fn(cmd.Action, cmd.Data)
+	}
 }
 
 func (f *FSMDispatcher) runAfterApply(commandType string) {
@@ -223,6 +242,7 @@ func (f *FSMDispatcher) Apply(l *raft.Log) any {
 		return rejected
 	}
 	f.runAfterApply(cmd.Type)
+	f.runAfterCommand(cmd)
 	return nil
 }
 
@@ -457,6 +477,7 @@ func RegisterDefaultHandlers(f *FSMDispatcher) {
 	RegisterSylveUserHandlers(f)
 	RegisterSylveUserMFAHandlers(f)
 	RegisterNodeMaintenanceHandlers(f)
+	RegisterNodeFenceHandlers(f)
 	RegisterOIDCHandlers(f)
 	OnSince(f, aclProtocol, "cluster_identity", "initialize", initializeClusterIdentityTx)
 
@@ -685,6 +706,7 @@ func RegisterDefaultHandlers(f *FSMDispatcher) {
 
 	On(f, "replication_ownership_transition", "commit", applyReplicationOwnershipTransition)
 	OnSince(f, ReplicationV2Protocol, "replication_ownership_transition", "commit_v2", applyReplicationOwnershipTransitionV2)
+	OnSince(f, NodeFenceProtocol, "replication_ownership_transition", "commit_v3", applyReplicationOwnershipTransitionV3)
 	On(f, "replication_ownership_transition", "reassign_disabled", reassignDisabledReplicationPolicyOwner)
 
 	On(f, "replication_target_readiness", "update", updateReplicationTargetReadiness)

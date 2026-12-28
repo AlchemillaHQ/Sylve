@@ -65,6 +65,7 @@ func (s *Service) recordForcedPromotionObservation(
 	ownerEpoch uint64,
 	leaderTerm string,
 	leaseVersion uint64,
+	wait time.Duration,
 ) replicationForcedPromotionDecision {
 	now := s.now()
 	ownerNodeID = strings.TrimSpace(ownerNodeID)
@@ -92,7 +93,7 @@ func (s *Service) recordForcedPromotionObservation(
 	default:
 		observation.lastObservedAt = now
 		s.forcedPromotions[policyID] = observation
-		remaining := replicationForcedPromotionWait - now.Sub(observation.firstObservedAt)
+		remaining := wait - now.Sub(observation.firstObservedAt)
 		if remaining < 0 {
 			remaining = 0
 		}
@@ -107,7 +108,7 @@ func (s *Service) recordForcedPromotionObservation(
 	}
 	s.forcedPromotions[policyID] = observation
 	return replicationForcedPromotionDecision{
-		LeaseVersion: leaseVersion, Remaining: replicationForcedPromotionWait, Reason: reason,
+		LeaseVersion: leaseVersion, Remaining: wait, Reason: reason,
 	}
 }
 
@@ -166,7 +167,11 @@ func (s *Service) observeForcedPromotion(
 		s.resetForcedPromotionObservation(policyID)
 		return replicationForcedPromotionDecision{}, err
 	}
-	return s.recordForcedPromotionObservation(policyID, ownerNodeID, ownerEpoch, leaderTerm, leaseVersion), nil
+	wait := replicationForcedPromotionWait
+	if !s.replicationPolicyRelinquishedByID(policyID) {
+		wait = replicationForcedPromotionWaitFor(s.replicationNodeFence(ownerNodeID))
+	}
+	return s.recordForcedPromotionObservation(policyID, ownerNodeID, ownerEpoch, leaderTerm, leaseVersion, wait), nil
 }
 
 func (s *Service) logForcedPromotionDecision(
@@ -262,6 +267,9 @@ func (s *Service) revalidateForcedPromotion(
 		strings.TrimSpace(policy.TransitionGenerationManifest) != strings.TrimSpace(transition.GenerationManifest) ||
 		policy.TransitionGenerationRootCount != transition.GenerationRootCount {
 		return 0, fmt.Errorf("replication_transition_target_generation_changed")
+	}
+	if err := s.requireForcedPromotionFence(policy, previousOwner, transition); err != nil {
+		return 0, err
 	}
 	if err := s.validateUnsafeFailoverTargetGeneration(policy, targetNodeID); err != nil {
 		return 0, err

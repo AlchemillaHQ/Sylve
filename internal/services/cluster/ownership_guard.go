@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	clusterModels "github.com/alchemillahq/sylve/internal/db/models/cluster"
@@ -277,6 +278,18 @@ func replicationPolicyTransitionInProgress(state string) bool {
 	}
 }
 
+var protectedGuestStartObserver atomic.Pointer[func(string, uint)]
+
+func SetProtectedGuestStartObserver(fn func(guestType string, guestID uint)) {
+	protectedGuestStartObserver.Store(&fn)
+}
+
 func CanNodeStartProtectedGuest(db *gorm.DB, guestType string, guestID uint, localNodeID string) (bool, error) {
-	return canNodeMutateProtectedGuest(db, guestType, guestID, localNodeID, "", "start", "")
+	allowed, err := canNodeMutateProtectedGuest(db, guestType, guestID, localNodeID, "", "start", "")
+	if allowed && err == nil {
+		if observer := protectedGuestStartObserver.Load(); observer != nil && *observer != nil {
+			(*observer)(strings.TrimSpace(strings.ToLower(guestType)), guestID)
+		}
+	}
+	return allowed, err
 }

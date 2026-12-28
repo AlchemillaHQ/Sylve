@@ -23,6 +23,8 @@ import (
 func (s *Service) registerCalls(c *cluster.Service) {
 	cluster.OnLeader(c, "replication-reassign-owner", s.reassignOwnerCall)
 	cluster.OnLeader(c, "replication-failover-enqueue", s.failoverEnqueueCall)
+	cluster.OnLeader(c, "replication-lease-renew-now", s.leaseRenewNowCall)
+	cluster.OnNode(c, "replication-authority-token", s.replicationAuthorityTokenCall)
 	cluster.OnNode(c, "replication-run", func(ctx context.Context, _ string, req transitionRequest) (struct{}, error) {
 		return struct{}{}, s.EnqueueReplicationPolicyRun(ctx, req.PolicyID)
 	})

@@ -99,6 +99,7 @@ type replicationFailoverJobPayload struct {
 	Mode             string `json:"mode"`
 	ConfirmDataLoss  bool   `json:"confirm_data_loss"`
 	MovePinnedSource bool   `json:"move_pinned_source"`
+	ConfirmOwnerOff  bool   `json:"confirm_owner_off,omitempty"`
 }
 
 type ReplicationEventProgress struct {
@@ -175,6 +176,28 @@ func (s *Service) replaceReplicationFenceCache(observations map[uint]replication
 }
 
 func (s *Service) observeReplicationLeaseAuthority(
+	policyID uint,
+	localNodeID string,
+	expectedEpoch uint64,
+	lease *clusterModels.ReplicationLease,
+) bool {
+	legacy := s.observeLegacyReplicationLeaseAuthority(policyID, localNodeID, expectedEpoch, lease)
+	leaseMatches := lease != nil &&
+		strings.TrimSpace(lease.OwnerNodeID) == strings.TrimSpace(localNodeID) &&
+		lease.OwnerEpoch == expectedEpoch
+	token := leaseMatches && s.replicationTokenAuthorityValid(policyID, expectedEpoch)
+	if token {
+		s.replicationFenceMu.Lock()
+		s.recordReplicationAuthorityEpochLocked(policyID, expectedEpoch)
+		s.replicationFenceMu.Unlock()
+	}
+	if s.replicationTokenRegime() {
+		return token
+	}
+	return legacy || token
+}
+
+func (s *Service) observeLegacyReplicationLeaseAuthority(
 	policyID uint,
 	localNodeID string,
 	expectedEpoch uint64,
@@ -286,6 +309,9 @@ func (s *Service) invalidateReplicationLeaseAuthority(policyID uint) {
 		s.replicationLeaseAuthorities[policyID] = authority
 	}
 	s.replicationFenceMu.Unlock()
+	s.fencing.mu.Lock()
+	delete(s.fencing.authorities, policyID)
+	s.fencing.mu.Unlock()
 }
 
 func (s *Service) invalidateAllReplicationLeaseAuthorities() {
@@ -295,6 +321,9 @@ func (s *Service) invalidateAllReplicationLeaseAuthorities() {
 		s.replicationLeaseAuthorities[policyID] = authority
 	}
 	s.replicationFenceMu.Unlock()
+	s.fencing.mu.Lock()
+	s.fencing.authorities = nil
+	s.fencing.mu.Unlock()
 }
 
 func (s *Service) retainReplicationLeaseAuthorities(observations map[uint]replicationFenceObservation) {
@@ -606,6 +635,9 @@ func (s *Service) registerReplicationFailoverJob() {
 			return nil
 		}
 
+		if payload.ConfirmOwnerOff {
+			s.rememberOwnerOffConfirmation(payload.RunID)
+		}
 		err = s.requestReplicationPolicyFailover(
 			ctx,
 			payload.PolicyID,
@@ -713,6 +745,7 @@ func (s *Service) StartReplicationScheduler(ctx context.Context) {
 	startWorker(s.runReplicationSchedulingLoop)
 	startWorker(s.runReplicationLeaderControlLoop)
 	startWorker(s.runReplicationMaintenanceLoop)
+	startWorker(s.runReplicationFencingLoop)
 
 	<-ctx.Done()
 	workers.Wait()
@@ -860,6 +893,7 @@ func (s *Service) runReplicationLeaderControlLoop(ctx context.Context) {
 			s.resetForcedPromotionObservations()
 			return
 		}
+		s.reportAutoForceFencingGaps()
 		s.runReplicationMutation(ctx, "replication_leader_control_tick_failed", func(ctx context.Context) error {
 			if err := s.runTransitionRecoveryTick(ctx); err != nil {
 				return err
@@ -4707,12 +4741,15 @@ func (s *Service) runReplicationLeaseRenewalTick(ctx context.Context) error {
 	if s.Cluster.Raft() == nil || s.Cluster.Raft().State() != raft.Leader {
 		return nil
 	}
-	if ctx != nil {
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		default:
-		}
+	s.leaseRenewalMu.Lock()
+	defer s.leaseRenewalMu.Unlock()
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	default:
 	}
 
 	nodes, err := s.Cluster.Nodes()
@@ -4737,8 +4774,27 @@ func (s *Service) runReplicationLeaseRenewalTick(ctx context.Context) error {
 		leaseByPolicy[lease.PolicyID] = lease
 	}
 
-	now := s.now().UTC()
+	fences, err := s.Cluster.NodeFences()
+	if err != nil {
+		return err
+	}
 	localNodeID := strings.TrimSpace(s.Cluster.LocalNodeID())
+	owners := make([]string, 0, len(nodes))
+	seenOwners := make(map[string]struct{}, len(nodes))
+	for i := range policies {
+		policy := &policies[i]
+		if !replicationPolicyAllowsLeaseRenewal(policy) || replicationPolicyRelinquished(policy) {
+			continue
+		}
+		owner := replicationPolicyOwnerNode(policy)
+		if _, seen := seenOwners[owner]; !seen {
+			seenOwners[owner] = struct{}{}
+			owners = append(owners, owner)
+		}
+	}
+	tokens := s.fetchReplicationAuthorityTokens(ctx, owners)
+
+	now := s.now().UTC()
 	renewals := make([]clusterModels.ReplicationLease, 0, len(policies))
 	for i := range policies {
 		policy := &policies[i]
@@ -4749,7 +4805,11 @@ func (s *Service) runReplicationLeaseRenewalTick(ctx context.Context) error {
 			continue
 		}
 		owner := replicationPolicyOwnerNode(policy)
-		if !nodeOnlineByID(nodeByID, owner) && owner != localNodeID {
+		token, tokenFetched := tokens[owner]
+		if _, tokenRegime := fences[owner]; tokenRegime && !tokenFetched {
+			continue
+		}
+		if !nodeOnlineByID(nodeByID, owner) && owner != localNodeID && !tokenFetched {
 			continue
 		}
 		version, versionErr := nextReplicationLeaseVersion(now, leaseByPolicy[policy.ID].Version)
@@ -4758,15 +4818,16 @@ func (s *Service) runReplicationLeaseRenewalTick(ctx context.Context) error {
 			continue
 		}
 		renewals = append(renewals, clusterModels.ReplicationLease{
-			PolicyID:    policy.ID,
-			GuestType:   policy.GuestType,
-			GuestID:     policy.GuestID,
-			OwnerNodeID: owner,
-			OwnerEpoch:  replicationPolicyOwnerEpoch(policy),
-			ExpiresAt:   now.Add(replicationLeaseTTL),
-			Version:     version,
-			LastReason:  "leader_renew",
-			LastActor:   localNodeID,
+			PolicyID:       policy.ID,
+			GuestType:      policy.GuestType,
+			GuestID:        policy.GuestID,
+			OwnerNodeID:    owner,
+			OwnerEpoch:     replicationPolicyOwnerEpoch(policy),
+			ExpiresAt:      now.Add(replicationLeaseTTL),
+			Version:        version,
+			LastReason:     "leader_renew",
+			LastActor:      localNodeID,
+			AuthorityToken: token,
 		})
 	}
 
@@ -5081,6 +5142,22 @@ func (s *Service) runFailoverControllerLeaderTick(
 				continue
 			}
 			if forceObservationErr != nil {
+				continue
+			}
+			if status != "relinquished" && !replicationOwnerFenced(s.replicationNodeFence(owner)) {
+				s.createFailoverWarningOnce(policy.ID, owner, clusterModels.ReplicationEvent{
+					PolicyID:     &policy.ID,
+					EventType:    "failover",
+					Status:       replicationEventStatusDegraded,
+					Message:      "node_down_auto_force_blocked_owner_not_fenced",
+					Error:        "auto_force_requires_owner_fencing",
+					SourceNodeID: owner,
+					TargetNodeID: targetNodeID,
+					GuestType:    policy.GuestType,
+					GuestID:      policy.GuestID,
+					StartedAt:    now,
+					CompletedAt:  &now,
+				})
 				continue
 			}
 			if !forceDecision.Ready {
@@ -5465,6 +5542,7 @@ func (s *Service) EnqueueReplicationPolicyFailover(
 	mode string,
 	confirmDataLoss bool,
 	movePinnedSource bool,
+	confirmOwnerOff bool,
 ) error {
 	if policyID == 0 {
 		return fmt.Errorf("invalid_policy_id")
@@ -5510,6 +5588,10 @@ func (s *Service) EnqueueReplicationPolicyFailover(
 		return fmt.Errorf("safe_failover_requires_online_owner_use_force_for_owner_down")
 	}
 	unsafeFailover := replicationFailoverAllowUnsafe(requestMode, ownerOnline)
+	if unsafeFailover && !replicationPolicyRelinquished(policy) && !confirmOwnerOff &&
+		!replicationOwnerFenced(s.replicationNodeFence(ownerNodeID)) {
+		return fmt.Errorf("force_failover_owner_powered_off_confirmation_required")
+	}
 
 	targetNodeID = strings.TrimSpace(targetNodeID)
 	if targetNodeID == "" {
@@ -5573,6 +5655,9 @@ func (s *Service) EnqueueReplicationPolicyFailover(
 	}
 
 	runID := fmt.Sprintf("failover-%d-%s", policyID, compactNowToken())
+	if unsafeFailover && confirmOwnerOff {
+		s.rememberOwnerOffConfirmation(runID)
+	}
 	reason := "manual_failover"
 	if unsafeFailover {
 		reason = "manual_force_failover"
@@ -5633,6 +5718,7 @@ func (s *Service) EnqueueReplicationPolicyFailover(
 		Mode:             requestMode,
 		ConfirmDataLoss:  confirmDataLoss,
 		MovePinnedSource: movePinnedSource,
+		ConfirmOwnerOff:  unsafeFailover && confirmOwnerOff,
 	}); err != nil {
 		return s.failPolicyTransition(policy, fmt.Errorf("replication_failover_enqueue_failed: %w", err))
 	}
@@ -6470,6 +6556,7 @@ func (s *Service) runPolicyOwnershipTransition(
 			Lease:                        lease,
 			Transition:                   transition,
 			ProtectionState:              clusterModels.ReplicationProtectionStateDegraded,
+			OwnerOffConfirmed:            options.AllowUnsafe && s.ownerOffConfirmed(transition.RunID),
 		},
 	)
 	if commitErr != nil {
@@ -10196,6 +10283,9 @@ func (s *Service) selfFenceReplicationLeasesForLocalNode(
 			if s.replicationOwnerMayRunUnfenced(&policy) {
 				continue
 			}
+			if _, graced := s.replicationFencingGraced(policy.ID); graced {
+				continue
+			}
 			fenceReason = replicationFenceReasonOwnerLeaseInvalid
 		} else {
 			s.invalidateReplicationLeaseAuthority(policy.ID)
@@ -10501,10 +10591,13 @@ type failoverEnqueueRequest struct {
 	Mode             string `json:"mode"`
 	ConfirmDataLoss  bool   `json:"confirmDataLoss"`
 	MovePinnedSource bool   `json:"movePinnedSource"`
+	ConfirmOwnerOff  bool   `json:"confirmOwnerOff,omitempty"`
 }
 
 func (s *Service) failoverEnqueueCall(_ context.Context, _ string, req failoverEnqueueRequest) (struct{}, error) {
-	return struct{}{}, s.EnqueueReplicationPolicyFailover(req.PolicyID, req.TargetNodeID, req.Mode, req.ConfirmDataLoss, req.MovePinnedSource)
+	return struct{}{}, s.EnqueueReplicationPolicyFailover(
+		req.PolicyID, req.TargetNodeID, req.Mode, req.ConfirmDataLoss, req.MovePinnedSource, req.ConfirmOwnerOff,
+	)
 }
 
 func (s *Service) enqueueFailoverToLeader(policyID uint, targetNodeID string, mode string, confirmDataLoss bool, movePinnedSource bool) error {

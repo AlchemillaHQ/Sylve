@@ -31,6 +31,7 @@
 	import { isSuperuser } from '$lib/stores/permissions.svelte';
 	import { endNodeMaintenance, powerExitBlock } from '$lib/stores/power.svelte';
 	import { getClusterLeaveErrorMessage } from '$lib/utils/cluster';
+	import { fenceSummary, type FenceSummary } from '$lib/utils/system/fencing';
 	import { handleAPIError, isAPIResponse, removeCache, updateCache } from '$lib/utils/http';
 	import { toast } from 'svelte-sonner';
 	import type { CellComponent } from 'tabulator-tables';
@@ -453,6 +454,22 @@
 				}
 			},
 			{
+				field: 'fence',
+				title: 'Fencing',
+				minWidth: 170,
+				formatter: (cell: CellComponent) => {
+					const summary = cell.getValue() as FenceSummary | undefined;
+					if (!summary) return '';
+					const tone =
+						summary.tone === 'ok'
+							? 'text-green-500'
+							: summary.tone === 'warn'
+								? 'text-amber-500'
+								: 'text-muted-foreground';
+					return `<span class="inline-flex items-center gap-1.5" title="${esc(summary.detail)}"><span class="${summary.icon} h-4 w-4 shrink-0 -translate-y-px ${tone}"></span><span>${esc(summary.label)}</span></span>`;
+				}
+			},
+			{
 				field: 'address',
 				title: 'Address',
 				formatter: (cell: CellComponent) => {
@@ -505,6 +522,7 @@
 				sylveCommit: health?.sylveCommit ?? '',
 				status: health?.status ?? 'offline',
 				maintenance: !!health?.maintenance,
+				fence: fenceSummary(health?.fence),
 				guestCount: node.guestIDs?.length ?? health?.guestIDs?.length ?? 0,
 				cpuUsage: health?.cpuUsage ?? 0,
 				memoryUsage: health?.memoryUsage ?? 0,

@@ -141,6 +141,7 @@ func newRootCommand(daemonAction func(ctx context.Context, cmd *cli.Command) err
 			newDownloadsCommand(),
 			newGuardCommand(),
 			newBootstrapCommand(),
+			newFenceHelperCommand(),
 		},
 		CustomRootCommandHelpTemplate: asciiArtBlock + "\n\n" + cli.RootCommandHelpTemplate,
 	}

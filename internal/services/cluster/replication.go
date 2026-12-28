@@ -54,6 +54,7 @@ func (s *Service) ListReplicationPolicies() ([]clusterModels.ReplicationPolicy, 
 		if err := s.applyBackupJobRunnerRebindHAState(&policies[idx]); err != nil {
 			return policies, err
 		}
+		s.applyReplicationFencingHAState(&policies[idx])
 	}
 
 	return policies, nil
@@ -73,6 +74,7 @@ func (s *Service) GetReplicationPolicyByID(id uint) (*clusterModels.ReplicationP
 	if err := s.applyBackupJobRunnerRebindHAState(&policy); err != nil {
 		return nil, err
 	}
+	s.applyReplicationFencingHAState(&policy)
 	return &policy, nil
 }
 
@@ -468,8 +470,60 @@ func (s *Service) buildReplicationPolicy(
 	if !haEval.Eligible {
 		return nil, nil, NewReplicationHAIneligibleError(haEval.Reasons)
 	}
+	if enabled && failoverMode == clusterModels.ReplicationFailoverAutoForce {
+		if err := s.requireReplicationNodesFenced(activeNodeID, targets); err != nil {
+			return nil, nil, err
+		}
+	}
 
 	return policy, targets, nil
+}
+
+func (s *Service) replicationNodesWithoutFencing(ownerNodeID string, targets []clusterModels.ReplicationPolicyTarget) ([]string, error) {
+	fences, err := s.NodeFences()
+	if err != nil {
+		return nil, err
+	}
+	nodeIDs := []string{strings.TrimSpace(ownerNodeID)}
+	for _, target := range targets {
+		nodeIDs = append(nodeIDs, strings.TrimSpace(target.NodeID))
+	}
+	missing := make([]string, 0)
+	seen := make(map[string]struct{}, len(nodeIDs))
+	for _, nodeID := range nodeIDs {
+		if _, done := seen[nodeID]; done || nodeID == "" {
+			continue
+		}
+		seen[nodeID] = struct{}{}
+		if fence, ok := fences[nodeID]; !ok || !fence.Available() {
+			missing = append(missing, nodeID)
+		}
+	}
+	return missing, nil
+}
+
+func (s *Service) requireReplicationNodesFenced(ownerNodeID string, targets []clusterModels.ReplicationPolicyTarget) error {
+	missing, err := s.replicationNodesWithoutFencing(ownerNodeID, targets)
+	if err != nil {
+		return fmt.Errorf("replication_fencing_lookup_failed: %w", err)
+	}
+	if len(missing) == 0 {
+		return nil
+	}
+	names := make([]string, 0, len(missing))
+	for _, nodeID := range missing {
+		names = append(names, s.replicationNodeDisplayName(nodeID))
+	}
+	return fmt.Errorf("auto_force_requires_fencing_on_node: %s", strings.Join(names, ", "))
+}
+
+func (s *Service) replicationNodeDisplayName(nodeID string) string {
+	var node clusterModels.ClusterNode
+	if err := s.DB.Select("node_uuid", "hostname").Where("node_uuid = ?", nodeID).Limit(1).Find(&node).Error; err == nil &&
+		strings.TrimSpace(node.Hostname) != "" {
+		return strings.TrimSpace(node.Hostname)
+	}
+	return nodeID
 }
 
 func (s *Service) ResolveReplicationGuestOwnerNode(guestType string, guestID uint) (string, error) {
@@ -830,6 +884,10 @@ func (s *Service) CommitReplicationOwnershipTransition(
 				return fmt.Errorf("replication_ownership_node_not_current_voter: %w", err)
 			}
 		}
+	}
+	err := s.apply("replication_ownership_transition", "commit_v3", payload)
+	if !errors.Is(err, ErrClusterProtocolOutdated) {
+		return err
 	}
 	return s.applyReplicationV2("replication_ownership_transition", "commit_v2", "commit", payload)
 }

@@ -179,6 +179,10 @@ type Service struct {
 	replicationAuthorityEpochs   map[uint]uint64
 	replicationStartupReady      bool
 
+	Fencer         replicationFencer
+	fencing        replicationFencingState
+	leaseRenewalMu sync.Mutex
+
 	workloadOpMu      sync.Mutex
 	runningWorkloadOp map[string]string
 
@@ -368,6 +372,7 @@ func NewService(
 		clusterService.SetBackupTargetValidator(service.ValidateTargetReadiness)
 		clusterService.SetBackupTargetHostKeyEnroller(service.EnsureBackupTargetHostKey)
 		service.registerCalls(clusterService)
+		clusterService.OnCommandApplied("replication_lease", service.observeReplicationLeaseCommand)
 	}
 	return service
 }

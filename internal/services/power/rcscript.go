@@ -33,6 +33,7 @@ var rcScript []byte
 
 var shippedRCScripts = map[string]bool{
 	"ca61077ff2bf37b408bd8f27cb55bc0f57ab4ee28eaf26ba3f105d4557349fd5": true,
+	"919ab0f9bec6d0628b6cf4ce6ff9576542a99a98b25a5fb97e1e2b03a2cfc473": true,
 }
 
 const (
@@ -106,7 +107,7 @@ func (s *Service) inspectRCScript(ctx context.Context) (string, []byte) {
 	if err != nil {
 		return RCScriptUnknown, nil
 	}
-	if bytes.Contains(data, []byte(rcHookMarker)) {
+	if bytes.Equal(data, rcScript) {
 		return RCScriptCurrent, data
 	}
 	owner, err := s.pkgOwner(ctx, s.rcPath)
@@ -154,7 +155,7 @@ func (s *Service) RefreshRCScript(ctx context.Context) {
 	s.notify(ctx, notifier.EventInput{
 		Kind:        notificationKind,
 		Title:       fmt.Sprintf("Updated the rc.d script on %s", s.hostLabel()),
-		Body:        fmt.Sprintf("Shutting down from the host's shell (shutdown -r now, poweroff) now stops guests first. %s was the unchanged copy Sylve's installer wrote; it's saved at %s.", s.rcPath, backup),
+		Body:        fmt.Sprintf("Shutting down from the host's shell (shutdown -r now, poweroff) stops guests first, and Sylve restarts on its own if it crashes. %s was an unchanged copy Sylve's installer wrote; it's saved at %s.", s.rcPath, backup),
 		Severity:    "info",
 		Source:      notificationSource,
 		Fingerprint: "power-rc-script-updated-" + backup,

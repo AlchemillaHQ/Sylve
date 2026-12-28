@@ -709,6 +709,7 @@ func RegisterRoutes(r *gin.Engine,
 		hostUpdates := systemJSON.Group("/updates")
 		systemHandlers.RegisterHostUpdateRoutes(hostUpdates, systemService.HostUpdates)
 		systemHandlers.RegisterPowerRoutes(systemJSON.Group("/power"), powerService, authService)
+		systemHandlers.RegisterFencingRoutes(systemJSON.Group("/fencing"), zeltaService)
 	}
 
 	fileExplorer := system.Group("/file-explorer")

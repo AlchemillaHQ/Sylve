@@ -455,7 +455,7 @@ under sponsorship from the FreeBSD Foundation.
 			<Toggle
 				id="{id}-confirmForce"
 				label="I Understand Automatic Force Recovery Can Lose the Newest Writes"
-				help="Force recovery starts the guest from the freshest copy on another node. Anything written after that copy is lost."
+				help="Force recovery starts the guest from the freshest copy on another node. Anything written after that copy is lost. Every node it uses needs working fencing, or the old copy may still be running."
 				checked={confirmForce}
 				disabled={saving}
 				onChange={(value) => (confirmForce = value)}
