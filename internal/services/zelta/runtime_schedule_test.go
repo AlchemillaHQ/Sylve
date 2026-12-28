@@ -197,9 +197,11 @@ func TestIntegrationRaftFollowerClaimRepublishesAfterApplyLag(t *testing.T) {
 		return strings.TrimSpace(string(leaderID)) != ""
 	})
 
+	service.setReplicationRuntimeClock(&fakeReplicationRuntimeClock{now: time.Now().Add(replicationRunRepublishInterval + time.Second)})
 	if err := service.RepublishQueuedReplicationRuns(context.Background()); err != nil {
 		t.Fatalf("republish caught-up claim: %v", err)
 	}
+	service.setReplicationRuntimeClock(nil)
 	if len(queued) != 2 || queued[1] != queued[0] {
 		t.Fatalf("republisher changed exact claim: %+v", queued)
 	}

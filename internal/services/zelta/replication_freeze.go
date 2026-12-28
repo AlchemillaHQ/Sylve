@@ -364,3 +364,23 @@ func replicationFreezeVerified(
 	}
 	return existing != nil && existing.GuestsVerifiedStopped && existing.BootID == strings.TrimSpace(bootID)
 }
+
+func (s *Service) replicationRecoveryProtocolOK() bool {
+	return s.Cluster != nil && !s.Cluster.Standalone() &&
+		s.Cluster.ClusterProtocolAtLeast(clusterModels.ReplicationRecoveryProtocol)
+}
+
+func replicationErrorText(err error) string {
+	if err == nil {
+		return ""
+	}
+	return err.Error()
+}
+
+func replicationActivationStepCommitted(state string) bool {
+	switch strings.ToLower(strings.TrimSpace(state)) {
+	case clusterModels.ReplicationTransitionStatePromoting, clusterModels.ReplicationTransitionStateRollingBack:
+		return true
+	}
+	return false
+}

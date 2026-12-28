@@ -15,6 +15,7 @@
 	import JoinProgress from '$lib/components/custom/Cluster/JoinProgress.svelte';
 	import LeaveProgress from '$lib/components/custom/Cluster/LeaveProgress.svelte';
 	import RemovePeer from '$lib/components/custom/Cluster/RemovePeer.svelte';
+	import { peerRemovalHint } from '$lib/components/custom/Cluster/peer-removal';
 	import AlertDialog from '$lib/components/custom/Dialog/Alert.svelte';
 	import TreeTable from '$lib/components/custom/TreeTable.svelte';
 	import Search from '$lib/components/custom/TreeTable/Search.svelte';
@@ -301,6 +302,7 @@
 			: 'This clears the cluster data on THIS node: notes, backup targets and jobs, replication policies, encryption keys it only got from other nodes, cluster SSH keys, maintenance state, guest ID claims and events. Queued and running guest tasks are marked as failed. Guests, users and permissions stay. This action cannot be undone.'
 	);
 	let leaveGuests = $state<string[]>([]);
+	let leavePolicies = $state<{ id: string; name: string; hint: string }[]>([]);
 
 	let nodes = resource(
 		() => 'cluster-nodes',
@@ -556,8 +558,18 @@
 					leaveGuests = parsed.success
 						? parsed.data.dependencies.map((dep) => dep.name || String(dep.id))
 						: [];
+					leavePolicies = parsed.success
+						? parsed.data.dependencies
+								.filter((dep) => dep.kind === 'replication_policy')
+								.map((dep) => ({
+									id: dep.id,
+									name: dep.name || dep.id,
+									hint: peerRemovalHint(dep.resolution)
+								}))
+						: [];
 				} else {
 					guestOnlyLeaveConflict = false;
+					leavePolicies = [];
 				}
 				if (!guestOnlyLeaveConflict) {
 					handleAPIError(response);
@@ -572,6 +584,7 @@
 				return;
 			}
 			guestOnlyLeaveConflict = false;
+			leavePolicies = [];
 			if (response.message === 'cluster_join_cancelled') {
 				if (ownsRestartPlan) connection.plannedRestart = null;
 				modals.reset.open = false;
@@ -731,6 +744,23 @@
 				>
 					Cancel
 				</Button>
+			</div>
+		</div>
+	{/if}
+	{#if leavePolicies.length > 0 && !leaveRestarting}
+		<div class="m-3 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+			<p class="font-medium">These replication policies still use this node</p>
+			<ul class="text-muted-foreground mt-1 space-y-0.5 text-xs break-words">
+				{#each leavePolicies as policy (policy.id)}
+					<li>
+						<span class="text-foreground font-medium">{policy.name}</span>{policy.hint
+							? ` · ${policy.hint}`
+							: ''}
+					</li>
+				{/each}
+			</ul>
+			<div class="mt-3 flex items-center gap-2">
+				<Button size="sm" variant="outline" onclick={() => (leavePolicies = [])}>Close</Button>
 			</div>
 		</div>
 	{/if}

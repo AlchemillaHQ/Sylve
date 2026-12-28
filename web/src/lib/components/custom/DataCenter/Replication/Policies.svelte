@@ -1,9 +1,11 @@
 <script lang="ts">
 	import {
+		cancelReplicationPolicyDelete,
 		createReplicationPolicy,
 		deleteReplicationPolicy,
 		failoverReplicationPolicy,
 		getReplicationHA,
+		getReplicationQuarantine,
 		listReplicationPolicies,
 		runReplicationPolicy,
 		updateReplicationPolicy,
@@ -24,10 +26,17 @@
 	import * as Table from '$lib/components/ui/table/index.js';
 	import * as Tabs from '$lib/components/ui/tabs/index.js';
 	import type { ClusterNode } from '$lib/types/cluster/cluster';
-	import type { ReplicationHAStatus, ReplicationPolicy } from '$lib/types/cluster/replication';
+	import type {
+		ReplicationHAStatus,
+		ReplicationPolicy,
+		ReplicationQuarantineListing
+	} from '$lib/types/cluster/replication';
 	import { allowed } from '$lib/stores/permissions.svelte';
+	import { replicationError } from '$lib/components/zen/Datacenter/Replication/replication';
 	import Claim from './Claim.svelte';
+	import ForceDelete from './ForceDelete.svelte';
 	import HAStrip from './HAStrip.svelte';
+	import Quarantine from './Quarantine.svelte';
 	import type { SimpleJail } from '$lib/types/jail/jail';
 	import type { SimpleVm } from '$lib/types/vm/vm';
 	import type { Column, Row } from '$lib/types/components/tree-table';
@@ -478,12 +487,22 @@
 	let policies = $state<ReplicationPolicy[]>(data.policies);
 
 	let ha = $state<ReplicationHAStatus | null>(null);
+	let quarantine = $state<ReplicationQuarantineListing | null>(null);
+	let quarantineOpen = $state(false);
 	let claimOpen = $state(false);
+	let forceDeleteOpen = $state(false);
+	let cancelDeleteOpen = $state(false);
+	let pendingCancelDelete = $state<{ id: number; name: string } | null>(null);
 	let canModify = $derived(allowed('Sys.Modify', '/'));
 
 	async function refreshHA() {
 		const result = await getReplicationHA().catch(() => null);
 		if (result) ha = result;
+	}
+
+	async function refreshQuarantine() {
+		const result = await getReplicationQuarantine().catch(() => null);
+		if (result) quarantine = result;
 	}
 
 	async function refreshPolicyList() {
@@ -501,15 +520,18 @@
 			if (!value) return;
 			void refreshPolicyList().catch(() => undefined);
 			void refreshHA();
+			void refreshQuarantine();
 			reload = false;
 		}
 	);
 
 	onMount(() => {
 		void refreshHA();
+		void refreshQuarantine();
 		const timer = window.setInterval(() => {
 			freshnessNow = Date.now();
 			void refreshHA();
+			void refreshQuarantine();
 			if (periodicRefreshRunning || policySaving) return;
 
 			periodicRefreshRunning = true;
@@ -916,13 +938,12 @@
 		policy: ReplicationPolicy,
 		targetSync: PolicyTargetSync[]
 	): PolicyProtectionLabel {
-		if (!policy.enabled) return 'Unprotected';
-		if (!policy.haEligible) return 'Blocked';
-
 		const protectionState = String(policy.protectionState || '')
 			.trim()
 			.toLowerCase();
 		if (protectionState === 'deleting') return 'Deleting';
+		if (!policy.enabled) return 'Unprotected';
+		if (!policy.haEligible) return 'Blocked';
 		if (protectionState === 'suspended') return 'Suspended';
 		if (protectionState === 'unprotected') return 'Unprotected';
 
@@ -1162,10 +1183,20 @@
 		{
 			field: 'haState',
 			title: 'Protection',
+			cellClick: (_event: UIEvent, cell: CellComponent) => {
+				if (cell.getValue() !== 'Deleting') return;
+				const id = Number(cell.getRow().getData().id);
+				openCancelDelete(policies.find((policy) => policy.id === id));
+			},
 			formatter: (cell: CellComponent) => {
 				const label = String(cell.getValue() || 'Eligible') as PolicyProtectionLabel;
 				const style = protectionStyles[label] || protectionStyles.Eligible;
-				return renderWithIcon(style.icon, label, style.className);
+				return renderWithIcon(
+					style.icon,
+					label,
+					style.className,
+					label === 'Deleting' && canModify ? 'Click to cancel the delete' : ''
+				);
 			}
 		},
 		{
@@ -1738,6 +1769,31 @@
 		}
 	}
 
+	function openCancelDelete(policy: ReplicationPolicy | null | undefined) {
+		if (!policy || policy.protectionState !== 'deleting' || !canModify) return;
+		pendingCancelDelete = { id: policy.id, name: policy.name };
+		cancelDeleteOpen = true;
+	}
+
+	async function cancelDelete() {
+		if (!pendingCancelDelete) return;
+		const fallback = 'The delete couldn’t be cancelled.';
+		try {
+			const result = await cancelReplicationPolicyDelete(pendingCancelDelete.id);
+			if (result.status === 'success') {
+				toast.success('Delete cancelled', { position: 'bottom-center' });
+				return;
+			}
+			handleAPIError(result);
+			toast.error(replicationError(result, fallback), { position: 'bottom-center' });
+		} catch {
+			toast.error(fallback, { position: 'bottom-center' });
+		} finally {
+			cancelDeleteOpen = false;
+			reload = true;
+		}
+	}
+
 	async function runNow() {
 		if (!selectedPolicyId) return;
 		if (selectedPolicy && !selectedPolicy.haEligible) {
@@ -1959,6 +2015,36 @@
 			</div>
 		</Button>
 	{/if}
+
+	{#if type === 'force-delete' && selectedPolicyId > 0 && !selectedPolicyOwnerOnline}
+		<Button
+			onclick={() => (forceDeleteOpen = true)}
+			size="sm"
+			variant="outline"
+			class="h-6"
+			disabled={!canModify}
+		>
+			<div class="flex items-center">
+				<span class="icon-[mdi--delete-alert-outline] mr-1 h-4 w-4"></span>
+				<span>Force Delete</span>
+			</div>
+		</Button>
+	{/if}
+
+	{#if type === 'cancel-delete' && selectedPolicy?.protectionState === 'deleting'}
+		<Button
+			onclick={() => openCancelDelete(selectedPolicy)}
+			size="sm"
+			variant="outline"
+			class="h-6"
+			disabled={!canModify}
+		>
+			<div class="flex items-center">
+				<span class="icon-[mdi--delete-restore] mr-1 h-4 w-4"></span>
+				<span>Cancel Delete</span>
+			</div>
+		</Button>
+	{/if}
 {/snippet}
 
 <div class="flex h-full w-full flex-col">
@@ -1977,6 +2063,29 @@
 		{@render actionButtons('run')}
 		{@render actionButtons('edit')}
 		{@render actionButtons('delete')}
+		{@render actionButtons('force-delete')}
+		{@render actionButtons('cancel-delete')}
+
+		<Button
+			onclick={() => {
+				quarantineOpen = true;
+				void refreshQuarantine();
+			}}
+			size="sm"
+			variant="outline"
+			class="ml-auto h-6"
+		>
+			<div class="flex items-center">
+				<span class="icon-[mdi--archive-alert-outline] mr-1 h-4 w-4"></span>
+				<span>Quarantine</span>
+				{#if quarantine?.entries.length}
+					<span
+						class="ml-1.5 inline-flex items-center rounded border border-amber-400/50 px-1 font-mono text-xs leading-tight text-amber-400"
+						>{quarantine.entries.length}</span
+					>
+				{/if}
+			</div>
+		</Button>
 	</div>
 
 	{#if ha?.supported}
@@ -2435,6 +2544,31 @@
 	/>
 {/if}
 
+{#if forceDeleteOpen && selectedPolicy}
+	<ForceDelete
+		bind:open={forceDeleteOpen}
+		policy={selectedPolicy}
+		{nodes}
+		onDone={() => {
+			activeRows = [];
+			reload = true;
+		}}
+	/>
+{/if}
+
+<AlertDialog
+	bind:open={cancelDeleteOpen}
+	title="Cancel Delete"
+	description={`${pendingCancelDelete?.name || ''} goes back to Initializing. Every target is re-seeded from scratch on the next run.`}
+	confirmLabel="Cancel Delete"
+	loadingLabel="Cancelling"
+	keepOpenOnConfirm
+	actions={{
+		onConfirm: cancelDelete,
+		onCancel: () => (cancelDeleteOpen = false)
+	}}
+/>
+
 <Dialog.Root bind:open={failoverModalOpen}>
 	<Dialog.Content
 		class="flex max-h-[85vh] w-[90%] max-w-xl flex-col overflow-hidden p-5"
@@ -2570,4 +2704,12 @@
 		onConfirm: removePolicy,
 		onCancel: closeDeletePolicyModal
 	}}
+/>
+
+<Quarantine
+	bind:open={quarantineOpen}
+	listing={quarantine}
+	{nodes}
+	{canModify}
+	onChange={refreshQuarantine}
 />

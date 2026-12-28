@@ -247,3 +247,67 @@ func TestIntegrationRaftRemoveMemberDoesNotBypassQuorum(t *testing.T) {
 		t.Fatalf("voters = %d, want 2", voters)
 	}
 }
+
+func TestIntegrationRaftRemoveMemberReleasesTargetOnlyNode(t *testing.T) {
+	nodes, leader, _ := newLeaveTestCluster(t, 3)
+	followers := leaveTestFollowers(nodes, leader)
+	removed, kept := followers[0], followers[1]
+	now := time.Now().UTC()
+	for _, node := range nodes {
+		for _, value := range []any{
+			&clusterModels.ReplicationPolicy{
+				ID: 22, Name: "protected", GuestType: clusterModels.ReplicationGuestTypeJail, GuestID: 42,
+				SourceNodeID: leader.id, ActiveNodeID: leader.id, OwnerEpoch: 2,
+				CronExpr: "0 * * * *", Enabled: true, ProtectionState: clusterModels.ReplicationProtectionStateArmed,
+			},
+			&clusterModels.ReplicationPolicyTarget{PolicyID: 22, NodeID: removed.id, Weight: 100},
+			&clusterModels.ReplicationPolicyTarget{PolicyID: 22, NodeID: kept.id, Weight: 50},
+			&clusterModels.ReplicationRunOperation{
+				PolicyID: 22, Token: "stale-run", State: clusterModels.ReplicationRunOperationRunning,
+				HolderNodeID: removed.id, OwnerEpoch: 1, Revision: 1, AcquiredAt: now, UpdatedAt: now,
+			},
+		} {
+			if err := node.service.DB.Create(value).Error; err != nil {
+				t.Fatalf("seed %T: %v", value, err)
+			}
+		}
+	}
+	if err := leader.service.RemoveMember(context.Background(), removed.id, true); err != nil {
+		t.Fatalf("removing a target-only node: %v", err)
+	}
+	waitForClusterRaftVoterCount(t, []*clusterRaftTestNode{leader}, 2, 8*time.Second)
+	var targets []clusterModels.ReplicationPolicyTarget
+	if err := leader.service.DB.Where("policy_id = ?", 22).Find(&targets).Error; err != nil {
+		t.Fatal(err)
+	}
+	if len(targets) != 1 || targets[0].NodeID != kept.id {
+		t.Fatalf("targets after removal = %+v", targets)
+	}
+	var runs int64
+	if err := leader.service.DB.Model(&clusterModels.ReplicationRunOperation{}).Count(&runs).Error; err != nil || runs != 0 {
+		t.Fatalf("stale run slot left = %d %v", runs, err)
+	}
+}
+
+func TestIntegrationRaftRemoveMemberNamesOwnerRecovery(t *testing.T) {
+	nodes, leader, _ := newLeaveTestCluster(t, 3)
+	removed := leaveTestFollowers(nodes, leader)[0]
+	for _, node := range nodes {
+		if err := node.service.DB.Create(&clusterModels.ReplicationPolicy{
+			ID: 23, Name: "owned", GuestType: clusterModels.ReplicationGuestTypeVM, GuestID: 43,
+			SourceNodeID: removed.id, ActiveNodeID: removed.id, OwnerEpoch: 1,
+			CronExpr: "0 * * * *", Enabled: true,
+		}).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	err := leader.service.RemoveMember(context.Background(), removed.id, true)
+	var blocked *PeerRemovalBlockedError
+	if !errors.As(err, &blocked) || len(blocked.Conflict.Dependencies) != 1 {
+		t.Fatalf("remove error = %v", err)
+	}
+	if got := blocked.Conflict.Dependencies[0]; got.Kind != PeerRemovalDependencyReplicationPolicy ||
+		got.Resolution != PeerRemovalResolutionClaimOrForceDelete {
+		t.Fatalf("owner dependency = %+v", got)
+	}
+}

@@ -102,8 +102,20 @@ export const DEPENDENCIES: Record<string, string> = {
 	lifecycle_task: 'Lifecycle Task'
 };
 
+const RESOLUTIONS: Record<string, string> = {
+	claim_or_force_delete: 'Claim it on a target or force delete it',
+	edit_policy: 'Change the policy’s source first',
+	wait_for_transition: 'Wait for its transition to finish',
+	remove_target: 'Remove this node from the policy’s targets',
+	move_or_delete: 'Move its guest to another node or delete the policy'
+};
+
 export function dependencyLine(dependency: PeerRemovalConflict['dependencies'][number]): string {
-	return [dependency.name, dependency.role, dependency.state].filter(Boolean).join(' · ');
+	const resolution =
+		dependency.kind === 'replication_policy' ? RESOLUTIONS[dependency.resolution ?? ''] : '';
+	return [dependency.name, dependency.role, dependency.state, resolution]
+		.filter(Boolean)
+		.join(' · ');
 }
 
 export function guestOnly(conflict: PeerRemovalConflict | null): boolean {

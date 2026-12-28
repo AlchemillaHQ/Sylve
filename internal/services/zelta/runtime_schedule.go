@@ -725,6 +725,9 @@ func (s *Service) reconcileReplicationRuns(ctx context.Context, queuedOnly bool)
 	}
 	var combined error
 	for _, operation := range operations {
+		if queuedOnly && s.replicationRunPublishedRecently(operation.Token) {
+			continue
+		}
 		if err := s.enqueueReplicationRunOperation(ctx, replicationJobPayload{
 			PolicyID: operation.PolicyID, OperationToken: operation.Token,
 			HolderNodeID: operation.HolderNodeID,
@@ -736,8 +739,43 @@ func (s *Service) reconcileReplicationRuns(ctx context.Context, queuedOnly bool)
 }
 
 func (s *Service) enqueueReplicationRunOperation(ctx context.Context, payload replicationJobPayload) error {
+	var err error
 	if s.replicationOperationEnqueue != nil {
-		return s.replicationOperationEnqueue(ctx, replicationJobQueueName, payload)
+		err = s.replicationOperationEnqueue(ctx, replicationJobQueueName, payload)
+	} else {
+		err = db.EnqueueJSON(ctx, replicationJobQueueName, payload)
 	}
-	return db.EnqueueJSON(ctx, replicationJobQueueName, payload)
+	if err == nil {
+		s.recordReplicationRunPublished(payload.OperationToken)
+	}
+	return err
 }
+
+func (s *Service) recordReplicationRunPublished(token string) {
+	token = strings.TrimSpace(token)
+	if token == "" {
+		return
+	}
+	now := s.now()
+	s.runPublishMu.Lock()
+	defer s.runPublishMu.Unlock()
+	if s.runPublished == nil {
+		s.runPublished = make(map[string]time.Time)
+	}
+	for known, at := range s.runPublished {
+		if now.Sub(at) > 10*replicationRunRepublishInterval {
+			delete(s.runPublished, known)
+		}
+	}
+	s.runPublished[token] = now
+}
+
+func (s *Service) replicationRunPublishedRecently(token string) bool {
+	now := s.now()
+	s.runPublishMu.Lock()
+	defer s.runPublishMu.Unlock()
+	at, ok := s.runPublished[strings.TrimSpace(token)]
+	return ok && now.Sub(at) < replicationRunRepublishInterval
+}
+
+const replicationRunRepublishInterval = 60 * time.Second

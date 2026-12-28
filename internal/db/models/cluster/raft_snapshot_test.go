@@ -55,6 +55,7 @@ func allSnapshotModels() []any {
 		&ReplicationNodeFreeze{},
 		&ReplicationHAState{},
 		&ReplicationClaim{},
+		&ReplicationPolicyTombstone{},
 		&OIDCUser{},
 		&AuthRealm{},
 		&models.User{},

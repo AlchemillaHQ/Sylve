@@ -107,7 +107,8 @@ export const PeerRemovalDependencySchema = z.object({
 	id: z.string(),
 	name: z.string().optional(),
 	role: z.string().optional(),
-	state: z.string().optional()
+	state: z.string().optional(),
+	resolution: z.string().optional()
 });
 
 export const PeerRemovalConflictSchema = z.object({

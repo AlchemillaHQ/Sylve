@@ -29,6 +29,9 @@ func (s *Service) resetReplicationProcessAuthority() {
 	s.replicationLeaseAuthorities = make(map[uint]replicationLeaseAuthority)
 	s.replicationStartupReady = false
 	s.replicationFenceMu.Unlock()
+	s.fencing.mu.Lock()
+	s.fencing.authorities = make(map[uint]replicationTokenAuthority)
+	s.fencing.mu.Unlock()
 }
 
 func (s *Service) setReplicationStartupReady(ready bool) {
@@ -64,6 +67,11 @@ func (s *Service) PrepareReplicationStartup(ctx context.Context) error {
 	if ctx == nil {
 		ctx = context.Background()
 	}
+	reconcileCtx, reconcileCancel := context.WithTimeout(ctx, replicationTombstoneReconcileTimeout)
+	if err := s.reconcileReplicationTombstones(reconcileCtx); err != nil {
+		logger.L.Warn().Err(err).Msg("replication_startup_tombstone_reconcile_failed")
+	}
+	reconcileCancel()
 	ctx, cancel := context.WithTimeout(ctx, replicationProcessFenceTimeout)
 	defer cancel()
 
@@ -77,7 +85,6 @@ func (s *Service) PrepareReplicationStartup(ctx context.Context) error {
 	if err := s.selfFenceReplicationLeasesForLocalNode(ctx, localNodeID, false); err != nil {
 		return fmt.Errorf("replication_startup_cold_fence_failed: %w", err)
 	}
-
 	policyIDs, err := s.localOwnedReplicationPolicyIDs(ctx, localNodeID)
 	if err != nil {
 		return fmt.Errorf("replication_startup_policy_query_failed: %w", err)

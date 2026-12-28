@@ -338,6 +338,12 @@ func (s *Service) registerCalls() {
 		return struct{}{}, s.CommitMemberAddress(ctx, req, issuer)
 	})
 	OnLeader(s, "remove-peer", s.removePeerCall)
+	OnLeader(s, CallReplicationHADisarm, func(_ context.Context, _ string, change clusterModels.ReplicationHAChange) (struct{}, error) {
+		return struct{}{}, s.DisarmReplicationHA(change)
+	})
+	OnLeader(s, CallReplicationHAArm, func(_ context.Context, _ string, change clusterModels.ReplicationHAChange) (struct{}, error) {
+		return struct{}{}, s.StartArmingReplicationHA(change)
+	})
 	OnLeader(s, "backup-target-host-key", s.installBackupTargetHostKeyCall)
 	OnLeader(s, "replication-run-claim", s.replicationRunClaimCall)
 	OnLeader(s, "backup-job-operation", s.backupJobOperationCall)

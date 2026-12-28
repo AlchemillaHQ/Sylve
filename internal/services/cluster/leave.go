@@ -245,6 +245,11 @@ func (s *Service) leavePreflight(ctx context.Context, keepGuests bool) error {
 		return err
 	}
 	dependencies = blockingPeerRemovalDependencies(dependencies, true)
+	for i := range dependencies {
+		if dependencies[i].Resolution == PeerRemovalResolutionClaimOrForceDelete {
+			dependencies[i].Resolution = PeerRemovalResolutionMoveOrDelete
+		}
+	}
 	if !keepGuests {
 		report, err := ScanLocalGuestIdentityInventory(db, localNodeID)
 		if err != nil {

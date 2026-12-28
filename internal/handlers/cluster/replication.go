@@ -114,6 +114,9 @@ func replicationPolicyErrorDetails(operation string, err error) (int, string, st
 		"replication_claim_",
 		"promote_unresolved",
 		"protocol_outdated",
+		"_busy",
+		"_in_progress",
+		"owner_online",
 	) {
 		message := operation
 		if strings.Contains(errorText, "transition_already_running") {

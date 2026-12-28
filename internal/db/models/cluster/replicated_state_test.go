@@ -48,6 +48,7 @@ func TestReplicatedStateManifestCoversSnapshotAndExcludesLocalState(t *testing.T
 		"replication_node_freezes",
 		"replication_policies",
 		"replication_policy_targets",
+		"replication_policy_tombstones",
 		"replication_run_operations",
 		"replication_transition_events",
 		"scheduled_run_receipts",

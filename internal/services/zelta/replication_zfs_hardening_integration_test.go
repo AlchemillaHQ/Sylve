@@ -1334,3 +1334,169 @@ func copyReplicationProperties(source map[string]string) map[string]string {
 	}
 	return copy
 }
+
+func TestIntegrationReplicationPolicyDeleteNonOwnerKeepsForeignGuestRealZFS(t *testing.T) {
+	zfstest.SkipIfUnavailable(t)
+
+	pool, client, cleanup := zfstest.SharedPool(t)
+	defer cleanup()
+	database := newZeltaServiceTestDB(t,
+		&clusterModels.ReplicationPolicy{},
+		&clusterModels.ReplicationPolicyTarget{},
+		&clusterModels.ReplicationEvent{},
+		&clusterModels.ClusterNode{},
+		&vmModels.VM{},
+	)
+	clusterSvc := clusterService.NewClusterService(database, nil, nil).(*clusterService.Service)
+	localNodeID := strings.TrimSpace(clusterSvc.LocalNodeID())
+	if localNodeID == "" {
+		t.Fatal("local node identity unavailable")
+	}
+	service := newTestZeltaService(database)
+	service.Cluster = clusterSvc
+	service.GZFS = client
+	scopeLocalDatasetsToPool(t, service, pool)
+
+	for _, tc := range []struct {
+		guestID uint
+		proven  bool
+	}{
+		{guestID: 814, proven: true},
+		{guestID: 815, proven: false},
+	} {
+		root := fmt.Sprintf("%s/sylve/virtual-machines/%d", pool, tc.guestID)
+		child := root + "/disk"
+		zfstest.EnsureDataset(t, client, root)
+		zfstest.EnsureVolume(t, client, child, 8)
+		if tc.proven {
+			setRealZFSProperties(t, root, map[string]string{
+				replicationPropertyPolicyID: strconv.FormatUint(uint64(tc.guestID), 10),
+				replicationPropertyRole:     replicationRoleStandby,
+			})
+		}
+		policy := clusterModels.ReplicationPolicy{
+			ID: tc.guestID, Name: fmt.Sprintf("non-owner-%d", tc.guestID), GuestType: clusterModels.ReplicationGuestTypeVM,
+			GuestID: tc.guestID, SourceNodeID: "node-elsewhere", ActiveNodeID: "node-elsewhere", OwnerEpoch: 2,
+			ProtectionState: clusterModels.ReplicationProtectionStateDeleting,
+			TransitionState: clusterModels.ReplicationTransitionStateNone,
+		}
+		if err := database.Create(&policy).Error; err != nil {
+			t.Fatalf("seed policy: %v", err)
+		}
+		if err := database.Create(&vmModels.VM{RID: tc.guestID, Name: fmt.Sprintf("vm-%d", tc.guestID)}).Error; err != nil {
+			t.Fatalf("seed VM metadata: %v", err)
+		}
+		if err := service.CleanupReplicationPolicyDeleteLocalBestEffort(context.Background(), policy.ID, policy.OwnerEpoch); err != nil {
+			t.Fatalf("guest %d cleanup: %v", tc.guestID, err)
+		}
+		exists := realZFSDatasetExists(t, root)
+		if tc.proven && exists {
+			t.Fatalf("the proven standby replica %s survived delete cleanup", root)
+		}
+		if !tc.proven && (!exists || !realZFSDatasetExists(t, child)) {
+			t.Fatalf("delete cleanup destroyed foreign guest data %s (root=%v child=%v)",
+				root, exists, realZFSDatasetExists(t, child))
+		}
+		if !tc.proven {
+			var vm vmModels.VM
+			if err := database.First(&vm, "rid = ?", tc.guestID).Error; err != nil {
+				t.Fatalf("foreign guest metadata was retired: %v", err)
+			}
+		}
+	}
+}
+
+func TestIntegrationReturnedSourceDivergenceAndQuarantineRealZFS(t *testing.T) {
+	zfstest.SkipIfUnavailable(t)
+
+	pool, client, cleanup := zfstest.SharedPool(t)
+	defer cleanup()
+	service := newTestZeltaService(newZeltaServiceTestDB(t))
+	service.GZFS = client
+	scopeLocalDatasetsToPool(t, service, pool)
+
+	policy := &clusterModels.ReplicationPolicy{
+		ID: 816, GuestType: clusterModels.ReplicationGuestTypeJail, GuestID: 816, OwnerEpoch: 9,
+		TransitionGenerationID: "replication-816-quarantine-1",
+	}
+	snapshot, err := replicationGenerationSnapshotName(policy.ID, policy.TransitionGenerationID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := fmt.Sprintf("%s/sylve/jails/816", pool)
+	zfstest.EnsureDataset(t, client, root)
+	zfstest.EnsureDataset(t, client, root+"/data")
+	setRealZFSProperties(t, root, map[string]string{
+		replicationPropertyPolicyID:   "816",
+		replicationPropertyRole:       replicationRoleStandby,
+		replicationPropertyOwnerEpoch: "8",
+	})
+	if output, err := exec.Command("zfs", "snapshot", "-r", root+"@"+snapshot).CombinedOutput(); err != nil {
+		t.Fatalf("snapshot: %v\n%s", err, output)
+	}
+
+	diverged, reason, err := service.divergedReplicationRoots(context.Background(), policy, []string{root})
+	if err != nil || len(diverged) != 0 {
+		t.Fatalf("an untouched copy must not count as diverged: %v %q %v", diverged, reason, err)
+	}
+
+	mountpoint, err := exec.Command("zfs", "get", "-H", "-o", "value", "mountpoint", root+"/data").Output()
+	if err != nil {
+		t.Fatalf("mountpoint: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(strings.TrimSpace(string(mountpoint)), "late-write"), make([]byte, 128*1024), 0o600); err != nil {
+		t.Fatalf("write after snapshot: %v", err)
+	}
+	_ = exec.Command("sync").Run()
+	diverged, reason, err = service.divergedReplicationRoots(context.Background(), policy, []string{root})
+	if err != nil || len(diverged) != 1 || !strings.HasPrefix(reason, "written_since_shared_snapshot") {
+		t.Fatalf("a copy written after the shared snapshot must count as diverged: %v %q %v", diverged, reason, err)
+	}
+
+	fresh := *policy
+	fresh.OwnerEpoch = 8
+	if skipped, _, err := service.divergedReplicationRoots(context.Background(), &fresh, []string{root}); err != nil || len(skipped) != 0 {
+		t.Fatalf("a replica stamped with the current owner epoch must be skipped: %v %v", skipped, err)
+	}
+
+	moved, err := service.quarantineLocalReplicationRoots(context.Background(), diverged, ReplicationQuarantineKindDiverged, policy, 9)
+	if err != nil || len(moved) != 1 || moved[0] != root+"_diverged-9" {
+		t.Fatalf("quarantine = %v, %v", moved, err)
+	}
+	if realZFSDatasetExists(t, root) || !realZFSDatasetExists(t, moved[0]+"/data") {
+		t.Fatalf("quarantine must move the whole tree away from the canonical name")
+	}
+	if found, _ := service.findLocalGuestDatasets(context.Background(), policy.GuestType, policy.GuestID); len(found) != 0 {
+		t.Fatalf("a quarantined copy must not look like the guest: %v", found)
+	}
+	provenance, err := service.readLocalReplicationProperties(context.Background(), replicationPropertyPolicyID, replicationPropertyRole)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if values := provenance[moved[0]]; len(values) != 0 {
+		t.Fatalf("quarantined data still carries replication provenance: %v", values)
+	}
+	entries, err := service.ListLocalReplicationQuarantine(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var entry *ReplicationQuarantineEntry
+	for i := range entries {
+		if entries[i].Dataset == moved[0] {
+			entry = &entries[i]
+		}
+	}
+	if entry == nil || entry.Kind != ReplicationQuarantineKindDiverged || entry.PolicyID != 816 ||
+		entry.GuestType != clusterModels.ReplicationGuestTypeJail || entry.GuestID != 816 || entry.Epoch != 9 || entry.UsedBytes == 0 {
+		t.Fatalf("quarantine listing = %+v", entries)
+	}
+	if err := service.PurgeLocalReplicationQuarantine(context.Background(), root+"_unknown"); err == nil {
+		t.Fatal("purging a dataset that isn't quarantined must be refused")
+	}
+	if err := service.PurgeLocalReplicationQuarantine(context.Background(), moved[0]); err != nil {
+		t.Fatal(err)
+	}
+	if realZFSDatasetExists(t, moved[0]) {
+		t.Fatal("purge left the quarantined data behind")
+	}
+}

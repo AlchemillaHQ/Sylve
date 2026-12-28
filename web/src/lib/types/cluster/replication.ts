@@ -126,6 +126,29 @@ export const ReplicationHAStatusSchema = z.object({
 		.transform((value) => value ?? [])
 });
 
+export const ReplicationQuarantineEntrySchema = z.object({
+	nodeId: z.string(),
+	dataset: z.string(),
+	kind: z.enum(['diverged', 'orphaned']),
+	policyId: z.number().int().default(0),
+	guestType: z.string().default(''),
+	guestId: z.number().int().default(0),
+	epoch: z.number().int().default(0),
+	quarantinedAt: z.string().default(''),
+	usedBytes: z.number().default(0)
+});
+
+export const ReplicationQuarantineListingSchema = z.object({
+	entries: z
+		.array(ReplicationQuarantineEntrySchema)
+		.nullish()
+		.transform((value) => value ?? []),
+	unreachable: z
+		.array(z.string())
+		.nullish()
+		.transform((value) => value ?? [])
+});
+
 export type ReplicationGuestType = z.infer<typeof ReplicationGuestTypeSchema>;
 export type ReplicationSourceMode = z.infer<typeof ReplicationSourceModeSchema>;
 export type ReplicationFailbackMode = z.infer<typeof ReplicationFailbackModeSchema>;
@@ -135,3 +158,5 @@ export type ReplicationEvent = z.infer<typeof ReplicationEventSchema>;
 export type ReplicationEventProgress = z.infer<typeof ReplicationEventProgressSchema>;
 export type ReplicationNodeFreeze = z.infer<typeof ReplicationNodeFreezeSchema>;
 export type ReplicationHAStatus = z.infer<typeof ReplicationHAStatusSchema>;
+export type ReplicationQuarantineEntry = z.infer<typeof ReplicationQuarantineEntrySchema>;
+export type ReplicationQuarantineListing = z.infer<typeof ReplicationQuarantineListingSchema>;

@@ -11,7 +11,9 @@ package zelta
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
+	"time"
 
 	clusterModels "github.com/alchemillahq/sylve/internal/db/models/cluster"
 	jailModels "github.com/alchemillahq/sylve/internal/db/models/jail"
@@ -186,5 +188,72 @@ func TestReplicationFreezeVerified(t *testing.T) {
 		if got := replicationFreezeVerified(tc.allStopped, tc.unknown, tc.existing, tc.bootID); got != tc.want {
 			t.Fatalf("%s: got %v, want %v", tc.name, got, tc.want)
 		}
+	}
+}
+
+func TestReplicationRunRepublishIsThrottled(t *testing.T) {
+	start := time.Date(2045, time.January, 1, 0, 0, 0, 0, time.UTC)
+	clock := &fakeReplicationRuntimeClock{now: start}
+	s := &Service{}
+	s.setReplicationRuntimeClock(clock)
+	var published []string
+	s.replicationOperationEnqueue = func(_ context.Context, _ string, payload any) error {
+		published = append(published, payload.(replicationJobPayload).OperationToken)
+		return nil
+	}
+	if err := s.enqueueReplicationRunOperation(t.Context(), replicationJobPayload{PolicyID: 1, OperationToken: "tok"}); err != nil {
+		t.Fatal(err)
+	}
+	if !s.replicationRunPublishedRecently("tok") {
+		t.Fatal("a token just published must count as recent")
+	}
+	clock.mu.Lock()
+	clock.now = start.Add(replicationRunRepublishInterval - time.Second)
+	clock.mu.Unlock()
+	if !s.replicationRunPublishedRecently("tok") {
+		t.Fatal("still inside the republish window")
+	}
+	clock.mu.Lock()
+	clock.now = start.Add(replicationRunRepublishInterval)
+	clock.mu.Unlock()
+	if s.replicationRunPublishedRecently("tok") {
+		t.Fatal("after the window the token must be republished")
+	}
+	if s.replicationRunPublishedRecently("other") {
+		t.Fatal("an unpublished token is never recent")
+	}
+	s.replicationOperationEnqueue = func(context.Context, string, any) error { return errors.New("queue down") }
+	if err := s.enqueueReplicationRunOperation(t.Context(), replicationJobPayload{OperationToken: "failed"}); err == nil {
+		t.Fatal("expected the enqueue error")
+	}
+	if s.replicationRunPublishedRecently("failed") {
+		t.Fatal("a failed publish must not be recorded")
+	}
+}
+
+func TestForeignReplicationRoots(t *testing.T) {
+	properties := map[string]map[string]string{
+		"tank/sylve/jails/7": {replicationPropertyPolicyID: "42", replicationPropertyRole: replicationRoleStandby},
+		"tank/sylve/jails/8": {replicationPropertyPolicyID: "41", replicationPropertyRole: replicationRoleStandby},
+		"tank/sylve/jails/9": {replicationPropertyPolicyID: "42"},
+	}
+	got := foreignReplicationRoots(
+		[]string{"tank/sylve/jails/7", "tank/sylve/jails/8", "tank/sylve/jails/9", "tank/sylve/jails/10"},
+		properties, 42,
+	)
+	want := []string{"tank/sylve/jails/8", "tank/sylve/jails/9", "tank/sylve/jails/10"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("foreign roots = %v, want %v", got, want)
+	}
+}
+
+func TestDestroyPlanLeavesTree(t *testing.T) {
+	inside := "destroy\ttank/sylve/jails/7@ha_1\ndestroy\ttank/sylve/jails/7/child\nreclaim\t1024\n"
+	if got := destroyPlanLeavesTree(inside, "tank/sylve/jails/7"); got != "" {
+		t.Fatalf("a plan inside the tree was refused: %q", got)
+	}
+	clone := inside + "destroy\ttank/sylve/jails/70@x\ndestroy\ttank/other/clone\n"
+	if got := destroyPlanLeavesTree(clone, "tank/sylve/jails/7"); got != "tank/sylve/jails/70" {
+		t.Fatalf("a sibling with a shared prefix must count as outside, got %q", got)
 	}
 }

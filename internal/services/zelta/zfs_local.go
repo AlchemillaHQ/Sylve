@@ -125,14 +125,15 @@ func (s *Service) destroyLocalDatasetIncludingDependentsWithRetry(
 	if !isLocalDatasetHasDependentClonesError(err) {
 		return err
 	}
-	if len(protectedRoots) > 0 {
-		output, planErr := utils.RunCommandWithContext(ctx, "zfs", "destroy", "-n", "-p", "-v", "-R", "-f", name)
-		if planErr != nil {
-			return fmt.Errorf("dataset_destroy_with_dependents_plan_failed: %s: %w", strings.TrimSpace(output), planErr)
-		}
-		if protected := destroyPlanTouchesProtectedRoot(output, protectedRoots); protected != "" {
-			return fmt.Errorf("dataset_destroy_with_dependents_refused: %s would destroy protected %s", name, protected)
-		}
+	output, planErr := utils.RunCommandWithContext(ctx, "zfs", "destroy", "-n", "-p", "-v", "-R", "-f", name)
+	if planErr != nil {
+		return fmt.Errorf("dataset_destroy_with_dependents_plan_failed: %s: %w", strings.TrimSpace(output), planErr)
+	}
+	if protected := destroyPlanTouchesProtectedRoot(output, protectedRoots); protected != "" {
+		return fmt.Errorf("dataset_destroy_with_dependents_refused: %s would destroy protected %s", name, protected)
+	}
+	if outside := destroyPlanLeavesTree(output, name); outside != "" {
+		return fmt.Errorf("dataset_destroy_with_dependents_refused: %s would destroy %s outside its tree", name, outside)
 	}
 
 	var lastErr error
@@ -550,4 +551,19 @@ func isLocalDatasetHasDependentClonesError(err error) bool {
 	lower := strings.ToLower(err.Error())
 	return strings.Contains(lower, "dependent clones") ||
 		strings.Contains(lower, "filesystem has dependent clones")
+}
+
+func destroyPlanLeavesTree(plan string, root string) string {
+	root = normalizeDatasetPath(root)
+	for _, line := range strings.Split(plan, "\n") {
+		action, dataset, found := strings.Cut(strings.TrimSpace(line), "\t")
+		if !found || action != "destroy" {
+			continue
+		}
+		dataset, _, _ = strings.Cut(strings.TrimSpace(dataset), "@")
+		if !datasetWithinAnyRoot(dataset, []string{root}) {
+			return dataset
+		}
+	}
+	return ""
 }

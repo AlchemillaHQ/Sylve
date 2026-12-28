@@ -3,11 +3,13 @@ import {
 	ReplicationEventSchema,
 	ReplicationHAStatusSchema,
 	ReplicationPolicySchema,
+	ReplicationQuarantineListingSchema,
 	type ReplicationHAStatus,
 	type ReplicationFailoverMode,
 	type ReplicationFailbackMode,
 	type ReplicationGuestType,
 	type ReplicationPolicy,
+	type ReplicationQuarantineListing,
 	type ReplicationSourceMode
 } from '$lib/types/cluster/replication';
 import { APIResponseSchema, type APIResponse } from '$lib/types/common';
@@ -178,4 +180,45 @@ export async function getReplicationEventProgress(
 		url += `?${params.toString()}`;
 	}
 	return await apiRequestData(url, ReplicationEventProgressSchema, 'GET');
+}
+
+export async function forceDeleteReplicationPolicy(id: number, reason = ''): Promise<APIResponse> {
+	return await apiRequestResult(
+		`/cluster/replication/policies/${id}/force-delete`,
+		APIResponseSchema,
+		'POST',
+		{ confirmOwnerLost: true, reason }
+	);
+}
+
+export async function cancelReplicationPolicyDelete(id: number): Promise<APIResponse> {
+	return await apiRequestResult(
+		`/cluster/replication/policies/${id}/cancel-delete`,
+		APIResponseSchema,
+		'POST',
+		{}
+	);
+}
+
+export async function getReplicationQuarantine(): Promise<ReplicationQuarantineListing> {
+	return await apiRequestData(
+		'/cluster/replication/quarantine',
+		ReplicationQuarantineListingSchema,
+		'GET'
+	);
+}
+
+export async function purgeReplicationQuarantine(
+	nodeId: string,
+	dataset: string
+): Promise<APIResponse> {
+	return await apiRequestResult(
+		'/cluster/replication/quarantine/purge',
+		APIResponseSchema,
+		'POST',
+		{
+			nodeId,
+			dataset
+		}
+	);
 }

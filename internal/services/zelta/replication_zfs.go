@@ -3066,6 +3066,7 @@ func replicationEncryptionValuesRequireRaw(output string) (bool, error) {
 func (s *Service) retainReplicationSnapshots(
 	ctx context.Context,
 	target *clusterModels.BackupTarget,
+	policyID uint,
 	sourceDataset string,
 	destSuffix string,
 	keep int,
@@ -3085,7 +3086,7 @@ func (s *Service) retainReplicationSnapshots(
 		return fmt.Errorf("list_target_snapshots_failed: %w", err)
 	}
 
-	common := intersectSnapshotNames(sourceSnaps, targetSnaps)
+	common := policyReplicationSnapshots(intersectSnapshotNames(sourceSnaps, targetSnaps), policyID)
 	if len(common) <= keep {
 		return nil
 	}
@@ -3183,4 +3184,14 @@ func replicationReadonlyAlreadyFenced(output string) bool {
 		}
 	}
 	return true
+}
+
+func policyReplicationSnapshots(names []string, policyID uint) []string {
+	owned := make([]string, 0, len(names))
+	for _, name := range names {
+		if ownership, ok := parseReplicationPolicySnapshotOwnership(name); ok && ownership.PolicyID == policyID {
+			owned = append(owned, name)
+		}
+	}
+	return owned
 }

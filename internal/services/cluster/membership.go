@@ -186,6 +186,7 @@ func (s *Service) removeMember(ctx context.Context, nodeID string, keepGuests, k
 	if err := r.Barrier(raftApplyTimeout).Error(); err != nil {
 		return fmt.Errorf("peer_removal_leader_barrier_failed: %w", err)
 	}
+	s.releasePeerReplicationRoles(ctx, nodeID)
 	dependencies, err := s.replicatedPeerRemovalDependencies(ctx, nodeID)
 	if err != nil {
 		return err

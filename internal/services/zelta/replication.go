@@ -743,6 +743,7 @@ func (s *Service) StartReplicationScheduler(ctx context.Context) {
 	startWorker(s.runReplicationLeaseRenewalLoop)
 	startWorker(s.runReplicationSelfFenceLoop)
 	startWorker(s.runReplicationSchedulingLoop)
+	startWorker(s.runReplicationLeaderWatch)
 	startWorker(s.runReplicationLeaderControlLoop)
 	startWorker(s.runReplicationMaintenanceLoop)
 	startWorker(s.runReplicationFencingLoop)
@@ -909,6 +910,7 @@ func (s *Service) runReplicationLeaderControlLoop(ctx context.Context) {
 
 func (s *Service) runReplicationMaintenanceLoop(ctx context.Context) {
 	lastSSHSync := time.Time{}
+	tombstoneRetryAt := time.Time{}
 	runReplicationPeriodicLoop(ctx, 5*time.Second, func(ctx context.Context) {
 		s.runReplicationMutation(ctx, "replication_maintenance_tick_failed", func(ctx context.Context) error {
 			now := s.now().UTC()
@@ -918,6 +920,13 @@ func (s *Service) runReplicationMaintenanceLoop(ctx context.Context) {
 				}
 				lastSSHSync = now
 			}
+			if now.After(tombstoneRetryAt) {
+				if err := s.reconcileReplicationTombstones(ctx); err != nil {
+					logger.L.Warn().Err(err).Msg("replication_tombstone_reconcile_failed")
+					tombstoneRetryAt = now.Add(time.Minute)
+				}
+			}
+			s.remindReplicationQuarantine(ctx)
 			return nil
 		})
 	})
@@ -1432,6 +1441,24 @@ func (s *Service) failPolicyTransition(policy *clusterModels.ReplicationPolicy, 
 		return transitionErr
 	}
 
+	if s.replicationRecoveryProtocolOK() && policy.TransitionDemotedAt != nil &&
+		(strings.EqualFold(strings.TrimSpace(policy.TransitionState), clusterModels.ReplicationTransitionStateDemoting) ||
+			strings.EqualFold(strings.TrimSpace(policy.TransitionState), clusterModels.ReplicationTransitionStateCatchup)) &&
+		replicationPolicyOwnerNode(policy) == strings.TrimSpace(policy.TransitionSourceNodeID) {
+		if online, onlineErr := s.isClusterNodeOnline(policy.TransitionSourceNodeID); onlineErr == nil && online {
+			if err := s.Cluster.AbortReplicationPolicyTransition(clusterModels.ReplicationPolicyTransitionAbort{
+				PolicyID:           policy.ID,
+				RunID:              policy.TransitionRunID,
+				ExpectedOwnerEpoch: replicationPolicyOwnerEpoch(policy),
+				Error:              replicationErrorText(transitionErr),
+			}); err != nil {
+				return fmt.Errorf("%v; replication_rollback_commit_failed: %v", transitionErr, err)
+			}
+			policy.TransitionState = clusterModels.ReplicationTransitionStateRollingBack
+			return transitionErr
+		}
+	}
+
 	transition := transitionPayloadFromPolicy(policy)
 	transition.State = clusterModels.ReplicationTransitionStateFailed
 	now := s.now().UTC()
@@ -1573,8 +1600,10 @@ func (s *Service) resumeRollingBackTransition(ctx context.Context, policy *clust
 	if policy == nil || policy.ID == 0 {
 		return fmt.Errorf("invalid_policy_transition_input")
 	}
-	rollbackOwner := strings.TrimSpace(policy.TransitionTargetNodeID)
-	if rollbackOwner == "" || replicationPolicyOwnerNode(policy) != rollbackOwner {
+	rollbackOwner := strings.TrimSpace(replicationPolicyOwnerNode(policy))
+	abortedBeforePromotion := clusterModels.ReplicationTransitionAbortedBeforePromotion(policy)
+	if rollbackOwner == "" ||
+		(rollbackOwner != strings.TrimSpace(policy.TransitionTargetNodeID) && !abortedBeforePromotion) {
 		return s.failPolicyTransition(policy, fmt.Errorf("replication_rollback_owner_target_mismatch"))
 	}
 	if policy.TransitionOriginalRunning == nil {
@@ -1586,6 +1615,13 @@ func (s *Service) resumeRollingBackTransition(ctx context.Context, policy *clust
 	}
 	if !online {
 		return fmt.Errorf("replication_rollback_owner_offline")
+	}
+	if abortedBeforePromotion && policy.TransitionAllowUnsafe {
+		if err := s.renewReplicationTransitionLease(
+			policy, rollbackOwner, replicationPolicyOwnerEpoch(policy), "transition_rollback_restore",
+		); err != nil {
+			return fmt.Errorf("previous_owner_lease_restore_failed: %w", err)
+		}
 	}
 	if rollbackOwner == strings.TrimSpace(s.Cluster.LocalNodeID()) {
 		err = s.ActivateReplicationPolicyForTransition(
@@ -1717,7 +1753,8 @@ func (s *Service) runTransitionRecoveryTick(ctx context.Context) error {
 			}
 			continue
 		}
-		if !s.acquirePolicyTransition(policy.ID) {
+		s.observeUnsafeTransitionBarrier(&policy)
+		if s.IsPolicyTransitionRunning(policy.ID) {
 			continue
 		}
 
@@ -1744,28 +1781,31 @@ func (s *Service) runTransitionRecoveryTick(ctx context.Context) error {
 				Msg("replication_transition_recovery_event_ensure_failed")
 		}
 
-		resumeErr := s.resumePolicyTransition(ctx, &policy)
-		s.releasePolicyTransition(policy.ID)
-		if latest, latestErr := s.Cluster.GetReplicationPolicyByID(policy.ID); latestErr == nil && latest != nil {
-			policy = *latest
-		} else if latestErr != nil {
-			logger.L.Warn().Err(latestErr).
-				Uint("policy_id", policy.ID).
-				Msg("replication_transition_recovery_policy_reload_failed")
-		}
-		if reconcileErr := s.reconcileReplicationTransitionEvent(&policy, resumeErr); reconcileErr != nil {
-			logger.L.Warn().Err(reconcileErr).
-				Uint("policy_id", policy.ID).
-				Msg("replication_transition_recovery_event_reconcile_failed")
-		}
-		if resumeErr != nil {
-			logger.L.Warn().
-				Err(resumeErr).
-				Uint("policy_id", policy.ID).
-				Str("transition_state", policy.TransitionState).
-				Str("transition_target_node_id", strings.TrimSpace(policy.TransitionTargetNodeID)).
-				Msg("replication_transition_recovery_failed")
-		}
+		resume := policy
+		s.startPolicyTransitionWorker(policy.ID, replicationTransitionLaneFor(&resume), "transition_recovery", func(ctx context.Context) error {
+			resumeErr := s.resumePolicyTransition(ctx, &resume)
+			if latest, latestErr := s.Cluster.GetReplicationPolicyByID(resume.ID); latestErr == nil && latest != nil {
+				resume = *latest
+			} else if latestErr != nil {
+				logger.L.Warn().Err(latestErr).
+					Uint("policy_id", resume.ID).
+					Msg("replication_transition_recovery_policy_reload_failed")
+			}
+			if reconcileErr := s.reconcileReplicationTransitionEvent(&resume, resumeErr); reconcileErr != nil {
+				logger.L.Warn().Err(reconcileErr).
+					Uint("policy_id", resume.ID).
+					Msg("replication_transition_recovery_event_reconcile_failed")
+			}
+			if resumeErr != nil {
+				logger.L.Warn().
+					Err(resumeErr).
+					Uint("policy_id", resume.ID).
+					Str("transition_state", resume.TransitionState).
+					Str("transition_target_node_id", strings.TrimSpace(resume.TransitionTargetNodeID)).
+					Msg("replication_transition_recovery_failed")
+			}
+			return nil
+		})
 	}
 
 	return nil
@@ -2371,6 +2411,24 @@ func (s *Service) adoptReturnedForceFailoverSourceAsStandby(
 	if err != nil {
 		return fmt.Errorf("replication_returned_source_dataset_discovery_failed: %w", err)
 	}
+	diverged, divergence, err := s.divergedReplicationRoots(ctx, latest, roots)
+	if err != nil {
+		return fmt.Errorf("replication_returned_source_divergence_check_failed: %w", err)
+	}
+	if len(diverged) > 0 {
+		quarantined, quarantineErr := s.quarantineLocalReplicationRoots(
+			ctx, diverged, ReplicationQuarantineKindDiverged, latest, expectedEpoch,
+		)
+		logger.L.Warn().Err(quarantineErr).Uint("policy_id", latest.ID).Str("reason", divergence).
+			Strs("quarantined", quarantined).Msg("replication_returned_source_diverged_quarantined")
+		if entries, listErr := s.ListLocalReplicationQuarantine(ctx); listErr == nil {
+			s.notifyReplicationQuarantine(entries, false)
+		}
+		if quarantineErr != nil {
+			return fmt.Errorf("replication_returned_source_quarantine_failed: %w", quarantineErr)
+		}
+		return nil
+	}
 	needsAdoption := make([]string, 0, len(roots))
 	for _, root := range roots {
 		if !localReplicationRootHasStandbyProvenance(ctx, latest.ID, root) {
@@ -2895,7 +2953,7 @@ func (s *Service) runReplicationPolicyCore(ctx context.Context, policy *clusterM
 					logger.L.Warn().Err(specErr).Str("source_dataset", sourceDataset).Msg("replication_retention_target_spec_failed")
 					continue
 				}
-				if retentionErr := s.applyReplicationRetention(ctx, targetSpec, sourceDataset, destSuffix, event.ID, targetNodeID); retentionErr != nil {
+				if retentionErr := s.applyReplicationRetention(ctx, targetSpec, policy.ID, sourceDataset, destSuffix, event.ID, targetNodeID); retentionErr != nil {
 					logger.L.Warn().Err(retentionErr).Str("source_dataset", sourceDataset).Msg("replication_retention_post_run_failed")
 				}
 			}
@@ -4197,6 +4255,7 @@ func (s *Service) replicatePolicyGenerationToTarget(
 func (s *Service) applyReplicationRetention(
 	ctx context.Context,
 	target *clusterModels.BackupTarget,
+	policyID uint,
 	sourceDataset string,
 	destSuffix string,
 	eventID uint,
@@ -4205,7 +4264,7 @@ func (s *Service) applyReplicationRetention(
 	if target == nil {
 		return fmt.Errorf("replication_target_required")
 	}
-	if err := s.retainReplicationSnapshots(ctx, target, sourceDataset, destSuffix, defaultReplicationPruneKeepLast); err != nil {
+	if err := s.retainReplicationSnapshots(ctx, target, policyID, sourceDataset, destSuffix, defaultReplicationPruneKeepLast); err != nil {
 		s.appendReplicationTargetEventOutputBestEffort(eventID, targetNodeID, fmt.Sprintf("replication_prune_warning: %v", err))
 		logger.L.Warn().
 			Err(err).
@@ -4536,6 +4595,9 @@ func (s *Service) acquirePolicyTransition(policyID uint) bool {
 
 	s.transitionMu.Lock()
 	defer s.transitionMu.Unlock()
+	if s.runningTransitions == nil {
+		s.runningTransitions = make(map[uint]struct{})
+	}
 	if _, exists := s.runningTransitions[policyID]; exists {
 		return false
 	}
@@ -5064,26 +5126,21 @@ func (s *Service) runFailoverControllerLeaderTick(
 				if sourceOnline {
 					fbVal := s.failbackHitsIncr(policy.ID)
 					if fbVal >= uint64(replicationFailbackHitLimit) {
-						if err := s.failoverPolicyToNode(
-							ctx,
-							&policy,
-							strings.TrimSpace(policy.SourceNodeID),
-							"auto_failback",
-							true,
-							replicationTransitionOptions{
-								RunID:                fmt.Sprintf("auto-failback-%d-%s", policy.ID, compactNowToken()),
-								AllowUnsafe:          false,
-								MovePinnedSource:     false,
-								TriggerValidationRun: true,
-							},
-						); err != nil {
-							if isReplicationPolicyTransitionRunningError(err) {
-								logger.L.Debug().Uint("policy_id", policy.ID).Msg("auto_failback_transition_already_running")
-							} else {
-								logger.L.Warn().Err(err).Uint("policy_id", policy.ID).Msg("auto_failback_failed")
-							}
+						failback := policy
+						failbackTarget := strings.TrimSpace(policy.SourceNodeID)
+						failbackOptions := replicationTransitionOptions{
+							RunID:                fmt.Sprintf("auto-failback-%d-%s", policy.ID, compactNowToken()),
+							AllowUnsafe:          false,
+							MovePinnedSource:     false,
+							TriggerValidationRun: true,
 						}
-						s.failbackHitsReset(policy.ID)
+						if s.startPolicyTransitionWorker(policy.ID, replicationLaneTransfer, "auto_failback", func(ctx context.Context) error {
+							return s.runPolicyOwnershipTransition(ctx, &failback, failbackTarget, "auto_failback", true, failbackOptions)
+						}) {
+							s.failbackHitsReset(policy.ID)
+						} else {
+							logger.L.Debug().Uint("policy_id", policy.ID).Msg("auto_failback_deferred")
+						}
 						continue
 					}
 				} else {
@@ -5206,21 +5263,26 @@ func (s *Service) runFailoverControllerLeaderTick(
 			options.AllowUnsafe = true
 		}
 
-		if err := s.failoverPolicyToNode(ctx, &policy, targetNodeID, reason, requireDemoteAck, options); err != nil {
-			if isReplicationPolicyTransitionRunningError(err) {
-				logger.L.Debug().
-					Uint("policy_id", policy.ID).
-					Str("target", targetNodeID).
-					Msg("policy_failover_transition_already_running")
-				continue
-			}
-			logger.L.Warn().Err(err).Uint("policy_id", policy.ID).Str("target", targetNodeID).Msg("policy_failover_failed")
-			continue
+		failover := policy
+		failoverTarget, failoverReason, failoverDemoteAck, failoverOptions := targetNodeID, reason, requireDemoteAck, options
+		lane := replicationLaneTransfer
+		if failoverOptions.AllowUnsafe {
+			lane = replicationLanePromotion
 		}
-
-		s.downMissesReset(policy.ID)
-		s.clearFailoverWarnings(policy.ID)
-		s.resetForcedPromotionObservation(policy.ID)
+		if !s.startPolicyTransitionWorker(policy.ID, lane, failoverReason, func(ctx context.Context) error {
+			if err := s.runPolicyOwnershipTransition(ctx, &failover, failoverTarget, failoverReason, failoverDemoteAck, failoverOptions); err != nil {
+				return err
+			}
+			s.downMissesReset(failover.ID)
+			s.clearFailoverWarnings(failover.ID)
+			s.resetForcedPromotionObservation(failover.ID)
+			return nil
+		}) {
+			logger.L.Debug().
+				Uint("policy_id", policy.ID).
+				Str("target", targetNodeID).
+				Msg("policy_failover_deferred")
+		}
 	}
 
 	return nil
@@ -5808,11 +5870,13 @@ func (s *Service) requestReplicationPolicyFailover(
 			return fmt.Errorf("replication_transition_run_failed: %s", strings.TrimSpace(policy.TransitionError))
 		default:
 			if transitionStateInProgress(policy.TransitionState) {
-				if !s.acquirePolicyTransition(policy.ID) {
+				resume := *policy
+				if !s.startPolicyTransitionWorker(policy.ID, replicationTransitionLaneFor(&resume), "queued_failover", func(ctx context.Context) error {
+					return s.resumePolicyTransition(ctx, &resume)
+				}) {
 					return errReplicationPolicyTransitionAlreadyRunning
 				}
-				defer s.releasePolicyTransition(policy.ID)
-				return s.resumePolicyTransition(ctx, policy)
+				return nil
 			}
 		}
 	}
@@ -5915,26 +5979,16 @@ func (s *Service) requestReplicationPolicyFailover(
 		reason = "manual_force_failover"
 	}
 
-	return s.failoverPolicyToNode(ctx, policy, targetNodeID, reason, requireDemoteAck, options)
-}
-
-func (s *Service) failoverPolicyToNode(
-	ctx context.Context,
-	policy *clusterModels.ReplicationPolicy,
-	targetNodeID string,
-	reason string,
-	requireDemoteAck bool,
-	options replicationTransitionOptions,
-) error {
-	if policy == nil || targetNodeID == "" {
-		return fmt.Errorf("invalid_failover_input")
+	lane := replicationLaneTransfer
+	if options.AllowUnsafe {
+		lane = replicationLanePromotion
 	}
-	if !s.acquirePolicyTransition(policy.ID) {
+	if !s.startPolicyTransitionWorker(policy.ID, lane, reason, func(ctx context.Context) error {
+		return s.runPolicyOwnershipTransition(ctx, policy, targetNodeID, reason, requireDemoteAck, options)
+	}) {
 		return errReplicationPolicyTransitionAlreadyRunning
 	}
-	defer s.releasePolicyTransition(policy.ID)
-
-	return s.runPolicyOwnershipTransition(ctx, policy, targetNodeID, reason, requireDemoteAck, options)
+	return nil
 }
 
 func (s *Service) runPolicyOwnershipTransition(
@@ -6135,6 +6189,24 @@ func (s *Service) runPolicyOwnershipTransition(
 		}
 		if strings.TrimSpace(previousOwner) == "" {
 			return fmt.Errorf("%w: %v; replication_previous_owner_missing", errReplicationPreviousOwnerRecoveryUnconfirmed, baseErr)
+		}
+		if ctx.Err() != nil {
+			return fmt.Errorf("%w: %v; replication_transition_worker_stopped", errReplicationPreviousOwnerRecoveryUnconfirmed, baseErr)
+		}
+		if s.replicationRecoveryProtocolOK() {
+			if online, onlineErr := s.isClusterNodeOnline(previousOwner); onlineErr != nil || !online {
+				return fmt.Errorf("%w: %v; replication_previous_owner_unreachable", errReplicationPreviousOwnerRecoveryUnconfirmed, baseErr)
+			}
+			if abortErr := s.Cluster.AbortReplicationPolicyTransition(clusterModels.ReplicationPolicyTransitionAbort{
+				PolicyID:           policy.ID,
+				RunID:              transition.RunID,
+				ExpectedOwnerEpoch: currentEpoch,
+				Error:              replicationErrorText(baseErr),
+			}); abortErr != nil {
+				return fmt.Errorf("%w: %v; replication_rollback_commit_failed: %v", errReplicationPreviousOwnerRecoveryUnconfirmed, baseErr, abortErr)
+			}
+			transition.State = clusterModels.ReplicationTransitionStateRollingBack
+			policy.TransitionState = clusterModels.ReplicationTransitionStateRollingBack
 		}
 		if options.AllowUnsafe {
 			if renewErr := s.renewReplicationTransitionLease(policy, previousOwner, currentEpoch, reason+"_restore"); renewErr != nil {
@@ -7336,6 +7408,10 @@ func (s *Service) CleanupReplicationPolicyDeleteBestEffort(ctx context.Context, 
 	if policyID == 0 {
 		return fmt.Errorf("invalid_policy_id")
 	}
+	if !s.acquirePolicyTransition(policyID) {
+		return errReplicationPolicyTransitionAlreadyRunning
+	}
+	defer s.releasePolicyTransition(policyID)
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -7366,7 +7442,6 @@ func (s *Service) CleanupReplicationPolicyDeleteBestEffort(ctx context.Context, 
 		nodes = append(nodes, nodeID)
 	}
 
-	addNode(policy.SourceNodeID)
 	addNode(policy.ActiveNodeID)
 	for _, target := range policy.Targets {
 		addNode(target.NodeID)
@@ -7375,11 +7450,27 @@ func (s *Service) CleanupReplicationPolicyDeleteBestEffort(ctx context.Context, 
 	if nodesErr != nil {
 		return fmt.Errorf("replication_policy_delete_cluster_membership_failed: %w", nodesErr)
 	}
+	optional := make([]string, 0, len(clusterNodes))
+	addOptional := func(nodeID string, online bool) {
+		nodeID = strings.TrimSpace(nodeID)
+		if nodeID == "" || !online {
+			return
+		}
+		if _, required := nodesSet[nodeID]; required || slices.Contains(optional, nodeID) {
+			return
+		}
+		optional = append(optional, nodeID)
+	}
+	onlineByID := make(map[string]bool, len(clusterNodes))
 	for _, node := range clusterNodes {
-		addNode(node.NodeUUID)
+		onlineByID[strings.TrimSpace(node.NodeUUID)] = strings.EqualFold(strings.TrimSpace(node.Status), "online")
+	}
+	addOptional(policy.SourceNodeID, onlineByID[strings.TrimSpace(policy.SourceNodeID)])
+	for _, node := range clusterNodes {
+		addOptional(node.NodeUUID, onlineByID[strings.TrimSpace(node.NodeUUID)])
 	}
 	if localNodeID != "" {
-		addNode(localNodeID)
+		addOptional(localNodeID, true)
 	}
 
 	type cleanupResult struct {
@@ -7413,10 +7504,23 @@ func (s *Service) CleanupReplicationPolicyDeleteBestEffort(ctx context.Context, 
 		}()
 	}
 
+	optionalResults := make(chan cleanupResult, len(optional))
+	for _, nodeID := range optional {
+		go func() {
+			err := s.cleanupReplicationPolicyDeleteOn(cleanupCtx, nodeID, policyID, expectedOwnerEpoch)
+			optionalResults <- cleanupResult{nodeID: nodeID, err: err}
+		}()
+	}
+
 	cleanupErrs := make([]string, 0)
 	for range nodes {
 		if result := <-results; result.err != nil {
 			cleanupErrs = append(cleanupErrs, cleanupFailed(result))
+		}
+	}
+	for range optional {
+		if result := <-optionalResults; result.err != nil {
+			cleanupFailed(result)
 		}
 	}
 
@@ -7740,35 +7844,42 @@ func (s *Service) CleanupReplicationPolicyDeleteLocalBestEffort(
 			cleanupErrs = append(cleanupErrs, fmt.Sprintf("cleanup_policy_snapshots_failed: %v", err))
 		}
 	} else {
-		driver, driverErr := s.replicationGuestDriver(policy.GuestType)
-		if driverErr != nil {
-			cleanupErrs = append(cleanupErrs, fmt.Sprintf("replication_guest_driver_failed: %v", driverErr))
-		} else if demoteErr := driver.demote(ctx, policy.GuestID, ""); demoteErr != nil {
-			cleanupErrs = append(cleanupErrs, fmt.Sprintf("demote_before_cleanup_failed: %v", demoteErr))
+		foreignRoots, classifyErr := s.foreignReplicationGuestRoots(ctx, datasets, policy.ID)
+		if classifyErr != nil {
+			return fmt.Errorf("read_replication_provenance_failed: %w", classifyErr)
 		}
-
-		if err := s.cleanupLocalReplicationDatasetsByProvenance(ctx, policy.ID, nil); err != nil {
-			cleanupErrs = append(cleanupErrs, fmt.Sprintf("cleanup_proven_replication_datasets_failed: %v", err))
+		if len(foreignRoots) > 0 {
+			logger.L.Warn().
+				Uint("policy_id", policy.ID).
+				Uint("guest_id", policy.GuestID).
+				Strs("roots", foreignRoots).
+				Msg("replication_delete_cleanup_kept_foreign_guest")
 		}
-		for _, dataset := range datasets {
-			if err := s.destroyLocalDatasetIncludingDependentsWithRetry(ctx, dataset, 20, 500*time.Millisecond, nil); err != nil {
-				cleanupErrs = append(cleanupErrs, fmt.Sprintf("destroy_local_replica_dataset_%s_failed: %v", dataset, err))
-				continue
+		if len(foreignRoots) == 0 {
+			driver, driverErr := s.replicationGuestDriver(policy.GuestType)
+			if driverErr != nil {
+				cleanupErrs = append(cleanupErrs, fmt.Sprintf("replication_guest_driver_failed: %v", driverErr))
+			} else if demoteErr := driver.demote(ctx, policy.GuestID, ""); demoteErr != nil {
+				cleanupErrs = append(cleanupErrs, fmt.Sprintf("demote_before_cleanup_failed: %v", demoteErr))
 			}
 		}
 
-		switch strings.TrimSpace(policy.GuestType) {
-		case clusterModels.ReplicationGuestTypeJail:
+		if err := s.cleanupLocalReplicationDatasetsByProvenance(ctx, policy.ID, foreignRoots); err != nil {
+			cleanupErrs = append(cleanupErrs, fmt.Sprintf("cleanup_proven_replication_datasets_failed: %v", err))
+		}
+
+		switch guestType := strings.TrimSpace(policy.GuestType); {
+		case len(foreignRoots) > 0:
+		case guestType == clusterModels.ReplicationGuestTypeJail:
 			if _, retireErr := s.retireStaleNonOwnerJailMetadata(ctx, policy.GuestID, localNodeID, ownerNodeID); retireErr != nil {
 				cleanupErrs = append(cleanupErrs, fmt.Sprintf("retire_stale_jail_metadata_failed: %v", retireErr))
 			}
-		case clusterModels.ReplicationGuestTypeVM:
+		case guestType == clusterModels.ReplicationGuestTypeVM:
 			if _, retireErr := s.retireStaleNonOwnerVMMetadata(ctx, policy.GuestID, localNodeID, ownerNodeID); retireErr != nil {
 				cleanupErrs = append(cleanupErrs, fmt.Sprintf("retire_stale_vm_metadata_failed: %v", retireErr))
 			}
 		}
 	}
-
 	if _, err := s.validateLocalReplicationPolicyDeleteAuthority(policyID, expectedOwnerEpoch); err != nil {
 		cleanupErrs = append(cleanupErrs, fmt.Sprintf("replication_policy_delete_post_cleanup_authority_failed: %v", err))
 	}
@@ -8156,6 +8267,9 @@ func (s *Service) waitForLocalReplicationOwnershipForTransition(
 				if strings.TrimSpace(policy.TransitionRunID) != transitionRunID ||
 					!transitionStateInProgress(policy.TransitionState) {
 					return fmt.Errorf("replication_transition_run_mismatch")
+				}
+				if s.replicationRecoveryProtocolOK() && !replicationActivationStepCommitted(policy.TransitionState) {
+					return fmt.Errorf("replication_activation_step_not_committed")
 				}
 			}
 
@@ -10394,6 +10508,13 @@ func (s *Service) selfFenceReplicationLeasesForLocalNode(
 		if count > 0 {
 			continue
 		}
+		if tombstone, err := s.Cluster.ReplicationPolicyTombstoneFor(id); err != nil {
+			observations[id] = previous
+			fenceErr = errors.Join(fenceErr, fmt.Errorf("replication_deleted_policy_tombstone_lookup_failed: %w", err))
+			continue
+		} else if tombstone != nil {
+			continue
+		}
 		if err := s.unfenceDeletedReplicationGuest(ctx, &previous.Policy); err != nil {
 			observations[id] = previous
 			fenceErr = errors.Join(fenceErr, fmt.Errorf("replication_deleted_policy_unfence_failed: %w", err))
@@ -10758,4 +10879,29 @@ func (s *Service) replicationGuestPools(policy *clusterModels.ReplicationPolicy)
 
 	sort.Strings(pools)
 	return pools, nil
+}
+
+func (s *Service) foreignReplicationGuestRoots(ctx context.Context, roots []string, policyID uint) ([]string, error) {
+	if len(roots) == 0 {
+		return nil, nil
+	}
+	properties, err := s.readLocalReplicationProperties(ctx, replicationPropertyPolicyID, replicationPropertyRole)
+	if err != nil {
+		return nil, err
+	}
+	return foreignReplicationRoots(roots, properties, policyID), nil
+}
+
+func foreignReplicationRoots(roots []string, properties map[string]map[string]string, policyID uint) []string {
+	want := strconv.FormatUint(uint64(policyID), 10)
+	foreign := make([]string, 0)
+	for _, root := range roots {
+		root = normalizeDatasetPath(root)
+		values := properties[root]
+		if values[replicationPropertyPolicyID] == want && values[replicationPropertyRole] == replicationRoleStandby {
+			continue
+		}
+		foreign = append(foreign, root)
+	}
+	return foreign
 }

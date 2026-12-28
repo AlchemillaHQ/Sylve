@@ -202,6 +202,18 @@ type Service struct {
 	runtimeMu    sync.RWMutex
 	runtimeClock replicationRuntimeClock
 
+	runPublishMu sync.Mutex
+	runPublished map[string]time.Time
+
+	transitionWorkers     replicationTransitionWorkers
+	tombstoneMu           sync.Mutex
+	tombstonesHandled     map[uint]struct{}
+	transitionLeaderCheck func() bool
+
+	quarantineMu         sync.Mutex
+	quarantineCheckedAt  time.Time
+	quarantineRemindedAt time.Time
+
 	// Local dataset seams keep host-level ZFS tests scoped to disposable pools.
 	// Production leaves them nil and uses gzfs directly.
 	localFilesystemDatasetLister      func(context.Context) ([]string, error)

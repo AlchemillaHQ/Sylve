@@ -10,6 +10,7 @@ under sponsorship from the FreeBSD Foundation.
 
 <script lang="ts">
 	import {
+		cancelReplicationPolicyDelete,
 		deleteReplicationPolicy,
 		runReplicationPolicy,
 		updateReplicationPolicy
@@ -50,16 +51,24 @@ under sponsorship from the FreeBSD Foundation.
 	} from '../replication';
 	import Claim from './Claim.svelte';
 	import Editor from './Editor.svelte';
+	import ForceDelete from './ForceDelete.svelte';
 	import HAStrip from './HAStrip.svelte';
 	import Move from './Move.svelte';
+	import Quarantine from './Quarantine.svelte';
 
 	let { cached }: { cached: ReplicationSeeds } = $props();
 
 	type Dialog =
 		| { kind: 'create' }
-		| { kind: 'edit' | 'move' | 'claim' | 'delete' | 'disable'; id: number };
+		| {
+				kind: 'edit' | 'move' | 'claim' | 'delete' | 'forceDelete' | 'cancelDelete' | 'disable';
+				id: number;
+		  };
 
-	const data = useReplicationData(untrack(() => cached));
+	const data = useReplicationData(
+		untrack(() => cached),
+		{ quarantine: true }
+	);
 	const busy = new SvelteMap<number, string>();
 	let dialog = $state<Dialog | null>(null);
 
@@ -100,6 +109,27 @@ under sponsorship from the FreeBSD Foundation.
 			owner?.status === 'online' ? 'The active node is online; use Move instead' : '',
 			data.ha && data.ha.state !== 'armed' ? 'HA is disarmed' : ''
 		);
+	}
+
+	function deleteBlock(policy: ReplicationPolicy, transition = moving(policy)): string {
+		return (
+			block ||
+			(busy.has(policy.id) ? 'Wait until the current action finishes' : '') ||
+			(transition ? 'Wait until the guest has finished moving' : '')
+		);
+	}
+
+	function ownerLost(policy: ReplicationPolicy): boolean {
+		const owner = ownerOf(policy);
+		return (
+			data.nodes !== null &&
+			owner !== '' &&
+			nodes.find((node) => node.nodeUUID === owner)?.status !== 'online'
+		);
+	}
+
+	function forceDeleteBlock(policy: ReplicationPolicy): string {
+		return deleteBlock(policy, false);
 	}
 
 	function runBlock(policy: ReplicationPolicy): string {
@@ -313,15 +343,30 @@ under sponsorship from the FreeBSD Foundation.
 					}}
 				/>
 				<DropdownMenu.Separator />
+				{#if policy.protectionState === 'deleting'}
+					<MenuAction
+						label="Cancel Delete…"
+						icon="icon-[lucide--undo-2]"
+						blocked={deleteBlock(policy)}
+						onSelect={() => (dialog = { kind: 'cancelDelete', id: policy.id })}
+					/>
+				{/if}
 				<MenuAction
 					label={policy.protectionState === 'deleting' ? 'Retry Cleanup' : 'Delete'}
 					icon="icon-[lucide--trash-2]"
 					destructive
-					blocked={block ||
-						(busy.has(policy.id) ? 'Wait until the current action finishes' : '') ||
-						(moving(policy) ? 'Wait until the guest has finished moving' : '')}
+					blocked={deleteBlock(policy)}
 					onSelect={() => (dialog = { kind: 'delete', id: policy.id })}
 				/>
+				{#if ownerLost(policy)}
+					<MenuAction
+						label="Force Delete…"
+						icon="icon-[lucide--octagon-alert]"
+						destructive
+						blocked={forceDeleteBlock(policy)}
+						onSelect={() => (dialog = { kind: 'forceDelete', id: policy.id })}
+					/>
+				{/if}
 			</DropdownMenu.Content>
 		</DropdownMenu.Root>
 	</div>
@@ -377,7 +422,19 @@ under sponsorship from the FreeBSD Foundation.
 		<div class="grid grid-cols-[minmax(0,1fr)]">
 			<span class="flex min-w-0 items-center gap-2">
 				<Dot tone={result.tone} busy={result.busy} />
-				<span class="truncate">{result.label}</span>
+				{#if policy.protectionState === 'deleting' && !deleteBlock(policy)}
+					<button
+						type="button"
+						class="focus-visible:ring-ring min-w-0 cursor-pointer truncate rounded-sm text-left underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none"
+						title="Cancel Delete"
+						aria-haspopup="dialog"
+						onclick={() => (dialog = { kind: 'cancelDelete', id: policy.id })}
+					>
+						{result.label}
+					</button>
+				{:else}
+					<span class="truncate">{result.label}</span>
+				{/if}
 			</span>
 			<span class="text-muted-foreground line-clamp-2 text-xs break-words" title={result.detail}
 				>{result.detail}</span
@@ -540,6 +597,14 @@ under sponsorship from the FreeBSD Foundation.
 	{#if data.ha?.supported}
 		<HAStrip ha={data.ha} {nodes} {block} onChange={() => data.loadHA()} />
 	{/if}
+	{#if data.quarantine && (data.quarantine.entries.length || data.quarantine.unreachable.length)}
+		<Quarantine
+			quarantine={data.quarantine}
+			{nodes}
+			{block}
+			onChange={() => void data.loadQuarantine(true)}
+		/>
+	{/if}
 	{#if data.failed.policies && !policies}
 		<div
 			class="bg-card mb-4 flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3 text-sm"
@@ -616,6 +681,39 @@ under sponsorship from the FreeBSD Foundation.
 			onClose={() => (dialog = null)}
 			onDone={() => void data.refresh()}
 		/>
+	{:else if dialog.kind === 'forceDelete'}
+		<ForceDelete
+			{policy}
+			{nodes}
+			guest={guestName(policy)}
+			onClose={() => (dialog = null)}
+			onDone={() => void data.refresh()}
+		/>
+	{:else if dialog.kind === 'cancelDelete'}
+		<Confirm
+			title="Cancel Delete of {policy.name}?"
+			icon="icon-[lucide--undo-2]"
+			action="Cancel Delete"
+			busy="Cancelling…"
+			onConfirm={() =>
+				act(
+					policy,
+					'Cancelling Delete…',
+					() => cancelReplicationPolicyDelete(policy.id),
+					`${policy.name}: delete cancelled`,
+					'The delete couldn’t be cancelled.'
+				)}
+			onClose={() => (dialog = null)}
+		>
+			<span class="block">
+				<span class="text-foreground font-semibold break-all">{policy.name}</span> stops being deleted
+				and returns to Initializing.
+			</span>
+			<span class="block">
+				Every target is re-seeded from scratch on the next run, so each one gets a full new copy of
+				{guestName(policy)}.
+			</span>
+		</Confirm>
 	{:else if dialog.kind === 'disable'}
 		<Confirm
 			title="Disable {policy.name}?"

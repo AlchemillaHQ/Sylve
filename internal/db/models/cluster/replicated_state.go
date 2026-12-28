@@ -71,6 +71,7 @@ var replicatedStateManifest = []ReplicatedStateTable{
 	{Table: "replication_node_freezes", Model: &ReplicationNodeFreeze{}},
 	{Table: "replication_ha_states", Model: &ReplicationHAState{}},
 	{Table: "replication_claims", Model: &ReplicationClaim{}},
+	{Table: "replication_policy_tombstones", Model: &ReplicationPolicyTombstone{}},
 	{Table: "cluster_notes", Model: &ClusterNote{}},
 	{Table: "cluster_options", Model: &ClusterOption{}},
 }

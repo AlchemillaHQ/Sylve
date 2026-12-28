@@ -256,14 +256,14 @@ export function protection(policy: ReplicationPolicy, list: Replica[]): Protecti
 			detail: 'Moving the active guest'
 		};
 	}
+	const state = policy.protectionState.trim().toLowerCase();
+	if (state === 'deleting') {
+		return { label: 'Deleting', tone: 'warning', busy: true, detail: 'Cleaning up replicas' };
+	}
 	if (!policy.enabled)
 		return { label: 'Off', tone: 'muted', busy: false, detail: 'The policy is disabled' };
 	if (!policy.haEligible) {
 		return { label: 'Blocked', tone: 'danger', busy: false, detail: haReason(policy.haReasons) };
-	}
-	const state = policy.protectionState.trim().toLowerCase();
-	if (state === 'deleting') {
-		return { label: 'Deleting', tone: 'warning', busy: true, detail: 'Cleaning up replicas' };
 	}
 	if (state === 'suspended') {
 		return { label: 'Suspended', tone: 'muted', busy: false, detail: 'Paused by the cluster' };
@@ -394,6 +394,34 @@ const MESSAGES: [string, string][] = [
 		'replication_claim_target_promote_partial',
 		'That target was taking a new copy when the active node failed, and only part of it changed. Pick another target, or clean it up by hand.'
 	],
+	['replication_policy_owner_missing', 'This policy has no active node recorded.'],
+	[
+		'replication_force_delete_owner_online_use_delete',
+		'The active node is online. Use Delete instead.'
+	],
+	[
+		'force_delete_requires_quorum',
+		'Force delete needs cluster quorum. Bring enough nodes back online and try again.'
+	],
+	['force_delete_quorum_check_failed', 'Sylve couldn’t check the cluster quorum. Try again.'],
+	['confirm_owner_lost_required', 'Confirm that the active node is lost.'],
+	[
+		'replication_policy_busy',
+		'Another action is running on this policy. Wait for it to finish, then try again.'
+	],
+	['replication_policy_not_deleting', 'This policy is no longer being deleted.'],
+	[
+		'replication_policy_delete_in_progress',
+		'The delete is still running. Wait for it to finish, then try again.'
+	],
+	[
+		'replication_quarantine_clone_conflict',
+		'Another dataset is a clone of this one. Purge that one first.'
+	],
+	[
+		'replication_quarantine_not_found',
+		'That quarantined data is no longer on the node. It may already be purged.'
+	],
 	[
 		'replication_claim_guest_operation_held_by_live_node',
 		'A restore or migration of this guest is still running on another node.'
@@ -452,7 +480,7 @@ const MESSAGES: [string, string][] = [
 		'promote_unresolved',
 		'That target was mid-way through taking a new copy when the active node failed, so it can’t be promoted safely.'
 	],
-	['cluster_protocol_outdated', 'Update Sylve on every node before turning on this option.'],
+	['cluster_protocol_outdated', 'Update Sylve on every node first.'],
 	[
 		'no_complete_verified_generation',
 		'No target has a complete, verified copy yet. Wait for a sync to finish.'

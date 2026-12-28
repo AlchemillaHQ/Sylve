@@ -129,15 +129,17 @@ under sponsorship from the FreeBSD Foundation.
 			</span>
 		{/if}
 		<div class="ml-auto flex items-center gap-2">
-			<span class="text-muted-foreground whitespace-nowrap">Shutdown Policy</span>
 			<SimpleSelect
+				icon="icon-[mdi--power]"
+				title="Shutdown Policy"
 				options={POLICY_OPTIONS}
 				value={ha.shutdownPolicy}
 				disabled={!canModify || saving}
 				classes={{
 					parent: 'w-36',
 					label: '',
-					trigger: 'inline-flex h-6 w-full items-center overflow-hidden px-2 text-left text-xs'
+					trigger:
+						'inline-flex h-6! w-full items-center overflow-hidden px-2 py-0 text-left text-xs'
 				}}
 				onChange={(value) => {
 					if (value === ha.shutdownPolicy) return;

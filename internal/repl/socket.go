@@ -254,7 +254,8 @@ func typedSocketOperationRequiresMutation(operation string) bool {
 		consoleprotocol.OperationHostStartGuests,
 		consoleprotocol.OperationHostShutdownGuests,
 		consoleprotocol.OperationHostInstallHook,
-		consoleprotocol.OperationHostMaintenance:
+		consoleprotocol.OperationHostMaintenance,
+		consoleprotocol.OperationReplicationStatus:
 		return false
 	default:
 		return true
@@ -468,6 +469,16 @@ func processSocketRequestAdmitted(ctx *Context, req socketRequest) socketRespons
 			return processHostOperationSocketRequest(ctx, req.Payload, req.Operation)
 		case consoleprotocol.OperationHostResume:
 			return processHostResumeSocketRequest(ctx, req.Payload)
+		case consoleprotocol.OperationReplicationStatus:
+			return processReplicationStatusSocketRequest(ctx, req.Payload)
+		case consoleprotocol.OperationReplicationClaim:
+			return processReplicationClaimSocketRequest(ctx, req.Payload)
+		case consoleprotocol.OperationReplicationForceDelete:
+			return processReplicationForceDeleteSocketRequest(ctx, req.Payload)
+		case consoleprotocol.OperationReplicationArm:
+			return processReplicationHASocketRequest(ctx, req.Payload, true)
+		case consoleprotocol.OperationReplicationDisarm:
+			return processReplicationHASocketRequest(ctx, req.Payload, false)
 		case consoleprotocol.OperationHostShutdownGuests:
 			return processHostShutdownGuestsSocketRequest(ctx, req.Payload)
 		case consoleprotocol.OperationHostInstallHook:
