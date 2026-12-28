@@ -33,6 +33,7 @@ export type ReplicationPolicyInput = {
 	crashRestartMax?: number;
 	poolHealthCheck?: boolean;
 	poolCapacityPct?: number;
+	poolDegradedFailover?: boolean;
 };
 
 export type ReplicationPolicyFailoverInput = {

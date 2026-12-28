@@ -361,6 +361,7 @@ export function inputOf(
 		crashRestartMax: policy.crashRestartMax,
 		poolHealthCheck: policy.poolHealthCheck,
 		poolCapacityPct: policy.poolCapacityPct,
+		poolDegradedFailover: policy.poolDegradedFailover,
 		...change
 	};
 }
@@ -400,6 +401,11 @@ const MESSAGES: [string, string][] = [
 	['replication_target_not_configured_for_policy', 'That node isn’t one of this policy’s targets.'],
 	['replication_target_node_offline', 'That node is offline. Choose an online target.'],
 	['no_healthy_target_nodes', 'No healthy target node is available right now.'],
+	[
+		'promote_unresolved',
+		'That target was mid-way through taking a new copy when the active node failed, so it can’t be promoted safely.'
+	],
+	['cluster_protocol_outdated', 'Update Sylve on every node before turning on this option.'],
 	[
 		'no_complete_verified_generation',
 		'No target has a complete, verified copy yet. Wait for a sync to finish.'

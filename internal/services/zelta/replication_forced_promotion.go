@@ -152,7 +152,7 @@ func (s *Service) observeForcedPromotion(
 	if policyID == 0 || strings.TrimSpace(ownerNodeID) == "" || ownerEpoch == 0 {
 		return replicationForcedPromotionDecision{}, fmt.Errorf("replication_force_promotion_identity_invalid")
 	}
-	if nodeOnlineByID(nodeByID, ownerNodeID) {
+	if nodeOnlineByID(nodeByID, ownerNodeID) && !s.replicationPolicyRelinquishedByID(policyID) {
 		s.resetForcedPromotionObservation(policyID)
 		return replicationForcedPromotionDecision{}, fmt.Errorf("replication_force_promotion_owner_reachable")
 	}

@@ -343,6 +343,12 @@ func (s *Service) registerCalls() {
 	OnLeader(s, "replication-target-readiness", func(_ context.Context, _ string, update clusterModels.ReplicationTargetReadinessUpdate) (struct{}, error) {
 		return struct{}{}, s.UpdateReplicationTargetReadiness(update)
 	})
+	OnLeader(s, "replication-lease-relinquish", func(_ context.Context, issuer string, req clusterModels.ReplicationLeaseRelinquish) (struct{}, error) {
+		if strings.TrimSpace(issuer) != strings.TrimSpace(req.OwnerNodeID) {
+			return struct{}{}, fmt.Errorf("replication_relinquish_issuer_mismatch")
+		}
+		return struct{}{}, s.RelinquishReplicationLease(req)
+	})
 	OnLeader(s, "backup-job-state", func(_ context.Context, _ string, update BackupJobRuntimeStateUpdate) (struct{}, error) {
 		return struct{}{}, s.UpdateBackupJobRuntimeState(update)
 	})

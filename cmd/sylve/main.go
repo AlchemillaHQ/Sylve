@@ -687,6 +687,14 @@ func daemonAction(ctx context.Context, c *cli.Command) error {
 	}
 
 	pkgmanager.Drain(func() { logger.L.Info().Msg("Waiting for running package installs to finish") })
+	if clusterSvc.LocalNodeIsLeader() {
+		logger.L.Info().Msg("Handing cluster leadership to another node before shutdown")
+		handoffCtx, handoffCancel := context.WithTimeout(context.Background(), 20*time.Second)
+		if err := clusterSvc.TransferLeadershipAway(handoffCtx); err != nil {
+			logger.L.Warn().Err(err).Msg("leadership_handoff_before_shutdown_failed")
+		}
+		handoffCancel()
+	}
 	logger.L.Info().Msg("Shutting down servers gracefully")
 	qStop()
 

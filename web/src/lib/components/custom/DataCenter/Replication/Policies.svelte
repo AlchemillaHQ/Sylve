@@ -217,6 +217,12 @@
 		if (combined.includes('replication_target_same_as_owner')) {
 			return 'The target server must be different from the current active server.';
 		}
+		if (combined.includes('promote_unresolved')) {
+			return "That target was mid-way through taking a new copy when the active node failed, so it can't be promoted safely.";
+		}
+		if (combined.includes('no_complete_verified_generation')) {
+			return 'No target has a complete, verified copy to recover from yet.';
+		}
 		if (combined.includes('force_failover_requires_quorum')) {
 			return 'Force recovery requires cluster quorum. Bring enough nodes online and try again.';
 		}
@@ -243,6 +249,9 @@
 		}
 		if (combined.includes('quorum_lost')) {
 			return 'Cluster quorum is unavailable. Retry after quorum is restored.';
+		}
+		if (combined.includes('cluster_protocol_outdated')) {
+			return 'Update Sylve on every node before turning on the DEGRADED handoff.';
 		}
 		return policyModal.edit ? 'Failed to update policy' : 'Failed to create policy';
 	}
@@ -530,6 +539,7 @@
 		crashRestartMax: 3,
 		poolHealthCheck: true,
 		poolCapacityPct: 90,
+		poolDegradedFailover: false,
 		targets: [{ nodeId: '', weight: '100' }] as EditableTarget[]
 	});
 
@@ -1205,6 +1215,7 @@
 		policyModal.crashRestartMax = 3;
 		policyModal.poolHealthCheck = true;
 		policyModal.poolCapacityPct = 90;
+		policyModal.poolDegradedFailover = false;
 		policyModal.targets = [{ nodeId: '', weight: '100' }];
 	}
 
@@ -1237,6 +1248,7 @@
 		policyModal.crashRestartMax = policy.crashRestartMax ?? 3;
 		policyModal.poolHealthCheck = policy.poolHealthCheck ?? true;
 		policyModal.poolCapacityPct = policy.poolCapacityPct ?? 90;
+		policyModal.poolDegradedFailover = policy.poolDegradedFailover ?? false;
 		policyModal.targets =
 			policy.targets.length > 0
 				? policy.targets.map((target) => ({
@@ -1479,6 +1491,7 @@
 			crashRestartMax: Number.parseInt(String(policyModal.crashRestartMax || '3'), 10) || 3,
 			poolHealthCheck: policyModal.poolHealthCheck,
 			poolCapacityPct: Number.parseInt(String(policyModal.poolCapacityPct || '90'), 10) || 90,
+			poolDegradedFailover: policyModal.poolHealthCheck && policyModal.poolDegradedFailover,
 			targets
 		};
 	}
@@ -1512,6 +1525,7 @@
 			Number(policy.crashRestartMax) === Number(payload.crashRestartMax) &&
 			policy.poolHealthCheck === payload.poolHealthCheck &&
 			Number(policy.poolCapacityPct) === Number(payload.poolCapacityPct) &&
+			Boolean(policy.poolDegradedFailover) === Boolean(payload.poolDegradedFailover) &&
 			actualTargets.length === expectedTargets.length &&
 			actualTargets.every((target, index) => target === expectedTargets[index])
 		);
@@ -2214,12 +2228,9 @@
 							<div class="mb-2">
 								<p class="text-sm font-medium">Pool health monitoring</p>
 								<p class="text-muted-foreground text-xs">
-									Monitor ZFS pool health and capacity. Trigger failover if the pool becomes
-									unhealthy or full.
-								</p>
-								<p class="mt-1 text-xs text-amber-300">
-									An unhealthy pool uses force recovery and may lose the newest writes. Capacity
-									pressure uses a safe handoff.
+									Warns when a pool is DEGRADED. Auto modes move the guest off a pool that stays too
+									full; Auto (force) also fails over from a broken pool, losing the newest writes.
+									Manual mode only warns.
 								</p>
 							</div>
 							<CustomCheckbox
@@ -2227,13 +2238,19 @@
 								bind:checked={policyModal.poolHealthCheck}
 								classes="flex items-center gap-2"
 							/>
-							<div class="ml-6">
+							<div class="ml-6 space-y-3">
 								<CustomValueInput
 									label="Capacity threshold (%)"
 									type="number"
 									bind:value={policyModal.poolCapacityPct}
 									placeholder="90"
 									classes="space-y-1"
+								/>
+								<CustomCheckbox
+									label="Also hand off when the pool is DEGRADED"
+									bind:checked={policyModal.poolDegradedFailover}
+									disabled={!policyModal.poolHealthCheck}
+									classes="flex items-center gap-2"
 								/>
 							</div>
 						</div>
@@ -2291,7 +2308,7 @@
 										<Table.Cell class="text-muted-foreground">Pool Health Check</Table.Cell>
 										<Table.Cell>
 											{policyModal.poolHealthCheck
-												? `Yes (alert at ${String(policyModal.poolCapacityPct || 90)}%)`
+												? `Yes (move at ${String(policyModal.poolCapacityPct || 90)}%${policyModal.poolDegradedFailover ? ', also on DEGRADED' : ''})`
 												: 'No'}
 										</Table.Cell>
 									</Table.Row>

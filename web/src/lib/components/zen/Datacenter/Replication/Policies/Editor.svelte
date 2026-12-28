@@ -126,6 +126,7 @@ under sponsorship from the FreeBSD Foundation.
 	let crashRestartMax = $state(String(original?.crashRestartMax ?? 3));
 	let poolHealthCheck = $state(original?.poolHealthCheck ?? true);
 	let poolCapacityPct = $state(String(original?.poolCapacityPct ?? 90));
+	let poolDegradedFailover = $state(original?.poolDegradedFailover ?? false);
 	let touched = $state(new Set<Field>());
 	let attempted = $state(false);
 	let saving = $state(false);
@@ -241,7 +242,8 @@ under sponsorship from the FreeBSD Foundation.
 			crashRecovery,
 			crashRestartMax: Number(crashRestartMax) || 3,
 			poolHealthCheck,
-			poolCapacityPct: Number(poolCapacityPct) || 90
+			poolCapacityPct: Number(poolCapacityPct) || 90,
+			poolDegradedFailover: poolHealthCheck && poolDegradedFailover
 		};
 	}
 
@@ -670,8 +672,8 @@ under sponsorship from the FreeBSD Foundation.
 			</FieldBlock>
 		</div>
 	{/if}
-	<div class="grid gap-4 sm:grid-cols-2">
-		<div class="space-y-2">
+	<div class="grid gap-x-4 gap-y-2 sm:grid-cols-2">
+		<div class="order-1 sm:order-none">
 			<Toggle
 				id="{id}-crashRecovery"
 				label="Restart Crashed Guests"
@@ -680,7 +682,29 @@ under sponsorship from the FreeBSD Foundation.
 				disabled={saving}
 				onChange={(value) => (crashRecovery = value)}
 			/>
-			{#if crashRecovery}
+		</div>
+		<div class="order-3 sm:order-none">
+			<Toggle
+				id="{id}-poolHealthCheck"
+				label="Watch Pool Health"
+				help="Watch the guest's ZFS pools. A DEGRADED pool only raises a warning. In an automatic mode, a pool that stays too full hands the guest to a replica with room. With Auto (force), a broken pool stops the guest and starts it from the last good copy on a replica, losing the newest writes. Manual mode only warns."
+				checked={poolHealthCheck}
+				disabled={saving}
+				onChange={(value) => (poolHealthCheck = value)}
+			/>
+		</div>
+		<div class="order-5 sm:order-none sm:col-span-2">
+			<Toggle
+				id="{id}-poolDegradedFailover"
+				label="Also Move When DEGRADED"
+				help="Hand the guest off to a replica when its pool loses redundancy, instead of only warning."
+				checked={poolHealthCheck && poolDegradedFailover}
+				disabled={saving || !poolHealthCheck}
+				onChange={(value) => (poolDegradedFailover = value)}
+			/>
+		</div>
+		{#if crashRecovery}
+			<div class="order-2 flex flex-col justify-end sm:order-none sm:col-start-1">
 				{@render number(
 					'crashRestartMax',
 					'Restarts Before Moving',
@@ -688,18 +712,10 @@ under sponsorship from the FreeBSD Foundation.
 					crashRestartMax,
 					(value) => (crashRestartMax = value)
 				)}
-			{/if}
-		</div>
-		<div class="space-y-2">
-			<Toggle
-				id="{id}-poolHealthCheck"
-				label="Watch Pool Health"
-				help="Move the guest when its ZFS pool becomes unhealthy or too full. An unhealthy pool forces recovery and may lose the newest writes; a full pool uses a safe handoff."
-				checked={poolHealthCheck}
-				disabled={saving}
-				onChange={(value) => (poolHealthCheck = value)}
-			/>
-			{#if poolHealthCheck}
+			</div>
+		{/if}
+		{#if poolHealthCheck}
+			<div class="order-4 flex flex-col justify-end sm:order-none sm:col-start-2">
 				{@render number(
 					'poolCapacityPct',
 					'Move When Full (%)',
@@ -707,61 +723,71 @@ under sponsorship from the FreeBSD Foundation.
 					poolCapacityPct,
 					(value) => (poolCapacityPct = value)
 				)}
-			{/if}
-		</div>
+			</div>
+		{/if}
 	</div>
 {/snippet}
 
 {#snippet reviewStep()}
-	<dl class="grid gap-3 rounded-md border px-3 py-2.5 sm:grid-cols-2">
-		<Fact label="Name" value={name.trim() || '—'} muted={!name.trim()} />
-		<Fact label="Guest">
-			{#if editing}
-				{chosen?.name ?? `${guestKind(original.guestType)} ${original.guestId}`}
-			{:else if chosen}
-				{chosen.name}
-				<span class="text-muted-foreground text-xs"
-					>{guestKind(chosen.type)} {chosen.id} · {chosen.node}</span
-				>
-			{:else}
-				<span class="text-muted-foreground">—</span>
-			{/if}
-		</Fact>
-		<Fact label="Replicate To">
-			{#if filled.length}
-				{filled.map((target) => `${nodeName(nodes, target.nodeId)} (${target.weight})`).join(', ')}
-			{:else}
-				<span class="text-muted-foreground">—</span>
-			{/if}
-		</Fact>
-		<Fact label="How Often" value={schedule ? scheduleText(schedule) : '—'} />
-		<Fact
-			label="When the Active Node Fails"
-			value={FAILOVER_MODES.find((mode) => mode.value === failoverMode)?.label}
-		/>
-		<Fact label="Replicate From">
-			{SOURCE_MODES.find((mode) => mode.value === sourceMode)?.label}
-			{#if sourceMode === 'pinned_primary'}
-				<span class="text-muted-foreground text-xs">
-					{sourceNodeId ? nodeName(nodes, sourceNodeId) : '—'} · {failbackMode === 'auto'
-						? 'moves back automatically'
-						: 'stays until moved'}
-				</span>
-			{/if}
-		</Fact>
-		<Fact
-			label="Restart Crashed Guests"
-			value={crashRecovery ? `Yes, up to ${crashRestartMax} times` : 'No'}
-		/>
-		<Fact
-			label="Watch Pool Health"
-			value={poolHealthCheck ? `Yes, move at ${poolCapacityPct}%` : 'No'}
-		/>
-		<Fact label="Enabled" value={enabled ? 'Yes' : 'No'} />
+	<div class="grid gap-3 rounded-md border px-3 py-2.5 sm:grid-cols-2">
+		<dl class="grid content-start gap-3">
+			<Fact label="Name" value={name.trim() || '—'} muted={!name.trim()} />
+			<Fact label="Replicate To">
+				{#if filled.length}
+					{filled
+						.map((target) => `${nodeName(nodes, target.nodeId)} (${target.weight})`)
+						.join(', ')}
+				{:else}
+					<span class="text-muted-foreground">—</span>
+				{/if}
+			</Fact>
+			<Fact
+				label="When the Active Node Fails"
+				value={FAILOVER_MODES.find((mode) => mode.value === failoverMode)?.label}
+			/>
+			<Fact
+				label="Restart Crashed Guests"
+				value={crashRecovery ? `Yes, up to ${crashRestartMax} times` : 'No'}
+			/>
+			<Fact label="Enabled" value={enabled ? 'Yes' : 'No'} />
+		</dl>
+		<dl class="grid content-start gap-3">
+			<Fact label="Guest">
+				{#if editing}
+					{chosen?.name ?? `${guestKind(original.guestType)} ${original.guestId}`}
+				{:else if chosen}
+					{chosen.name}
+					<span class="text-muted-foreground text-xs"
+						>{guestKind(chosen.type)} {chosen.id} · {chosen.node}</span
+					>
+				{:else}
+					<span class="text-muted-foreground">—</span>
+				{/if}
+			</Fact>
+			<Fact label="How Often" value={schedule ? scheduleText(schedule) : '—'} />
+			<Fact label="Replicate From">
+				{SOURCE_MODES.find((mode) => mode.value === sourceMode)?.label}
+				{#if sourceMode === 'pinned_primary'}
+					<span class="text-muted-foreground text-xs">
+						{sourceNodeId ? nodeName(nodes, sourceNodeId) : '—'} · {failbackMode === 'auto'
+							? 'moves back automatically'
+							: 'stays until moved'}
+					</span>
+				{/if}
+			</Fact>
+			<Fact
+				label="Watch Pool Health"
+				value={poolHealthCheck
+					? `Yes, move at ${poolCapacityPct}%${poolDegradedFailover ? ', also when DEGRADED' : ''}`
+					: 'No'}
+			/>
+		</dl>
 		{#if description.trim()}
-			<Fact label="Description" value={description.trim()} class="sm:col-span-2" />
+			<dl class="sm:col-span-2">
+				<Fact label="Description" value={description.trim()} />
+			</dl>
 		{/if}
-	</dl>
+	</div>
 {/snippet}
 
 <Dialog.Root

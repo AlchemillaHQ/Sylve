@@ -19,7 +19,9 @@ import (
 
 	clusterModels "github.com/alchemillahq/sylve/internal/db/models/cluster"
 	vmModels "github.com/alchemillahq/sylve/internal/db/models/vm"
+	"github.com/alchemillahq/sylve/internal/db/replicationguard"
 	clusterServiceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services/cluster"
+	"github.com/alchemillahq/sylve/internal/logger"
 	"github.com/hashicorp/raft"
 	"github.com/robfig/cron/v3"
 	"gorm.io/gorm"
@@ -90,10 +92,25 @@ func (s *Service) ProposeReplicationPolicyCreate(input clusterServiceInterfaces.
 		return err
 	}
 
-	return s.apply("replication_policy", "create", clusterModels.ReplicationPolicyPayload{
+	return s.applyReplicationPolicyPayload("create", clusterModels.ReplicationPolicyPayload{
 		Policy:  *policy,
 		Targets: targets,
 	})
+}
+
+func (s *Service) applyReplicationV2(commandType, v2Action, v1Action string, payload any) error {
+	err := s.apply(commandType, v2Action, payload)
+	if !errors.Is(err, ErrClusterProtocolOutdated) {
+		return err
+	}
+	return s.apply(commandType, v1Action, payload)
+}
+
+func (s *Service) applyReplicationPolicyPayload(action string, payload clusterModels.ReplicationPolicyPayload) error {
+	if payload.Policy.PoolDegradedFailover {
+		return s.apply("replication_policy", action+"_v2", payload)
+	}
+	return s.applyReplicationV2("replication_policy", action+"_v2", action, payload)
 }
 
 func (s *Service) ProposeReplicationPolicyUpdate(id uint, input clusterServiceInterfaces.ReplicationPolicyReq) error {
@@ -116,7 +133,7 @@ func (s *Service) ProposeReplicationPolicyUpdate(id uint, input clusterServiceIn
 		Targets:            targets,
 		ExpectedOwnerEpoch: policy.OwnerEpoch,
 	}
-	return s.apply("replication_policy", "update", payload)
+	return s.applyReplicationPolicyPayload("update", payload)
 }
 
 func (s *Service) ProposeReplicationPolicyDelete(id uint) error {
@@ -389,28 +406,30 @@ func (s *Service) buildReplicationPolicy(
 	crashRestartMax := resolveOptional(existingByIDFound, existingByID.CrashRestartMax, input.CrashRestartMax, 3)
 	poolHealthCheck := resolveOptional(existingByIDFound, existingByID.PoolHealthCheck, input.PoolHealthCheck, true)
 	poolCapacityPct := resolveOptional(existingByIDFound, existingByID.PoolCapacityPct, input.PoolCapacityPct, 90)
+	poolDegradedFailover := resolveOptional(existingByIDFound, existingByID.PoolDegradedFailover, input.PoolDegradedFailover, false)
 
 	policy := &clusterModels.ReplicationPolicy{
-		ID:               id,
-		Name:             name,
-		Description:      description,
-		GuestType:        guestType,
-		GuestID:          input.GuestID,
-		SourceNodeID:     sourceNodeID,
-		ActiveNodeID:     activeNodeID,
-		OwnerEpoch:       ownerEpoch,
-		SourceMode:       sourceMode,
-		FailbackMode:     failbackMode,
-		FailoverMode:     failoverMode,
-		CronExpr:         cronExpr,
-		Enabled:          enabled,
-		ProtectionState:  protectionState,
-		CrashRecovery:    crashRecovery,
-		CrashRestartMax:  crashRestartMax,
-		PoolHealthCheck:  poolHealthCheck,
-		PoolCapacityPct:  poolCapacityPct,
-		NextRunAt:        next,
-		ScheduleRevision: 1,
+		ID:                   id,
+		Name:                 name,
+		Description:          description,
+		GuestType:            guestType,
+		GuestID:              input.GuestID,
+		SourceNodeID:         sourceNodeID,
+		ActiveNodeID:         activeNodeID,
+		OwnerEpoch:           ownerEpoch,
+		SourceMode:           sourceMode,
+		FailbackMode:         failbackMode,
+		FailoverMode:         failoverMode,
+		CronExpr:             cronExpr,
+		Enabled:              enabled,
+		ProtectionState:      protectionState,
+		CrashRecovery:        crashRecovery,
+		CrashRestartMax:      crashRestartMax,
+		PoolHealthCheck:      poolHealthCheck,
+		PoolCapacityPct:      poolCapacityPct,
+		PoolDegradedFailover: poolDegradedFailover,
+		NextRunAt:            next,
+		ScheduleRevision:     1,
 	}
 
 	// Preserve transition state from the existing row.
@@ -657,27 +676,68 @@ func (s *Service) UpsertReplicationLeasesBatch(leases []clusterModels.Replicatio
 
 	s.clusterJoinMu.Lock()
 	defer s.clusterJoinMu.Unlock()
-	checkedOwners := make(map[string]struct{}, len(leases))
+	voterOwners := make(map[string]bool, len(leases))
+	renewals := make([]clusterModels.ReplicationLease, 0, len(leases))
 	for _, lease := range leases {
 		ownerNodeID := strings.TrimSpace(lease.OwnerNodeID)
-		if _, checked := checkedOwners[ownerNodeID]; checked {
-			continue
+		voter, checked := voterOwners[ownerNodeID]
+		if !checked {
+			err := s.RequireCurrentRaftVoter(ownerNodeID)
+			voter = err == nil
+			voterOwners[ownerNodeID] = voter
+			if err != nil {
+				logger.L.Warn().Err(err).Str("owner_node_id", ownerNodeID).
+					Msg("replication_lease_renewal_skipped_owner_not_current_voter")
+			}
 		}
-		if err := s.RequireCurrentRaftVoter(ownerNodeID); err != nil {
-			return fmt.Errorf("replication_lease_owner_not_current_voter: %w", err)
+		if voter {
+			renewals = append(renewals, lease)
 		}
-		checkedOwners[ownerNodeID] = struct{}{}
 	}
-	data, err := json.Marshal(leases)
-	if err != nil {
-		return fmt.Errorf("failed_to_marshal_replication_leases_batch: %w", err)
+	if len(renewals) == 0 {
+		return nil
 	}
 
-	return s.applyRaftCommand(clusterModels.Command{
-		Type:   "replication_lease",
-		Action: "upsert_batch",
-		Data:   data,
-	})
+	err := s.apply("replication_lease", "upsert_batch_v2", renewals)
+	if !errors.Is(err, ErrClusterProtocolOutdated) {
+		return err
+	}
+	renewals, err = s.withoutGuestOperationLeases(renewals)
+	if err != nil {
+		return err
+	}
+	if len(renewals) == 0 {
+		return nil
+	}
+	return s.apply("replication_lease", "upsert_batch", renewals)
+}
+
+func (s *Service) withoutGuestOperationLeases(
+	leases []clusterModels.ReplicationLease,
+) ([]clusterModels.ReplicationLease, error) {
+	if !replicationguard.GuestOperationSchemaReady(s.DB) {
+		return leases, nil
+	}
+	var operations []clusterModels.ReplicationGuestOperation
+	if err := s.DB.Select("guest_type", "guest_id").Find(&operations).Error; err != nil {
+		return nil, err
+	}
+	if len(operations) == 0 {
+		return leases, nil
+	}
+	busy := make(map[string]struct{}, len(operations))
+	for _, operation := range operations {
+		busy[fmt.Sprintf("%s:%d", strings.TrimSpace(operation.GuestType), operation.GuestID)] = struct{}{}
+	}
+	kept := make([]clusterModels.ReplicationLease, 0, len(leases))
+	for _, lease := range leases {
+		key := fmt.Sprintf("%s:%d", strings.TrimSpace(strings.ToLower(lease.GuestType)), lease.GuestID)
+		if _, held := busy[key]; held {
+			continue
+		}
+		kept = append(kept, lease)
+	}
+	return kept, nil
 }
 
 func (s *Service) requireReplicationRaftLeader() error {
@@ -771,7 +831,7 @@ func (s *Service) CommitReplicationOwnershipTransition(
 			}
 		}
 	}
-	return s.apply("replication_ownership_transition", "commit", payload)
+	return s.applyReplicationV2("replication_ownership_transition", "commit_v2", "commit", payload)
 }
 
 func (s *Service) ReassignDisabledReplicationPolicyOwner(
@@ -891,7 +951,22 @@ func (s *Service) UpdateReplicationTargetReadiness(
 			return err
 		}
 	}
-	return s.apply("replication_target_readiness", "update", update)
+	if strings.TrimSpace(update.Committed) == "" {
+		return s.apply("replication_target_readiness", "update", update)
+	}
+	return s.applyReplicationV2("replication_target_readiness", "update_v2", "update", update)
+}
+
+func (s *Service) RelinquishReplicationLease(payload clusterModels.ReplicationLeaseRelinquish) error {
+	if payload.PolicyID == 0 {
+		return fmt.Errorf("invalid_policy_id")
+	}
+	if !s.Standalone() {
+		if err := s.requireReplicationRaftLeader(); err != nil {
+			return err
+		}
+	}
+	return s.apply("replication_lease", "relinquish", payload)
 }
 
 func (s *Service) UpdateReplicationPolicyProtectionState(

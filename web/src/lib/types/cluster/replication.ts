@@ -19,6 +19,10 @@ export const ReplicationPolicyTargetSchema = z.object({
 	lastVerifiedAt: z.string().nullable().optional(),
 	readyUntil: z.string().nullable().optional(),
 	lastError: z.string().optional().default(''),
+	committedGenerationId: z.string().optional().default(''),
+	committedOwnerEpoch: z.number().int().optional().default(0),
+	committedVerifiedAt: z.string().nullable().optional(),
+	promotingSince: z.string().nullable().optional(),
 	createdAt: z.string().optional(),
 	updatedAt: z.string().optional()
 });
@@ -40,6 +44,7 @@ export const ReplicationPolicySchema = z.object({
 	crashRestartMax: z.number().int().optional().default(3),
 	poolHealthCheck: z.boolean().optional().default(true),
 	poolCapacityPct: z.number().int().optional().default(90),
+	poolDegradedFailover: z.boolean().optional().default(false),
 	protectionState: z.string().optional().default(''),
 	lastRunAt: z.string().nullable().optional(),
 	nextRunAt: z.string().nullable().optional(),

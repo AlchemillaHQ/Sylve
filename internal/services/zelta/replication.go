@@ -269,7 +269,7 @@ func (s *Service) replicationAuthorityEpochsLocked() (map[uint]uint64, error) {
 func (s *Service) replicationOwnerMayRunUnfenced(policy *clusterModels.ReplicationPolicy) bool {
 	epoch := replicationPolicyOwnerEpoch(policy)
 	for i := range policy.Targets {
-		if replicationTargetGenerationComplete(&policy.Targets[i], epoch) {
+		if replicationTargetMayBePromoted(&policy.Targets[i], epoch) {
 			return false
 		}
 	}
@@ -2468,6 +2468,10 @@ func (s *Service) invalidateReplicationTargetAfterAttemptFailure(
 		completedDatasetCount = result.CompletedDatasetCount
 	}
 
+	committedOp := ""
+	if result.promoteMarked && result.rollbackProven {
+		committedOp = clusterModels.ReplicationTargetCommittedSettled
+	}
 	fallbackErr := s.publishReplicationTargetReadiness(clusterModels.ReplicationTargetReadinessUpdate{
 		PolicyID:              policy.ID,
 		NodeID:                strings.TrimSpace(target.NodeID),
@@ -2479,6 +2483,7 @@ func (s *Service) invalidateReplicationTargetAfterAttemptFailure(
 		RequiredDatasetCount:  requiredDatasetCount,
 		CompletedDatasetCount: completedDatasetCount,
 		LastError:             attemptErr.Error(),
+		Committed:             committedOp,
 	})
 	if fallbackErr == nil {
 		return attemptErr
@@ -2567,6 +2572,7 @@ func (s *Service) runReplicationTargetGenerationAttempt(
 			CompletedDatasetCount: result.CompletedDatasetCount,
 			LastVerifiedAt:        &verifiedAt,
 			ReadyUntil:            &readyUntil,
+			Committed:             clusterModels.ReplicationTargetCommittedRecord,
 		}); readinessErr != nil {
 			attemptErr = fmt.Errorf("publish_replication_target_readiness_failed: %w", readinessErr)
 		}
@@ -3046,6 +3052,8 @@ type replicationGenerationTransferResult struct {
 	RequiredDatasetCount  int
 	CompletedDatasetCount int
 	sourceDatasets        []string
+	promoteMarked         bool
+	rollbackProven        bool
 }
 
 type replicationStagedDataset struct {
@@ -3627,6 +3635,11 @@ func (s *Service) replicatePolicyGenerationToTarget(
 	if policy == nil || policy.ID == 0 {
 		return result, fmt.Errorf("invalid_policy")
 	}
+	promoteMarked, rollbackProven := false, false
+	defer func() {
+		result.promoteMarked = promoteMarked
+		result.rollbackProven = rollbackProven
+	}()
 	if _, err := s.validateReplicationTransferAuthority(policy.ID, expectedOwnerEpoch, transitionRunID); err != nil {
 		return result, err
 	}
@@ -3867,6 +3880,7 @@ func (s *Service) replicatePolicyGenerationToTarget(
 			sourceSnapshotCleanupProven = false
 			return fmt.Errorf("%w: %v", errReplicationGenerationCommitUncertain, baseErr)
 		}
+		rollbackProven = true
 		sourceSnapshotCleanupProven = snapshotCreatedHere && untrackedTargetCleanupProven && rollbackCleanupProven
 		return baseErr
 	}
@@ -3975,6 +3989,25 @@ func (s *Service) replicatePolicyGenerationToTarget(
 		if _, err := s.validateReplicationTransferAuthority(policy.ID, expectedOwnerEpoch, transitionRunID); err != nil {
 			return result, rollbackCandidateGeneration(fmt.Errorf("pre_promotion_authority_check_failed: %w", err))
 		}
+		if !promoteMarked {
+			if err := s.publishReplicationTargetReadiness(clusterModels.ReplicationTargetReadinessUpdate{
+				PolicyID:              policy.ID,
+				NodeID:                targetNodeID,
+				ExpectedOwnerEpoch:    expectedOwnerEpoch,
+				EvaluatedAt:           s.now().UTC(),
+				Ready:                 false,
+				GenerationID:          generationID,
+				ManifestHash:          result.ManifestHash,
+				RequiredDatasetCount:  result.RequiredDatasetCount,
+				CompletedDatasetCount: 0,
+				LastError:             "replication_generation_promoting",
+				TransitionRunID:       strings.TrimSpace(transitionRunID),
+				Committed:             clusterModels.ReplicationTargetCommittedPromoting,
+			}); err != nil {
+				return result, rollbackCandidateGeneration(fmt.Errorf("mark_replication_target_promoting_failed: %w", err))
+			}
+			promoteMarked = true
+		}
 		promoteErr := s.PromoteStagedReplicationDataset(
 			ctx,
 			item.target,
@@ -4054,6 +4087,7 @@ func (s *Service) replicatePolicyGenerationToTarget(
 			CompletedDatasetCount: result.CompletedDatasetCount,
 			LastError:             compatibilityErr.Error(),
 			TransitionRunID:       strings.TrimSpace(transitionRunID),
+			Committed:             clusterModels.ReplicationTargetCommittedClear,
 		}); readinessErr != nil {
 			compatibilityErr = errors.Join(
 				compatibilityErr,
@@ -4078,6 +4112,7 @@ func (s *Service) replicatePolicyGenerationToTarget(
 			LastVerifiedAt:        &verifiedAt,
 			ReadyUntil:            &readyUntil,
 			TransitionRunID:       strings.TrimSpace(transitionRunID),
+			Committed:             clusterModels.ReplicationTargetCommittedRecord,
 		}); err != nil {
 			return result, fmt.Errorf("checkpoint_transition_target_generation_failed: %w", err)
 		}
@@ -4710,6 +4745,9 @@ func (s *Service) runReplicationLeaseRenewalTick(ctx context.Context) error {
 		if !replicationPolicyAllowsLeaseRenewal(policy) {
 			continue
 		}
+		if replicationPolicyRelinquished(policy) {
+			continue
+		}
 		owner := replicationPolicyOwnerNode(policy)
 		if !nodeOnlineByID(nodeByID, owner) && owner != localNodeID {
 			continue
@@ -4836,6 +4874,9 @@ func (s *Service) runFailoverControllerLeaderTick(
 		status := "offline"
 		if node, ok := nodeByID[owner]; ok {
 			status = strings.ToLower(strings.TrimSpace(node.Status))
+		}
+		if replicationPolicyRelinquished(&policy) {
+			status = "relinquished"
 		}
 		failoverMode := policyFailoverMode(&policy)
 		transitionRunning := transitionStateInProgress(policy.TransitionState) || s.IsPolicyTransitionRunning(policy.ID)
@@ -5098,6 +5139,76 @@ func replicationTargetEligibleForPromotion(
 	return allowStale || now.UTC().Before(target.ReadyUntil.UTC())
 }
 
+type replicationGenerationEvidence struct {
+	GenerationID string
+	OwnerEpoch   uint64
+	ManifestHash string
+	RootCount    int
+	VerifiedAt   time.Time
+	ReadyUntil   time.Time
+}
+
+func replicationTargetCommittedComplete(
+	target *clusterModels.ReplicationPolicyTarget,
+	ownerEpoch uint64,
+) bool {
+	return target != nil && ownerEpoch != 0 &&
+		target.CommittedOwnerEpoch == ownerEpoch &&
+		strings.TrimSpace(target.CommittedGenerationID) != "" &&
+		strings.TrimSpace(target.CommittedManifestHash) != "" &&
+		target.CommittedDatasetCount > 0 &&
+		target.CommittedVerifiedAt != nil && !target.CommittedVerifiedAt.IsZero() &&
+		target.CommittedReadyUntil != nil && !target.CommittedReadyUntil.IsZero()
+}
+
+func replicationTargetForcedEvidence(
+	target *clusterModels.ReplicationPolicyTarget,
+	ownerEpoch uint64,
+) (replicationGenerationEvidence, bool) {
+	if target == nil || target.PromotingSince != nil {
+		return replicationGenerationEvidence{}, false
+	}
+	if replicationTargetGenerationComplete(target, ownerEpoch) {
+		return replicationGenerationEvidence{
+			GenerationID: strings.TrimSpace(target.GenerationID),
+			OwnerEpoch:   target.OwnerEpoch,
+			ManifestHash: strings.TrimSpace(target.ManifestHash),
+			RootCount:    target.RequiredDatasetCount,
+			VerifiedAt:   target.LastVerifiedAt.UTC(),
+			ReadyUntil:   target.ReadyUntil.UTC(),
+		}, true
+	}
+	if replicationTargetCommittedComplete(target, ownerEpoch) {
+		return replicationGenerationEvidence{
+			GenerationID: strings.TrimSpace(target.CommittedGenerationID),
+			OwnerEpoch:   target.CommittedOwnerEpoch,
+			ManifestHash: strings.TrimSpace(target.CommittedManifestHash),
+			RootCount:    target.CommittedDatasetCount,
+			VerifiedAt:   target.CommittedVerifiedAt.UTC(),
+			ReadyUntil:   target.CommittedReadyUntil.UTC(),
+		}, true
+	}
+	return replicationGenerationEvidence{}, false
+}
+
+func replicationTargetMayBePromoted(target *clusterModels.ReplicationPolicyTarget, ownerEpoch uint64) bool {
+	return replicationTargetGenerationComplete(target, ownerEpoch) ||
+		replicationTargetCommittedComplete(target, ownerEpoch)
+}
+
+func replicationTargetForcedEligible(
+	target *clusterModels.ReplicationPolicyTarget,
+	ownerEpoch uint64,
+	now time.Time,
+	allowStale bool,
+) bool {
+	evidence, ok := replicationTargetForcedEvidence(target, ownerEpoch)
+	if !ok {
+		return false
+	}
+	return allowStale || now.UTC().Before(evidence.ReadyUntil)
+}
+
 func replicationPolicyTargetByNode(
 	policy *clusterModels.ReplicationPolicy,
 	nodeID string,
@@ -5122,7 +5233,10 @@ func (s *Service) validateUnsafeFailoverTargetGeneration(
 	if target == nil {
 		return fmt.Errorf("replication_target_not_configured_for_policy")
 	}
-	if !replicationTargetEligibleForPromotion(target, replicationPolicyOwnerEpoch(policy), s.now(), true) {
+	if !replicationTargetForcedEligible(target, replicationPolicyOwnerEpoch(policy), s.now(), true) {
+		if target.PromotingSince != nil {
+			return fmt.Errorf("replication_force_target_generation_promote_unresolved")
+		}
 		return fmt.Errorf("replication_force_target_has_no_complete_verified_generation")
 	}
 	return nil
@@ -5138,6 +5252,26 @@ func bindReplicationTransitionGenerationEvidence(
 		return fmt.Errorf("replication_transition_generation_input_invalid")
 	}
 	target := replicationPolicyTargetByNode(policy, targetNodeID)
+	if !requireTransitionGeneration {
+		evidence, ok := replicationTargetForcedEvidence(target, replicationPolicyOwnerEpoch(policy))
+		if !ok {
+			return fmt.Errorf("replication_transition_target_generation_incomplete")
+		}
+		if transition.GenerationID != "" {
+			if transition.GenerationID != evidence.GenerationID ||
+				transition.GenerationOwnerEpoch != evidence.OwnerEpoch ||
+				transition.GenerationManifest != evidence.ManifestHash ||
+				transition.GenerationRootCount != evidence.RootCount {
+				return fmt.Errorf("replication_transition_target_generation_changed")
+			}
+			return nil
+		}
+		transition.GenerationID = evidence.GenerationID
+		transition.GenerationOwnerEpoch = evidence.OwnerEpoch
+		transition.GenerationManifest = evidence.ManifestHash
+		transition.GenerationRootCount = evidence.RootCount
+		return nil
+	}
 	if !replicationTargetGenerationComplete(target, replicationPolicyOwnerEpoch(policy)) {
 		return fmt.Errorf("replication_transition_target_generation_incomplete")
 	}
@@ -5192,17 +5326,13 @@ func (s *Service) selectFailoverTargetWithReadiness(
 	}
 
 	targets := append([]clusterModels.ReplicationPolicyTarget{}, policy.Targets...)
+	ownerEpoch := replicationPolicyOwnerEpoch(policy)
 	sort.SliceStable(targets, func(i, j int) bool {
 		if requireCompleteGeneration {
-			var left, right time.Time
-			if targets[i].LastVerifiedAt != nil {
-				left = targets[i].LastVerifiedAt.UTC()
-			}
-			if targets[j].LastVerifiedAt != nil {
-				right = targets[j].LastVerifiedAt.UTC()
-			}
-			if !left.Equal(right) {
-				return left.After(right)
+			left, _ := replicationTargetForcedEvidence(&targets[i], ownerEpoch)
+			right, _ := replicationTargetForcedEvidence(&targets[j], ownerEpoch)
+			if !left.VerifiedAt.Equal(right.VerifiedAt) {
+				return left.VerifiedAt.After(right.VerifiedAt)
 			}
 		}
 		if targets[i].Weight == targets[j].Weight {
@@ -5233,12 +5363,7 @@ func (s *Service) selectFailoverTargetWithReadiness(
 		if _, inMaintenance := maintenance[nodeID]; inMaintenance {
 			continue
 		}
-		if requireCompleteGeneration && !replicationTargetEligibleForPromotion(
-			&target,
-			replicationPolicyOwnerEpoch(policy),
-			s.now(),
-			allowStale,
-		) {
+		if requireCompleteGeneration && !replicationTargetForcedEligible(&target, ownerEpoch, s.now(), allowStale) {
 			continue
 		}
 		return nodeID, nil
@@ -5380,7 +5505,7 @@ func (s *Service) EnqueueReplicationPolicyFailover(
 	if ownerNodeID == "" || replicationPolicyOwnerEpoch(policy) == 0 {
 		return fmt.Errorf("replication_policy_owner_missing")
 	}
-	ownerOnline := nodeOnlineByID(nodeByID, ownerNodeID)
+	ownerOnline := nodeOnlineByID(nodeByID, ownerNodeID) && !replicationPolicyRelinquished(policy)
 	if requestMode == replicationFailoverRequestSafe && !ownerOnline {
 		return fmt.Errorf("safe_failover_requires_online_owner_use_force_for_owner_down")
 	}
@@ -5583,7 +5708,7 @@ func (s *Service) requestReplicationPolicyFailover(
 	if ownerNodeID == "" {
 		return fmt.Errorf("replication_policy_owner_missing")
 	}
-	ownerOnline := nodeOnlineByID(nodeByID, ownerNodeID)
+	ownerOnline := nodeOnlineByID(nodeByID, ownerNodeID) && !replicationPolicyRelinquished(policy)
 	if requestMode == replicationFailoverRequestSafe && !ownerOnline {
 		return fmt.Errorf("safe_failover_requires_online_owner_use_force_for_owner_down")
 	}
@@ -7526,6 +7651,9 @@ func (s *Service) ReplicationPolicyRuntimeState(
 	policy, err := s.validateLocalTransitionSource(policyID, expectedOwnerEpoch, transitionRunID)
 	if err != nil {
 		return false, err
+	}
+	if running, ok := s.relinquishedGuestRunning(policy.ID, expectedOwnerEpoch); ok {
+		return running, nil
 	}
 	switch strings.TrimSpace(policy.GuestType) {
 	case clusterModels.ReplicationGuestTypeVM:
@@ -10024,7 +10152,7 @@ func (s *Service) selfFenceReplicationLeasesForLocalNode(
 
 		fenceReason := replicationFenceReasonPolicyOwnerMismatch
 		if expectedOwner == localNodeID {
-			if expectedEpoch == 0 {
+			if expectedEpoch == 0 || replicationPolicyRelinquished(&policy) {
 				s.invalidateReplicationLeaseAuthority(policy.ID)
 				observations[policy.ID] = observation
 				fenceErr = errors.Join(fenceErr, s.selfFenceReplicationPolicy(
@@ -10190,7 +10318,7 @@ func (s *Service) recoverCrashedReplicationGuests(ctx context.Context) error {
 			continue
 		}
 		expectedOwner := replicationPolicyOwnerNode(&policy)
-		if expectedOwner == "" || expectedOwner != localNodeID {
+		if expectedOwner == "" || expectedOwner != localNodeID || replicationPolicyRelinquished(&policy) {
 			continue
 		}
 
@@ -10451,110 +10579,4 @@ func (s *Service) replicationGuestPools(policy *clusterModels.ReplicationPolicy)
 
 	sort.Strings(pools)
 	return pools, nil
-}
-
-func (s *Service) checkLocalPoolHealth(ctx context.Context, localNodeID string) {
-	if s.GZFS == nil || s.GZFS.Zpool == nil {
-		return
-	}
-	if s.poolDownMisses == nil {
-		s.poolDownMisses = make(map[string]int)
-	}
-
-	var policies []clusterModels.ReplicationPolicy
-	if err := s.DB.Where("enabled = ?", true).Find(&policies).Error; err != nil {
-		logger.L.Warn().Err(err).Msg("replication_pool_health_policy_query_failed")
-		return
-	}
-
-	poolCache := make(map[string]*gzfs.ZPool)
-	for _, policy := range policies {
-		if transitionStateInProgress(policy.TransitionState) || s.IsPolicyTransitionRunning(policy.ID) ||
-			strings.EqualFold(strings.TrimSpace(policy.ProtectionState), clusterModels.ReplicationProtectionStateDeleting) ||
-			strings.EqualFold(strings.TrimSpace(policy.ProtectionState), clusterModels.ReplicationProtectionStateSuspended) {
-			continue
-		}
-		expectedOwner := replicationPolicyOwnerNode(&policy)
-		if expectedOwner == "" || expectedOwner != localNodeID {
-			continue
-		}
-
-		if err := s.validateLocalReplicationPolicyLease(&policy); err != nil {
-			continue
-		}
-
-		if !policy.PoolHealthCheck {
-			continue
-		}
-
-		pools, err := s.replicationGuestPools(&policy)
-		if err != nil {
-			logger.L.Warn().Err(err).
-				Uint("policy_id", policy.ID).
-				Uint("guest_id", policy.GuestID).
-				Msg("replication_pool_health_guest_pool_query_failed")
-			continue
-		}
-
-		for _, pool := range pools {
-			p, ok := poolCache[pool]
-			if !ok {
-				var err error
-				p, err = s.GZFS.Zpool.Get(ctx, pool)
-				if err != nil {
-					logger.L.Warn().Err(err).Str("pool", pool).Msg("replication_pool_health_get_failed")
-					continue
-				}
-				if p == nil {
-					continue
-				}
-				poolCache[pool] = p
-			}
-
-			counterKey := replicationPoolHealthCounterKey(policy.ID, pool)
-			state := p.State
-			healthy := state == gzfs.ZPoolStateOnline || state == ""
-			if healthy {
-				s.poolDownMisses[counterKey] = 0
-			} else {
-				misses := s.poolDownMisses[counterKey] + 1
-				if misses > 3 {
-					misses = 3
-				}
-				s.poolDownMisses[counterKey] = misses
-				if misses >= 3 {
-					logger.L.Warn().
-						Str("pool", pool).
-						Str("state", string(state)).
-						Uint("policy_id", policy.ID).
-						Msg("replication_pool_unhealthy_initiating_failover")
-
-					if err := s.enqueueFailoverToLeader(policy.ID, "", replicationFailoverRequestForce, true, false); err != nil {
-						logger.L.Warn().Err(err).Str("pool", pool).Msg("replication_pool_unhealthy_failover_enqueue_failed")
-					} else {
-						s.poolDownMisses[counterKey] = 0
-					}
-				}
-			}
-
-			if p.Size > 0 && p.Alloc < (1<<64)/100 {
-				capacityPct := policy.PoolCapacityPct
-				if capacityPct <= 0 {
-					capacityPct = replicationLowPoolCapacityPercent
-				}
-				usedPercent := int(uint64(p.Alloc) * 100 / uint64(p.Size))
-				if usedPercent > capacityPct {
-					logger.L.Warn().
-						Str("pool", pool).
-						Int("used_pct", usedPercent).
-						Uint("policy_id", policy.ID).
-						Msg("replication_pool_capacity_high_initiating_failover")
-
-					if err := s.enqueueFailoverToLeader(policy.ID, "", replicationFailoverRequestSafe, false, false); err != nil {
-						logger.L.Warn().Err(err).Str("pool", pool).Msg("replication_pool_capacity_failover_enqueue_failed")
-					}
-				}
-			}
-		}
-	}
 }

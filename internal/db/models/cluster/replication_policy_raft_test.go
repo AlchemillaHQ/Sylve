@@ -404,7 +404,7 @@ func TestUpsertReplicationPolicyKeepsZeroSettings(t *testing.T) {
 	)
 	policy := replicationGuestOperationPolicy(1, 101, true)
 	policy.CrashRecovery, policy.CrashRestartMax, policy.PoolHealthCheck, policy.PoolCapacityPct = false, 0, false, 0
-	if err := upsertReplicationPolicy(db, &policy, nil); err != nil {
+	if err := upsertReplicationPolicyVersion(db, &policy, nil, true); err != nil {
 		t.Fatal(err)
 	}
 	check := func(when string, crash bool, restarts int, pool bool, capacity int) {
@@ -421,13 +421,13 @@ func TestUpsertReplicationPolicyKeepsZeroSettings(t *testing.T) {
 	check("create", false, 0, false, 0)
 
 	policy.CrashRecovery, policy.CrashRestartMax, policy.PoolHealthCheck, policy.PoolCapacityPct = true, 5, true, 80
-	if err := upsertReplicationPolicy(db, &policy, nil); err != nil {
+	if err := upsertReplicationPolicyVersion(db, &policy, nil, true); err != nil {
 		t.Fatal(err)
 	}
 	check("upsert on", true, 5, true, 80)
 
 	policy.CrashRecovery, policy.PoolHealthCheck = false, false
-	if err := upsertReplicationPolicy(db, &policy, nil); err != nil {
+	if err := upsertReplicationPolicyVersion(db, &policy, nil, true); err != nil {
 		t.Fatal(err)
 	}
 	check("upsert off", false, 5, false, 80)

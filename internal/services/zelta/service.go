@@ -156,15 +156,20 @@ type Service struct {
 
 	migrationVMImportMu sync.Mutex
 
-	replicationMu      sync.Mutex
-	runningReplication map[uint]struct{}
-	transitionMu       sync.Mutex
-	runningTransitions map[uint]struct{}
-	poolDownMisses     map[string]int
-	failoverWarningMu  sync.Mutex
-	failoverWarnings   map[uint]map[string]struct{}
-	forcedPromotionMu  sync.Mutex
-	forcedPromotions   map[uint]replicationForcedPromotionObservation
+	replicationMu       sync.Mutex
+	runningReplication  map[uint]struct{}
+	transitionMu        sync.Mutex
+	runningTransitions  map[uint]struct{}
+	poolDownMisses      map[string]int
+	poolCapacityHits    map[string]int
+	poolHandoffAt       map[uint]time.Time
+	poolHealthNotices   map[string]string
+	relinquishMu        sync.Mutex
+	relinquishedRunning map[uint]replicationRelinquishedGuest
+	failoverWarningMu   sync.Mutex
+	failoverWarnings    map[uint]map[string]struct{}
+	forcedPromotionMu   sync.Mutex
+	forcedPromotions    map[uint]replicationForcedPromotionObservation
 
 	crashRecoveryWarnings map[uint]string
 
