@@ -16,6 +16,7 @@ import (
 	"time"
 
 	clusterModels "github.com/alchemillahq/sylve/internal/db/models/cluster"
+	"github.com/alchemillahq/sylve/internal/logger"
 	"gorm.io/gorm"
 )
 
@@ -123,6 +124,9 @@ func (s *Service) PrepareReplicationStartup(ctx context.Context) error {
 				return fmt.Errorf("replication_startup_authority_apply_failed: %w", err)
 			}
 			s.setReplicationStartupReady(true)
+			if err := s.completeReplicationUnfreeze(ctx, localNodeID); err != nil {
+				logger.L.Debug().Err(err).Msg("replication_unfreeze_deferred")
+			}
 			return nil
 		}
 
@@ -187,6 +191,9 @@ func (s *Service) ShutdownReplicationFencing(ctx context.Context) error {
 
 func (s *Service) FenceReplicationShutdown(ctx context.Context) error {
 	if s == nil {
+		return nil
+	}
+	if s.replicationFrozenForShutdown() {
 		return nil
 	}
 	if ctx == nil {

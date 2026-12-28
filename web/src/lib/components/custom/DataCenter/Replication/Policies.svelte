@@ -3,6 +3,7 @@
 		createReplicationPolicy,
 		deleteReplicationPolicy,
 		failoverReplicationPolicy,
+		getReplicationHA,
 		listReplicationPolicies,
 		runReplicationPolicy,
 		updateReplicationPolicy,
@@ -23,7 +24,10 @@
 	import * as Table from '$lib/components/ui/table/index.js';
 	import * as Tabs from '$lib/components/ui/tabs/index.js';
 	import type { ClusterNode } from '$lib/types/cluster/cluster';
-	import type { ReplicationPolicy } from '$lib/types/cluster/replication';
+	import type { ReplicationHAStatus, ReplicationPolicy } from '$lib/types/cluster/replication';
+	import { allowed } from '$lib/stores/permissions.svelte';
+	import Claim from './Claim.svelte';
+	import HAStrip from './HAStrip.svelte';
 	import type { SimpleJail } from '$lib/types/jail/jail';
 	import type { SimpleVm } from '$lib/types/vm/vm';
 	import type { Column, Row } from '$lib/types/components/tree-table';
@@ -473,6 +477,15 @@
 	// svelte-ignore state_referenced_locally
 	let policies = $state<ReplicationPolicy[]>(data.policies);
 
+	let ha = $state<ReplicationHAStatus | null>(null);
+	let claimOpen = $state(false);
+	let canModify = $derived(allowed('Sys.Modify', '/'));
+
+	async function refreshHA() {
+		const result = await getReplicationHA().catch(() => null);
+		if (result) ha = result;
+	}
+
 	async function refreshPolicyList() {
 		const generation = ++policyRefreshGeneration;
 		const refreshedPolicies = await listReplicationPolicies();
@@ -487,13 +500,16 @@
 		(value) => {
 			if (!value) return;
 			void refreshPolicyList().catch(() => undefined);
+			void refreshHA();
 			reload = false;
 		}
 	);
 
 	onMount(() => {
+		void refreshHA();
 		const timer = window.setInterval(() => {
 			freshnessNow = Date.now();
+			void refreshHA();
 			if (periodicRefreshRunning || policySaving) return;
 
 			periodicRefreshRunning = true;
@@ -977,6 +993,10 @@
 		() =>
 			nodes.find((node) => node.nodeUUID === selectedPolicyOwnerNodeId)?.fence?.state === 'armed'
 	);
+	let selectedPolicyFreeze = $derived(
+		ha?.freezes.find((freeze) => freeze.nodeId === selectedPolicyOwnerNodeId) ?? null
+	);
+
 	let failoverNeedsOwnerOff = $derived(
 		failoverModal.mode === 'force' && !selectedPolicyOwnerOnline && !selectedPolicyOwnerFenced
 	);
@@ -1041,12 +1061,23 @@
 					transitionState: string;
 					isSyncing: boolean;
 					haReasons: string[];
+					frozen: boolean;
 				};
 				const icons = [];
 				if (row.enabled) {
 					icons.push(renderWithIcon('mdi:check-circle', 'Enabled', 'text-green-500'));
 				} else {
 					icons.push(renderWithIcon('mdi:close-circle', 'Disabled', 'text-red-500'));
+				}
+				if (row.frozen) {
+					icons.push(
+						renderWithIcon(
+							'mdi:snowflake',
+							'Frozen',
+							'text-sky-500',
+							'The active node is frozen, so this guest doesn’t fail over'
+						)
+					);
 				}
 
 				const transitionState = String(row.transitionState || 'none');
@@ -1223,6 +1254,7 @@
 					(target) => target.state === 'pending' && target.statusLabel === 'Syncing'
 				),
 				transitionState: policy.transitionState,
+				frozen: !!ha?.freezes.some((freeze) => freeze.nodeId === sourceNode),
 				lastRunAt: policy.lastRunAt,
 				nextRunAt: policy.nextRunAt
 			};
@@ -1874,6 +1906,21 @@
 		</Button>
 	{/if}
 
+	{#if type === 'claim' && selectedPolicyId > 0 && !selectedPolicyOwnerOnline && ha?.supported}
+		<Button
+			onclick={() => (claimOpen = true)}
+			size="sm"
+			variant="outline"
+			class="h-6"
+			disabled={!canModify || ha.state !== 'armed' || !selectedPolicy?.enabled}
+		>
+			<div class="flex items-center">
+				<span class="icon-[mdi--hand-back-right-outline] mr-1 h-4 w-4"></span>
+				<span>Claim</span>
+			</div>
+		</Button>
+	{/if}
+
 	{#if type === 'run' && selectedPolicyId > 0}
 		<Button
 			onclick={runNow}
@@ -1926,10 +1973,15 @@
 		</Button>
 
 		{@render actionButtons('failover')}
+		{@render actionButtons('claim')}
 		{@render actionButtons('run')}
 		{@render actionButtons('edit')}
 		{@render actionButtons('delete')}
 	</div>
+
+	{#if ha?.supported}
+		<HAStrip {ha} {nodes} {canModify} onChange={refreshHA} />
+	{/if}
 
 	<div class="flex h-full flex-col overflow-hidden">
 		<TreeTable
@@ -2372,6 +2424,16 @@
 		</Dialog.Footer>
 	</Dialog.Content>
 </Dialog.Root>
+
+{#if claimOpen && selectedPolicy}
+	<Claim
+		bind:open={claimOpen}
+		policy={selectedPolicy}
+		{nodes}
+		freeze={selectedPolicyFreeze}
+		onDone={() => (reload = true)}
+	/>
+{/if}
 
 <Dialog.Root bind:open={failoverModalOpen}>
 	<Dialog.Content

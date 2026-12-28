@@ -89,6 +89,7 @@ type Deps struct {
 	Telemetry       *gorm.DB
 	Cluster         MaintenanceCluster
 	Replication     MaintenanceReplication
+	Freezer         ReplicationFreezer
 	Migration       MaintenanceMigration
 	ResumeAutostart func(context.Context) error
 }
@@ -124,6 +125,7 @@ type Service struct {
 	tasks           TaskRecorder
 	cluster         MaintenanceCluster
 	replication     MaintenanceReplication
+	freeze          ReplicationFreezer
 	migration       MaintenanceMigration
 	pollInterval    time.Duration
 	proposalRetry   time.Duration
@@ -165,6 +167,7 @@ func NewService(database *gorm.DB, deps Deps) *Service {
 		tasks:           deps.Tasks,
 		cluster:         deps.Cluster,
 		replication:     deps.Replication,
+		freeze:          deps.Freezer,
 		migration:       deps.Migration,
 		pollInterval:    2 * time.Second,
 		proposalRetry:   2 * time.Second,
@@ -617,6 +620,7 @@ type activeOperation struct {
 	timer    *time.Timer
 	phase    string
 	awaiting bool
+	frozen   bool
 
 	placements  map[string]GuestPlacement
 	maintenance bool
@@ -727,6 +731,18 @@ func (a *activeOperation) getPhase() string {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return a.phase
+}
+
+func (a *activeOperation) setFrozen(frozen bool) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.frozen = frozen
+}
+
+func (a *activeOperation) isFrozen() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.frozen
 }
 
 func (a *activeOperation) setAwaiting(awaiting bool) {

@@ -116,6 +116,7 @@ type ReplicationPolicy struct {
 	TransitionGenerationOwnerEpoch uint64                    `json:"transitionGenerationOwnerEpoch"`
 	TransitionGenerationManifest   string                    `json:"transitionGenerationManifest"`
 	TransitionGenerationRootCount  int                       `gorm:"not null;default:0" json:"transitionGenerationRootCount"`
+	TransitionOwnerOffRunID        string                    `gorm:"not null;default:''" json:"-"`
 	HAEligible                     bool                      `gorm:"-" json:"haEligible"`
 	HADegraded                     bool                      `gorm:"-" json:"haDegraded"`
 	HAReasons                      []string                  `gorm:"-" json:"haReasons"`
@@ -189,6 +190,7 @@ type ReplicationLease struct {
 	UpdatedAt   time.Time `gorm:"autoUpdateTime" json:"updatedAt"`
 
 	AuthorityToken string `gorm:"-" json:"authorityToken,omitempty"`
+	GuestRunning   *bool  `gorm:"-" json:"guestRunning,omitempty"`
 }
 
 // ReplicationGuestOperation is a durable, Raft-replicated exclusion lock for
@@ -381,6 +383,7 @@ type ReplicationOwnershipTransitionPayload struct {
 	Transition                     ReplicationPolicyTransition `json:"transition"`
 	ProtectionState                string                      `json:"protectionState,omitempty"`
 	OwnerOffConfirmed              bool                        `json:"ownerOffConfirmed,omitempty"`
+	Claim                          bool                        `json:"claim,omitempty"`
 }
 
 // ReplicationDisabledOwnerReassignment moves the dormant ownership metadata
@@ -441,6 +444,8 @@ type ReplicationPolicyTransitionBegin struct {
 	ExpectedOwnerEpoch uint64                      `json:"expectedOwnerEpoch"`
 	Transition         ReplicationPolicyTransition `json:"transition"`
 	ProtectionState    string                      `json:"protectionState,omitempty"`
+	Claim              bool                        `json:"claim,omitempty"`
+	OwnerOffConfirmed  bool                        `json:"ownerOffConfirmed,omitempty"`
 }
 
 func ValidReplicationGuestType(v string) bool {
@@ -2242,8 +2247,24 @@ func applyReplicationOwnershipTransitionVersion(db *gorm.DB, payload *Replicatio
 				return fmt.Errorf("replication_force_target_generation_changed")
 			}
 		}
-		if version >= 3 && payload.Transition.AllowUnsafe {
+		verifiedStopped := false
+		if version >= 4 {
+			stopped, err := requireReplicationHACommitTxn(tx, &policy, payload)
+			if err != nil {
+				return err
+			}
+			verifiedStopped = stopped
+		}
+		if version >= 3 && payload.Transition.AllowUnsafe && !verifiedStopped {
 			if err := requirePreviousOwnerFencedTxn(tx, &policy, payload); err != nil {
+				return err
+			}
+		}
+		if version >= 4 && payload.Claim {
+			if !payload.Transition.AllowUnsafe {
+				return fmt.Errorf("replication_claim_requires_unsafe_transition")
+			}
+			if err := recordReplicationClaimTxn(tx, &policy, payload); err != nil {
 				return err
 			}
 		}

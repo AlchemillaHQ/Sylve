@@ -99,6 +99,33 @@ export const ReplicationEventProgressSchema = z.object({
 	progressPercent: z.number().nullable().optional()
 });
 
+export const ReplicationNodeFreezeSchema = z.object({
+	nodeId: z.string(),
+	hostname: z.string().default(''),
+	reason: z.string().default(''),
+	runningPolicies: z
+		.array(z.number().int())
+		.nullish()
+		.transform((value) => value ?? []),
+	guestsVerifiedStopped: z.boolean().default(false),
+	requestedAt: z.string().default(''),
+	updatedAt: z.string().default('')
+});
+
+export const ReplicationHAStatusSchema = z.object({
+	state: z.string().default('armed'),
+	mode: z.string().default(''),
+	requestedBy: z.string().default(''),
+	reason: z.string().default(''),
+	updatedAt: z.string().default(''),
+	supported: z.boolean().default(false),
+	shutdownPolicy: z.string().default('conditional'),
+	freezes: z
+		.array(ReplicationNodeFreezeSchema)
+		.nullish()
+		.transform((value) => value ?? [])
+});
+
 export type ReplicationGuestType = z.infer<typeof ReplicationGuestTypeSchema>;
 export type ReplicationSourceMode = z.infer<typeof ReplicationSourceModeSchema>;
 export type ReplicationFailbackMode = z.infer<typeof ReplicationFailbackModeSchema>;
@@ -106,3 +133,5 @@ export type ReplicationFailoverMode = z.infer<typeof ReplicationFailoverModeSche
 export type ReplicationPolicy = z.infer<typeof ReplicationPolicySchema>;
 export type ReplicationEvent = z.infer<typeof ReplicationEventSchema>;
 export type ReplicationEventProgress = z.infer<typeof ReplicationEventProgressSchema>;
+export type ReplicationNodeFreeze = z.infer<typeof ReplicationNodeFreezeSchema>;
+export type ReplicationHAStatus = z.infer<typeof ReplicationHAStatusSchema>;

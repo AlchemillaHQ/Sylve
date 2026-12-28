@@ -226,6 +226,11 @@ func canNodeMutateProtectedGuest(
 		return false, nil
 	}
 
+	if haState, err := clusterModels.CurrentReplicationHAState(db); err == nil &&
+		haState.State != clusterModels.ReplicationHAStateArmed && haState.Mode == clusterModels.ReplicationHAModeIgnore {
+		return true, nil
+	}
+
 	if policy.OwnerEpoch == 0 {
 		return false, fmt.Errorf("replication_policy_owner_epoch_missing")
 	}

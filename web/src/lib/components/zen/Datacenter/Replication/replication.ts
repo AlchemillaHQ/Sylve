@@ -369,6 +369,39 @@ export function inputOf(
 }
 
 const MESSAGES: [string, string][] = [
+	[
+		'previous_owner_frozen',
+		'The active node is frozen for planned downtime, so Force Recovery is off. Use Claim once you’ve checked the node.'
+	],
+	['replication_ha_disarmed', 'HA is disarmed. Re-arm it first.'],
+	[
+		'replication_ha_disarm_transition_in_progress',
+		'A guest is moving between nodes. Wait for that to finish, then disarm HA.'
+	],
+	['replication_ha_arm_requires_arming', 'HA isn’t being re-armed. Try again.'],
+	['invalid_replication_ha_mode', 'Choose how guests behave while HA is disarmed.'],
+	['invalid_ha_shutdown_policy', 'Choose a shutdown policy.'],
+	['replication_claim_owner_online_use_move', 'The active node is online. Use Move instead.'],
+	[
+		'replication_claim_owner_not_offline_long_enough',
+		'The active node hasn’t been offline long enough for its fencing to have reset it. Wait, or confirm it’s powered off.'
+	],
+	[
+		'replication_claim_owner_powered_off_confirmation_required',
+		'Confirm that the active node is powered off. Its guests may still be running.'
+	],
+	[
+		'replication_claim_target_promote_partial',
+		'That target was taking a new copy when the active node failed, and only part of it changed. Pick another target, or clean it up by hand.'
+	],
+	[
+		'replication_claim_guest_operation_held_by_live_node',
+		'A restore or migration of this guest is still running on another node.'
+	],
+	[
+		'replication_guest_operation_holder_still_active',
+		'A restore or migration of this guest is still running on another node.'
+	],
 	['cluster_requires_min_three_voters', 'Replication needs at least 3 voting cluster nodes.'],
 	['policy_requires_min_one_target', 'Add at least one target node.'],
 	['policy_requires_min_two_targets', 'Add at least one target node.'],

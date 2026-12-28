@@ -10,7 +10,7 @@
 
 import { storage } from '$lib';
 import { getClusterResourcesResult, getNodesResult } from '$lib/api/cluster/cluster';
-import { listReplicationPolicies } from '$lib/api/cluster/replication';
+import { getReplicationHA, listReplicationPolicies } from '$lib/api/cluster/replication';
 import { allowed } from '$lib/stores/permissions.svelte';
 import {
 	ClusterNodeSchema,
@@ -18,7 +18,11 @@ import {
 	type ClusterNode,
 	type NodeResource
 } from '$lib/types/cluster/cluster';
-import { ReplicationPolicySchema, type ReplicationPolicy } from '$lib/types/cluster/replication';
+import {
+	ReplicationPolicySchema,
+	type ReplicationHAStatus,
+	type ReplicationPolicy
+} from '$lib/types/cluster/replication';
 import { SEVEN_DAYS } from '$lib/utils';
 import { cachedFetch, updateCache } from '$lib/utils/http';
 import { useInterval, watch } from 'runed';
@@ -58,6 +62,7 @@ export class ReplicationData {
 	policies = $state.raw<ReplicationPolicy[] | null>(null);
 	nodes = $state.raw<ClusterNode[] | null>(null);
 	resources = $state.raw<NodeResource[] | null>(null);
+	ha = $state.raw<ReplicationHAStatus | null>(null);
 	failed = $state({ policies: false, nodes: false, resources: false });
 	refreshing = $state(false);
 	destroyed = false;
@@ -118,10 +123,21 @@ export class ReplicationData {
 		this.#remember();
 	}
 
+	async loadHA() {
+		const result = await getReplicationHA().catch(() => null);
+		if (this.destroyed || !result) return;
+		this.ha = result;
+	}
+
 	async refresh() {
 		if (this.refreshing) return;
 		this.refreshing = true;
-		await Promise.allSettled([this.loadPolicies(), this.loadNodes(), this.loadResources()]);
+		await Promise.allSettled([
+			this.loadPolicies(),
+			this.loadNodes(),
+			this.loadResources(),
+			this.loadHA()
+		]);
 		if (!this.destroyed) this.refreshing = false;
 	}
 }

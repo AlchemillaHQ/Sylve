@@ -48,12 +48,16 @@ func (s *Service) run(a *activeOperation, op *models.PowerOperation) error {
 		}
 		s.draining.Store(true)
 	}
+	if err := s.freezeReplication(a, op); err != nil {
+		return err
+	}
 	if err := s.drain(a, op); err != nil {
 		return err
 	}
 	if a.isCancelled() {
 		return errCancelled
 	}
+	s.confirmReplicationFreeze(a, op)
 	if op.Maintenance {
 		if err := s.activateMaintenance(op); err != nil {
 			return err
@@ -405,6 +409,7 @@ func (s *Service) finish(a *activeOperation, op *models.PowerOperation, cause er
 	}
 	now := s.now()
 	if status != models.PowerStatusSuccess {
+		s.releaseReplicationFreeze(a, op)
 		if err := s.DB.Model(&models.PowerOperationGuest{}).
 			Where("operation_id = ? AND status = ?", op.ID, models.PowerGuestStatusPending).
 			Update("status", models.PowerGuestStatusSkipped).Error; err != nil {

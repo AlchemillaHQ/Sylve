@@ -55,7 +55,10 @@ func forgetClusterMemberTxn(tx *gorm.DB, p *ClusterMemberRemoval) error {
 	if err := tx.Where("node_id = ?", nodeID).Delete(&NodeMaintenance{}).Error; err != nil {
 		return err
 	}
-	return tx.Where("node_id = ?", nodeID).Delete(&NodeFence{}).Error
+	if err := tx.Where("node_id = ?", nodeID).Delete(&NodeFence{}).Error; err != nil {
+		return err
+	}
+	return tx.Where("node_id = ?", nodeID).Delete(&ReplicationNodeFreeze{}).Error
 }
 
 func removeClusterMemberTxn(tx *gorm.DB, p *ClusterMemberRemoval) error {

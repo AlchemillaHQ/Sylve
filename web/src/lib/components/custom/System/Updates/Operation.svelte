@@ -393,8 +393,9 @@
 						</p>{/if}
 					{#if sylveUpdate}
 						<p class="text-muted-foreground text-xs leading-relaxed">
-							Sylve will restart to apply this update. Replication-protected guests may stop or fail
-							over. Back up configuration and data first; no automatic rollback is performed.
+							Sylve will restart to apply this update. Replication-protected guests keep running and
+							don’t fail over. Back up configuration and data first; no automatic rollback is
+							performed.
 						</p>
 					{/if}
 					<div class="grid items-center gap-3 {sylveUpdate ? '' : 'sm:grid-cols-2 sm:gap-x-6'}">

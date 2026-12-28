@@ -8,7 +8,8 @@
  * under sponsorship from the FreeBSD Foundation.
  */
 
-import type { NodeFence } from '$lib/types/system/fencing';
+import type { NodeFence, NodeFreeze } from '$lib/types/system/fencing';
+import { dateToAgo } from '$lib/utils/time';
 
 export type FenceTone = 'ok' | 'muted' | 'warn' | 'danger';
 
@@ -105,7 +106,7 @@ export function fenceSummary(fence: NodeFence | null | undefined): FenceSummary 
 			return {
 				label: `${mode} · Disarming`,
 				tone: 'warn',
-				detail: 'Stopping guests before disarming.',
+				detail: 'Disarming the watchdog.',
 				icon: 'icon-[mdi--shield-sync-outline]'
 			};
 		case 'disarmed':
@@ -123,4 +124,38 @@ export function fenceSummary(fence: NodeFence | null | undefined): FenceSummary 
 				icon: 'icon-[mdi--shield-off-outline]'
 			};
 	}
+}
+
+export function withFreeze(
+	summary: FenceSummary,
+	freeze: NodeFreeze | null | undefined
+): FenceSummary {
+	if (!freeze) return summary;
+	const since = freeze.requestedAt ? ` since ${dateToAgo(freeze.requestedAt)}` : '';
+	return {
+		label: `${summary.label.replace(/ · [^·]+$/, '')} · Frozen`,
+		tone: 'warn',
+		detail: `Frozen${since}: its protected guests don’t fail over while it’s down or restarting.${
+			freeze.guestsVerifiedStopped ? ' Its guests were stopped first.' : ''
+		}`,
+		icon: 'icon-[mdi--snowflake]'
+	};
+}
+
+function freezeCause(reason: string): string {
+	if (reason === 'sylve_stop') return 'when Sylve stopped';
+	if (reason.startsWith('host_power_host_shutdown')) return 'when the host shut down';
+	if (reason.startsWith('host_power_reboot')) return 'for a reboot';
+	if (reason.startsWith('host_power_poweroff')) return 'for a shutdown';
+	return reason ? `(${reason.replaceAll('_', ' ')})` : '';
+}
+
+export function frozePhrase(freeze: { reason: string; requestedAt: string }): string {
+	const when = freeze.requestedAt ? ` ${dateToAgo(freeze.requestedAt)}` : '';
+	const cause = freezeCause(freeze.reason);
+	return `froze${when}${cause ? ` ${cause}` : ''}`;
+}
+
+export function offlinePhrase(lastSeenAt: string | null | undefined): string {
+	return lastSeenAt ? `went offline ${dateToAgo(lastSeenAt)}` : 'is offline';
 }

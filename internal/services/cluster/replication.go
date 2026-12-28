@@ -854,6 +854,13 @@ func (s *Service) BeginReplicationPolicyTransition(
 			}
 		}
 	}
+	err := s.apply("replication_policy_transition", "begin_v2", begin)
+	if !errors.Is(err, ErrClusterProtocolOutdated) {
+		return err
+	}
+	if begin.Claim {
+		return err
+	}
 	return s.apply("replication_policy_transition", "begin", begin)
 }
 
@@ -885,7 +892,11 @@ func (s *Service) CommitReplicationOwnershipTransition(
 			}
 		}
 	}
-	err := s.apply("replication_ownership_transition", "commit_v3", payload)
+	err := s.apply("replication_ownership_transition", "commit_v4", payload)
+	if !errors.Is(err, ErrClusterProtocolOutdated) || payload.Claim {
+		return err
+	}
+	err = s.apply("replication_ownership_transition", "commit_v3", payload)
 	if !errors.Is(err, ErrClusterProtocolOutdated) {
 		return err
 	}

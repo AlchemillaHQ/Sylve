@@ -3167,3 +3167,20 @@ func (s *Service) destroyRemoteSnapshotBestEffort(ctx context.Context, target *c
 
 	return nil
 }
+
+func replicationReadonlyAlreadyFenced(output string) bool {
+	lines := strings.Split(strings.TrimSpace(output), "\n")
+	if len(lines) == 0 || strings.TrimSpace(lines[0]) == "" {
+		return false
+	}
+	for i, line := range lines {
+		fields := strings.Fields(line)
+		if len(fields) < 2 || fields[0] != "on" {
+			return false
+		}
+		if i == 0 && fields[1] != "local" {
+			return false
+		}
+	}
+	return true
+}

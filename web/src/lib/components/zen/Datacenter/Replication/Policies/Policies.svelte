@@ -48,12 +48,16 @@ under sponsorship from the FreeBSD Foundation.
 		scheduleText,
 		type Replica
 	} from '../replication';
+	import Claim from './Claim.svelte';
 	import Editor from './Editor.svelte';
+	import HAStrip from './HAStrip.svelte';
 	import Move from './Move.svelte';
 
 	let { cached }: { cached: ReplicationSeeds } = $props();
 
-	type Dialog = { kind: 'create' } | { kind: 'edit' | 'move' | 'delete' | 'disable'; id: number };
+	type Dialog =
+		| { kind: 'create' }
+		| { kind: 'edit' | 'move' | 'claim' | 'delete' | 'disable'; id: number };
 
 	const data = useReplicationData(untrack(() => cached));
 	const busy = new SvelteMap<number, string>();
@@ -81,6 +85,21 @@ under sponsorship from the FreeBSD Foundation.
 		if (moving(policy)) return 'Wait until the guest has finished moving';
 		if (policy.protectionState === 'deleting') return 'The policy is being deleted';
 		return reasons.find(Boolean) ?? '';
+	}
+
+	function freezeOf(policy: ReplicationPolicy) {
+		return data.ha?.freezes.find((freeze) => freeze.nodeId === ownerOf(policy)) ?? null;
+	}
+
+	function claimBlock(policy: ReplicationPolicy): string {
+		const owner = nodes.find((node) => node.nodeUUID === ownerOf(policy));
+		return blocked(
+			policy,
+			data.ha?.supported ? '' : 'Update Sylve on every node first',
+			policy.enabled ? '' : 'Enable the policy first',
+			owner?.status === 'online' ? 'The active node is online; use Move instead' : '',
+			data.ha && data.ha.state !== 'armed' ? 'HA is disarmed' : ''
+		);
 	}
 
 	function runBlock(policy: ReplicationPolicy): string {
@@ -271,6 +290,12 @@ under sponsorship from the FreeBSD Foundation.
 					blocked={moveBlock(policy)}
 					onSelect={() => (dialog = { kind: 'move', id: policy.id })}
 				/>
+				<MenuAction
+					label="Claim…"
+					icon="icon-[mdi--hand-back-right-outline]"
+					blocked={claimBlock(policy)}
+					onSelect={() => (dialog = { kind: 'claim', id: policy.id })}
+				/>
 				<DropdownMenu.Separator />
 				<MenuAction
 					label="Edit"
@@ -357,6 +382,12 @@ under sponsorship from the FreeBSD Foundation.
 			<span class="text-muted-foreground line-clamp-2 text-xs break-words" title={result.detail}
 				>{result.detail}</span
 			>
+			{#if freezeOf(policy)}
+				<span class="flex items-center gap-1 text-xs text-sky-700 dark:text-sky-400">
+					<span class="icon-[mdi--snowflake] size-3.5 shrink-0" aria-hidden="true"></span>
+					Frozen on {nodeName(nodes, ownerOf(policy))}
+				</span>
+			{/if}
 		</div>
 	{/if}
 {/snippet}
@@ -506,6 +537,9 @@ under sponsorship from the FreeBSD Foundation.
 			</Button>
 		</div>
 	</header>
+	{#if data.ha?.supported}
+		<HAStrip ha={data.ha} {nodes} {block} onChange={() => data.loadHA()} />
+	{/if}
 	{#if data.failed.policies && !policies}
 		<div
 			class="bg-card mb-4 flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3 text-sm"
@@ -572,6 +606,15 @@ under sponsorship from the FreeBSD Foundation.
 			guest={guestName(policy)}
 			onClose={() => (dialog = null)}
 			onDone={() => void data.loadPolicies()}
+		/>
+	{:else if dialog.kind === 'claim'}
+		<Claim
+			{policy}
+			{nodes}
+			guest={guestName(policy)}
+			freeze={freezeOf(policy)}
+			onClose={() => (dialog = null)}
+			onDone={() => void data.refresh()}
 		/>
 	{:else if dialog.kind === 'disable'}
 		<Confirm

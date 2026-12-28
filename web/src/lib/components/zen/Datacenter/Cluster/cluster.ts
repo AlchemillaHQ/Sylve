@@ -11,7 +11,7 @@
 import type { ClusterDetails, ClusterNode, PeerRemovalConflict } from '$lib/types/cluster/cluster';
 import type { APIResponse } from '$lib/types/common';
 import type { NodeMaintenance } from '$lib/types/system/power';
-import { fenceSummary, type FenceSummary } from '$lib/utils/system/fencing';
+import { fenceSummary, withFreeze, type FenceSummary } from '$lib/utils/system/fencing';
 import { getClusterJoinErrorMessage } from '$lib/utils/cluster';
 
 export type Member = {
@@ -64,7 +64,7 @@ export function members(details: ClusterDetails, nodes: ClusterNode[]): Member[]
 			commit: known?.sylveCommit?.trim() ?? '',
 			guests: node.guestIDs?.length ?? known?.guestIDs?.length ?? 0,
 			maintenance: known?.maintenance ?? null,
-			fence: fenceSummary(known?.fence)
+			fence: withFreeze(fenceSummary(known?.fence), known?.freeze)
 		};
 	});
 }

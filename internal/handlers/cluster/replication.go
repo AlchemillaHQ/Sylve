@@ -108,6 +108,12 @@ func replicationPolicyErrorDetails(operation string, err error) (int, string, st
 		"_disabled",
 		"owner_missing",
 		"epoch_exhausted",
+		"frozen",
+		"ha_disarm",
+		"ha_arm",
+		"replication_claim_",
+		"promote_unresolved",
+		"protocol_outdated",
 	) {
 		message := operation
 		if strings.Contains(errorText, "transition_already_running") {

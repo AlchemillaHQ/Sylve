@@ -230,7 +230,7 @@ func (s *Service) revalidateForcedPromotion(
 	if err != nil {
 		return 0, err
 	}
-	if !decision.Ready {
+	if !decision.Ready && !replicationTransitionIsClaim(transition) {
 		s.logForcedPromotionDecision(policyID, previousOwner, decision)
 		return 0, fmt.Errorf("replication_force_promotion_barrier_not_elapsed")
 	}

@@ -877,6 +877,9 @@ func (s *Service) runReplicationSchedulingLoop(ctx context.Context) {
 					return err
 				}
 			}
+			if err := s.completeReplicationUnfreeze(ctx, strings.TrimSpace(s.Cluster.LocalNodeID())); err != nil {
+				logger.L.Debug().Err(err).Msg("replication_unfreeze_deferred")
+			}
 			if err := s.recoverCrashedReplicationGuests(ctx); err != nil {
 				return err
 			}
@@ -895,6 +898,7 @@ func (s *Service) runReplicationLeaderControlLoop(ctx context.Context) {
 		}
 		s.reportAutoForceFencingGaps()
 		s.runReplicationMutation(ctx, "replication_leader_control_tick_failed", func(ctx context.Context) error {
+			s.advanceReplicationHAArming(ctx)
 			if err := s.runTransitionRecoveryTick(ctx); err != nil {
 				return err
 			}
@@ -2155,6 +2159,11 @@ func (s *Service) fenceReplicationDatasetRoots(
 ) error {
 	var fenceErr error
 	for _, dataset := range datasets {
+		if current, getErr := utils.RunCommandWithContext(
+			ctx, "zfs", "get", "-H", "-o", "value,source", "-r", "-t", "filesystem,volume", "readonly", dataset,
+		); getErr == nil && replicationReadonlyAlreadyFenced(current) {
+			continue
+		}
 		subtreeOutput, listErr := utils.RunCommandWithContext(
 			ctx, "zfs", "list", "-H", "-o", "name", "-r", "-t", "filesystem,volume", dataset,
 		)
@@ -4792,7 +4801,7 @@ func (s *Service) runReplicationLeaseRenewalTick(ctx context.Context) error {
 			owners = append(owners, owner)
 		}
 	}
-	tokens := s.fetchReplicationAuthorityTokens(ctx, owners)
+	tokens, reports := s.fetchReplicationAuthorityTokens(ctx, owners)
 
 	now := s.now().UTC()
 	renewals := make([]clusterModels.ReplicationLease, 0, len(policies))
@@ -4828,6 +4837,7 @@ func (s *Service) runReplicationLeaseRenewalTick(ctx context.Context) error {
 			LastReason:     "leader_renew",
 			LastActor:      localNodeID,
 			AuthorityToken: token,
+			GuestRunning:   replicationReportedRunning(reports, owner, policy.ID),
 		})
 	}
 
@@ -4883,6 +4893,14 @@ func (s *Service) runFailoverControllerLeaderTick(
 	ctx context.Context,
 	evaluate replicationPolicyHAEvaluator,
 ) error {
+	if !s.replicationHAArmed() {
+		s.resetForcedPromotionObservations()
+		return nil
+	}
+	freezes, err := s.Cluster.NodeFreezes()
+	if err != nil {
+		return err
+	}
 	nodes, err := s.Cluster.Nodes()
 	if err != nil {
 		return err
@@ -4960,6 +4978,25 @@ func (s *Service) runFailoverControllerLeaderTick(
 					Status:       replicationEventStatusDegraded,
 					Message:      "owner_in_maintenance_promotion_suppressed",
 					Error:        "owner_node_in_maintenance",
+					SourceNodeID: owner,
+					GuestType:    policy.GuestType,
+					GuestID:      policy.GuestID,
+					StartedAt:    now,
+					CompletedAt:  &now,
+				})
+			}
+			continue
+		}
+		if _, ownerFrozen := freezes[owner]; ownerFrozen && status != "online" && !transitionRunning {
+			s.resetForcedPromotionObservation(policy.ID)
+			s.downMissesReset(policy.ID)
+			if failoverMode != clusterModels.ReplicationFailoverManual {
+				s.createFailoverWarningOnce(policy.ID, owner, clusterModels.ReplicationEvent{
+					PolicyID:     &policy.ID,
+					EventType:    "failover",
+					Status:       replicationEventStatusDegraded,
+					Message:      "owner_frozen_promotion_suppressed",
+					Error:        "owner_node_frozen",
 					SourceNodeID: owner,
 					GuestType:    policy.GuestType,
 					GuestID:      policy.GuestID,
@@ -5588,6 +5625,11 @@ func (s *Service) EnqueueReplicationPolicyFailover(
 		return fmt.Errorf("safe_failover_requires_online_owner_use_force_for_owner_down")
 	}
 	unsafeFailover := replicationFailoverAllowUnsafe(requestMode, ownerOnline)
+	if unsafeFailover {
+		if freeze, freezeErr := s.Cluster.NodeFreezeFor(ownerNodeID); freezeErr == nil && freeze != nil {
+			return fmt.Errorf("replication_previous_owner_frozen_use_claim")
+		}
+	}
 	if unsafeFailover && !replicationPolicyRelinquished(policy) && !confirmOwnerOff &&
 		!replicationOwnerFenced(s.replicationNodeFence(ownerNodeID)) {
 		return fmt.Errorf("force_failover_owner_powered_off_confirmation_required")
@@ -5687,6 +5729,7 @@ func (s *Service) EnqueueReplicationPolicyFailover(
 			ExpectedOwnerEpoch: replicationPolicyOwnerEpoch(policy),
 			Transition:         transition,
 			ProtectionState:    clusterModels.ReplicationProtectionStateSuspended,
+			OwnerOffConfirmed:  unsafeFailover && confirmOwnerOff,
 		},
 	); err != nil {
 		return err
@@ -6165,6 +6208,7 @@ func (s *Service) runPolicyOwnershipTransition(
 			ExpectedOwnerEpoch: currentEpoch,
 			Transition:         transition,
 			ProtectionState:    clusterModels.ReplicationProtectionStateSuspended,
+			Claim:              replicationTransitionIsClaim(&transition),
 		},
 	); err != nil {
 		completedAt := s.now().UTC()
@@ -6257,6 +6301,7 @@ func (s *Service) runPolicyOwnershipTransition(
 		// and otherwise promote in the stopped state.
 		originalRunning := false
 		ownerReachable := requireDemoteAck
+		sampled := false
 		if !ownerReachable {
 			if online, onlineErr := s.isClusterNodeOnline(previousOwner); onlineErr == nil {
 				ownerReachable = online
@@ -6290,6 +6335,16 @@ func (s *Service) runPolicyOwnershipTransition(
 					Str("transition_run_id", transition.RunID).
 					Msg("force_failover_runtime_state_unknown_promoting_stopped")
 				originalRunning = false
+			} else {
+				sampled = true
+			}
+		}
+		if !sampled && !requireDemoteAck {
+			if reported, ok := s.replicationRunningReport(policy.ID, currentEpoch); ok {
+				originalRunning = reported
+				logger.L.Info().Uint("policy_id", policy.ID).Bool("running", reported).
+					Str("transition_run_id", transition.RunID).
+					Msg("force_failover_runtime_state_from_last_owner_report")
 			}
 		}
 		transition.OriginalRunning = &originalRunning
@@ -6466,6 +6521,11 @@ func (s *Service) runPolicyOwnershipTransition(
 		if _, barrierErr := s.revalidateForcedPromotion(
 			policy.ID, previousOwner, currentEpoch, targetNodeID, &transition,
 		); barrierErr != nil {
+			if replicationOwnerOffConfirmationMissing(barrierErr, &transition) {
+				barrierErr = markTransitionFailed(barrierErr)
+				updateTransitionEvent(replicationEventStatusFailed, reason+"_owner_off_confirmation_missing", barrierErr, true)
+				return barrierErr
+			}
 			updateTransitionEvent(replicationEventStatusDemoting, reason+"_fence_barrier_pending", barrierErr, false)
 			return barrierErr
 		}
@@ -6557,6 +6617,7 @@ func (s *Service) runPolicyOwnershipTransition(
 			Transition:                   transition,
 			ProtectionState:              clusterModels.ReplicationProtectionStateDegraded,
 			OwnerOffConfirmed:            options.AllowUnsafe && s.ownerOffConfirmed(transition.RunID),
+			Claim:                        replicationTransitionIsClaim(&transition),
 		},
 	)
 	if commitErr != nil {
@@ -8490,10 +8551,23 @@ func (s *Service) validateReplicationTransitionGenerationForActivation(
 	if policy == nil || policy.ID == 0 || policy.GuestID == 0 {
 		return fmt.Errorf("invalid_replication_activation_policy")
 	}
-	generationID := strings.TrimSpace(policy.TransitionGenerationID)
-	manifestHash := strings.TrimSpace(policy.TransitionGenerationManifest)
-	if generationID == "" || manifestHash == "" ||
-		policy.TransitionGenerationOwnerEpoch == 0 || policy.TransitionGenerationRootCount <= 0 {
+	return s.verifyLocalReplicationGeneration(ctx, policy, replicationGenerationEvidence{
+		GenerationID: strings.TrimSpace(policy.TransitionGenerationID),
+		OwnerEpoch:   policy.TransitionGenerationOwnerEpoch,
+		ManifestHash: strings.TrimSpace(policy.TransitionGenerationManifest),
+		RootCount:    policy.TransitionGenerationRootCount,
+	}, requiredReadonly)
+}
+
+func (s *Service) verifyLocalReplicationGeneration(
+	ctx context.Context,
+	policy *clusterModels.ReplicationPolicy,
+	evidence replicationGenerationEvidence,
+	requiredReadonly string,
+) error {
+	generationID := strings.TrimSpace(evidence.GenerationID)
+	manifestHash := strings.TrimSpace(evidence.ManifestHash)
+	if generationID == "" || manifestHash == "" || evidence.OwnerEpoch == 0 || evidence.RootCount <= 0 {
 		return fmt.Errorf("replication_transition_generation_evidence_missing")
 	}
 	snapshotName, err := replicationGenerationSnapshotName(policy.ID, generationID)
@@ -8504,17 +8578,17 @@ func (s *Service) validateReplicationTransitionGenerationForActivation(
 	if err != nil {
 		return err
 	}
-	if len(datasets) != policy.TransitionGenerationRootCount {
+	if len(datasets) != evidence.RootCount {
 		return fmt.Errorf(
 			"replication_transition_generation_root_count_mismatch expected=%d actual=%d",
-			policy.TransitionGenerationRootCount,
+			evidence.RootCount,
 			len(datasets),
 		)
 	}
 	expected := map[string]string{
 		replicationPropertyPolicyID:   strconv.FormatUint(uint64(policy.ID), 10),
 		replicationPropertyRunID:      generationID,
-		replicationPropertyOwnerEpoch: strconv.FormatUint(policy.TransitionGenerationOwnerEpoch, 10),
+		replicationPropertyOwnerEpoch: strconv.FormatUint(evidence.OwnerEpoch, 10),
 		replicationPropertyRole:       replicationRoleStandby,
 		replicationPropertyState:      replicationStateReady,
 		replicationPropertySnapshot:   snapshotName,
@@ -8598,7 +8672,7 @@ func (s *Service) validateReplicationTransitionGenerationForActivation(
 	}
 	actualManifest := replicationSnapshotManifestHash(
 		policy.ID,
-		policy.TransitionGenerationOwnerEpoch,
+		evidence.OwnerEpoch,
 		generationID,
 		manifest,
 	)
@@ -8912,11 +8986,17 @@ func (s *Service) forceKillReplicationJail(ctx context.Context, ctID uint) error
 		return nil
 	}
 
+	wasStopped, flagErr := s.isReplicationGuestIntentionallyStopped(clusterModels.ReplicationGuestTypeJail, ctID)
+	running, runErr := s.isReplicationGuestRunning(clusterModels.ReplicationGuestTypeJail, ctID)
 	if err := s.stopLocalJailIfPresent(ctx, ctID); err != nil {
 		return err
 	}
 
-	if err := s.DB.Model(&jailModels.Jail{}).Where("ct_id = ?", ctID).Update("intentionally_stopped", false).Error; err != nil {
+	intent := false
+	if flagErr == nil && runErr == nil && !running {
+		intent = wasStopped
+	}
+	if err := s.DB.Model(&jailModels.Jail{}).Where("ct_id = ?", ctID).Update("intentionally_stopped", intent).Error; err != nil {
 		return fmt.Errorf("force_kill_jail_reset_intentionally_stopped_failed: %w", err)
 	}
 
@@ -10286,6 +10366,9 @@ func (s *Service) selfFenceReplicationLeasesForLocalNode(
 			if _, graced := s.replicationFencingGraced(policy.ID); graced {
 				continue
 			}
+			if !s.replicationHAArmed() || s.replicationLocalFrozenFor(&policy) {
+				continue
+			}
 			fenceReason = replicationFenceReasonOwnerLeaseInvalid
 		} else {
 			s.invalidateReplicationLeaseAuthority(policy.ID)
@@ -10381,6 +10464,9 @@ func (s *Service) isReplicationGuestIntentionallyStopped(guestType string, guest
 
 func (s *Service) recoverCrashedReplicationGuests(ctx context.Context) error {
 	if s.admitHostPower() != nil {
+		return nil
+	}
+	if !s.replicationHAArmed() || s.localReplicationFreeze() != nil {
 		return nil
 	}
 

@@ -1,7 +1,9 @@
 import {
 	ReplicationEventProgressSchema,
 	ReplicationEventSchema,
+	ReplicationHAStatusSchema,
 	ReplicationPolicySchema,
+	type ReplicationHAStatus,
 	type ReplicationFailoverMode,
 	type ReplicationFailbackMode,
 	type ReplicationGuestType,
@@ -90,6 +92,56 @@ export async function failoverReplicationPolicy(
 		APIResponseSchema,
 		'POST',
 		input
+	);
+}
+
+export type ReplicationClaimInput = {
+	targetNodeId?: string;
+	startGuest?: boolean;
+	confirmOwnerOff?: boolean;
+};
+
+export type ReplicationHAShutdownPolicy = 'conditional' | 'freeze' | 'handoff';
+export type ReplicationHADisarmMode = 'freeze' | 'ignore';
+
+export async function claimReplicationPolicy(
+	id: number,
+	input: ReplicationClaimInput
+): Promise<APIResponse> {
+	return await apiRequestResult(
+		`/cluster/replication/policies/${id}/claim`,
+		APIResponseSchema,
+		'POST',
+		input
+	);
+}
+
+export async function getReplicationHA(): Promise<ReplicationHAStatus> {
+	return await apiRequestData('/cluster/replication/ha', ReplicationHAStatusSchema, 'GET');
+}
+
+export async function disarmReplicationHA(
+	mode: ReplicationHADisarmMode,
+	reason = ''
+): Promise<APIResponse> {
+	return await apiRequestResult('/cluster/replication/ha/disarm', APIResponseSchema, 'POST', {
+		mode,
+		reason
+	});
+}
+
+export async function armReplicationHA(): Promise<APIResponse> {
+	return await apiRequestResult('/cluster/replication/ha/arm', APIResponseSchema, 'POST', {});
+}
+
+export async function setReplicationHAShutdownPolicy(
+	policy: ReplicationHAShutdownPolicy
+): Promise<APIResponse> {
+	return await apiRequestResult(
+		'/cluster/replication/ha/shutdown-policy',
+		APIResponseSchema,
+		'PUT',
+		{ policy }
 	);
 }
 

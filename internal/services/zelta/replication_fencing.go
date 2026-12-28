@@ -88,6 +88,10 @@ type replicationFencingState struct {
 	lastPatErr       string
 	lastArmErr       string
 	lastDeadline     time.Time
+	frozeThisProcess bool
+	reports          map[uint]replicationRunningReport
+	ownedRunning     map[uint]bool
+	ownedRunningAt   time.Time
 	ownerOff         map[string]time.Time
 	kick             chan struct{}
 	startupDefers    int
@@ -97,7 +101,14 @@ type replicationFencingState struct {
 }
 
 type replicationAuthorityTokenResponse struct {
-	Token string `json:"token"`
+	Token   string        `json:"token"`
+	Running map[uint]bool `json:"running,omitempty"`
+}
+
+type replicationRunningReport struct {
+	ownerEpoch uint64
+	running    bool
+	at         time.Time
 }
 
 func (s *Service) SetFencer(fencer replicationFencer) {
@@ -152,12 +163,12 @@ func (s *Service) IssueReplicationAuthorityToken() string {
 	return token
 }
 
-func (s *Service) replicationAuthorityTokenCall(context.Context, string, struct{}) (replicationAuthorityTokenResponse, error) {
+func (s *Service) replicationAuthorityTokenCall(ctx context.Context, _ string, _ struct{}) (replicationAuthorityTokenResponse, error) {
 	token := s.IssueReplicationAuthorityToken()
 	if token == "" {
 		return replicationAuthorityTokenResponse{}, fmt.Errorf("replication_authority_token_unavailable")
 	}
-	return replicationAuthorityTokenResponse{Token: token}, nil
+	return replicationAuthorityTokenResponse{Token: token, Running: s.localOwnedRunningReport(ctx)}, nil
 }
 
 func (s *Service) leaseRenewNowCall(ctx context.Context, _ string, _ struct{}) (struct{}, error) {
@@ -186,6 +197,8 @@ func (s *Service) observeReplicationLeaseCommand(action string, data json.RawMes
 	if s == nil || s.Cluster == nil || s.DB == nil {
 		return
 	}
+	leases := decodeReplicationLeaseCommand(action, data)
+	s.recordReplicationRunningReports(leases)
 	localNodeID := strings.TrimSpace(s.Cluster.LocalNodeID())
 	if localNodeID == "" {
 		return
@@ -196,7 +209,7 @@ func (s *Service) observeReplicationLeaseCommand(action string, data json.RawMes
 	}
 	candidates := make(map[uint]candidate)
 	s.fencing.mu.Lock()
-	for _, lease := range decodeReplicationLeaseCommand(action, data) {
+	for _, lease := range leases {
 		token := strings.TrimSpace(lease.AuthorityToken)
 		if token == "" || strings.TrimSpace(lease.OwnerNodeID) != localNodeID {
 			continue
@@ -282,8 +295,12 @@ func (s *Service) refreshReplicationTokenRegime() bool {
 	return regime
 }
 
-func (s *Service) fetchReplicationAuthorityTokens(ctx context.Context, owners []string) map[string]string {
+func (s *Service) fetchReplicationAuthorityTokens(
+	ctx context.Context,
+	owners []string,
+) (map[string]string, map[string]map[uint]bool) {
 	tokens := make(map[string]string, len(owners))
+	reports := make(map[string]map[uint]bool, len(owners))
 	localNodeID := strings.TrimSpace(s.Cluster.LocalNodeID())
 	var mu sync.Mutex
 	var wg sync.WaitGroup
@@ -295,6 +312,7 @@ func (s *Service) fetchReplicationAuthorityTokens(ctx context.Context, owners []
 		if owner == localNodeID {
 			if token := s.IssueReplicationAuthorityToken(); token != "" {
 				tokens[owner] = token
+				reports[owner] = s.localOwnedRunningReport(ctx)
 			}
 			continue
 		}
@@ -311,11 +329,79 @@ func (s *Service) fetchReplicationAuthorityTokens(ctx context.Context, owners []
 			}
 			mu.Lock()
 			tokens[owner] = strings.TrimSpace(response.Token)
+			if response.Running != nil {
+				reports[owner] = response.Running
+			}
 			mu.Unlock()
 		}(owner)
 	}
 	wg.Wait()
-	return tokens
+	return tokens, reports
+}
+
+func (s *Service) localOwnedRunningReport(ctx context.Context) map[uint]bool {
+	if s.Cluster == nil || s.DB == nil {
+		return nil
+	}
+	s.fencing.mu.Lock()
+	if s.fencing.ownedRunning != nil && s.now().Sub(s.fencing.ownedRunningAt) < replicationFencingRunningMaxAge {
+		cached := make(map[uint]bool, len(s.fencing.ownedRunning))
+		for id, running := range s.fencing.ownedRunning {
+			cached[id] = running
+		}
+		s.fencing.mu.Unlock()
+		return cached
+	}
+	s.fencing.mu.Unlock()
+	localNodeID := strings.TrimSpace(s.Cluster.LocalNodeID())
+	var policies []clusterModels.ReplicationPolicy
+	if err := s.DB.WithContext(ctx).Where("enabled = ?", true).Find(&policies).Error; err != nil {
+		return nil
+	}
+	report := make(map[uint]bool)
+	for i := range policies {
+		policy := &policies[i]
+		if strings.TrimSpace(replicationPolicyOwnerNode(policy)) != localNodeID {
+			continue
+		}
+		running, err := s.isReplicationGuestRunning(policy.GuestType, policy.GuestID)
+		if err != nil {
+			continue
+		}
+		report[policy.ID] = running
+	}
+	s.fencing.mu.Lock()
+	s.fencing.ownedRunning = report
+	s.fencing.ownedRunningAt = s.now()
+	s.fencing.mu.Unlock()
+	return report
+}
+
+func (s *Service) recordReplicationRunningReports(leases []clusterModels.ReplicationLease) {
+	now := s.now()
+	s.fencing.mu.Lock()
+	defer s.fencing.mu.Unlock()
+	if s.fencing.reports == nil {
+		s.fencing.reports = make(map[uint]replicationRunningReport)
+	}
+	for _, lease := range leases {
+		if lease.GuestRunning == nil || lease.PolicyID == 0 {
+			continue
+		}
+		s.fencing.reports[lease.PolicyID] = replicationRunningReport{
+			ownerEpoch: lease.OwnerEpoch, running: *lease.GuestRunning, at: now,
+		}
+	}
+}
+
+func (s *Service) replicationRunningReport(policyID uint, ownerEpoch uint64) (bool, bool) {
+	s.fencing.mu.Lock()
+	defer s.fencing.mu.Unlock()
+	report, ok := s.fencing.reports[policyID]
+	if !ok || report.ownerEpoch != ownerEpoch {
+		return false, false
+	}
+	return report.running, true
 }
 
 func replicationForcedPromotionWaitFor(fence *clusterModels.NodeFence) time.Duration {
@@ -505,6 +591,9 @@ func (s *Service) runReplicationFencingTick(ctx context.Context) {
 	}
 	running := s.refreshReplicationFencingRunning(policies)
 	coverage := s.replicationFencingCoverage(policies, running)
+	if s.localReplicationFreeze() != nil || s.replicationHAState().State == clusterModels.ReplicationHAStateDisarmed {
+		coverage = nil
+	}
 	now := s.now()
 
 	var deadline time.Time
@@ -841,10 +930,29 @@ func (s *Service) rememberOwnerOffConfirmation(runID string) {
 }
 
 func (s *Service) ownerOffConfirmed(runID string) bool {
+	runID = strings.TrimSpace(runID)
+	if runID == "" {
+		return false
+	}
 	s.fencing.mu.Lock()
-	defer s.fencing.mu.Unlock()
-	_, ok := s.fencing.ownerOff[strings.TrimSpace(runID)]
-	return ok
+	_, ok := s.fencing.ownerOff[runID]
+	s.fencing.mu.Unlock()
+	if ok || s.DB == nil {
+		return ok
+	}
+	var persisted int64
+	if err := s.DB.Model(&clusterModels.ReplicationPolicy{}).
+		Where("transition_run_id = ? AND transition_owner_off_run_id = ?", runID, runID).
+		Count(&persisted).Error; err != nil {
+		return false
+	}
+	return persisted > 0
+}
+
+func replicationOwnerOffConfirmationMissing(err error, transition *clusterModels.ReplicationPolicyTransition) bool {
+	return err != nil && transition != nil &&
+		strings.HasPrefix(strings.TrimSpace(transition.Reason), "manual_") &&
+		strings.Contains(err.Error(), "replication_force_previous_owner_not_fenced")
 }
 
 func (s *Service) requireForcedPromotionFence(
@@ -856,6 +964,10 @@ func (s *Service) requireForcedPromotionFence(
 		return nil
 	}
 	if replicationOwnerFenced(s.replicationNodeFence(previousOwner)) {
+		return nil
+	}
+	if freeze, err := s.Cluster.NodeFreezeFor(previousOwner); err == nil && freeze != nil && freeze.GuestsVerifiedStopped &&
+		replicationTransitionIsClaim(transition) {
 		return nil
 	}
 	if transition != nil && transition.Reason != "node_down_auto_force" && s.ownerOffConfirmed(transition.RunID) {
@@ -976,4 +1088,16 @@ func (s *Service) notifyAutoForceInactive(policy clusterModels.ReplicationPolicy
 	}); err != nil {
 		logger.L.Warn().Err(err).Uint("policy_id", policy.ID).Msg("replication_auto_force_inactive_notification_failed")
 	}
+}
+
+func replicationReportedRunning(reports map[string]map[uint]bool, owner string, policyID uint) *bool {
+	report, ok := reports[owner]
+	if !ok {
+		return nil
+	}
+	running, ok := report[policyID]
+	if !ok {
+		return nil
+	}
+	return &running
 }

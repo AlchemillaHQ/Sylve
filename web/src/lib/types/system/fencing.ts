@@ -27,6 +27,13 @@ export const NodeFenceSchema = z.object({
 	updatedAt: z.string().default('')
 });
 
+export const NodeFreezeSchema = z.object({
+	nodeId: z.string(),
+	reason: z.string().default(''),
+	guestsVerifiedStopped: z.boolean().default(false),
+	requestedAt: z.string().default('')
+});
+
 export const FencingTestSchema = z.object({
 	bootId: z.string().default(''),
 	kernel: z.string().default(''),
@@ -62,5 +69,6 @@ export const FencingStatusSchema = z.object({
 });
 
 export type NodeFence = z.infer<typeof NodeFenceSchema>;
+export type NodeFreeze = z.infer<typeof NodeFreezeSchema>;
 export type FencingStatus = z.infer<typeof FencingStatusSchema>;
 export type FencingTest = z.infer<typeof FencingTestSchema>;

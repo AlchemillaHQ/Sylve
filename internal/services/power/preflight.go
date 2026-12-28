@@ -41,6 +41,7 @@ const (
 	WarningQuorumLoss              = "quorum_loss"
 	WarningNodeIsLeader            = "node_is_leader"
 	WarningProtectedGuestsStay     = "protected_guests_no_maintenance"
+	WarningProtectedGuestsFrozen   = "protected_guests_frozen"
 	WarningNoHandoffTarget         = "no_handoff_target"
 )
 
@@ -77,6 +78,8 @@ type Preflight struct {
 	EstimatedSeconds int            `json:"estimatedSeconds"`
 	Blockers         []Blocker      `json:"blockers"`
 	Warnings         []Warning      `json:"warnings"`
+	ShutdownPolicy   string         `json:"shutdownPolicy,omitempty"`
+	SuggestHandoff   bool           `json:"suggestHandoff"`
 }
 
 func (s *Service) PreflightWith(ctx context.Context, req PreflightRequest) (Preflight, error) {
@@ -105,6 +108,12 @@ func (s *Service) PreflightWith(ctx context.Context, req PreflightRequest) (Pref
 		result.Blockers = append(result.Blockers, s.maintenanceBlockers(action)...)
 	}
 	s.clusterWarnings(ctx, &result)
+	if result.Clustered && s.freezeSupported() {
+		result.ShutdownPolicy = s.shutdownPolicy()
+		if policies, err := s.ownedPolicies(ctx); err == nil && len(policies) > 0 {
+			result.SuggestHandoff = suggestsMaintenance(result.ShutdownPolicy, action)
+		}
+	}
 
 	var guests []PlannedGuest
 	if maintenance && result.Clustered {
@@ -179,9 +188,13 @@ func (s *Service) clusterWarnings(ctx context.Context, result *Preflight) {
 	}
 	if !result.Maintenance {
 		if policies, err := s.ownedPolicies(ctx); err == nil && len(policies) > 0 {
-			result.Warnings = append(result.Warnings, Warning{Kind: WarningProtectedGuestsStay,
-				Message: fmt.Sprintf("%d protected %s owned here stay down until the node is back; maintenance would hand them to another node first",
-					len(policies), plural(len(policies), "guest", "guests"))})
+			kind, message := WarningProtectedGuestsStay, fmt.Sprintf("%d protected %s owned here stay down until the node is back; maintenance would hand them to another node first",
+				len(policies), plural(len(policies), "guest", "guests"))
+			if s.freezeSupported() {
+				kind, message = WarningProtectedGuestsFrozen, fmt.Sprintf("%d protected %s owned here are frozen while the node is down: other nodes don't fail them over, and they start again once it's back. Maintenance would hand them to another node first",
+					len(policies), plural(len(policies), "guest", "guests"))
+			}
+			result.Warnings = append(result.Warnings, Warning{Kind: kind, Message: message})
 		}
 	}
 }

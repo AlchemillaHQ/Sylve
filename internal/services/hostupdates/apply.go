@@ -621,7 +621,7 @@ func (s *Service) applyRelease(ctx context.Context, op *models.HostUpdateOperati
 		return err
 	}
 	result.executableHash = plan.Release.SHA256
-	_, _ = fmt.Fprintf(log, "Installed %s %s (%s). Sylve will restart; replication-protected guests may stop or fail over. The previous binary is kept at %s for a manual rollback.\n", plan.Release.Channel, plan.Release.Version, plan.Release.Commit, previous)
+	_, _ = fmt.Fprintf(log, "Installed %s %s (%s). Sylve will restart; replication-protected guests keep running, and the node is frozen so they don't fail over. The previous binary is kept at %s for a manual rollback.\n", plan.Release.Channel, plan.Release.Version, plan.Release.Commit, previous)
 	return nil
 }
 

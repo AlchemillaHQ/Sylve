@@ -31,7 +31,7 @@
 	import { isSuperuser } from '$lib/stores/permissions.svelte';
 	import { endNodeMaintenance, powerExitBlock } from '$lib/stores/power.svelte';
 	import { getClusterLeaveErrorMessage } from '$lib/utils/cluster';
-	import { fenceSummary, type FenceSummary } from '$lib/utils/system/fencing';
+	import { fenceSummary, withFreeze, type FenceSummary } from '$lib/utils/system/fencing';
 	import { handleAPIError, isAPIResponse, removeCache, updateCache } from '$lib/utils/http';
 	import { toast } from 'svelte-sonner';
 	import type { CellComponent } from 'tabulator-tables';
@@ -522,7 +522,7 @@
 				sylveCommit: health?.sylveCommit ?? '',
 				status: health?.status ?? 'offline',
 				maintenance: !!health?.maintenance,
-				fence: fenceSummary(health?.fence),
+				fence: withFreeze(fenceSummary(health?.fence), health?.freeze),
 				guestCount: node.guestIDs?.length ?? health?.guestIDs?.length ?? 0,
 				cpuUsage: health?.cpuUsage ?? 0,
 				memoryUsage: health?.memoryUsage ?? 0,
