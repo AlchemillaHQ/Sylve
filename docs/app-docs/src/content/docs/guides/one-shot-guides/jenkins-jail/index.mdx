@@ -1,0 +1,274 @@
+---
+title: Jenkins in a Jail
+description: Install Jenkins in a Sylve jail on FreeBSD with a dedicated dataset for its home directory.
+---
+
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
+import jenkinsDatasetCreate from './jenkins-dataset-create.webp';
+import jenkinsDatasetCreateZen from './jenkins-dataset-create-zen.webp';
+import jenkinsDatasets from './jenkins-datasets.webp';
+import jenkinsDatasetsZen from './jenkins-datasets-zen.webp';
+import jenkinsJailBasic from './jenkins-jail-basic.webp';
+import jenkinsJailBasicZen from './jenkins-jail-basic-zen.webp';
+import jenkinsJailHardware from './jenkins-jail-hardware.webp';
+import jenkinsJailHardwareZen from './jenkins-jail-hardware-zen.webp';
+import jenkinsJailFstab from './jenkins-jail-fstab.webp';
+import jenkinsJailFstabZen from './jenkins-jail-fstab-zen.webp';
+import jenkinsJailData from './jenkins-jail-data.webp';
+import jenkinsJailDataZen from './jenkins-jail-data-zen.webp';
+import jenkinsDashboard from './jenkins-dashboard.webp';
+import jenkinsJob from './jenkins-job.webp';
+
+This guide builds on [Simple Jail](/guides/one-shot-guides/simple-jail/) and covers only the settings and installation steps that differ when the jail runs Jenkins.
+
+Follow the Simple Jail guide through [Start and verify the jail](/guides/one-shot-guides/simple-jail/#start-and-verify-the-jail), applying the changes below while creating the jail.
+
+Jenkins runs natively inside the jail from the FreeBSD `jenkins-lts` package.
+
+## Changes from Simple Jail
+
+Use the WAN switch, DHCP addressing, FreeBSD 15.x base, and startup settings from Simple Jail, with the changes in this section.
+
+### Basic
+
+<Commander>
+
+On the **Basic** tab, use these values:
+
+- **Jail Name:** `Jenkins`
+- **Hostname:** `jenkins`
+- **Jail ID:** `311`
+- **Description:** `Jenkins automation server`
+
+</Commander>
+
+<Zen>
+
+On the **Basics** step, use these values:
+
+- **Name:** `Jenkins`
+- **ID:** `311`
+- **Hostname:** `jenkins`
+- **Type:** **FreeBSD**
+- **Description:** `Jenkins automation server`
+
+</Zen>
+
+Choose any unused jail ID on your node. Leave the remaining fields as described in [Simple Jail: Basic](/guides/one-shot-guides/simple-jail/#basic).
+
+<ModeImage
+  commander={jenkinsJailBasic}
+  zen={jenkinsJailBasicZen}
+  alt="Create Jail Basic tab with Jail Name Jenkins, Hostname jenkins, Jail ID 311, and the Description Jenkins automation server"
+  zenAlt="New Jail dialog on the Basics step with Name Jenkins, ID 311, Hostname jenkins, Type FreeBSD, and the Description Jenkins automation server"
+/>
+
+### Hardware
+
+Jenkins runs on a JVM and needs more memory than the AdGuard Home example. For a small Jenkins instance, use:
+
+<Commander>
+
+1. Set **CPU Cores** to `1`.
+2. Set **Memory Size** to `2 GiB`.
+3. Set **Boot Order** to `1`.
+4. Enable **Start On Boot**.
+5. Enable **Resource Limits**.
+6. Leave **Custom Devfs Ruleset** disabled.
+
+</Commander>
+
+<Zen>
+
+1. On the **Resources** step, enable **Limit CPU and Memory**.
+2. Set **CPU Cores** to `1`.
+3. Set **Memory** to `2 GiB`.
+4. Set **Boot Order** to `1`.
+5. Enable **Start at Boot**.
+6. Leave **Custom devfs Ruleset** disabled.
+
+</Zen>
+
+The example uses one CPU core and 2 GiB of memory. Larger builds and many plugins need more; adjust the limits later from the jail's [Hardware](/guides/node/jails/hardware/) page. The service configuration below caps the JVM heap at 768 MiB inside that limit.
+
+<ModeImage
+  commander={jenkinsJailHardware}
+  zen={jenkinsJailHardwareZen}
+  alt="Create Jail Hardware tab with CPU Cores 1, Memory Size 2 GiB, Boot Order 1, Start On Boot and Resource Limits enabled, and Custom Devfs Ruleset disabled"
+  zenAlt="Zen New Jail Resources step with Limit CPU and Memory and Start at Boot enabled, CPU Cores 1, Memory 2 GiB, Boot Order 1, and Custom devfs Ruleset off"
+/>
+
+### Advanced
+
+<Commander>
+
+Keep the default allowed options and leave custom lifecycle hooks disabled as described in [Simple Jail: Advanced](/guides/one-shot-guides/simple-jail/#advanced).
+
+</Commander>
+
+<Zen>
+
+Keep the default **Allowed Actions** selection and leave hooks disabled as described in [Simple Jail: Advanced](/guides/one-shot-guides/simple-jail/#advanced).
+
+</Zen>
+
+Jenkins needs no additional jail permissions or lifecycle hooks. Finish creating and starting the jail, then note its assigned IP address. The remaining commands run as `root` inside the Jenkins jail console.
+
+## Create the Jenkins home dataset
+
+Create a ZFS dataset for the Jenkins home directory so configuration, plugins, credentials, jobs, and builds are stored outside the jail root filesystem. Create a parent dataset named `apps` under `zroot` if it does not already exist, then create `jenkins-jail` beneath `zroot/apps`. It mounts at `/zroot/apps/jenkins-jail` on the host:
+
+<ModeImage
+  commander={jenkinsDatasetCreate}
+  zen={jenkinsDatasetCreateZen}
+  alt="Create Filesystem dialog with Name jenkins-jail, Parent zroot/apps, and the other ZFS properties left at their defaults"
+  zenAlt="New File System dialog with Parent zroot/apps, Name jenkins-jail, Mount Point /zroot/apps/jenkins-jail, Quota No limit, Compression Inherit (LZ4), and Encryption Off"
+/>
+
+Confirm the dataset and its host mount point in the File Systems table:
+
+<ModeImage
+  commander={jenkinsDatasets}
+  zen={jenkinsDatasetsZen}
+  alt="ZFS File Systems table with zroot and zroot/apps expanded, showing zroot/apps/jenkins and zroot/apps/jenkins-jail at their host mount points"
+  zenAlt="Storage File Systems table in Zen mode with zroot and apps expanded, showing zroot/apps/jenkins and zroot/apps/jenkins-jail with their host mount points"
+/>
+
+## Install Jenkins and mount its home
+
+In the jail console, update the package catalog and install Jenkins LTS:
+
+```sh
+pkg update
+pkg install -y jenkins-lts
+```
+
+The package installs Jenkins under `/usr/local/share/jenkins`, pulls in OpenJDK 25, creates the `jenkins` user and service, and creates the empty home directory `/usr/local/jenkins`.
+
+Check the `jenkins` UID and GID inside the jail:
+
+```sh
+id jenkins
+```
+
+The package creates UID and GID `818`; use the values printed on your system if they differ.
+
+Stop the jail from its **Summary** page. On the host, give the dataset to that UID and GID:
+
+```sh
+chown -R 818:818 /zroot/apps/jenkins-jail
+```
+
+Mount the dataset at `/usr/local/jenkins` in the jail.
+
+<Commander>
+
+Open the jail's **Options → FSTab Entries**, select **Edit FSTab Entries**, and add this entry:
+
+</Commander>
+
+<Zen>
+
+Open the jail's **Options** tab, find the **Mounts** panel, select **Edit**, and add this line to the `fstab` field:
+
+</Zen>
+
+```text
+/zroot/apps/jenkins-jail /zroot/sylve/jails/311/usr/local/jenkins nullfs rw 0 0
+```
+
+Replace `311` with your jail's ID if you chose a different one.
+
+<ModeImage
+  commander={jenkinsJailFstab}
+  zen={jenkinsJailFstabZen}
+  alt="FSTab Entries dialog for the Jenkins jail with a nullfs entry mounting zroot/apps/jenkins-jail at /zroot/sylve/jails/311/usr/local/jenkins"
+  zenAlt="Mounts — Jenkins dialog in Zen mode with an fstab line mounting zroot/apps/jenkins-jail at /zroot/sylve/jails/311/usr/local/jenkins and a Save Changes button"
+/>
+
+:::caution
+An invalid source path, destination path, or missing destination directory can prevent the jail from starting. If startup fails after this change, remove or correct the fstab entry from the jail's **Options** mount settings.
+:::
+
+Start the jail again and open its console. Confirm the dataset is mounted:
+
+```sh
+mount | grep '/usr/local/jenkins'
+```
+
+The output should show `/zroot/apps/jenkins-jail` on `/usr/local/jenkins` as a `nullfs` mount.
+
+Enable and start Jenkins, capping the JVM heap at 768 MiB:
+
+```sh
+sysrc jenkins_enable=YES
+sysrc jenkins_java_opts="-Xmx768m"
+service jenkins start
+service jenkins status
+```
+
+Confirm Jenkins is listening on port `8080`:
+
+```sh
+sockstat -4 -6 -l | grep ':8080'
+```
+
+Jenkins defaults to port `8080` in the FreeBSD rc script. If the service does not stay running, read its log:
+
+```sh
+tail -n 100 /var/log/jenkins.log
+```
+
+After Jenkins starts, it writes its files into the mounted dataset. You can inspect them in Sylve:
+
+<ModeImage
+  commander={jenkinsJailData}
+  zen={jenkinsJailDataZen}
+  alt="Sylve File Explorer at zroot apps jenkins-jail showing Jenkins home files and folders including jobs, plugins, secrets, users, war, workspace, and config.xml"
+  zenAlt="Storage Explorer in Zen mode at zroot apps jenkins-jail listing Jenkins home folders including .cache, .groovy, .java, jobs, plugins, secrets, updates, userContent, users, war, and workspace plus lastStarted"
+/>
+
+## Complete setup and test a build
+
+Open `http://<jail-ip>:8080/` in a browser. Jenkins asks you to unlock it with the initial administrator password. Read it in the jail console:
+
+```sh
+cat /usr/local/jenkins/secrets/initialAdminPassword
+```
+
+Paste the password into **Administrator password** and select **Continue**. Select **Install suggested plugins** and wait for the installation to finish. Create the first administrator account with an email address and a strong password, confirm the Jenkins URL, and select **Save and Finish**. Select **Start using Jenkins**.
+
+To test builds, create a freestyle job:
+
+1. Select **New Item**, enter `hello-world`, choose **Freestyle project**, and select **OK**.
+2. Under **Build Steps**, select **Add build step** and choose **Execute shell**.
+3. Enter:
+
+   ```sh
+   echo "Hello from Jenkins on Sylve"
+   uname -srm
+   date -u
+   ```
+
+4. Select **Save**, then select **Build Now**.
+5. Wait for build `#1` to finish with a green check, then open its console output to confirm the build ran inside the jail.
+
+The dashboard lists the completed job:
+
+<img
+  src={jenkinsDashboard.src}
+  alt="Jenkins dashboard showing the hello-world job with a successful build #1, an empty build queue, Build Executor Status 0/2, and Jenkins 2.580.3 in the footer"
+/>
+
+Its job page shows the successful build and permalinks:
+
+<img
+  src={jenkinsJob.src}
+  alt="Jenkins hello-world job page showing the green success status, build #1 in the builds sidebar, and permalinks to the last successful build"
+/>
+
+:::caution
+Jenkins runs build code inside the jail and serves plain HTTP on port `8080`. Restrict port `8080` to a trusted network or put a TLS reverse proxy in front of it before exposing it. Jenkins jobs and plugins can run arbitrary code; grant only the access you intend.
+:::
+
+The jail runs Jenkins with its home directory on `zroot/apps/jenkins-jail` and starts with Sylve at boot. Include that dataset in backups with the jail and snapshot it before Jenkins or plugin upgrades.

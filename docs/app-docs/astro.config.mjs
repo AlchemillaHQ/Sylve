@@ -559,6 +559,7 @@ export default defineConfig({
                                 'guides/one-shot-guides/jellyfin-container',
                                 'guides/one-shot-guides/jellyfin-jail',
                                 'guides/one-shot-guides/immich-containers',
+                                'guides/one-shot-guides/jenkins-jail',
                                 'guides/one-shot-guides/rocky-linux-jail',
                                 'guides/one-shot-guides/kde-desktop-jail',
                                 'guides/one-shot-guides/simple-samba-share',
