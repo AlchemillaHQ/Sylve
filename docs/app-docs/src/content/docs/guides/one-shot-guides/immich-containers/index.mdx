@@ -1,0 +1,284 @@
+---
+title: Immich in Containers
+description: Run Immich in a Sylve container stack with ZFS datasets for uploaded media and PostgreSQL data.
+---
+
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
+import immichDatasetCreate from './immich-dataset-create.webp';
+import immichDatasetCreateZen from './immich-dataset-create-zen.webp';
+import immichDatasets from './immich-datasets.webp';
+import immichDatasetsZen from './immich-datasets-zen.webp';
+import immichCatalogSelect from './immich-catalog-select.webp';
+import immichCatalogSelectZen from './immich-catalog-select-zen.webp';
+import immichConfigure from './immich-configure.webp';
+import immichConfigureZen from './immich-configure-zen.webp';
+import immichStackPlan from './immich-stack-plan.webp';
+import immichStackPlanZen from './immich-stack-plan-zen.webp';
+import immichServerStorage from './immich-server-storage.webp';
+import immichServerStorageZen from './immich-server-storage-zen.webp';
+import immichDatabaseStorage from './immich-database-storage.webp';
+import immichDatabaseStorageZen from './immich-database-storage-zen.webp';
+import immichContainerSummary from './immich-container-summary.webp';
+import immichContainerSummaryZen from './immich-container-summary-zen.webp';
+import immichServerDevfs from './immich-server-devfs.webp';
+import immichServerDevfsZen from './immich-server-devfs-zen.webp';
+import immichServerDevfsEdit from './immich-server-devfs-edit.webp';
+import immichServerDevfsEditZen from './immich-server-devfs-edit-zen.webp';
+import immichTranscoding from './immich-transcoding.webp';
+import immichTimeline from './immich-timeline.webp';
+
+This guide creates an Immich photo and video server in a Sylve container stack. The catalog **Immich** app deploys the Immich server, its machine learning service, Redis, and PostgreSQL together on a shared network. Running Immich this way is recommended because it avoids wiring up the multiple services and their dependencies by hand.
+
+The examples use pool `zroot`, node address `192.168.1.174`, and web port `2283`. Substitute the pool and address of your node.
+
+## Before you start
+
+The node needs:
+
+- A usable ZFS pool.
+- The **Firewall** and **Containers** services enabled.
+- Podman installed.
+
+See [Container Creation](/guides/node/containers/creation/#before-you-start) for the packages and service setup. The **With machine learning** choice needs about 2 GiB of extra memory and downloads roughly 1 GiB of models on first use. Choose **Without machine learning** on a smaller node.
+
+## Create the data datasets
+
+<Commander>
+
+Open **Storage → ZFS → Datasets → File Systems** and select **New**.
+
+</Commander>
+
+<Zen>
+
+Open **Storage → File Systems** and select **New File System**.
+
+</Zen>
+
+Create a parent dataset named `media` under `zroot` if it does not already exist, then create two datasets beneath `zroot/media`:
+
+| Dataset | Mounted in container | Used for |
+| --- | --- | --- |
+| `zroot/media/immich` | `/data` | Uploaded photos, videos, thumbnails, and generated files |
+| `zroot/media/immich-db` | `/var/lib/postgresql/data` | Immich's PostgreSQL database |
+
+The examples create `immich` first, with `zroot/media` as its parent:
+
+<ModeImage
+  commander={immichDatasetCreate}
+  zen={immichDatasetCreateZen}
+  alt="Create Filesystem dialog with Name immich, Parent zroot/media, and the remaining ZFS properties left inherited"
+  zenAlt="New File System dialog with Parent zroot/media, Name immich, Mount Point /zroot/media/immich, Quota No limit, Compression Inherit (LZ4), and Encryption Off"
+/>
+
+Repeat for `immich-db`, then confirm both datasets and their host mount points in the File Systems table:
+
+<ModeImage
+  commander={immichDatasets}
+  zen={immichDatasetsZen}
+  alt="ZFS File Systems table with zroot and zroot/media expanded, showing zroot/media/immich at /zroot/media/immich and zroot/media/immich-db at /zroot/media/immich-db"
+  zenAlt="Storage File Systems table in Zen mode with zroot and media expanded, showing immich at /zroot/media/immich and immich-db at /zroot/media/immich-db alongside the other datasets"
+/>
+
+The datasets are separate from any existing photo folder. After setup, Immich creates its own folders (`library`, `upload`, `thumbs`, and others) inside `zroot/media/immich`; `immich-db` holds PostgreSQL's files.
+
+## Create the Immich stack
+
+<Commander>
+
+Select **Create Container** in the top bar. On the **Image** tab, open **Browse applications** next to **Image**, search for `Immich`, select the **Immich** stack, and select **Next**.
+
+</Commander>
+
+<Zen>
+
+Open **Containers → Instances** and select **New Container**. Search for `Immich` and select the **Immich** card.
+
+</Zen>
+
+<ModeImage
+  commander={immichCatalogSelect}
+  zen={immichCatalogSelectZen}
+  alt="Select Application dialog with Immich searched, the Immich stack card selected, and the Immich Machine Learning and Immich Public Proxy apps listed below"
+  zenAlt="New Container dialog on Containers Instances with Immich searched, showing the Immich stack, Immich Machine Learning, and Immich Public Proxy cards"
+/>
+
+<Commander>
+
+On **Configure Immich**, set these values and leave the remaining fields at their defaults:
+
+</Commander>
+
+<Zen>
+
+In the **Immich** settings, set these values and leave the remaining fields at their defaults. Scroll down for the remaining database fields:
+
+</Zen>
+
+| Setting | Value |
+| --- | --- |
+| **Stack Name** | `immich` |
+| **Machine learning** | **With machine learning**, or **Without machine learning** for a smaller node |
+| **Public sharing** | **No public sharing** |
+| **Path to store uploaded media** | `zroot/media/immich` → `/data` |
+| **Path to store database files** | `zroot/media/immich-db` → `/var/lib/postgresql/data` |
+
+Leave `IMMICH_TAG` and the machine learning tag at `latest`. The database host, Redis host, machine learning host, and database credentials are filled in by the catalog; you can keep the generated database password.
+
+<ModeImage
+  commander={immichConfigure}
+  zen={immichConfigureZen}
+  alt="Configure Immich dialog with Stack Name immich, With machine learning, No public sharing, Path to store uploaded media zroot/media/immich, Path to store database files zroot/media/immich-db, localhost hostnames, PostgreSQL user postgres, and database name immich"
+  zenAlt="New Container Immich settings in Zen mode with Stack Name immich, Machine learning With machine learning, No public sharing, IMMICH_TAG latest, Path to store uploaded media zroot/media/immich, DB_HOSTNAME, REDIS_HOSTNAME, and IMMICH_ML_HOST set to localhost, the machine learning flag set to true, IMMICH_HOST 0.0.0.0, and the Machine learning image tag and PostgreSQL database password fields below"
+/>
+
+<Commander>
+
+Select **Use**. Sylve opens the **Create Container** stack plan with the four containers, their images, and the published `2283 → 2283` port on `immich-server`.
+
+</Commander>
+
+<Zen>
+
+Select **Next**. Sylve opens the **New Stack** plan with the four containers, their images, and the published `2283 → 2283` port on `immich-server`.
+
+</Zen>
+
+<Commander>
+
+Set **First Container ID** to `301` if it is free on your node, keep **Pool** on `zroot`, enable **Start On Boot**, and select **Create Stack**:
+
+</Commander>
+
+<Zen>
+
+Set **First ID** to `301` if it is free on your node, keep **Pool** on `zroot`, enable **Start at Boot**, and select **Create Stack**:
+
+</Zen>
+
+<ModeImage
+  commander={immichStackPlan}
+  zen={immichStackPlanZen}
+  alt="Create Container stack plan with First Container ID 301, Pool zroot, Start On Boot enabled, and the four containers immich-database, immich-machine-learning, immich-redis, and immich-server with port 2283 to 2283"
+  zenAlt="New Stack Immich plan in Zen mode with First ID 301, Pool zroot, Start at Boot enabled, and the four containers immich-database, immich-machine-learning, immich-redis, and immich-server with port 2283 to 2283"
+/>
+
+Creating the stack pulls the four images and starts the containers. On a first run this takes several minutes; you can close the dialog and follow the task in the top bar.
+
+## Verify the mounts
+
+Open the **Storage** tab of `immich-server` (container `304`). The uploaded media dataset is mounted at `/data`:
+
+<ModeImage
+  commander={immichServerStorage}
+  zen={immichServerStorageZen}
+  alt="Storage tab of immich-server (304) showing ZFS Dataset zroot/media/immich mounted at /data with read-write access and the Immich mount hints"
+  zenAlt="Storage tab in Zen mode for immich-server (304) with the Mounts table listing /data from zroot/media/immich as a Writable ZFS Dataset"
+/>
+
+Open the **Storage** tab of `immich-database` (container `301`). The database dataset is mounted at `/var/lib/postgresql/data`:
+
+<ModeImage
+  commander={immichDatabaseStorage}
+  zen={immichDatabaseStorageZen}
+  alt="Storage tab of immich-database (301) showing ZFS Dataset zroot/media/immich-db mounted at /var/lib/postgresql/data with read-write access"
+  zenAlt="Storage tab in Zen mode for immich-database (301) with the Mounts table listing /var/lib/postgresql/data from zroot/media/immich-db as a Writable ZFS Dataset"
+/>
+
+The remaining mounts are stack volumes: `model-cache` at `/cache` for the machine learning container and `redis-data` at `/config` for Redis. The **Summary** page of `immich-server` shows the running container:
+
+<ModeImage
+  commander={immichContainerSummary}
+  zen={immichContainerSummaryZen}
+  alt="Summary page for running immich-server (304) showing Running status, 0.00% of 16 CPU cores, 9.21% of 7.77 GiB memory usage, the Immich description, Guest Information with OS FreeBSD, image ghcr.io/daemonless/immich-server:latest, pool zroot, stack Immich, Podman ID, and the Open Web UI button"
+  zenAlt="Summary tab in Zen mode for immich-server (304) showing CPU 0% of all the host's cores and Memory 8.6% of the host's memory, Details with Name immich-server, image immich-server:latest, Image OS FreeBSD, Pool zroot, Published Ports 2283 to 2283, Stack Immich, Start at Boot Yes, Restart Policy Always, and the Image panel with title Immich Server, version v4.0.1, exposed port 2283/tcp, and volumes /config and /data"
+/>
+
+## Complete Immich setup
+
+Open `http://<node-address>:2283/` in a browser. Complete the onboarding wizard and create the Immich administrator account, then sign in.
+
+To populate the instance, upload files through the Immich web interface or the Immich CLI. The show below ones are from the public-domain [immich-app/test-assets](https://github.com/immich-app/test-assets) repository. The screenshots use a selection of its photos and two short sample videos.
+
+After Immich processes the uploads, the **Photos** timeline shows the items stored in the mounted media dataset:
+
+<img
+  src={immichTimeline.src}
+  alt="Immich Photos timeline in dark theme showing the uploaded public-domain photos and sample videos, the Immich Test Assets album in the sidebar, and storage usage at the bottom left"
+/>
+
+## Optional hardware transcoding
+
+Immich can use a GPU for video transcoding through the bundled `jellyfin-ffmpeg` and VAAPI. This accelerates video transcoding only; machine learning runs on the CPU on FreeBSD.
+
+On the FreeBSD host, confirm the GPU driver is loaded and the device nodes exist:
+
+```sh
+ls -l /dev/dri /dev/drm
+```
+
+:::caution
+If neither path exists, configure the supported graphics driver on the host before continuing. Devfs rules only unhide devices for the container; they do not load host drivers or create device nodes. The daemonless Immich image includes VAAPI-capable FFmpeg and the Intel media driver.
+:::
+
+<Commander>
+
+Open the `immich-server` container's **Options** tab, select the **Custom Devfs Ruleset** row, and select **Edit Custom Devfs Ruleset**. Enter these rules:
+
+</Commander>
+
+<Zen>
+
+Open `immich-server`'s **Options** tab, find the **Device Rules** panel, and select **Edit**. Enter these rules:
+
+</Zen>
+
+```text
+add path 'dri' unhide
+add path 'dri/*' unhide
+add path 'drm' unhide
+add path 'drm/*' unhide
+```
+
+<ModeImage
+  commander={immichServerDevfsEdit}
+  zen={immichServerDevfsEditZen}
+  alt="Edit Custom Devfs Ruleset dialog for immich-server containing rules that unhide the dri and drm device paths"
+  zenAlt="Edit Devfs Rules dialog in Zen mode containing rules that unhide the dri and drm device paths, with the Save and Recreate button"
+/>
+
+<Commander>
+
+Select **Save**. Sylve updates the container's ruleset, recreates `immich-server`, and starts it again if it was running. The saved rules remain visible in the container's Options:
+
+</Commander>
+
+<Zen>
+
+Select **Save and Recreate**. Sylve updates the container's ruleset, recreates `immich-server`, and starts it again if it was running. The saved rules remain visible in the **Device Rules** panel:
+
+</Zen>
+
+<ModeImage
+  commander={immichServerDevfs}
+  zen={immichServerDevfsZen}
+  alt="immich-server Options page with the Custom Devfs Ruleset row selected, showing the GPU devfs rules for dri and drm"
+  zenAlt="immich-server Options page in Zen mode with the Device Rules panel showing the GPU devfs rules for dri and drm"
+/>
+
+Sylve's generated ruleset includes the standard jail Devfs rules before these custom rules, and the rules retain the host device ownership and permissions. Do not expose unrelated devices; device access weakens isolation and lets software in the container interact with host hardware. If Immich cannot open `/dev/dri/renderD128`, check the render node's ownership and permissions on the host and inside the container.
+
+Once `immich-server` is running again, open Immich **Administration → Settings → Video Transcoding Settings**, expand **Hardware Acceleration**, set **Acceleration API** to **VAAPI**, and set **Preferred hardware device** to `/dev/dri/renderD128`. Enable **Hardware decoding** only if your GPU supports the codecs you use, then select **Save**.
+
+<img
+  src={immichTranscoding.src}
+  alt="Immich Video Transcoding Settings with Hardware Acceleration expanded, Acceleration API set to VAAPI, Preferred hardware device set to /dev/dri/renderD128, and unsaved change badges before saving"
+/>
+
+Play or transcode a video and check Immich's logs or GPU utilization to confirm hardware transcoding before relying on it. Leave the custom devfs ruleset empty if the node has no supported GPU.
+
+:::caution
+Immich stores uploads under random file names unless you enable a storage template. Set one under **Administration → Settings → Storage Template** before importing a large library, and restrict port `2283` to trusted networks; Immich serves plain HTTP directly.
+:::
+
+The stack starts with Sylve at boot. Back up both datasets with the stack, and snapshot or back up the stack before Immich or PostgreSQL upgrades.
