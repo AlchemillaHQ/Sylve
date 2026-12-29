@@ -5958,7 +5958,13 @@ msgstr "Beim Booten starten"
 msgid "Resource Limits"
 msgstr "Ressourcenlimits"
 
+#: src/lib/components/custom/Container/Options/Page.svelte
+#: src/lib/components/custom/Container/Options/Page.svelte
+#: src/lib/components/custom/Container/Options/Page.svelte
+#: src/lib/components/custom/Container/Spec.svelte
 #: src/lib/components/custom/Jail/Create/Hardware.svelte
+#: src/lib/components/zen/Containers/Spec/Advanced.svelte
+#: src/lib/components/zen/Containers/Spec/Devfs.svelte
 msgid "Custom Devfs Ruleset"
 msgstr "Benutzerdefiniertes devfs-Regelset"
 
@@ -22292,6 +22298,7 @@ msgstr ""
 msgid "Standard Rule"
 msgstr ""
 
+#: src/lib/components/custom/Container/Options/Page.svelte
 #: src/lib/components/custom/Container/Spec.svelte
 #: src/lib/components/custom/Container/Spec.svelte
 #: src/lib/components/custom/DataCenter/Permissions/Realms.svelte
@@ -36787,6 +36794,7 @@ msgstr ""
 #: src/lib/components/zen/Containers/Container/Options.svelte
 #: src/lib/components/zen/Containers/Container/Options.svelte
 #: src/lib/components/zen/Containers/Container/Options.svelte
+#: src/lib/components/zen/Containers/Container/Options.svelte
 #: src/lib/components/zen/Containers/Container/Summary.svelte
 #: src/lib/components/zen/Jails/Jail/Options/Options.svelte
 #: src/lib/components/zen/Jails/Jail/Packages/Packages.svelte
@@ -40901,6 +40909,7 @@ msgstr ""
 msgid "DNS (resolv.conf)"
 msgstr ""
 
+#: src/lib/components/zen/Containers/Container/Options.svelte
 #: src/lib/components/zen/Jails/Jail/Options/Options.svelte
 #: src/lib/components/zen/Jails/Templates/Details.svelte
 msgid "Device Rules"
@@ -56737,4 +56746,23 @@ msgstr ""
 
 #: src/lib/components/zen/Directory/Kerberos/Keytabs.svelte
 msgid "NFS uses this keytab’s service principal"
+msgstr ""
+
+#: src/lib/components/custom/Container/Options/Page.svelte
+#: src/lib/components/custom/Container/Spec.svelte
+msgid "Devfs rules added to the container's /dev ruleset. Leave it empty for the default container ruleset."
+msgstr ""
+
+#: src/lib/components/zen/Containers/Container/Options.svelte
+msgid "Default container ruleset"
+msgstr ""
+
+#: src/lib/components/zen/Containers/Spec/Advanced.svelte
+#: src/lib/components/zen/Containers/Spec/Devfs.svelte
+msgid "Devfs rules added to the container’s /dev ruleset, such as unhiding GPU devices. Leave it empty for the default container ruleset."
+msgstr ""
+
+#: src/lib/components/zen/Containers/Spec/Advanced.svelte
+#: src/lib/components/zen/Containers/Spec/Devfs.svelte
+msgid "Only node admins can set custom devfs rules"
 msgstr ""
