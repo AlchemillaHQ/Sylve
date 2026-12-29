@@ -40,6 +40,7 @@ under sponsorship from the FreeBSD Foundation.
 	} from '../Create/create';
 	import Advanced from '../Spec/Advanced.svelte';
 	import Command from '../Spec/Command.svelte';
+	import Devfs from '../Spec/Devfs.svelte';
 	import Environment from '../Spec/Environment.svelte';
 	import Image from '../Spec/Image.svelte';
 	import Network from '../Spec/Network.svelte';
@@ -236,8 +237,10 @@ under sponsorship from the FreeBSD Foundation.
 		<div class="grid gap-4 sm:grid-cols-2">
 			<Restart {id} bind:draft disabled={saving} {problem} {touch} />
 		</div>
+	{:else if part === 'devfs'}
+		<Devfs {id} bind:draft {hostAdmin} disabled={saving} {problem} {touch} />
 	{:else}
-		<Advanced {id} bind:draft {hostAdmin} disabled={saving} {problem} {touch} />
+		<Advanced {id} bind:draft {hostAdmin} disabled={saving} showDevfs={false} {problem} {touch} />
 	{/if}
 	<p class="text-muted-foreground text-xs leading-5">
 		Saving recreates the container{live ? ' and restarts it' : ''}. Its volumes keep their data.

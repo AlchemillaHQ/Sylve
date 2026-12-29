@@ -41,6 +41,7 @@ type Spec struct {
 	Annotations    map[string]string        `json:"annotations"`
 	ExtraHosts     []string                 `json:"extraHosts"`
 	ShmSize        string                   `json:"shmSize"`
+	DevFSRuleset   string                   `json:"devfsRuleset"`
 	PullImage      bool                     `json:"pullImage"`
 }
 
@@ -52,7 +53,7 @@ func SpecOf(c containerModels.Container) Spec {
 	return Spec{Name: c.Name, Image: c.Image, OS: c.OS, Command: c.Command, Entrypoint: c.Entrypoint, WorkDir: c.WorkDir,
 		User: c.User, Hostname: c.Hostname, Env: c.Env, Network: network, IP: c.IP, Ports: c.Ports, Mounts: c.Mounts,
 		Restart: c.Restart, RestartRetries: c.RestartRetries, StopTimeout: c.StopTimeout,
-		Annotations: c.Annotations, ExtraHosts: c.ExtraHosts, ShmSize: c.ShmSize}
+		Annotations: c.Annotations, ExtraHosts: c.ExtraHosts, ShmSize: c.ShmSize, DevFSRuleset: c.DevFSRuleset}
 }
 
 type CreateRequest struct {

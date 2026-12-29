@@ -180,6 +180,12 @@ under sponsorship from the FreeBSD Foundation.
 					muted={!container.user}
 					mono={Boolean(container.user)}
 				/>
+				<Fact
+					label="Shared Memory"
+					value={container.shmSize || 'Podman Default'}
+					muted={!container.shmSize}
+					mono={Boolean(container.shmSize)}
+				/>
 			</dl>
 		</Panel>
 
@@ -217,6 +223,18 @@ under sponsorship from the FreeBSD Foundation.
 			</dl>
 		</Panel>
 
+		<Panel title="Device Rules" icon="icon-[lucide--hard-drive]" class="@3xl:col-span-2" divided>
+			{#snippet aside()}
+				<EditButton blocked={block('Guest.Config.Options')} onclick={() => (editing = 'devfs')} />
+			{/snippet}
+			{#if container.devfsRuleset.trim()}
+				<pre
+					class="bg-muted/40 overflow-x-auto rounded-md border p-3 font-mono text-xs leading-5 whitespace-pre-wrap">{container.devfsRuleset.trim()}</pre>
+			{:else}
+				<p class="text-muted-foreground text-sm">Default container ruleset</p>
+			{/if}
+		</Panel>
+
 		<Panel title="Advanced" icon="icon-[lucide--shield-check]" class="@3xl:col-span-2" divided>
 			{#snippet aside()}
 				<EditButton
@@ -224,8 +242,8 @@ under sponsorship from the FreeBSD Foundation.
 					onclick={() => (editing = 'advanced')}
 				/>
 			{/snippet}
-			<dl class="grid grid-cols-2 gap-x-6 gap-y-4 @3xl:grid-cols-3">
-				<Fact label="Jail Permissions" class="col-span-full @3xl:col-span-1">
+			<dl class="grid grid-cols-2 gap-x-6 gap-y-4">
+				<Fact label="Jail Permissions" class="col-span-full">
 					{@render chips(
 						Object.entries(container.annotations).map(
 							([key, value]) => `${key.replace(/^org\.freebsd\.jail\./, '')}=${value}`
@@ -236,12 +254,6 @@ under sponsorship from the FreeBSD Foundation.
 				<Fact label="Extra Hosts">
 					{@render chips(container.extraHosts, 'None')}
 				</Fact>
-				<Fact
-					label="Shared Memory"
-					value={container.shmSize || 'Podman Default'}
-					muted={!container.shmSize}
-					mono={Boolean(container.shmSize)}
-				/>
 			</dl>
 		</Panel>
 	</div>

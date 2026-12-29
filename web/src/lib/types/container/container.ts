@@ -79,6 +79,7 @@ export const ContainerSchema = z.object({
 		.transform((value) => value ?? {}),
 	extraHosts: list(z.string()),
 	shmSize: z.string().catch(''),
+	devfsRuleset: z.string().catch(''),
 	startAtBoot: z.boolean(),
 	startOrder: z.number().int(),
 	autoSnapshot: z.boolean().catch(true),
@@ -308,6 +309,7 @@ export interface ContainerSpec {
 	annotations: Record<string, string>;
 	extraHosts: string[];
 	shmSize: string;
+	devfsRuleset: string;
 	pullImage: boolean;
 }
 
@@ -369,6 +371,7 @@ export const emptyContainerSpec = (): ContainerSpec => ({
 	annotations: {},
 	extraHosts: [],
 	shmSize: '',
+	devfsRuleset: '',
 	pullImage: false
 });
 
@@ -392,6 +395,7 @@ export const containerSpecOf = (c: Container): ContainerSpec => ({
 	annotations: { ...c.annotations },
 	extraHosts: [...c.extraHosts],
 	shmSize: c.shmSize,
+	devfsRuleset: c.devfsRuleset,
 	pullImage: false
 });
 

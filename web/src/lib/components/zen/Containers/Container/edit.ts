@@ -22,6 +22,7 @@ export type Section =
 	| 'network'
 	| 'storage'
 	| 'restart'
+	| 'devfs'
 	| 'advanced';
 
 export const SECTIONS: Record<
@@ -45,8 +46,8 @@ export const SECTIONS: Record<
 	command: {
 		title: 'Edit Command',
 		icon: 'icon-[lucide--terminal]',
-		fields: ['workDir'],
-		keys: ['command', 'entrypoint', 'workDir', 'user'],
+		fields: ['workDir', 'shmSize'],
+		keys: ['command', 'entrypoint', 'workDir', 'user', 'shmSize'],
 		wide: true
 	},
 	network: {
@@ -70,11 +71,18 @@ export const SECTIONS: Record<
 		keys: ['restart', 'restartRetries', 'stopTimeout'],
 		wide: false
 	},
+	devfs: {
+		title: 'Edit Devfs Rules',
+		icon: 'icon-[lucide--hard-drive]',
+		fields: ['devfsRuleset'],
+		keys: ['devfsRuleset'],
+		wide: true
+	},
 	advanced: {
 		title: 'Edit Advanced',
 		icon: 'icon-[lucide--shield-check]',
-		fields: ['annotations', 'extraHosts', 'shmSize'],
-		keys: ['annotations', 'extraHosts', 'shmSize'],
+		fields: ['annotations', 'extraHosts'],
+		keys: ['annotations', 'extraHosts'],
 		wide: true
 	}
 };
