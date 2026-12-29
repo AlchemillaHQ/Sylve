@@ -167,6 +167,22 @@ export async function listReplicationEvents(
 	);
 }
 
+export async function getReplicationEvent(
+	id: number,
+	scope: 'local' | 'transition',
+	nodeId?: string
+): Promise<z.infer<typeof ReplicationEventSchema>> {
+	const params = new URLSearchParams({ scope });
+	if (nodeId && nodeId.trim() !== '') {
+		params.set('nodeId', nodeId.trim());
+	}
+	return await apiRequestData(
+		`/cluster/replication/events/${id}?${params.toString()}`,
+		ReplicationEventSchema,
+		'GET'
+	);
+}
+
 export async function getReplicationEventProgress(
 	id: number,
 	nodeId?: string

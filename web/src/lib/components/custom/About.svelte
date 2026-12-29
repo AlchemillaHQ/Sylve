@@ -1,9 +1,6 @@
 <script lang="ts">
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
-	import * as Accordion from '$lib/components/ui/accordion/index.js';
-	import CustomCheckbox from '$lib/components/ui/custom-input/checkbox.svelte';
 	import { mode } from 'mode-watcher';
-	import { storage } from '$lib';
 
 	interface Props {
 		open: boolean;
@@ -103,25 +100,6 @@
 					></span>
 					<span class="text-[9px] font-bold uppercase text-primary">Join us</span>
 				</a>
-			</div>
-
-			<div class="rounded-md border bg-muted/10 px-4">
-				<Accordion.Root type="single">
-					<Accordion.Item value="experimental-features" class="border-b-0">
-						<Accordion.Trigger
-							class="py-3 text-xs uppercase tracking-widest text-muted-foreground hover:no-underline"
-						>
-							Experimental Features
-						</Accordion.Trigger>
-						<Accordion.Content class="pb-4">
-							<div class="space-y-3">
-								<div class="flex items-center space-x-2">
-									<CustomCheckbox label="Replication" bind:checked={storage.showReplication} />
-								</div>
-							</div>
-						</Accordion.Content>
-					</Accordion.Item>
-				</Accordion.Root>
 			</div>
 
 			<div class="flex items-center justify-between border-t pt-4">

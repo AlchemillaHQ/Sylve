@@ -1141,6 +1141,9 @@ func (s *Service) ListReplicationEvents(limit int, policyID uint) ([]clusterMode
 	if len(events) > limit {
 		events = events[:limit]
 	}
+	for i := range events {
+		events[i].SummarizeOutput()
+	}
 	return events, nil
 }
 

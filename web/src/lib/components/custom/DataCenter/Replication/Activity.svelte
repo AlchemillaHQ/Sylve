@@ -6,7 +6,9 @@
 	import type { ReplicationEvent, ReplicationPolicy } from '$lib/types/cluster/replication';
 	import { convertDbTime } from '$lib/utils/time';
 	import { storage } from '$lib';
-	import { resource, useInterval } from 'runed';
+	import { resource, useInterval, watch } from 'runed';
+	import { busyPolicy } from '$lib/components/zen/Datacenter/Replication/replication';
+	import { messageText } from '$lib/components/zen/Datacenter/Replication/text';
 	import SpanWithIcon from '../../SpanWithIcon.svelte';
 
 	const IN_PROGRESS_STATUSES = new Set([
@@ -210,23 +212,29 @@
 	}
 
 	function eventMessageLabel(value: string): string {
-		const message = String(value || '')
-			.trim()
-			.replace(/[_-]+/g, ' ')
-			.replace(/\s+/g, ' ');
-		if (!message) return '-';
-		return message.charAt(0).toUpperCase() + message.slice(1);
+		return messageText(String(value || '')) || '-';
 	}
 
 	let replicationModalOpen = $state(false);
+
+	let busy = $state(false);
 
 	let replicationActivity = resource(
 		() => 'header-replication-activity',
 		async () => {
 			try {
-				const [policies, events, nodes] = await Promise.all([
-					listReplicationPolicies(),
-					listReplicationEvents(200),
+				const policies = await listReplicationPolicies();
+				busy = policies.some(busyPolicy);
+				if (!busy) {
+					return {
+						available: true,
+						running: [],
+						updatedAt: new Date().toISOString(),
+						error: ''
+					};
+				}
+				const [events, nodes] = await Promise.all([
+					listReplicationEvents(50),
 					getNodes().catch(() => [])
 				]);
 				const policyById: Record<number, ReplicationPolicy> = {};
@@ -308,12 +316,19 @@
 		}
 	}
 
-	useInterval(5000, {
+	useInterval(() => (busy ? 5_000 : storage.idle ? 120_000 : 30_000), {
 		callback: () => {
-			if (!storage.visible) return;
-			replicationActivity.refetch();
+			if (storage.visible) replicationActivity.refetch();
 		}
 	});
+
+	watch(
+		[() => storage.visible, () => storage.idle],
+		([visible, idle]) => {
+			if (visible && !idle) replicationActivity.refetch();
+		},
+		{ lazy: true }
+	);
 </script>
 
 {#if runningReplicationCount > 0}

@@ -221,7 +221,7 @@
 		<TaskActivity hostname={activeNode} {clustered} {onActiveGuestsChange} />
 
 		<div class="hidden lg:contents">
-			{#if storage.showReplication}
+			{#if clustered && allowed('Sys.Audit', '/')}
 				<ReplicationActivity />
 			{/if}
 

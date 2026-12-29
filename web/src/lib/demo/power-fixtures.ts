@@ -450,6 +450,18 @@ export function demoPowerRoutes(
 			'replication_policies_listed'
 		);
 	}
+	if (path === '/cluster/replication/events' && method === 'GET') {
+		return ok([], 'replication_events_listed');
+	}
+	if (path === '/cluster/replication/ha' && method === 'GET') {
+		return ok(
+			{ state: 'armed', supported: true, shutdownPolicy: 'conditional', freezes: [] },
+			'replication_ha_status'
+		);
+	}
+	if (path === '/cluster/replication/quarantine' && method === 'GET') {
+		return ok({ entries: [], unreachable: [] }, 'replication_quarantine_listed');
+	}
 	let match = path.match(/^\/cluster\/replication\/policies\/(\d+)\/failover$/);
 	if (match && method === 'POST') {
 		const policy = policies.get(Number(match[1]));

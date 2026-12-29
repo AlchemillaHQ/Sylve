@@ -278,3 +278,39 @@ func TestUpsertClusterSSHIdentityStandalone(t *testing.T) {
 		t.Fatalf("expected 1 identity, got %d", count)
 	}
 }
+
+func TestListReplicationEventsSummarizesOutput(t *testing.T) {
+	db := newClusterServiceTestDB(t, &clusterModels.ReplicationEvent{})
+	s := withFSM(&Service{DB: db})
+	output := "zfs send ...\n[target=node-b] replication_target_attempt_failed: ssh_connection_failed\n" +
+		"[target=node-c] replication_target_attempt_failed: first\n" +
+		"[target=node-c] replication_target_attempt_succeeded: generation_id=g completed_datasets=1 required_datasets=1"
+	if err := db.Create(&clusterModels.ReplicationEvent{
+		ID: 7, PolicyID: uintPtr(10), EventType: "replication", Status: "degraded", StartedAt: time.Now(), Output: output,
+	}).Error; err != nil {
+		t.Fatal(err)
+	}
+	listed, err := s.ListReplicationEvents(200, 0)
+	if err != nil || len(listed) != 1 {
+		t.Fatalf("list: %v %d", err, len(listed))
+	}
+	if listed[0].Output != "" {
+		t.Fatalf("the list must not carry output: %q", listed[0].Output)
+	}
+	want := []clusterModels.ReplicationEventTargetResult{
+		{NodeID: "node-b", Succeeded: false, Detail: "ssh_connection_failed"},
+		{NodeID: "node-c", Succeeded: true, Detail: "generation_id=g completed_datasets=1 required_datasets=1"},
+	}
+	if len(listed[0].TargetResults) != len(want) {
+		t.Fatalf("target results: %+v", listed[0].TargetResults)
+	}
+	for i := range want {
+		if listed[0].TargetResults[i] != want[i] {
+			t.Fatalf("target result %d = %+v, want %+v (the last attempt per node wins, in first-seen order)", i, listed[0].TargetResults[i], want[i])
+		}
+	}
+	single, err := s.GetReplicationEventByScopedID(7, clusterModels.ReplicationEventScopeLocal)
+	if err != nil || single.Output != output {
+		t.Fatalf("the single event keeps its full output: %v %q", err, single.Output)
+	}
+}

@@ -33,7 +33,25 @@ export const STATUS_FILTERS = [
 
 const BUSY = ['running', 'demoting', 'catchup', 'promoting', 'rolling_back'];
 
+function outcome(nodeId: string, ok: boolean, raw: string): Outcome {
+	const datasets = /completed_datasets=(\d+)\s+required_datasets=(\d+)/.exec(raw);
+	return {
+		nodeId,
+		ok,
+		detail: ok
+			? datasets && datasets[1] !== datasets[2]
+				? `Copied ${datasets[1]} of ${datasets[2]} datasets`
+				: 'Copied'
+			: reasonText(raw) || 'Failed'
+	};
+}
+
 export function outcomes(event: ReplicationEvent): Outcome[] {
+	if (event.targetResults.length > 0) {
+		return event.targetResults.map((result) =>
+			outcome(result.nodeId, result.succeeded, result.detail)
+		);
+	}
 	const found = new Map<string, Outcome>();
 	for (const line of event.output.split('\n')) {
 		const match =
@@ -41,19 +59,7 @@ export function outcomes(event: ReplicationEvent): Outcome[] {
 				line.trim()
 			);
 		if (!match) continue;
-		const ok = match[2] === 'succeeded';
-		const datasets = /completed_datasets=(\d+)\s+required_datasets=(\d+)/.exec(match[3] ?? '');
-		found.set(match[1], {
-			nodeId: match[1],
-			ok,
-			detail: ok
-				? datasets
-					? datasets[1] === datasets[2]
-						? 'Copied'
-						: `Copied ${datasets[1]} of ${datasets[2]} datasets`
-					: 'Copied'
-				: reasonText(match[3] ?? '') || 'Failed'
-		});
+		found.set(match[1], outcome(match[1], match[2] === 'succeeded', match[3] ?? ''));
 	}
 	return [...found.values()];
 }

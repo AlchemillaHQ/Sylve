@@ -61,7 +61,6 @@ export function initializeDemoRuntime(): void {
 		paul: services,
 		alia: services
 	};
-	storage.showReplication = false;
 	storage.openAbout = false;
 	storage.openCommands = false;
 	connection.sseConnected = true;

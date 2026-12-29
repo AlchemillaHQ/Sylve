@@ -82,6 +82,16 @@ export const ReplicationEventSchema = z.object({
 	message: z.string().optional().default(''),
 	error: z.string().optional().default(''),
 	output: z.string().optional().default(''),
+	targetResults: z
+		.array(
+			z.object({
+				nodeId: z.string(),
+				succeeded: z.boolean(),
+				detail: z.string().optional().default('')
+			})
+		)
+		.nullish()
+		.transform((value) => value ?? []),
 	sourceNodeId: z.string().optional().default(''),
 	targetNodeId: z.string().optional().default(''),
 	guestType: ReplicationGuestTypeSchema.optional(),

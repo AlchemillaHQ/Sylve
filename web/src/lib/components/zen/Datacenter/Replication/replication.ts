@@ -505,6 +505,24 @@ const MESSAGES: [string, string][] = [
 		'replication_policy_delete_cleanup_incomplete',
 		'Cleanup didn’t finish, so the policy stays disabled. Try again when every node is online.'
 	],
+	[
+		'cannot_delete_policy_during_failover',
+		'The guest is moving between nodes. Wait for that to finish.'
+	],
+	[
+		'replication_policy_delete_revalidation_failed',
+		'The policy’s active node changed during cleanup. Refresh and try again.'
+	],
+	[
+		'replication_policy_delete_cleanup_unavailable',
+		'Replication cleanup isn’t available right now. Try again shortly.'
+	],
+	[
+		'replication_service_unavailable',
+		'Replication isn’t available on this node right now. Try again shortly.'
+	],
+	['replication_claim_requires_unsafe_transition', 'Sylve couldn’t start the claim. Try again.'],
+	['guest_owner_node_not_found', 'The node that has this guest isn’t in the cluster.'],
 	['replication_policy_deleting', 'This policy is being deleted.'],
 	['replication_policy_not_found', 'This policy no longer exists.'],
 	['replication_policy_guest_identity_immutable', 'The guest of a policy can’t change.'],
