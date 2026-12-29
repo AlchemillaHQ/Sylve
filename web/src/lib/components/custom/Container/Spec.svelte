@@ -247,6 +247,8 @@ under sponsorship from the FreeBSD Foundation.
 				bind:value={text.entrypoint}
 				onChange={() => (spec.entrypoint = text.entrypoint.split('\n'))}
 			/>
+		</div>
+		<div class="grid grid-cols-1 gap-4 md:grid-cols-3">
 			<CustomValueInput
 				label="Working Directory"
 				placeholder="Image default"
@@ -258,6 +260,12 @@ under sponsorship from the FreeBSD Foundation.
 				placeholder="Image default"
 				hint="User name or UID[:GID] to run the command as. Replaces the image's."
 				bind:value={spec.user}
+			/>
+			<CustomValueInput
+				label="Shared Memory Size"
+				placeholder="Podman default"
+				hint="Size of /dev/shm, e.g. 1g; mostly for Linux apps"
+				bind:value={spec.shmSize}
 			/>
 		</div>
 	{:else if section === 'environment'}
@@ -461,21 +469,15 @@ under sponsorship from the FreeBSD Foundation.
 				bind:value={text.extraHosts}
 				onChange={() => (spec.extraHosts = lines(text.extraHosts).map((line) => line.trim()))}
 			/>
-			<CustomValueInput
-				label="Custom Devfs Ruleset"
-				placeholder={placeholders.devfsRuleset}
-				hint="Devfs rules added to the container's /dev ruleset. Leave it empty for the default container ruleset."
-				type="textarea"
-				textAreaClasses="min-h-24 font-mono"
-				bind:value={spec.devfsRuleset}
-			/>
-			<CustomValueInput
-				label="Shared Memory Size"
-				placeholder="Podman default"
-				hint="Size of /dev/shm, e.g. 1g; mostly for Linux apps"
-				bind:value={spec.shmSize}
-			/>
 		</div>
+		<CustomValueInput
+			label="Custom Devfs Ruleset"
+			placeholder={placeholders.devfsRuleset}
+			hint="Devfs rules added to the container's /dev ruleset. Leave it empty for the default container ruleset."
+			type="textarea"
+			textAreaClasses="min-h-24 font-mono"
+			bind:value={spec.devfsRuleset}
+		/>
 	{:else}
 		<div class="grid grid-cols-1 gap-4 md:grid-cols-3">
 			<CustomComboBox

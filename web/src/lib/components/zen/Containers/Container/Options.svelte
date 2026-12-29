@@ -180,6 +180,12 @@ under sponsorship from the FreeBSD Foundation.
 					muted={!container.user}
 					mono={Boolean(container.user)}
 				/>
+				<Fact
+					label="Shared Memory"
+					value={container.shmSize || 'Podman Default'}
+					muted={!container.shmSize}
+					mono={Boolean(container.shmSize)}
+				/>
 			</dl>
 		</Panel>
 
@@ -248,12 +254,6 @@ under sponsorship from the FreeBSD Foundation.
 				<Fact label="Extra Hosts">
 					{@render chips(container.extraHosts, 'None')}
 				</Fact>
-				<Fact
-					label="Shared Memory"
-					value={container.shmSize || 'Podman Default'}
-					muted={!container.shmSize}
-					mono={Boolean(container.shmSize)}
-				/>
 			</dl>
 		</Panel>
 	</div>

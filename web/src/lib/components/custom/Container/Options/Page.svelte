@@ -29,7 +29,7 @@
 		stopTimeout: 'runtime',
 		annotations: 'advanced',
 		extraHosts: 'advanced',
-		shmSize: 'advanced'
+		shmSize: 'command'
 	};
 
 	let rows = $derived([
@@ -44,6 +44,7 @@
 		{ id: 'entrypoint', property: 'Entrypoint', value: args(current.entrypoint) },
 		{ id: 'workDir', property: 'Working Directory', value: current.workDir || 'Image default' },
 		{ id: 'user', property: 'User', value: current.user || 'Image default' },
+		{ id: 'shmSize', property: 'Shared Memory Size', value: current.shmSize || 'Podman default' },
 		{
 			id: 'environment',
 			property: 'Environment',
@@ -68,7 +69,6 @@
 					.join(', ') || 'None'
 		},
 		{ id: 'extraHosts', property: 'Extra Hosts', value: current.extraHosts.join(', ') || 'None' },
-		{ id: 'shmSize', property: 'Shared Memory Size', value: current.shmSize || 'Podman default' },
 		{
 			id: 'devfsRuleset',
 			property: 'Custom Devfs Ruleset',
