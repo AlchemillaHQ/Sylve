@@ -49,7 +49,6 @@ const (
 	replicationFencingStartPin       = time.Minute
 	replicationFencingStandbyDelay   = 5 * time.Second
 	replicationFencingPublishRetry   = 5 * time.Second
-	replicationFencingProtocolMaxAge = 10 * time.Second
 	replicationFencingKillVerify     = 6 * time.Second
 	replicationFencingRenewRequest   = 3 * time.Second
 	replicationAuthorityTokenLimit   = 512
@@ -70,7 +69,6 @@ type replicationFencingState struct {
 	tokens           map[string]time.Time
 	tokenOrder       []string
 	authorities      map[uint]replicationTokenAuthority
-	tokenRegime      bool
 	armed            bool
 	armedLoaded      bool
 	emptySince       time.Time
@@ -82,8 +80,6 @@ type replicationFencingState struct {
 	grace            map[uint]struct{}
 	publishing       bool
 	publishedAt      time.Time
-	protocolAt       time.Time
-	protocolOK       bool
 	renewAskedAt     time.Time
 	lastPatErr       string
 	lastArmErr       string
@@ -271,31 +267,6 @@ func (s *Service) replicationTokenAuthorityValid(policyID uint, ownerEpoch uint6
 	return !deadline.IsZero() && s.now().Before(deadline)
 }
 
-func (s *Service) replicationTokenRegime() bool {
-	s.fencing.mu.Lock()
-	defer s.fencing.mu.Unlock()
-	return s.fencing.tokenRegime
-}
-
-func (s *Service) setReplicationTokenRegime(regime bool) {
-	s.fencing.mu.Lock()
-	s.fencing.tokenRegime = regime
-	s.fencing.mu.Unlock()
-}
-
-func (s *Service) refreshReplicationTokenRegime() bool {
-	if s.Cluster == nil {
-		return false
-	}
-	record, err := s.Cluster.NodeFenceFor(s.Cluster.LocalNodeID())
-	if err != nil {
-		return s.replicationTokenRegime()
-	}
-	regime := record != nil
-	s.setReplicationTokenRegime(regime)
-	return regime
-}
-
 func (s *Service) fetchReplicationAuthorityTokens(
 	ctx context.Context,
 	owners []string,
@@ -427,22 +398,6 @@ func (s *Service) replicationNodeFence(nodeID string) *clusterModels.NodeFence {
 		return nil
 	}
 	return fence
-}
-
-func (s *Service) replicationFencingProtocolOK() bool {
-	s.fencing.mu.Lock()
-	fresh := !s.fencing.protocolAt.IsZero() && s.now().Sub(s.fencing.protocolAt) < replicationFencingProtocolMaxAge
-	ok := s.fencing.protocolOK
-	s.fencing.mu.Unlock()
-	if fresh {
-		return ok
-	}
-	ok = s.Cluster != nil && s.Cluster.ClusterProtocolAtLeast(clusterModels.NodeFenceProtocol)
-	s.fencing.mu.Lock()
-	s.fencing.protocolOK = ok
-	s.fencing.protocolAt = s.now()
-	s.fencing.mu.Unlock()
-	return ok
 }
 
 func (s *Service) armedReplicationPolicies(ctx context.Context, localNodeID string) ([]clusterModels.ReplicationPolicy, error) {
@@ -577,7 +532,6 @@ func (s *Service) runReplicationFencingTick(ctx context.Context) {
 	if localNodeID == "" {
 		return
 	}
-	s.refreshReplicationTokenRegime()
 	s.fencing.mu.Lock()
 	if !s.fencing.armedLoaded {
 		_, s.fencing.armed = s.Fencer.InheritedDeadline()
@@ -617,7 +571,7 @@ func (s *Service) runReplicationFencingTick(ctx context.Context) {
 	switch {
 	case len(coverage) > 0 && !armed:
 		s.resetReplicationFencingEmpty()
-		if !availability.Available || !s.replicationFencingProtocolOK() || !deadline.After(now) {
+		if !availability.Available || !s.replicationClustered() || !deadline.After(now) {
 			break
 		}
 		if err := s.Fencer.Arm(ctx, deadline); err != nil {
@@ -807,7 +761,7 @@ func (s *Service) publishReplicationFenceRecord(localNodeID string, availability
 	if current != nil && replicationFenceRecordsEqual(*current, desired) {
 		return
 	}
-	if !s.replicationFencingProtocolOK() {
+	if !s.replicationClustered() {
 		return
 	}
 	s.fencing.mu.Lock()

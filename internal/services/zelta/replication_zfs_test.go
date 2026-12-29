@@ -272,9 +272,7 @@ func TestIntegrationActivationErrorReconcilesProvenRunningGeneration(t *testing.
 	if err := db.Create(&lease).Error; err != nil {
 		t.Fatalf("create activation lease: %v", err)
 	}
-	service.observeReplicationLeaseAuthority(policyID, "node-target", ownerEpoch, &clusterModels.ReplicationLease{
-		OwnerNodeID: "node-target", OwnerEpoch: ownerEpoch, Version: 1,
-	})
+	grantTestReplicationAuthority(t, service, lease)
 	driver := &activationErrorGuestDriver{
 		activateErr: errors.New("activation response lost"),
 		activateBefore: func() error {

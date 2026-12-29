@@ -47,21 +47,9 @@ function outcome(nodeId: string, ok: boolean, raw: string): Outcome {
 }
 
 export function outcomes(event: ReplicationEvent): Outcome[] {
-	if (event.targetResults.length > 0) {
-		return event.targetResults.map((result) =>
-			outcome(result.nodeId, result.succeeded, result.detail)
-		);
-	}
-	const found = new Map<string, Outcome>();
-	for (const line of event.output.split('\n')) {
-		const match =
-			/^\[target=([^\]]+)\]\s+replication_target_attempt_(succeeded|failed)(?::\s*(.*))?$/.exec(
-				line.trim()
-			);
-		if (!match) continue;
-		found.set(match[1], outcome(match[1], match[2] === 'succeeded', match[3] ?? ''));
-	}
-	return [...found.values()];
+	return event.targetResults.map((result) =>
+		outcome(result.nodeId, result.succeeded, result.detail)
+	);
 }
 
 export function problem(event: ReplicationEvent, nodes: ClusterNode[]): string {

@@ -49,7 +49,11 @@ func ReplicationEventTargetResults(output string) []ReplicationEventTargetResult
 	return results
 }
 
-func (event *ReplicationEvent) SummarizeOutput() {
+func (event *ReplicationEvent) ParseTargetResults() {
 	event.TargetResults = ReplicationEventTargetResults(event.Output)
+}
+
+func (event *ReplicationEvent) SummarizeOutput() {
+	event.ParseTargetResults()
 	event.Output = ""
 }

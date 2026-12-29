@@ -891,7 +891,7 @@
 	let claimBlock = $derived(
 		policyBlock(
 			selectedPolicy,
-			ha?.supported ? '' : 'Update Sylve on every node first',
+			ha?.supported ? '' : 'HA status isn’t available yet',
 			selectedPolicy?.enabled ? '' : 'Enable the policy first',
 			ha && ha.state !== 'armed' ? 'HA is disarmed' : ''
 		)

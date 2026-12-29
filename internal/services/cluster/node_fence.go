@@ -36,13 +36,6 @@ func (s *Service) OnCommandApplied(commandType string, fn func(action string, da
 	s.fsm.AfterApplyCommand(commandType, fn)
 }
 
-func (s *Service) ClusterProtocolAtLeast(protocol int) bool {
-	if s == nil || s.Standalone() || s.Raft() == nil {
-		return false
-	}
-	return s.requireMemberProtocol(s.Raft(), protocol) == nil
-}
-
 const ReplicationHAReasonAutoForceNoFencing = "auto_force_inactive_no_fencing"
 
 func (s *Service) applyReplicationFencingHAState(policy *clusterModels.ReplicationPolicy) {

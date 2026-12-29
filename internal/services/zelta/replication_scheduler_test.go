@@ -192,14 +192,7 @@ func TestReplicationSchedulerTickAppliesControlledHA(t *testing.T) {
 		if err := service.DB.Create(&lease).Error; err != nil {
 			t.Fatalf("seed lease %d: %v", policy.ID, err)
 		}
-		if err := service.validateLocalReplicationPolicyLease(policy); err == nil ||
-			!strings.Contains(err.Error(), "replication_lease_expired") {
-			t.Fatalf("prime lease %d: %v", policy.ID, err)
-		}
-		if err := service.DB.Model(&clusterModels.ReplicationLease{}).
-			Where("policy_id = ?", policy.ID).Update("version", 2).Error; err != nil {
-			t.Fatalf("advance lease %d: %v", policy.ID, err)
-		}
+		grantTestReplicationAuthority(t, service, lease)
 	}
 
 	evaluate := func(policy *clusterModels.ReplicationPolicy) cluster.ReplicationPolicyHAEvaluation {

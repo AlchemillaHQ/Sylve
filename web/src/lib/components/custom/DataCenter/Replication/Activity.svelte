@@ -41,51 +41,9 @@
 		return Number.isFinite(parsed) ? parsed : null;
 	}
 
-	function isCompatibleLegacyFailoverEvent(
-		event: ReplicationEvent,
-		policy: ReplicationPolicy
-	): boolean {
-		const eventSource = String(event.sourceNodeId || '').trim();
-		const eventTarget = String(event.targetNodeId || '').trim();
-		const transitionSource = String(policy.transitionSourceNodeId || '').trim();
-		const transitionTarget = String(policy.transitionTargetNodeId || '').trim();
-		if (
-			eventSource &&
-			eventTarget &&
-			transitionSource &&
-			transitionTarget &&
-			!(
-				(eventSource === transitionSource && eventTarget === transitionTarget) ||
-				(eventSource === transitionTarget && eventTarget === transitionSource)
-			)
-		) {
-			return false;
-		}
-
-		const eventStartedAt = parsedTime(event.startedAt);
-		const transitionRequestedAt = parsedTime(policy.transitionRequestedAt);
-		const transitionCompletedAt = parsedTime(policy.transitionCompletedAt);
-		if (
-			eventStartedAt !== null &&
-			transitionRequestedAt !== null &&
-			eventStartedAt < transitionRequestedAt
-		) {
-			return false;
-		}
-		if (
-			eventStartedAt !== null &&
-			transitionCompletedAt !== null &&
-			eventStartedAt > transitionCompletedAt
-		) {
-			return false;
-		}
-		return true;
-	}
-
 	function isReplicationEventInProgress(
 		event: ReplicationEvent,
-		policy?: ReplicationPolicy,
-		legacyCandidateCount: number = 1
+		policy?: ReplicationPolicy
 	): boolean {
 		if (event.completedAt) return false;
 
@@ -118,11 +76,7 @@
 
 			const eventRunId = String(event.transitionRunId || '').trim();
 			const policyRunId = String(policy.transitionRunId || '').trim();
-			if (eventRunId && policyRunId && eventRunId !== policyRunId) return false;
-			if (!eventRunId) {
-				if (legacyCandidateCount !== 1 || !isCompatibleLegacyFailoverEvent(event, policy))
-					return false;
-			}
+			if (!eventRunId || (policyRunId && eventRunId !== policyRunId)) return false;
 		}
 
 		if (eventType === 'replication') {
@@ -140,33 +94,9 @@
 		events: ReplicationEvent[],
 		policyById: Record<number, ReplicationPolicy>
 	): ReplicationEvent[] {
-		const legacyCandidatesByPolicy: Record<number, number> = {};
-		for (const event of events) {
-			const policy = event.policyId ? policyById[event.policyId] : undefined;
-			if (
-				event.policyId &&
-				policy &&
-				String(event.eventType || '').toLowerCase() === 'failover' &&
-				!String(event.transitionRunId || '').trim() &&
-				!event.completedAt &&
-				IN_PROGRESS_STATUSES.has(
-					String(event.status || '')
-						.trim()
-						.toLowerCase()
-				) &&
-				isCompatibleLegacyFailoverEvent(event, policy)
-			) {
-				legacyCandidatesByPolicy[event.policyId] =
-					(legacyCandidatesByPolicy[event.policyId] || 0) + 1;
-			}
-		}
-		return events.filter((event) => {
-			const policy = event.policyId ? policyById[event.policyId] : undefined;
-			const legacyCandidateCount = event.policyId
-				? (legacyCandidatesByPolicy[event.policyId] ?? 1)
-				: 1;
-			return isReplicationEventInProgress(event, policy, legacyCandidateCount);
-		});
+		return events.filter((event) =>
+			isReplicationEventInProgress(event, event.policyId ? policyById[event.policyId] : undefined)
+		);
 	}
 
 	function compactNodeLabel(value: string, nodeNameById: Record<string, string>): string {

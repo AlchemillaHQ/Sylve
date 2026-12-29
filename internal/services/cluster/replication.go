@@ -1093,6 +1093,7 @@ func (s *Service) GetReplicationEventByScopedID(id uint, scope string) (*cluster
 			return nil, err
 		}
 		event := transition.AsReplicationEvent()
+		event.ParseTargetResults()
 		return &event, nil
 	}
 
@@ -1101,6 +1102,7 @@ func (s *Service) GetReplicationEventByScopedID(id uint, scope string) (*cluster
 		return nil, err
 	}
 	event.Scope = clusterModels.ReplicationEventScopeLocal
+	event.ParseTargetResults()
 	return &event, nil
 }
 

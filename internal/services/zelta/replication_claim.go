@@ -72,7 +72,7 @@ func (s *Service) ClaimReplicationPolicy(ctx context.Context, request Replicatio
 	if s.Cluster.Raft() != nil && s.Cluster.Raft().State() != raft.Leader {
 		return fmt.Errorf("not_leader")
 	}
-	if !s.replicationHAProtocolOK() {
+	if !s.replicationClustered() {
 		return fmt.Errorf("cluster_protocol_outdated")
 	}
 	if !s.replicationHAArmed() {

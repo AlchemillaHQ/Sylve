@@ -317,14 +317,8 @@ func TestIntegrationRaftReplicationTransitionEventReconciliation(t *testing.T) {
 	t.Run("finalizes recovered promotion", func(t *testing.T) {
 		testReconcileReplicationTransitionEventFinalizesRecoveredPromotion(t, clusterSvc)
 	})
-	t.Run("backfills legacy rollback", func(t *testing.T) {
-		testReconcileReplicationTransitionEventBackfillsLegacyRollback(t, clusterSvc)
-	})
 	t.Run("recreates recent missing event", func(t *testing.T) {
 		testReconcileReplicationTransitionEventRecreatesRecentMissingEvent(t, clusterSvc)
-	})
-	t.Run("does not duplicate completed legacy event", func(t *testing.T) {
-		testReconcileReplicationTransitionEventDoesNotDuplicateCompletedLegacyEvent(t, clusterSvc)
 	})
 	t.Run("does not recreate expired history", func(t *testing.T) {
 		testReconcileReplicationTransitionEventDoesNotRecreateExpiredHistory(t, clusterSvc)
@@ -377,45 +371,6 @@ func testReconcileReplicationTransitionEventFinalizesRecoveredPromotion(
 	}
 }
 
-func testReconcileReplicationTransitionEventBackfillsLegacyRollback(
-	t *testing.T,
-	clusterSvc *clusterService.Service,
-) {
-	service := newTestZeltaService(clusterSvc.DB)
-	service.Cluster = clusterSvc
-	requestedAt := time.Now().UTC().Add(-time.Minute)
-	completedAt := requestedAt.Add(45 * time.Second)
-	policyID := uint(7002)
-	legacy := clusterModels.ReplicationEvent{
-		ID:       7002,
-		PolicyID: &policyID, EventType: "failover", Status: replicationEventStatusPromoting,
-		Error: "activation_failed", SourceNodeID: "node-a", TargetNodeID: "node-b", StartedAt: requestedAt,
-	}
-	if err := clusterSvc.DB.Create(&legacy).Error; err != nil {
-		t.Fatalf("create legacy event: %v", err)
-	}
-	policy := &clusterModels.ReplicationPolicy{
-		ID: policyID, GuestType: clusterModels.ReplicationGuestTypeJail, GuestID: 108,
-		TransitionState: clusterModels.ReplicationTransitionStateFailed,
-		TransitionRunID: "transition-rollback", TransitionReason: "node_down_auto_force_recovery_rollback",
-		TransitionRequestedAt: &requestedAt, TransitionCompletedAt: &completedAt,
-		TransitionError: "failover_failed_rollback_succeeded",
-	}
-
-	if err := service.reconcileReplicationTransitionEvent(policy, nil); err != nil {
-		t.Fatalf("reconcile legacy rollback event: %v", err)
-	}
-	var stored clusterModels.ReplicationTransitionEvent
-	if err := clusterSvc.DB.First(&stored, legacy.ID).Error; err != nil {
-		t.Fatalf("load migrated transition event: %v", err)
-	}
-	if stored.Status != replicationEventStatusFailed || stored.CompletedAt == nil ||
-		stored.TransitionRunID != policy.TransitionRunID || stored.Message != policy.TransitionError ||
-		!strings.Contains(stored.Error, "activation_failed") || !strings.Contains(stored.Error, policy.TransitionError) {
-		t.Fatalf("legacy rollback event was not reconciled: %+v", stored)
-	}
-}
-
 func testReconcileReplicationTransitionEventRecreatesRecentMissingEvent(
 	t *testing.T,
 	clusterSvc *clusterService.Service,
@@ -454,43 +409,6 @@ func testReconcileReplicationTransitionEventRecreatesRecentMissingEvent(
 	}
 	if count != 1 {
 		t.Fatalf("terminal event was recreated more than once: %d", count)
-	}
-}
-
-func testReconcileReplicationTransitionEventDoesNotDuplicateCompletedLegacyEvent(
-	t *testing.T,
-	clusterSvc *clusterService.Service,
-) {
-	service := newTestZeltaService(clusterSvc.DB)
-	service.Cluster = clusterSvc
-	requestedAt := time.Now().UTC().Add(-time.Minute)
-	completedAt := time.Now().UTC()
-	policyID := uint(7011)
-	legacy := clusterModels.ReplicationEvent{
-		PolicyID: &policyID, EventType: "failover", Status: replicationEventStatusActive,
-		SourceNodeID: "node-a", TargetNodeID: "node-b", StartedAt: requestedAt.Add(time.Second),
-		CompletedAt: &completedAt,
-	}
-	if err := clusterSvc.DB.Create(&legacy).Error; err != nil {
-		t.Fatalf("create completed legacy event: %v", err)
-	}
-	policy := &clusterModels.ReplicationPolicy{
-		ID: policyID, GuestType: clusterModels.ReplicationGuestTypeVM, GuestID: 113,
-		TransitionState: clusterModels.ReplicationTransitionStateCompleted,
-		TransitionRunID: "transition-completed-legacy", TransitionReason: "manual_failover",
-		TransitionSourceNodeID: "node-a", TransitionTargetNodeID: "node-b",
-		TransitionRequestedAt: &requestedAt, TransitionCompletedAt: &completedAt,
-	}
-
-	if err := service.reconcileReplicationTransitionEvent(policy, nil); err != nil {
-		t.Fatalf("reconcile completed legacy transition: %v", err)
-	}
-	var count int64
-	if err := clusterSvc.DB.Model(&clusterModels.ReplicationEvent{}).Where("policy_id = ?", policyID).Count(&count).Error; err != nil {
-		t.Fatalf("count completed legacy events: %v", err)
-	}
-	if count != 1 {
-		t.Fatalf("completed legacy event was duplicated: %d", count)
 	}
 }
 
@@ -590,92 +508,22 @@ func testEnsureReplicationTransitionEventIsIdempotent(
 	}
 }
 
-func TestFindReplicationTransitionEventDoesNotHijackLegacyEvent(t *testing.T) {
+func TestFindReplicationTransitionEventOnlyMatchesItsRun(t *testing.T) {
 	database := newZeltaServiceTestDB(t, &clusterModels.ReplicationEvent{})
 	service := newTestZeltaService(database)
 	policyID := uint(7004)
 	startedAt := time.Now().UTC().Add(-time.Hour)
-	legacy := clusterModels.ReplicationEvent{
+	other := clusterModels.ReplicationEvent{
 		PolicyID: &policyID, EventType: "failover", Status: replicationEventStatusPromoting,
 		SourceNodeID: "node-a", TargetNodeID: "node-b", StartedAt: startedAt,
 	}
-	if err := database.Create(&legacy).Error; err != nil {
-		t.Fatalf("create legacy event: %v", err)
+	if err := database.Create(&other).Error; err != nil {
+		t.Fatalf("create event: %v", err)
 	}
 
-	requestedAt := startedAt.Add(time.Minute)
-	if event, err := service.findReplicationTransitionEvent(
-		policyID, "different-run", &requestedAt, nil, "node-a", "node-b",
-	); err == nil || event != nil {
-		t.Fatalf("mismatched legacy event was selected: event=%+v err=%v", event, err)
+	if event, err := service.findReplicationTransitionEvent(policyID, "different-run"); err == nil || event != nil {
+		t.Fatalf("an event without this run ID was selected: event=%+v err=%v", event, err)
 	}
-}
-
-func TestFindReplicationTransitionEventMatchesDelayedLegacyEvent(t *testing.T) {
-	database := newZeltaServiceTestDB(t, &clusterModels.ReplicationEvent{})
-	service := newTestZeltaService(database)
-	policyID := uint(7005)
-	requestedAt := time.Now().UTC().Add(-time.Hour)
-	legacy := clusterModels.ReplicationEvent{
-		PolicyID: &policyID, EventType: "failover", Status: replicationEventStatusDemoting,
-		SourceNodeID: "node-a", TargetNodeID: "node-b", StartedAt: requestedAt.Add(30 * time.Second),
-	}
-	if err := database.Create(&legacy).Error; err != nil {
-		t.Fatalf("create delayed legacy event: %v", err)
-	}
-
-	matched, err := service.findReplicationTransitionEvent(
-		policyID, "transition-delayed", &requestedAt, nil, "node-a", "node-b",
-	)
-	if err != nil {
-		t.Fatalf("find delayed legacy event: %v", err)
-	}
-	if matched.ID != legacy.ID {
-		t.Fatalf("matched event %d, want %d", matched.ID, legacy.ID)
-	}
-}
-
-func TestFindReplicationTransitionEventRejectsLateOrAmbiguousLegacyEvents(t *testing.T) {
-	t.Run("after transition completion", func(t *testing.T) {
-		database := newZeltaServiceTestDB(t, &clusterModels.ReplicationEvent{})
-		service := newTestZeltaService(database)
-		policyID := uint(7006)
-		requestedAt := time.Now().UTC().Add(-time.Hour)
-		completedAt := requestedAt.Add(time.Minute)
-		late := clusterModels.ReplicationEvent{
-			PolicyID: &policyID, EventType: "failover", Status: replicationEventStatusDemoting,
-			SourceNodeID: "node-a", TargetNodeID: "node-b", StartedAt: completedAt.Add(time.Second),
-		}
-		if err := database.Create(&late).Error; err != nil {
-			t.Fatalf("create late legacy event: %v", err)
-		}
-		if event, err := service.findReplicationTransitionEvent(
-			policyID, "transition-late", &requestedAt, &completedAt, "node-a", "node-b",
-		); err == nil || event != nil {
-			t.Fatalf("post-completion event was selected: event=%+v err=%v", event, err)
-		}
-	})
-
-	t.Run("multiple compatible candidates", func(t *testing.T) {
-		database := newZeltaServiceTestDB(t, &clusterModels.ReplicationEvent{})
-		service := newTestZeltaService(database)
-		policyID := uint(7007)
-		requestedAt := time.Now().UTC().Add(-time.Hour)
-		for range 2 {
-			event := clusterModels.ReplicationEvent{
-				PolicyID: &policyID, EventType: "failover", Status: replicationEventStatusDemoting,
-				SourceNodeID: "node-a", TargetNodeID: "node-b", StartedAt: requestedAt,
-			}
-			if err := database.Create(&event).Error; err != nil {
-				t.Fatalf("create ambiguous legacy event: %v", err)
-			}
-		}
-		if event, err := service.findReplicationTransitionEvent(
-			policyID, "transition-ambiguous", &requestedAt, nil, "node-a", "node-b",
-		); err == nil || event != nil {
-			t.Fatalf("ambiguous event was selected: event=%+v err=%v", event, err)
-		}
-	})
 }
 
 func TestEmitReplicationOutputEmitsEachReturnedLineOnce(t *testing.T) {

@@ -81,7 +81,7 @@ func replicationHAStatus(cS *cluster.Service) (ReplicationHAStatus, error) {
 		RequestedBy:    state.RequestedBy,
 		Reason:         state.Reason,
 		UpdatedAt:      state.UpdatedAt,
-		Supported:      !cS.Standalone() && cS.ClusterProtocolAtLeast(clusterModels.ReplicationHAProtocol),
+		Supported:      !cS.Standalone() && cS.Raft() != nil,
 		ShutdownPolicy: cS.HAShutdownPolicy(),
 		Freezes:        make([]ReplicationNodeFreezeView, 0, len(freezes)),
 	}

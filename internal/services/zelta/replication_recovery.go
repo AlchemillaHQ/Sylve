@@ -33,7 +33,7 @@ func (s *Service) requireReplicationRecoveryLeader() error {
 	if !s.replicationLocalIsLeader() {
 		return fmt.Errorf("not_leader")
 	}
-	if !s.replicationRecoveryProtocolOK() {
+	if !s.replicationClustered() {
 		return fmt.Errorf("cluster_protocol_outdated")
 	}
 	return nil

@@ -119,14 +119,6 @@ type replicationFenceObservation struct {
 	Policy clusterModels.ReplicationPolicy
 }
 
-type replicationLeaseAuthority struct {
-	ownerNodeID       string
-	ownerEpoch        uint64
-	baselineVersion   uint64
-	acceptedVersion   uint64
-	authorityDeadline time.Time
-}
-
 type replicationEmergencyReadonlyChange struct {
 	Dataset              string `json:"dataset"`
 	DatasetGUID          string `json:"datasetGuid"`
@@ -182,7 +174,6 @@ func (s *Service) observeReplicationLeaseAuthority(
 	expectedEpoch uint64,
 	lease *clusterModels.ReplicationLease,
 ) bool {
-	legacy := s.observeLegacyReplicationLeaseAuthority(policyID, localNodeID, expectedEpoch, lease)
 	leaseMatches := lease != nil &&
 		strings.TrimSpace(lease.OwnerNodeID) == strings.TrimSpace(localNodeID) &&
 		lease.OwnerEpoch == expectedEpoch
@@ -192,63 +183,7 @@ func (s *Service) observeReplicationLeaseAuthority(
 		token = s.recordReplicationAuthorityEpochLocked(policyID, expectedEpoch)
 		s.replicationFenceMu.Unlock()
 	}
-	if s.replicationTokenRegime() {
-		return token
-	}
-	return legacy || token
-}
-
-func (s *Service) observeLegacyReplicationLeaseAuthority(
-	policyID uint,
-	localNodeID string,
-	expectedEpoch uint64,
-	lease *clusterModels.ReplicationLease,
-) bool {
-	localNodeID = strings.TrimSpace(localNodeID)
-	now := s.now()
-	observedVersion := uint64(0)
-	if lease != nil {
-		observedVersion = lease.Version
-	}
-
-	s.replicationFenceMu.Lock()
-	defer s.replicationFenceMu.Unlock()
-	if s.replicationLeaseAuthorities == nil {
-		s.replicationLeaseAuthorities = make(map[uint]replicationLeaseAuthority)
-	}
-
-	authority, found := s.replicationLeaseAuthorities[policyID]
-	if !found || authority.ownerNodeID != localNodeID || authority.ownerEpoch != expectedEpoch {
-		s.replicationLeaseAuthorities[policyID] = replicationLeaseAuthority{
-			ownerNodeID:     localNodeID,
-			ownerEpoch:      expectedEpoch,
-			baselineVersion: observedVersion,
-		}
-		return false
-	}
-
-	highestVersion := max(authority.baselineVersion, authority.acceptedVersion)
-	leaseMatches := lease != nil &&
-		strings.TrimSpace(lease.OwnerNodeID) == localNodeID &&
-		lease.OwnerEpoch == expectedEpoch
-	if !leaseMatches || observedVersion < highestVersion {
-		if observedVersion > highestVersion {
-			authority.baselineVersion = observedVersion
-		}
-		authority.authorityDeadline = time.Time{}
-		s.replicationLeaseAuthorities[policyID] = authority
-		return false
-	}
-	if observedVersion > highestVersion {
-		if !s.recordReplicationAuthorityEpochLocked(policyID, expectedEpoch) {
-			return false
-		}
-		authority.acceptedVersion = observedVersion
-		authority.authorityDeadline = now.Add(replicationLeaseTTL)
-		s.replicationLeaseAuthorities[policyID] = authority
-		return true
-	}
-	return !authority.authorityDeadline.IsZero() && now.Before(authority.authorityDeadline)
+	return token
 }
 
 // Must be durable before anything acts on the authority.
@@ -314,37 +249,15 @@ func (s *Service) replicationOwnerMayRunUnfenced(policy *clusterModels.Replicati
 }
 
 func (s *Service) invalidateReplicationLeaseAuthority(policyID uint) {
-	s.replicationFenceMu.Lock()
-	if authority, ok := s.replicationLeaseAuthorities[policyID]; ok {
-		authority.authorityDeadline = time.Time{}
-		s.replicationLeaseAuthorities[policyID] = authority
-	}
-	s.replicationFenceMu.Unlock()
 	s.fencing.mu.Lock()
 	delete(s.fencing.authorities, policyID)
 	s.fencing.mu.Unlock()
 }
 
 func (s *Service) invalidateAllReplicationLeaseAuthorities() {
-	s.replicationFenceMu.Lock()
-	for policyID, authority := range s.replicationLeaseAuthorities {
-		authority.authorityDeadline = time.Time{}
-		s.replicationLeaseAuthorities[policyID] = authority
-	}
-	s.replicationFenceMu.Unlock()
 	s.fencing.mu.Lock()
 	s.fencing.authorities = nil
 	s.fencing.mu.Unlock()
-}
-
-func (s *Service) retainReplicationLeaseAuthorities(observations map[uint]replicationFenceObservation) {
-	s.replicationFenceMu.Lock()
-	for policyID := range s.replicationLeaseAuthorities {
-		if _, ok := observations[policyID]; !ok {
-			delete(s.replicationLeaseAuthorities, policyID)
-		}
-	}
-	s.replicationFenceMu.Unlock()
 }
 
 func replicationFenceObservationPath() (string, error) {
@@ -633,16 +546,8 @@ func (s *Service) registerReplicationFailoverJob() {
 		}
 		defer release()
 		ctx = admittedCtx
-		if payload.PolicyID == 0 {
-			logger.L.Warn().Msg("queued_failover_invalid_payload_discarded")
-			return nil
-		}
-
-		if strings.TrimSpace(payload.RunID) == "" {
-			// Legacy failover messages predate idempotency keys. Replaying one
-			// after an upgrade could move a workload twice, so require the user
-			// or controller to submit a fresh request.
-			logger.L.Warn().Uint("policy_id", payload.PolicyID).Msg("queued_failover_without_run_id_discarded")
+		if payload.PolicyID == 0 || strings.TrimSpace(payload.RunID) == "" {
+			logger.L.Warn().Uint("policy_id", payload.PolicyID).Msg("queued_failover_invalid_payload_discarded")
 			return nil
 		}
 
@@ -1135,67 +1040,21 @@ func transitionPayloadFromPolicy(policy *clusterModels.ReplicationPolicy) cluste
 func (s *Service) findReplicationTransitionEvent(
 	policyID uint,
 	transitionRunID string,
-	requestedAt *time.Time,
-	completedAt *time.Time,
-	sourceNodeID string,
-	targetNodeID string,
 ) (*clusterModels.ReplicationEvent, error) {
-	if s == nil || s.DB == nil || policyID == 0 {
-		return nil, gorm.ErrRecordNotFound
-	}
-
 	transitionRunID = strings.TrimSpace(transitionRunID)
-	if transitionRunID != "" {
-		var transition clusterModels.ReplicationTransitionEvent
-		err := s.DB.
-			Where("policy_id = ? AND event_type = ? AND transition_run_id = ? AND completed_at IS NULL",
-				policyID, "failover", transitionRunID).
-			Order("started_at DESC").
-			First(&transition).Error
-		if err == nil {
-			event := transition.AsReplicationEvent()
-			return &event, nil
-		}
-		if !errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, err
-		}
-	}
-
-	if requestedAt == nil || requestedAt.IsZero() {
+	if s == nil || s.DB == nil || policyID == 0 || transitionRunID == "" {
 		return nil, gorm.ErrRecordNotFound
 	}
-
-	sourceNodeID = strings.TrimSpace(sourceNodeID)
-	targetNodeID = strings.TrimSpace(targetNodeID)
-	legacyQuery := func() *gorm.DB {
-		query := s.DB.
-			Where("policy_id = ? AND event_type = ? AND COALESCE(transition_run_id, '') = '' AND completed_at IS NULL",
-				policyID, "failover")
-		if sourceNodeID != "" && targetNodeID != "" {
-			query = query.Where(
-				"((source_node_id = ? AND target_node_id = ?) OR (source_node_id = ? AND target_node_id = ?))",
-				sourceNodeID, targetNodeID, targetNodeID, sourceNodeID,
-			)
-		}
-		return query
-	}
-
-	var candidates []clusterModels.ReplicationEvent
-	delayedQuery := legacyQuery().Where("started_at >= ?", requestedAt.UTC())
-	if completedAt != nil && !completedAt.IsZero() {
-		delayedQuery = delayedQuery.Where("started_at <= ?", completedAt.UTC())
-	}
-	err := delayedQuery.
-		Order("started_at ASC").
-		Limit(2).
-		Find(&candidates).Error
-	if err != nil {
+	var transition clusterModels.ReplicationTransitionEvent
+	if err := s.DB.
+		Where("policy_id = ? AND event_type = ? AND transition_run_id = ? AND completed_at IS NULL",
+			policyID, "failover", transitionRunID).
+		Order("started_at DESC").
+		First(&transition).Error; err != nil {
 		return nil, err
 	}
-	if len(candidates) != 1 {
-		return nil, gorm.ErrRecordNotFound
-	}
-	return &candidates[0], nil
+	event := transition.AsReplicationEvent()
+	return &event, nil
 }
 
 func replicationTransitionHasFailoverIntent(policy *clusterModels.ReplicationPolicy) bool {
@@ -1226,9 +1085,7 @@ func (s *Service) ensureReplicationTransitionEvent(
 
 	transitionRunID = strings.TrimSpace(transitionRunID)
 	startedAt = startedAt.UTC()
-	if event, err := s.findReplicationTransitionEvent(
-		policy.ID, transitionRunID, &startedAt, nil, sourceNodeID, targetNodeID,
-	); err == nil {
+	if event, err := s.findReplicationTransitionEvent(policy.ID, transitionRunID); err == nil {
 		event.TransitionRunID = transitionRunID
 		return event, nil
 	} else if !errors.Is(err, gorm.ErrRecordNotFound) {
@@ -1285,14 +1142,7 @@ func (s *Service) reconcileReplicationTransitionEvent(
 	if status == "" {
 		return nil
 	}
-	event, err := s.findReplicationTransitionEvent(
-		policy.ID,
-		policy.TransitionRunID,
-		policy.TransitionRequestedAt,
-		policy.TransitionCompletedAt,
-		policy.TransitionSourceNodeID,
-		policy.TransitionTargetNodeID,
-	)
+	event, err := s.findReplicationTransitionEvent(policy.ID, policy.TransitionRunID)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		var existing int64
 		if runID := strings.TrimSpace(policy.TransitionRunID); runID != "" {
@@ -1304,28 +1154,6 @@ func (s *Service) reconcileReplicationTransitionEvent(
 		}
 		if existing > 0 || !replicationTransitionHasFailoverIntent(policy) {
 			return nil
-		}
-		if policy.TransitionRequestedAt != nil && policy.TransitionCompletedAt != nil {
-			legacyQuery := s.DB.Model(&clusterModels.ReplicationEvent{}).
-				Where("policy_id = ? AND event_type = ? AND COALESCE(transition_run_id, '') = ''",
-					policy.ID, "failover").
-				Where("started_at >= ? AND started_at <= ?",
-					policy.TransitionRequestedAt.UTC(), policy.TransitionCompletedAt.UTC())
-			sourceNodeID := strings.TrimSpace(policy.TransitionSourceNodeID)
-			targetNodeID := strings.TrimSpace(policy.TransitionTargetNodeID)
-			if sourceNodeID != "" && targetNodeID != "" {
-				legacyQuery = legacyQuery.Where(
-					"((source_node_id = ? AND target_node_id = ?) OR (source_node_id = ? AND target_node_id = ?))",
-					sourceNodeID, targetNodeID, targetNodeID, sourceNodeID,
-				)
-			}
-			var legacyCount int64
-			if countErr := legacyQuery.Count(&legacyCount).Error; countErr != nil {
-				return countErr
-			}
-			if legacyCount > 0 {
-				return nil
-			}
 		}
 		if policy.TransitionCompletedAt == nil || strings.TrimSpace(policy.TransitionRunID) == "" ||
 			(state != clusterModels.ReplicationTransitionStateCompleted && state != clusterModels.ReplicationTransitionStateFailed) {
@@ -1452,7 +1280,7 @@ func (s *Service) failPolicyTransition(policy *clusterModels.ReplicationPolicy, 
 		return transitionErr
 	}
 
-	if s.replicationRecoveryProtocolOK() && policy.TransitionDemotedAt != nil &&
+	if s.replicationClustered() && policy.TransitionDemotedAt != nil &&
 		(strings.EqualFold(strings.TrimSpace(policy.TransitionState), clusterModels.ReplicationTransitionStateDemoting) ||
 			strings.EqualFold(strings.TrimSpace(policy.TransitionState), clusterModels.ReplicationTransitionStateCatchup)) &&
 		replicationPolicyOwnerNode(policy) == strings.TrimSpace(policy.TransitionSourceNodeID) {
@@ -4604,6 +4432,8 @@ func (s *Service) GetReplicationEventProgress(_ context.Context, id uint) (*Repl
 	if err := s.DB.First(&event, id).Error; err != nil {
 		return nil, err
 	}
+	event.Scope = clusterModels.ReplicationEventScopeLocal
+	event.ParseTargetResults()
 
 	out := &ReplicationEventProgress{
 		Event:      &event,
@@ -4881,15 +4711,6 @@ func (s *Service) runReplicationLeaseRenewalTick(ctx context.Context) error {
 	default:
 	}
 
-	nodes, err := s.Cluster.Nodes()
-	if err != nil {
-		return err
-	}
-	nodeByID := make(map[string]clusterModels.ClusterNode, len(nodes))
-	for _, node := range nodes {
-		nodeByID[strings.TrimSpace(node.NodeUUID)] = node
-	}
-
 	policies, err := s.Cluster.ListReplicationPolicies()
 	if err != nil {
 		return err
@@ -4903,13 +4724,9 @@ func (s *Service) runReplicationLeaseRenewalTick(ctx context.Context) error {
 		leaseByPolicy[lease.PolicyID] = lease
 	}
 
-	fences, err := s.Cluster.NodeFences()
-	if err != nil {
-		return err
-	}
 	localNodeID := strings.TrimSpace(s.Cluster.LocalNodeID())
-	owners := make([]string, 0, len(nodes))
-	seenOwners := make(map[string]struct{}, len(nodes))
+	owners := make([]string, 0)
+	seenOwners := make(map[string]struct{})
 	for i := range policies {
 		policy := &policies[i]
 		if !replicationPolicyAllowsLeaseRenewal(policy) || replicationPolicyRelinquished(policy) {
@@ -4935,11 +4752,7 @@ func (s *Service) runReplicationLeaseRenewalTick(ctx context.Context) error {
 		}
 		owner := replicationPolicyOwnerNode(policy)
 		token, tokenFetched := tokens[owner]
-		if _, tokenRegime := fences[owner]; tokenRegime && !tokenFetched {
-			continue
-		}
-		if !nodeOnlineByID(nodeByID, owner) && owner != localNodeID && !tokenFetched &&
-			!s.Cluster.RaftPeerHeartbeatHealthy(owner) {
+		if !tokenFetched {
 			continue
 		}
 		version, versionErr := nextReplicationLeaseVersion(now, leaseByPolicy[policy.ID].Version)
@@ -5511,13 +5324,11 @@ func bindReplicationTransitionGenerationEvidence(
 		return fmt.Errorf("replication_transition_target_generation_incomplete")
 	}
 	if requireTransitionGeneration {
-		actualGenerationID := strings.TrimSpace(target.GenerationID)
-		legacyGenerationID := strings.TrimSpace(transition.RunID)
-		catchupGenerationID, err := replicationCatchupGenerationID(policy.ID, legacyGenerationID)
+		catchupGenerationID, err := replicationCatchupGenerationID(policy.ID, transition.RunID)
 		if err != nil {
 			return fmt.Errorf("replication_transition_catchup_generation_invalid: %w", err)
 		}
-		if actualGenerationID != catchupGenerationID && actualGenerationID != legacyGenerationID {
+		if strings.TrimSpace(target.GenerationID) != catchupGenerationID {
 			return fmt.Errorf("replication_transition_target_generation_run_mismatch")
 		}
 	}
@@ -6250,7 +6061,7 @@ func (s *Service) runPolicyOwnershipTransition(
 		if ctx.Err() != nil {
 			return fmt.Errorf("%w: %v; replication_transition_worker_stopped", errReplicationPreviousOwnerRecoveryUnconfirmed, baseErr)
 		}
-		if s.replicationRecoveryProtocolOK() {
+		if s.replicationClustered() {
 			if online, onlineErr := s.isClusterNodeOnline(previousOwner); onlineErr != nil || !online {
 				return fmt.Errorf("%w: %v; replication_previous_owner_unreachable", errReplicationPreviousOwnerRecoveryUnconfirmed, baseErr)
 			}
@@ -6341,14 +6152,7 @@ func (s *Service) runPolicyOwnershipTransition(
 		},
 	); err != nil {
 		completedAt := s.now().UTC()
-		failedEvent, findErr := s.findReplicationTransitionEvent(
-			policy.ID,
-			transitionRunID,
-			&eventStartedAt,
-			&completedAt,
-			previousOwner,
-			targetNodeID,
-		)
+		failedEvent, findErr := s.findReplicationTransitionEvent(policy.ID, transitionRunID)
 		if errors.Is(findErr, gorm.ErrRecordNotFound) {
 			failedEvent = &clusterModels.ReplicationEvent{
 				PolicyID:        &policy.ID,
@@ -8317,7 +8121,7 @@ func (s *Service) waitForLocalReplicationOwnershipForTransition(
 					!transitionStateInProgress(policy.TransitionState) {
 					return fmt.Errorf("replication_transition_run_mismatch")
 				}
-				if s.replicationRecoveryProtocolOK() && !replicationActivationStepCommitted(policy.TransitionState) {
+				if s.replicationClustered() && !replicationActivationStepCommitted(policy.TransitionState) {
 					return fmt.Errorf("replication_activation_step_not_committed")
 				}
 			}
@@ -10172,7 +9976,7 @@ func (s *Service) restoreReplicationEmergencyReadonlyChanges(
 	for key, change := range changes {
 		if strings.TrimSpace(change.DatasetGUID) == "" || strings.TrimSpace(change.FenceToken) == "" ||
 			change.GuestID == 0 || strings.TrimSpace(change.GuestType) == "" {
-			restoreErr = errors.Join(restoreErr, fmt.Errorf("replication_emergency_readonly_legacy_entry_%s", key))
+			restoreErr = errors.Join(restoreErr, fmt.Errorf("replication_emergency_readonly_invalid_entry_%s", key))
 			continue
 		}
 		guestKey := replicationGuestKey(change.GuestType, change.GuestID)
@@ -10587,7 +10391,6 @@ func (s *Service) selfFenceReplicationLeasesForLocalNode(
 	// A successful policy enumeration is authoritative: remove cache entries
 	// for policies that were disabled or deleted, and retain only this pass.
 	s.replaceReplicationFenceCache(observations)
-	s.retainReplicationLeaseAuthorities(observations)
 	if err := s.persistReplicationFenceObservations(observations); err != nil {
 		logger.L.Warn().Err(err).Msg("replication_durable_fence_observations_persist_failed")
 	}

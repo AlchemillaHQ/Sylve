@@ -25,9 +25,8 @@ const (
 	replicationHAArmingGrace       = replicationLeaseTTL
 )
 
-func (s *Service) replicationHAProtocolOK() bool {
-	return s.Cluster != nil && !s.Cluster.Standalone() &&
-		s.Cluster.ClusterProtocolAtLeast(clusterModels.ReplicationHAProtocol)
+func (s *Service) replicationClustered() bool {
+	return s.Cluster != nil && !s.Cluster.Standalone() && s.Cluster.Raft() != nil
 }
 
 func (s *Service) localReplicationFreeze() *clusterModels.ReplicationNodeFreeze {
@@ -89,7 +88,7 @@ type ReplicationFreezeResult struct {
 
 func (s *Service) FreezeLocalReplication(ctx context.Context, reason string) (ReplicationFreezeResult, error) {
 	result := ReplicationFreezeResult{}
-	if s == nil || s.Cluster == nil || !s.replicationHAProtocolOK() {
+	if s == nil || s.Cluster == nil || !s.replicationClustered() {
 		return result, nil
 	}
 	localNodeID := strings.TrimSpace(s.Cluster.LocalNodeID())
@@ -363,11 +362,6 @@ func replicationFreezeVerified(
 		return true
 	}
 	return existing != nil && existing.GuestsVerifiedStopped && existing.BootID == strings.TrimSpace(bootID)
-}
-
-func (s *Service) replicationRecoveryProtocolOK() bool {
-	return s.Cluster != nil && !s.Cluster.Standalone() &&
-		s.Cluster.ClusterProtocolAtLeast(clusterModels.ReplicationRecoveryProtocol)
 }
 
 func replicationErrorText(err error) string {

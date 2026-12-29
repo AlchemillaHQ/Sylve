@@ -26,7 +26,6 @@ var ErrReplicationStartupDeferred = errors.New("replication_startup_authority_de
 
 func (s *Service) resetReplicationProcessAuthority() {
 	s.replicationFenceMu.Lock()
-	s.replicationLeaseAuthorities = make(map[uint]replicationLeaseAuthority)
 	s.replicationStartupReady = false
 	s.replicationFenceMu.Unlock()
 	s.fencing.mu.Lock()
@@ -80,7 +79,6 @@ func (s *Service) PrepareReplicationStartup(ctx context.Context) error {
 	if localNodeID == "" {
 		return fmt.Errorf("replication_startup_local_node_id_unavailable")
 	}
-	tokenRegime := s.refreshReplicationTokenRegime()
 	s.beginReplicationFencingGrace(ctx, localNodeID)
 	if err := s.selfFenceReplicationLeasesForLocalNode(ctx, localNodeID, false); err != nil {
 		return fmt.Errorf("replication_startup_cold_fence_failed: %w", err)
@@ -93,7 +91,7 @@ func (s *Service) PrepareReplicationStartup(ctx context.Context) error {
 		s.setReplicationStartupReady(true)
 		return nil
 	}
-	if tokenRegime && !s.Cluster.LocalNodeIsLeader() && s.deferReplicationStartupAuthorityOnce() {
+	if !s.Cluster.LocalNodeIsLeader() && s.deferReplicationStartupAuthorityOnce() {
 		return ErrReplicationStartupDeferred
 	}
 

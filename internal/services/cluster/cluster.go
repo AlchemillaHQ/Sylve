@@ -44,7 +44,6 @@ type Service struct {
 	JailService jailServiceInterfaces.JailServiceInterface
 
 	clusterJoinMu                  sync.Mutex
-	raftHealth                     raftHeartbeatHealth
 	replicationTargetPoolCheck     ReplicationTargetPoolCheck
 	leaseRenewalSkips              sync.Map
 	membershipLifecycleMu          sync.Mutex

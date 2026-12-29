@@ -212,8 +212,7 @@ func TestCrashRecoveryStandsDownInMaintenance(t *testing.T) {
 	service := newTestZeltaService(database)
 	service.Cluster = newTestClusterService(database, "owner")
 	service.Jail = &stubJailService{}
-	lease.Version = 1
-	service.observeReplicationLeaseAuthority(policy.ID, "owner", 1, &lease)
+	grantTestReplicationAuthority(t, service, lease)
 	defer service.replicationCountersDelete(policy.ID)
 
 	enterTestMaintenance(t, database, "owner")

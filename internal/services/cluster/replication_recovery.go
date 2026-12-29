@@ -65,7 +65,7 @@ func (s *Service) ReplicationClaimsForGuest(guestType string, guestID uint) ([]c
 }
 
 func (s *Service) releasePeerReplicationRoles(ctx context.Context, nodeID string) {
-	if !s.ClusterProtocolAtLeast(clusterModels.ReplicationRecoveryProtocol) {
+	if s.Standalone() || s.Raft() == nil {
 		return
 	}
 	db := s.DB.WithContext(ctx)

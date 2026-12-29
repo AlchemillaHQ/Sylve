@@ -74,18 +74,7 @@ func forgetReplicationDatasetListing(ctx context.Context) {
 }
 
 func (s *Service) ReplicationLocalAuthorityValid(policyID uint, ownerEpoch uint64) bool {
-	if s.replicationTokenAuthorityValid(policyID, ownerEpoch) {
-		return true
-	}
-	if s.replicationTokenRegime() {
-		return false
-	}
-	localNodeID := strings.TrimSpace(s.Cluster.LocalNodeID())
-	s.replicationFenceMu.Lock()
-	defer s.replicationFenceMu.Unlock()
-	authority, ok := s.replicationLeaseAuthorities[policyID]
-	return ok && authority.ownerNodeID == localNodeID && authority.ownerEpoch == ownerEpoch &&
-		!authority.authorityDeadline.IsZero() && s.now().Before(authority.authorityDeadline)
+	return s.replicationTokenAuthorityValid(policyID, ownerEpoch)
 }
 
 func (s *Service) emergencyReadonlyRestoreAllowed(

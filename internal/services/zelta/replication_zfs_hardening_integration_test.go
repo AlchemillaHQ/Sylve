@@ -495,9 +495,7 @@ func TestIntegrationCrashRecoveryUnfencesBeforeRestartRealZFS(t *testing.T) {
 	service.GZFS = client
 	service.Jail = jail
 	scopeLocalDatasetsToPool(t, service, pool)
-	baseline := lease
-	baseline.Version = 1
-	service.observeReplicationLeaseAuthority(guestID, "node-a", 1, &baseline)
+	grantTestReplicationAuthority(t, service, lease)
 
 	if err := service.recoverCrashedReplicationGuests(t.Context()); err != nil {
 		t.Fatal(err)
@@ -736,7 +734,7 @@ func testPolicyGenerationCancellationCleansSourceSnapshotRealZFS(t *testing.T, b
 	if err := seedReplicationPolicy(db, policy, policy.Targets); err != nil {
 		t.Fatalf("seed replication policy: %v", err)
 	}
-	if err := db.Create(&clusterModels.ReplicationLease{
+	lease := clusterModels.ReplicationLease{
 		PolicyID:    policy.ID,
 		GuestType:   policy.GuestType,
 		GuestID:     policy.GuestID,
@@ -744,7 +742,8 @@ func testPolicyGenerationCancellationCleansSourceSnapshotRealZFS(t *testing.T, b
 		OwnerEpoch:  policy.OwnerEpoch,
 		ExpiresAt:   time.Now().UTC().Add(time.Hour),
 		Version:     1,
-	}).Error; err != nil {
+	}
+	if err := db.Create(&lease).Error; err != nil {
 		t.Fatalf("seed replication lease: %v", err)
 	}
 
@@ -769,12 +768,9 @@ func testPolicyGenerationCancellationCleansSourceSnapshotRealZFS(t *testing.T, b
 	scopeLocalDatasetsToPool(t, service, pool)
 	if err := service.validateLocalReplicationPolicyLease(policy); err == nil ||
 		!strings.Contains(err.Error(), "replication_lease_expired") {
-		t.Fatalf("startup lease was not a fenced baseline: %v", err)
+		t.Fatalf("a lease without a token must not grant authority: %v", err)
 	}
-	if err := db.Model(&clusterModels.ReplicationLease{}).
-		Where("policy_id = ?", policy.ID).Update("version", 2).Error; err != nil {
-		t.Fatalf("advance replication lease: %v", err)
-	}
+	grantTestReplicationAuthority(t, service, lease)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	probeAccepted := make(chan struct{})

@@ -47,11 +47,7 @@ func ReplicationTransitionAuthorityFromContext(ctx context.Context) ReplicationT
 		return ReplicationTransitionAuthority{}
 	}
 	value := ctx.Value(replicationTransitionRunContextKey{})
-	if authority, ok := value.(ReplicationTransitionAuthority); ok {
-		authority.RunID = strings.TrimSpace(authority.RunID)
-		return authority
-	}
-	// Compatibility for contexts constructed before authority carried epoch.
-	runID, _ := value.(string)
-	return ReplicationTransitionAuthority{RunID: strings.TrimSpace(runID)}
+	authority, _ := value.(ReplicationTransitionAuthority)
+	authority.RunID = strings.TrimSpace(authority.RunID)
+	return authority
 }

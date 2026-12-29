@@ -104,7 +104,7 @@ under sponsorship from the FreeBSD Foundation.
 		const owner = nodes.find((node) => node.nodeUUID === ownerOf(policy));
 		return blocked(
 			policy,
-			data.ha?.supported ? '' : 'Update Sylve on every node first',
+			data.ha?.supported ? '' : 'HA status isn’t available yet',
 			policy.enabled ? '' : 'Enable the policy first',
 			owner?.status === 'online' ? 'The active node is online; use Move instead' : '',
 			data.ha && data.ha.state !== 'armed' ? 'HA is disarmed' : ''

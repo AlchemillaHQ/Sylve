@@ -313,4 +313,7 @@ func TestListReplicationEventsSummarizesOutput(t *testing.T) {
 	if err != nil || single.Output != output {
 		t.Fatalf("the single event keeps its full output: %v %q", err, single.Output)
 	}
+	if len(single.TargetResults) != len(want) || single.TargetResults[1] != want[1] {
+		t.Fatalf("the single event also carries its target results: %+v", single.TargetResults)
+	}
 }

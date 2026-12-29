@@ -2058,7 +2058,7 @@ func validateReplicationOwnershipTransitionPredecessor(
 	return nil
 }
 
-func replicationTargetLegacyGenerationMatches(
+func replicationTargetReadyGenerationMatches(
 	target *ReplicationPolicyTarget,
 	payload *ReplicationOwnershipTransitionPayload,
 ) bool {
@@ -2232,7 +2232,7 @@ func applyReplicationOwnershipTransitionTxn(db *gorm.DB, payload *ReplicationOwn
 				return fmt.Errorf("replication_force_target_generation_revalidation_failed: %w", err)
 			}
 			matches := target.PromotingSince == nil &&
-				(replicationTargetLegacyGenerationMatches(&target, payload) ||
+				(replicationTargetReadyGenerationMatches(&target, payload) ||
 					replicationTargetCommittedGenerationMatches(&target, payload))
 			if !matches {
 				return fmt.Errorf("replication_force_target_generation_changed")

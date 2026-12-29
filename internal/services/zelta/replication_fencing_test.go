@@ -48,6 +48,12 @@ func leaseCommand(t *testing.T, leases ...clusterModels.ReplicationLease) json.R
 	return data
 }
 
+func grantTestReplicationAuthority(t *testing.T, s *Service, lease clusterModels.ReplicationLease) {
+	t.Helper()
+	lease.AuthorityToken = s.IssueReplicationAuthorityToken()
+	s.observeReplicationLeaseCommand("upsert_batch_v2", leaseCommand(t, lease))
+}
+
 func TestReplicationAuthorityTokensGrantFromIssueTime(t *testing.T) {
 	service, clock := newFencingTestService(t)
 	seedFencingLease(t, service, 1, 3, 5)
@@ -84,22 +90,16 @@ func TestReplicationAuthorityTokensGrantFromIssueTime(t *testing.T) {
 	}
 }
 
-func TestReplicationTokenRegimeIgnoresLegacyAuthority(t *testing.T) {
+func TestReplicationLeaseAuthorityNeedsAToken(t *testing.T) {
 	service, clock := newFencingTestService(t)
 	lease := func(version uint64) *clusterModels.ReplicationLease {
 		return &clusterModels.ReplicationLease{PolicyID: 1, OwnerNodeID: "node-a", OwnerEpoch: 2, Version: version}
 	}
-	if service.observeReplicationLeaseAuthority(1, "node-a", 2, lease(5)) {
-		t.Fatal("the first observation is only a baseline")
-	}
-	clock.Sleep(time.Second)
-	if !service.observeReplicationLeaseAuthority(1, "node-a", 2, lease(6)) {
-		t.Fatal("without fencing the legacy observation rule still grants authority")
-	}
-	service.setReplicationTokenRegime(true)
-	clock.Sleep(time.Second)
-	if service.observeReplicationLeaseAuthority(1, "node-a", 2, lease(7)) {
-		t.Fatal("once the node has a fence record only token authority counts")
+	for version := uint64(5); version <= 7; version++ {
+		if service.observeReplicationLeaseAuthority(1, "node-a", 2, lease(version)) {
+			t.Fatalf("lease version %d alone granted authority", version)
+		}
+		clock.Sleep(time.Second)
 	}
 	seedFencingLease(t, service, 1, 2, 8)
 	token := service.IssueReplicationAuthorityToken()
@@ -107,7 +107,11 @@ func TestReplicationTokenRegimeIgnoresLegacyAuthority(t *testing.T) {
 		clusterModels.ReplicationLease{PolicyID: 1, OwnerNodeID: "node-a", OwnerEpoch: 2, Version: 8, AuthorityToken: token},
 	))
 	if !service.observeReplicationLeaseAuthority(1, "node-a", 2, lease(8)) {
-		t.Fatal("a fresh token grants authority in the token regime")
+		t.Fatal("a fresh token grants authority")
+	}
+	service.invalidateAllReplicationLeaseAuthorities()
+	if service.observeReplicationLeaseAuthority(1, "node-a", 2, lease(8)) {
+		t.Fatal("authority survived invalidation")
 	}
 }
 

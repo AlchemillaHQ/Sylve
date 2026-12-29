@@ -175,7 +175,6 @@ type Service struct {
 
 	replicationFenceMu           sync.Mutex
 	replicationFenceObservations map[uint]replicationFenceObservation
-	replicationLeaseAuthorities  map[uint]replicationLeaseAuthority
 	replicationAuthorityEpochs   map[uint]uint64
 	replicationStartupReady      bool
 
@@ -381,7 +380,6 @@ func NewService(
 		runtimeClock:              realReplicationRuntimeClock{},
 
 		replicationFenceObservations: make(map[uint]replicationFenceObservation),
-		replicationLeaseAuthorities:  make(map[uint]replicationLeaseAuthority),
 	}
 	if clusterService != nil {
 		clusterService.SetBackupTargetValidator(service.ValidateTargetReadiness)
