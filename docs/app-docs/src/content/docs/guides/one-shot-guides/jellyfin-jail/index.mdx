@@ -10,6 +10,10 @@ import jellyfinCreateHardwareZen from "./jellyfin-create-hardware-zen.webp";
 import jellyfinDatasetFinal from "./jellyfin-dataset-final.webp";
 import jellyfinDatasetFinalZen from "./jellyfin-dataset-final-zen.webp";
 
+:::note[Jellyfin in a Container is recommended]
+Use [Jellyfin in a Container](/guides/one-shot-guides/jellyfin-container/) unless you need finer control over the FreeBSD installation. Continue with this jail guide if you need to manage Jellyfin's FreeBSD packages, services, and jail configuration directly.
+:::
+
 This guide builds on [Simple Jail](/guides/one-shot-guides/simple-jail/) and covers only the settings and installation steps that differ when the jail runs Jellyfin instead of AdGuard Home.
 
 Follow the Simple Jail guide through [Start and verify the jail](/guides/one-shot-guides/simple-jail/#start-and-verify-the-jail), applying the changes below while creating the jail. Stop before **Install AdGuard Home**. Do not install AdGuard Home in the Jellyfin jail.

@@ -1,0 +1,270 @@
+---
+title: Jellyfin in a Container
+description: Run Jellyfin in a Sylve container with ZFS datasets mounted for Movies and TV Series.
+---
+
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
+import jellyfinDatasetCreate from "./jellyfin-dataset-create.webp";
+import jellyfinDatasetCreateZen from "./jellyfin-dataset-create-zen.webp";
+import jellyfinDatasets from "./jellyfin-datasets.webp";
+import jellyfinDatasetsZen from "./jellyfin-datasets-zen.webp";
+import jellyfinCatalogSelect from "./jellyfin-catalog-select.webp";
+import jellyfinCatalogSelectZen from "./jellyfin-catalog-select-zen.webp";
+import jellyfinConfigure from "./jellyfin-configure.webp";
+import jellyfinConfigureZen from "./jellyfin-configure-zen.webp";
+import jellyfinCreateStorage from "./jellyfin-create-storage.webp";
+import jellyfinCreateStorageZen from "./jellyfin-create-storage-zen.webp";
+import jellyfinContainerStorage from "./jellyfin-container-storage.webp";
+import jellyfinContainerStorageZen from "./jellyfin-container-storage-zen.webp";
+import jellyfinContainerSummary from "./jellyfin-container-summary.webp";
+import jellyfinContainerSummaryZen from "./jellyfin-container-summary-zen.webp";
+import jellyfinContainerDevfs from "./jellyfin-container-devfs.webp";
+import jellyfinContainerDevfsZen from "./jellyfin-container-devfs-zen.webp";
+import jellyfinContainerDevfsEdit from "./jellyfin-container-devfs-edit.webp";
+import jellyfinContainerDevfsEditZen from "./jellyfin-container-devfs-edit-zen.webp";
+import jellyfinHome from "./jellyfin-home.webp";
+import jellyfinMovies from "./jellyfin-movies.webp";
+import jellyfinTv from "./jellyfin-tv.webp";
+
+This guide creates a Jellyfin media server in a Sylve container with ZFS datasets mounted for the movie and TV libraries. It uses the Jellyfin application from the container catalog, which sets the image, port, environment, and mount targets.
+
+:::note
+The container deployment is recommended because the catalog application manages the Jellyfin image, port, environment, and mounts for you. Use [Jellyfin in a Jail](/guides/one-shot-guides/jellyfin-jail/) if you need finer control over the FreeBSD installation.
+:::
+
+The examples use pool `zroot` and node address `192.168.1.174`. Substitute your node's pool and address.
+
+## Before you start
+
+The node needs a usable ZFS pool, the **Firewall** and **Containers** services enabled, and Podman installed. See [Container Creation](/guides/node/containers/creation/#before-you-start) for package and service setup.
+
+## Create the media datasets
+
+<Commander>
+
+Open **Storage → ZFS → Datasets → File Systems** and select **New**.
+
+</Commander>
+
+<Zen>
+
+Open **Storage → File Systems** and select **New File System**.
+
+</Zen>
+
+Create a parent dataset named `media` under `zroot`, then create `movies` and `tv` beneath it. They mount at `/zroot/media/movies` and `/zroot/media/tv` on the host.
+
+For example:
+
+<ModeImage
+  commander={jellyfinDatasetCreate}
+  zen={jellyfinDatasetCreateZen}
+  alt="Create Filesystem dialog with Name movies, Parent zroot/media, and the remaining ZFS properties left inherited"
+  zenAlt="New File System dialog with Parent zroot/media, Name movies, Mount Point /zroot/media/movies, Quota No limit, Compression Inherit (LZ4), and Encryption Off"
+/>
+
+Repeat for `tv`, then confirm the hierarchy in the File Systems table:
+
+<ModeImage
+  commander={jellyfinDatasets}
+  zen={jellyfinDatasetsZen}
+  alt="ZFS File Systems table with zroot, zroot/media, zroot/media/movies, and zroot/media/tv expanded, showing host mount points /zroot/media/movies and /zroot/media/tv"
+  zenAlt="Storage File Systems table with zroot and zroot/media expanded, showing zroot/media/movies and zroot/media/tv with mount points /zroot/media/movies and /zroot/media/tv"
+/>
+
+Put movie files in `/zroot/media/movies` and series folders in `/zroot/media/tv`. The container runs as UID and GID `1000` by default. Give that user read access to both directories, for example:
+
+```sh
+chown -R 1000:1000 /zroot/media/movies /zroot/media/tv
+```
+
+## Create the Jellyfin container
+
+<Commander>
+
+Select **Create Container** in the top bar. On the **Image** tab, open **Browse applications** next to **Image**, search for `Jellyfin`, select it, and select **Next**.
+
+</Commander>
+
+<Zen>
+
+Open **Containers → Instances** and select **New Container**. Search for `Jellyfin`, select the **Jellyfin** card, and fill in its settings.
+
+</Zen>
+
+<ModeImage
+  commander={jellyfinCatalogSelect}
+  zen={jellyfinCatalogSelectZen}
+  alt="Select Application dialog with Jellyfin searched and selected, showing its description and daemonless catalog source"
+  zenAlt="New Container dialog on Containers Instances with Jellyfin searched, showing the Jellyfin and Seerr catalog cards and the All Categories filter"
+/>
+
+<Commander>
+
+On **Configure Jellyfin**, set these values and leave the other fields at their defaults:
+
+</Commander>
+
+<Zen>
+
+In the **Jellyfin** settings, set these values and leave the other fields at their defaults:
+
+</Zen>
+
+| Setting | Value |
+| --- | --- |
+| **Web UI** | `8096`, or another free host port |
+| **Configuration directory** | `config`, stored as a volume and mounted at `/config` |
+| **TV Series library** | `zroot/media/tv`, mounted at `/tv` |
+| **Movie library** | `zroot/media/movies`, mounted at `/movies` |
+| **Timezone** | Your local timezone, or `UTC` |
+
+<ModeImage
+  commander={jellyfinConfigure}
+  zen={jellyfinConfigureZen}
+  alt="Configure Jellyfin dialog with Web UI 8096, Configuration directory config, empty Cache directory, TV Series library zroot/media/tv, Movie library zroot/media/movies, PUID and PGID 1000, UTC timezone, and the default FFmpeg path"
+  zenAlt="New Container Jellyfin settings with Web UI 8096, Configuration directory config, Cache directory Not Mounted, TV Series library zroot/media/tv, Movie library zroot/media/movies, PUID and PGID 1000, UTC timezone, and the default FFmpeg path"
+/>
+
+<Commander>
+
+Select **Use**. Sylve opens the **Create Container** dialog with the catalog settings prefilled. On the **Storage** tab, confirm these mounts: the `config` volume at `/config`, ZFS dataset `zroot/media/tv` at `/tv`, and ZFS dataset `zroot/media/movies` at `/movies`.
+
+</Commander>
+
+<Zen>
+
+Select **Next**. The New Container wizard opens on the **Basics** step with the catalog settings prefilled. In the **Steps** list, open **Storage** and confirm these mounts under **Mounts**: the `config` volume at `/config`, ZFS dataset `zroot/media/tv` at `/tv`, and ZFS dataset `zroot/media/movies` at `/movies`.
+
+</Zen>
+
+<ModeImage
+  commander={jellyfinCreateStorage}
+  zen={jellyfinCreateStorageZen}
+  alt="Create Container dialog Storage tab with Jellyfin mount hints and mounts for Volume config at /config, ZFS Dataset zroot/media/tv at /tv, and ZFS Dataset zroot/media/movies at /movies"
+  zenAlt="New Container Jellyfin wizard on the Storage step with mount hints and mounts for Volume config at /config, ZFS Dataset zroot/media/tv at /tv, and ZFS Dataset zroot/media/movies at /movies, plus the Basics through Review steps"
+/>
+
+<Commander>
+
+Check the name and container ID on **Basic**. On **Resources**, set **CPU Cores** to `2` and **Memory** to `2 GiB`, and enable **Start On Boot** and **Start After Creation**. Select **Create Container** and wait for the task to finish.
+
+</Commander>
+
+<Zen>
+
+Check the name and ID on **Basics**. On **Resources**, enable **Limit CPU and Memory**, set **CPU Cores** to `2` and **Memory** to `2 GiB`, and enable **Start at Boot** and **Start After Creation**. Select **Create Container** and wait for the task to finish.
+
+</Zen>
+
+## Verify the mounts
+
+<Commander>
+
+Open the container's **Storage** tab. The mounted datasets list their container targets:
+
+</Commander>
+
+<Zen>
+
+Open the container's **Storage** tab. The **Mounts** panel lists each path in the container with its source, type, and access:
+
+</Zen>
+
+<ModeImage
+  commander={jellyfinContainerStorage}
+  zen={jellyfinContainerStorageZen}
+  alt="Storage tab of the Jellyfin container showing Volume config at /config, ZFS Dataset zroot/media/tv at /tv, and ZFS Dataset zroot/media/movies at /movies"
+  zenAlt="Jellyfin container Storage tab with Mounts panel listing /config from config (zroot/sylve/containers/218/config) as a Writable Volume, /tv from zroot/media/tv as a Writable ZFS Dataset, and /movies from zroot/media/movies as a Writable ZFS Dataset"
+/>
+
+<Commander>
+
+The **Summary** page shows the running container and the **Open Web UI** button:
+
+</Commander>
+
+<Zen>
+
+The **Summary** tab shows CPU and memory usage, details, and the **Open** button:
+
+</Zen>
+
+<ModeImage
+  commander={jellyfinContainerSummary}
+  zen={jellyfinContainerSummaryZen}
+  alt="Summary page for the running Jellyfin container with 2 CPU cores, 2 GiB memory, the description Jellyfin media server with Movies and TV Series libraries, and an Open Web UI button"
+  zenAlt="Jellyfin Summary tab with CPU and Memory panels, Details listing the default network, published port 8096 to 8096, Start at Boot Yes, restart policy Unless Stopped, and Image panel listing Jellyfin 12.4 and exposed volumes /cache, /config, /movies, and /tv"
+/>
+
+## Configure Jellyfin
+
+Open `http://<node-address>:8096/` in a browser. Complete the startup wizard and create the administrator account. Add two libraries:
+
+- A **Movies** library with the folder `/movies`.
+- A **Shows** library with the folder `/tv`.
+
+After the library scan finishes, the Jellyfin home page lists both libraries and the mounted media:
+
+<img src={jellyfinHome.src} alt="Jellyfin home page showing the Movies and TV Series libraries, recently added movies Sintel and Big Buck Bunny, and the Caminandes series" />
+
+The **Movies** tab lists the movies in `/movies`:
+
+<img src={jellyfinMovies.src} alt="Jellyfin Movies library tab with two movies, Big Buck Bunny (2008) and Sintel (2010)" />
+
+The **TV Series** tab lists the series in `/tv`:
+
+<img src={jellyfinTv.src} alt="Jellyfin TV Series library tab showing the Caminandes series with three episodes" />
+
+## Enable hardware transcoding
+
+Jellyfin can use a GPU for transcoding when the FreeBSD host exposes its GPU device nodes and the container is allowed to see them. Devfs rules only unhide devices for the container; they do not load host drivers or create device nodes.
+
+On the FreeBSD host, confirm the GPU driver is loaded and the device nodes exist:
+
+```sh
+ls -l /dev/dri /dev/drm
+```
+
+If neither path exists, configure the supported graphics driver on the host before continuing. The Jellyfin image also needs the GPU userspace drivers and FFmpeg support for the acceleration API you choose.
+
+<Commander>
+
+Open the Jellyfin container's **Options** tab, select the **Custom Devfs Ruleset** row, and select the edit pencil. Enter these rules:
+
+</Commander>
+
+<Zen>
+
+Open the Jellyfin container's **Options** tab, find the **Device Rules** panel, and select **Edit**. Enter these rules:
+
+</Zen>
+
+```text
+add path 'dri' unhide
+add path 'dri/*' unhide
+add path 'drm' unhide
+add path 'drm/*' unhide
+```
+
+Sylve's generated container ruleset includes the standard jail Devfs rules (`$devfsrules_jail`) before the custom rules. The rules make the GPU device nodes visible inside the container while retaining their host ownership and permissions. Do not expose unrelated devices; device access weakens isolation and lets software in the container interact with host hardware.
+
+<ModeImage
+  commander={jellyfinContainerDevfsEdit}
+  zen={jellyfinContainerDevfsEditZen}
+  alt="Edit Custom Devfs Ruleset dialog with rules unhiding the dri and drm device paths"
+  zenAlt="Edit Devfs Rules dialog with rules unhiding the dri and drm device paths"
+/>
+
+Select **Save**. Sylve updates the container's ruleset, recreates the container, and starts it again if it was running. The saved rules remain visible in the container's Options:
+
+<ModeImage
+  commander={jellyfinContainerDevfs}
+  zen={jellyfinContainerDevfsZen}
+  alt="Jellyfin container Options page with the Custom Devfs Ruleset row showing the GPU rules"
+  zenAlt="Jellyfin container Options page with the Device Rules panel showing the GPU rules"
+/>
+
+In Jellyfin, open **Dashboard → Playback → Transcoding**, select **Video Acceleration API (VA-API)**, and choose the render device reported by the host, commonly `/dev/dri/renderD128`. Enable only the codecs your GPU supports. Play a video that requires transcoding and check its playback information to confirm hardware transcoding before relying on GPU acceleration.
+
+The screenshots use freely licensed Blender Foundation open movies and shorts. The container starts at boot.
