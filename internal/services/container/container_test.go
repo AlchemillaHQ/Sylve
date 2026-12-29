@@ -1029,3 +1029,18 @@ func TestDNSNameStartsDNSMasqWithoutAnyLoopback(t *testing.T) {
 		t.Fatalf("dnsmasq through the shim: %v: %s", err, output)
 	}
 }
+
+func TestPodmanEnvPassesOnlyProxySettings(t *testing.T) {
+	service := newTestService(t)
+	t.Setenv("HTTP_PROXY", "http://proxy:8080")
+	t.Setenv("HTTPS_PROXY", "http://proxy:8080")
+	t.Setenv("no_proxy", "localhost,127.0.0.1")
+	t.Setenv("SYLVE_UNRELATED", "secret")
+	env := service.podmanEnv("zroot")
+	if !slices.Contains(env, "HTTP_PROXY=http://proxy:8080") ||
+		!slices.Contains(env, "HTTPS_PROXY=http://proxy:8080") ||
+		!slices.Contains(env, "no_proxy=localhost,127.0.0.1") ||
+		slices.ContainsFunc(env, func(value string) bool { return strings.HasPrefix(value, "SYLVE_UNRELATED=") }) {
+		t.Fatal(env)
+	}
+}
