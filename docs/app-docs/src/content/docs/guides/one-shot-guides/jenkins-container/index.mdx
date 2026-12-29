@@ -1,0 +1,288 @@
+---
+title: Jenkins in a Linux Container
+description: Run Jenkins in a Sylve container with a ZFS dataset for its home directory and a published web port.
+---
+
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
+import jenkinsDatasetCreate from './jenkins-dataset-create.webp';
+import jenkinsDatasetCreateZen from './jenkins-dataset-create-zen.webp';
+import jenkinsDatasets from './jenkins-datasets.webp';
+import jenkinsDatasetsZen from './jenkins-datasets-zen.webp';
+import jenkinsCreateBasic from './jenkins-create-basic.webp';
+import jenkinsCreateBasicZen from './jenkins-create-basic-zen.webp';
+import jenkinsCreateImage from './jenkins-create-image.webp';
+import jenkinsCreateImageZen from './jenkins-create-image-zen.webp';
+import jenkinsCreateNetwork from './jenkins-create-network.webp';
+import jenkinsCreateNetworkZen from './jenkins-create-network-zen.webp';
+import jenkinsCreateStorage from './jenkins-create-storage.webp';
+import jenkinsCreateStorageZen from './jenkins-create-storage-zen.webp';
+import jenkinsCreateResources from './jenkins-create-resources.webp';
+import jenkinsCreateResourcesZen from './jenkins-create-resources-zen.webp';
+import jenkinsContainerSummary from './jenkins-container-summary.webp';
+import jenkinsContainerSummaryZen from './jenkins-container-summary-zen.webp';
+import jenkinsContainerStorage from './jenkins-container-storage.webp';
+import jenkinsContainerStorageZen from './jenkins-container-storage-zen.webp';
+import jenkinsDashboard from './jenkins-dashboard.webp';
+import jenkinsJob from './jenkins-job.webp';
+
+Because Jenkins is not in the container catalog, this guide uses **Custom Image** with the official **Linux** image [`jenkins/jenkins:lts`](https://hub.docker.com/r/jenkins/jenkins) and publishes the web interface on port `8081`.
+
+The examples use pool `zroot`, node address `192.168.1.174`, container ID `306`, and dataset `zroot/apps/jenkins`. Substitute the pool, address, and IDs of your node.
+
+## Before you start
+
+The node needs:
+
+- A usable ZFS pool.
+- The **Firewall** and **Containers** services enabled.
+- Podman installed.
+
+Sylve runs Linux containers through FreeBSD's Linux compatibility layer and prepares it when Containers is enabled. See [Container Creation](/guides/node/containers/creation/#before-you-start) for the packages and service setup.
+
+Jenkins needs outbound HTTPS access to `updates.jenkins.io` and the plugin repositories to install the suggested plugins.
+
+## Create the Jenkins home dataset
+
+<Commander>
+
+Open **Storage → ZFS → Datasets → File Systems** and select **New**.
+
+</Commander>
+
+<Zen>
+
+Open **Storage → File Systems** and select **New File System**.
+
+</Zen>
+
+Create a parent dataset named `apps` under `zroot` if it does not already exist, then create a child dataset named `jenkins` beneath `zroot/apps`. It mounts at `/zroot/apps/jenkins` on the host and stores the Jenkins home directory:
+
+<ModeImage
+  commander={jenkinsDatasetCreate}
+  zen={jenkinsDatasetCreateZen}
+  alt="Create Filesystem dialog with Name jenkins, Parent zroot/apps, and the other ZFS properties left at their defaults"
+  zenAlt="New File System dialog with Parent zroot/apps, Name jenkins, Mount Point /zroot/apps/jenkins, Quota No limit, Compression Inherit (LZ4), and Encryption Off"
+/>
+
+Confirm the new dataset and its mount point in the File Systems table:
+
+<ModeImage
+  commander={jenkinsDatasets}
+  zen={jenkinsDatasetsZen}
+  alt="ZFS File Systems table with zroot and zroot/apps expanded, showing zroot/apps/jenkins at /zroot/apps/jenkins alongside the other datasets"
+  zenAlt="Storage File Systems table in Zen mode with zroot and apps expanded, showing zroot/apps/jenkins and zroot/apps/jenkins-jail with their host mount points"
+/>
+
+The official Jenkins image runs as UID and GID `1000`. Give that user ownership of the dataset from the node shell so Jenkins can write its files there:
+
+```sh
+chown 1000:1000 /zroot/apps/jenkins
+```
+
+## Create the Jenkins container
+
+<Commander>
+
+Select **Create Container** in the top bar.
+
+</Commander>
+
+<Zen>
+
+Open **Containers → Instances** and select **New Container**. On the application picker, choose **Custom Image**.
+
+</Zen>
+
+### Basic
+
+<Commander>
+
+On the **Basic** tab, set these values:
+
+- **Name:** `jenkins`
+- **Container ID:** `306`
+- **Pool:** `zroot`
+- **Description:** `Jenkins automation server`
+
+</Commander>
+
+<Zen>
+
+On the **Basics** step, set these values:
+
+- **Name:** `jenkins`
+- **ID:** `306`
+- **Display Name:** `Jenkins`
+- **Pool:** `zroot`
+- **Description:** `Jenkins automation server`
+
+</Zen>
+
+Choose any unused container ID on your node.
+
+<ModeImage
+  commander={jenkinsCreateBasic}
+  zen={jenkinsCreateBasicZen}
+  alt="Create Container Basic tab with Name jenkins, Container ID 306, Pool zroot, and the Description Jenkins automation server"
+  zenAlt="New Container wizard on the Basics step with Name jenkins, ID 306, Display Name Jenkins, Pool zroot, and the Description Jenkins automation server"
+/>
+
+### Image
+
+<Commander>
+
+On the **Image** tab, set **Image** to `jenkins/jenkins:lts` and **OS** to **Linux**. Leave **Command**, **Entrypoint**, **Working Directory**, and **User** empty to use the image defaults. In **Environment**, select **Paste as Text** and enter:
+
+</Commander>
+
+<Zen>
+
+On the **Image** step, set **Image** to `jenkins/jenkins:lts` and **Image OS** to **Linux**. Leave **Pull the Newest Build** off. Under **Environment**, select **Add Variable** twice and enter:
+
+</Zen>
+
+```text
+TZ=UTC
+JAVA_OPTS=-Xmx768m
+```
+
+`JAVA_OPTS` caps the Jenkins JVM heap at 768 MiB inside the container's 2 GiB memory limit. Increase it if your builds need more heap, and raise the container memory limit to match.
+
+<ModeImage
+  commander={jenkinsCreateImage}
+  zen={jenkinsCreateImageZen}
+  alt="Create Container Image tab with Image jenkins/jenkins:lts, OS Linux, default command and entrypoint placeholders, and Environment containing TZ=UTC and JAVA_OPTS=-Xmx768m"
+  zenAlt="New Container wizard on the Image step with Image jenkins/jenkins:lts, Image OS Linux, Pull the Newest Build off, and Environment variables TZ=UTC and JAVA_OPTS=-Xmx768m"
+/>
+
+### Network
+
+<Commander>
+
+On the **Network** tab, keep **Network** on **Default**, leave **IPv4 Address** and **Hostname** empty, and enter `8081:8080` in **Published Ports**.
+
+</Commander>
+
+<Zen>
+
+On the **Network** step, keep **Network** on **Default**, leave **IPv4 Address**, **Hostname**, and **Listen On** empty, and select **Add Port** with **Protocol** TCP, **Host Port** `8081`, and **Container Port** `8080`.
+
+</Zen>
+
+<ModeImage
+  commander={jenkinsCreateNetwork}
+  zen={jenkinsCreateNetworkZen}
+  alt="Create Container Network tab with Default network, Automatic IPv4 address and Container name placeholders, and Published Ports 8081:8080"
+  zenAlt="New Container wizard on the Network step with Default network, Automatic IPv4 Address and Optional Hostname placeholders, and a TCP published port from host port 8081 to container port 8080"
+/>
+
+### Storage
+
+<Commander>
+
+On the **Storage** tab, select **Add Mount**, choose **ZFS Dataset** as the type, select `zroot/apps/jenkins` as the source, set the target to `/var/jenkins_home`, and leave the mount writable.
+
+</Commander>
+
+<Zen>
+
+On the **Storage** step, select **Add Mount**, choose **ZFS Dataset** as the type, select `zroot/apps/jenkins` as the source, and set the path in the container to `/var/jenkins_home`. Leave the lock open so the mount is writable.
+
+</Zen>
+
+<ModeImage
+  commander={jenkinsCreateStorage}
+  zen={jenkinsCreateStorageZen}
+  alt="Create Container Storage tab with a writable ZFS Dataset mount from zroot/apps/jenkins to /var/jenkins_home"
+  zenAlt="New Container wizard on the Storage step with Mounts listing a writable ZFS Dataset from zroot/apps/jenkins at /var/jenkins_home"
+/>
+
+### Resources
+
+<Commander>
+
+On the **Resources** tab, set **CPU Cores** to `2`, **Memory** to `2G`, **Start Order** to `1`, and **Restart Policy** to **Unless stopped**. Enable **Start On Boot** and **Start After Creation**. Leave **Jail Permissions**, **Extra Hosts**, **Custom Devfs Ruleset**, and **Shared Memory Size** empty; the placeholder text in those fields is not saved.
+
+</Commander>
+
+<Zen>
+
+On the **Resources** step, enable **Limit CPU and Memory**, set **CPU Cores** to `2`, **Memory** to `2 GiB`, **Start Order** to `1`, and **Restart Policy** to **Unless Stopped**. Enable **Start at Boot** and **Start After Creation**, and leave the remaining fields and the **Advanced** step at their defaults.
+
+</Zen>
+
+<ModeImage
+  commander={jenkinsCreateResources}
+  zen={jenkinsCreateResourcesZen}
+  alt="Create Container Resources tab with CPU Cores 2, Memory 2 GiB, Start Order 1, Restart Policy Unless stopped, empty optional fields showing placeholders, and Start On Boot and Start After Creation enabled"
+  zenAlt="New Container wizard on the Resources step with Limit CPU and Memory enabled, CPU Cores 2, Memory 2 GiB, Start at Boot and Start After Creation enabled, Start Order 1, Restart Policy Unless Stopped, and Stop Timeout 10"
+/>
+
+Select **Create Container** and wait for the task to finish. The first run pulls the image, creates and starts the container, and Jenkins writes its home directory into the mounted dataset.
+
+## Verify the container
+
+Open the container's **Summary** page or tab and confirm it is running:
+
+<ModeImage
+  commander={jenkinsContainerSummary}
+  zen={jenkinsContainerSummaryZen}
+  alt="Summary page for running Jenkins (306) showing Running status, CPU and memory usage, the Jenkins automation server description, and Guest Information with Name jenkins, OS Linux, image jenkins/jenkins:lts, pool zroot, and Podman ID"
+  zenAlt="Summary tab in Zen mode for Jenkins (306) showing CPU and memory panels, Details with image jenkins:lts, Image OS Linux, published ports 8081 to 8080, Start at Boot Yes with Order 1, Restart Policy Unless Stopped, and the Image panel with title Official Jenkins Docker image and version 2.580.3"
+/>
+
+Open the **Storage** tab to confirm the dataset mount:
+
+<ModeImage
+  commander={jenkinsContainerStorage}
+  zen={jenkinsContainerStorageZen}
+  alt="Storage page of the Jenkins container (306) with a ZFS Dataset mount from zroot/apps/jenkins to /var/jenkins_home and Read-write access"
+  zenAlt="Storage tab in Zen mode for Jenkins (306) with the Mounts panel listing /var/jenkins_home from zroot/apps/jenkins as a Writable ZFS Dataset"
+/>
+
+## Complete Jenkins setup
+
+Open `http://<node-address>:8081/` in a browser. Jenkins asks you to unlock it with the initial administrator password. Read it from the mounted dataset on the node:
+
+```sh
+cat /zroot/apps/jenkins/secrets/initialAdminPassword
+```
+
+Paste the password into **Administrator password** and select **Continue**. When the setup wizard offers plugin choices, select **Install suggested plugins** and wait for the installation to finish. Create the first administrator account with an email address and a strong password, confirm the Jenkins URL, and select **Save and Finish**. Select **Start using Jenkins**.
+
+To test builds, create a freestyle job:
+
+1. Select **New Item**, enter `hello-world`, choose **Freestyle project**, and select **OK**.
+2. Under **Build Steps**, select **Add build step** and choose **Execute shell**.
+3. Enter:
+
+   ```sh
+   echo "Hello from Jenkins on Sylve"
+   uname -srm
+   date -u
+   ```
+
+4. Select **Save**, then select **Build Now**.
+5. Wait for build `#1` to finish with a green check, then open its console output to confirm the build ran inside the container.
+
+The dashboard lists the completed job:
+
+<img
+  src={jenkinsDashboard.src}
+  alt="Jenkins dashboard showing the hello-world job with a successful build #1, an empty build queue, Build Executor Status 0/2, and Jenkins 2.580.3 in the footer"
+/>
+
+Its job page shows the successful build and permalinks:
+
+<img
+  src={jenkinsJob.src}
+  alt="Jenkins hello-world job page showing the green success status, build #1 in the builds sidebar, and permalinks to the last successful build"
+/>
+
+:::caution
+Jenkins runs build code with the privileges of the container and serves plain HTTP on port `8081`. Keep the port on a trusted network or put a TLS reverse proxy in front of it before exposing it.
+:::
+
+The official image runs through FreeBSD's Linux compatibility layer. Most Jenkins plugins work; plugins that depend on native Linux binaries may not.
+
+Jenkins keeps jobs, plugins, credentials, and configuration in `/var/jenkins_home`, the mounted `zroot/apps/jenkins` dataset. Files written elsewhere in the container are lost when Sylve recreates it. Back up the dataset with the container and snapshot it before Jenkins or plugin upgrades.
