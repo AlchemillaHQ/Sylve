@@ -331,3 +331,36 @@ func TestMemberAPIHostNamesOneMember(t *testing.T) {
 		}
 	}
 }
+
+func TestLeaderCallReplicationTargetReadinessNeedsTheOwner(t *testing.T) {
+	db := newClusterServiceTestDB(t, &clusterModels.ReplicationPolicy{}, &clusterModels.ReplicationPolicyTarget{})
+	if err := db.Create(&clusterModels.ReplicationPolicy{
+		ID: 1, Name: "readiness", GuestType: clusterModels.ReplicationGuestTypeVM, GuestID: 10,
+		ActiveNodeID: "node-1", OwnerEpoch: 7, Enabled: true,
+		ProtectionState: clusterModels.ReplicationProtectionStateInitializing,
+	}).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Create(&clusterModels.ReplicationPolicyTarget{PolicyID: 1, NodeID: "node-2", Weight: 100}).Error; err != nil {
+		t.Fatal(err)
+	}
+	service := withFSM(&Service{DB: db, NodeID: "node-3"})
+	call, err := service.registeredCall("replication-target-readiness", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC().Truncate(time.Millisecond)
+	payload, err := json.Marshal(clusterModels.ReplicationTargetReadinessUpdate{
+		PolicyID: 1, NodeID: "node-2", ExpectedOwnerEpoch: 7, EvaluatedAt: now, Ready: false,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := runLocally[struct{}](t.Context(), call, "node-2", payload); err == nil ||
+		!strings.Contains(err.Error(), "replication_readiness_issuer_not_owner") {
+		t.Fatalf("a target must not publish its own readiness, got %v", err)
+	}
+	if _, err := runLocally[struct{}](t.Context(), call, "node-1", payload); err != nil {
+		t.Fatalf("the owner publishes readiness: %v", err)
+	}
+}

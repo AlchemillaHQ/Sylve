@@ -44,6 +44,9 @@ func (s *Service) registerCalls(c *cluster.Service) {
 	cluster.OnNode(c, "replication-catchup", s.catchupCall)
 	cluster.OnNode(c, "replication-runtime-state", s.runtimeStateCall)
 	cluster.OnNode(c, "replication-delete-cleanup", s.deleteCleanupCall)
+	cluster.OnNode(c, "replication-guest-pools", func(_ context.Context, _ string, req replicationGuestPoolsRequest) ([]string, error) {
+		return s.replicationGuestPools(&clusterModels.ReplicationPolicy{GuestType: req.GuestType, GuestID: req.GuestID})
+	})
 	cluster.OnNode(c, "replication-quarantine-list", func(ctx context.Context, _ string, _ struct{}) ([]ReplicationQuarantineEntry, error) {
 		return s.ListLocalReplicationQuarantine(ctx)
 	})

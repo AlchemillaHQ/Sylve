@@ -23,6 +23,7 @@ import (
 	jailModels "github.com/alchemillahq/sylve/internal/db/models/jail"
 	"github.com/alchemillahq/sylve/internal/logger"
 	notifier "github.com/alchemillahq/sylve/internal/notifications"
+	"github.com/alchemillahq/sylve/internal/services/cluster"
 	"github.com/alchemillahq/sylve/pkg/utils"
 )
 
@@ -387,4 +388,69 @@ func (s *Service) quarantineReplicationPolicySiblings(
 	logger.L.Warn().Err(err).Uint("policy_id", policy.ID).Strs("quarantined", moved).
 		Msg("replication_force_deleted_lineage_quarantined")
 	return err
+}
+
+type replicationGuestPoolsRequest struct {
+	GuestType string `json:"guestType"`
+	GuestID   uint   `json:"guestId"`
+}
+
+func (s *Service) validateReplicationTargetPools(guestType string, guestID uint, ownerNodeID string, targetNodeIDs []string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	guestPools, err := cluster.CallNode[replicationGuestPoolsRequest, []string](
+		ctx, s.Cluster, ownerNodeID, "replication-guest-pools", replicationGuestPoolsRequest{GuestType: guestType, GuestID: guestID},
+	)
+	if err != nil || len(guestPools) == 0 {
+		return nil
+	}
+	nodes, err := s.Cluster.Nodes()
+	if err != nil {
+		return nil
+	}
+	nodeByID := make(map[string]clusterModels.ClusterNode, len(nodes))
+	for _, node := range nodes {
+		nodeByID[strings.TrimSpace(node.NodeUUID)] = node
+	}
+	for _, targetNodeID := range targetNodeIDs {
+		if !nodeOnlineByID(nodeByID, targetNodeID) {
+			continue
+		}
+		pools, err := cluster.CallNode[struct{}, []string](ctx, s.Cluster, targetNodeID, "migration-target-pools", struct{}{})
+		if err != nil {
+			continue
+		}
+		for _, pool := range guestPools {
+			if !slices.Contains(pools, pool) {
+				name := strings.TrimSpace(nodeByID[targetNodeID].Hostname)
+				if name == "" {
+					name = targetNodeID
+				}
+				return fmt.Errorf("invalid_target_missing_pool: %s has no pool %s", name, pool)
+			}
+		}
+	}
+	return nil
+}
+
+func (s *Service) recordPromotionError(policy *clusterModels.ReplicationPolicy, activateErr error) {
+	message := trimmedReplicationError(activateErr)
+	if message == "" || message == strings.TrimSpace(policy.TransitionError) {
+		return
+	}
+	transition := transitionPayloadFromPolicy(policy)
+	transition.Error = message
+	if err := s.Cluster.UpdateReplicationPolicyTransition(policy.ID, transition); err != nil {
+		logger.L.Debug().Err(err).Uint("policy_id", policy.ID).Msg("replication_promotion_error_record_failed")
+		return
+	}
+	policy.TransitionError = message
+}
+
+func trimmedReplicationError(err error) string {
+	message := strings.TrimSpace(replicationErrorText(err))
+	if len(message) > 1024 {
+		message = message[:1024]
+	}
+	return message
 }

@@ -183,7 +183,7 @@ func (s *Service) evaluateReplicationPoolHealth(
 	case replicationPoolActionClear:
 		s.noteReplicationPoolCondition(policy, pool, "", "", "", "")
 	case replicationPoolActionHandoff:
-		err := s.enqueueFailoverToLeader(policy.ID, "", replicationFailoverRequestSafe, false, false)
+		err := s.enqueueFailoverToLeader(policy.ID, "", replicationFailoverRequestSafe, false, false, replicationReasonPoolDegradedHandoff)
 		if err == nil {
 			s.poolDownMisses[key] = 0
 			s.poolHandoffAt[policy.ID] = s.now()
@@ -277,7 +277,7 @@ func (s *Service) evaluateReplicationPoolCapacity(
 			fmt.Sprintf("The pool is above the policy's %d%% threshold, but no replica node has enough room, so the guest stays here.", threshold))
 		return false
 	}
-	if err := s.enqueueFailoverToLeader(policy.ID, targetNodeID, replicationFailoverRequestSafe, false, false); err != nil {
+	if err := s.enqueueFailoverToLeader(policy.ID, targetNodeID, replicationFailoverRequestSafe, false, false, replicationReasonPoolCapacityHandoff); err != nil {
 		logger.L.Warn().Err(err).Str("pool", pool).Uint("policy_id", policy.ID).
 			Msg("replication_pool_capacity_failover_enqueue_failed")
 		return false

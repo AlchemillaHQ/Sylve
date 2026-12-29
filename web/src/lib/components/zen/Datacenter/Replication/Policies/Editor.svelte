@@ -687,7 +687,7 @@ under sponsorship from the FreeBSD Foundation.
 			<Toggle
 				id="{id}-poolHealthCheck"
 				label="Watch Pool Health"
-				help="Watch the guest's ZFS pools. A DEGRADED pool only raises a warning. In an automatic mode, a pool that stays too full hands the guest to a replica with room. With Auto (force), a broken pool stops the guest and starts it from the last good copy on a replica, losing the newest writes. Manual mode only warns."
+				help="Watch the guest's ZFS pools. A DEGRADED pool raises a warning, unless Also Move When DEGRADED is on. In an automatic mode, a pool that stays too full hands the guest to a replica with room. With Auto (force), a broken pool stops the guest and starts it from the last good copy on a replica, losing the newest writes. Manual mode only warns."
 				checked={poolHealthCheck}
 				disabled={saving}
 				onChange={(value) => (poolHealthCheck = value)}

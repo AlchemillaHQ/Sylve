@@ -32,7 +32,11 @@
 		ReplicationQuarantineListing
 	} from '$lib/types/cluster/replication';
 	import { allowed } from '$lib/stores/permissions.svelte';
-	import { replicationError } from '$lib/components/zen/Datacenter/Replication/replication';
+	import {
+		quarantineBytes,
+		replicationError
+	} from '$lib/components/zen/Datacenter/Replication/replication';
+	import { formatBytesBinary } from '$lib/utils/bytes';
 	import Claim from './Claim.svelte';
 	import ForceDelete from './ForceDelete.svelte';
 	import HAStrip from './HAStrip.svelte';
@@ -1080,6 +1084,7 @@
 					enabled: boolean;
 					lastStatus: string;
 					transitionState: string;
+					transitionError: string;
 					isSyncing: boolean;
 					haReasons: string[];
 					frozen: boolean;
@@ -1112,6 +1117,17 @@
 						catchup: 'Catching Up',
 						promoting: 'Promoting'
 					};
+					if (transitionState === 'promoting' && row.transitionError) {
+						icons.push(
+							renderWithIcon(
+								'mdi:alert-circle-outline',
+								'Can’t Start on New Node',
+								'text-red-500',
+								row.transitionError
+							)
+						);
+						return `<div class="flex flex-col gap-1">${icons.join(' ')}</div>`;
+					}
 					icons.push(
 						renderWithIcon(
 							'mdi:swap-horizontal-bold',
@@ -1285,6 +1301,7 @@
 					(target) => target.state === 'pending' && target.statusLabel === 'Syncing'
 				),
 				transitionState: policy.transitionState,
+				transitionError: policy.transitionError,
 				frozen: !!ha?.freezes.some((freeze) => freeze.nodeId === sourceNode),
 				lastRunAt: policy.lastRunAt,
 				nextRunAt: policy.nextRunAt
@@ -2074,6 +2091,9 @@
 			size="sm"
 			variant="outline"
 			class="ml-auto h-6"
+			title={quarantine?.entries.length
+				? `${quarantine.entries.length} quarantined, ${formatBytesBinary(quarantineBytes(quarantine))} in total`
+				: 'Quarantined Data'}
 		>
 			<div class="flex items-center">
 				<span class="icon-[mdi--archive-alert-outline] mr-1 h-4 w-4"></span>

@@ -151,3 +151,40 @@ func TestCleanupOrphanReplicationEventsKeepsLiveAndNullPolicyRows(t *testing.T) 
 		t.Fatalf("unexpected remaining replication events: %+v", remaining)
 	}
 }
+
+func TestReplicationEventHardCapNeverDeletesRunningEvents(t *testing.T) {
+	database := testutil.NewSQLiteTestDB(t, &clusterModels.ReplicationEvent{})
+	now := time.Now().UTC()
+	events := make([]clusterModels.ReplicationEvent, 0, ReplicationEventMaxRows+3)
+	for i := 0; i < ReplicationEventMaxRows+1; i++ {
+		completed := now.Add(-time.Duration(i) * time.Second)
+		events = append(events, clusterModels.ReplicationEvent{
+			EventType: "replication", Status: "success", StartedAt: completed, CompletedAt: &completed,
+		})
+	}
+	events = append(events,
+		clusterModels.ReplicationEvent{EventType: "replication", Status: "running", StartedAt: now.Add(-time.Hour)},
+		clusterModels.ReplicationEvent{EventType: "failover", Status: "promoting", StartedAt: now.Add(-time.Hour)},
+	)
+	if err := database.CreateInBatches(&events, 500).Error; err != nil {
+		t.Fatalf("create events: %v", err)
+	}
+	if err := EnforceReplicationEventRetention(database, now); err != nil {
+		t.Fatalf("enforce retention: %v", err)
+	}
+	var active int64
+	if err := database.Model(&clusterModels.ReplicationEvent{}).
+		Where("status IN ?", []string{"running", "promoting"}).Count(&active).Error; err != nil {
+		t.Fatalf("count active events: %v", err)
+	}
+	if active != 2 {
+		t.Fatalf("in-flight replication events pruned: %d left, want 2", active)
+	}
+	var total int64
+	if err := database.Model(&clusterModels.ReplicationEvent{}).Count(&total).Error; err != nil {
+		t.Fatalf("count events: %v", err)
+	}
+	if total != ReplicationEventMaxRows {
+		t.Fatalf("retained rows=%d, want %d", total, ReplicationEventMaxRows)
+	}
+}

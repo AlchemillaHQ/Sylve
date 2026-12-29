@@ -23,7 +23,10 @@ under sponsorship from the FreeBSD Foundation.
 	import { handleAPIError } from '$lib/utils/http';
 	import { dateToAgo } from '$lib/utils/time';
 	import { toast } from 'svelte-sonner';
-	import { replicationError } from '$lib/components/zen/Datacenter/Replication/replication';
+	import {
+		quarantineBytes,
+		replicationError
+	} from '$lib/components/zen/Datacenter/Replication/replication';
 
 	let {
 		open = $bindable(),
@@ -100,9 +103,16 @@ under sponsorship from the FreeBSD Foundation.
 			</Dialog.Title>
 		</Dialog.Header>
 
-		<p class="text-muted-foreground mt-2 shrink-0 text-xs">
-			Replica data Sylve set aside instead of destroying. Nothing here is deleted automatically.
-		</p>
+		<div class="text-muted-foreground mt-2 flex shrink-0 gap-3 text-xs">
+			<p>
+				Replica data Sylve set aside instead of destroying. Nothing here is deleted automatically.
+			</p>
+			{#if listing?.entries.length}
+				<span class="ml-auto shrink-0 tabular-nums">
+					Total {formatBytesBinary(quarantineBytes(listing))}
+				</span>
+			{/if}
+		</div>
 
 		<div class="mt-4 min-h-0 overflow-auto rounded-md border">
 			{#if !listing}

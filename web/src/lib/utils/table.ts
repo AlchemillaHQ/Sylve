@@ -161,7 +161,7 @@ export const renderWithIcon = (
 		.join('');
 
 	return `
-		<span class="inline-flex items-center gap-1" title="${title || ''}">
+		<span class="inline-flex items-center gap-1" title="${escapeHTML(title || '')}">
 			${icons}
 			<span>${suffix}</span>
 		</span>

@@ -473,7 +473,7 @@ func (s *Service) listLocalVolumeDatasets(ctx context.Context) ([]string, error)
 	return out, nil
 }
 
-func (s *Service) listLocalFilesystemDatasets(ctx context.Context) ([]string, error) {
+func (s *Service) listLocalFilesystemDatasetsUncached(ctx context.Context) ([]string, error) {
 	if s != nil && s.localFilesystemDatasetLister != nil {
 		return s.localFilesystemDatasetLister(ctx)
 	}

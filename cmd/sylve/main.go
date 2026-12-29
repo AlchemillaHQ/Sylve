@@ -205,6 +205,7 @@ func daemonAction(ctx context.Context, c *cli.Command) error {
 	}
 
 	clusterSvc := cS.(*cluster.Service)
+	cluster.SetReplicationAuthorityChecker(zeltaS.ReplicationLocalAuthorityValid)
 	if executable, exeErr := os.Executable(); exeErr == nil {
 		fenceManager := fencing.NewManager(cfg.DataPath, executable)
 		zeltaS.SetFencer(fenceManager)

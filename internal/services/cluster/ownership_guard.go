@@ -256,7 +256,11 @@ func canNodeMutateProtectedGuest(
 		return false, fmt.Errorf("replication_lease_guest_mismatch")
 	}
 
-	if time.Now().UTC().After(lease.ExpiresAt) {
+	if checker := replicationAuthorityChecker.Load(); checker != nil && *checker != nil {
+		if !(*checker)(policy.ID, policy.OwnerEpoch) {
+			return false, nil
+		}
+	} else if time.Now().UTC().After(lease.ExpiresAt) {
 		return false, nil
 	}
 
@@ -281,6 +285,12 @@ func replicationPolicyTransitionInProgress(state string) bool {
 	default:
 		return false
 	}
+}
+
+var replicationAuthorityChecker atomic.Pointer[func(uint, uint64) bool]
+
+func SetReplicationAuthorityChecker(fn func(policyID uint, ownerEpoch uint64) bool) {
+	replicationAuthorityChecker.Store(&fn)
 }
 
 var protectedGuestStartObserver atomic.Pointer[func(string, uint)]

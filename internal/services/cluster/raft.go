@@ -123,6 +123,7 @@ func (s *Service) setupRaftAtIP(bootstrap bool, raftIP string) (*raft.Raft, erro
 		closeStores()
 		return nil, fmt.Errorf("failed_to_create_raft: %v", err)
 	}
+	s.watchRaftHeartbeats(r)
 
 	if bootstrap {
 		bootstrapConfig := raft.Configuration{

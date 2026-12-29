@@ -968,6 +968,8 @@ func (s *Service) buildSSHArgs(target *clusterModels.BackupTarget) ([]string, er
 		"-o", "LogLevel=ERROR",
 		"-o", "ConnectTimeout=3",
 		"-o", "ConnectionAttempts=1",
+		"-o", "ServerAliveInterval=5",
+		"-o", "ServerAliveCountMax=3",
 		"-o", sshCipherPreference,
 	)
 

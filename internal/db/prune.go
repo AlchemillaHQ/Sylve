@@ -105,14 +105,27 @@ func EnforceReplicationEventRetention(db *gorm.DB, now time.Time) error {
 		return nil
 	}
 
+	terminalReplicationStatuses := []string{"success", "failed", "degraded", "interrupted"}
+	var replicationActive int64
+	if err := db.Model(&clusterModels.ReplicationEvent{}).
+		Where("status NOT IN ?", terminalReplicationStatuses).
+		Count(&replicationActive).Error; err != nil {
+		return fmt.Errorf("failed_to_count_active_replication_events: %w", err)
+	}
+	replicationBudget := ReplicationEventMaxRows - int(replicationActive)
+	if replicationBudget <= 0 {
+		return nil
+	}
+
 	keepNewest := db.
 		Model(&clusterModels.ReplicationEvent{}).
 		Select("id").
+		Where("status IN ?", terminalReplicationStatuses).
 		Order("started_at DESC, id DESC").
-		Limit(ReplicationEventMaxRows)
+		Limit(replicationBudget)
 
 	if err := db.
-		Where("id NOT IN (?)", keepNewest).
+		Where("status IN ? AND id NOT IN (?)", terminalReplicationStatuses, keepNewest).
 		Delete(&clusterModels.ReplicationEvent{}).
 		Error; err != nil {
 		return fmt.Errorf("failed_to_enforce_replication_event_hard_cap: %w", err)

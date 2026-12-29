@@ -245,14 +245,9 @@ func TestIntegrationMaintenanceDemoteWaitsForTheShutdown(t *testing.T) {
 	}
 	service := &Service{DB: leader.db, Cluster: leader.cService}
 
-	_ = service.forwardDemoteReplicationPolicy(follower.id, 999, 1, "run-1")
-	if len(budgets) == 0 || budgets[0] > replicationControlDefaultTimeout {
-		t.Fatalf("ordinary demote budgets = %v, want at most %v", budgets, replicationControlDefaultTimeout)
-	}
-	budgets = nil
-	_ = service.forwardDemoteReplicationPolicyWithin(t.Context(), follower.id, 999, 1, "run-1", replicationMaintenanceDemoteTimeout)
+	_ = service.forwardDemoteReplicationPolicyWithin(t.Context(), follower.id, 999, 1, "run-1", replicationDemoteTimeout)
 	if len(budgets) == 0 || budgets[0] < time.Hour {
-		t.Fatalf("maintenance demote budgets = %v, want over an hour", budgets)
+		t.Fatalf("demote budgets = %v, want over an hour for a graceful guest stop", budgets)
 	}
 
 	if service.nodeInMaintenance(follower.id) {

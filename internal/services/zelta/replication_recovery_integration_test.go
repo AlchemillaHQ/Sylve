@@ -185,3 +185,47 @@ func TestRetentionOnlyPrunesThePolicysOwnSnapshots(t *testing.T) {
 		t.Fatalf("a force-deleted policy's snapshots must never count toward another policy's retention: %v", got)
 	}
 }
+
+func TestIntegrationPolicySnapshotCleanupBatchesAndFallsBackRealZFS(t *testing.T) {
+	zfstest.SkipIfUnavailable(t)
+
+	pool, client, cleanup := zfstest.SharedPool(t)
+	defer cleanup()
+	service := newTestZeltaService(newZeltaServiceTestDB(t))
+	service.GZFS = client
+	scopeLocalDatasetsToPool(t, service, pool)
+
+	root := fmt.Sprintf("%s/sylve/jails/771", pool)
+	zfstest.EnsureDataset(t, client, root)
+	snapshots := []string{"ha_replication-771-aa-1", "ha_replication-771-ab-1", "ha_replication-771-ac-1"}
+	for _, name := range snapshots {
+		if output, err := exec.Command("zfs", "snapshot", root+"@"+name).CombinedOutput(); err != nil {
+			t.Fatalf("snapshot: %v\n%s", err, output)
+		}
+	}
+	if err := service.cleanupLocalReplicationPolicySnapshots(context.Background(), 771, 3, "node-local", []string{root}); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range snapshots {
+		if realZFSDatasetExists(t, root+"@"+name) {
+			t.Fatalf("batch cleanup left %s", name)
+		}
+	}
+
+	for _, name := range snapshots {
+		if output, err := exec.Command("zfs", "snapshot", root+"@"+name).CombinedOutput(); err != nil {
+			t.Fatalf("snapshot: %v\n%s", err, output)
+		}
+	}
+	if output, err := exec.Command("zfs", "clone", root+"@"+snapshots[1], root+"_pinned").CombinedOutput(); err != nil {
+		t.Fatalf("clone: %v\n%s", err, output)
+	}
+	err := service.cleanupLocalReplicationPolicySnapshots(context.Background(), 771, 3, "node-local", []string{root})
+	if err == nil {
+		t.Fatal("a snapshot pinned by a clone can't be destroyed and must be reported")
+	}
+	if realZFSDatasetExists(t, root+"@"+snapshots[0]) || realZFSDatasetExists(t, root+"@"+snapshots[2]) ||
+		!realZFSDatasetExists(t, root+"@"+snapshots[1]) {
+		t.Fatal("when the batch fails, the fallback still removes every snapshot it can")
+	}
+}

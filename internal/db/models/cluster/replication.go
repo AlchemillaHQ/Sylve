@@ -170,6 +170,7 @@ type ReplicationPolicyTarget struct {
 	CommittedDatasetCount int        `gorm:"not null;default:0" json:"committedDatasetCount"`
 	CommittedVerifiedAt   *time.Time `json:"committedVerifiedAt"`
 	CommittedReadyUntil   *time.Time `json:"committedReadyUntil"`
+	ReadinessEvaluatedAt  *time.Time `json:"-"`
 	PromotingSince        *time.Time `json:"promotingSince"`
 	CreatedAt             time.Time  `gorm:"autoCreateTime" json:"createdAt"`
 	UpdatedAt             time.Time  `gorm:"autoUpdateTime" json:"updatedAt"`
@@ -1499,17 +1500,22 @@ func replicationLeaseHeldGuestOperationAllows(operation *ReplicationGuestOperati
 	}
 }
 
-func upsertReplicationLeaseBatchEntryV2(db *gorm.DB, lease *ReplicationLease) error {
-	if lease == nil || lease.PolicyID == 0 {
-		return nil
+func ReplicationLeaseRenewalSkipReason(db *gorm.DB, lease ReplicationLease) (string, error) {
+	if lease.PolicyID == 0 {
+		return "policy_id_missing", nil
 	}
+	reason, _, err := replicationLeaseBatchEntryV2Decision(db, &lease)
+	return reason, err
+}
+
+func replicationLeaseBatchEntryV2Decision(db *gorm.DB, lease *ReplicationLease) (string, *ReplicationLease, error) {
 	lease.GuestType = strings.TrimSpace(strings.ToLower(lease.GuestType))
 	lease.OwnerNodeID = strings.TrimSpace(lease.OwnerNodeID)
 	lease.LastReason = strings.TrimSpace(lease.LastReason)
 	lease.LastActor = strings.TrimSpace(lease.LastActor)
 	if !ValidReplicationGuestType(lease.GuestType) || lease.OwnerNodeID == "" ||
 		lease.OwnerEpoch == 0 || lease.ExpiresAt.IsZero() {
-		return nil
+		return "lease_invalid", nil, nil
 	}
 	lease.ExpiresAt = NormalizeCommandTime(lease.ExpiresAt)
 	if lease.Version == 0 {
@@ -1519,51 +1525,65 @@ func upsertReplicationLeaseBatchEntryV2(db *gorm.DB, lease *ReplicationLease) er
 	var policy ReplicationPolicy
 	if err := db.First(&policy, lease.PolicyID).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil
+			return "policy_missing", nil, nil
 		}
-		return err
+		return "", nil, err
 	}
 	if !policy.Enabled || policy.GuestType != lease.GuestType || policy.GuestID != lease.GuestID ||
 		lease.OwnerEpoch != policy.OwnerEpoch {
-		return nil
+		return "policy_mismatch", nil, nil
 	}
 	if policy.RelinquishedOwnerEpoch != 0 && policy.RelinquishedOwnerEpoch == lease.OwnerEpoch {
-		return nil
+		return "owner_relinquished", nil, nil
 	}
 	expectedOwner := strings.TrimSpace(policy.ActiveNodeID)
 	if expectedOwner == "" {
 		expectedOwner = strings.TrimSpace(policy.SourceNodeID)
 	}
 	if expectedOwner == "" || lease.OwnerNodeID != expectedOwner {
-		return nil
+		return "owner_mismatch", nil, nil
 	}
 	if replicationguard.GuestOperationSchemaReady(db) {
 		var operation ReplicationGuestOperation
 		found := db.Where("guest_type = ? AND guest_id = ?", policy.GuestType, policy.GuestID).
 			Limit(1).Find(&operation)
 		if found.Error != nil {
-			return found.Error
+			return "", nil, found.Error
 		}
 		if found.RowsAffected == 1 && !replicationLeaseHeldGuestOperationAllows(&operation, lease.OwnerNodeID) {
-			return nil
+			return "guest_operation_in_progress", nil, nil
 		}
 	}
 
 	var existing ReplicationLease
 	found := db.Where("policy_id = ?", lease.PolicyID).Limit(1).Find(&existing)
 	if found.Error != nil {
-		return found.Error
+		return "", nil, found.Error
 	}
 	if found.RowsAffected == 0 {
-		return db.Create(lease).Error
+		return "", nil, nil
 	}
 	if existing.OwnerEpoch > lease.OwnerEpoch {
-		return nil
+		return "stale_owner_epoch", nil, nil
 	}
 	if existing.OwnerEpoch == lease.OwnerEpoch {
 		if strings.TrimSpace(existing.OwnerNodeID) != lease.OwnerNodeID || existing.Version >= lease.Version {
-			return nil
+			return "stale_lease_version", nil, nil
 		}
+	}
+	return "", &existing, nil
+}
+
+func upsertReplicationLeaseBatchEntryV2(db *gorm.DB, lease *ReplicationLease) error {
+	if lease == nil || lease.PolicyID == 0 {
+		return nil
+	}
+	skip, existing, err := replicationLeaseBatchEntryV2Decision(db, lease)
+	if err != nil || skip != "" {
+		return err
+	}
+	if existing == nil {
+		return db.Create(lease).Error
 	}
 	return db.Model(&ReplicationLease{}).Where("id = ?", existing.ID).Updates(map[string]any{
 		"guest_type":    lease.GuestType,
@@ -2575,6 +2595,15 @@ func replicationTargetCommittedUpdates(update *ReplicationTargetReadinessUpdate,
 }
 
 func applyReplicationTargetReadiness(db *gorm.DB, update *ReplicationTargetReadinessUpdate, committedOp string) error {
+	return applyReplicationTargetReadinessOrdered(db, update, committedOp, false)
+}
+
+func applyReplicationTargetReadinessOrdered(
+	db *gorm.DB,
+	update *ReplicationTargetReadinessUpdate,
+	committedOp string,
+	ownerClock bool,
+) error {
 	if update == nil {
 		return fmt.Errorf("replication_target_readiness_required")
 	}
@@ -2663,8 +2692,11 @@ func applyReplicationTargetReadiness(db *gorm.DB, update *ReplicationTargetReadi
 		if existingTarget.OwnerEpoch > update.ExpectedOwnerEpoch {
 			return fmt.Errorf("replication_target_readiness_stale")
 		}
-		if existingTarget.OwnerEpoch == update.ExpectedOwnerEpoch {
+		if existingTarget.OwnerEpoch == update.ExpectedOwnerEpoch && (!ownerClock || existingTarget.ReadinessEvaluatedAt != nil) {
 			existingEvaluation := existingTarget.UpdatedAt.UTC()
+			if ownerClock {
+				existingEvaluation = existingTarget.ReadinessEvaluatedAt.UTC()
+			}
 			incomingEvaluation := update.EvaluatedAt
 			if incomingEvaluation.Before(existingEvaluation) ||
 				(incomingEvaluation.Equal(existingEvaluation) &&
@@ -2684,6 +2716,9 @@ func applyReplicationTargetReadiness(db *gorm.DB, update *ReplicationTargetReadi
 			"ready_until":             update.ReadyUntil,
 			"last_error":              update.LastError,
 			"updated_at":              NormalizeCommandTime(update.EvaluatedAt),
+		}
+		if ownerClock {
+			targetUpdates["readiness_evaluated_at"] = NormalizeCommandTime(update.EvaluatedAt)
 		}
 		for column, value := range committedUpdates {
 			targetUpdates[column] = value

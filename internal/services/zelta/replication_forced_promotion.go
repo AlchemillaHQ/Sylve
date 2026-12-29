@@ -232,7 +232,7 @@ func (s *Service) revalidateForcedPromotion(
 	}
 	if !decision.Ready && !replicationTransitionIsClaim(transition) {
 		s.logForcedPromotionDecision(policyID, previousOwner, decision)
-		return 0, fmt.Errorf("replication_force_promotion_barrier_not_elapsed")
+		return 0, fmt.Errorf("replication_force_promotion_barrier_not_elapsed: %s remaining", decision.Remaining.Round(time.Second))
 	}
 	if !nodeOnlineByID(nodeByID, targetNodeID) {
 		return 0, fmt.Errorf("replication_target_node_offline")

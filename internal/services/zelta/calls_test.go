@@ -240,7 +240,7 @@ func TestIntegrationTransitionCallsReachTheTarget(t *testing.T) {
 			return service.forwardActivateReplicationPolicy(follower.id, 999, 1, "run-1", nil)
 		},
 		"replication-demote": func() error {
-			return service.forwardDemoteReplicationPolicy(follower.id, 999, 1, "run-1")
+			return service.forwardDemoteReplicationPolicyWithin(context.Background(), follower.id, 999, 1, "run-1", replicationControlDefaultTimeout)
 		},
 		"replication-catchup": func() error {
 			return service.forwardCatchupReplicationPolicy(t.Context(), follower.id, 999, leader.id, 1, "run-1", "gen-1")

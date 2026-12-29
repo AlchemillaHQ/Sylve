@@ -21,7 +21,7 @@ under sponsorship from the FreeBSD Foundation.
 	import BlockedButton from '../../Backups/BlockedButton.svelte';
 	import Confirm from '../../Backups/Confirm.svelte';
 	import { failure, type Outcome } from '../../Backups/shared';
-	import { guestKind, nodeName, replicationError } from '../replication';
+	import { guestKind, nodeName, quarantineBytes, replicationError } from '../replication';
 
 	let {
 		quarantine,
@@ -76,6 +76,11 @@ under sponsorship from the FreeBSD Foundation.
 					: 'No quarantined data on the nodes Sylve could check.'}
 			</span>
 		</div>
+		{#if quarantine.entries.length}
+			<span class="text-muted-foreground ml-auto shrink-0 text-xs tabular-nums">
+				{formatBytesBinary(quarantineBytes(quarantine))} in total
+			</span>
+		{/if}
 	</div>
 	{#if quarantine.entries.length}
 		<div class="overflow-x-auto border-t">

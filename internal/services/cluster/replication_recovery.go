@@ -11,6 +11,7 @@ package cluster
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	clusterModels "github.com/alchemillahq/sylve/internal/db/models/cluster"
 	"github.com/alchemillahq/sylve/internal/logger"
@@ -145,4 +146,29 @@ type ReplicationForceDeleteCall struct {
 	RequestedBy      string `json:"requestedBy"`
 	Reason           string `json:"reason"`
 	ConfirmOwnerLost bool   `json:"confirmOwnerLost"`
+}
+
+func (s *Service) requireReplicationReadinessIssuer(issuer string, policyID uint) error {
+	issuer = strings.TrimSpace(issuer)
+	if issuer == strings.TrimSpace(s.LocalNodeID()) {
+		return nil
+	}
+	var policy clusterModels.ReplicationPolicy
+	if err := s.DB.Select("id", "source_node_id", "active_node_id").First(&policy, policyID).Error; err != nil {
+		return err
+	}
+	owner := strings.TrimSpace(policy.ActiveNodeID)
+	if owner == "" {
+		owner = strings.TrimSpace(policy.SourceNodeID)
+	}
+	if issuer == "" || issuer != owner {
+		return fmt.Errorf("replication_readiness_issuer_not_owner")
+	}
+	return nil
+}
+
+type ReplicationTargetPoolCheck func(guestType string, guestID uint, ownerNodeID string, targetNodeIDs []string) error
+
+func (s *Service) SetReplicationTargetPoolCheck(check ReplicationTargetPoolCheck) {
+	s.replicationTargetPoolCheck = check
 }

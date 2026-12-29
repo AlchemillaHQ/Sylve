@@ -39,7 +39,7 @@ func (*disposableReplicationGuestDriver) demote(context.Context, uint, string) e
 	return nil
 }
 
-func (*disposableReplicationGuestDriver) selfFence(context.Context, uint, uint, string, string, string) {
+func (*disposableReplicationGuestDriver) selfFence(context.Context, uint, uint, string, string, string, bool) {
 }
 
 func TestIntegrationRaftFollowerClaimRepublishesAfterApplyLag(t *testing.T) {

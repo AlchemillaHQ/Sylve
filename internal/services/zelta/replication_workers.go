@@ -10,6 +10,8 @@ package zelta
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"strings"
 	"sync"
 	"time"
@@ -162,5 +164,73 @@ func (s *Service) observeUnsafeTransitionBarrier(policy *clusterModels.Replicati
 	}
 	if _, _, err := s.evaluateForcedPromotionBarrier(policy.ID, owner, policy.TransitionOwnerEpoch); err != nil {
 		logger.L.Debug().Err(err).Uint("policy_id", policy.ID).Msg("replication_unsafe_transition_barrier_observation_failed")
+	}
+}
+
+const (
+	replicationTransferAuthorityPoll      = time.Second
+	replicationTransferAuthorityReadGrace = 10 * time.Second
+)
+
+var errReplicationAuthorityReadFailed = errors.New("replication_authority_read_failed")
+
+const (
+	replicationReasonPoolDegradedHandoff = "pool_degraded_handoff"
+	replicationReasonPoolCapacityHandoff = "pool_capacity_handoff"
+	replicationReasonMaintenanceHandoff  = "maintenance_handoff"
+	replicationReasonCrashHandoff        = "crash_handoff"
+)
+
+func replicationHandoffReason(requested string, unsafe bool) string {
+	switch requested = strings.TrimSpace(requested); requested {
+	case replicationReasonPoolDegradedHandoff, replicationReasonPoolCapacityHandoff,
+		replicationReasonMaintenanceHandoff, replicationReasonCrashHandoff:
+		return requested
+	}
+	if unsafe {
+		return "manual_force_failover"
+	}
+	return "manual_failover"
+}
+
+func (s *Service) emergencyStopLocalJail(ctID uint) error {
+	stopper, ok := s.Jail.(interface{ EmergencyStopJailRuntime(uint) error })
+	if !ok {
+		return fmt.Errorf("emergency_jail_stop_unavailable")
+	}
+	return stopper.EmergencyStopJailRuntime(ctID)
+}
+
+const (
+	replicationRunningReportBudget  = 500 * time.Millisecond
+	replicationRunningReportRefresh = 30 * time.Second
+)
+
+func (s *Service) replicationFailureBackoff(policyID uint) time.Duration {
+	var statuses []string
+	if err := s.DB.Model(&clusterModels.ReplicationEvent{}).
+		Where("policy_id = ? AND event_type = ? AND status IN ?", policyID, "replication",
+			[]string{replicationEventStatusSuccess, replicationEventStatusFailed, replicationEventStatusDegraded}).
+		Order("id DESC").Limit(3).Pluck("status", &statuses).Error; err != nil {
+		return replicationRetryBackoff(1)
+	}
+	failures := 0
+	for _, status := range statuses {
+		if status != replicationEventStatusFailed {
+			break
+		}
+		failures++
+	}
+	return replicationRetryBackoff(failures)
+}
+
+func replicationRetryBackoff(failures int) time.Duration {
+	switch {
+	case failures <= 1:
+		return 5 * time.Minute
+	case failures == 2:
+		return 10 * time.Minute
+	default:
+		return 30 * time.Minute
 	}
 }

@@ -138,6 +138,7 @@ func (s *Service) quarantineLocalReplicationRoots(
 			if output, err := utils.RunCommandWithContext(ctx, "zfs", "rename", root, free); err != nil {
 				return moved, fmt.Errorf("replication_quarantine_rename_failed_%s: %s: %w", root, strings.TrimSpace(output), err)
 			}
+			forgetReplicationDatasetListing(ctx)
 			name = free
 		}
 		moved = append(moved, name)

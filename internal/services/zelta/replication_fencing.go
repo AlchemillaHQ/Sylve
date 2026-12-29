@@ -53,7 +53,7 @@ const (
 	replicationFencingKillVerify     = 6 * time.Second
 	replicationFencingRenewRequest   = 3 * time.Second
 	replicationAuthorityTokenLimit   = 512
-	replicationAuthorityTokenFetch   = 2 * time.Second
+	replicationAuthorityTokenFetch   = 4 * time.Second
 	replicationAuthorityObservation  = 2 * time.Second
 	replicationFenceRecordTimeout    = 5 * time.Second
 	replicationFencingShutdownVerify = 10 * time.Second
@@ -92,6 +92,7 @@ type replicationFencingState struct {
 	reports          map[uint]replicationRunningReport
 	ownedRunning     map[uint]bool
 	ownedRunningAt   time.Time
+	ownedRunningBusy bool
 	ownerOff         map[string]time.Time
 	kick             chan struct{}
 	startupDefers    int
@@ -168,7 +169,7 @@ func (s *Service) replicationAuthorityTokenCall(ctx context.Context, _ string, _
 	if token == "" {
 		return replicationAuthorityTokenResponse{}, fmt.Errorf("replication_authority_token_unavailable")
 	}
-	return replicationAuthorityTokenResponse{Token: token, Running: s.localOwnedRunningReport(ctx)}, nil
+	return replicationAuthorityTokenResponse{Token: token, Running: s.localOwnedRunningReportWithin(ctx)}, nil
 }
 
 func (s *Service) leaseRenewNowCall(ctx context.Context, _ string, _ struct{}) (struct{}, error) {
@@ -312,7 +313,7 @@ func (s *Service) fetchReplicationAuthorityTokens(
 		if owner == localNodeID {
 			if token := s.IssueReplicationAuthorityToken(); token != "" {
 				tokens[owner] = token
-				reports[owner] = s.localOwnedRunningReport(ctx)
+				reports[owner] = s.localOwnedRunningReportWithin(ctx)
 			}
 			continue
 		}
@@ -819,8 +820,10 @@ func (s *Service) publishReplicationFenceRecord(localNodeID string, availability
 	s.fencing.publishing = true
 	s.fencing.publishedAt = s.now()
 	s.fencing.mu.Unlock()
+	previousState := ""
 	if current != nil {
 		desired.Generation = current.Generation + 1
+		previousState = current.State
 	} else {
 		desired.Generation = 1
 	}
@@ -833,10 +836,11 @@ func (s *Service) publishReplicationFenceRecord(localNodeID string, availability
 		ctx, cancel := context.WithTimeout(context.Background(), replicationFenceRecordTimeout)
 		defer cancel()
 		if err := s.Cluster.ProposeNodeFence(ctx, desired); err != nil {
-			logger.L.Debug().Err(err).Str("state", desired.State).Msg("replication_fence_record_publish_failed")
+			logger.L.Info().Err(err).Str("previous_state", previousState).Str("state", desired.State).
+				Msg("replication_fence_record_publish_failed")
 			return
 		}
-		logger.L.Info().Str("state", desired.State).Str("mode", desired.Mode).
+		logger.L.Info().Str("previous_state", previousState).Str("state", desired.State).Str("mode", desired.Mode).
 			Int64("effective_ms", desired.EffectiveMs).Str("reason", desired.Reason).
 			Msg("replication_fence_record_published")
 	}()

@@ -626,6 +626,7 @@ func FailoverReplicationPolicy(cS *cluster.Service, zS *zelta.Service) gin.Handl
 			confirmDataLoss,
 			movePinnedSource,
 			confirmOwnerOff,
+			"",
 		); err != nil {
 			writeReplicationPolicyError(c, "failover_replication_policy_failed", err)
 			return

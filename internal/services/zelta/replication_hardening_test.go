@@ -681,11 +681,13 @@ func TestReplicationOwnerRunsUnfencedOnlyWhileNothingIsPromotable(t *testing.T) 
 
 type recordingFenceGuestDriver struct {
 	disposableReplicationGuestDriver
-	fenced []uint
+	fenced  []uint
+	retired []bool
 }
 
-func (d *recordingFenceGuestDriver) selfFence(_ context.Context, policyID uint, _ uint, _, _, _ string) {
+func (d *recordingFenceGuestDriver) selfFence(_ context.Context, policyID uint, _ uint, _, _, _ string, retire bool) {
 	d.fenced = append(d.fenced, policyID)
+	d.retired = append(d.retired, retire)
 }
 
 func TestSelfFenceLeavesANewPolicysGuestRunning(t *testing.T) {
@@ -788,5 +790,43 @@ func TestSelfFenceUnfencesTheOwnersGuestOnceItsPolicyIsDeleted(t *testing.T) {
 	_ = service.selfFenceExpiredLeasesForLocalNode(t.Context(), "node-a")
 	if len(unfenced) != 2 {
 		t.Fatalf("a finished unfence ran again: %v", unfenced)
+	}
+}
+
+func TestSelfFenceKeepsTheOldOwnersRecordUntilTheMoveCompletes(t *testing.T) {
+	t.Setenv("SYLVE_DATA_PATH", t.TempDir())
+	db := newZeltaServiceTestDB(t,
+		&clusterModels.ReplicationPolicy{}, &clusterModels.ReplicationPolicyTarget{},
+		&clusterModels.ReplicationLease{}, &clusterModels.ReplicationGuestOperation{}, &vmModels.VM{},
+	)
+	const guestID = 9902
+	if err := db.Create(&vmModels.VM{RID: guestID, Name: "moving"}).Error; err != nil {
+		t.Fatal(err)
+	}
+	policy := clusterModels.ReplicationPolicy{
+		ID: 72, Name: "moving", GuestType: clusterModels.ReplicationGuestTypeVM, GuestID: guestID,
+		SourceNodeID: "node-b", ActiveNodeID: "node-b", OwnerEpoch: 2, Enabled: true,
+		TransitionState: clusterModels.ReplicationTransitionStatePromoting,
+		Targets:         []clusterModels.ReplicationPolicyTarget{{NodeID: "node-a"}},
+	}
+	if err := db.Create(&policy).Error; err != nil {
+		t.Fatal(err)
+	}
+	service := newTestZeltaService(db)
+	service.Cluster = newTestClusterService(db, "node-a")
+	driver := &recordingFenceGuestDriver{}
+	service.replicationGuestDriverFactory = func(string) (replicationGuestDriver, error) { return driver, nil }
+
+	_ = service.selfFenceExpiredLeasesForLocalNode(t.Context(), "node-a")
+	if len(driver.retired) != 1 || driver.retired[0] {
+		t.Fatalf("the old owner must stay fenced but keep its record while promoting: %v", driver.retired)
+	}
+	if err := db.Model(&clusterModels.ReplicationPolicy{}).Where("id = ?", policy.ID).
+		Update("transition_state", clusterModels.ReplicationTransitionStateCompleted).Error; err != nil {
+		t.Fatal(err)
+	}
+	_ = service.selfFenceExpiredLeasesForLocalNode(t.Context(), "node-a")
+	if len(driver.retired) != 2 || !driver.retired[1] {
+		t.Fatalf("once the move completes the old owner retires its record: %v", driver.retired)
 	}
 }

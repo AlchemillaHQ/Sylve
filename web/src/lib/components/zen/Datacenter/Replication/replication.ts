@@ -10,7 +10,10 @@
 
 import type { ReplicationPolicyInput } from '$lib/api/cluster/replication';
 import type { ClusterNode, NodeResource } from '$lib/types/cluster/cluster';
-import type { ReplicationPolicy } from '$lib/types/cluster/replication';
+import type {
+	ReplicationPolicy,
+	ReplicationQuarantineListing
+} from '$lib/types/cluster/replication';
 import type { APIResponse } from '$lib/types/common';
 import { CUSTOM, PRESETS, scheduleLabel } from '../Backups/Jobs/jobs';
 import { errorText } from '../Backups/shared';
@@ -249,6 +252,14 @@ export function haReason(reasons: string[]): string {
 
 export function protection(policy: ReplicationPolicy, list: Replica[]): Protection {
 	if (moving(policy)) {
+		if (policy.transitionState === 'promoting' && policy.transitionError) {
+			return {
+				label: 'Can’t Start on New Node',
+				tone: 'danger',
+				busy: true,
+				detail: `Retrying: ${reasonText(policy.transitionError)}`
+			};
+		}
 		return {
 			label: PHASES[policy.transitionState] ?? 'Moving',
 			tone: 'warning',
@@ -396,6 +407,10 @@ const MESSAGES: [string, string][] = [
 	],
 	['replication_policy_owner_missing', 'This policy has no active node recorded.'],
 	[
+		'invalid_target_is_active_node',
+		'The active node can’t also be a target. Remove it from the targets.'
+	],
+	[
 		'replication_force_delete_owner_online_use_delete',
 		'The active node is online. Use Delete instead.'
 	],
@@ -526,6 +541,16 @@ export function replicationError(
 	response: Pick<APIResponse, 'message' | 'error'>,
 	fallback: string
 ): string {
+	const missingPool = /invalid_target_missing_pool: (\S+) has no pool (\S+)/.exec(
+		errorText(response)
+	);
+	if (missingPool) {
+		return `${missingPool[1]} has no pool named ${missingPool[2]}, which the guest uses. Choose another target or create the pool there.`;
+	}
 	const text = errorText(response).toLowerCase();
 	return MESSAGES.find(([code]) => text.includes(code))?.[1] ?? fallback;
+}
+
+export function quarantineBytes(listing: ReplicationQuarantineListing | null): number {
+	return (listing?.entries ?? []).reduce((total, entry) => total + entry.usedBytes, 0);
 }

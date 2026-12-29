@@ -350,7 +350,10 @@ func (s *Service) registerCalls() {
 	OnLeader(s, "backup-target-restore-operation", s.backupTargetRestoreOperationCall)
 	OnLeader(s, "replication-guest-operation", s.replicationGuestOperationCall)
 	OnLeader(s, "backup-job-runner-rebind-prepare", s.backupJobRunnerRebindPrepareCall)
-	OnLeader(s, "replication-target-readiness", func(_ context.Context, _ string, update clusterModels.ReplicationTargetReadinessUpdate) (struct{}, error) {
+	OnLeader(s, "replication-target-readiness", func(_ context.Context, issuer string, update clusterModels.ReplicationTargetReadinessUpdate) (struct{}, error) {
+		if err := s.requireReplicationReadinessIssuer(issuer, update.PolicyID); err != nil {
+			return struct{}{}, err
+		}
 		return struct{}{}, s.UpdateReplicationTargetReadiness(update)
 	})
 	OnLeader(s, "replication-lease-relinquish", func(_ context.Context, issuer string, req clusterModels.ReplicationLeaseRelinquish) (struct{}, error) {

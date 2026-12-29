@@ -489,3 +489,41 @@ func TestReplicationV2ActionsRequireProtocol6(t *testing.T) {
 		}
 	}
 }
+
+func TestReplicationLeaseRenewalSkipReasonMatchesTheFSM(t *testing.T) {
+	db := newClusterModelTestDB(t, &ReplicationPolicy{}, &ReplicationLease{}, &ReplicationGuestOperation{})
+	replicationguard.MarkGuestOperationSchemaReady(db)
+	seedLeasePolicies(t, db, 100, 200)
+	if err := db.Create(&ReplicationGuestOperation{GuestType: ReplicationGuestTypeVM, GuestID: 200,
+		Operation: ReplicationGuestOperationMigration, State: "acquired", Token: "migrate",
+		OwnerNodeID: "node-a", TargetNodeID: "node-b", AcquiredAt: time.Now().UTC()}).Error; err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		lease ReplicationLease
+		want  string
+	}{
+		{leaseFor(1, 100, "node-a", 5), ""},
+		{leaseFor(1, 100, "node-b", 5), "owner_mismatch"},
+		{leaseFor(1, 999, "node-a", 5), "policy_mismatch"},
+		{leaseFor(2, 200, "node-a", 5), "guest_operation_in_progress"},
+		{leaseFor(9, 100, "node-a", 5), "policy_missing"},
+	} {
+		got, err := ReplicationLeaseRenewalSkipReason(db, tc.lease)
+		if err != nil || got != tc.want {
+			t.Fatalf("policy %d owner %s: got %q (%v), want %q", tc.lease.PolicyID, tc.lease.OwnerNodeID, got, err, tc.want)
+		}
+	}
+	batch := []ReplicationLease{leaseFor(1, 100, "node-a", 5)}
+	if err := upsertReplicationLeasesBatchV2(db, &batch); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := ReplicationLeaseRenewalSkipReason(db, leaseFor(1, 100, "node-a", 5)); got != "stale_lease_version" {
+		t.Fatalf("a repeated version is skipped, got %q", got)
+	}
+	var count int64
+	db.Model(&ReplicationLease{}).Count(&count)
+	if count != 1 {
+		t.Fatalf("the skip check must not write, leases=%d", count)
+	}
+}

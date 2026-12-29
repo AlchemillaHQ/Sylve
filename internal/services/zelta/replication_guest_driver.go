@@ -31,7 +31,7 @@ type replicationGuestDriver interface {
 	sourceDatasets(ctx context.Context, guestID uint) ([]string, error)
 	activate(ctx context.Context, guestID uint, transitionRunID string, desiredRunning bool) error
 	demote(ctx context.Context, guestID uint, transitionRunID string) error
-	selfFence(ctx context.Context, policyID uint, guestID uint, localNodeID, expectedOwner, reason string)
+	selfFence(ctx context.Context, policyID uint, guestID uint, localNodeID, expectedOwner, reason string, retire bool)
 }
 
 func (s *Service) replicationGuestDriver(guestType string) (replicationGuestDriver, error) {
@@ -84,6 +84,7 @@ func (d jailReplicationGuestDriver) selfFence(
 	localNodeID,
 	expectedOwner,
 	reason string,
+	retire bool,
 ) {
 	reason = strings.TrimSpace(reason)
 	if reason == "" {
@@ -99,6 +100,11 @@ func (d jailReplicationGuestDriver) selfFence(
 		return
 	}
 
+	if !retire {
+		logger.L.Debug().Uint("policy_id", policyID).Uint("guest_id", guestID).Str("reason", reason).
+			Msg("replication_self_fence_kept_record_until_transition_completes")
+		return
+	}
 	retired, retireErr := d.service.retireStaleNonOwnerJailMetadata(ctx, guestID, localNodeID, expectedOwner)
 	if retireErr != nil {
 		logger.L.Warn().
@@ -237,6 +243,7 @@ func (d vmReplicationGuestDriver) selfFence(
 	localNodeID,
 	expectedOwner,
 	reason string,
+	retire bool,
 ) {
 	reason = strings.TrimSpace(reason)
 	if reason == "" {
@@ -252,6 +259,11 @@ func (d vmReplicationGuestDriver) selfFence(
 		return
 	}
 
+	if !retire {
+		logger.L.Debug().Uint("policy_id", policyID).Uint("guest_id", guestID).Str("reason", reason).
+			Msg("replication_self_fence_kept_record_until_transition_completes")
+		return
+	}
 	retired, retireErr := d.service.retireStaleNonOwnerVMMetadata(ctx, guestID, localNodeID, expectedOwner)
 	if retireErr != nil {
 		logger.L.Warn().

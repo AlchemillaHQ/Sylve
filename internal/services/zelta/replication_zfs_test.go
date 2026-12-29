@@ -90,7 +90,8 @@ func (d *activationErrorGuestDriver) demote(context.Context, uint, string) error
 	return nil
 }
 
-func (*activationErrorGuestDriver) selfFence(context.Context, uint, uint, string, string, string) {}
+func (*activationErrorGuestDriver) selfFence(context.Context, uint, uint, string, string, string, bool) {
+}
 
 func TestReplicationZFSTokensRequireExactValues(t *testing.T) {
 	if !validReplicationZFSToken("replication-run_1") {

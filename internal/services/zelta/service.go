@@ -205,10 +205,13 @@ type Service struct {
 	runPublishMu sync.Mutex
 	runPublished map[string]time.Time
 
-	transitionWorkers     replicationTransitionWorkers
-	tombstoneMu           sync.Mutex
-	tombstonesHandled     map[uint]struct{}
-	transitionLeaderCheck func() bool
+	transitionWorkers        replicationTransitionWorkers
+	selfFencePassMu          sync.Mutex
+	fenceObservationsWritten []byte
+	liveTransfers            sync.Map
+	tombstoneMu              sync.Mutex
+	tombstonesHandled        map[uint]struct{}
+	transitionLeaderCheck    func() bool
 
 	quarantineMu         sync.Mutex
 	quarantineCheckedAt  time.Time
@@ -384,6 +387,7 @@ func NewService(
 		clusterService.SetBackupTargetValidator(service.ValidateTargetReadiness)
 		clusterService.SetBackupTargetHostKeyEnroller(service.EnsureBackupTargetHostKey)
 		service.registerCalls(clusterService)
+		clusterService.SetReplicationTargetPoolCheck(service.validateReplicationTargetPools)
 		clusterService.OnCommandApplied("replication_lease", service.observeReplicationLeaseCommand)
 	}
 	return service

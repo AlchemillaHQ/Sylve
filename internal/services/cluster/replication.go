@@ -393,6 +393,20 @@ func (s *Service) buildReplicationPolicy(
 	if activeNodeID == "" {
 		return nil, nil, fmt.Errorf("guest_owner_node_not_found")
 	}
+	for _, target := range targets {
+		if strings.TrimSpace(target.NodeID) == activeNodeID {
+			return nil, nil, fmt.Errorf("invalid_target_is_active_node")
+		}
+	}
+	if check := s.replicationTargetPoolCheck; check != nil {
+		targetNodeIDs := make([]string, 0, len(targets))
+		for _, target := range targets {
+			targetNodeIDs = append(targetNodeIDs, strings.TrimSpace(target.NodeID))
+		}
+		if err := check(guestType, input.GuestID, activeNodeID, targetNodeIDs); err != nil {
+			return nil, nil, err
+		}
+	}
 
 	protectionState := clusterModels.ReplicationProtectionStateInitializing
 	if !enabled {
@@ -752,6 +766,7 @@ func (s *Service) UpsertReplicationLeasesBatch(leases []clusterModels.Replicatio
 		return nil
 	}
 
+	s.logReplicationLeaseRenewalSkips(renewals)
 	err := s.apply("replication_lease", "upsert_batch_v2", renewals)
 	if !errors.Is(err, ErrClusterProtocolOutdated) {
 		return err
@@ -1019,6 +1034,9 @@ func (s *Service) UpdateReplicationTargetReadiness(
 		if err := s.requireReplicationRaftLeader(); err != nil {
 			return err
 		}
+	}
+	if err := s.apply("replication_target_readiness", "update_v3", update); !errors.Is(err, ErrClusterProtocolOutdated) {
+		return err
 	}
 	if strings.TrimSpace(update.Committed) == "" {
 		return s.apply("replication_target_readiness", "update", update)

@@ -105,12 +105,12 @@ func replicationLineageShellFunctionsFor(targetDataset, policyID string) (string
 	return replicationLineageShellFunctions(targetDataset, uint(id)), true
 }
 
-func replicationLineageReleaseStep(targetDataset, policyID, dataset string, exitCode int) (string, string) {
+func replicationLineageReleaseStep(targetDataset, policyID string, exitCode int) (string, string) {
 	functions, ok := replicationLineageShellFunctionsFor(targetDataset, policyID)
 	if !ok {
 		return "", ""
 	}
-	return functions, fmt.Sprintf("lineage_release %s || exit %d\n", dataset, exitCode)
+	return functions, fmt.Sprintf("lineage_release \"$ds\" || exit %d\n", exitCode)
 }
 
 func buildReclaimReplicationLineageScript(targetDataset string, policyID uint) string {
