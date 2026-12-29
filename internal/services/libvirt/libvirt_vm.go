@@ -764,6 +764,19 @@ func (s *Service) StopTPM(rid uint) error {
 	return nil
 }
 
+func domainStateHoldsDevices(state libvirt.DomainState) bool {
+	switch state {
+	case libvirt.DomainRunning,
+		libvirt.DomainBlocked,
+		libvirt.DomainPaused,
+		libvirt.DomainShutdown,
+		libvirt.DomainPmsuspended:
+		return true
+	default:
+		return false
+	}
+}
+
 func (s *Service) CheckPCIDevicesInUse(vm vmModels.VM) error {
 	if err := s.requireConnection(); err != nil {
 		return err
@@ -789,7 +802,7 @@ func (s *Service) CheckPCIDevicesInUse(vm vmModels.VM) error {
 		}
 
 		state, _, _ := s.conn().DomainGetState(domain, 0)
-		if state != 1 {
+		if !domainStateHoldsDevices(libvirt.DomainState(state)) {
 			continue
 		}
 

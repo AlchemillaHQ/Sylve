@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { storage } from '$lib';
 	import { getPCIDevices, getPPTDevices } from '$lib/api/system/pci';
 	import { getVMsResult } from '$lib/api/vm/vm';
 	import TreeTable from '$lib/components/custom/TreeTable.svelte';
@@ -9,7 +10,7 @@
 	import Serial from '$lib/components/custom/VM/Options/Serial.svelte';
 	import SpanWithIcon from '$lib/components/custom/SpanWithIcon.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import { hostDetail } from '$lib/stores/permissions.svelte';
+	import { allowed, hostDetail, nodePath } from '$lib/stores/permissions.svelte';
 	import type { APIResponse } from '$lib/types/common';
 	import type { RAMInfo } from '$lib/types/info/ram';
 	import type { PCIDevice, PPTDevice } from '$lib/types/system/pci';
@@ -199,6 +200,24 @@
 		}
 	);
 
+	let canEditOptions = $derived(allowed('Guest.Config.Options', `/vm/${data.rid}`));
+	let isHostAdmin = $derived(allowed('Sys.Modify', nodePath(data.node)));
+
+	const editorPrivileges: Partial<Record<keyof typeof properties, string>> = {
+		cpu: 'Guest.Config.CPU',
+		ram: 'Guest.Config.Memory',
+		vnc: 'Guest.Config.HWType',
+		tpmEmulation: 'Guest.Config.HWType'
+	};
+
+	function permissionBlock(property: keyof typeof properties): string {
+		if (property === 'serial' && !canEditOptions) return 'Needs Guest.Config.Options on this VM';
+		if (property === 'pciDevices' && !isHostAdmin) return 'Needs Sys.Modify on this node';
+		const privilege = editorPrivileges[property];
+		if (privilege && !allowed(privilege, `/vm/${data.rid}`)) return `Needs ${privilege} on this VM`;
+		return '';
+	}
+
 	let activeRows: Row[] | null = $state(null);
 	let activeRow: Row | null = $derived(activeRows ? (activeRows[0] as Row) : ({} as Row));
 	let query = $state('');
@@ -339,7 +358,9 @@
 
 	function vncCopyURI(): string {
 		if (!properties.vnc.enabled) return '';
-		const rawHost = String(properties.vnc.bind || data.node);
+		const bind = String(properties.vnc.bind || '').trim();
+		const nodeHost = data.node === storage.localHostname ? location.hostname : data.node;
+		const rawHost = !bind || bind === '0.0.0.0' || bind === '::' ? nodeHost : bind;
 		const host = rawHost.includes(':') && !rawHost.startsWith('[') ? `[${rawHost}]` : rawHost;
 		const credentials = properties.vnc.password
 			? `:${encodeURIComponent(String(properties.vnc.password))}@`
@@ -413,15 +434,17 @@
 	property: 'ram' | 'cpu' | 'vnc' | 'pciDevices' | 'serial' | 'tpmEmulation',
 	title: string
 )}
+	{@const blocked = permissionBlock(property)}
 	<Button
 		onclick={() => {
 			properties[property].open = true;
 		}}
 		size="sm"
 		variant="outline"
-		class="h-6.5"
-		title={isDomainShutoff ? '' : `${title} can only be edited when the VM is shut off`}
-		disabled={!isDomainShutoff}
+		class="h-6.5 disabled:pointer-events-auto!"
+		title={blocked ||
+			(isDomainShutoff ? '' : `${title} can only be edited when the VM is shut off`)}
+		disabled={!!blocked || !isDomainShutoff}
 	>
 		<SpanWithIcon icon="icon-[mdi--pencil]" size="h-4 w-4" gap="gap-1" title="Edit {title}" />
 	</Button>

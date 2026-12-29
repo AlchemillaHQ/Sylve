@@ -21,6 +21,7 @@ under sponsorship from the FreeBSD Foundation.
 	import { setInterface } from '$lib/stores/interface.svelte';
 	import { isSuperuser, nodePath, visibleItems } from '$lib/stores/permissions.svelte';
 	import { getEnabledServicesForHostname, resolveNodeHostname } from '$lib/utils/enabled-services';
+	import { cluster } from './cluster.svelte';
 	import Navigation from './Navigation.svelte';
 	import { getDatacenterNavigation, getNodeNavigation, isDatacenterScope } from './sitemap';
 
@@ -57,7 +58,7 @@ under sponsorship from the FreeBSD Foundation.
 	);
 	let datacenter = $derived(isDatacenterScope(page.url.pathname));
 	let items = $derived.by(() => {
-		if (datacenter) return visibleItems(getDatacenterNavigation());
+		if (datacenter) return visibleItems(getDatacenterNavigation(!cluster.known || cluster.enabled));
 		const services = getEnabledServicesForHostname(node);
 		return visibleItems(
 			getNodeNavigation(

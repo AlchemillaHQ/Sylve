@@ -17,6 +17,24 @@ import (
 	"github.com/digitalocean/go-libvirt"
 )
 
+func TestDomainStateHoldsDevices(t *testing.T) {
+	holding := map[libvirt.DomainState]bool{
+		libvirt.DomainNostate:     false,
+		libvirt.DomainRunning:     true,
+		libvirt.DomainBlocked:     true,
+		libvirt.DomainPaused:      true,
+		libvirt.DomainShutdown:    true,
+		libvirt.DomainShutoff:     false,
+		libvirt.DomainCrashed:     false,
+		libvirt.DomainPmsuspended: true,
+	}
+	for state, want := range holding {
+		if got := domainStateHoldsDevices(state); got != want {
+			t.Errorf("domainStateHoldsDevices(%d) = %t, want %t", state, got, want)
+		}
+	}
+}
+
 func TestApplyDomainStatesUpdatesSliceElements(t *testing.T) {
 	vms := []vmModels.VM{
 		{RID: 101, State: libvirt.DomainRunning},

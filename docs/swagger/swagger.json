@@ -55153,13 +55153,12 @@
             ],
             "properties": {
                 "content": {
-                    "type": "string",
-                    "minLength": 3
+                    "description": "At least 3 characters after surrounding whitespace is trimmed.",
+                    "type": "string"
                 },
                 "title": {
-                    "type": "string",
-                    "maxLength": 128,
-                    "minLength": 3
+                    "description": "3 to 128 characters after surrounding whitespace is trimmed.",
+                    "type": "string"
                 }
             }
         },
@@ -56053,6 +56052,9 @@
                 },
                 "id": {
                     "type": "integer"
+                },
+                "lastSeenAt": {
+                    "type": "string"
                 },
                 "maintenance": {
                     "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_db_models_cluster.NodeMaintenance"
@@ -58132,12 +58134,12 @@
             ],
             "properties": {
                 "description": {
-                    "type": "string",
-                    "maxLength": 4096
+                    "description": "At most 4096 bytes after surrounding whitespace is trimmed.",
+                    "type": "string"
                 },
                 "name": {
-                    "type": "string",
-                    "maxLength": 128
+                    "description": "At most 128 bytes after surrounding whitespace is trimmed.",
+                    "type": "string"
                 }
             }
         },

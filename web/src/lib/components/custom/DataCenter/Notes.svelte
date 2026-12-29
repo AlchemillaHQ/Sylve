@@ -8,6 +8,7 @@
 	import CustomValueInput from '$lib/components/ui/custom-input/value.svelte';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import ScrollArea from '$lib/components/ui/scroll-area/scroll-area.svelte';
+	import { allowed } from '$lib/stores/permissions.svelte';
 	import type { APIResponse } from '$lib/types/common';
 	import type { Column, Row } from '$lib/types/components/tree-table';
 	import type { Note } from '$lib/types/info/notes';
@@ -16,30 +17,38 @@
 	import { escapeHTML, shortenString } from '$lib/utils/string';
 	import { convertDbTime } from '$lib/utils/time';
 	import { resource } from 'runed';
+	import { untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import type { CellComponent } from 'tabulator-tables';
 
 	interface Data {
-		notes: Note[];
+		notes: Note[] | APIResponse;
 	}
 
 	let { data }: { data: Data } = $props();
 
+	let canModify = $derived(allowed('Sys.Modify', '/'));
+	let modifyBlocked = $derived(canModify ? '' : 'Needs Sys.Modify on /');
+	let loadFailed = $state(untrack(() => isAPIResponse(data.notes)));
+	let saving = $state(false);
+
 	// svelte-ignore state_referenced_locally
 	let notes = resource(
 		() => 'cluster-notes',
-		async () => {
-			const notes = await getNotes();
+		async (_key, _previousKey, { data: previous }): Promise<Note[]> => {
+			const result = await getNotes({ preserveErrors: true });
 
-			if (isAPIResponse(notes)) {
-				return [] as Note[];
+			if (isAPIResponse(result)) {
+				loadFailed = true;
+				return previous ?? ([] as Note[]);
 			}
 
-			updateCache('cluster-notes', notes);
-			return notes;
+			loadFailed = false;
+			updateCache('cluster-notes', result);
+			return result;
 		},
 		{
-			initialValue: isAPIResponse(data) ? [] : data.notes
+			initialValue: isAPIResponse(data.notes) ? ([] as Note[]) : data.notes
 		}
 	);
 
@@ -84,34 +93,41 @@
 		}
 	}
 
+	function noteProblem(): string {
+		const titleLength = [...modalState.title.trim()].length;
+		if (titleLength < 3 || titleLength > 128) return 'Name must be 3 to 128 characters';
+		if ([...modalState.content.trim()].length < 3) return 'Content must be at least 3 characters';
+		return '';
+	}
+
 	async function saveNote() {
-		if (!modalState.title.trim() || !modalState.content.trim()) return;
-		if (modalState.isEditMode && selectedId !== null) {
-			const response = await editNote(selectedId, modalState.title, modalState.content);
+		if (saving || !canModify) return;
+		const problem = noteProblem();
+		if (problem) {
+			toast.error(problem, { position: 'bottom-center' });
+			return;
+		}
+
+		const title = modalState.title.trim();
+		const editing = modalState.isEditMode && selectedId !== null;
+		saving = true;
+		try {
+			const response = editing
+				? await editNote(selectedId as number, title, modalState.content)
+				: await createNote(title, modalState.content);
 			notes.refetch();
 			if (response.status === 'success') {
-				toast.success('Note updated', { position: 'bottom-center' });
+				toast.success(editing ? 'Note updated' : 'Note created', { position: 'bottom-center' });
 				handleNote(undefined, false, true, false);
-			} else {
-				handleAPIError(response);
-				toast.error('Failed to update note', {
-					position: 'bottom-center'
-				});
-			}
-		} else {
-			const response = await createNote(modalState.title, modalState.content);
-			notes.refetch();
-			if (response.status === 'success') {
-				toast.success('Note created', { position: 'bottom-center' });
-				handleNote(undefined, false, true, false);
+				return;
 			}
 
-			if ((response as APIResponse).error) {
-				handleAPIError(response as APIResponse);
-				toast.error('Failed to create note', {
-					position: 'bottom-center'
-				});
-			}
+			handleAPIError(response);
+			toast.error(editing ? 'Failed to update note' : 'Failed to create note', {
+				position: 'bottom-center'
+			});
+		} finally {
+			saving = false;
 		}
 	}
 
@@ -197,7 +213,9 @@
 				onclick={() => activeRow && handleDelete(activeRow[0]?.id)}
 				size="sm"
 				variant="outline"
-				class="h-6.5"
+				class="h-6.5 disabled:pointer-events-auto!"
+				disabled={!canModify}
+				title={modifyBlocked || undefined}
 			>
 				<SpanWithIcon icon="icon-[mdi--delete]" size="h-4 w-4" gap="gap-2" title="Delete" />
 			</Button>
@@ -211,7 +229,9 @@
 				}}
 				size="sm"
 				variant="outline"
-				class="h-6.5"
+				class="h-6.5 disabled:pointer-events-auto!"
+				disabled={!canModify}
+				title={modifyBlocked || undefined}
 			>
 				<SpanWithIcon icon="icon-[mdi--note-edit]" size="h-4 w-4" gap="gap-2" title="Edit" />
 			</Button>
@@ -227,7 +247,9 @@
 				}}
 				size="sm"
 				variant="outline"
-				class="h-6.5"
+				class="h-6.5 disabled:pointer-events-auto!"
+				disabled={!canModify}
+				title={modifyBlocked || undefined}
 			>
 				<SpanWithIcon
 					icon="icon-[material-symbols--delete-sweep]"
@@ -244,7 +266,13 @@
 	<div class="flex h-10 w-full items-center gap-2 border-b p-2">
 		<Search bind:query />
 
-		<Button onclick={() => handleNote()} size="sm" class="h-6  ">
+		<Button
+			onclick={() => handleNote()}
+			size="sm"
+			class="h-6 disabled:pointer-events-auto!"
+			disabled={!canModify}
+			title={modifyBlocked || undefined}
+		>
 			<div class="flex items-center">
 				<span class="icon-[gg--add] mr-1 h-4 w-4"></span>
 				<span>New</span>
@@ -256,6 +284,26 @@
 		{@render button('delete-note')}
 		{@render button('bulk-delete-note')}
 	</div>
+
+	{#if loadFailed}
+		<div
+			class="flex items-center justify-between gap-3 border-b border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm"
+			role="alert"
+		>
+			<span class="text-amber-700 dark:text-amber-400">
+				Could not load notes{notes.current.length > 0 ? '; showing the last loaded list' : ''}.
+			</span>
+			<Button
+				size="sm"
+				variant="outline"
+				class="h-6"
+				disabled={notes.loading}
+				onclick={() => notes.refetch()}
+			>
+				Retry
+			</Button>
+		</div>
+	{/if}
 
 	<Dialog.Root bind:open={modalState.isOpen}>
 		<Dialog.Content
@@ -332,7 +380,10 @@
 			<Dialog.Footer class="flex justify-end">
 				<div class="flex w-full items-center justify-end gap-2">
 					{#if modalState.isEditMode}
-						<Button onclick={saveNote} type="submit" size="sm">
+						<Button onclick={saveNote} type="submit" size="sm" disabled={saving}>
+							{#if saving}
+								<span class="icon-[mdi--loading] mr-2 h-4 w-4 animate-spin"></span>
+							{/if}
 							{#if selectedId !== null}Save{:else}Create{/if}
 						</Button>
 					{/if}

@@ -99,7 +99,7 @@
 		selectedJailId: '',
 		selectedVmId: '',
 		selectedContainerId: '',
-		pruneKeepLast: '0',
+		pruneKeepLast: '7',
 		pruneKeepGenerations: '0',
 		pruneTarget: false,
 		cronExpr: '0 * * * *',
@@ -380,7 +380,7 @@
 		form.selectedJailId = '';
 		form.selectedVmId = '';
 		form.selectedContainerId = '';
-		form.pruneKeepLast = '0';
+		form.pruneKeepLast = '7';
 		form.pruneKeepGenerations = '0';
 		form.pruneTarget = false;
 		form.stopBeforeBackup = false;

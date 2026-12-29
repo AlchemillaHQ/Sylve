@@ -29,7 +29,7 @@ export const GuestDeletionResponseSchema = APIResponseSchema.extend({
 	data: GuestDeletionDataSchema.nullable().optional()
 });
 
-export const GFSStepSchema = z.enum(['hourly', 'daily', 'weekly', 'monthly', 'yearly']);
+export const GFSStepSchema = z.enum(['minutely', 'hourly', 'daily', 'weekly', 'monthly', 'yearly']);
 
 export const StatsHistoryStateSchema = z.enum([
 	'available',
@@ -51,3 +51,9 @@ export type APIResponse = z.infer<typeof APIResponseSchema>;
 export type GuestDeletionData = z.infer<typeof GuestDeletionDataSchema>;
 export type Locales = 'en' | 'mal' | 'hi' | 'zh-CN' | 'de' | 'cs';
 export type GFSStep = z.infer<typeof GFSStepSchema>;
+
+export const GUEST_STATS_RANGES: { label: string; value: GFSStep }[] = [
+	{ label: 'Last Hour', value: 'minutely' },
+	{ label: 'Last 24 Hours', value: 'hourly' },
+	{ label: 'Last 30 Days', value: 'daily' }
+];

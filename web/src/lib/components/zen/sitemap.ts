@@ -659,7 +659,7 @@ export function getNodeNavigation(
 	];
 }
 
-export function getDatacenterNavigation(): NavigationItem[] {
+export function getDatacenterNavigation(clustered: boolean): NavigationItem[] {
 	const audit: Need = ['Sys.Audit', '/'];
 	const access: Need = ['Sys.Audit', '/access'];
 	return [
@@ -754,27 +754,31 @@ export function getDatacenterNavigation(): NavigationItem[] {
 				}
 			]
 		},
-		{
-			id: 'dc-replication',
-			label: 'Replication',
-			icon: 'icon-[carbon--ibm-data-replication]',
-			need: audit,
-			children: [
-				{
-					id: 'dc-replication-policies',
-					label: 'Policies',
-					icon: 'icon-[mdi--clipboard-list-outline]',
-					href: '/datacenter/replication/policies',
-					need: audit
-				},
-				{
-					id: 'dc-replication-events',
-					label: 'Events',
-					icon: 'icon-[mdi--history]',
-					href: '/datacenter/replication/events',
-					need: audit
-				}
-			]
-		}
+		...(clustered
+			? [
+					{
+						id: 'dc-replication',
+						label: 'Replication',
+						icon: 'icon-[carbon--ibm-data-replication]',
+						need: audit,
+						children: [
+							{
+								id: 'dc-replication-policies',
+								label: 'Policies',
+								icon: 'icon-[mdi--clipboard-list-outline]',
+								href: '/datacenter/replication/policies',
+								need: audit
+							},
+							{
+								id: 'dc-replication-events',
+								label: 'Events',
+								icon: 'icon-[mdi--history]',
+								href: '/datacenter/replication/events',
+								need: audit
+							}
+						]
+					}
+				]
+			: [])
 	];
 }

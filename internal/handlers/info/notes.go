@@ -33,6 +33,15 @@ func invalidNoteIDError(err error) string {
 	return "note ID must be a positive integer"
 }
 
+func writeInvalidNote(c *gin.Context, code string) {
+	c.JSON(http.StatusBadRequest, internal.APIResponse[any]{
+		Status:  "error",
+		Message: code,
+		Error:   code,
+		Data:    nil,
+	})
+}
+
 func NotesHandler(infoService *info.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		switch c.Request.Method {
@@ -114,6 +123,10 @@ func handlePostNotes(c *gin.Context, infoService *info.Service) {
 			Error:   "validation_error",
 			Data:    validationErrors,
 		})
+		return
+	}
+	if code := req.Normalize(); code != "" {
+		writeInvalidNote(c, code)
 		return
 	}
 
@@ -238,6 +251,10 @@ func handleUpdateNoteByID(c *gin.Context, infoService *info.Service) {
 			Error:   "validation_error",
 			Data:    validationErrors,
 		})
+		return
+	}
+	if code := req.Normalize(); code != "" {
+		writeInvalidNote(c, code)
 		return
 	}
 

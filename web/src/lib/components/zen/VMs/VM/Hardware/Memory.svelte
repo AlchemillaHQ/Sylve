@@ -18,7 +18,7 @@ under sponsorship from the FreeBSD Foundation.
 	import { MIN_BYTES } from '../../Create/create';
 	import FieldBlock from '../../Create/Field.svelte';
 	import EditDialog from '../EditDialog.svelte';
-	import { memoryProblem, saved } from './hardware';
+	import { HOST_RESERVE, HOST_RESERVE_PROBLEM, memoryProblem, saved } from './hardware';
 	import { typing } from '../../../typing.svelte';
 
 	let {
@@ -50,6 +50,7 @@ under sponsorship from the FreeBSD Foundation.
 
 	let bytes = $derived(parseSizeInputToBytes(memory));
 	let changed = $derived(bytes !== target.ram);
+	let usable = $derived(hostTotal ? hostTotal - HOST_RESERVE : null);
 	let issue = $derived(
 		!memory.trim()
 			? 'Required'
@@ -57,8 +58,8 @@ under sponsorship from the FreeBSD Foundation.
 				? 'Use a size like 2 GiB'
 				: bytes < MIN_BYTES
 					? 'Use at least 128 MiB'
-					: hostTotal && bytes > hostTotal
-						? 'It’s more than this node has'
+					: usable !== null && bytes > usable
+						? HOST_RESERVE_PROBLEM
 						: ''
 	);
 
@@ -111,7 +112,7 @@ under sponsorship from the FreeBSD Foundation.
 		id="{id}-memory"
 		label="Memory"
 		help="RAM for the guest, like 2 GiB or 512 MiB. At least 128 MiB.{hostTotal
-			? ` This node has ${formatBytesBinary(hostTotal)}.`
+			? ` This node has ${formatBytesBinary(hostTotal)}, and 1 GiB of it stays with the host.`
 			: ''}"
 		error={problem()}
 	>

@@ -13,7 +13,11 @@ under sponsorship from the FreeBSD Foundation.
 	import { Input } from '$lib/components/ui/input/index.js';
 	import * as Select from '$lib/components/ui/select/index.js';
 	import type { VM, VMStorage, VMStorageEmulationType } from '$lib/types/vm/vm';
-	import { formatBytesBinary, parseSizeInputToBytes } from '$lib/utils/bytes';
+	import {
+		formatBytesBinary,
+		normalizeSizeInputExact,
+		parseSizeInputToBytes
+	} from '$lib/utils/bytes';
 	import { isAPIResponse } from '$lib/utils/http';
 	import { onDestroy, untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
@@ -65,7 +69,7 @@ under sponsorship from the FreeBSD Foundation.
 
 	let draft = $state({
 		name: device.name ?? '',
-		size: disk ? formatBytesBinary(device.size) : '',
+		size: disk ? (normalizeSizeInputExact(device.size) ?? formatBytesBinary(device.size)) : '',
 		emulation: device.emulation as VMStorageEmulationType,
 		bootOrder: String(device.bootOrder ?? 0),
 		target: device.filesystemTarget,

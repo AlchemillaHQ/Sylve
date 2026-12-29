@@ -132,6 +132,18 @@ func TestClassifyCreateVMError(t *testing.T) {
 			wantCode:   "vm_create_database_failure",
 		},
 		{
+			name:       "snake case pool name does not replace the code",
+			err:        fmt.Errorf("pool_not_found: data_pool"),
+			wantStatus: http.StatusBadRequest,
+			wantCode:   "pool_not_found",
+		},
+		{
+			name:       "snake case switch name does not replace the code",
+			err:        fmt.Errorf("filtered_switch_vm_default_access_vlan_required: lan_switch"),
+			wantStatus: http.StatusBadRequest,
+			wantCode:   "filtered_switch_vm_default_access_vlan_required",
+		},
+		{
 			name:       "unknown error falls back to generic code",
 			err:        fmt.Errorf("something strange happened"),
 			wantStatus: http.StatusInternalServerError,

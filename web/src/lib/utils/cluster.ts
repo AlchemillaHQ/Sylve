@@ -50,10 +50,10 @@ export function getClusterJoinErrorMessage(error: string, retrying: boolean): st
 	const contains = (...markers: string[]) => markers.some((marker) => value.includes(marker));
 
 	if (contains('cluster_version_mismatch', 'version mismatch')) {
-		return 'This node and the cluster leader must run the same Sylve version.';
+		return 'This node must run the same Sylve version as the node that issued the key and the rest of the cluster.';
 	}
 	if (contains('cluster_join_clock_drift')) {
-		return 'The clocks on these nodes differ too much for a secure join. Synchronize time on both systems, then retry';
+		return 'The clocks on this node and the node that issued the key differ too much for a secure join. Synchronize time on both systems, then retry.';
 	}
 	if (contains('cluster_join_key_node_mismatch')) {
 		return 'The node at this address did not issue the join key. Enter the address shown with the key.';
@@ -126,6 +126,9 @@ export function getClusterJoinErrorMessage(error: string, retrying: boolean): st
 	if (contains('failed_to_bind_to_port', 'failed_to_bind_raft_port', 'invalid_ip_address')) {
 		return 'Sylve cannot use the selected node IP or Raft port 8180. Check the address and existing listeners.';
 	}
+	if (contains('cluster_ssh_start_failed')) {
+		return 'The cluster SSH listener could not start on port 8183. Check the address and existing listeners.';
+	}
 	if (contains('cluster_listener_start_failed')) {
 		return 'The cluster API listener could not start on port 8184. Check the address and existing listeners.';
 	}
@@ -179,6 +182,9 @@ export function getClusterLeaveErrorMessage(error: string): string {
 	if (contains('cluster_leave_membership_unconfirmed')) {
 		return 'Cluster membership could not be confirmed. Keep the node isolated while Sylve retries.';
 	}
+	if (contains('cluster_force_reset_not_needed')) {
+		return 'This node can still leave the cluster normally. Use Leave instead of a forced reset.';
+	}
 	if (contains('cluster_leave_already_removed')) {
 		return 'The leader already removed this node, so the leave can’t be cancelled. Sylve is finishing it.';
 	}
@@ -198,18 +204,30 @@ export function getClusterLeaveErrorMessage(error: string): string {
 	return 'The node could not finish leaving the cluster. Review the technical details before retrying or forcing a reset.';
 }
 
+export function isVoter(suffrage: string | null | undefined): boolean {
+	return (suffrage ?? 'voter').toLowerCase() === 'voter';
+}
+
+export function voterCounts(
+	details: ClusterDetails,
+	nodes: ClusterNode[]
+): { total: number; online: number } {
+	const voters = details.nodes.filter((member) => isVoter(member.suffrage));
+	return {
+		total: voters.length,
+		online: voters.filter((member) =>
+			nodes.some((n) => n.nodeUUID === member.id && n.status.toLowerCase() === 'online')
+		).length
+	};
+}
+
 export function getQuorumStatus(
 	details: ClusterDetails,
 	nodes: ClusterNode[]
 ): 'ok' | 'warning' | 'error' {
-	const voters = details.nodes.filter((n) => (n.suffrage ?? 'Voter').toLowerCase() !== 'nonvoter');
-	const totalVoters = voters.length;
+	const { total: totalVoters, online: onlineVoters } = voterCounts(details, nodes);
 
 	if (totalVoters === 0) return 'error';
-
-	const onlineVoters = voters.filter((rn) =>
-		nodes.some((n) => n.nodeUUID === rn.id && n.status.toLowerCase() === 'online')
-	).length;
 
 	const quorum = Math.floor(totalVoters / 2) + 1;
 	const hasLeader = Boolean(details.leaderId) || details.nodes.some((n) => n.isLeader === true);

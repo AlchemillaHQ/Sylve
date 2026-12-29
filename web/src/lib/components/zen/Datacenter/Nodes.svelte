@@ -131,7 +131,7 @@ under sponsorship from the FreeBSD Foundation.
 			class="truncate whitespace-nowrap"
 			title={row.seen ? new Date(row.seen).toLocaleString() : undefined}
 		>
-			{row.seen ? seenLabel(row.seen) : 'Now'}
+			{row.seen ? seenLabel(row.seen) : row.local ? 'Now' : '—'}
 		</p>
 	</div>
 {/snippet}

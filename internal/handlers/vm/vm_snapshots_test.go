@@ -160,10 +160,17 @@ func TestCreateVMSnapshotHandler(t *testing.T) {
 		}
 	})
 
-	t.Run("rejects overlong name", func(t *testing.T) {
+	t.Run("maps overlong name to bad request", func(t *testing.T) {
 		router := gin.New()
-		router.POST("/vm/:rid/snapshots", CreateVMSnapshot(&mockVMSnapshotService{}))
-		body := `{"name":"` + strings.Repeat("x", 129) + `"}`
+		var gotName string
+		router.POST("/vm/:rid/snapshots", CreateVMSnapshot(&mockVMSnapshotService{
+			createFn: func(_ context.Context, _ uint, name string, _ string) (*vmModels.VMSnapshot, error) {
+				gotName = name
+				return nil, errors.New("snapshot_name_too_long")
+			},
+		}))
+		name := strings.Repeat("界", 50)
+		body := `{"name":"` + name + `"}`
 		response := testutil.PerformJSONRequest(
 			t,
 			router,
@@ -173,6 +180,9 @@ func TestCreateVMSnapshotHandler(t *testing.T) {
 		)
 		if response.Code != http.StatusBadRequest {
 			t.Fatalf("expected 400, got %d body=%s", response.Code, response.Body.String())
+		}
+		if gotName != name {
+			t.Fatalf("expected the service to judge the name length, got %q", gotName)
 		}
 	})
 }

@@ -12,6 +12,7 @@
 	import WoL from '$lib/components/custom/VM/Options/WoL.svelte';
 	import SpanWithIcon from '$lib/components/custom/SpanWithIcon.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
+	import { allowed, nodePath } from '$lib/stores/permissions.svelte';
 	import type { APIResponse } from '$lib/types/common';
 	import type { Row } from '$lib/types/components/tree-table';
 	import type { Architecture } from '$lib/types/info/cpu';
@@ -157,7 +158,7 @@
 			},
 			{
 				id: 'vm-option-ignore-umsrs',
-				property: 'Ignore Unimplemented MSRs Accesses',
+				property: 'Ignore Unimplemented MSRs',
 				value: vm.current.ignoreUMSR
 			},
 			{
@@ -179,33 +180,54 @@
 		ignoreUMSR: { open: false },
 		qemuGuestAgent: { open: false }
 	});
+
+	type OptionEditor = keyof typeof properties;
+
+	let canEditOptions = $derived(allowed('Guest.Config.Options', `/vm/${data.rid}`));
+	let isHostAdmin = $derived(allowed('Sys.Modify', nodePath(data.node)));
+
+	const optionsEditors: OptionEditor[] = [
+		'startOrder',
+		'wol',
+		'timeOffset',
+		'shutdownWaitTime',
+		'qemuGuestAgent'
+	];
+
+	const editorPrivileges: Partial<Record<OptionEditor, string>> = {
+		bootRom: 'Guest.Config.HWType',
+		ignoreUMSR: 'Guest.Config.HWType',
+		cloudInit: 'Guest.Config.Cloudinit'
+	};
+
+	function editBlock(type: OptionEditor): string {
+		if (optionsEditors.includes(type) && !canEditOptions) {
+			return 'Needs Guest.Config.Options on this VM';
+		}
+		if (type === 'extraBhyveOptions' && !isHostAdmin) return 'Needs Sys.Modify on this node';
+		const privilege = editorPrivileges[type];
+		if (privilege && !allowed(privilege, `/vm/${data.rid}`)) return `Needs ${privilege} on this VM`;
+		if (type === 'ignoreUMSR' && vm.current.bootRom === 'uefi_csmwrap' && vm.current.ignoreUMSR) {
+			return 'UEFI + CSMWrap needs it';
+		}
+		return '';
+	}
 </script>
 
-{#snippet button(
-	type:
-		| 'startOrder'
-		| 'wol'
-		| 'timeOffset'
-		| 'bootRom'
-		| 'shutdownWaitTime'
-		| 'cloudInit'
-		| 'extraBhyveOptions'
-		| 'ignoreUMSR'
-		| 'qemuGuestAgent',
-	title: string,
-	requireShutoff: boolean = true
-)}
+{#snippet button(type: OptionEditor, title: string, requireShutoff: boolean = true)}
+	{@const blocked = editBlock(type)}
 	<Button
 		onclick={() => {
 			properties[type].open = true;
 		}}
 		size="sm"
 		variant="outline"
-		class="h-6.5"
-		title={requireShutoff && !isDomainShutoff
-			? `${title} can only be edited when the VM is shut off`
-			: ''}
-		disabled={requireShutoff ? !isDomainShutoff : false}
+		class="h-6.5 disabled:pointer-events-auto!"
+		title={blocked ||
+			(requireShutoff && !isDomainShutoff
+				? `${title} can only be edited when the VM is shut off`
+				: '')}
+		disabled={!!blocked || (requireShutoff ? !isDomainShutoff : false)}
 	>
 		<SpanWithIcon icon="icon-[mdi--pencil]" size="h-4 w-4" gap="gap-1" title="Edit {title}" />
 	</Button>
@@ -228,8 +250,8 @@
 				{@render button('cloudInit', 'Cloud Init')}
 			{:else if activeRow.property === 'Extra Bhyve Options'}
 				{@render button('extraBhyveOptions', 'Extra Bhyve Options')}
-			{:else if activeRow.property === 'Ignore Unimplemented MSRs Accesses'}
-				{@render button('ignoreUMSR', 'Ignore Unimplemented MSRs Accesses')}
+			{:else if activeRow.property === 'Ignore Unimplemented MSRs'}
+				{@render button('ignoreUMSR', 'Ignore Unimplemented MSRs')}
 			{:else if activeRow.property === 'QEMU Guest Agent'}
 				{@render button('qemuGuestAgent', 'QEMU Guest Agent')}
 			{/if}

@@ -81,8 +81,11 @@ under sponsorship from the FreeBSD Foundation.
 	function nameIssue(): string {
 		const value = name.trim();
 		if (!value) return 'Required';
-		if (value.length > 120) return 'Use at most 120 characters';
-		if (names?.includes(value)) return 'Another template has this name';
+		if (new TextEncoder().encode(value).length > 120) return 'Use at most 120 bytes';
+		const lower = value.toLowerCase();
+		if (names?.some((entry) => entry.toLowerCase() === lower)) {
+			return 'Another template has this name';
+		}
 		return '';
 	}
 

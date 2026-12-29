@@ -452,7 +452,7 @@ func TestJoinClusterClockDriftPreflightStopsBeforeAdmission(t *testing.T) {
 	if err := json.Unmarshal(response.Body.Bytes(), &decoded); err != nil {
 		t.Fatalf("decode response: %v", err)
 	}
-	if decoded.Message != "cluster_join_clock_drift" || !strings.HasPrefix(decoded.Error, "leader_offset=-") {
+	if decoded.Message != "cluster_join_clock_drift" || !strings.HasPrefix(decoded.Error, "issuer_offset=-") {
 		t.Fatalf("unexpected clock drift response: %+v", decoded)
 	}
 

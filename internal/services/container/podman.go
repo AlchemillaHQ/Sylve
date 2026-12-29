@@ -57,13 +57,19 @@ func (s *Service) path(elem ...string) string {
 }
 
 func (s *Service) podmanEnv(pool string) []string {
-	return []string{
+	env := []string{
 		"PATH=" + commandPath,
 		"HOME=" + s.path("home"),
 		"CONTAINERS_CONF=" + s.path("pools", pool, "containers.conf"),
 		"CONTAINERS_STORAGE_CONF=" + s.path("pools", pool, "storage.conf"),
 		"REGISTRY_AUTH_FILE=" + s.path("auth.json"),
 	}
+	for _, name := range []string{"HTTP_PROXY", "http_proxy", "HTTPS_PROXY", "https_proxy", "NO_PROXY", "no_proxy"} {
+		if value, ok := os.LookupEnv(name); ok {
+			env = append(env, name+"="+value)
+		}
+	}
+	return env
 }
 
 func (s *Service) podmanCommand(ctx context.Context, pool string, args ...string) *exec.Cmd {
@@ -347,6 +353,7 @@ func (s *Service) ensurePool(ctx context.Context, pool string) error {
 	}
 	containersConf := fmt.Sprintf(`[containers]
 log_size_max = 10485760
+http_proxy = false
 
 [network]
 %s

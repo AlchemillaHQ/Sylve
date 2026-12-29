@@ -68,7 +68,12 @@ under sponsorship from the FreeBSD Foundation.
 		cluster_consensus_unavailable: 'The cluster isn’t ready yet. Try again in a moment.',
 		node_leave_fenced: 'This node is leaving the cluster, so notes can’t change here.',
 		node_readdress_fenced: 'This node is changing its address, so notes can’t change here.',
-		note_not_found: 'This note no longer exists.'
+		note_not_found: 'This note no longer exists.',
+		invalid_note_title: 'The title needs 3 to 128 characters.',
+		invalid_note_content: 'The note needs at least 3 characters.',
+		raft_proposal_forward_failed: 'The cluster leader couldn’t be reached. Try again.',
+		raft_proposal_response_invalid: 'The cluster leader couldn’t be reached. Try again.',
+		raft_proposal_abandoned: 'The request was cancelled before it reached the cluster. Try again.'
 	};
 	let destroyed = false;
 	onDestroy(() => (destroyed = true));
@@ -77,7 +82,7 @@ under sponsorship from the FreeBSD Foundation.
 		() => initial.hostname,
 		async (hostname, _previous, { signal }) => {
 			const result = datacenter
-				? await getClusterNotes()
+				? await getClusterNotes({ signal, preserveErrors: true })
 				: await getNotes({ hostname, signal, preserveErrors: true });
 			if (Array.isArray(result)) void updateCache(cacheKey, result, cacheHost);
 			return result;
@@ -110,7 +115,13 @@ under sponsorship from the FreeBSD Foundation.
 	let deleting = $state(false);
 	let deleteError = $state('');
 	let busy = $derived(saving || deleting);
-	let valid = $derived(draft.title.trim().length >= 3 && draft.content.trim().length >= 3);
+	let titleLength = $derived([...draft.title.trim()].length);
+	let titleIssue = $derived(
+		draft.title.trim() && (titleLength < 3 || titleLength > 128) ? 'Use 3 to 128 characters' : ''
+	);
+	let valid = $derived(
+		titleLength >= 3 && titleLength <= 128 && [...draft.content.trim()].length >= 3
+	);
 
 	function openNote(note: Note | null = null, mode: 'new' | 'edit' | 'view' = 'new') {
 		if (busy) return;
@@ -478,11 +489,11 @@ under sponsorship from the FreeBSD Foundation.
 								id="{id}-title"
 								bind:value={draft.title}
 								required
-								minlength={3}
-								maxlength={128}
 								disabled={saving}
 								placeholder="Note title"
+								aria-invalid={titleIssue ? true : undefined}
 							/>
+							{#if titleIssue}<p class="text-destructive text-xs">{titleIssue}</p>{/if}
 						</div>
 						<div class="space-y-2">
 							<Label for="{id}-content">Content</Label>
@@ -491,7 +502,6 @@ under sponsorship from the FreeBSD Foundation.
 								bind:value={draft.content}
 								class="min-h-56 resize-y font-mono text-sm"
 								required
-								minlength={3}
 								disabled={saving}
 								placeholder="Write your note…"
 							/>

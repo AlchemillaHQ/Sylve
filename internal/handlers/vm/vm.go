@@ -252,26 +252,62 @@ func isSnakeCaseErrorCode(value string) bool {
 	return true
 }
 
-func extractVMCreateErrorCode(message string) string {
-	parts := strings.Split(strings.ToLower(message), ":")
-	for i := len(parts) - 1; i >= 0; i-- {
-		part := strings.TrimSpace(parts[i])
-		if part == "" {
-			continue
-		}
-
-		token := part
+func vmErrorCodeTokens(message string) []string {
+	var tokens []string
+	for _, part := range strings.Split(strings.ToLower(message), ":") {
+		token := strings.TrimSpace(part)
 		if idx := strings.IndexAny(token, " \t\r\n,.;()[]{}"); idx >= 0 {
 			token = token[:idx]
 		}
-		token = strings.TrimSpace(token)
 
 		if isSnakeCaseErrorCode(token) {
-			return token
+			tokens = append(tokens, token)
 		}
 	}
 
-	return ""
+	return tokens
+}
+
+func extractVMCreateErrorCode(message string) string {
+	tokens := vmErrorCodeTokens(message)
+	if len(tokens) == 0 {
+		return ""
+	}
+
+	return tokens[len(tokens)-1]
+}
+
+func isKnownVMCreateErrorCode(code string) bool {
+	if _, ok := vmCreateConflictCodes[code]; ok {
+		return true
+	}
+	if _, ok := vmCreateBadRequestCodes[code]; ok {
+		return true
+	}
+	if _, ok := vmCreateAliasCodes[code]; ok {
+		return true
+	}
+	for _, prefix := range vmCreateBadRequestCodePrefixes {
+		if strings.HasPrefix(code, prefix) {
+			return true
+		}
+	}
+
+	return false
+}
+
+func extractKnownVMCreateErrorCode(message string) string {
+	tokens := vmErrorCodeTokens(message)
+	for i := len(tokens) - 1; i >= 0; i-- {
+		if isKnownVMCreateErrorCode(tokens[i]) {
+			return tokens[i]
+		}
+	}
+	if len(tokens) == 0 {
+		return ""
+	}
+
+	return tokens[len(tokens)-1]
 }
 
 func classifyCreateVMError(err error) (int, string) {
@@ -320,7 +356,7 @@ func classifyCreateVMError(err error) (int, string) {
 		return http.StatusConflict, "vm_id_already_exists"
 	}
 
-	code := extractVMCreateErrorCode(errText)
+	code := extractKnownVMCreateErrorCode(errText)
 	if alias, ok := vmCreateAliasCodes[code]; ok {
 		code = alias
 	}

@@ -24,16 +24,10 @@
 
 	let busy = $state(false);
 	let conflict: PeerRemovalConflict | null = $state(null);
-	let outcome = $state('');
-	let outcomeDetail = $state('');
 	let force = $state(false);
 	let fenced = $state(false);
-	let retryRetainGuests = $state(false);
 	let guestOnlyConflict = $derived(isGuestOnlyConflict(conflict));
 	let offline = $derived(node?.status !== 'online');
-	// An offline target can't take part in a cooperative removal, whichever
-	// member's failure the error names.
-	let canForce = $derived(outcome === 'cluster_target_unreachable' || (outcome !== '' && offline));
 
 	function isGuestOnlyConflict(value: PeerRemovalConflict | null): boolean {
 		return (
@@ -56,16 +50,23 @@
 		lifecycle_task: 'Lifecycle Task'
 	};
 
+	const removalFailures: Record<string, string> = {
+		not_leader: 'This node is no longer the cluster leader. Refresh and retry on the leader.',
+		peer_not_found: 'The node is no longer a cluster member.',
+		peer_removal_target_is_local: 'This is the node you are using. Leave the cluster instead.',
+		node_leave_fenced: 'This node is leaving the cluster, so it cannot remove other nodes.',
+		node_readdress_fenced: 'This node is changing its address. Retry once that finishes.',
+		mutation_admission_failed: 'This node is not accepting changes right now. Retry shortly.',
+		cluster_consensus_unavailable: 'Raft cannot commit the removal without quorum.'
+	};
+
 	watch(
 		() => open,
 		(isOpen) => {
 			if (isOpen) {
 				conflict = null;
-				outcome = '';
-				outcomeDetail = '';
 				force = false;
 				fenced = false;
-				retryRetainGuests = false;
 				busy = false;
 			}
 		}
@@ -83,17 +84,12 @@
 		force = true;
 		fenced = false;
 		conflict = null;
-		outcome = '';
-		outcomeDetail = '';
 	}
 
 	async function confirm(retainGuests: boolean) {
 		if (!node || busy) return;
 		busy = true;
-		retryRetainGuests = retainGuests;
 		conflict = null;
-		outcome = '';
-		outcomeDetail = '';
 
 		const removedVoter = String(node.suffrage ?? '').toLowerCase() === 'voter';
 
@@ -106,39 +102,12 @@
 					conflict = parsed.success ? parsed.data : null;
 					return;
 				}
-				if (
-					response.message === 'cluster_target_unreachable' ||
-					response.message === 'cluster_removal_start_uncertain' ||
-					response.message === 'cluster_removal_cleanup_unconfirmed' ||
-					response.message === 'cluster_leave_active_mutations' ||
-					response.message === 'cluster_version_mismatch' ||
-					response.message === 'cluster_version_check_unavailable'
-				) {
-					outcome = response.message;
-					outcomeDetail = Array.isArray(response.error)
-						? response.error.join(', ')
-						: String(response.error);
-					if (response.message === 'cluster_removal_cleanup_unconfirmed') {
-						await refreshClusterAfterLifecycleChange();
-						reload = true;
-					}
-					return;
-				}
 
 				open = false;
-				if (response.message === 'not_leader') {
-					reload = true;
-					toast.error(
-						'This node is no longer the cluster leader. Refresh and retry on the leader.',
-						{
-							position: 'bottom-center'
-						}
-					);
-					return;
-				}
-
-				handleAPIError(response);
-				toast.error('Failed to remove peer', {
+				const code = String(response.message ?? '');
+				if (code === 'not_leader' || code === 'peer_not_found') reload = true;
+				if (!removalFailures[code]) handleAPIError(response);
+				toast.error(removalFailures[code] ?? 'Failed to remove peer', {
 					position: 'bottom-center'
 				});
 				return;
@@ -236,11 +205,11 @@
 			<div class="grid gap-4 text-sm">
 				<div class="rounded-md border border-red-500/30 bg-red-500/10 p-3">
 					<p class="font-medium text-red-600 dark:text-red-400">
-						This removes only Raft membership for <span class="font-mono break-all">{node?.id}</span
-						>.
+						This removes the Raft membership of <span class="font-mono break-all">{node?.id}</span> and
+						keeps any guests on that node.
 					</p>
 					<p class="mt-1 text-muted-foreground">
-						The target is not contacted or cleaned. Force removal cannot bypass missing Raft quorum.
+						The target is not contacted. Force removal cannot bypass missing Raft quorum.
 					</p>
 				</div>
 
@@ -258,54 +227,26 @@
 			<div class="rounded-md border bg-muted/40 p-4 text-sm">
 				<div class="flex items-center gap-2 font-medium">
 					<span class="icon-[mdi--loading] h-4 w-4 animate-spin"></span>
-					Removing node safely
+					Removing node from the cluster
 				</div>
-				<p class="mt-1 text-muted-foreground">The target is fencing local work and leaving Raft.</p>
-			</div>
-		{:else if outcome}
-			<div class="grid gap-3 text-sm">
-				<div class="rounded-md border border-amber-500/30 bg-amber-500/10 p-3">
-					{#if outcome === 'cluster_target_unreachable'}
-						<p class="font-medium">The target was unreachable before removal started.</p>
-						<p class="mt-1 text-muted-foreground">
-							Fix connectivity and retry, or externally fence the target before force removal.
-						</p>
-					{:else if outcome === 'cluster_removal_start_uncertain'}
-						<p class="font-medium">The removal outcome is uncertain.</p>
-						<p class="mt-1 text-muted-foreground">
-							Do not force remove or immediately retry. Check the target's leave status first.
-						</p>
-					{:else if outcome === 'cluster_removal_cleanup_unconfirmed'}
-						<p class="font-medium">Membership was removed, but target cleanup is unconfirmed.</p>
-						<p class="mt-1 text-muted-foreground">
-							Keep the target isolated and inspect its local leave status before using it again.
-						</p>
-					{:else if outcome === 'cluster_leave_active_mutations'}
-						<p class="font-medium">The target is still running active work.</p>
-						<p class="mt-1 text-muted-foreground">
-							Close open consoles or wait for running operations on the target, then retry.
-						</p>
-					{:else if outcome === 'cluster_version_check_unavailable'}
-						<p class="font-medium">Sylve could not verify every member version.</p>
-						<p class="mt-1 text-muted-foreground">
-							Make sure the remaining cluster members are online and reachable, then retry.
-						</p>
-					{:else}
-						<p class="font-medium">Every participating node must run the same Sylve version.</p>
-						<p class="mt-1 text-muted-foreground">Upgrade the reported member and retry.</p>
-					{/if}
-				</div>
-				{#if outcomeDetail}
-					<details class="text-xs text-muted-foreground">
-						<summary class="cursor-pointer select-none">Technical Details</summary>
-						<p class="mt-1.5 max-h-24 overflow-auto rounded bg-muted p-2 font-mono break-all">
-							{outcomeDetail}
-						</p>
-					</details>
-				{/if}
+				<p class="mt-1 text-muted-foreground">
+					The node clears its own cluster state once it notices the removal.
+				</p>
 			</div>
 		{:else if conflict}
-			{#if !guestOnlyConflict}
+			{#if guestOnlyConflict}
+				<div class="grid gap-3">
+					<div class="rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-sm">
+						<p class="font-medium text-amber-700 dark:text-amber-400">
+							Only guests still belong to this node
+						</p>
+						<p class="mt-1 text-muted-foreground">
+							Remove it anyway to keep them on that node as standalone guests.
+						</p>
+					</div>
+					{@render dependencyList(conflict)}
+				</div>
+			{:else}
 				<div class="grid gap-3">
 					<div class="rounded-md border border-red-500/30 bg-red-500/10 p-3 text-sm">
 						<p class="font-medium text-red-600 dark:text-red-400">
@@ -356,14 +297,6 @@
 					>
 						{busy ? 'Removing…' : 'Force Remove Membership'}
 					</Button>
-				{:else if outcome}
-					<Button onclick={() => (open = false)} size="sm" variant="outline">Close</Button>
-					{#if outcome === 'cluster_leave_active_mutations' || outcome === 'cluster_version_check_unavailable'}
-						<Button onclick={() => confirm(retryRetainGuests)} size="sm">Retry</Button>
-					{/if}
-					{#if canForce}
-						<Button onclick={startForce} size="sm" variant="destructive">Force Remove…</Button>
-					{/if}
 				{:else if conflict}
 					<Button
 						onclick={() => {
@@ -376,8 +309,8 @@
 						{guestOnlyConflict ? 'Cancel' : 'Close'}
 					</Button>
 					{#if guestOnlyConflict}
-						<Button onclick={() => confirm(true)} size="sm" disabled={busy}>
-							Leave and keep guests
+						<Button onclick={() => confirm(true)} size="sm" variant="destructive" disabled={busy}>
+							Remove and keep guests
 						</Button>
 					{/if}
 				{:else}

@@ -11,14 +11,13 @@
 import { allowed, permissions } from '$lib/stores/permissions.svelte';
 import type { APIResponse } from '$lib/types/common';
 import type { LifecycleTask } from '$lib/types/task/lifecycle';
-import type { VM, VMTemplate } from '$lib/types/vm/vm';
+import { DomainState, type VM, type VMTemplate } from '$lib/types/vm/vm';
 import { explain, joined } from '../../Templates/errors';
 import type { Pending } from '../../Templates/tasks.svelte';
-import { isOn } from '../vms';
 
 const CAPTURE_ERRORS: Record<string, string> = {
 	template_name_required: 'Give the template a name.',
-	template_name_too_long: 'Use at most 120 characters for the name.',
+	template_name_too_long: 'Use at most 120 bytes for the name.',
 	template_name_already_in_use: 'Another template has this name.',
 	vm_must_be_shut_off: 'Shut the VM down first.',
 	no_cloneable_storage: 'The VM has no disks to copy.',
@@ -122,7 +121,8 @@ export function captureBlock(vm: VM, canAllocate: boolean, pending: Pending[]): 
 		return 'A template is already being made from it';
 	}
 	if (vm.pendingAction) return 'Wait for its current action to finish';
-	if (isOn(vm)) return 'Shut it down first';
+	if (vm.stateUnknown) return 'Its state isn’t known right now';
+	if (vm.state !== DomainState.DomainShutoff) return 'Shut it down first';
 	if (!cloneable(vm)) return 'It has no disks to copy';
 	return '';
 }

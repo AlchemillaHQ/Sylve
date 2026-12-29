@@ -306,7 +306,7 @@
 		'/api/vm/options/cloud-init': 'VM Options - Cloud-Init',
 		'/api/vm/options/boot-rom': 'VM Options - Boot ROM',
 		'/api/vm/options/extra-bhyve-options': 'VM Options - Extra Bhyve',
-		'/api/vm/options/ignore-umsrs': 'VM Options - Ignore UMSRs',
+		'/api/vm/options/ignore-umsrs': 'VM Options - Ignore Unimplemented MSRs',
 		'/api/vm/options/qemu-guest-agent': 'VM Options - QEMU Guest Agent',
 		'/api/vm/options/tpm': 'VM Options - TPM',
 		'/api/vm/migrate': 'VM - Migrate',
@@ -769,7 +769,7 @@
 		['cloud-init', 'Cloud-Init'],
 		['boot-rom', 'Boot ROM'],
 		['extra-bhyve-options', 'Extra Bhyve'],
-		['ignore-umsrs', 'Ignore UMSRs'],
+		['ignore-umsrs', 'Ignore Unimplemented MSRs'],
 		['qemu-guest-agent', 'QEMU Guest Agent'],
 		['tpm', 'TPM']
 	]);

@@ -8,6 +8,11 @@
 
 package internal
 
+import (
+	"strings"
+	"unicode/utf8"
+)
+
 type BaseConfigAdmin struct {
 	Email              string `json:"email"`
 	Password           string `json:"password"`
@@ -94,8 +99,21 @@ type APIResponse[T any] struct {
 const MinimumVMStorageSize = 1024 * 1024 * 128
 
 type NoteRequest struct {
-	Title   string `json:"title" binding:"required,min=3,max=128"`
-	Content string `json:"content" binding:"required,min=3"`
+	// 3 to 128 characters after surrounding whitespace is trimmed.
+	Title string `json:"title" binding:"required"`
+	// At least 3 characters after surrounding whitespace is trimmed.
+	Content string `json:"content" binding:"required"`
+}
+
+func (r *NoteRequest) Normalize() string {
+	r.Title = strings.TrimSpace(r.Title)
+	if length := utf8.RuneCountInString(r.Title); length < 3 || length > 128 {
+		return "invalid_note_title"
+	}
+	if utf8.RuneCountInString(strings.TrimSpace(r.Content)) < 3 {
+		return "invalid_note_content"
+	}
+	return ""
 }
 
 type BulkDeleteRequest struct {

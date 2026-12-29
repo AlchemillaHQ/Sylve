@@ -11,7 +11,6 @@ under sponsorship from the FreeBSD Foundation.
 <script lang="ts">
 	import { modifyBootOrder, modifyShutdownWaitTime, modifyWoL } from '$lib/api/vm/vm';
 	import { Input } from '$lib/components/ui/input/index.js';
-	import type { APIResponse } from '$lib/types/common';
 	import type { VM } from '$lib/types/vm/vm';
 	import { onDestroy, untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
@@ -20,7 +19,7 @@ under sponsorship from the FreeBSD Foundation.
 	import FieldBlock from '../../Create/Field.svelte';
 	import Toggle from '../../Create/Toggle.svelte';
 	import EditDialog from '../EditDialog.svelte';
-	import { optionProblem, type Field } from './options';
+	import { optionProblem, partlySaved, type Field, type Step } from './options';
 	import { typing } from '../../../typing.svelte';
 
 	let {
@@ -88,30 +87,41 @@ under sponsorship from the FreeBSD Foundation.
 		saving = true;
 		saveError = '';
 		const options = { hostname };
-		const steps: (() => Promise<APIResponse>)[] = [];
+		const steps: Step[] = [];
 		if (draft.startAtBoot !== owner.startAtBoot || order !== owner.startOrder) {
 			const next = order;
-			steps.push(() => modifyBootOrder(owner.rid, draft.startAtBoot, next, options));
+			steps.push({
+				label: 'the start settings',
+				run: () => modifyBootOrder(owner.rid, draft.startAtBoot, next, options)
+			});
 		}
-		if (draft.wol !== owner.wol) steps.push(() => modifyWoL(owner.rid, draft.wol, options));
+		if (draft.wol !== owner.wol) {
+			steps.push({ label: 'Wake on LAN', run: () => modifyWoL(owner.rid, draft.wol, options) });
+		}
 		if (wait !== owner.shutdownWaitTime) {
 			const next = wait;
-			steps.push(() => modifyShutdownWaitTime(owner.rid, next, options));
+			steps.push({
+				label: 'the shutdown wait',
+				run: () => modifyShutdownWaitTime(owner.rid, next, options)
+			});
 		}
+		let index = 0;
 		try {
-			for (const step of steps) {
-				const response = await step();
+			for (; index < steps.length; index += 1) {
+				const response = await steps[index].run();
 				if (closed) return;
 				if (response.status === 'success') continue;
 				const issue = optionProblem(response, fallback);
+				const partial = partlySaved(steps, index);
 				if (issue.field === 'startOrder' || issue.field === 'waitTime') {
 					rejected = {
 						field: issue.field,
 						message: issue.message,
 						value: draft[issue.field]
 					};
+					saveError = partial;
 				} else {
-					saveError = issue.message;
+					saveError = `${issue.message} ${partial}`.trim();
 				}
 				onSaved();
 				return;
@@ -120,7 +130,10 @@ under sponsorship from the FreeBSD Foundation.
 			onSaved();
 			onClose();
 		} catch {
-			if (!closed) saveError = fallback;
+			if (!closed) {
+				saveError = `${fallback} ${partlySaved(steps, index)}`.trim();
+				if (index > 0) onSaved();
+			}
 		} finally {
 			if (!closed) saving = false;
 		}

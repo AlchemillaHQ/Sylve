@@ -213,7 +213,8 @@
 				href: `/${node}/vm/${vm.rid}/summary`,
 				state: (vm.state === DomainState.DomainRunning ? 'active' : 'inactive') as
 					| 'active'
-					| 'inactive'
+					| 'inactive',
+				shutoff: vm.state === DomainState.DomainShutoff
 			})),
 			...simpleJails.current.map((jail) => ({
 				id: `jail-${jail.ctId}`,

@@ -28,6 +28,7 @@
 	import { PeerRemovalConflictSchema } from '$lib/types/cluster/cluster';
 	import type { Column, Row } from '$lib/types/components/tree-table';
 	import { connection, planClusterLeaveRestart, reload } from '$lib/stores/api.svelte';
+	import { isSuperuser } from '$lib/stores/permissions.svelte';
 	import { endNodeMaintenance, powerExitBlock } from '$lib/stores/power.svelte';
 	import { getClusterLeaveErrorMessage } from '$lib/utils/cluster';
 	import { handleAPIError, isAPIResponse, removeCache, updateCache } from '$lib/utils/http';
@@ -289,6 +290,17 @@
 		isLeaderUi && !leaveStatus?.phase && selectedPeerRow !== null && !selectedPeerRow.leader
 	);
 
+	let superBlock = $derived(isSuperuser() ? '' : 'Only superusers can change the cluster');
+	let pendingJoin = $derived(
+		datacenter.current.cluster.enabled !== true && activeJoinStatus !== null
+	);
+	let resetDescription = $derived(
+		pendingJoin
+			? 'This stops the join. Nothing on this node changes: its notes, backup targets, jobs, guests and users stay as they are.'
+			: 'This clears the cluster data on THIS node: notes, backup targets and jobs, replication policies, encryption keys it only got from other nodes, cluster SSH keys, maintenance state, guest ID claims and events. Queued and running guest tasks are marked as failed. Guests, users and permissions stay. This action cannot be undone.'
+	);
+	let leaveGuests = $state<string[]>([]);
+
 	let nodes = resource(
 		() => 'cluster-nodes',
 		async (key, prevKey, { signal }) => {
@@ -523,6 +535,9 @@
 						parsed.success &&
 						parsed.data.dependencies.length > 0 &&
 						parsed.data.dependencies.every((dep) => dep.kind === 'guest');
+					leaveGuests = parsed.success
+						? parsed.data.dependencies.map((dep) => dep.name || String(dep.id))
+						: [];
 				} else {
 					guestOnlyLeaveConflict = false;
 				}
@@ -539,6 +554,14 @@
 				return;
 			}
 			guestOnlyLeaveConflict = false;
+			if (response.message === 'cluster_join_cancelled') {
+				if (ownsRestartPlan) connection.plannedRestart = null;
+				modals.reset.open = false;
+				reloadFlag = true;
+				startJoinStatusPolling();
+				toast.success('Join cancelled', { position: 'bottom-center' });
+				return;
+			}
 			showClusterLeaveRestart();
 			await refreshClusterAfterLifecycleChange();
 			modals.reset.open = false;
@@ -565,7 +588,7 @@
 	}
 </script>
 
-{#snippet button(type: string, icon: string, title: string, disabled: boolean)}
+{#snippet button(type: string, icon: string, title: string, disabled: boolean, blocked = '')}
 	<Button
 		onclick={() => {
 			switch (type) {
@@ -591,8 +614,9 @@
 		}}
 		size="sm"
 		variant="outline"
-		class="h-6.5"
-		{disabled}
+		class="h-6.5 disabled:pointer-events-auto!"
+		disabled={disabled || !!blocked}
+		title={blocked || undefined}
 	>
 		<div class="flex items-center">
 			<span class="icon-[{icon}] mr-1 h-4 w-4"></span>
@@ -614,6 +638,7 @@
 					onRetry={() => (modals.reset.open = true)}
 					onCancel={cancelLeaveRequest}
 					onForceReset={() => (modals.forceReset.open = true)}
+					blocked={superBlock}
 				/>
 			{/if}
 
@@ -628,19 +653,31 @@
 			{/if}
 
 			{#if canCreate}
-				{@render button('create', 'oui--ml-create-population-job', 'Create Cluster', !canCreate)}
+				{@render button(
+					'create',
+					'oui--ml-create-population-job',
+					'Create Cluster',
+					!canCreate,
+					superBlock
+				)}
 			{/if}
 
 			{#if canJoin}
-				{@render button('join', 'grommet-icons--cluster', 'Join Cluster', !canJoin)}
+				{@render button('join', 'grommet-icons--cluster', 'Join Cluster', !canJoin, superBlock)}
 			{/if}
 
 			{#if canReset && !leaveStatus?.phase}
-				{@render button('reset', 'mdi--refresh', 'Leave / Reset Cluster', !canReset)}
+				{@render button(
+					'reset',
+					pendingJoin ? 'mdi--close' : 'mdi--refresh',
+					pendingJoin ? 'Cancel Join' : 'Leave / Reset Cluster',
+					!canReset,
+					superBlock
+				)}
 			{/if}
 
 			{#if canRemovePeer}
-				{@render button('remove', 'mdi--account-remove-outline', 'Remove Peer', false)}
+				{@render button('remove', 'mdi--account-remove-outline', 'Remove Peer', false, superBlock)}
 			{/if}
 
 			{#if canExitMaintenance}
@@ -655,9 +692,28 @@
 	</div>
 	{#if guestOnlyLeaveConflict && !leaveRestarting}
 		<div class="m-3 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
-			<Button size="sm" disabled={leaveRequestPending} onclick={() => runLeave(true)}>
-				{leaveRequestPending ? 'Leaving…' : 'Leave and keep guests'}
-			</Button>
+			<p class="font-medium">These guests still belong to this node</p>
+			<p class="text-muted-foreground mt-1 text-xs break-words">{leaveGuests.join(', ')}</p>
+			<p class="text-muted-foreground mt-2">
+				Leave anyway to keep them on this node as standalone guests.
+			</p>
+			<div class="mt-3 flex items-center gap-2">
+				<Button
+					size="sm"
+					disabled={leaveRequestPending || !!superBlock}
+					onclick={() => runLeave(true)}
+				>
+					{leaveRequestPending ? 'Leaving…' : 'Leave and keep guests'}
+				</Button>
+				<Button
+					size="sm"
+					variant="outline"
+					disabled={leaveRequestPending}
+					onclick={() => (guestOnlyLeaveConflict = false)}
+				>
+					Cancel
+				</Button>
+			</div>
 		</div>
 	{/if}
 
@@ -683,7 +739,7 @@
 
 <Create bind:open={modals.create.open} bind:reload={reloadFlag} />
 
-<JoinInformation bind:open={modals.view.open} cluster={datacenter.current} />
+<JoinInformation bind:open={modals.view.open} />
 
 <Join bind:open={modals.join.open} bind:reload={reloadFlag} />
 
@@ -691,7 +747,8 @@
 
 <AlertDialog
 	open={modals.reset.open}
-	customTitle="This will reset all clustered data and configuration on THIS node, including all notes, backup targets, jobs and events. This action cannot be undone."
+	description={resetDescription}
+	confirmLabel={pendingJoin ? 'Cancel Join' : 'Continue'}
 	actions={{
 		onConfirm: async () => {
 			await runLeave();

@@ -18,7 +18,7 @@ under sponsorship from the FreeBSD Foundation.
 	import TreeTable from '$lib/components/custom/TreeTable.svelte';
 	import Network from '$lib/components/custom/VM/Hardware/Network.svelte';
 	import Button from '$lib/components/ui/button/button.svelte';
-	import { hostDetail } from '$lib/stores/permissions.svelte';
+	import { allowed, hostDetail } from '$lib/stores/permissions.svelte';
 	import type { APIResponse } from '$lib/types/common';
 	import type { Column, Row } from '$lib/types/components/tree-table';
 	import type { NetworkObject } from '$lib/types/network/object';
@@ -166,7 +166,7 @@ under sponsorship from the FreeBSD Foundation.
 					const value = cell.getValue() as number | null;
 					if (value === null || value === undefined) {
 						return vlanNoneCell(
-							`${row.switchName} has no default access VLAN; re-attach this NIC after setting one`
+							`${row.switchName} filters VLANs but has no default access VLAN, so the VM can't start with this NIC enabled. Set one in Network › Switches`
 						);
 					}
 
@@ -228,6 +228,11 @@ under sponsorship from the FreeBSD Foundation.
 
 	let properties = $state(createPageOptions());
 	let reload = $state(false);
+	let networkBlocked = $derived(
+		allowed('Guest.Config.Network', `/vm/${data.rid}`)
+			? ''
+			: 'Needs Guest.Config.Network on this VM'
+	);
 
 	watch(
 		() => reload,
@@ -250,7 +255,9 @@ under sponsorship from the FreeBSD Foundation.
 				}}
 				size="sm"
 				variant="outline"
-				class="h-6.5"
+				class="h-6.5 disabled:pointer-events-auto!"
+				disabled={!!networkBlocked}
+				title={networkBlocked || undefined}
 			>
 				<SpanWithIcon icon="icon-[gg--remove]" size="h-4 w-4" gap="gap-1" title="Detach" />
 			</Button>
@@ -264,7 +271,9 @@ under sponsorship from the FreeBSD Foundation.
 				}}
 				size="sm"
 				variant="outline"
-				class="h-6.5"
+				class="h-6.5 disabled:pointer-events-auto!"
+				disabled={!!networkBlocked}
+				title={networkBlocked || undefined}
 			>
 				<SpanWithIcon icon="icon-[mdi--pencil]" size="h-4 w-4" gap="gap-1" title="Edit" />
 			</Button>
@@ -279,9 +288,9 @@ under sponsorship from the FreeBSD Foundation.
 				properties.attach.open = true;
 			}}
 			size="sm"
-			class="h-6"
-			title={!isDomainShutoff ? 'VM must be shut off to attach network' : ''}
-			disabled={!isDomainShutoff}
+			class="h-6 disabled:pointer-events-auto!"
+			title={networkBlocked || (!isDomainShutoff ? 'VM must be shut off to attach network' : '')}
+			disabled={!!networkBlocked || !isDomainShutoff}
 		>
 			<SpanWithIcon icon="icon-[gg--add]" size="h-4 w-4" gap="gap-1" title="New" />
 		</Button>

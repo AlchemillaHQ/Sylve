@@ -321,17 +321,17 @@ func JoinCluster(cS *cluster.Service) gin.HandlerFunc {
 			c.JSON(status, internal.APIResponse[any]{Status: "error", Message: message, Error: err.Error()})
 			return
 		}
-		leaderVersion, localVersion := strings.TrimSpace(health.health.SylveVersion), strings.TrimSpace(cmd.Version)
-		if leaderVersion == "" || leaderVersion != localVersion {
+		issuerVersion, localVersion := strings.TrimSpace(health.health.SylveVersion), strings.TrimSpace(cmd.Version)
+		if issuerVersion == "" || issuerVersion != localVersion {
 			c.JSON(http.StatusConflict, internal.APIResponse[any]{
 				Status: "error", Message: "cluster_version_mismatch",
-				Error: fmt.Sprintf("leader=%s,node=%s", leaderVersion, localVersion),
+				Error: fmt.Sprintf("issuer=%s,node=%s", issuerVersion, localVersion),
 			})
 			return
 		}
 		if offset, known := measureClockOffset(health.health.ServerTime, health.requestStart, health.responseAt); known && joinClockDriftBlocked(offset) {
 			c.JSON(http.StatusConflict, internal.APIResponse[any]{
-				Status: "error", Message: "cluster_join_clock_drift", Error: "leader_offset=" + formatClockOffset(offset),
+				Status: "error", Message: "cluster_join_clock_drift", Error: "issuer_offset=" + formatClockOffset(offset),
 			})
 			return
 		}
@@ -479,6 +479,15 @@ func ResetRaftNode(cS *cluster.Service) gin.HandlerFunc {
 		var request ResetNodeRequest
 		if err := c.ShouldBindJSON(&request); err != nil && !errors.Is(err, io.EOF) {
 			writeClusterJSONBindError(c, err, "invalid_request_payload")
+			return
+		}
+		cancelled, err := cS.CancelPendingJoin()
+		if err != nil {
+			writeClusterLeaveError(c, cS, err)
+			return
+		}
+		if cancelled {
+			writeClusterLeaveSuccess(c, cS, "cluster_join_cancelled")
 			return
 		}
 		if err := cS.Leave(c.Request.Context(), request.RetainGuests); err != nil {

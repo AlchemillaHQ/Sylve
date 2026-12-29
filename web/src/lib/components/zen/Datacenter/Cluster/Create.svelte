@@ -81,7 +81,7 @@ under sponsorship from the FreeBSD Foundation.
 	<FieldBlock
 		id="{id}-ip"
 		label="Node IP"
-		help="The address other nodes reach this node on, IPv4 or IPv6 without a port. Cluster traffic uses ports 8180 and 8184."
+		help="The address other nodes reach this node on, IPv4 or IPv6 without a port. Cluster traffic uses ports 8180, 8183 and 8184."
 		error={problem}
 	>
 		<Input

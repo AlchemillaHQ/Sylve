@@ -38,7 +38,12 @@
 	import { storage } from '$lib';
 	import { resource, useInterval, Debounced, IsDocumentVisible, watch } from 'runed';
 	import { getContext } from 'svelte';
-	import { parseGuestDeletionData, type APIResponse, type GFSStep } from '$lib/types/common';
+	import {
+		GUEST_STATS_RANGES,
+		parseGuestDeletionData,
+		type APIResponse,
+		type GFSStep
+	} from '$lib/types/common';
 	import SimpleSelect from '$lib/components/custom/SimpleSelect.svelte';
 	import LineBrush from '$lib/components/custom/Charts/LineBrush/Single.svelte';
 	import LineBrushMultiple from '$lib/components/custom/Charts/LineBrush/Multiple.svelte';
@@ -68,6 +73,7 @@
 	let { data }: { data: Data } = $props();
 	let canPower = $derived(allowed('Guest.PowerMgmt', `/vm/${data.rid}`));
 	let canAllocate = $derived(allowed('Guest.Allocate', `/vm/${data.rid}`));
+	let canEditOptions = $derived(allowed('Guest.Config.Options', `/vm/${data.rid}`));
 	let gfsStep = $state<GFSStep>('hourly');
 
 	type VMStatsSnapshot = VMStatsBootstrap & {
@@ -258,8 +264,8 @@
 		}
 		if (activeStats.historyState === 'outside-supported-range') {
 			return activeStats.lastSampleAt
-				? `Last telemetry was recorded ${dateToAgo(activeStats.lastSampleAt)}; graph history is available for 70 days.`
-				: 'The last telemetry is outside the supported 70-day graph range.';
+				? `Last telemetry was recorded ${dateToAgo(activeStats.lastSampleAt)}; graphs cover the last 30 days.`
+				: 'The last telemetry is older than the 30 days the graphs cover.';
 		}
 		if (statsPoints.length === 0) return 'No samples exist in the selected time range.';
 		return '';
@@ -292,7 +298,8 @@
 					requestedStatsStep === null &&
 					domain.current?.status === 'Running' &&
 					Date.now() - lastAutomaticStatsResolution >= 60000;
-				if (!stats.loading && (stats.error || pollingStep === 'hourly' || shouldReResolve)) {
+				const isLiveStep = pollingStep === 'minutely' || pollingStep === 'hourly';
+				if (!stats.loading && (stats.error || isLiveStep || shouldReResolve)) {
 					if (shouldReResolve) void stats.refetch({ step: null });
 					else void refetchCurrentStats();
 				}
@@ -430,7 +437,7 @@
 						result.message === 'replication_lease_not_owned'
 							? 'This VM is owned by another node right now'
 							: result.message === 'invalid_description'
-								? 'VM description must be 1024 characters or fewer'
+								? 'VM description must be 1024 bytes or fewer'
 								: 'Error updating VM description',
 						{ duration: 5000, position: 'bottom-center' }
 					);
@@ -1081,13 +1088,7 @@
 			{/if}
 
 			<SimpleSelect
-				options={[
-					{ label: 'Hourly', value: 'hourly' },
-					{ label: 'Daily', value: 'daily' },
-					{ label: 'Weekly', value: 'weekly' },
-					{ label: 'Monthly', value: 'monthly' },
-					{ label: 'Yearly', value: 'yearly' }
-				]}
+				options={GUEST_STATS_RANGES}
 				bind:value={gfsStep}
 				onChange={(value) => {
 					selectStatsStep(value as GFSStep);
@@ -1136,8 +1137,9 @@
 							{/if}
 							<button
 								onclick={startEditingName}
-								class="invisible group-hover:visible transition-opacity text-current"
-								title="Edit Name"
+								disabled={!canEditOptions}
+								class="invisible group-hover:visible transition-opacity text-current disabled:pointer-events-auto! disabled:opacity-40"
+								title={canEditOptions ? 'Edit Name' : 'Needs Guest.Config.Options on this VM'}
 							>
 								<span class="icon-[mdi--pencil] h-3.5 w-3.5"></span>
 							</button>
@@ -1210,7 +1212,10 @@
 					Description
 				</Card.Description>
 			</Card.Header>
-			<Card.Content class="mt-3 p-0">
+			<Card.Content
+				class="mt-3 p-0"
+				title={canEditOptions ? undefined : 'Needs Guest.Config.Options on this VM'}
+			>
 				<CustomValueInput
 					label=""
 					placeholder="Notes about VM"
@@ -1218,6 +1223,7 @@
 					classes=""
 					textAreaClasses="!h-28"
 					type="textarea"
+					disabled={!canEditOptions}
 				/>
 			</Card.Content>
 		</Card.Root>

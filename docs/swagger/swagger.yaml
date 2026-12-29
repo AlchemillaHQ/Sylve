@@ -12552,11 +12552,10 @@ definitions:
   internal.NoteRequest:
     properties:
       content:
-        minLength: 3
+        description: At least 3 characters after surrounding whitespace is trimmed.
         type: string
       title:
-        maxLength: 128
-        minLength: 3
+        description: 3 to 128 characters after surrounding whitespace is trimmed.
         type: string
     required:
     - content
@@ -13167,6 +13166,8 @@ definitions:
         type: string
       id:
         type: integer
+      lastSeenAt:
+        type: string
       maintenance:
         $ref: '#/definitions/github_com_alchemillahq_sylve_internal_db_models_cluster.NodeMaintenance'
       memory:
@@ -14532,10 +14533,10 @@ definitions:
   internal_handlers_vm.CreateVMSnapshotRequest:
     properties:
       description:
-        maxLength: 4096
+        description: At most 4096 bytes after surrounding whitespace is trimmed.
         type: string
       name:
-        maxLength: 128
+        description: At most 128 bytes after surrounding whitespace is trimmed.
         type: string
     required:
     - name

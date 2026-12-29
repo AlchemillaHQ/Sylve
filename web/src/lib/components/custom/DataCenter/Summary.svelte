@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { storage } from '$lib';
 	import { getDetailsData, getNodes } from '$lib/api/cluster/cluster';
 	import { getCPUInfo } from '$lib/api/info/cpu';
 	import { getRAMInfo } from '$lib/api/info/ram';
@@ -228,13 +229,17 @@
 		await nodes.refetch();
 	}
 
-	useInterval(() => 1800, {
+	function refreshSummary() {
+		if (!clusterDetails.loading) void clusterDetails.refetch();
+		if (!nodes.loading) void nodes.refetch();
+		if (!cpuInfo.loading) void cpuInfo.refetch();
+		if (!ramInfo.loading) void ramInfo.refetch();
+		if (!diskInfo.loading) void diskInfo.refetch();
+	}
+
+	useInterval(() => (isDemoMode ? 1800 : 10_000), {
 		callback: () => {
-			if (!isDemoMode) return;
-			if (!nodes.loading) void nodes.refetch();
-			if (!cpuInfo.loading) void cpuInfo.refetch();
-			if (!ramInfo.loading) void ramInfo.refetch();
-			if (!diskInfo.loading) void diskInfo.refetch();
+			if (isDemoMode || storage.visible) refreshSummary();
 		}
 	});
 
@@ -469,7 +474,7 @@
 									</Table.Cell>
 									<Table.Cell>{node.hostname}</Table.Cell>
 									<Table.Cell>{node.nodeUUID}</Table.Cell>
-									<Table.Cell>{dateToAgo(node.updatedAt)}</Table.Cell>
+									<Table.Cell>{node.lastSeenAt ? dateToAgo(node.lastSeenAt) : '-'}</Table.Cell>
 								</Table.Row>
 							{/each}
 						</Table.Body>

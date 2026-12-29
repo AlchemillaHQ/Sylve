@@ -66,7 +66,7 @@
 					icon="icon-[eos-icons--system-re-registered]"
 					size="h-5 w-5"
 					gap="gap-2"
-					title="Ignore Unknown MSR Accesses"
+					title="Ignore Unimplemented MSRs"
 				/>
 			</Dialog.Title>
 		</Dialog.Header>
@@ -77,7 +77,7 @@
 			unexpected behavior if the guest OS relies on these MSRs.
 		</span>
 		<CustomCheckbox
-			label="Ignore Unimplemented MSR Accesses"
+			label="Ignore Unimplemented MSRs"
 			bind:checked={ignoreUMSR}
 			classes="flex items-center gap-2"
 			disabled={saving}

@@ -6,6 +6,7 @@
 	import CustomCheckbox from '$lib/components/ui/custom-input/checkbox.svelte';
 	import CustomValueInput from '$lib/components/ui/custom-input/value.svelte';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
+	import { allowed, nodePath } from '$lib/stores/permissions.svelte';
 	import type { Column, Row } from '$lib/types/components/tree-table';
 	import type { Download } from '$lib/types/utilities/downloader';
 	import type { VM } from '$lib/types/vm/vm';
@@ -47,6 +48,8 @@
 	const toastOptions = {
 		position: 'bottom-center' as const
 	};
+
+	let isHostAdmin = $derived(allowed('Sys.Modify', nodePath(node)));
 
 	let storages = $derived(vm.storages || []);
 	let selectedStorage = $derived(storages.find((storage) => storage.id === storageId) || null);
@@ -210,17 +213,21 @@
 			roundedSize = roundUpToBlock(parsedSize, blockSize);
 		}
 
+		const filesystemTarget = editProperties.filesystemTarget.trim();
+		const targetChanged =
+			isFilesystemStorageEdit &&
+			filesystemTarget !== (selectedStorage.filesystemTarget ?? '').trim();
+		const readOnlyChanged =
+			isFilesystemStorageEdit &&
+			editProperties.filesystemReadOnly !== (selectedStorage.readOnly ?? false);
+
 		const request: StorageUpdateRequest = {
 			name,
 			emulation: isFilesystemStorageEdit ? 'virtio-9p' : editProperties.emulation,
 			...(roundedSize !== undefined ? { size: roundedSize } : {}),
 			...(!isFilesystemStorageEdit ? { bootOrder: Number(editProperties.bootOrder) } : {}),
-			...(isFilesystemStorageEdit
-				? {
-						filesystemTarget: editProperties.filesystemTarget.trim(),
-						readOnly: editProperties.filesystemReadOnly
-					}
-				: {})
+			...(targetChanged ? { filesystemTarget } : {}),
+			...(readOnlyChanged ? { readOnly: editProperties.filesystemReadOnly } : {})
 		};
 
 		editProperties.loading = true;
@@ -295,7 +302,7 @@
 						/>
 					{:else}
 						<CustomValueInput
-							label={isImageStorageEdit ? 'Size � read-only' : 'Size'}
+							label={isImageStorageEdit ? 'Size · read-only' : 'Size'}
 							placeholder="10 GiB"
 							bind:value={editProperties.size}
 							classes="space-y-1"
@@ -310,6 +317,8 @@
 							placeholder="shared_dir"
 							bind:value={editProperties.filesystemTarget}
 							classes="space-y-1"
+							disabled={!isHostAdmin}
+							hint={isHostAdmin ? '' : 'Needs Sys.Modify on this node'}
 						/>
 					{:else}
 						<SimpleSelect
@@ -338,6 +347,8 @@
 						label="Read-only share"
 						bind:checked={editProperties.filesystemReadOnly}
 						classes="flex items-center gap-2"
+						disabled={!isHostAdmin}
+						title={isHostAdmin ? '' : 'Needs Sys.Modify on this node'}
 					/>
 				{/if}
 
