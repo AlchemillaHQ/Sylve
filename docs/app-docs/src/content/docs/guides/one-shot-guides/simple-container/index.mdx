@@ -1,0 +1,313 @@
+---
+title: Simple Container
+description: Create an OCI container in Sylve and use it to run Nginx with a mounted site directory.
+---
+
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
+import containerServices from './simple-container-services.webp';
+import containerServicesZen from './simple-container-services-zen.webp';
+import containerDatasetCreate from './simple-container-dataset-create.webp';
+import containerDatasetCreateZen from './simple-container-dataset-create-zen.webp';
+import containerSiteFiles from './simple-container-site-files.webp';
+import containerSiteFilesZen from './simple-container-site-files-zen.webp';
+import containerCatalogSelect from './simple-container-catalog-select.webp';
+import containerCatalogSelectZen from './simple-container-catalog-select-zen.webp';
+import containerConfigure from './simple-container-configure.webp';
+import containerConfigureZen from './simple-container-configure-zen.webp';
+import containerCreateBasic from './simple-container-create-basic.webp';
+import containerCreateBasicZen from './simple-container-create-basic-zen.webp';
+import containerCreateStorage from './simple-container-create-storage.webp';
+import containerCreateStorageZen from './simple-container-create-storage-zen.webp';
+import containerCreateResources from './simple-container-create-resources.webp';
+import containerCreateResourcesZen from './simple-container-create-resources-zen.webp';
+import containerSummary from './simple-container-summary.webp';
+import containerSummaryZen from './simple-container-summary-zen.webp';
+import containerStorage from './simple-container-storage.webp';
+import containerStorageZen from './simple-container-storage-zen.webp';
+import containerNginx from './simple-container-nginx.webp';
+
+
+We'll be creating a simple Nginx container with a zfs `zroot` dataset.
+
+:::note
+Requires **Sylve 0.3.2 or newer**. Earlier releases may not include these screens or workflows.
+:::
+
+## Install Sylve
+
+On the FreeBSD node, install Sylve from the package repository as `root`:
+
+```sh
+pkg install sylve
+```
+
+Enable Sylve at boot, then start it:
+
+```sh
+service sylve enable
+service sylve start
+```
+
+## Prepare the node for containers
+
+Sylve runs OCI containers with `Podman`. FreeBSD images run as jails through `ocijail`, and Linux images run through FreeBSD's Linux compatibility layer (all hail linuxulator).
+
+### Install Podman
+
+On the host as `root`, install Podman with the CNI DNS plugin:
+
+```sh
+pkg install -y podman cni-dnsname
+```
+
+If `/usr/local/libexec/podman/netavark` exists, Sylve uses the netavark network backend instead of CNI and needs the matching plugins:
+
+```sh
+pkg install -y podman netavark aardvark-dns
+```
+
+### Enable Firewall and Containers
+
+Containers use the node's firewall for NAT, so the **Firewall** service must be enabled first. Then enable **Containers** under **System → Services**. When Containers is enabled, Sylve verifies the Podman binaries and prepares the node's Linux compatibility layer. See [Container Creation](/guides/node/containers/creation/#before-you-start) for all prerequisites.
+
+The node also needs a usable ZFS pool under **ZFS Pools**:
+
+<ModeImage
+  commander={containerServices}
+  zen={containerServicesZen}
+  alt="System Services table with ZFS Pools zroot and the Containers and Firewall rows showing Enabled, alongside the other enabled node services"
+  zenAlt="System Services page in Zen mode with ZFS Pools zroot, Containers enabled under Guests, and the Firewall row under Networking"
+/>
+
+:::note
+While **Containers** is enabled, the **Firewall** service cannot be disabled. To disable Containers, delete every container first.
+:::
+
+## Create a site dataset
+
+<Commander>
+
+Open **Storage → ZFS → Datasets → File Systems** and select **New**.
+
+</Commander>
+
+<Zen>
+
+Open **Storage → File Systems** and select **New File System**.
+
+</Zen>
+
+Create a dataset named `www` under `zroot`; it mounts at `/zroot/www` on the node. Leave the ZFS properties at their inherited defaults:
+
+<ModeImage
+  commander={containerDatasetCreate}
+  zen={containerDatasetCreateZen}
+  alt="Create Filesystem dialog with Name www, Parent zroot, and the remaining ZFS properties left inherited"
+  zenAlt="New File System dialog with Parent zroot, Name www, Mount Point /zroot/www, Quota No limit, Compression Inherit (LZ4), and Encryption Off"
+/>
+
+<Commander>
+
+Place the site's `index.html` in `/zroot/www`. You can use **Storage → Explorer** and select **Add New** in the dataset folder, or create the file from the host shell:
+
+</Commander>
+
+<Zen>
+
+Place the site's `index.html` in `/zroot/www`. You can use **Storage → Explorer** and select **New** in the dataset folder, or create the file from the host shell:
+
+</Zen>
+
+```sh
+cat > /zroot/www/index.html <<'EOF'
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sylve Simple Container</title>
+  </head>
+  <body>
+    <h1>Nginx is running.</h1>
+    <p>This page is served from the zroot/www dataset mounted read-only at /usr/local/www/html.</p>
+  </body>
+</html>
+EOF
+```
+
+The screenshots use a small styled page with the heading **Nginx is running.** and labels for the image, published port, and dataset. Confirm `index.html` is in the dataset folder:
+
+<ModeImage
+  commander={containerSiteFiles}
+  zen={containerSiteFilesZen}
+  alt="Sylve File Explorer at My Files zroot www showing the single index.html file"
+  zenAlt="Storage Explorer in Zen mode at zroot www showing the single index.html file with its size, modification time, owner root:wheel, and permissions"
+/>
+
+The dataset is mounted read-only in the container, so Nginx cannot change the site files. Edit them from the host or File Explorer; the next request serves the updated files.
+
+## Create the Nginx container
+
+<Commander>
+
+Select **Create Container** in the top bar. On the **Image** tab, open **Browse applications** next to **Image**, search for `Nginx`, select the **Nginx** application, and select **Next**.
+
+</Commander>
+
+<Zen>
+
+Open **Containers → Instances** and select **New Container**. Search for `Nginx` and select the **Nginx** card.
+
+</Zen>
+
+<ModeImage
+  commander={containerCatalogSelect}
+  zen={containerCatalogSelectZen}
+  alt="Select Application dialog with Nginx searched, the Nginx card selected, and Nginx + PHP-FPM listed beside it"
+  zenAlt="New Container dialog on Containers Instances with Nginx searched, showing the Nginx and Nginx + PHP-FPM cards"
+/>
+
+<Commander>
+
+On **Configure Nginx**, set these values and leave the remaining fields at their defaults:
+
+</Commander>
+
+<Zen>
+
+In the **Nginx** settings, set these values and leave the remaining fields at their defaults:
+
+</Zen>
+
+| Setting | Value |
+| --- | --- |
+| **HTTP** | `8080`, published on the node and forwarded to container port `80` |
+| **Site files** | `zroot/www`, mounted read-only at `/usr/local/www/html` |
+| **User ID the worker processes run as** | `1000` |
+| **Group ID the worker processes run as** | `1000` |
+| **Timezone for the container** | `UTC` |
+
+<ModeImage
+  commander={containerConfigure}
+  zen={containerConfigureZen}
+  alt="Configure Nginx dialog with Variant FreeBSD quarterly packages, HTTP 8080, Site files zroot/www, User ID 1000, Group ID 1000, and timezone UTC"
+  zenAlt="New Container Nginx settings in Zen mode with Variant FreeBSD quarterly packages, HTTP 8080, Site files zroot/www, User ID 1000, Group ID 1000, and timezone UTC"
+/>
+
+<Commander>
+
+Select **Use**. Sylve opens the **Create Container** dialog with the catalog settings prefilled.
+
+</Commander>
+
+<Zen>
+
+Select **Next**. The New Container wizard opens on the **Basics** step with the catalog settings prefilled.
+
+</Zen>
+
+<Commander>
+
+On the **Basic** tab, confirm the name `nginx`, container ID `305`, and pool `zroot`. The description is filled from the catalog:
+
+</Commander>
+
+<Zen>
+
+On the **Basics** step, confirm the name `nginx`, ID `305`, Display Name `Nginx`, pool `zroot`, and the catalog-filled description:
+
+</Zen>
+
+<ModeImage
+  commander={containerCreateBasic}
+  zen={containerCreateBasicZen}
+  alt="Create Container Basic tab with Name nginx, Container ID 305, Pool zroot, and the Nginx catalog description"
+  zenAlt="New Container Nginx wizard on the Basics step with Name nginx, ID 305, Display Name Nginx, Pool zroot, and the Nginx catalog description"
+/>
+
+<Commander>
+
+On the **Storage** tab, confirm the read-only ZFS dataset mount `zroot/www` at `/usr/local/www/html`:
+
+</Commander>
+
+<Zen>
+
+On the **Storage** step, confirm the site-files mount under **Mounts**: the ZFS Dataset `zroot/www` at `/usr/local/www/html`, with the read-only lock closed:
+
+</Zen>
+
+<ModeImage
+  commander={containerCreateStorage}
+  zen={containerCreateStorageZen}
+  alt="Create Container Storage tab with the Site files /usr/local/www/html mount hint and a ZFS Dataset mount from zroot/www to /usr/local/www/html with the read-only lock closed"
+  zenAlt="New Container Nginx wizard on the Storage step with the Site files /usr/local/www/html hint and a read-only ZFS Dataset mount from zroot/www to /usr/local/www/html"
+/>
+
+<Commander>
+
+On the **Resources** tab, set **CPU Cores** to `1`, **Memory** to `512M` (shown as `0.5 GiB` after the field normalizes), and **Start Order** to `1`, then enable **Start On Boot** and **Start After Creation**. Leave **Restart Policy** at **Always** and leave **Jail Permissions**, **Extra Hosts**, **Custom Devfs Ruleset**, and **Shared Memory Size** empty (the placeholder text in those fields is not saved):
+
+</Commander>
+
+<Zen>
+
+On the **Resources** step, enable **Limit CPU and Memory**, set **CPU Cores** to `1`, **Memory** to `512 MiB`, and **Start Order** to `1`, then enable **Start at Boot** and **Start After Creation**. Leave **Restart Policy** at **Always** and **Stop Timeout** at `10`.
+
+</Zen>
+
+<ModeImage
+  commander={containerCreateResources}
+  zen={containerCreateResourcesZen}
+  alt="Create Container Resources tab with CPU Cores 1, Memory 0.5 GiB, Start Order 1, Restart Policy Always, empty permission and host fields showing placeholders, Start On Boot enabled, and Start After Creation enabled"
+  zenAlt="New Container Nginx wizard on the Resources step with Limit CPU and Memory enabled, CPU Cores 1, Memory 512 MiB, Start at Boot and Start After Creation enabled, Start Order 1, Restart Policy Always, and Stop Timeout 10"
+/>
+
+Select **Create Container** and wait for the task to finish. Sylve pulls the Nginx image, creates the container, and starts it.
+
+## Container's summary
+
+You can review the contiainer's stats on the summary page.
+
+<ModeImage
+  commander={containerSummary}
+  zen={containerSummaryZen}
+  alt="Summary page for Nginx (305) showing Running status"
+  zenAlt="Summary tab in Zen mode for Nginx (305)"
+/>
+
+Open the **Storage** tab to confirm the mounted site dataset:
+
+<ModeImage
+  commander={containerStorage}
+  zen={containerStorageZen}
+  alt="Storage tab of the Nginx container showing ZFS Dataset zroot/www mounted at /usr/local/www/html with read-only access"
+  zenAlt="Storage tab in Zen mode for Nginx (305) with the Mounts panel listing /usr/local/www/html from zroot/www as a Read-only ZFS Dataset"
+/>
+
+The container starts with Sylve at boot. From **Summary** you can start, stop, restart, or view logs. See [Container Summary](/guides/node/containers/summary/) and [Container Storage](/guides/node/containers/storage/) for details.
+
+## Open the site
+
+From another computer on the same network, open:
+
+```text
+http://<node-address>:8080/
+```
+
+You can also test it from the node shell:
+
+```sh
+curl http://127.0.0.1:8080/
+```
+
+The response is the `index.html` file from the `zroot/www` dataset:
+
+<img
+  src={containerNginx.src}
+  alt="Browser page served by the Nginx container showing the heading Nginx is running and pills for the image ghcr.io/daemonless/nginx:pkg, port 8080, and dataset zroot/www"
+/>
+
+If the page does not load, check that the container is **Running**, port `8080` is free, and `index.html` exists at the dataset root. See **Summary → View Logs** for image pull or startup errors.
+
+The container serves the site from `zroot/www` on port `8080` and starts with Sylve at boot. Back up `zroot/www`, and snapshot the container or dataset before image updates or configuration changes.

@@ -554,6 +554,7 @@ export default defineConfig({
                                 'guides/one-shot-guides/simple-virtual-machine',
                                 'guides/one-shot-guides/import-vmware-vm',
                                 'guides/one-shot-guides/simple-jail',
+                                'guides/one-shot-guides/simple-container',
                                 'guides/one-shot-guides/technitium-dns-jail',
                                 'guides/one-shot-guides/jellyfin-jail',
                                 'guides/one-shot-guides/rocky-linux-jail',
