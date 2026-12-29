@@ -60,7 +60,7 @@ func TestGuestIdentityReplicationOwnershipTransitionAtomicCommit(t *testing.T) {
 	db := newGuestIdentityOwnershipTestDB(t)
 	payload := seedGuestIdentityOwnershipTransition(t, db, "node-1")
 
-	if err := applyReplicationOwnershipTransition(db, &payload); err != nil {
+	if err := applyReplicationOwnershipTransitionV4(db, &payload); err != nil {
 		t.Fatalf("commit ownership transition: %v", err)
 	}
 
@@ -89,7 +89,7 @@ func TestGuestIdentityReplicationOwnershipTransitionRollsBackClaim(t *testing.T)
 		t.Fatalf("register target failure: %v", err)
 	}
 
-	err := applyReplicationOwnershipTransition(db, &payload)
+	err := applyReplicationOwnershipTransitionV4(db, &payload)
 	if err == nil || !strings.Contains(err.Error(), "injected_target_write_failure_after_claim_move") {
 		t.Fatalf("ownership transition error = %v", err)
 	}
@@ -100,7 +100,7 @@ func TestGuestIdentityReplicationOwnershipClaimCASRollsBackEverything(t *testing
 	db := newGuestIdentityOwnershipTestDB(t)
 	payload := seedGuestIdentityOwnershipTransition(t, db, "node-3")
 
-	err := applyReplicationOwnershipTransition(db, &payload)
+	err := applyReplicationOwnershipTransitionV4(db, &payload)
 	if !errors.Is(err, ErrGuestIdentityClaimConflict) {
 		t.Fatalf("ownership transition claim CAS error = %v", err)
 	}
@@ -111,7 +111,7 @@ func TestGuestIdentityReplicationOwnershipClaimsAnUnclaimedGuest(t *testing.T) {
 	db := newGuestIdentityOwnershipTestDB(t)
 	payload := seedGuestIdentityOwnershipTransition(t, db, "")
 
-	if err := applyReplicationOwnershipTransition(db, &payload); err != nil {
+	if err := applyReplicationOwnershipTransitionV4(db, &payload); err != nil {
 		t.Fatalf("commit ownership transition: %v", err)
 	}
 	requireGuestIdentityClaimOwner(t, db, "node-2")

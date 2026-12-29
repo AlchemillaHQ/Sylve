@@ -68,6 +68,7 @@ func TestIntegrationRaftBackupJobRebindSurvivesLeadershipChange(t *testing.T) {
 	}
 	nodes := setupClusterRaftTestNodes(t, 3, models...)
 	leaderC := waitForClusterRaftLeader(t, nodes, 8*time.Second)
+	recordCurrentProtocolEverywhere(t, nodes)
 	remotes := make([]*clusterRaftTestNode, 0, 2)
 	for _, node := range nodes {
 		node.service.NodeID = node.id
@@ -274,6 +275,7 @@ func TestIntegrationRaftFailoverBackupJobRebindReconcilesOnNewLeader(t *testing.
 	}
 	nodes := setupClusterRaftTestNodes(t, 3, models...)
 	leaderC := waitForClusterRaftLeader(t, nodes, 8*time.Second)
+	recordCurrentProtocolEverywhere(t, nodes)
 	remotes := make([]*clusterRaftTestNode, 0, 2)
 	for _, node := range nodes {
 		node.service.NodeID = node.id

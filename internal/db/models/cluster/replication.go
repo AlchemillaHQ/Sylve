@@ -985,17 +985,10 @@ func validateReplicationPolicy(policy *ReplicationPolicy) error {
 }
 
 func upsertReplicationPolicy(db *gorm.DB, policy *ReplicationPolicy, targets []ReplicationPolicyTarget) error {
-	return upsertReplicationPolicyVersion(db, policy, targets, false)
-}
-
-func upsertReplicationPolicyVersion(db *gorm.DB, policy *ReplicationPolicy, targets []ReplicationPolicyTarget, v2 bool) error {
 	if err := validateReplicationPolicy(policy); err != nil {
 		return err
 	}
 	policy.RelinquishedOwnerEpoch = 0
-	if !v2 {
-		policy.PoolDegradedFailover = false
-	}
 
 	return db.Transaction(func(tx *gorm.DB) error {
 		if err := requireNoReplicationGuestOperation(tx, policy.GuestType, policy.GuestID); err != nil {
@@ -1063,9 +1056,7 @@ func upsertReplicationPolicyVersion(db *gorm.DB, policy *ReplicationPolicy, targ
 			"last_status",
 			"last_error",
 			"updated_at",
-		}
-		if v2 {
-			assignments = append(assignments, "pool_degraded_failover")
+			"pool_degraded_failover",
 		}
 		if err := tx.Clauses(clause.OnConflict{
 			Columns:   []clause.Column{{Name: "id"}},
@@ -1073,20 +1064,18 @@ func upsertReplicationPolicyVersion(db *gorm.DB, policy *ReplicationPolicy, targ
 		}).Create(policy).Error; err != nil {
 			return err
 		}
-		if v2 {
-			if err := tx.Model(&ReplicationPolicy{}).Where("id = ?", policy.ID).UpdateColumns(map[string]any{
-				"crash_recovery":         crashRecovery,
-				"crash_restart_max":      crashRestartMax,
-				"pool_health_check":      poolHealthCheck,
-				"pool_capacity_pct":      poolCapacityPct,
-				"pool_degraded_failover": poolDegradedFailover,
-			}).Error; err != nil {
-				return err
-			}
-			policy.CrashRecovery, policy.CrashRestartMax = crashRecovery, crashRestartMax
-			policy.PoolHealthCheck, policy.PoolCapacityPct = poolHealthCheck, poolCapacityPct
-			policy.PoolDegradedFailover = poolDegradedFailover
+		if err := tx.Model(&ReplicationPolicy{}).Where("id = ?", policy.ID).UpdateColumns(map[string]any{
+			"crash_recovery":         crashRecovery,
+			"crash_restart_max":      crashRestartMax,
+			"pool_health_check":      poolHealthCheck,
+			"pool_capacity_pct":      poolCapacityPct,
+			"pool_degraded_failover": poolDegradedFailover,
+		}).Error; err != nil {
+			return err
 		}
+		policy.CrashRecovery, policy.CrashRestartMax = crashRecovery, crashRestartMax
+		policy.PoolHealthCheck, policy.PoolCapacityPct = poolHealthCheck, poolCapacityPct
+		policy.PoolDegradedFailover = poolDegradedFailover
 
 		return replaceReplicationPolicyTargets(tx, policy.ID, targets, existing.Targets, preserveTargetReadiness)
 	})
@@ -1098,10 +1087,6 @@ func upsertReplicationPolicyVersion(db *gorm.DB, policy *ReplicationPolicy, targ
 // payload. ExpectedOwnerEpoch makes a policy form assembled before a cutover
 // fail closed instead of rolling the new owner's topology back.
 func updateReplicationPolicy(db *gorm.DB, payload *ReplicationPolicyPayload) error {
-	return updateReplicationPolicyVersion(db, payload, false)
-}
-
-func updateReplicationPolicyVersion(db *gorm.DB, payload *ReplicationPolicyPayload, v2 bool) error {
 	if payload == nil {
 		return fmt.Errorf("replication_policy_payload_required")
 	}
@@ -1172,9 +1157,8 @@ func updateReplicationPolicyVersion(db *gorm.DB, payload *ReplicationPolicyPaylo
 			"next_run_at":       policy.NextRunAt,
 			"schedule_revision": gorm.Expr("schedule_revision + ?", 1),
 			"updated_at":        replicatedCommandTime(tx),
-		}
-		if v2 {
-			updates["pool_degraded_failover"] = policy.PoolDegradedFailover
+
+			"pool_degraded_failover": policy.PoolDegradedFailover,
 		}
 		result := tx.Model(&ReplicationPolicy{}).
 			Where("id = ? AND owner_epoch = ?", policy.ID, payload.ExpectedOwnerEpoch).
@@ -1288,6 +1272,7 @@ func copyReplicationTargetReadiness(dst *ReplicationPolicyTarget, src Replicatio
 	dst.CommittedVerifiedAt = src.CommittedVerifiedAt
 	dst.CommittedReadyUntil = src.CommittedReadyUntil
 	dst.PromotingSince = src.PromotingSince
+	dst.ReadinessEvaluatedAt = src.ReadinessEvaluatedAt
 }
 
 func normalizeReplicationPolicyTarget(target *ReplicationPolicyTarget, policyID uint) error {
@@ -2073,18 +2058,6 @@ func validateReplicationOwnershipTransitionPredecessor(
 	return nil
 }
 
-func applyReplicationOwnershipTransition(db *gorm.DB, payload *ReplicationOwnershipTransitionPayload) error {
-	return applyReplicationOwnershipTransitionVersion(db, payload, 1)
-}
-
-func applyReplicationOwnershipTransitionV2(db *gorm.DB, payload *ReplicationOwnershipTransitionPayload) error {
-	return applyReplicationOwnershipTransitionVersion(db, payload, 2)
-}
-
-func applyReplicationOwnershipTransitionV3(db *gorm.DB, payload *ReplicationOwnershipTransitionPayload) error {
-	return applyReplicationOwnershipTransitionVersion(db, payload, 3)
-}
-
 func replicationTargetLegacyGenerationMatches(
 	target *ReplicationPolicyTarget,
 	payload *ReplicationOwnershipTransitionPayload,
@@ -2145,8 +2118,7 @@ func abandonReplicationRunOperationsBeforeEpochTxn(tx *gorm.DB, policyID uint, o
 	return nil
 }
 
-func applyReplicationOwnershipTransitionVersion(db *gorm.DB, payload *ReplicationOwnershipTransitionPayload, version int) error {
-	v2 := version >= 2
+func applyReplicationOwnershipTransitionTxn(db *gorm.DB, payload *ReplicationOwnershipTransitionPayload) error {
 	if payload == nil {
 		return fmt.Errorf("replication_ownership_transition_required")
 	}
@@ -2259,29 +2231,23 @@ func applyReplicationOwnershipTransitionVersion(db *gorm.DB, payload *Replicatio
 				First(&target).Error; err != nil {
 				return fmt.Errorf("replication_force_target_generation_revalidation_failed: %w", err)
 			}
-			matches := replicationTargetLegacyGenerationMatches(&target, payload)
-			if v2 {
-				matches = target.PromotingSince == nil &&
-					(matches || replicationTargetCommittedGenerationMatches(&target, payload))
-			}
+			matches := target.PromotingSince == nil &&
+				(replicationTargetLegacyGenerationMatches(&target, payload) ||
+					replicationTargetCommittedGenerationMatches(&target, payload))
 			if !matches {
 				return fmt.Errorf("replication_force_target_generation_changed")
 			}
 		}
-		verifiedStopped := false
-		if version >= 4 {
-			stopped, err := requireReplicationHACommitTxn(tx, &policy, payload)
-			if err != nil {
-				return err
-			}
-			verifiedStopped = stopped
+		verifiedStopped, err := requireReplicationHACommitTxn(tx, &policy, payload)
+		if err != nil {
+			return err
 		}
-		if version >= 3 && payload.Transition.AllowUnsafe && !verifiedStopped {
+		if payload.Transition.AllowUnsafe && !verifiedStopped {
 			if err := requirePreviousOwnerFencedTxn(tx, &policy, payload); err != nil {
 				return err
 			}
 		}
-		if version >= 4 && payload.Claim {
+		if payload.Claim {
 			if !payload.Transition.AllowUnsafe {
 				return fmt.Errorf("replication_claim_requires_unsafe_transition")
 			}
@@ -2372,10 +2338,8 @@ func applyReplicationOwnershipTransitionVersion(db *gorm.DB, payload *Replicatio
 		if err := upsertReplicationLease(tx, &lease); err != nil {
 			return err
 		}
-		if v2 {
-			if err := abandonReplicationRunOperationsBeforeEpochTxn(tx, payload.PolicyID, payload.ExpectedOwnerEpoch); err != nil {
-				return err
-			}
+		if err := abandonReplicationRunOperationsBeforeEpochTxn(tx, payload.PolicyID, payload.ExpectedOwnerEpoch); err != nil {
+			return err
 		}
 		if err := persistReplicationPolicyTransition(tx, payload.PolicyID, &payload.Transition); err != nil {
 			return err
@@ -2548,17 +2512,6 @@ func replicationReadinessAssessmentEqual(
 		strings.TrimSpace(target.LastError) == update.LastError
 }
 
-func updateReplicationTargetReadiness(db *gorm.DB, update *ReplicationTargetReadinessUpdate) error {
-	return applyReplicationTargetReadiness(db, update, "")
-}
-
-func updateReplicationTargetReadinessV2(db *gorm.DB, update *ReplicationTargetReadinessUpdate) error {
-	if update == nil {
-		return fmt.Errorf("replication_target_readiness_required")
-	}
-	return applyReplicationTargetReadiness(db, update, strings.TrimSpace(update.Committed))
-}
-
 func replicationTargetCommittedUpdates(update *ReplicationTargetReadinessUpdate, op string) (map[string]any, error) {
 	switch op {
 	case "":
@@ -2595,15 +2548,10 @@ func replicationTargetCommittedUpdates(update *ReplicationTargetReadinessUpdate,
 	}
 }
 
-func applyReplicationTargetReadiness(db *gorm.DB, update *ReplicationTargetReadinessUpdate, committedOp string) error {
-	return applyReplicationTargetReadinessOrdered(db, update, committedOp, false)
-}
-
 func applyReplicationTargetReadinessOrdered(
 	db *gorm.DB,
 	update *ReplicationTargetReadinessUpdate,
 	committedOp string,
-	ownerClock bool,
 ) error {
 	if update == nil {
 		return fmt.Errorf("replication_target_readiness_required")
@@ -2693,11 +2641,8 @@ func applyReplicationTargetReadinessOrdered(
 		if existingTarget.OwnerEpoch > update.ExpectedOwnerEpoch {
 			return fmt.Errorf("replication_target_readiness_stale")
 		}
-		if existingTarget.OwnerEpoch == update.ExpectedOwnerEpoch && (!ownerClock || existingTarget.ReadinessEvaluatedAt != nil) {
-			existingEvaluation := existingTarget.UpdatedAt.UTC()
-			if ownerClock {
-				existingEvaluation = existingTarget.ReadinessEvaluatedAt.UTC()
-			}
+		if existingTarget.OwnerEpoch == update.ExpectedOwnerEpoch && existingTarget.ReadinessEvaluatedAt != nil {
+			existingEvaluation := existingTarget.ReadinessEvaluatedAt.UTC()
 			incomingEvaluation := update.EvaluatedAt
 			if incomingEvaluation.Before(existingEvaluation) ||
 				(incomingEvaluation.Equal(existingEvaluation) &&
@@ -2717,9 +2662,7 @@ func applyReplicationTargetReadinessOrdered(
 			"ready_until":             update.ReadyUntil,
 			"last_error":              update.LastError,
 			"updated_at":              NormalizeCommandTime(update.EvaluatedAt),
-		}
-		if ownerClock {
-			targetUpdates["readiness_evaluated_at"] = NormalizeCommandTime(update.EvaluatedAt)
+			"readiness_evaluated_at":  NormalizeCommandTime(update.EvaluatedAt),
 		}
 		for column, value := range committedUpdates {
 			targetUpdates[column] = value

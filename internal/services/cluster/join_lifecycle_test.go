@@ -355,6 +355,15 @@ func TestIntegrationJoinRefusesLocalUsersTheClusterHas(t *testing.T) {
 	}
 }
 
+func recordCurrentProtocolEverywhere(t *testing.T, nodes []*clusterRaftTestNode) {
+	t.Helper()
+	for _, observer := range nodes {
+		for _, member := range nodes {
+			recordCurrentProtocol(t, observer, member)
+		}
+	}
+}
+
 func recordCurrentProtocol(t *testing.T, leader, node *clusterRaftTestNode) {
 	t.Helper()
 	if err := leader.service.DB.Where("node_uuid = ?", node.id).

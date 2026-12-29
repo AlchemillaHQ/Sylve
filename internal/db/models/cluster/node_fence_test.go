@@ -13,6 +13,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"gorm.io/gorm"
 )
 
 func TestSetNodeFenceValidatesAndOrdersGenerations(t *testing.T) {
@@ -59,7 +61,18 @@ func TestSetNodeFenceValidatesAndOrdersGenerations(t *testing.T) {
 	}
 }
 
-func TestReplicationOwnershipTransitionV3RequiresFencedPreviousOwner(t *testing.T) {
+func armNodeFence(t *testing.T, db *gorm.DB, nodeID string) {
+	t.Helper()
+	armed := NodeFence{
+		NodeID: nodeID, Mode: NodeFenceModeSoftware, State: NodeFenceStateArmed,
+		EffectiveMs: 17000, Generation: 1,
+	}
+	if err := setNodeFenceTxn(db, &armed); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestReplicationOwnershipTransitionRequiresFencedPreviousOwner(t *testing.T) {
 	db := newClusterModelTestDB(t,
 		&ReplicationPolicy{}, &ReplicationPolicyTarget{}, &ReplicationLease{}, &GuestIdentityClaim{}, &NodeFence{},
 	)
@@ -67,7 +80,7 @@ func TestReplicationOwnershipTransitionV3RequiresFencedPreviousOwner(t *testing.
 	payload := unsafeOwnershipCommitPayload(t, db)
 
 	unfenced := payload
-	if err := applyReplicationOwnershipTransitionV3(db, &unfenced); err == nil ||
+	if err := applyReplicationOwnershipTransitionV4(db, &unfenced); err == nil ||
 		!strings.Contains(err.Error(), "replication_force_previous_owner_not_fenced") {
 		t.Fatalf("an unsafe commit against an unfenced owner must be refused, got %v", err)
 	}
@@ -80,44 +93,27 @@ func TestReplicationOwnershipTransitionV3RequiresFencedPreviousOwner(t *testing.
 		t.Fatal(err)
 	}
 	onStandby := payload
-	if err := applyReplicationOwnershipTransitionV3(db, &onStandby); err == nil ||
+	if err := applyReplicationOwnershipTransitionV4(db, &onStandby); err == nil ||
 		!strings.Contains(err.Error(), "replication_force_previous_owner_not_fenced") {
 		t.Fatalf("a standby owner is not fenced, got %v", err)
 	}
 
 	confirmed := payload
 	confirmed.OwnerOffConfirmed = true
-	if err := applyReplicationOwnershipTransitionV3(db, &confirmed); err != nil {
+	if err := applyReplicationOwnershipTransitionV4(db, &confirmed); err != nil {
 		t.Fatalf("the power-off confirmation must allow the commit: %v", err)
 	}
 }
 
-func TestReplicationOwnershipTransitionV3AcceptsArmedOwner(t *testing.T) {
+func TestReplicationOwnershipTransitionAcceptsArmedPreviousOwner(t *testing.T) {
 	db := newClusterModelTestDB(t,
 		&ReplicationPolicy{}, &ReplicationPolicyTarget{}, &ReplicationLease{}, &GuestIdentityClaim{}, &NodeFence{},
 	)
 	seedControlPlanePolicy(t, db)
 	payload := unsafeOwnershipCommitPayload(t, db)
-	armed := NodeFence{
-		NodeID: payload.ExpectedActiveNodeID, Mode: NodeFenceModeSoftware, State: NodeFenceStateArmed,
-		EffectiveMs: 17000, Generation: 1,
-	}
-	if err := setNodeFenceTxn(db, &armed); err != nil {
-		t.Fatal(err)
-	}
-	if err := applyReplicationOwnershipTransitionV3(db, &payload); err != nil {
+	armNodeFence(t, db, payload.ExpectedActiveNodeID)
+	if err := applyReplicationOwnershipTransitionV4(db, &payload); err != nil {
 		t.Fatalf("an armed owner allows the unsafe commit: %v", err)
-	}
-}
-
-func TestReplicationOwnershipTransitionV2IgnoresFencing(t *testing.T) {
-	db := newClusterModelTestDB(t,
-		&ReplicationPolicy{}, &ReplicationPolicyTarget{}, &ReplicationLease{}, &GuestIdentityClaim{}, &NodeFence{},
-	)
-	seedControlPlanePolicy(t, db)
-	payload := unsafeOwnershipCommitPayload(t, db)
-	if err := applyReplicationOwnershipTransitionV2(db, &payload); err != nil {
-		t.Fatalf("v2 must keep its semantics without fence records: %v", err)
 	}
 }
 
@@ -127,13 +123,8 @@ func TestNodeFenceActionsRequireProtocol7(t *testing.T) {
 	if ClusterProtocol < NodeFenceProtocol || NodeFenceProtocol != 7 {
 		t.Fatalf("ClusterProtocol=%d NodeFenceProtocol=%d", ClusterProtocol, NodeFenceProtocol)
 	}
-	for _, action := range [][2]string{
-		{"cluster_node_fence", "set"},
-		{"replication_ownership_transition", "commit_v3"},
-	} {
-		if got := fsm.Protocol(action[0], action[1]); got != NodeFenceProtocol {
-			t.Fatalf("%s/%s protocol=%d", action[0], action[1], got)
-		}
+	if got := fsm.Protocol("cluster_node_fence", "set"); got != NodeFenceProtocol {
+		t.Fatalf("cluster_node_fence/set protocol=%d", got)
 	}
 }
 

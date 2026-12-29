@@ -45,20 +45,15 @@ func markCommittedGeneration(t *testing.T, db *gorm.DB, nodeID string, promoting
 	}
 }
 
-func TestReplicationOwnershipTransitionV2AcceptsCommittedGeneration(t *testing.T) {
+func TestReplicationOwnershipTransitionAcceptsCommittedGeneration(t *testing.T) {
 	db := newClusterModelTestDB(t, &ReplicationPolicy{}, &ReplicationPolicyTarget{}, &ReplicationLease{}, &GuestIdentityClaim{})
 	seedControlPlanePolicy(t, db)
 	payload := unsafeOwnershipCommitPayload(t, db)
+	armNodeFence(t, db, payload.ExpectedActiveNodeID)
 	markCommittedGeneration(t, db, "node-2", false)
 
-	v1 := payload
-	if err := applyReplicationOwnershipTransition(db, &v1); err == nil ||
-		!strings.Contains(err.Error(), "replication_force_target_generation_changed") {
-		t.Fatalf("v1 commit should only trust the legacy readiness columns, got %v", err)
-	}
-	v2 := payload
-	if err := applyReplicationOwnershipTransitionV2(db, &v2); err != nil {
-		t.Fatalf("v2 commit should accept the committed generation: %v", err)
+	if err := applyReplicationOwnershipTransitionV4(db, &payload); err != nil {
+		t.Fatalf("commit should accept the committed generation: %v", err)
 	}
 	var policy ReplicationPolicy
 	if err := db.Preload("Targets").First(&policy, 1).Error; err != nil {
@@ -74,13 +69,14 @@ func TestReplicationOwnershipTransitionV2AcceptsCommittedGeneration(t *testing.T
 	}
 }
 
-func TestReplicationOwnershipTransitionV2RejectsPromotingTarget(t *testing.T) {
+func TestReplicationOwnershipTransitionRejectsPromotingTarget(t *testing.T) {
 	db := newClusterModelTestDB(t, &ReplicationPolicy{}, &ReplicationPolicyTarget{}, &ReplicationLease{}, &GuestIdentityClaim{})
 	seedControlPlanePolicy(t, db)
 	payload := unsafeOwnershipCommitPayload(t, db)
+	armNodeFence(t, db, payload.ExpectedActiveNodeID)
 	markCommittedGeneration(t, db, "node-2", true)
 
-	if err := applyReplicationOwnershipTransitionV2(db, &payload); err == nil ||
+	if err := applyReplicationOwnershipTransitionV4(db, &payload); err == nil ||
 		!strings.Contains(err.Error(), "replication_force_target_generation_changed") {
 		t.Fatalf("a target mid-promote must not be promoted, got %v", err)
 	}
@@ -92,12 +88,13 @@ func TestReplicationOwnershipTransitionV2RejectsPromotingTarget(t *testing.T) {
 		}).Error; err != nil {
 		t.Fatal(err)
 	}
-	if err := applyReplicationOwnershipTransitionV2(db, &payload); err == nil {
-		t.Fatal("legacy readiness must not override an unresolved promote")
+	if err := applyReplicationOwnershipTransitionV4(db, &payload); err == nil ||
+		!strings.Contains(err.Error(), "replication_force_target_generation_changed") {
+		t.Fatalf("legacy readiness must not override an unresolved promote, got %v", err)
 	}
 }
 
-func TestReplicationOwnershipTransitionV2AbandonsPreviousRunSlot(t *testing.T) {
+func TestReplicationOwnershipTransitionAbandonsPreviousRunSlot(t *testing.T) {
 	db := newClusterModelTestDB(t, &ReplicationPolicy{}, &ReplicationPolicyTarget{}, &ReplicationLease{}, &GuestIdentityClaim{})
 	seedControlPlanePolicy(t, db)
 	now := time.Now().UTC()
@@ -109,7 +106,7 @@ func TestReplicationOwnershipTransitionV2AbandonsPreviousRunSlot(t *testing.T) {
 	}
 
 	payload := ownershipCommitPayload()
-	if err := applyReplicationOwnershipTransitionV2(db, &payload); err != nil {
+	if err := applyReplicationOwnershipTransitionV4(db, &payload); err != nil {
 		t.Fatalf("commit: %v", err)
 	}
 	var slots int64
@@ -154,7 +151,7 @@ func readTarget(t *testing.T, db *gorm.DB) ReplicationPolicyTarget {
 	return target
 }
 
-func TestReplicationTargetReadinessV2CommittedOps(t *testing.T) {
+func TestReplicationTargetReadinessCommittedOps(t *testing.T) {
 	db := newClusterModelTestDB(t, &ReplicationPolicy{}, &ReplicationPolicyTarget{})
 	seedReadinessPolicy(t, db)
 	base := time.Now().UTC().Truncate(time.Second)
@@ -167,7 +164,7 @@ func TestReplicationTargetReadinessV2CommittedOps(t *testing.T) {
 	readyUntil := base.Add(time.Hour)
 
 	evaluatedAt := at()
-	if err := updateReplicationTargetReadinessV2(db, &ReplicationTargetReadinessUpdate{
+	if err := updateReplicationTargetReadinessV3(db, &ReplicationTargetReadinessUpdate{
 		PolicyID: 1, NodeID: "node-b", ExpectedOwnerEpoch: 1, EvaluatedAt: evaluatedAt,
 		Ready: true, GenerationID: "g1", ManifestHash: "m1",
 		RequiredDatasetCount: 2, CompletedDatasetCount: 2,
@@ -186,7 +183,7 @@ func TestReplicationTargetReadinessV2CommittedOps(t *testing.T) {
 		t.Fatalf("updated_at %s must come from the command, not the local clock", target.UpdatedAt)
 	}
 
-	if err := updateReplicationTargetReadinessV2(db, &ReplicationTargetReadinessUpdate{
+	if err := updateReplicationTargetReadinessV3(db, &ReplicationTargetReadinessUpdate{
 		PolicyID: 1, NodeID: "node-b", ExpectedOwnerEpoch: 1, EvaluatedAt: at(),
 		GenerationID: "g2", ManifestHash: "m2", RequiredDatasetCount: 2,
 		LastError: "replication_generation_attempt_in_progress",
@@ -198,7 +195,7 @@ func TestReplicationTargetReadinessV2CommittedOps(t *testing.T) {
 		t.Fatalf("an attempt must clear legacy readiness and keep the committed copy: %+v", target)
 	}
 
-	if err := updateReplicationTargetReadinessV2(db, &ReplicationTargetReadinessUpdate{
+	if err := updateReplicationTargetReadinessV3(db, &ReplicationTargetReadinessUpdate{
 		PolicyID: 1, NodeID: "node-b", ExpectedOwnerEpoch: 1, EvaluatedAt: at(),
 		GenerationID: "g2", ManifestHash: "m2", RequiredDatasetCount: 2,
 		Committed: ReplicationTargetCommittedPromoting,
@@ -209,7 +206,7 @@ func TestReplicationTargetReadinessV2CommittedOps(t *testing.T) {
 		t.Fatal("promoting marker not set")
 	}
 
-	if err := updateReplicationTargetReadinessV2(db, &ReplicationTargetReadinessUpdate{
+	if err := updateReplicationTargetReadinessV3(db, &ReplicationTargetReadinessUpdate{
 		PolicyID: 1, NodeID: "node-b", ExpectedOwnerEpoch: 1, EvaluatedAt: at(),
 		GenerationID: "g2", ManifestHash: "m2", RequiredDatasetCount: 2,
 		Committed: ReplicationTargetCommittedSettled,
@@ -221,18 +218,7 @@ func TestReplicationTargetReadinessV2CommittedOps(t *testing.T) {
 		t.Fatalf("settle must clear the marker and keep the committed copy: %+v", target)
 	}
 
-	if err := updateReplicationTargetReadiness(db, &ReplicationTargetReadinessUpdate{
-		PolicyID: 1, NodeID: "node-b", ExpectedOwnerEpoch: 1, EvaluatedAt: at(),
-		GenerationID: "g2", ManifestHash: "m2", RequiredDatasetCount: 2,
-		Committed: ReplicationTargetCommittedClear,
-	}); err != nil {
-		t.Fatalf("v1: %v", err)
-	}
-	if readTarget(t, db).CommittedGenerationID != "g1" {
-		t.Fatal("the v1 handler must ignore the committed op")
-	}
-
-	if err := updateReplicationTargetReadinessV2(db, &ReplicationTargetReadinessUpdate{
+	if err := updateReplicationTargetReadinessV3(db, &ReplicationTargetReadinessUpdate{
 		PolicyID: 1, NodeID: "node-b", ExpectedOwnerEpoch: 1, EvaluatedAt: at(),
 		GenerationID: "g2", ManifestHash: "m2", RequiredDatasetCount: 2,
 		Committed: ReplicationTargetCommittedClear,
@@ -244,7 +230,7 @@ func TestReplicationTargetReadinessV2CommittedOps(t *testing.T) {
 		t.Fatalf("clear left committed evidence: %+v", target)
 	}
 
-	if err := updateReplicationTargetReadinessV2(db, &ReplicationTargetReadinessUpdate{
+	if err := updateReplicationTargetReadinessV3(db, &ReplicationTargetReadinessUpdate{
 		PolicyID: 1, NodeID: "node-b", ExpectedOwnerEpoch: 1, EvaluatedAt: at(),
 		GenerationID: "g2", ManifestHash: "m2", RequiredDatasetCount: 2,
 		Committed: ReplicationTargetCommittedRecord,
@@ -296,21 +282,8 @@ func TestReplicationLeaseBatchV2SkipsInvalidEntries(t *testing.T) {
 		leaseFor(4, 400, "node-a", 5),
 		leaseFor(1, 999, "node-a", 6),
 	}
-	v1 := append([]ReplicationLease(nil), batch...)
-	err := db.Transaction(func(tx *gorm.DB) error {
-		for i := range v1 {
-			if err := upsertReplicationLease(tx, &v1[i]); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
-	if err == nil {
-		t.Fatal("v1 batch semantics must still fail on a guest operation")
-	}
-
 	if err := upsertReplicationLeasesBatchV2(db, &batch); err != nil {
-		t.Fatalf("v2 batch: %v", err)
+		t.Fatalf("batch: %v", err)
 	}
 	var leases []ReplicationLease
 	if err := db.Order("policy_id").Find(&leases).Error; err != nil {
@@ -395,7 +368,7 @@ func TestReplicationLeaseRelinquishAndReclaim(t *testing.T) {
 	}
 }
 
-func TestReplicationPolicyV1IgnoresV2Fields(t *testing.T) {
+func TestReplicationPolicyWritesPoolFailoverAndKeepsCommittedEvidenceLocal(t *testing.T) {
 	db := newClusterModelTestDB(t,
 		&ReplicationPolicy{}, &ReplicationPolicyTarget{}, &ReplicationLease{}, &ReplicationGuestOperation{},
 		&ReplicationGuestOperationReceipt{}, &ReplicationEvent{}, &GuestIdentityClaim{},
@@ -410,20 +383,11 @@ func TestReplicationPolicyV1IgnoresV2Fields(t *testing.T) {
 	}
 	var stored ReplicationPolicy
 	db.Preload("Targets").First(&stored, 1)
-	if stored.PoolDegradedFailover || stored.RelinquishedOwnerEpoch != 0 {
-		t.Fatalf("v1 create took v2 fields from the payload: %+v", stored)
+	if !stored.PoolDegradedFailover || stored.RelinquishedOwnerEpoch != 0 {
+		t.Fatalf("create: %+v", stored)
 	}
 	if stored.Targets[0].CommittedGenerationID != "" {
 		t.Fatalf("committed evidence came from the payload: %+v", stored.Targets[0])
-	}
-
-	policy.PoolDegradedFailover = true
-	if err := upsertReplicationPolicyVersion(db, &policy, []ReplicationPolicyTarget{{NodeID: "node-b"}}, true); err != nil {
-		t.Fatal(err)
-	}
-	db.First(&stored, 1)
-	if !stored.PoolDegradedFailover || stored.RelinquishedOwnerEpoch != 0 {
-		t.Fatalf("v2 create: %+v", stored)
 	}
 
 	now := time.Now().UTC()
@@ -439,20 +403,21 @@ func TestReplicationPolicyV1IgnoresV2Fields(t *testing.T) {
 		t.Fatal(err)
 	}
 	db.Preload("Targets").First(&stored, 1)
-	if !stored.PoolDegradedFailover {
-		t.Fatal("v1 update must not write the v2 column")
+	if stored.PoolDegradedFailover {
+		t.Fatal("update must write pool_degraded_failover")
 	}
 	if stored.Targets[0].CommittedGenerationID != "g1" {
 		t.Fatalf("an unchanged target lost its committed copy: %+v", stored.Targets[0])
 	}
 
+	edit.Policy.PoolDegradedFailover = true
 	edit.Targets = []ReplicationPolicyTarget{{NodeID: "node-b", Weight: 50}}
-	if err := updateReplicationPolicyVersion(db, &edit, true); err != nil {
+	if err := updateReplicationPolicy(db, &edit); err != nil {
 		t.Fatal(err)
 	}
 	db.Preload("Targets").First(&stored, 1)
-	if stored.PoolDegradedFailover {
-		t.Fatal("v2 update must write the v2 column")
+	if !stored.PoolDegradedFailover {
+		t.Fatal("update must write pool_degraded_failover")
 	}
 	if stored.Targets[0].CommittedGenerationID != "" {
 		t.Fatalf("a reconfigured target kept its committed copy: %+v", stored.Targets[0])
@@ -468,24 +433,11 @@ func TestReplicationV2ActionsRequireProtocol6(t *testing.T) {
 	for _, action := range [][2]string{
 		{"replication_lease", "upsert_batch_v2"},
 		{"replication_lease", "relinquish"},
-		{"replication_target_readiness", "update_v2"},
-		{"replication_ownership_transition", "commit_v2"},
 		{"replication_policy", "create_v2"},
 		{"replication_policy", "update_v2"},
 	} {
 		if got := fsm.Protocol(action[0], action[1]); got != ReplicationV2Protocol {
 			t.Fatalf("%s/%s protocol=%d", action[0], action[1], got)
-		}
-	}
-	for _, action := range [][2]string{
-		{"replication_lease", "upsert_batch"},
-		{"replication_target_readiness", "update"},
-		{"replication_ownership_transition", "commit"},
-		{"replication_policy", "create"},
-		{"replication_policy", "update"},
-	} {
-		if got := fsm.Protocol(action[0], action[1]); got != 1 {
-			t.Fatalf("%s/%s protocol=%d, want 1", action[0], action[1], got)
 		}
 	}
 }

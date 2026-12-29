@@ -30,7 +30,7 @@ func seedReplicationPolicy(db *gorm.DB, policy *clusterModels.ReplicationPolicy,
 	if err != nil {
 		return err
 	}
-	cmd := clusterModels.Command{Type: "replication_policy", Action: "create", Data: data}
+	cmd := clusterModels.Command{Type: "replication_policy", Action: "create_v2", Data: data}
 	if err := clusterModels.PrepareCommand(&cmd, time.Now()); err != nil {
 		return err
 	}

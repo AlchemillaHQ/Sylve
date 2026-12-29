@@ -184,7 +184,7 @@ func decodeReplicationLeaseCommand(action string, data json.RawMessage) []cluste
 			return nil
 		}
 		return []clusterModels.ReplicationLease{lease}
-	case "upsert_batch", "upsert_batch_v2":
+	case "upsert_batch_v2":
 		var leases []clusterModels.ReplicationLease
 		if json.Unmarshal(data, &leases) != nil {
 			return nil

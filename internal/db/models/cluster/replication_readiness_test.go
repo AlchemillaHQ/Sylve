@@ -38,10 +38,6 @@ func TestReadinessV3OrdersByTheOwnersClock(t *testing.T) {
 	ownerClock := leaderStamp.Add(-30 * time.Second)
 	update := ReplicationTargetReadinessUpdate{PolicyID: 3, NodeID: "node-b", ExpectedOwnerEpoch: 2, EvaluatedAt: ownerClock}
 
-	v2 := update
-	if err := updateReplicationTargetReadinessV2(db, &v2); err == nil || !strings.Contains(err.Error(), "readiness_stale") {
-		t.Fatalf("the shipped v2 rule compares against the leader's stamp and must stay unchanged, got %v", err)
-	}
 	first := update
 	if err := updateReplicationTargetReadinessV3(db, &first); err != nil {
 		t.Fatalf("v3 must accept an owner whose clock lags the leader: %v", err)
@@ -63,5 +59,47 @@ func TestReadinessV3OrdersByTheOwnersClock(t *testing.T) {
 	}
 	if target.ReadinessEvaluatedAt == nil || !target.ReadinessEvaluatedAt.Equal(NormalizeCommandTime(newer.EvaluatedAt)) {
 		t.Fatalf("readiness_evaluated_at = %v", target.ReadinessEvaluatedAt)
+	}
+}
+
+func TestReadinessOrderingSurvivesAPolicyEditThatKeepsReadiness(t *testing.T) {
+	db := newClusterModelTestDB(t)
+	policy := ReplicationPolicy{
+		ID: 4, Name: "edit", GuestType: ReplicationGuestTypeJail, GuestID: 40,
+		SourceNodeID: "node-a", ActiveNodeID: "node-a", OwnerEpoch: 2, CronExpr: "* * * * *", Enabled: true,
+		ProtectionState: ReplicationProtectionStateInitializing,
+	}
+	if err := db.Create(&policy).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Create(&ReplicationPolicyTarget{PolicyID: 4, NodeID: "node-b", Weight: 100, OwnerEpoch: 2}).Error; err != nil {
+		t.Fatal(err)
+	}
+	evaluated := time.Date(2026, time.March, 1, 12, 0, 0, 0, time.UTC)
+	newer := ReplicationTargetReadinessUpdate{
+		PolicyID: 4, NodeID: "node-b", ExpectedOwnerEpoch: 2, EvaluatedAt: evaluated, LastError: "target_unreachable",
+	}
+	if err := updateReplicationTargetReadinessV3(db, &newer); err != nil {
+		t.Fatal(err)
+	}
+
+	policy.Description = "renamed only"
+	edit := ReplicationPolicyPayload{Policy: policy, Targets: []ReplicationPolicyTarget{{NodeID: "node-b", Weight: 100}}, ExpectedOwnerEpoch: 2}
+	if err := updateReplicationPolicy(db, &edit); err != nil {
+		t.Fatal(err)
+	}
+	var target ReplicationPolicyTarget
+	if err := db.First(&target, "policy_id = ? AND node_id = ?", 4, "node-b").Error; err != nil {
+		t.Fatal(err)
+	}
+	if target.ReadinessEvaluatedAt == nil || !target.ReadinessEvaluatedAt.Equal(evaluated) {
+		t.Fatalf("an edit that keeps readiness must keep its evaluation time, got %v", target.ReadinessEvaluatedAt)
+	}
+
+	older := ReplicationTargetReadinessUpdate{
+		PolicyID: 4, NodeID: "node-b", ExpectedOwnerEpoch: 2, EvaluatedAt: evaluated.Add(-time.Minute), LastError: "older",
+	}
+	if err := updateReplicationTargetReadinessV3(db, &older); err == nil || !strings.Contains(err.Error(), "readiness_stale") {
+		t.Fatalf("an evaluation older than the kept one must stay stale after the edit, got %v", err)
 	}
 }

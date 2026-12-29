@@ -204,15 +204,15 @@ func TestTransitionTargetReadinessRequiresExactRunAndKeepsPolicySuspended(t *tes
 		Ready: true, GenerationID: "run-ready", ManifestHash: "manifest", RequiredDatasetCount: 2,
 		CompletedDatasetCount: 2, LastVerifiedAt: &now, ReadyUntil: &readyUntil,
 	}
-	if err := updateReplicationTargetReadiness(db, &update); err == nil || !strings.Contains(err.Error(), "transition_in_progress") {
+	if err := updateReplicationTargetReadinessV3(db, &update); err == nil || !strings.Contains(err.Error(), "transition_in_progress") {
 		t.Fatalf("readiness without run bypassed transition: %v", err)
 	}
 	update.TransitionRunID = "wrong-run"
-	if err := updateReplicationTargetReadiness(db, &update); err == nil || !strings.Contains(err.Error(), "transition_in_progress") {
+	if err := updateReplicationTargetReadinessV3(db, &update); err == nil || !strings.Contains(err.Error(), "transition_in_progress") {
 		t.Fatalf("readiness with wrong run bypassed transition: %v", err)
 	}
 	update.TransitionRunID = "run-ready"
-	if err := updateReplicationTargetReadiness(db, &update); err != nil {
+	if err := updateReplicationTargetReadinessV3(db, &update); err != nil {
 		t.Fatalf("exact transition readiness failed: %v", err)
 	}
 	var stored ReplicationPolicy

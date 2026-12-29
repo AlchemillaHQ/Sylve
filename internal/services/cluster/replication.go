@@ -19,7 +19,6 @@ import (
 
 	clusterModels "github.com/alchemillahq/sylve/internal/db/models/cluster"
 	vmModels "github.com/alchemillahq/sylve/internal/db/models/vm"
-	"github.com/alchemillahq/sylve/internal/db/replicationguard"
 	clusterServiceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services/cluster"
 	"github.com/alchemillahq/sylve/internal/logger"
 	"github.com/hashicorp/raft"
@@ -100,19 +99,8 @@ func (s *Service) ProposeReplicationPolicyCreate(input clusterServiceInterfaces.
 	})
 }
 
-func (s *Service) applyReplicationV2(commandType, v2Action, v1Action string, payload any) error {
-	err := s.apply(commandType, v2Action, payload)
-	if !errors.Is(err, ErrClusterProtocolOutdated) {
-		return err
-	}
-	return s.apply(commandType, v1Action, payload)
-}
-
 func (s *Service) applyReplicationPolicyPayload(action string, payload clusterModels.ReplicationPolicyPayload) error {
-	if payload.Policy.PoolDegradedFailover {
-		return s.apply("replication_policy", action+"_v2", payload)
-	}
-	return s.applyReplicationV2("replication_policy", action+"_v2", action, payload)
+	return s.apply("replication_policy", action+"_v2", payload)
 }
 
 func (s *Service) ProposeReplicationPolicyUpdate(id uint, input clusterServiceInterfaces.ReplicationPolicyReq) error {
@@ -767,46 +755,7 @@ func (s *Service) UpsertReplicationLeasesBatch(leases []clusterModels.Replicatio
 	}
 
 	s.logReplicationLeaseRenewalSkips(renewals)
-	err := s.apply("replication_lease", "upsert_batch_v2", renewals)
-	if !errors.Is(err, ErrClusterProtocolOutdated) {
-		return err
-	}
-	renewals, err = s.withoutGuestOperationLeases(renewals)
-	if err != nil {
-		return err
-	}
-	if len(renewals) == 0 {
-		return nil
-	}
-	return s.apply("replication_lease", "upsert_batch", renewals)
-}
-
-func (s *Service) withoutGuestOperationLeases(
-	leases []clusterModels.ReplicationLease,
-) ([]clusterModels.ReplicationLease, error) {
-	if !replicationguard.GuestOperationSchemaReady(s.DB) {
-		return leases, nil
-	}
-	var operations []clusterModels.ReplicationGuestOperation
-	if err := s.DB.Select("guest_type", "guest_id").Find(&operations).Error; err != nil {
-		return nil, err
-	}
-	if len(operations) == 0 {
-		return leases, nil
-	}
-	busy := make(map[string]struct{}, len(operations))
-	for _, operation := range operations {
-		busy[fmt.Sprintf("%s:%d", strings.TrimSpace(operation.GuestType), operation.GuestID)] = struct{}{}
-	}
-	kept := make([]clusterModels.ReplicationLease, 0, len(leases))
-	for _, lease := range leases {
-		key := fmt.Sprintf("%s:%d", strings.TrimSpace(strings.ToLower(lease.GuestType)), lease.GuestID)
-		if _, held := busy[key]; held {
-			continue
-		}
-		kept = append(kept, lease)
-	}
-	return kept, nil
+	return s.apply("replication_lease", "upsert_batch_v2", renewals)
 }
 
 func (s *Service) requireReplicationRaftLeader() error {
@@ -869,14 +818,7 @@ func (s *Service) BeginReplicationPolicyTransition(
 			}
 		}
 	}
-	err := s.apply("replication_policy_transition", "begin_v2", begin)
-	if !errors.Is(err, ErrClusterProtocolOutdated) {
-		return err
-	}
-	if begin.Claim {
-		return err
-	}
-	return s.apply("replication_policy_transition", "begin", begin)
+	return s.apply("replication_policy_transition", "begin_v2", begin)
 }
 
 // CommitReplicationOwnershipTransition performs the ownership cutover as one
@@ -907,15 +849,7 @@ func (s *Service) CommitReplicationOwnershipTransition(
 			}
 		}
 	}
-	err := s.apply("replication_ownership_transition", "commit_v4", payload)
-	if !errors.Is(err, ErrClusterProtocolOutdated) || payload.Claim {
-		return err
-	}
-	err = s.apply("replication_ownership_transition", "commit_v3", payload)
-	if !errors.Is(err, ErrClusterProtocolOutdated) {
-		return err
-	}
-	return s.applyReplicationV2("replication_ownership_transition", "commit_v2", "commit", payload)
+	return s.apply("replication_ownership_transition", "commit_v4", payload)
 }
 
 func (s *Service) ReassignDisabledReplicationPolicyOwner(
@@ -1035,13 +969,7 @@ func (s *Service) UpdateReplicationTargetReadiness(
 			return err
 		}
 	}
-	if err := s.apply("replication_target_readiness", "update_v3", update); !errors.Is(err, ErrClusterProtocolOutdated) {
-		return err
-	}
-	if strings.TrimSpace(update.Committed) == "" {
-		return s.apply("replication_target_readiness", "update", update)
-	}
-	return s.applyReplicationV2("replication_target_readiness", "update_v2", "update", update)
+	return s.apply("replication_target_readiness", "update_v3", update)
 }
 
 func (s *Service) RelinquishReplicationLease(payload clusterModels.ReplicationLeaseRelinquish) error {

@@ -25,5 +25,5 @@ func updateReplicationTargetReadinessV3(db *gorm.DB, update *ReplicationTargetRe
 	if update == nil {
 		return fmt.Errorf("replication_target_readiness_required")
 	}
-	return applyReplicationTargetReadinessOrdered(db, update, strings.TrimSpace(update.Committed), true)
+	return applyReplicationTargetReadinessOrdered(db, update, strings.TrimSpace(update.Committed))
 }

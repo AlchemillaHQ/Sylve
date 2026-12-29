@@ -648,25 +648,18 @@ func RegisterDefaultHandlers(f *FSMDispatcher) {
 		return db.Model(&BackupJob{}).Where("id IN ?", jobIDs).Update("friendly_src", friendlySrc).Error
 	})
 
-	for _, version := range []struct {
-		protocol int
-		suffix   string
-		v2       bool
-	}{{1, "", false}, {ReplicationV2Protocol, "_v2", true}} {
-		v2 := version.v2
-		OnSince(f, version.protocol, "replication_policy", "create"+version.suffix, func(db *gorm.DB, p *ReplicationPolicyPayload) error {
-			if err := upsertReplicationPolicyVersion(db, &p.Policy, p.Targets, v2); err != nil {
-				return err
-			}
-			return dropDisabledReplicationPolicyLeases(db, &p.Policy)
-		})
-		OnSince(f, version.protocol, "replication_policy", "update"+version.suffix, func(db *gorm.DB, p *ReplicationPolicyPayload) error {
-			if err := updateReplicationPolicyVersion(db, p, v2); err != nil {
-				return err
-			}
-			return dropDisabledReplicationPolicyLeases(db, &p.Policy)
-		})
-	}
+	OnSince(f, ReplicationV2Protocol, "replication_policy", "create_v2", func(db *gorm.DB, p *ReplicationPolicyPayload) error {
+		if err := upsertReplicationPolicy(db, &p.Policy, p.Targets); err != nil {
+			return err
+		}
+		return dropDisabledReplicationPolicyLeases(db, &p.Policy)
+	})
+	OnSince(f, ReplicationV2Protocol, "replication_policy", "update_v2", func(db *gorm.DB, p *ReplicationPolicyPayload) error {
+		if err := updateReplicationPolicy(db, p); err != nil {
+			return err
+		}
+		return dropDisabledReplicationPolicyLeases(db, &p.Policy)
+	})
 	On(f, "replication_policy", "delete", func(db *gorm.DB, p *commandID) error {
 		if p.ID == 0 {
 			return nil
@@ -686,14 +679,6 @@ func RegisterDefaultHandlers(f *FSMDispatcher) {
 	})
 
 	On(f, "replication_lease", "upsert", upsertReplicationLease)
-	On(f, "replication_lease", "upsert_batch", func(db *gorm.DB, leases *[]ReplicationLease) error {
-		for i := range *leases {
-			if err := upsertReplicationLease(db, &(*leases)[i]); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
 	OnSince(f, ReplicationV2Protocol, "replication_lease", "upsert_batch_v2", upsertReplicationLeasesBatchV2)
 	OnSince(f, ReplicationV2Protocol, "replication_lease", "relinquish", relinquishReplicationLease)
 
@@ -702,18 +687,12 @@ func RegisterDefaultHandlers(f *FSMDispatcher) {
 	On(f, "replication_guest_operation", "abort", abortReplicationGuestOperation)
 	On(f, "replication_guest_operation", "complete", completeReplicationGuestOperation)
 
-	On(f, "replication_policy_transition", "begin", beginReplicationPolicyTransition)
 	On(f, "replication_policy_transition", "update", func(db *gorm.DB, p *replicationPolicyTransitionUpdate) error {
 		return upsertReplicationPolicyTransition(db, p.PolicyID, &p.Transition)
 	})
 
-	On(f, "replication_ownership_transition", "commit", applyReplicationOwnershipTransition)
-	OnSince(f, ReplicationV2Protocol, "replication_ownership_transition", "commit_v2", applyReplicationOwnershipTransitionV2)
-	OnSince(f, NodeFenceProtocol, "replication_ownership_transition", "commit_v3", applyReplicationOwnershipTransitionV3)
 	On(f, "replication_ownership_transition", "reassign_disabled", reassignDisabledReplicationPolicyOwner)
 
-	On(f, "replication_target_readiness", "update", updateReplicationTargetReadiness)
-	OnSince(f, ReplicationV2Protocol, "replication_target_readiness", "update_v2", updateReplicationTargetReadinessV2)
 	On(f, "replication_policy_protection_state", "update", updateReplicationPolicyProtectionState)
 
 	On(f, "cluster_ssh_identity", "upsert", upsertClusterSSHIdentity)

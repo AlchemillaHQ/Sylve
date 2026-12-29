@@ -341,7 +341,7 @@ func replicationPolicyOwnerNodeID(policy *ReplicationPolicy) string {
 }
 
 func applyReplicationOwnershipTransitionV4(db *gorm.DB, payload *ReplicationOwnershipTransitionPayload) error {
-	return applyReplicationOwnershipTransitionVersion(db, payload, 4)
+	return applyReplicationOwnershipTransitionTxn(db, payload)
 }
 
 func requireReplicationHACommitTxn(

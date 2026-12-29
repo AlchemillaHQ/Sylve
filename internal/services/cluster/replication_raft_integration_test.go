@@ -36,7 +36,7 @@ func TestIntegrationRaftReplicationDeleteFenceWaitsForFollower(t *testing.T) {
 		t.Fatalf("marshal policy: %v", err)
 	}
 	if err := leader.service.applyRaftCommand(clusterModels.Command{
-		Type: "replication_policy", Action: "create", Data: raw,
+		Type: "replication_policy", Action: "create_v2", Data: raw,
 	}); err != nil {
 		t.Fatalf("create policy: %v", err)
 	}
@@ -166,7 +166,7 @@ func TestIntegrationRaftReplicationPolicyThreeNodeFailover(t *testing.T) {
 	createRaw, _ := json.Marshal(payload)
 
 	if err := initialLeader.service.applyRaftCommand(clusterModels.Command{
-		Type: "replication_policy", Action: "create", Data: createRaw,
+		Type: "replication_policy", Action: "create_v2", Data: createRaw,
 	}); err != nil {
 		t.Fatalf("initial leader create: %v", err)
 	}
@@ -210,7 +210,7 @@ func TestIntegrationRaftReplicationPolicyThreeNodeFailover(t *testing.T) {
 	createRaw2, _ := json.Marshal(payload2)
 
 	if err := newLeader.service.applyRaftCommand(clusterModels.Command{
-		Type: "replication_policy", Action: "create", Data: createRaw2,
+		Type: "replication_policy", Action: "create_v2", Data: createRaw2,
 	}); err != nil {
 		t.Fatalf("new leader create: %v", err)
 	}
@@ -250,6 +250,7 @@ func TestIntegrationRaftReplicationOwnershipAndTargetReadiness(t *testing.T) {
 		&clusterModels.GuestIdentityClaim{},
 	)
 	leader := waitForClusterRaftLeader(t, nodes, 8*time.Second)
+	recordCurrentProtocolEverywhere(t, nodes)
 
 	now := time.Now().UTC()
 	for _, node := range nodes {

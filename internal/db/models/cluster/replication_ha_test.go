@@ -38,14 +38,6 @@ func TestReplicationHAActionsRequireProtocol8(t *testing.T) {
 			t.Fatalf("%s/%s protocol=%d", action[0], action[1], got)
 		}
 	}
-	for _, action := range [][2]string{
-		{"replication_policy_transition", "begin"},
-		{"replication_ownership_transition", "commit_v3"},
-	} {
-		if got := fsm.Protocol(action[0], action[1]); got >= ReplicationHAProtocol {
-			t.Fatalf("shipped action %s/%s moved to protocol %d", action[0], action[1], got)
-		}
-	}
 }
 
 func TestReplicationNodeFreezeRoundTrip(t *testing.T) {
@@ -180,10 +172,6 @@ func TestReplicationOwnershipTransitionV4RefusedWhileDisarmed(t *testing.T) {
 	payload := ownershipCommitPayload()
 	if err := applyReplicationOwnershipTransitionV4(db, &payload); !errors.Is(err, ErrReplicationHADisarmed) {
 		t.Fatalf("commit_v4 must wait for HA to be armed, got %v", err)
-	}
-	v3 := ownershipCommitPayload()
-	if err := applyReplicationOwnershipTransitionV3(db, &v3); err != nil {
-		t.Fatalf("commit_v3 keeps its semantics: %v", err)
 	}
 }
 
