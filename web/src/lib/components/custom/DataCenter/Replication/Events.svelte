@@ -1,5 +1,6 @@
 <script lang="ts">
 	import {
+		getReplicationEvent,
 		getReplicationEventProgress,
 		listReplicationEvents,
 		listReplicationPolicies
@@ -28,6 +29,7 @@
 	import { toast } from 'svelte-sonner';
 	import type { CellComponent } from 'tabulator-tables';
 	import SpanWithIcon from '$lib/components/custom/SpanWithIcon.svelte';
+	import { messageText, reasonText } from '$lib/components/zen/Datacenter/Replication/text';
 
 	interface Data {
 		policies: ReplicationPolicy[];
@@ -53,8 +55,11 @@
 	let outputModal = $state({
 		open: false,
 		title: '',
-		output: ''
+		output: '',
+		loading: false
 	});
+	let outputRequest = 0;
+	let listedNodeId = $state<string | null>(null);
 
 	// svelte-ignore state_referenced_locally
 	let policies = resource(
@@ -70,11 +75,13 @@
 	// svelte-ignore state_referenced_locally
 	let events = resource(
 		() => `replication-events-${filterPolicyId || 'all'}-${selectedNodeId || 'auto'}`,
-		async () => {
+		async (_key, _previousKey, { signal }) => {
 			const policyId = Number.parseInt(filterPolicyId, 10);
 			const numeric = Number.isFinite(policyId) ? policyId : undefined;
 			const nodeId = selectedNodeId || (numeric ? policyNodeIDByID[numeric] : undefined);
 			const res = await listReplicationEvents(200, numeric, nodeId);
+			if (signal.aborted) throw new DOMException('Superseded', 'AbortError');
+			listedNodeId = nodeId || '';
 			updateCache('replication-events', res);
 			return res;
 		},
@@ -269,9 +276,6 @@
 		replication_target_readonly_hardening_failed: {
 			label: 'Could not apply target read-only protection'
 		},
-		replication_target_diverged_requires_staged_reseed: {
-			label: 'Target diverged and requires reseeding'
-		},
 		replication_source_snapshot_clone_dependency: {
 			label:
 				'Replication is blocked by a cloned source snapshot; remove or promote the listed clone, then retry'
@@ -419,6 +423,7 @@
 	});
 
 	let progressEventId = $state(0);
+	let progressNodeId: string | undefined = undefined;
 	let progressModal = $state({
 		open: false,
 		error: ''
@@ -430,8 +435,7 @@
 			if (!open || eventId <= 0) return null;
 
 			try {
-				const nodeId = selectedEvent ? (selectedEvent.sourceNodeId || '').trim() : undefined;
-				const res = await getReplicationEventProgress(eventId, nodeId || undefined);
+				const res = await getReplicationEventProgress(eventId, progressNodeId);
 				progressModal.error = '';
 				return res;
 			} catch (error: unknown) {
@@ -473,12 +477,22 @@
 		}
 	});
 
+	let eventsBusy = $derived(events.current.some((event) => isInProgressStatus(event.status)));
+
+	useInterval(() => (eventsBusy ? 5_000 : 30_000), {
+		callback: () => {
+			if (!storage.visible || events.loading) return;
+			events.refetch();
+		}
+	});
+
 	function isInProgressStatus(status: string): boolean {
 		switch ((status || '').toLowerCase()) {
 			case 'running':
 			case 'demoting':
 			case 'catchup':
 			case 'promoting':
+			case 'rolling_back':
 				return true;
 			default:
 				return false;
@@ -495,6 +509,8 @@
 				return { icon: 'mdi:sync', label: 'Catching Up', className: 'text-indigo-500' };
 			case 'promoting':
 				return { icon: 'mdi:arrow-expand-right', label: 'Promoting', className: 'text-sky-500' };
+			case 'rolling_back':
+				return { icon: 'mdi:backup-restore', label: 'Rolling Back', className: 'text-yellow-500' };
 			case 'active':
 				return { icon: 'mdi:check-decagram', label: 'Active', className: 'text-green-500' };
 			case 'success':
@@ -503,6 +519,12 @@
 				return { icon: 'mdi:close-circle', label: 'Failed', className: 'text-red-500' };
 			case 'degraded':
 				return { icon: 'mdi:alert-circle-outline', label: 'Degraded', className: 'text-amber-500' };
+			case 'interrupted':
+				return {
+					icon: 'mdi:alert-octagon-outline',
+					label: 'Interrupted',
+					className: 'text-amber-500'
+				};
 			default:
 				return {
 					icon: 'mdi:help-circle-outline',
@@ -523,6 +545,10 @@
 	function openProgress() {
 		if (!selectedEvent || selectedEventId <= 0) return;
 		progressEventId = selectedEventId;
+		progressNodeId =
+			listedNodeId !== null
+				? listedNodeId || undefined
+				: (selectedEvent.sourceNodeId || '').trim() || undefined;
 		progressModal.open = true;
 		progressModal.error = '';
 		progressEvent.refetch();
@@ -535,11 +561,26 @@
 		errorModal.error = selectedEvent.error;
 	}
 
-	function openOutput() {
-		if (!selectedEvent || !selectedEvent.output) return;
+	async function openOutput() {
+		if (!selectedEvent) return;
+		const event = selectedEvent;
+		const request = ++outputRequest;
 		outputModal.open = true;
-		outputModal.title = `Event #${selectedEvent.id}`;
-		outputModal.output = selectedEvent.output;
+		outputModal.title = `Event #${event.id}`;
+		outputModal.output = '';
+		outputModal.loading = true;
+		try {
+			const res = await getReplicationEvent(event.id, event.scope, listedNodeId || undefined);
+			if (request !== outputRequest) return;
+			outputModal.output = res.output || '';
+			outputModal.loading = false;
+		} catch (_error) {
+			if (request !== outputRequest) return;
+			outputModal.loading = false;
+			if (!outputModal.open) return;
+			outputModal.open = false;
+			toast.error('The event log couldn’t be loaded.', { position: 'bottom-center' });
+		}
 	}
 
 	async function copyError() {
@@ -622,11 +663,10 @@
 			guestType: event.guestType,
 			workload: workloadLabel(event.guestType || '', event.guestId || 0),
 			path: eventPath(event),
-			message: eventMessageLabel(event.message || ''),
+			message: messageText(event.message || '') || '-',
 			startedAt: event.startedAt,
 			finishedAt: event.completedAt || null,
-			error: event.error || '',
-			output: event.output || ''
+			error: event.error || ''
 		})),
 		columns: eventColumns
 	}));
@@ -687,13 +727,7 @@
 			</div>
 		</Button>
 
-		<Button
-			size="sm"
-			variant="outline"
-			class="h-6"
-			onclick={openOutput}
-			disabled={!selectedEvent || !selectedEvent.output}
-		>
+		<Button size="sm" variant="outline" class="h-6" onclick={openOutput} disabled={!selectedEvent}>
 			<div class="flex items-center">
 				<span class="icon-[mdi--file-document-outline] mr-1 h-4 w-4"></span>
 				<span>Output</span>
@@ -858,11 +892,19 @@
 		</Dialog.Header>
 
 		<div class="max-h-[60vh] overflow-auto rounded-md border bg-muted/20 p-3">
-			<pre class="whitespace-pre-wrap break-words text-xs">{outputModal.output || '-'}</pre>
+			{#if outputModal.loading}
+				<div class="text-sm text-muted-foreground">Loading output...</div>
+			{:else}
+				<pre class="whitespace-pre-wrap break-words text-xs">{outputModal.output || '-'}</pre>
+			{/if}
 		</div>
 
 		<Dialog.Footer>
-			<Button variant="outline" onclick={copyOutput}>Copy</Button>
+			<Button
+				variant="outline"
+				onclick={copyOutput}
+				disabled={outputModal.loading || !outputModal.output}>Copy</Button
+			>
 			<Button variant="outline" onclick={() => (outputModal.open = false)}>Close</Button>
 		</Dialog.Footer>
 	</Dialog.Content>
@@ -874,8 +916,16 @@
 			<Dialog.Title>Event Error - {errorModal.title}</Dialog.Title>
 		</Dialog.Header>
 
-		<div class="max-h-[45vh] overflow-auto rounded-md border bg-muted/20 p-3">
-			<pre class="whitespace-pre-wrap break-words text-xs">{errorModal.error || '-'}</pre>
+		{@const reason = reasonText(errorModal.error || '')}
+		<div class="max-h-[45vh] space-y-3 overflow-auto rounded-md border bg-muted/20 p-3">
+			<p class="whitespace-pre-wrap break-words text-sm">{reason || errorModal.error || '-'}</p>
+			{#if errorModal.error && reason !== errorModal.error.trim()}
+				<div class="space-y-1 border-t pt-3">
+					<div class="text-xs font-medium text-muted-foreground">Technical Details</div>
+					<pre
+						class="whitespace-pre-wrap break-words font-mono text-xs text-muted-foreground">{errorModal.error}</pre>
+				</div>
+			{/if}
 		</div>
 
 		<Dialog.Footer>

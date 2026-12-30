@@ -81,6 +81,7 @@ type Container struct {
 	Annotations    map[string]string `json:"annotations" gorm:"serializer:json"`
 	ExtraHosts     []string          `json:"extraHosts" gorm:"serializer:json"`
 	ShmSize        string            `json:"shmSize"`
+	DevFSRuleset   string            `json:"devfsRuleset"`
 	StartAtBoot    bool              `json:"startAtBoot"`
 	StartOrder     int               `json:"startOrder"`
 	AutoSnapshot   bool              `json:"autoSnapshot" gorm:"not null;default:true"`

@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	clusterModels "github.com/alchemillahq/sylve/internal/db/models/cluster"
@@ -225,6 +226,11 @@ func canNodeMutateProtectedGuest(
 		return false, nil
 	}
 
+	if haState, err := clusterModels.CurrentReplicationHAState(db); err == nil &&
+		haState.State != clusterModels.ReplicationHAStateArmed && haState.Mode == clusterModels.ReplicationHAModeIgnore {
+		return true, nil
+	}
+
 	if policy.OwnerEpoch == 0 {
 		return false, fmt.Errorf("replication_policy_owner_epoch_missing")
 	}
@@ -250,7 +256,11 @@ func canNodeMutateProtectedGuest(
 		return false, fmt.Errorf("replication_lease_guest_mismatch")
 	}
 
-	if time.Now().UTC().After(lease.ExpiresAt) {
+	if checker := replicationAuthorityChecker.Load(); checker != nil && *checker != nil {
+		if !(*checker)(policy.ID, policy.OwnerEpoch) {
+			return false, nil
+		}
+	} else if time.Now().UTC().After(lease.ExpiresAt) {
 		return false, nil
 	}
 
@@ -277,6 +287,24 @@ func replicationPolicyTransitionInProgress(state string) bool {
 	}
 }
 
+var replicationAuthorityChecker atomic.Pointer[func(uint, uint64) bool]
+
+func SetReplicationAuthorityChecker(fn func(policyID uint, ownerEpoch uint64) bool) {
+	replicationAuthorityChecker.Store(&fn)
+}
+
+var protectedGuestStartObserver atomic.Pointer[func(string, uint)]
+
+func SetProtectedGuestStartObserver(fn func(guestType string, guestID uint)) {
+	protectedGuestStartObserver.Store(&fn)
+}
+
 func CanNodeStartProtectedGuest(db *gorm.DB, guestType string, guestID uint, localNodeID string) (bool, error) {
-	return canNodeMutateProtectedGuest(db, guestType, guestID, localNodeID, "", "start", "")
+	allowed, err := canNodeMutateProtectedGuest(db, guestType, guestID, localNodeID, "", "start", "")
+	if allowed && err == nil {
+		if observer := protectedGuestStartObserver.Load(); observer != nil && *observer != nil {
+			(*observer)(strings.TrimSpace(strings.ToLower(guestType)), guestID)
+		}
+	}
+	return allowed, err
 }

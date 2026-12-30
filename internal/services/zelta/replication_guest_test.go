@@ -155,10 +155,10 @@ func TestDemoteReplicationPolicyUsesAuthorizedVMTransitionAction(t *testing.T) {
 	if vmRuntime.ordinaryActions != 0 {
 		t.Fatalf("ordinary VM actions = %d, want 0", vmRuntime.ordinaryActions)
 	}
-	if vmRuntime.transitionActions != 1 || vmRuntime.transitionAction != "stop" ||
+	if vmRuntime.transitionActions != 1 || vmRuntime.transitionAction != "shutdown" ||
 		vmRuntime.transitionRunID != policy.TransitionRunID {
 		t.Fatalf(
-			"transition VM action = calls:%d action:%q run:%q, want calls:1 action:stop run:%q",
+			"transition VM action = calls:%d action:%q run:%q, want calls:1 action:shutdown run:%q",
 			vmRuntime.transitionActions,
 			vmRuntime.transitionAction,
 			vmRuntime.transitionRunID,

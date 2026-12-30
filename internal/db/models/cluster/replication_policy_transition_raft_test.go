@@ -42,7 +42,7 @@ func TestFSMDispatcherReplicationPolicyTransitionCommands(t *testing.T) {
 			},
 		})
 		if err := applyFSMCommand(t, fsm, Command{
-			Type: "replication_policy_transition", Action: "begin", Data: beginRaw,
+			Type: "replication_policy_transition", Action: "begin_v2", Data: beginRaw,
 		}); err != nil {
 			t.Fatalf("begin transition failed: %v", err)
 		}

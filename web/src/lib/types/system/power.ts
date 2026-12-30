@@ -148,7 +148,9 @@ export const PowerPreflightSchema = z.object({
 	targetNodes: list(z.object({ id: z.string(), hostname: z.string() })),
 	estimatedSeconds: z.number().int().default(0),
 	blockers: list(PowerBlockerSchema),
-	warnings: list(PowerWarningSchema)
+	warnings: list(PowerWarningSchema),
+	shutdownPolicy: z.string().default(''),
+	suggestHandoff: z.boolean().default(false)
 });
 
 export const PowerStartedGuestSchema = z.object({

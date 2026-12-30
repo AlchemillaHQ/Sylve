@@ -39,7 +39,7 @@ func (*disposableReplicationGuestDriver) demote(context.Context, uint, string) e
 	return nil
 }
 
-func (*disposableReplicationGuestDriver) selfFence(context.Context, uint, uint, string, string, string) {
+func (*disposableReplicationGuestDriver) selfFence(context.Context, uint, uint, string, string, string, bool) {
 }
 
 func TestIntegrationRaftFollowerClaimRepublishesAfterApplyLag(t *testing.T) {
@@ -91,14 +91,12 @@ func TestIntegrationRaftFollowerClaimRepublishesAfterApplyLag(t *testing.T) {
 	service.Cluster = owner.cService
 	if err := service.validateLocalReplicationPolicyLease(&policy); err == nil ||
 		!strings.Contains(err.Error(), "replication_lease_expired") {
-		t.Fatalf("startup lease was not a fenced baseline: %v", err)
+		t.Fatalf("a lease without a token must not grant authority: %v", err)
 	}
-	for _, node := range fx.Nodes {
-		if err := node.db.Model(&clusterModels.ReplicationLease{}).
-			Where("policy_id = ?", policy.ID).Update("version", 2).Error; err != nil {
-			t.Fatalf("advance lease on %s: %v", node.id, err)
-		}
-	}
+	grantTestReplicationAuthority(t, service, clusterModels.ReplicationLease{
+		PolicyID: policy.ID, GuestType: policy.GuestType, GuestID: policy.GuestID,
+		OwnerNodeID: owner.id, OwnerEpoch: policy.OwnerEpoch, Version: 1,
+	})
 	var queued []replicationJobPayload
 	service.replicationOperationEnqueue = func(_ context.Context, name string, payload any) error {
 		if name != replicationJobQueueName {
@@ -197,9 +195,11 @@ func TestIntegrationRaftFollowerClaimRepublishesAfterApplyLag(t *testing.T) {
 		return strings.TrimSpace(string(leaderID)) != ""
 	})
 
+	service.setReplicationRuntimeClock(&fakeReplicationRuntimeClock{now: time.Now().Add(replicationRunRepublishInterval + time.Second)})
 	if err := service.RepublishQueuedReplicationRuns(context.Background()); err != nil {
 		t.Fatalf("republish caught-up claim: %v", err)
 	}
+	service.setReplicationRuntimeClock(nil)
 	if len(queued) != 2 || queued[1] != queued[0] {
 		t.Fatalf("republisher changed exact claim: %+v", queued)
 	}
@@ -357,14 +357,12 @@ func TestIntegrationRaftCapturedQueueTokenExecutesExactlyOnce(t *testing.T) {
 	service.Jail = &replicationJailMetadataWriter{}
 	if err := service.validateLocalReplicationPolicyLease(&policy); err == nil ||
 		!strings.Contains(err.Error(), "replication_lease_expired") {
-		t.Fatalf("startup lease was not a fenced baseline: %v", err)
+		t.Fatalf("a lease without a token must not grant authority: %v", err)
 	}
-	for _, node := range fx.Nodes {
-		if err := node.db.Model(&clusterModels.ReplicationLease{}).
-			Where("policy_id = ?", policy.ID).Update("version", 2).Error; err != nil {
-			t.Fatalf("advance lease on %s: %v", node.id, err)
-		}
-	}
+	grantTestReplicationAuthority(t, service, clusterModels.ReplicationLease{
+		PolicyID: policy.ID, GuestType: policy.GuestType, GuestID: policy.GuestID,
+		OwnerNodeID: owner.id, OwnerEpoch: policy.OwnerEpoch, Version: 1,
+	})
 	driver := &disposableReplicationGuestDriver{
 		datasets: []string{"disposable/sylve/jails/8890"},
 	}

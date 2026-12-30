@@ -70,7 +70,7 @@ func TestIntegrationRaftBackupJobPlacementFenceRaceIsDeterministicAcrossMembers(
 		t.Fatalf("marshal policy: %v", err)
 	}
 	if err := leader.service.applyRaftCommand(clusterModels.Command{
-		Type: "replication_policy", Action: "create", Data: policyData,
+		Type: "replication_policy", Action: "create_v2", Data: policyData,
 	}); err != nil {
 		t.Fatalf("commit policy: %v", err)
 	}

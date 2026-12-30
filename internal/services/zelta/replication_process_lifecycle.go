@@ -16,16 +16,21 @@ import (
 	"time"
 
 	clusterModels "github.com/alchemillahq/sylve/internal/db/models/cluster"
+	"github.com/alchemillahq/sylve/internal/logger"
 	"gorm.io/gorm"
 )
 
 const replicationProcessFenceTimeout = 2*replicationLeaseRenewalInterval + replicationSelfFenceInterval
 
+var ErrReplicationStartupDeferred = errors.New("replication_startup_authority_deferred_until_listeners_start")
+
 func (s *Service) resetReplicationProcessAuthority() {
 	s.replicationFenceMu.Lock()
-	s.replicationLeaseAuthorities = make(map[uint]replicationLeaseAuthority)
 	s.replicationStartupReady = false
 	s.replicationFenceMu.Unlock()
+	s.fencing.mu.Lock()
+	s.fencing.authorities = make(map[uint]replicationTokenAuthority)
+	s.fencing.mu.Unlock()
 }
 
 func (s *Service) setReplicationStartupReady(ready bool) {
@@ -61,6 +66,11 @@ func (s *Service) PrepareReplicationStartup(ctx context.Context) error {
 	if ctx == nil {
 		ctx = context.Background()
 	}
+	reconcileCtx, reconcileCancel := context.WithTimeout(ctx, replicationTombstoneReconcileTimeout)
+	if err := s.reconcileReplicationTombstones(reconcileCtx); err != nil {
+		logger.L.Warn().Err(err).Msg("replication_startup_tombstone_reconcile_failed")
+	}
+	reconcileCancel()
 	ctx, cancel := context.WithTimeout(ctx, replicationProcessFenceTimeout)
 	defer cancel()
 
@@ -69,10 +79,10 @@ func (s *Service) PrepareReplicationStartup(ctx context.Context) error {
 	if localNodeID == "" {
 		return fmt.Errorf("replication_startup_local_node_id_unavailable")
 	}
+	s.beginReplicationFencingGrace(ctx, localNodeID)
 	if err := s.selfFenceReplicationLeasesForLocalNode(ctx, localNodeID, false); err != nil {
 		return fmt.Errorf("replication_startup_cold_fence_failed: %w", err)
 	}
-
 	policyIDs, err := s.localOwnedReplicationPolicyIDs(ctx, localNodeID)
 	if err != nil {
 		return fmt.Errorf("replication_startup_policy_query_failed: %w", err)
@@ -80,6 +90,9 @@ func (s *Service) PrepareReplicationStartup(ctx context.Context) error {
 	if len(policyIDs) == 0 {
 		s.setReplicationStartupReady(true)
 		return nil
+	}
+	if !s.Cluster.LocalNodeIsLeader() && s.deferReplicationStartupAuthorityOnce() {
+		return ErrReplicationStartupDeferred
 	}
 
 	renewalAttempted := false
@@ -116,6 +129,9 @@ func (s *Service) PrepareReplicationStartup(ctx context.Context) error {
 				return fmt.Errorf("replication_startup_authority_apply_failed: %w", err)
 			}
 			s.setReplicationStartupReady(true)
+			if err := s.completeReplicationUnfreeze(ctx, localNodeID); err != nil {
+				logger.L.Debug().Err(err).Msg("replication_unfreeze_deferred")
+			}
 			return nil
 		}
 
@@ -152,8 +168,37 @@ func (s *Service) CanAutostartReplicationGuest(guestType string, guestID uint) (
 	return s.validateLocalReplicationPolicyLease(&policy) == nil, nil
 }
 
+func (s *Service) deferReplicationStartupAuthorityOnce() bool {
+	s.fencing.mu.Lock()
+	defer s.fencing.mu.Unlock()
+	if s.fencing.startupDefers > 0 {
+		return false
+	}
+	s.fencing.startupDefers++
+	return true
+}
+
+func (s *Service) ShutdownReplicationFencing(ctx context.Context) error {
+	if s == nil || s.Fencer == nil || s.Cluster == nil {
+		return nil
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	ctx, cancel := context.WithTimeout(ctx, replicationProcessFenceTimeout)
+	defer cancel()
+	localNodeID := strings.TrimSpace(s.Cluster.LocalNodeID())
+	if localNodeID == "" {
+		return fmt.Errorf("replication_shutdown_local_node_id_unavailable")
+	}
+	return s.stopReplicationFencingForShutdown(ctx, localNodeID)
+}
+
 func (s *Service) FenceReplicationShutdown(ctx context.Context) error {
 	if s == nil {
+		return nil
+	}
+	if s.replicationFrozenForShutdown() {
 		return nil
 	}
 	if ctx == nil {

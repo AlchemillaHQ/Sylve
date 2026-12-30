@@ -53,7 +53,7 @@ under sponsorship from the FreeBSD Foundation.
 
 {#snippet text(
 	field: Field | null,
-	key: 'workDir' | 'user',
+	key: 'workDir' | 'user' | 'shmSize',
 	label: string,
 	help: string,
 	placeholder: string
@@ -74,33 +74,44 @@ under sponsorship from the FreeBSD Foundation.
 	</FieldBlock>
 {/snippet}
 
-<div class="grid gap-4 sm:grid-cols-2">
-	{@render area(
-		null,
-		'command',
-		'Command',
-		'Replaces the image’s command, one argument per line. Leave it empty to use the image’s own.',
-		'/usr/local/bin/redis-server\n--appendonly\nyes'
-	)}
-	{@render area(
-		null,
-		'entrypoint',
-		'Entrypoint',
-		'Replaces the image’s entrypoint, one argument per line. Leave it empty to use the image’s own.',
-		'/bin/sh\n-c'
-	)}
-	{@render text(
-		'workDir',
-		'workDir',
-		'Working Directory',
-		'The directory the command runs in, as an absolute path. Leave it empty to use the image’s own.',
-		'/srv/app'
-	)}
-	{@render text(
-		null,
-		'user',
-		'User',
-		'The user, or UID[:GID], the command runs as. Leave it empty to use the image’s own.',
-		'1000:1000'
-	)}
+<div class="grid gap-4">
+	<div class="grid gap-4 sm:grid-cols-2">
+		{@render area(
+			null,
+			'command',
+			'Command',
+			'Replaces the image’s command, one argument per line. Leave it empty to use the image’s own.',
+			'/usr/local/bin/redis-server\n--appendonly\nyes'
+		)}
+		{@render area(
+			null,
+			'entrypoint',
+			'Entrypoint',
+			'Replaces the image’s entrypoint, one argument per line. Leave it empty to use the image’s own.',
+			'/bin/sh\n-c'
+		)}
+	</div>
+	<div class="grid gap-4 sm:grid-cols-3">
+		{@render text(
+			'workDir',
+			'workDir',
+			'Working Directory',
+			'The directory the command runs in, as an absolute path. Leave it empty to use the image’s own.',
+			'/srv/app'
+		)}
+		{@render text(
+			null,
+			'user',
+			'User',
+			'The user, or UID[:GID], the command runs as. Leave it empty to use the image’s own.',
+			'1000:1000'
+		)}
+		{@render text(
+			'shmSize',
+			'shmSize',
+			'Shared Memory Size',
+			'The size of /dev/shm, mostly needed by Linux apps. Leave it empty for Podman’s default.',
+			'64m'
+		)}
+	</div>
 </div>

@@ -212,6 +212,11 @@ func (s *Service) Create(ctx context.Context, req containerServiceInterfaces.Cre
 		}
 		cleanup := context.WithoutCancel(ctx)
 		_ = s.remove(cleanup, record)
+		if strings.TrimSpace(record.DevFSRuleset) != "" {
+			if cleanupErr := s.syncContainerDevFSRules(record.OCID, ""); cleanupErr != nil {
+				err = errors.Join(err, cleanupErr)
+			}
+		}
 		s.destroyDatasets(cleanup, createdVolumes)
 		if deleteErr := s.DB.WithContext(cleanup).Delete(&record).Error; deleteErr != nil {
 			err = errors.Join(err, deleteErr)
@@ -236,6 +241,11 @@ func (s *Service) Create(ctx context.Context, req containerServiceInterfaces.Cre
 	createdVolumes = append(createdVolumes, created...)
 	if err != nil {
 		return err
+	}
+	if strings.TrimSpace(record.DevFSRuleset) != "" {
+		if err = s.syncContainerDevFSRules(record.OCID, record.DevFSRuleset); err != nil {
+			return err
+		}
 	}
 	if record.RuntimeID, err = s.createRuntime(ctx, record, sources); err != nil {
 		return err
@@ -548,12 +558,8 @@ func (s *Service) Update(ctx context.Context, ocid uint, spec containerServiceIn
 
 	state, _ := s.runtimeState(ctx, previous)
 	running := state != nil && state.State == "running"
-	if err := s.remove(ctx, previous); err != nil {
-		return err
-	}
-	if updated.RuntimeID, err = s.createRuntime(ctx, updated, sources); err != nil {
+	restorePrevious := func() {
 		restore := context.WithoutCancel(ctx)
-		s.destroyDatasets(restore, createdVolumes)
 		if oldSources, _, resolveErr := s.resolveMounts(restore, &previous); resolveErr == nil {
 			if id, restoreErr := s.createRuntime(restore, previous, oldSources); restoreErr == nil {
 				removeLimits(restore, previous.RuntimeID)
@@ -565,6 +571,23 @@ func (s *Service) Update(ctx context.Context, ocid uint, spec containerServiceIn
 				}
 			}
 		}
+	}
+	if err := s.remove(ctx, previous); err != nil {
+		return err
+	}
+	if updated.DevFSRuleset != previous.DevFSRuleset || strings.TrimSpace(updated.DevFSRuleset) != "" {
+		if err := s.syncContainerDevFSRules(updated.OCID, updated.DevFSRuleset); err != nil {
+			restorePrevious()
+			return err
+		}
+	}
+	if updated.RuntimeID, err = s.createRuntime(ctx, updated, sources); err != nil {
+		restore := context.WithoutCancel(ctx)
+		s.destroyDatasets(restore, createdVolumes)
+		if updated.DevFSRuleset != previous.DevFSRuleset {
+			_ = s.syncContainerDevFSRules(previous.OCID, previous.DevFSRuleset)
+		}
+		restorePrevious()
 		return err
 	}
 	removeLimits(ctx, previous.RuntimeID)
@@ -635,6 +658,11 @@ func (s *Service) delete(ctx context.Context, ocid uint, deleteVolumes, folders 
 
 	if err := s.remove(ctx, record); err != nil {
 		return err
+	}
+	if strings.TrimSpace(record.DevFSRuleset) != "" {
+		if err := s.syncContainerDevFSRules(ocid, ""); err != nil {
+			return err
+		}
 	}
 	removeLimits(ctx, record.RuntimeID)
 	s.forgetSnapshots(ctx, ocid)

@@ -230,7 +230,7 @@ func TestEnsureAndPublishLocalSSHIdentityClusterNotEnabled(t *testing.T) {
 	}
 }
 
-func TestLegacySSHPortIsRepublishedThroughRaft(t *testing.T) {
+func TestSSHIdentityIsRepublishedThroughRaftOnlyWhenItChanges(t *testing.T) {
 	t.Setenv("SYLVE_DATA_PATH", t.TempDir())
 	detail := (&Service{}).Detail()
 	if detail == nil || strings.TrimSpace(detail.NodeID) == "" {
@@ -249,24 +249,47 @@ func TestLegacySSHPortIsRepublishedThroughRaft(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := db.Create(&clusterModels.ClusterSSHIdentity{
-		NodeUUID: detail.NodeID, SSHUser: "root", SSHHost: "192.0.2.10", SSHPort: 8122, PublicKey: publicKey,
-	}).Error; err != nil {
-		t.Fatal(err)
+	current := clusterModels.ClusterSSHIdentity{
+		NodeUUID: detail.NodeID, SSHUser: "root", SSHHost: "192.0.2.10", SSHPort: ClusterEmbeddedSSHPort,
+		PublicKey: publicKey, CertPin: service.localCertPin(),
+	}
+	if current.CertPin == "" {
+		t.Fatal("the node has no certificate pin")
 	}
 
-	before := instance.AppliedIndex()
-	if err := service.EnsureAndPublishLocalSSHIdentity(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	var identity clusterModels.ClusterSSHIdentity
-	if err := db.First(&identity, "node_uuid = ?", detail.NodeID).Error; err != nil {
-		t.Fatal(err)
-	}
-	if identity.SSHPort != ClusterEmbeddedSSHPort || instance.AppliedIndex() <= before {
-		t.Fatalf("port = %d, applied %d → %d; want %d through Raft", identity.SSHPort, before, instance.AppliedIndex(), ClusterEmbeddedSSHPort)
-	}
-	if identity.CertPin == "" || identity.CertPin != service.localCertPin() {
-		t.Fatalf("published pin %q, want this node's %q", identity.CertPin, service.localCertPin())
+	for _, tc := range []struct {
+		name    string
+		stale   func(*clusterModels.ClusterSSHIdentity)
+		publish bool
+	}{
+		{name: "another port", stale: func(i *clusterModels.ClusterSSHIdentity) { i.SSHPort = 8122 }, publish: true},
+		{name: "missing pin", stale: func(i *clusterModels.ClusterSSHIdentity) { i.CertPin = "" }, publish: true},
+		{name: "unchanged", stale: func(*clusterModels.ClusterSSHIdentity) {}, publish: false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			stored := current
+			tc.stale(&stored)
+			if err := db.Where("node_uuid = ?", detail.NodeID).Delete(&clusterModels.ClusterSSHIdentity{}).Error; err != nil {
+				t.Fatal(err)
+			}
+			if err := db.Create(&stored).Error; err != nil {
+				t.Fatal(err)
+			}
+
+			before := instance.AppliedIndex()
+			if err := service.EnsureAndPublishLocalSSHIdentity(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			if published := instance.AppliedIndex() > before; published != tc.publish {
+				t.Fatalf("published through Raft = %t, want %t", published, tc.publish)
+			}
+			var identity clusterModels.ClusterSSHIdentity
+			if err := db.First(&identity, "node_uuid = ?", detail.NodeID).Error; err != nil {
+				t.Fatal(err)
+			}
+			if identity.SSHPort != ClusterEmbeddedSSHPort || identity.CertPin != current.CertPin {
+				t.Fatalf("identity port %d pin %q, want %d %q", identity.SSHPort, identity.CertPin, ClusterEmbeddedSSHPort, current.CertPin)
+			}
+		})
 	}
 }

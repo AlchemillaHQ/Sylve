@@ -67,6 +67,11 @@ var replicatedStateManifest = []ReplicatedStateTable{
 	{Table: "cluster_ssh_identities", Model: &ClusterSSHIdentity{}},
 	{Table: "encryption_keys", Model: &EncryptionKey{}},
 	{Table: "node_maintenances", Model: &NodeMaintenance{}},
+	{Table: "node_fences", Model: &NodeFence{}},
+	{Table: "replication_node_freezes", Model: &ReplicationNodeFreeze{}},
+	{Table: "replication_ha_states", Model: &ReplicationHAState{}},
+	{Table: "replication_claims", Model: &ReplicationClaim{}},
+	{Table: "replication_policy_tombstones", Model: &ReplicationPolicyTombstone{}},
 	{Table: "cluster_notes", Model: &ClusterNote{}},
 	{Table: "cluster_options", Model: &ClusterOption{}},
 }

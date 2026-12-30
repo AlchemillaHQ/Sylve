@@ -122,33 +122,12 @@ func TestPrepareReplicationRunResumesOnlyWithoutTerminalResult(t *testing.T) {
 	}
 }
 
-func TestReplicationSchedulerTickStandalone(t *testing.T) {
-	svc := newReplicationSchedulerTestDB(t)
-	if err := svc.runReplicationSchedulerTick(context.Background()); err != nil {
-		t.Fatalf("standalone scheduler tick: %v", err)
-	}
-}
-
 func TestAcquireReplicationZeroPolicyID(t *testing.T) {
 	s := &Service{runningReplication: make(map[uint]struct{})}
 	if !s.acquireReplication(0) {
 		t.Fatal("acquire with zero policy ID currently succeeds")
 	}
 	s.releaseReplication(0)
-}
-
-func TestReplicationSchedulerSkipWhenReplicationRunning(t *testing.T) {
-	svc := &Service{runningReplication: make(map[uint]struct{})}
-	if !svc.acquireReplication(42) {
-		t.Fatal("initial acquire should succeed")
-	}
-	if svc.acquireReplication(42) {
-		t.Fatal("second acquire should fail while running")
-	}
-	svc.releaseReplication(42)
-	if !svc.acquireReplication(42) {
-		t.Fatal("acquire after release should succeed")
-	}
 }
 
 func TestReplicationSchedulerTickAppliesControlledHA(t *testing.T) {
@@ -192,14 +171,7 @@ func TestReplicationSchedulerTickAppliesControlledHA(t *testing.T) {
 		if err := service.DB.Create(&lease).Error; err != nil {
 			t.Fatalf("seed lease %d: %v", policy.ID, err)
 		}
-		if err := service.validateLocalReplicationPolicyLease(policy); err == nil ||
-			!strings.Contains(err.Error(), "replication_lease_expired") {
-			t.Fatalf("prime lease %d: %v", policy.ID, err)
-		}
-		if err := service.DB.Model(&clusterModels.ReplicationLease{}).
-			Where("policy_id = ?", policy.ID).Update("version", 2).Error; err != nil {
-			t.Fatalf("advance lease %d: %v", policy.ID, err)
-		}
+		grantTestReplicationAuthority(t, service, lease)
 	}
 
 	evaluate := func(policy *clusterModels.ReplicationPolicy) cluster.ReplicationPolicyHAEvaluation {

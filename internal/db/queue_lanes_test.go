@@ -25,6 +25,7 @@ func TestResolveQueueLane(t *testing.T) {
 		{name: "zelta backup", job: "zelta-backup-run", expected: queueLaneZeltaID},
 		{name: "zelta restore", job: "zelta-restore-run", expected: queueLaneZeltaID},
 		{name: "zelta replication", job: "zelta-replication-run", expected: queueLaneZeltaID},
+		{name: "zelta failover", job: "zelta-replication-failover", expected: queueLaneZeltaControlID},
 		{name: "disk smart maintenance", job: "disk-smart-scheduler-tick", expected: queueLaneMaintenanceID},
 		{name: "zfs scrub tick", job: "zfs_scrub_scheduler_tick", expected: queueLaneMaintenanceID},
 		{name: "zfs scrub event", job: "zfs_scrub_event_deliver", expected: queueLaneMaintenanceID},

@@ -12,6 +12,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -33,11 +34,12 @@ const (
 )
 
 type PeerRemovalDependency struct {
-	Kind  string `json:"kind"`
-	ID    string `json:"id"`
-	Name  string `json:"name,omitempty"`
-	Role  string `json:"role,omitempty"`
-	State string `json:"state,omitempty"`
+	Kind       string `json:"kind"`
+	ID         string `json:"id"`
+	Name       string `json:"name,omitempty"`
+	Role       string `json:"role,omitempty"`
+	State      string `json:"state,omitempty"`
+	Resolution string `json:"resolution,omitempty"`
 }
 
 type PeerRemovalConflict struct {
@@ -149,6 +151,7 @@ func (s *Service) replicatedPeerRemovalDependencies(ctx context.Context, nodeID 
 		}
 		sort.Strings(roles)
 		appendPeerRemovalDependency(&dependencies, PeerRemovalDependencyReplicationPolicy, policy.ID, policy.Name, strings.Join(roles, ","), policy.TransitionState)
+		dependencies[len(dependencies)-1].Resolution = peerRemovalPolicyResolution(roles)
 	}
 
 	var leases []clusterModels.ReplicationLease
@@ -240,4 +243,24 @@ func (s *Service) replicatedPeerRemovalDependencies(ctx context.Context, nodeID 
 		return left.State < right.State
 	})
 	return dependencies, nil
+}
+
+const (
+	PeerRemovalResolutionClaimOrForceDelete = "claim_or_force_delete"
+	PeerRemovalResolutionEditPolicy         = "edit_policy"
+	PeerRemovalResolutionWaitForTransition  = "wait_for_transition"
+	PeerRemovalResolutionRemoveTarget       = "remove_target"
+	PeerRemovalResolutionMoveOrDelete       = "move_or_delete"
+)
+
+func peerRemovalPolicyResolution(roles []string) string {
+	switch {
+	case slices.Contains(roles, "active_owner"):
+		return PeerRemovalResolutionClaimOrForceDelete
+	case slices.ContainsFunc(roles, func(role string) bool { return strings.HasPrefix(role, "transition_") }):
+		return PeerRemovalResolutionWaitForTransition
+	case slices.Contains(roles, "source"):
+		return PeerRemovalResolutionEditPolicy
+	}
+	return PeerRemovalResolutionRemoveTarget
 }

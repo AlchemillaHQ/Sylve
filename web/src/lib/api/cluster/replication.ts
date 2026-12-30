@@ -1,11 +1,15 @@
 import {
 	ReplicationEventProgressSchema,
 	ReplicationEventSchema,
+	ReplicationHAStatusSchema,
 	ReplicationPolicySchema,
+	ReplicationQuarantineListingSchema,
+	type ReplicationHAStatus,
 	type ReplicationFailoverMode,
 	type ReplicationFailbackMode,
 	type ReplicationGuestType,
 	type ReplicationPolicy,
+	type ReplicationQuarantineListing,
 	type ReplicationSourceMode
 } from '$lib/types/cluster/replication';
 import { APIResponseSchema, type APIResponse } from '$lib/types/common';
@@ -33,6 +37,7 @@ export type ReplicationPolicyInput = {
 	crashRestartMax?: number;
 	poolHealthCheck?: boolean;
 	poolCapacityPct?: number;
+	poolDegradedFailover?: boolean;
 };
 
 export type ReplicationPolicyFailoverInput = {
@@ -40,6 +45,7 @@ export type ReplicationPolicyFailoverInput = {
 	mode: 'safe' | 'force';
 	confirmDataLoss?: boolean;
 	movePinnedSource?: boolean;
+	confirmOwnerOff?: boolean;
 };
 
 export async function listReplicationPolicies(): Promise<ReplicationPolicy[]> {
@@ -91,6 +97,56 @@ export async function failoverReplicationPolicy(
 	);
 }
 
+export type ReplicationClaimInput = {
+	targetNodeId?: string;
+	startGuest?: boolean;
+	confirmOwnerOff?: boolean;
+};
+
+export type ReplicationHAShutdownPolicy = 'conditional' | 'freeze' | 'handoff';
+export type ReplicationHADisarmMode = 'freeze' | 'ignore';
+
+export async function claimReplicationPolicy(
+	id: number,
+	input: ReplicationClaimInput
+): Promise<APIResponse> {
+	return await apiRequestResult(
+		`/cluster/replication/policies/${id}/claim`,
+		APIResponseSchema,
+		'POST',
+		input
+	);
+}
+
+export async function getReplicationHA(): Promise<ReplicationHAStatus> {
+	return await apiRequestData('/cluster/replication/ha', ReplicationHAStatusSchema, 'GET');
+}
+
+export async function disarmReplicationHA(
+	mode: ReplicationHADisarmMode,
+	reason = ''
+): Promise<APIResponse> {
+	return await apiRequestResult('/cluster/replication/ha/disarm', APIResponseSchema, 'POST', {
+		mode,
+		reason
+	});
+}
+
+export async function armReplicationHA(): Promise<APIResponse> {
+	return await apiRequestResult('/cluster/replication/ha/arm', APIResponseSchema, 'POST', {});
+}
+
+export async function setReplicationHAShutdownPolicy(
+	policy: ReplicationHAShutdownPolicy
+): Promise<APIResponse> {
+	return await apiRequestResult(
+		'/cluster/replication/ha/shutdown-policy',
+		APIResponseSchema,
+		'PUT',
+		{ policy }
+	);
+}
+
 export async function listReplicationEvents(
 	limit: number = 200,
 	policyId?: number,
@@ -111,6 +167,22 @@ export async function listReplicationEvents(
 	);
 }
 
+export async function getReplicationEvent(
+	id: number,
+	scope: 'local' | 'transition',
+	nodeId?: string
+): Promise<z.infer<typeof ReplicationEventSchema>> {
+	const params = new URLSearchParams({ scope });
+	if (nodeId && nodeId.trim() !== '') {
+		params.set('nodeId', nodeId.trim());
+	}
+	return await apiRequestData(
+		`/cluster/replication/events/${id}?${params.toString()}`,
+		ReplicationEventSchema,
+		'GET'
+	);
+}
+
 export async function getReplicationEventProgress(
 	id: number,
 	nodeId?: string
@@ -124,4 +196,45 @@ export async function getReplicationEventProgress(
 		url += `?${params.toString()}`;
 	}
 	return await apiRequestData(url, ReplicationEventProgressSchema, 'GET');
+}
+
+export async function forceDeleteReplicationPolicy(id: number, reason = ''): Promise<APIResponse> {
+	return await apiRequestResult(
+		`/cluster/replication/policies/${id}/force-delete`,
+		APIResponseSchema,
+		'POST',
+		{ confirmOwnerLost: true, reason }
+	);
+}
+
+export async function cancelReplicationPolicyDelete(id: number): Promise<APIResponse> {
+	return await apiRequestResult(
+		`/cluster/replication/policies/${id}/cancel-delete`,
+		APIResponseSchema,
+		'POST',
+		{}
+	);
+}
+
+export async function getReplicationQuarantine(): Promise<ReplicationQuarantineListing> {
+	return await apiRequestData(
+		'/cluster/replication/quarantine',
+		ReplicationQuarantineListingSchema,
+		'GET'
+	);
+}
+
+export async function purgeReplicationQuarantine(
+	nodeId: string,
+	dataset: string
+): Promise<APIResponse> {
+	return await apiRequestResult(
+		'/cluster/replication/quarantine/purge',
+		APIResponseSchema,
+		'POST',
+		{
+			nodeId,
+			dataset
+		}
+	);
 }

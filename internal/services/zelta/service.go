@@ -156,23 +156,31 @@ type Service struct {
 
 	migrationVMImportMu sync.Mutex
 
-	replicationMu      sync.Mutex
-	runningReplication map[uint]struct{}
-	transitionMu       sync.Mutex
-	runningTransitions map[uint]struct{}
-	poolDownMisses     map[string]int
-	failoverWarningMu  sync.Mutex
-	failoverWarnings   map[uint]map[string]struct{}
-	forcedPromotionMu  sync.Mutex
-	forcedPromotions   map[uint]replicationForcedPromotionObservation
+	replicationMu       sync.Mutex
+	runningReplication  map[uint]struct{}
+	transitionMu        sync.Mutex
+	runningTransitions  map[uint]struct{}
+	poolDownMisses      map[string]int
+	poolCapacityHits    map[string]int
+	poolHandoffAt       map[uint]time.Time
+	poolHealthNotices   map[string]string
+	relinquishMu        sync.Mutex
+	relinquishedRunning map[uint]replicationRelinquishedGuest
+	failoverWarningMu   sync.Mutex
+	failoverWarnings    map[uint]map[string]struct{}
+	forcedPromotionMu   sync.Mutex
+	forcedPromotions    map[uint]replicationForcedPromotionObservation
 
 	crashRecoveryWarnings map[uint]string
 
 	replicationFenceMu           sync.Mutex
 	replicationFenceObservations map[uint]replicationFenceObservation
-	replicationLeaseAuthorities  map[uint]replicationLeaseAuthority
 	replicationAuthorityEpochs   map[uint]uint64
 	replicationStartupReady      bool
+
+	Fencer         replicationFencer
+	fencing        replicationFencingState
+	leaseRenewalMu sync.Mutex
 
 	workloadOpMu      sync.Mutex
 	runningWorkloadOp map[string]string
@@ -192,6 +200,21 @@ type Service struct {
 
 	runtimeMu    sync.RWMutex
 	runtimeClock replicationRuntimeClock
+
+	runPublishMu sync.Mutex
+	runPublished map[string]time.Time
+
+	transitionWorkers        replicationTransitionWorkers
+	selfFencePassMu          sync.Mutex
+	fenceObservationsWritten []byte
+	liveTransfers            sync.Map
+	tombstoneMu              sync.Mutex
+	tombstonesHandled        map[uint]struct{}
+	transitionLeaderCheck    func() bool
+
+	quarantineMu         sync.Mutex
+	quarantineCheckedAt  time.Time
+	quarantineRemindedAt time.Time
 
 	// Local dataset seams keep host-level ZFS tests scoped to disposable pools.
 	// Production leaves them nil and uses gzfs directly.
@@ -357,12 +380,13 @@ func NewService(
 		runtimeClock:              realReplicationRuntimeClock{},
 
 		replicationFenceObservations: make(map[uint]replicationFenceObservation),
-		replicationLeaseAuthorities:  make(map[uint]replicationLeaseAuthority),
 	}
 	if clusterService != nil {
 		clusterService.SetBackupTargetValidator(service.ValidateTargetReadiness)
 		clusterService.SetBackupTargetHostKeyEnroller(service.EnsureBackupTargetHostKey)
 		service.registerCalls(clusterService)
+		clusterService.SetReplicationTargetPoolCheck(service.validateReplicationTargetPools)
+		clusterService.OnCommandApplied("replication_lease", service.observeReplicationLeaseCommand)
 	}
 	return service
 }

@@ -130,6 +130,10 @@ func CallNode[Req, Resp any](ctx context.Context, s *Service, nodeID, name strin
 	return callNode[Req, Resp](ctx, s, nodeID, name, req, s.AppliedIndex())
 }
 
+func CallNodeNow[Req, Resp any](ctx context.Context, s *Service, nodeID, name string, req Req) (Resp, error) {
+	return callNode[Req, Resp](ctx, s, nodeID, name, req, 0)
+}
+
 // A call that must answer at once passes index 0: a readdress may run with no
 // leader to bring the node up to date.
 func callNode[Req, Resp any](ctx context.Context, s *Service, nodeID, name string, req Req, index uint64) (Resp, error) {
@@ -334,14 +338,29 @@ func (s *Service) registerCalls() {
 		return struct{}{}, s.CommitMemberAddress(ctx, req, issuer)
 	})
 	OnLeader(s, "remove-peer", s.removePeerCall)
+	OnLeader(s, CallReplicationHADisarm, func(_ context.Context, _ string, change clusterModels.ReplicationHAChange) (struct{}, error) {
+		return struct{}{}, s.DisarmReplicationHA(change)
+	})
+	OnLeader(s, CallReplicationHAArm, func(_ context.Context, _ string, change clusterModels.ReplicationHAChange) (struct{}, error) {
+		return struct{}{}, s.StartArmingReplicationHA(change)
+	})
 	OnLeader(s, "backup-target-host-key", s.installBackupTargetHostKeyCall)
 	OnLeader(s, "replication-run-claim", s.replicationRunClaimCall)
 	OnLeader(s, "backup-job-operation", s.backupJobOperationCall)
 	OnLeader(s, "backup-target-restore-operation", s.backupTargetRestoreOperationCall)
 	OnLeader(s, "replication-guest-operation", s.replicationGuestOperationCall)
 	OnLeader(s, "backup-job-runner-rebind-prepare", s.backupJobRunnerRebindPrepareCall)
-	OnLeader(s, "replication-target-readiness", func(_ context.Context, _ string, update clusterModels.ReplicationTargetReadinessUpdate) (struct{}, error) {
+	OnLeader(s, "replication-target-readiness", func(_ context.Context, issuer string, update clusterModels.ReplicationTargetReadinessUpdate) (struct{}, error) {
+		if err := s.requireReplicationReadinessIssuer(issuer, update.PolicyID); err != nil {
+			return struct{}{}, err
+		}
 		return struct{}{}, s.UpdateReplicationTargetReadiness(update)
+	})
+	OnLeader(s, "replication-lease-relinquish", func(_ context.Context, issuer string, req clusterModels.ReplicationLeaseRelinquish) (struct{}, error) {
+		if strings.TrimSpace(issuer) != strings.TrimSpace(req.OwnerNodeID) {
+			return struct{}{}, fmt.Errorf("replication_relinquish_issuer_mismatch")
+		}
+		return struct{}{}, s.RelinquishReplicationLease(req)
 	})
 	OnLeader(s, "backup-job-state", func(_ context.Context, _ string, update BackupJobRuntimeStateUpdate) (struct{}, error) {
 		return struct{}{}, s.UpdateBackupJobRuntimeState(update)

@@ -32,7 +32,7 @@ func TestIntegrationRaftGuestOperationSurvivesLeaderFailover(t *testing.T) {
 	}
 	createRaw, _ := json.Marshal(clusterModels.ReplicationPolicyPayload{Policy: policy})
 	if err := initialLeader.service.applyRaftCommand(clusterModels.Command{
-		Type: "replication_policy", Action: "create", Data: createRaw,
+		Type: "replication_policy", Action: "create_v2", Data: createRaw,
 	}); err != nil {
 		t.Fatalf("create disabled policy: %v", err)
 	}
@@ -62,7 +62,7 @@ func TestIntegrationRaftGuestOperationSurvivesLeaderFailover(t *testing.T) {
 		Policy: staleEnable, ExpectedOwnerEpoch: 1,
 	})
 	if err := initialLeader.service.applyRaftCommand(clusterModels.Command{
-		Type: "replication_policy", Action: "update", Data: updateRaw,
+		Type: "replication_policy", Action: "update_v2", Data: updateRaw,
 	}); err == nil || !strings.Contains(err.Error(), "guest_operation_in_progress") {
 		t.Fatalf("migration guard did not reject stale enable: %v", err)
 	}
@@ -79,7 +79,7 @@ func TestIntegrationRaftGuestOperationSurvivesLeaderFailover(t *testing.T) {
 	newLeader := waitForClusterRaftLeader(t, survivors, 12*time.Second)
 
 	if err := newLeader.service.applyRaftCommand(clusterModels.Command{
-		Type: "replication_policy", Action: "update", Data: updateRaw,
+		Type: "replication_policy", Action: "update_v2", Data: updateRaw,
 	}); err == nil || !strings.Contains(err.Error(), "guest_operation_in_progress") {
 		t.Fatalf("guard was lost across leader failover: %v", err)
 	}
@@ -90,7 +90,7 @@ func TestIntegrationRaftGuestOperationSurvivesLeaderFailover(t *testing.T) {
 		t.Fatalf("abort guard on new leader: %v", err)
 	}
 	if err := newLeader.service.applyRaftCommand(clusterModels.Command{
-		Type: "replication_policy", Action: "update", Data: updateRaw,
+		Type: "replication_policy", Action: "update_v2", Data: updateRaw,
 	}); err != nil {
 		t.Fatalf("enable after exact abort: %v", err)
 	}

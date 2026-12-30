@@ -56,7 +56,8 @@ export type Field =
 	| 'workDir'
 	| 'annotations'
 	| 'extraHosts'
-	| 'shmSize';
+	| 'shmSize'
+	| 'devfsRuleset';
 
 export const FIELD_STEP: Record<Field, Step> = {
 	name: 'basics',
@@ -78,7 +79,8 @@ export const FIELD_STEP: Record<Field, Step> = {
 	workDir: 'advanced',
 	annotations: 'advanced',
 	extraHosts: 'advanced',
-	shmSize: 'advanced'
+	shmSize: 'advanced',
+	devfsRuleset: 'advanced'
 };
 
 const MEMBER_FIELDS = new Set<Field>(['name', 'title', 'ocId', 'pool', 'startOrder', 'network']);
@@ -134,6 +136,7 @@ export type Draft = {
 	annotations: string;
 	extraHosts: string;
 	shmSize: string;
+	devfsRuleset: string;
 	extra: Extra;
 };
 
@@ -169,6 +172,7 @@ export function initialDraft(): Draft {
 		annotations: '',
 		extraHosts: '',
 		shmSize: '',
+		devfsRuleset: '',
 		extra: {
 			webPort: 0,
 			webHttps: false,
@@ -406,6 +410,17 @@ export function problems(
 	}
 	const shm = draft.shmSize.trim();
 	if (shm && !SIZE.test(shm)) issues.shmSize = 'A size like 64m or 1g';
+	const devfs = draft.devfsRuleset.trim();
+	if (devfs && !context.hostAdmin) {
+		issues.devfsRuleset = 'Only node admins can set custom devfs rules';
+	} else if (
+		devfs.split('\n').some((line) => {
+			const trimmed = line.trim();
+			return trimmed.startsWith('[') && trimmed.endsWith(']');
+		})
+	) {
+		issues.devfsRuleset = 'Devfs rules cannot define ruleset headers';
+	}
 
 	if (member) {
 		for (const field of MEMBER_FIELDS) delete issues[field];
@@ -462,6 +477,7 @@ export function createRequest(draft: Draft): ContainerCreateRequest {
 		annotations: annotationsOf(draft.annotations),
 		extraHosts: lines(draft.extraHosts),
 		shmSize: draft.shmSize.trim(),
+		devfsRuleset: draft.devfsRuleset.trim(),
 		pullImage: draft.pullImage,
 		webPort: draft.extra.webPort,
 		webHttps: draft.extra.webHttps,
@@ -510,6 +526,7 @@ export function draftOf(request: Partial<ContainerCreateRequest>, base: Draft): 
 			.join('\n'),
 		extraHosts: (request.extraHosts ?? []).join('\n'),
 		shmSize: request.shmSize ?? '',
+		devfsRuleset: request.devfsRuleset ?? '',
 		extra: {
 			webPort: request.webPort ?? 0,
 			webHttps: request.webHttps ?? false,
@@ -569,7 +586,8 @@ const FIELD_OF: [RegExp, Field][] = [
 	[/^invalid_work_dir/, 'workDir'],
 	[/^invalid_annotation/, 'annotations'],
 	[/^invalid_extra_host/, 'extraHosts'],
-	[/^invalid_shm_size/, 'shmSize']
+	[/^invalid_shm_size/, 'shmSize'],
+	[/^invalid_devfs_ruleset|^devfs_management_disabled|^devfs_service_unavailable/, 'devfsRuleset']
 ];
 
 export function createError(response: string | APIResponse): {

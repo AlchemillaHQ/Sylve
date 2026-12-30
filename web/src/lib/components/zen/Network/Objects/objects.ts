@@ -237,6 +237,10 @@ const FIELD_ERRORS: Record<string, [Field, string]> = {
 		'A DHCP reservation uses it, so use a 6-byte MAC address'
 	],
 	network_object_dhcp_invalid_duid: ['values', 'A DHCP reservation uses it, so use a valid DUID'],
+	network_object_dhcp_duplicate_ip: [
+		'values',
+		'A DHCP reservation uses it, and another reservation already has this address'
+	],
 	network_object_switch_requires_one_mac: ['values', ONE_VALUE('A switch')],
 	network_object_switch_requires_one_host: ['values', ONE_VALUE('A switch')],
 	network_object_route_requires_one_value: ['values', ONE_VALUE('A static route')],

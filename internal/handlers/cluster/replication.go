@@ -44,6 +44,7 @@ type ReplicationFailoverRequest struct {
 	Mode             string `json:"mode"`
 	ConfirmDataLoss  *bool  `json:"confirmDataLoss"`
 	MovePinnedSource *bool  `json:"movePinnedSource"`
+	ConfirmOwnerOff  *bool  `json:"confirmOwnerOff"`
 }
 
 func replicationErrorContains(text string, markers ...string) bool {
@@ -99,6 +100,7 @@ func replicationPolicyErrorDetails(operation string, err error) (int, string, st
 		"target_node_offline",
 		"target_node_in_maintenance",
 		"requires_online_owner",
+		"requires_fencing",
 		"no_healthy_target",
 		"not_configured_for_policy",
 		"no_complete_verified_generation",
@@ -106,6 +108,15 @@ func replicationPolicyErrorDetails(operation string, err error) (int, string, st
 		"_disabled",
 		"owner_missing",
 		"epoch_exhausted",
+		"frozen",
+		"ha_disarm",
+		"ha_arm",
+		"replication_claim_",
+		"promote_unresolved",
+		"protocol_outdated",
+		"_busy",
+		"_in_progress",
+		"owner_online",
 	) {
 		message := operation
 		if strings.Contains(errorText, "transition_already_running") {
@@ -602,6 +613,7 @@ func FailoverReplicationPolicy(cS *cluster.Service, zS *zelta.Service) gin.Handl
 		}
 
 		confirmDataLoss := req.ConfirmDataLoss != nil && *req.ConfirmDataLoss
+		confirmOwnerOff := req.ConfirmOwnerOff != nil && *req.ConfirmOwnerOff
 		movePinnedSource := true
 		if req.MovePinnedSource != nil {
 			movePinnedSource = *req.MovePinnedSource
@@ -613,6 +625,8 @@ func FailoverReplicationPolicy(cS *cluster.Service, zS *zelta.Service) gin.Handl
 			mode,
 			confirmDataLoss,
 			movePinnedSource,
+			confirmOwnerOff,
+			"",
 		); err != nil {
 			writeReplicationPolicyError(c, "failover_replication_policy_failed", err)
 			return
@@ -682,7 +696,7 @@ func ReplicationEvents(cS *cluster.Service) gin.HandlerFunc {
 // @Produce json
 // @Security BearerAuth
 // @Param id path int true "Replication Event ID"
-// @Param scope query string false "Event scope" Enums(local,transition)
+// @Param scope query string true "Event scope" Enums(local,transition)
 // @Param nodeId query string false "Cluster node ID"
 // @Success 200 {object} internal.APIResponse[clusterModels.ReplicationEvent] "Success"
 // @Failure 400 {object} internal.APIResponse[any] "Bad Request"
@@ -708,7 +722,7 @@ func ReplicationEventByID(cS *cluster.Service) gin.HandlerFunc {
 		}
 
 		scope := strings.TrimSpace(c.Query("scope"))
-		if scope != "" && scope != clusterModels.ReplicationEventScopeLocal &&
+		if scope != clusterModels.ReplicationEventScopeLocal &&
 			scope != clusterModels.ReplicationEventScopeTransition {
 			writeReplicationEventQueryError(c, fmt.Errorf("scope must be local or transition"))
 			return
@@ -720,12 +734,7 @@ func ReplicationEventByID(cS *cluster.Service) gin.HandlerFunc {
 			return
 		}
 
-		var event *clusterModels.ReplicationEvent
-		if scope == "" {
-			event, err = cS.GetReplicationEventByID(uint(id64))
-		} else {
-			event, err = cS.GetReplicationEventByScopedID(uint(id64), scope)
-		}
+		event, err := cS.GetReplicationEventByID(uint(id64), scope)
 		if err != nil {
 			if errors.Is(err, gorm.ErrRecordNotFound) {
 				c.JSON(http.StatusNotFound, internal.APIResponse[any]{

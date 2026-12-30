@@ -23,6 +23,19 @@ import (
 func (s *Service) registerCalls(c *cluster.Service) {
 	cluster.OnLeader(c, "replication-reassign-owner", s.reassignOwnerCall)
 	cluster.OnLeader(c, "replication-failover-enqueue", s.failoverEnqueueCall)
+	cluster.OnLeader(c, "replication-lease-renew-now", s.leaseRenewNowCall)
+	cluster.OnLeader(c, cluster.CallReplicationClaim, func(ctx context.Context, _ string, req cluster.ReplicationClaimCall) (struct{}, error) {
+		return struct{}{}, s.ClaimReplicationPolicy(ctx, ReplicationClaimRequest{
+			PolicyID: req.PolicyID, TargetNodeID: req.TargetNodeID, StartGuest: req.StartGuest, ConfirmOwnerOff: req.ConfirmOwnerOff,
+		})
+	})
+	cluster.OnLeader(c, cluster.CallReplicationForceDelete, func(ctx context.Context, _ string, req cluster.ReplicationForceDeleteCall) (struct{}, error) {
+		return struct{}{}, s.ForceDeleteReplicationPolicy(ctx, ReplicationForceDeleteRequest{
+			PolicyID: req.PolicyID, RequestedBy: req.RequestedBy, Reason: req.Reason, ConfirmOwnerLost: req.ConfirmOwnerLost,
+		})
+	})
+	cluster.OnNode(c, "replication-authority-token", s.replicationAuthorityTokenCall)
+	cluster.OnNode(c, "replication-claim-probe", s.replicationClaimProbeCall)
 	cluster.OnNode(c, "replication-run", func(ctx context.Context, _ string, req transitionRequest) (struct{}, error) {
 		return struct{}{}, s.EnqueueReplicationPolicyRun(ctx, req.PolicyID)
 	})
@@ -31,6 +44,18 @@ func (s *Service) registerCalls(c *cluster.Service) {
 	cluster.OnNode(c, "replication-catchup", s.catchupCall)
 	cluster.OnNode(c, "replication-runtime-state", s.runtimeStateCall)
 	cluster.OnNode(c, "replication-delete-cleanup", s.deleteCleanupCall)
+	cluster.OnNode(c, "replication-guest-pools", func(_ context.Context, _ string, req replicationGuestPoolsRequest) ([]string, error) {
+		return s.replicationGuestPools(&clusterModels.ReplicationPolicy{GuestType: req.GuestType, GuestID: req.GuestID})
+	})
+	cluster.OnNode(c, "replication-quarantine-list", func(ctx context.Context, _ string, _ struct{}) ([]ReplicationQuarantineEntry, error) {
+		return s.ListLocalReplicationQuarantine(ctx)
+	})
+	cluster.OnNode(c, "replication-quarantine-purge", func(ctx context.Context, _ string, req replicationQuarantinePurgeRequest) (struct{}, error) {
+		return struct{}{}, s.PurgeLocalReplicationQuarantine(ctx, req.Dataset)
+	})
+	cluster.OnNode(c, "replication-tombstone-reconcile", func(ctx context.Context, _ string, _ struct{}) (struct{}, error) {
+		return struct{}{}, s.reconcileReplicationTombstones(ctx)
+	})
 	cluster.OnNode(c, "migration-interlock-applied", func(_ context.Context, _ string, req migrationInterlockRequest) (struct{}, error) {
 		return struct{}{}, s.migrationInterlockApplied(req)
 	})
@@ -119,10 +144,29 @@ func (s *Service) callNode(ctx context.Context, nodeID, name string, req any, ti
 
 // Only for calls that are safe to repeat.
 func (s *Service) callNodeWithRetry(ctx context.Context, nodeID, name string, req any, timeout time.Duration) error {
-	return retryCall(ctx, timeout, nil, func(ctx context.Context) error {
-		_, err := cluster.CallNode[any, struct{}](ctx, s.Cluster, nodeID, name, req)
-		return err
-	})
+	budgetCtx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	var err error
+	for attempt := 0; attempt < replicationControlForwardAttempts; attempt++ {
+		_, err = cluster.CallNode[any, struct{}](budgetCtx, s.Cluster, nodeID, name, req)
+		if err == nil || !replicationTransportError(err) || budgetCtx.Err() != nil {
+			return err
+		}
+		if attempt < replicationControlForwardAttempts-1 {
+			timer := time.NewTimer(replicationControlForwardBackoff * time.Duration(attempt+1))
+			select {
+			case <-budgetCtx.Done():
+				timer.Stop()
+				return err
+			case <-timer.C:
+			}
+		}
+	}
+	return err
+}
+
+func replicationTransportError(err error) bool {
+	return err != nil && strings.Contains(err.Error(), "call_forward_failed")
 }
 
 func (s *Service) callLeader(ctx context.Context, name string, req any) error {

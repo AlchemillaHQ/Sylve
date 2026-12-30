@@ -50,14 +50,10 @@ type noEmergencyJailRuntimeCapability struct {
 	jailServiceInterfaces.JailServiceInterface
 }
 
-func TestConcreteServicesExposeEmergencyRuntimeCapabilities(t *testing.T) {
-	if _, ok := any(&libvirtService.Service{}).(emergencyVMRuntimeFencer); !ok {
-		t.Fatal("concrete libvirt service does not expose emergency VM runtime fencing")
-	}
-	if _, ok := any(&jailService.Service{}).(emergencyJailRuntimeFencer); !ok {
-		t.Fatal("concrete jail service does not expose emergency jail runtime fencing")
-	}
-}
+var (
+	_ emergencyVMRuntimeFencer   = (*libvirtService.Service)(nil)
+	_ emergencyJailRuntimeFencer = (*jailService.Service)(nil)
+)
 
 func TestEmergencyStopAllManagedGuestRuntimesCallsBothAndJoinsErrors(t *testing.T) {
 	vmErr := errors.New("vm fence failed")

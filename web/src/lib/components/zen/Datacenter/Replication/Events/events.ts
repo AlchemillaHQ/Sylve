@@ -33,29 +33,23 @@ export const STATUS_FILTERS = [
 
 const BUSY = ['running', 'demoting', 'catchup', 'promoting', 'rolling_back'];
 
+function outcome(nodeId: string, ok: boolean, raw: string): Outcome {
+	const datasets = /completed_datasets=(\d+)\s+required_datasets=(\d+)/.exec(raw);
+	return {
+		nodeId,
+		ok,
+		detail: ok
+			? datasets && datasets[1] !== datasets[2]
+				? `Copied ${datasets[1]} of ${datasets[2]} datasets`
+				: 'Copied'
+			: reasonText(raw) || 'Failed'
+	};
+}
+
 export function outcomes(event: ReplicationEvent): Outcome[] {
-	const found = new Map<string, Outcome>();
-	for (const line of event.output.split('\n')) {
-		const match =
-			/^\[target=([^\]]+)\]\s+replication_target_attempt_(succeeded|failed)(?::\s*(.*))?$/.exec(
-				line.trim()
-			);
-		if (!match) continue;
-		const ok = match[2] === 'succeeded';
-		const datasets = /completed_datasets=(\d+)\s+required_datasets=(\d+)/.exec(match[3] ?? '');
-		found.set(match[1], {
-			nodeId: match[1],
-			ok,
-			detail: ok
-				? datasets
-					? datasets[1] === datasets[2]
-						? 'Copied'
-						: `Copied ${datasets[1]} of ${datasets[2]} datasets`
-					: 'Copied'
-				: reasonText(match[3] ?? '') || 'Failed'
-		});
-	}
-	return [...found.values()];
+	return event.targetResults.map((result) =>
+		outcome(result.nodeId, result.succeeded, result.detail)
+	);
 }
 
 export function problem(event: ReplicationEvent, nodes: ClusterNode[]): string {

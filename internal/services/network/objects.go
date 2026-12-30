@@ -913,6 +913,22 @@ func (s *Service) EditObject(id uint, name string, oType string, values []string
 	if dhcpReferenced && object.Type == "DUID" && normalizeDHCPDUID(values[0]) == "" {
 		return networkObjectConflict("network_object_dhcp_invalid_duid", nil)
 	}
+	if dhcpReferenced && object.Type == "Host" &&
+		(len(object.Entries) != 1 || canonicalIPValue(object.Entries[0].Value) != canonicalIPValue(values[0])) {
+		var leaseIDs []uint
+		if err := s.DB.Model(&networkModels.DHCPStaticLease{}).
+			Where("ip_object_id = ?", id).
+			Pluck("id", &leaseIDs).Error; err != nil {
+			return err
+		}
+		taken, err := staticLeaseIPv4Taken(s.DB, canonicalIPValue(values[0]), leaseIDs)
+		if err != nil {
+			return err
+		}
+		if taken {
+			return networkObjectConflict("network_object_dhcp_duplicate_ip", nil)
+		}
+	}
 
 	if used && len(values) != 1 && s.DB.Migrator().HasTable(&networkModels.StaticRoute{}) {
 		var staticRouteCount int64

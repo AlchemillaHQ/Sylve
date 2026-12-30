@@ -372,7 +372,12 @@ export function powerWarningTexts(preflight: PowerPreflight, maintenance: boolea
 	const texts: string[] = [];
 	for (const warning of preflight.warnings) {
 		if (warning.kind === 'no_handoff_target') continue;
-		if (maintenance && warning.kind === 'protected_guests_no_maintenance') continue;
+		if (
+			maintenance &&
+			(warning.kind === 'protected_guests_no_maintenance' ||
+				warning.kind === 'protected_guests_frozen')
+		)
+			continue;
 		texts.push(powerWarningText(warning));
 	}
 	for (const guest of preflight.guests) {
@@ -393,6 +398,8 @@ function powerWarningText(warning: PowerWarning): string {
 			return 'While this node is down, the cluster has no quorum, so cluster changes stop until it’s back.';
 		case 'protected_guests_no_maintenance':
 			return 'Protected guests owned here stay down until the node is back. Maintenance would hand them to another node first.';
+		case 'protected_guests_frozen':
+			return 'Protected guests owned here are frozen while the node is down: other nodes don’t fail them over, and they start again once it’s back. Maintenance would hand them to another node first.';
 		default:
 			return warning.message;
 	}
@@ -1245,7 +1252,8 @@ export class PowerPreflightCheck {
 				const protectedHere = result.warnings.some(
 					(warning) => warning.kind === 'protected_guests_no_maintenance'
 				);
-				if (result.clustered && protectedHere) {
+				const handoff = result.shutdownPolicy ? result.suggestHandoff : protectedHere;
+				if (result.clustered && handoff) {
 					this.maintenance = true;
 					result = await preflightPower(this.action, true, this.#options());
 					if (!current()) return;

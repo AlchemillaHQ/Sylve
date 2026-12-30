@@ -13,6 +13,7 @@
 	import { toast } from 'svelte-sonner';
 	import { watch } from 'runed';
 	import SpanWithIcon from '../SpanWithIcon.svelte';
+	import { peerRemovalHint } from './peer-removal';
 
 	interface Props {
 		open: boolean;
@@ -168,11 +169,15 @@
 			</p>
 		{:else}
 			{#each value.dependencies as dep (dep.kind + dep.id)}
-				<div
-					class="flex items-center justify-between gap-2 rounded px-2 py-1.5 text-sm hover:bg-muted/30"
-				>
-					<span class="font-medium">{dependencyLabels[dep.kind] ?? dep.kind}</span>
-					<span class="text-muted-foreground">{dependencyLine(dep)}</span>
+				{@const hint = peerRemovalHint(dep.resolution)}
+				<div class="rounded px-2 py-1.5 text-sm hover:bg-muted/30">
+					<div class="flex items-center justify-between gap-2">
+						<span class="font-medium">{dependencyLabels[dep.kind] ?? dep.kind}</span>
+						<span class="text-muted-foreground">{dependencyLine(dep)}</span>
+					</div>
+					{#if hint}
+						<p class="mt-0.5 text-xs text-amber-700 dark:text-amber-400">{hint}</p>
+					{/if}
 				</div>
 			{/each}
 		{/if}

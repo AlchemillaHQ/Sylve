@@ -148,6 +148,7 @@ func specFlags() []cli.Flag {
 		&cli.StringSliceFlag{Name: "annotation", Usage: "Annotation KEY=VALUE, e.g. org.freebsd.jail.allow.mlock=true (repeatable)"},
 		&cli.StringSliceFlag{Name: "add-host", Usage: "Extra /etc/hosts entry NAME:ADDRESS (repeatable)"},
 		&cli.StringFlag{Name: "shm-size", Usage: "Size of /dev/shm, e.g. 1g"},
+		&cli.StringFlag{Name: "devfs-ruleset", Usage: "Custom DevFS rules for the container's /dev, one rule per line"},
 		&cli.StringFlag{Name: "hostname", Usage: "Hostname (default: the container name)"},
 		&cli.StringFlag{Name: "workdir", Usage: "Working directory, replacing the image's"},
 		&cli.StringFlag{Name: "user", Usage: "User or UID[:GID] to run as, replacing the image's"},
@@ -197,7 +198,8 @@ func applySpecFlags(command *cli.Command, spec *containerServiceInterfaces.Spec)
 		spec.OS = ""
 	}
 	for name, field := range map[string]*string{"image": &spec.Image, "os": &spec.OS, "network": &spec.Network, "ip": &spec.IP,
-		"restart": &spec.Restart, "shm-size": &spec.ShmSize, "hostname": &spec.Hostname, "workdir": &spec.WorkDir, "user": &spec.User} {
+		"restart": &spec.Restart, "shm-size": &spec.ShmSize, "devfs-ruleset": &spec.DevFSRuleset,
+		"hostname": &spec.Hostname, "workdir": &spec.WorkDir, "user": &spec.User} {
 		if command.IsSet(name) {
 			*field = command.String(name)
 		}

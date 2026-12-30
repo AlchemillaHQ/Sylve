@@ -2500,6 +2500,28 @@ definitions:
       status:
         type: string
     type: object
+  ? github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_services_zelta_ReplicationFencingStatus
+  : properties:
+      data:
+        $ref: '#/definitions/github_com_alchemillahq_sylve_internal_services_zelta.ReplicationFencingStatus'
+      error:
+        type: string
+      message:
+        type: string
+      status:
+        type: string
+    type: object
+  ? github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_services_zelta_ReplicationQuarantineListing
+  : properties:
+      data:
+        $ref: '#/definitions/github_com_alchemillahq_sylve_internal_services_zelta.ReplicationQuarantineListing'
+      error:
+        type: string
+      message:
+        type: string
+      status:
+        type: string
+    type: object
   github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_services_zelta_SnapshotPage:
     properties:
       data:
@@ -2680,6 +2702,17 @@ definitions:
     properties:
       data:
         $ref: '#/definitions/internal_handlers_cluster.JoinKeyResponse'
+      error:
+        type: string
+      message:
+        type: string
+      status:
+        type: string
+    type: object
+  github_com_alchemillahq_sylve_internal.APIResponse-internal_handlers_cluster_ReplicationHAStatus:
+    properties:
+      data:
+        $ref: '#/definitions/internal_handlers_cluster.ReplicationHAStatus'
       error:
         type: string
       message:
@@ -3667,6 +3700,27 @@ definitions:
       updatedAt:
         type: string
     type: object
+  github_com_alchemillahq_sylve_internal_db_models_cluster.NodeFence:
+    properties:
+      drivers:
+        type: string
+      effectiveMs:
+        type: integer
+      generation:
+        type: integer
+      kernel:
+        type: string
+      mode:
+        type: string
+      nodeId:
+        type: string
+      reason:
+        type: string
+      state:
+        type: string
+      updatedAt:
+        type: string
+    type: object
   github_com_alchemillahq_sylve_internal_db_models_cluster.NodeMaintenance:
     properties:
       bootId:
@@ -3727,7 +3781,37 @@ definitions:
         type: string
       targetNodeId:
         type: string
+      targetResults:
+        items:
+          $ref: '#/definitions/github_com_alchemillahq_sylve_internal_db_models_cluster.ReplicationEventTargetResult'
+        type: array
       transitionRunId:
+        type: string
+      updatedAt:
+        type: string
+    type: object
+  github_com_alchemillahq_sylve_internal_db_models_cluster.ReplicationEventTargetResult:
+    properties:
+      detail:
+        type: string
+      nodeId:
+        type: string
+      succeeded:
+        type: boolean
+    type: object
+  github_com_alchemillahq_sylve_internal_db_models_cluster.ReplicationNodeFreeze:
+    properties:
+      bootId:
+        type: string
+      guestsVerifiedStopped:
+        type: boolean
+      nodeId:
+        type: string
+      reason:
+        type: string
+      requestedAt:
+        type: string
+      runningPolicies:
         type: string
       updatedAt:
         type: string
@@ -3780,10 +3864,14 @@ definitions:
         type: integer
       poolCapacityPct:
         type: integer
+      poolDegradedFailover:
+        type: boolean
       poolHealthCheck:
         type: boolean
       protectionState:
         type: string
+      relinquishedOwnerEpoch:
+        type: integer
       scheduleRevision:
         type: integer
       sourceMode:
@@ -3843,6 +3931,18 @@ definitions:
     type: object
   github_com_alchemillahq_sylve_internal_db_models_cluster.ReplicationPolicyTarget:
     properties:
+      committedDatasetCount:
+        type: integer
+      committedGenerationId:
+        type: string
+      committedManifestHash:
+        type: string
+      committedOwnerEpoch:
+        type: integer
+      committedReadyUntil:
+        type: string
+      committedVerifiedAt:
+        type: string
       completedDatasetCount:
         type: integer
       createdAt:
@@ -3863,6 +3963,8 @@ definitions:
         type: integer
       policyId:
         type: integer
+      promotingSince:
+        type: string
       ready:
         type: boolean
       readyUntil:
@@ -6244,6 +6346,25 @@ definitions:
       error:
         type: string
     type: object
+  github_com_alchemillahq_sylve_internal_fencing.TestRecord:
+    properties:
+      bootId:
+        type: string
+      checkedAt:
+        type: string
+      drivers:
+        items:
+          type: string
+        type: array
+      kernel:
+        type: string
+      mode:
+        type: string
+      result:
+        type: string
+      startedAt:
+        type: string
+    type: object
   github_com_alchemillahq_sylve_internal_interfaces_services_cluster.BackupJobReq:
     properties:
       cronExpr:
@@ -6394,6 +6515,8 @@ definitions:
         type: string
       poolCapacityPct:
         type: integer
+      poolDegradedFailover:
+        type: boolean
       poolHealthCheck:
         type: boolean
       sourceMode:
@@ -10527,6 +10650,8 @@ definitions:
         type: string
       name:
         type: string
+      resolution:
+        type: string
       role:
         type: string
       state:
@@ -11614,6 +11739,10 @@ definitions:
         type: boolean
       reason:
         type: string
+      shutdownPolicy:
+        type: string
+      suggestHandoff:
+        type: boolean
       supported:
         type: boolean
       targetNodes:
@@ -11869,6 +11998,85 @@ definitions:
         type: number
       totalBytes:
         type: integer
+    type: object
+  github_com_alchemillahq_sylve_internal_services_zelta.ReplicationFencingStatus:
+    properties:
+      armed:
+        type: boolean
+      armedGuests:
+        type: integer
+      available:
+        type: boolean
+      debuggerOnPanic:
+        type: integer
+      drivers:
+        items:
+          type: string
+        type: array
+      effectiveMs:
+        type: integer
+      enabled:
+        type: boolean
+      helperPid:
+        type: integer
+      inMaintenance:
+        type: boolean
+      kernel:
+        type: string
+      lastError:
+        type: string
+      lastTest:
+        $ref: '#/definitions/github_com_alchemillahq_sylve_internal_fencing.TestRecord'
+      memlocked:
+        type: boolean
+      mode:
+        type: string
+      panicRebootWait:
+        type: integer
+      reason:
+        type: string
+      state:
+        type: string
+      testPending:
+        type: boolean
+      tested:
+        type: boolean
+      unproven:
+        type: boolean
+      watchdogdRunning:
+        type: boolean
+    type: object
+  github_com_alchemillahq_sylve_internal_services_zelta.ReplicationQuarantineEntry:
+    properties:
+      dataset:
+        type: string
+      epoch:
+        type: integer
+      guestId:
+        type: integer
+      guestType:
+        type: string
+      kind:
+        type: string
+      nodeId:
+        type: string
+      policyId:
+        type: integer
+      quarantinedAt:
+        type: string
+      usedBytes:
+        type: integer
+    type: object
+  github_com_alchemillahq_sylve_internal_services_zelta.ReplicationQuarantineListing:
+    properties:
+      entries:
+        items:
+          $ref: '#/definitions/github_com_alchemillahq_sylve_internal_services_zelta.ReplicationQuarantineEntry'
+        type: array
+      unreachable:
+        items:
+          type: string
+        type: array
     type: object
   github_com_alchemillahq_sylve_internal_services_zelta.SnapshotInfo:
     properties:
@@ -13158,6 +13366,10 @@ definitions:
         type: integer
       diskUsage:
         type: number
+      fence:
+        $ref: '#/definitions/github_com_alchemillahq_sylve_internal_db_models_cluster.NodeFence'
+      freeze:
+        $ref: '#/definitions/github_com_alchemillahq_sylve_internal_db_models_cluster.ReplicationNodeFreeze'
       guestIDs:
         items:
           type: integer
@@ -13245,9 +13457,20 @@ definitions:
     required:
     - nodeId
     type: object
+  internal_handlers_cluster.ReplicationClaimRequest:
+    properties:
+      confirmOwnerOff:
+        type: boolean
+      startGuest:
+        type: boolean
+      targetNodeId:
+        type: string
+    type: object
   internal_handlers_cluster.ReplicationFailoverRequest:
     properties:
       confirmDataLoss:
+        type: boolean
+      confirmOwnerOff:
         type: boolean
       mode:
         type: string
@@ -13255,6 +13478,77 @@ definitions:
         type: boolean
       targetNodeId:
         type: string
+    type: object
+  internal_handlers_cluster.ReplicationForceDeleteRequest:
+    properties:
+      confirmOwnerLost:
+        type: boolean
+      reason:
+        type: string
+    type: object
+  internal_handlers_cluster.ReplicationHADisarmRequest:
+    properties:
+      mode:
+        type: string
+      reason:
+        type: string
+    type: object
+  internal_handlers_cluster.ReplicationHAShutdownPolicyRequest:
+    properties:
+      policy:
+        type: string
+    required:
+    - policy
+    type: object
+  internal_handlers_cluster.ReplicationHAStatus:
+    properties:
+      freezes:
+        items:
+          $ref: '#/definitions/internal_handlers_cluster.ReplicationNodeFreezeView'
+        type: array
+      mode:
+        type: string
+      reason:
+        type: string
+      requestedBy:
+        type: string
+      shutdownPolicy:
+        type: string
+      state:
+        type: string
+      supported:
+        type: boolean
+      updatedAt:
+        type: string
+    type: object
+  internal_handlers_cluster.ReplicationNodeFreezeView:
+    properties:
+      guestsVerifiedStopped:
+        type: boolean
+      hostname:
+        type: string
+      nodeId:
+        type: string
+      reason:
+        type: string
+      requestedAt:
+        type: string
+      runningPolicies:
+        items:
+          type: integer
+        type: array
+      updatedAt:
+        type: string
+    type: object
+  internal_handlers_cluster.ReplicationQuarantinePurgeRequest:
+    properties:
+      dataset:
+        type: string
+      nodeId:
+        type: string
+    required:
+    - dataset
+    - nodeId
     type: object
   internal_handlers_cluster.ResetNodeRequest:
     properties:
@@ -19130,7 +19424,8 @@ paths:
       consumes:
       - application/json
       description: Get all nodes in the cluster, with the maintenance entry of each
-        node that is in maintenance
+        node that is in maintenance and each node's fencing record and replication
+        freeze
       produces:
       - application/json
       responses:
@@ -19630,6 +19925,7 @@ paths:
         - transition
         in: query
         name: scope
+        required: true
         type: string
       - description: Cluster node ID
         in: query
@@ -19737,6 +20033,149 @@ paths:
       security:
       - BearerAuth: []
       summary: Get Replication Event Progress
+      tags:
+      - Cluster Replication
+  /cluster/replication/ha:
+    get:
+      description: Cluster-wide HA state, shutdown policy and frozen nodes
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-internal_handlers_cluster_ReplicationHAStatus'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Get Replication HA Status
+      tags:
+      - Cluster Replication
+  /cluster/replication/ha/arm:
+    post:
+      description: Start re-arming; HA is armed once every owner reports a valid lease
+        and armed watchdog, or after one lease TTL
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-internal_handlers_cluster_ReplicationHAStatus'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Re-arm Replication HA
+      tags:
+      - Cluster Replication
+  /cluster/replication/ha/disarm:
+    post:
+      consumes:
+      - application/json
+      description: Suspend fencing and automatic failover cluster-wide
+      parameters:
+      - description: Disarm Options
+        in: body
+        name: request
+        schema:
+          $ref: '#/definitions/internal_handlers_cluster.ReplicationHADisarmRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-internal_handlers_cluster_ReplicationHAStatus'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Disarm Replication HA
+      tags:
+      - Cluster Replication
+  /cluster/replication/ha/shutdown-policy:
+    put:
+      consumes:
+      - application/json
+      description: 'What reboot and poweroff from the power menu do with protected
+        guests: conditional, freeze or handoff'
+      parameters:
+      - description: Shutdown Policy
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers_cluster.ReplicationHAShutdownPolicyRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-internal_handlers_cluster_ReplicationHAStatus'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Set the HA Shutdown Policy
       tags:
       - Cluster Replication
   /cluster/replication/policies:
@@ -19960,6 +20399,104 @@ paths:
       summary: Update a Replication Policy
       tags:
       - Cluster Replication
+  /cluster/replication/policies/{id}/cancel-delete:
+    post:
+      description: Stop a delete that could not finish. The policy returns to initializing
+        and every target is re-seeded from scratch.
+      parameters:
+      - description: Replication Policy ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "404":
+          description: Replication Policy Not Found
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Cancel a Replication Policy Delete
+      tags:
+      - Cluster Replication
+  /cluster/replication/policies/{id}/claim:
+    post:
+      consumes:
+      - application/json
+      description: Take ownership from a frozen or failed owner that is offline
+      parameters:
+      - description: Replication Policy ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Claim Options
+        in: body
+        name: request
+        schema:
+          $ref: '#/definitions/internal_handlers_cluster.ReplicationClaimRequest'
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "404":
+          description: Replication Policy Not Found
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Claim a Replication Policy
+      tags:
+      - Cluster Replication
   /cluster/replication/policies/{id}/failover:
     post:
       consumes:
@@ -20028,6 +20565,61 @@ paths:
       summary: Fail Over a Replication Policy
       tags:
       - Cluster Replication
+  /cluster/replication/policies/{id}/force-delete:
+    post:
+      consumes:
+      - application/json
+      description: 'Remove a policy whose owner node is lost. Only cluster state is
+        removed: target replicas are quarantined and the former owner keeps its copy
+        as an ordinary guest if it returns.'
+      parameters:
+      - description: Replication Policy ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Force Delete Confirmation
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers_cluster.ReplicationForceDeleteRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "404":
+          description: Replication Policy Not Found
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Force Delete a Replication Policy
+      tags:
+      - Cluster Replication
   /cluster/replication/policies/{id}/run:
     post:
       consumes:
@@ -20085,6 +20677,78 @@ paths:
       security:
       - BearerAuth: []
       summary: Run a Replication Policy Now
+      tags:
+      - Cluster Replication
+  /cluster/replication/quarantine:
+    get:
+      description: List diverged and orphaned replica datasets kept on every reachable
+        node
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_services_zelta_ReplicationQuarantineListing'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: List Quarantined Replica Data
+      tags:
+      - Cluster Replication
+  /cluster/replication/quarantine/purge:
+    post:
+      consumes:
+      - application/json
+      description: Destroy one quarantined dataset tree on the node that holds it
+      parameters:
+      - description: Dataset To Purge
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers_cluster.ReplicationQuarantinePurgeRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Purge Quarantined Replica Data
       tags:
       - Cluster Replication
   /cluster/reset-node:
@@ -31858,6 +32522,99 @@ paths:
       security:
       - BearerAuth: []
       summary: Set Service State
+      tags:
+      - System
+  /system/fencing:
+    get:
+      description: 'Report this node''s watchdog fencing: the mode, the effective
+        timeout, whether it is armed, and the last fencing test'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_services_zelta_ReplicationFencingStatus'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Get Fencing Status
+      tags:
+      - System
+  /system/fencing/test:
+    post:
+      description: Arm the watchdog without patting it, so the node resets within
+        seconds; the result is recorded when Sylve starts again. The node must be
+        in maintenance with no guests running
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "409":
+          description: Not In Maintenance Or Armed
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "503":
+          description: Fencing Unavailable
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Test Fencing
+      tags:
+      - System
+  /system/fencing/watchdogd-takeover:
+    post:
+      description: Stop and disable watchdogd(8) so Sylve's fence helper can own the
+        watchdog
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_services_zelta_ReplicationFencingStatus'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "503":
+          description: Fencing Unavailable
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Take Over From watchdogd
       tags:
       - System
   /system/file-explorer:

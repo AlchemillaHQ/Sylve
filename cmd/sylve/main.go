@@ -33,6 +33,7 @@ import (
 	"github.com/alchemillahq/sylve/internal/db"
 	dbModels "github.com/alchemillahq/sylve/internal/db/models"
 	clusterModels "github.com/alchemillahq/sylve/internal/db/models/cluster"
+	"github.com/alchemillahq/sylve/internal/fencing"
 	"github.com/alchemillahq/sylve/internal/handlers"
 	"github.com/alchemillahq/sylve/internal/logger"
 	notificationFacade "github.com/alchemillahq/sylve/internal/notifications"
@@ -204,6 +205,14 @@ func daemonAction(ctx context.Context, c *cli.Command) error {
 	}
 
 	clusterSvc := cS.(*cluster.Service)
+	cluster.SetReplicationAuthorityChecker(zeltaS.ReplicationLocalAuthorityValid)
+	if executable, exeErr := os.Executable(); exeErr == nil {
+		fenceManager := fencing.NewManager(cfg.DataPath, executable)
+		zeltaS.SetFencer(fenceManager)
+		go fenceManager.Supervise(qCtx)
+	} else {
+		logger.L.Warn().Err(exeErr).Msg("replication_fencing_executable_unresolved")
+	}
 	authSvc := aS.(*auth.Service)
 	authSvc.SetProposer(clusterSvc.Propose)
 	authSvc.SetClusterIssuerVerifier(func(nodeID string) (auth.ClusterIssuerMembership, error) {
@@ -267,6 +276,7 @@ func daemonAction(ctx context.Context, c *cli.Command) error {
 		Telemetry:       telemetryDB,
 		Cluster:         clusterSvc,
 		Replication:     zeltaS,
+		Freezer:         zeltaS,
 		Migration:       migrationSvc,
 		ResumeAutostart: lifecycleSvc.ResumeDeferredAutostart,
 	})
@@ -432,7 +442,9 @@ func daemonAction(ctx context.Context, c *cli.Command) error {
 			if err := zeltaS.ReconcileRestoreObservabilityAfterRestart(); err != nil {
 				logger.L.Warn().Err(err).Msg("failed_to_reconcile_restore_observability_after_restart")
 			}
-			if err := zeltaS.PrepareReplicationStartup(startupMutationCtx); err != nil {
+			if err := zeltaS.PrepareReplicationStartup(startupMutationCtx); errors.Is(err, zelta.ErrReplicationStartupDeferred) {
+				logger.L.Info().Msg("replication_startup_authority_deferred_until_listeners_start")
+			} else if err != nil {
 				logger.L.Error().Err(err).Msg("replication_startup_fence_or_authority_failed")
 			}
 			enqueueCtx, enqueueCancel := context.WithTimeout(startupMutationCtx, 10*time.Second)
@@ -687,8 +699,31 @@ func daemonAction(ctx context.Context, c *cli.Command) error {
 	}
 
 	pkgmanager.Drain(func() { logger.L.Info().Msg("Waiting for running package installs to finish") })
+	if clusterSvc.LocalNodeIsLeader() {
+		logger.L.Info().Msg("Handing cluster leadership to another node before shutdown")
+		handoffCtx, handoffCancel := context.WithTimeout(context.Background(), 20*time.Second)
+		if err := clusterSvc.TransferLeadershipAway(handoffCtx); err != nil {
+			logger.L.Warn().Err(err).Msg("leadership_handoff_before_shutdown_failed")
+		}
+		handoffCancel()
+	}
+	replicationFrozen := false
+	if operationalAtBoot {
+		freezeCtx, freezeCancel := context.WithTimeout(context.Background(), 12*time.Second)
+		replicationFrozen = zeltaS.FreezeReplicationForStop(freezeCtx)
+		freezeCancel()
+	}
 	logger.L.Info().Msg("Shutting down servers gracefully")
 	qStop()
+	if operationalAtBoot {
+		fencingCtx, fencingCancel := context.WithTimeout(context.Background(), 15*time.Second)
+		if frozen, err := zeltaS.ShutdownReplicationWithFreeze(fencingCtx, replicationFrozen); err != nil {
+			logger.L.Error().Err(err).Msg("replication_shutdown_fencing_failed")
+		} else if frozen {
+			logger.L.Info().Msg("replication_shutdown_frozen")
+		}
+		fencingCancel()
+	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()

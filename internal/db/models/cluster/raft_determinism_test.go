@@ -172,7 +172,7 @@ func TestFSMVersionedCommandsAreDeterministicAcrossSkewedClocks(t *testing.T) {
 		ProtectionState: ReplicationProtectionStateArmed,
 		TransitionState: ReplicationTransitionStateNone,
 	}
-	applyBoth(deterministicCommandBytes(t, createAt, "replication_policy", "create", ReplicationPolicyPayload{
+	applyBoth(deterministicCommandBytes(t, createAt, "replication_policy", "create_v2", ReplicationPolicyPayload{
 		Policy: policy,
 		Targets: []ReplicationPolicyTarget{{
 			ID: 21, PolicyID: policy.ID, NodeID: "node-b", Weight: 100,
@@ -193,7 +193,7 @@ func TestFSMVersionedCommandsAreDeterministicAcrossSkewedClocks(t *testing.T) {
 		OwnerEpoch: 1, RequestedAt: &requestedAt, OriginalRunning: &originalRunning,
 		OriginalSourceNodeID: "node-a",
 	}
-	applyBoth(deterministicCommandBytes(t, transitionAt, "replication_policy_transition", "begin", ReplicationPolicyTransitionBegin{
+	applyBoth(deterministicCommandBytes(t, transitionAt, "replication_policy_transition", "begin_v2", ReplicationPolicyTransitionBegin{
 		PolicyID: policy.ID, ExpectedOwnerEpoch: 1, Transition: transition,
 	}))
 	demotedAt := transitionAt.Add(time.Minute)
@@ -263,7 +263,7 @@ func TestFSMTransitionRecoveryDeadlineSurvivesReplay(t *testing.T) {
 		TransitionOriginalRunning:      &originalRunning,
 		TransitionOriginalSourceNodeID: "node-a",
 	}
-	create := deterministicCommandBytes(t, startedAt, "replication_policy", "create", ReplicationPolicyPayload{
+	create := deterministicCommandBytes(t, startedAt, "replication_policy", "create_v2", ReplicationPolicyPayload{
 		Policy: policy,
 	})
 	deadline := startedAt.Add(2 * time.Minute)

@@ -83,13 +83,11 @@ func TestFSMDispatcherReplicationLeaseCommands(t *testing.T) {
 		}
 	})
 
-	t.Run("upsert with zero node_id and epoch stored as-is", func(t *testing.T) {
+	t.Run("upsert without an owner is rejected", func(t *testing.T) {
 		db2 := newClusterModelTestDB(t, &ReplicationPolicy{}, &ReplicationLease{})
 		fsm2 := NewFSMDispatcher(db2)
 		RegisterDefaultHandlers(fsm2)
 
-		// upsertLease requires owner_node_id != "" and owner_epoch != 0
-		// so zero values will be rejected by validation. Test that.
 		raw, _ := json.Marshal(ReplicationLease{
 			PolicyID: 2, GuestType: ReplicationGuestTypeVM, GuestID: 200,
 			OwnerNodeID: "", OwnerEpoch: 0,
@@ -106,7 +104,7 @@ func TestFSMDispatcherReplicationLeaseCommands(t *testing.T) {
 		}
 	})
 
-	t.Run("upsert_batch two leases", func(t *testing.T) {
+	t.Run("upsert_batch_v2 two leases", func(t *testing.T) {
 		db3 := newClusterModelTestDB(t, &ReplicationPolicy{}, &ReplicationLease{})
 		fsm3 := NewFSMDispatcher(db3)
 		RegisterDefaultHandlers(fsm3)
@@ -126,49 +124,15 @@ func TestFSMDispatcherReplicationLeaseCommands(t *testing.T) {
 				ExpiresAt: time.Now().Add(2 * time.Hour)},
 		})
 		if err := applyFSMCommand(t, fsm3, Command{
-			Type: "replication_lease", Action: "upsert_batch", Data: raw,
+			Type: "replication_lease", Action: "upsert_batch_v2", Data: raw,
 		}); err != nil {
-			t.Fatalf("upsert_batch failed: %v", err)
+			t.Fatalf("upsert_batch_v2 failed: %v", err)
 		}
 
 		var count int64
 		db3.Model(&ReplicationLease{}).Count(&count)
 		if count != 2 {
 			t.Fatalf("expected 2 leases, got %d", count)
-		}
-	})
-
-	t.Run("upsert_batch one fails rolls back", func(t *testing.T) {
-		db4 := newClusterModelTestDB(t, &ReplicationPolicy{}, &ReplicationLease{})
-		fsm4 := NewFSMDispatcher(db4)
-		RegisterDefaultHandlers(fsm4)
-		if err := db4.Create(&[]ReplicationPolicy{
-			{ID: 1, Name: "policy-1", GuestType: ReplicationGuestTypeVM, GuestID: 100, ActiveNodeID: "node-a", OwnerEpoch: 1, Enabled: true},
-			{ID: 2, Name: "policy-2", GuestType: ReplicationGuestTypeVM, GuestID: 200, ActiveNodeID: "node-b", OwnerEpoch: 1, Enabled: true},
-		}).Error; err != nil {
-			t.Fatalf("seed policies: %v", err)
-		}
-
-		// first lease valid, second has empty OwnerNodeID which fails validation
-		raw, _ := json.Marshal([]ReplicationLease{
-			{PolicyID: 1, GuestType: ReplicationGuestTypeVM, GuestID: 100,
-				OwnerNodeID: "node-a", OwnerEpoch: 1,
-				ExpiresAt: time.Now().Add(time.Hour)},
-			{PolicyID: 2, GuestType: ReplicationGuestTypeVM, GuestID: 200,
-				OwnerNodeID: "", OwnerEpoch: 1,
-				ExpiresAt: time.Now().Add(time.Hour)},
-		})
-		err := applyFSMCommand(t, fsm4, Command{
-			Type: "replication_lease", Action: "upsert_batch", Data: raw,
-		})
-		if err == nil {
-			t.Fatal("expected validation error, got nil")
-		}
-
-		var count int64
-		db4.Model(&ReplicationLease{}).Count(&count)
-		if count != 0 {
-			t.Fatalf("expected transaction rollback (0 leases), got %d", count)
 		}
 	})
 

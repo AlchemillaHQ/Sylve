@@ -19,6 +19,10 @@ export const ReplicationPolicyTargetSchema = z.object({
 	lastVerifiedAt: z.string().nullable().optional(),
 	readyUntil: z.string().nullable().optional(),
 	lastError: z.string().optional().default(''),
+	committedGenerationId: z.string().optional().default(''),
+	committedOwnerEpoch: z.number().int().optional().default(0),
+	committedVerifiedAt: z.string().nullable().optional(),
+	promotingSince: z.string().nullable().optional(),
 	createdAt: z.string().optional(),
 	updatedAt: z.string().optional()
 });
@@ -40,6 +44,7 @@ export const ReplicationPolicySchema = z.object({
 	crashRestartMax: z.number().int().optional().default(3),
 	poolHealthCheck: z.boolean().optional().default(true),
 	poolCapacityPct: z.number().int().optional().default(90),
+	poolDegradedFailover: z.boolean().optional().default(false),
 	protectionState: z.string().optional().default(''),
 	lastRunAt: z.string().nullable().optional(),
 	nextRunAt: z.string().nullable().optional(),
@@ -77,6 +82,16 @@ export const ReplicationEventSchema = z.object({
 	message: z.string().optional().default(''),
 	error: z.string().optional().default(''),
 	output: z.string().optional().default(''),
+	targetResults: z
+		.array(
+			z.object({
+				nodeId: z.string(),
+				succeeded: z.boolean(),
+				detail: z.string().optional().default('')
+			})
+		)
+		.nullish()
+		.transform((value) => value ?? []),
 	sourceNodeId: z.string().optional().default(''),
 	targetNodeId: z.string().optional().default(''),
 	guestType: ReplicationGuestTypeSchema.optional(),
@@ -94,6 +109,56 @@ export const ReplicationEventProgressSchema = z.object({
 	progressPercent: z.number().nullable().optional()
 });
 
+export const ReplicationNodeFreezeSchema = z.object({
+	nodeId: z.string(),
+	hostname: z.string().default(''),
+	reason: z.string().default(''),
+	runningPolicies: z
+		.array(z.number().int())
+		.nullish()
+		.transform((value) => value ?? []),
+	guestsVerifiedStopped: z.boolean().default(false),
+	requestedAt: z.string().default(''),
+	updatedAt: z.string().default('')
+});
+
+export const ReplicationHAStatusSchema = z.object({
+	state: z.string().default('armed'),
+	mode: z.string().default(''),
+	requestedBy: z.string().default(''),
+	reason: z.string().default(''),
+	updatedAt: z.string().default(''),
+	supported: z.boolean().default(false),
+	shutdownPolicy: z.string().default('conditional'),
+	freezes: z
+		.array(ReplicationNodeFreezeSchema)
+		.nullish()
+		.transform((value) => value ?? [])
+});
+
+export const ReplicationQuarantineEntrySchema = z.object({
+	nodeId: z.string(),
+	dataset: z.string(),
+	kind: z.enum(['diverged', 'orphaned']),
+	policyId: z.number().int().default(0),
+	guestType: z.string().default(''),
+	guestId: z.number().int().default(0),
+	epoch: z.number().int().default(0),
+	quarantinedAt: z.string().default(''),
+	usedBytes: z.number().default(0)
+});
+
+export const ReplicationQuarantineListingSchema = z.object({
+	entries: z
+		.array(ReplicationQuarantineEntrySchema)
+		.nullish()
+		.transform((value) => value ?? []),
+	unreachable: z
+		.array(z.string())
+		.nullish()
+		.transform((value) => value ?? [])
+});
+
 export type ReplicationGuestType = z.infer<typeof ReplicationGuestTypeSchema>;
 export type ReplicationSourceMode = z.infer<typeof ReplicationSourceModeSchema>;
 export type ReplicationFailbackMode = z.infer<typeof ReplicationFailbackModeSchema>;
@@ -101,3 +166,7 @@ export type ReplicationFailoverMode = z.infer<typeof ReplicationFailoverModeSche
 export type ReplicationPolicy = z.infer<typeof ReplicationPolicySchema>;
 export type ReplicationEvent = z.infer<typeof ReplicationEventSchema>;
 export type ReplicationEventProgress = z.infer<typeof ReplicationEventProgressSchema>;
+export type ReplicationNodeFreeze = z.infer<typeof ReplicationNodeFreezeSchema>;
+export type ReplicationHAStatus = z.infer<typeof ReplicationHAStatusSchema>;
+export type ReplicationQuarantineEntry = z.infer<typeof ReplicationQuarantineEntrySchema>;
+export type ReplicationQuarantineListing = z.infer<typeof ReplicationQuarantineListingSchema>;

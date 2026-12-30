@@ -10,7 +10,11 @@
 
 import { storage } from '$lib';
 import { getClusterResourcesResult, getNodesResult } from '$lib/api/cluster/cluster';
-import { listReplicationPolicies } from '$lib/api/cluster/replication';
+import {
+	getReplicationHA,
+	getReplicationQuarantine,
+	listReplicationPolicies
+} from '$lib/api/cluster/replication';
 import { allowed } from '$lib/stores/permissions.svelte';
 import {
 	ClusterNodeSchema,
@@ -18,7 +22,12 @@ import {
 	type ClusterNode,
 	type NodeResource
 } from '$lib/types/cluster/cluster';
-import { ReplicationPolicySchema, type ReplicationPolicy } from '$lib/types/cluster/replication';
+import {
+	ReplicationPolicySchema,
+	type ReplicationHAStatus,
+	type ReplicationPolicy,
+	type ReplicationQuarantineListing
+} from '$lib/types/cluster/replication';
 import { SEVEN_DAYS } from '$lib/utils';
 import { cachedFetch, updateCache } from '$lib/utils/http';
 import { useInterval, watch } from 'runed';
@@ -58,14 +67,19 @@ export class ReplicationData {
 	policies = $state.raw<ReplicationPolicy[] | null>(null);
 	nodes = $state.raw<ClusterNode[] | null>(null);
 	resources = $state.raw<NodeResource[] | null>(null);
+	ha = $state.raw<ReplicationHAStatus | null>(null);
+	quarantine = $state.raw<ReplicationQuarantineListing | null>(null);
 	failed = $state({ policies: false, nodes: false, resources: false });
 	refreshing = $state(false);
 	destroyed = false;
+	private readonly withQuarantine: boolean;
+	private quarantineRun = 0;
+	private quarantineLoading = false;
 
 	canModify = $derived(allowed('Sys.Modify', '/'));
 	busy = $derived((this.policies ?? []).some(busyPolicy));
 
-	constructor(seeds: ReplicationSeeds) {
+	constructor(seeds: ReplicationSeeds, withQuarantine: boolean) {
 		const initial = remembered ?? {
 			policies: parsed(z.array(ReplicationPolicySchema), seeds.policies),
 			nodes: parsed(z.array(ClusterNodeSchema), seeds.nodes),
@@ -74,6 +88,7 @@ export class ReplicationData {
 		this.policies = initial.policies;
 		this.nodes = initial.nodes;
 		this.resources = initial.resources;
+		this.withQuarantine = withQuarantine;
 	}
 
 	#remember() {
@@ -118,16 +133,41 @@ export class ReplicationData {
 		this.#remember();
 	}
 
+	async loadHA() {
+		const result = await getReplicationHA().catch(() => null);
+		if (this.destroyed || !result) return;
+		this.ha = result;
+	}
+
+	async loadQuarantine(force = false) {
+		if (this.quarantineLoading && !force) return;
+		const run = ++this.quarantineRun;
+		this.quarantineLoading = true;
+		const result = await getReplicationQuarantine().catch(() => null);
+		if (run !== this.quarantineRun) return;
+		this.quarantineLoading = false;
+		if (!this.destroyed && result) this.quarantine = result;
+	}
+
 	async refresh() {
 		if (this.refreshing) return;
 		this.refreshing = true;
-		await Promise.allSettled([this.loadPolicies(), this.loadNodes(), this.loadResources()]);
+		if (this.withQuarantine) void this.loadQuarantine();
+		await Promise.allSettled([
+			this.loadPolicies(),
+			this.loadNodes(),
+			this.loadResources(),
+			this.loadHA()
+		]);
 		if (!this.destroyed) this.refreshing = false;
 	}
 }
 
-export function useReplicationData(seeds: ReplicationSeeds): ReplicationData {
-	const data = new ReplicationData(seeds);
+export function useReplicationData(
+	seeds: ReplicationSeeds,
+	{ quarantine = false }: { quarantine?: boolean } = {}
+): ReplicationData {
+	const data = new ReplicationData(seeds, quarantine);
 	void data.refresh();
 	const interval = useInterval(() => (data.busy ? 5_000 : storage.idle ? 120_000 : 30_000), {
 		callback: () => {

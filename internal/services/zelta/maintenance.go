@@ -41,15 +41,6 @@ func (s *Service) requireNodeNotInMaintenance(nodeID string) error {
 	return nil
 }
 
-func (s *Service) demoteGracefully() bool {
-	inMaintenance, err := s.localNodeInMaintenance()
-	if err != nil {
-		logger.L.Warn().Err(err).Msg("replication_demote_maintenance_lookup_failed_stopping_hard")
-		return false
-	}
-	return inMaintenance
-}
-
 func (s *Service) nodeInMaintenance(nodeID string) bool {
 	entries, err := s.nodesInMaintenance()
 	if err != nil {
@@ -113,5 +104,5 @@ func (s *Service) MaintenanceHandoffTargets(policyID uint) (string, []string, er
 }
 
 func (s *Service) RequestMaintenanceHandoff(policyID uint, targetNodeID string) error {
-	return s.enqueueFailoverToLeader(policyID, targetNodeID, replicationFailoverRequestSafe, false, false)
+	return s.enqueueFailoverToLeader(policyID, targetNodeID, replicationFailoverRequestSafe, false, false, replicationReasonMaintenanceHandoff)
 }

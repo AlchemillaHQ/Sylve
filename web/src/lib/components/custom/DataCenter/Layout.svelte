@@ -119,7 +119,7 @@
 			}
 		];
 
-		if (clusterEnabled && storage.showReplication) {
+		if (clusterEnabled) {
 			items.push({
 				label: 'Replication',
 				icon: 'carbon--ibm-data-replication',

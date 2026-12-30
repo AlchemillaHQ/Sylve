@@ -177,7 +177,7 @@ export function impactOf(plan: Plan | null | undefined, executable = ''): string
 	const impact: string[] = [];
 	if (restartsSylve(plan)) {
 		impact.push(
-			'Sylve restarts, so this page disconnects for a moment. Replication-protected guests may stop or fail over.'
+			'Sylve restarts, so this page disconnects for a moment. Replication-protected guests keep running and don’t fail over.'
 		);
 	}
 	if (plan.kind === 'sylve') {

@@ -10,7 +10,10 @@
 
 import type { ReplicationPolicyInput } from '$lib/api/cluster/replication';
 import type { ClusterNode, NodeResource } from '$lib/types/cluster/cluster';
-import type { ReplicationPolicy } from '$lib/types/cluster/replication';
+import type {
+	ReplicationPolicy,
+	ReplicationQuarantineListing
+} from '$lib/types/cluster/replication';
 import type { APIResponse } from '$lib/types/common';
 import { CUSTOM, PRESETS, scheduleLabel } from '../Backups/Jobs/jobs';
 import { errorText } from '../Backups/shared';
@@ -99,7 +102,9 @@ const REASONS: Record<string, string> = {
 	transition_would_remove_remote_target: 'That move would leave no other node to replicate to',
 	quorum_lost: 'The cluster has no quorum',
 	backup_job_runner_rebind_pending: 'Backup jobs are still moving to the new active node',
-	backup_job_runner_rebind_repair_required: 'A backup job needs repair after the move'
+	backup_job_runner_rebind_repair_required: 'A backup job needs repair after the move',
+	auto_force_inactive_no_fencing:
+		'Automatic failover is inactive: a node it uses has no working fencing'
 };
 
 export function nodeName(nodes: ClusterNode[], id: string): string {
@@ -247,6 +252,14 @@ export function haReason(reasons: string[]): string {
 
 export function protection(policy: ReplicationPolicy, list: Replica[]): Protection {
 	if (moving(policy)) {
+		if (policy.transitionState === 'promoting' && policy.transitionError) {
+			return {
+				label: 'Can’t Start on New Node',
+				tone: 'danger',
+				busy: true,
+				detail: `Retrying: ${reasonText(policy.transitionError)}`
+			};
+		}
 		return {
 			label: PHASES[policy.transitionState] ?? 'Moving',
 			tone: 'warning',
@@ -254,14 +267,14 @@ export function protection(policy: ReplicationPolicy, list: Replica[]): Protecti
 			detail: 'Moving the active guest'
 		};
 	}
+	const state = policy.protectionState.trim().toLowerCase();
+	if (state === 'deleting') {
+		return { label: 'Deleting', tone: 'warning', busy: true, detail: 'Cleaning up replicas' };
+	}
 	if (!policy.enabled)
 		return { label: 'Off', tone: 'muted', busy: false, detail: 'The policy is disabled' };
 	if (!policy.haEligible) {
 		return { label: 'Blocked', tone: 'danger', busy: false, detail: haReason(policy.haReasons) };
-	}
-	const state = policy.protectionState.trim().toLowerCase();
-	if (state === 'deleting') {
-		return { label: 'Deleting', tone: 'warning', busy: true, detail: 'Cleaning up replicas' };
 	}
 	if (state === 'suspended') {
 		return { label: 'Suspended', tone: 'muted', busy: false, detail: 'Paused by the cluster' };
@@ -361,11 +374,77 @@ export function inputOf(
 		crashRestartMax: policy.crashRestartMax,
 		poolHealthCheck: policy.poolHealthCheck,
 		poolCapacityPct: policy.poolCapacityPct,
+		poolDegradedFailover: policy.poolDegradedFailover,
 		...change
 	};
 }
 
 const MESSAGES: [string, string][] = [
+	[
+		'previous_owner_frozen',
+		'The active node is frozen for planned downtime, so Force Recovery is off. Use Claim once you’ve checked the node.'
+	],
+	['replication_ha_disarmed', 'HA is disarmed. Re-arm it first.'],
+	[
+		'replication_ha_disarm_transition_in_progress',
+		'A guest is moving between nodes. Wait for that to finish, then disarm HA.'
+	],
+	['replication_ha_arm_requires_arming', 'HA isn’t being re-armed. Try again.'],
+	['invalid_replication_ha_mode', 'Choose how guests behave while HA is disarmed.'],
+	['invalid_ha_shutdown_policy', 'Choose a shutdown policy.'],
+	['replication_claim_owner_online_use_move', 'The active node is online. Use Move instead.'],
+	[
+		'replication_claim_owner_not_offline_long_enough',
+		'The active node hasn’t been offline long enough for its fencing to have reset it. Wait, or confirm it’s powered off.'
+	],
+	[
+		'replication_claim_owner_powered_off_confirmation_required',
+		'Confirm that the active node is powered off. Its guests may still be running.'
+	],
+	[
+		'replication_claim_target_promote_partial',
+		'That target was taking a new copy when the active node failed, and only part of it changed. Pick another target, or clean it up by hand.'
+	],
+	['replication_policy_owner_missing', 'This policy has no active node recorded.'],
+	[
+		'invalid_target_is_active_node',
+		'The active node can’t also be a target. Remove it from the targets.'
+	],
+	[
+		'replication_force_delete_owner_online_use_delete',
+		'The active node is online. Use Delete instead.'
+	],
+	[
+		'force_delete_requires_quorum',
+		'Force delete needs cluster quorum. Bring enough nodes back online and try again.'
+	],
+	['force_delete_quorum_check_failed', 'Sylve couldn’t check the cluster quorum. Try again.'],
+	['confirm_owner_lost_required', 'Confirm that the active node is lost.'],
+	[
+		'replication_policy_busy',
+		'Another action is running on this policy. Wait for it to finish, then try again.'
+	],
+	['replication_policy_not_deleting', 'This policy is no longer being deleted.'],
+	[
+		'replication_policy_delete_in_progress',
+		'The delete is still running. Wait for it to finish, then try again.'
+	],
+	[
+		'replication_quarantine_clone_conflict',
+		'Another dataset is a clone of this one. Purge that one first.'
+	],
+	[
+		'replication_quarantine_not_found',
+		'That quarantined data is no longer on the node. It may already be purged.'
+	],
+	[
+		'replication_claim_guest_operation_held_by_live_node',
+		'A restore or migration of this guest is still running on another node.'
+	],
+	[
+		'replication_guest_operation_holder_still_active',
+		'A restore or migration of this guest is still running on another node.'
+	],
 	['cluster_requires_min_three_voters', 'Replication needs at least 3 voting cluster nodes.'],
 	['policy_requires_min_one_target', 'Add at least one target node.'],
 	['policy_requires_min_two_targets', 'Add at least one target node.'],
@@ -394,12 +473,29 @@ const MESSAGES: [string, string][] = [
 		'A safe move needs the active node online. Use Force Recovery only if it’s down.'
 	],
 	[
+		'auto_force_requires_fencing_on_node',
+		'Auto (force) needs working fencing on every node it uses. Check Fencing on each node’s summary, or choose Auto (safe).'
+	],
+	[
+		'owner_powered_off_confirmation_required',
+		'Confirm that the active node is powered off. It has no armed fencing, so its copy may still be running.'
+	],
+	[
+		'previous_owner_not_fenced',
+		'The active node had no armed fencing, so Sylve didn’t start the guest elsewhere.'
+	],
+	[
 		'confirm_data_loss_required',
 		'Force recovery needs you to accept that recent writes may be lost.'
 	],
 	['replication_target_not_configured_for_policy', 'That node isn’t one of this policy’s targets.'],
 	['replication_target_node_offline', 'That node is offline. Choose an online target.'],
 	['no_healthy_target_nodes', 'No healthy target node is available right now.'],
+	[
+		'promote_unresolved',
+		'That target was mid-way through taking a new copy when the active node failed, so it can’t be promoted safely.'
+	],
+	['cluster_protocol_outdated', 'Update Sylve on every node first.'],
 	[
 		'no_complete_verified_generation',
 		'No target has a complete, verified copy yet. Wait for a sync to finish.'
@@ -409,6 +505,24 @@ const MESSAGES: [string, string][] = [
 		'replication_policy_delete_cleanup_incomplete',
 		'Cleanup didn’t finish, so the policy stays disabled. Try again when every node is online.'
 	],
+	[
+		'cannot_delete_policy_during_failover',
+		'The guest is moving between nodes. Wait for that to finish.'
+	],
+	[
+		'replication_policy_delete_revalidation_failed',
+		'The policy’s active node changed during cleanup. Refresh and try again.'
+	],
+	[
+		'replication_policy_delete_cleanup_unavailable',
+		'Replication cleanup isn’t available right now. Try again shortly.'
+	],
+	[
+		'replication_service_unavailable',
+		'Replication isn’t available on this node right now. Try again shortly.'
+	],
+	['replication_claim_requires_unsafe_transition', 'Sylve couldn’t start the claim. Try again.'],
+	['guest_owner_node_not_found', 'The node that has this guest isn’t in the cluster.'],
 	['replication_policy_deleting', 'This policy is being deleted.'],
 	['replication_policy_not_found', 'This policy no longer exists.'],
 	['replication_policy_guest_identity_immutable', 'The guest of a policy can’t change.'],
@@ -445,6 +559,16 @@ export function replicationError(
 	response: Pick<APIResponse, 'message' | 'error'>,
 	fallback: string
 ): string {
+	const missingPool = /invalid_target_missing_pool: (\S+) has no pool (\S+)/.exec(
+		errorText(response)
+	);
+	if (missingPool) {
+		return `${missingPool[1]} has no pool named ${missingPool[2]}, which the guest uses. Choose another target or create the pool there.`;
+	}
 	const text = errorText(response).toLowerCase();
 	return MESSAGES.find(([code]) => text.includes(code))?.[1] ?? fallback;
+}
+
+export function quarantineBytes(listing: ReplicationQuarantineListing | null): number {
+	return (listing?.entries ?? []).reduce((total, entry) => total + entry.usedBytes, 0);
 }

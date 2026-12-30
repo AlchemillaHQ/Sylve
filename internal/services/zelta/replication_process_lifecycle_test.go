@@ -105,6 +105,9 @@ func TestPrepareReplicationStartupWithoutLeaderTimesOutFenced(t *testing.T) {
 	service := NewService(database, nil, &clusterService.Service{DB: database, NodeID: localNodeID}, nil, nil, nil, nil)
 	service.localFilesystemDatasetLister = func(context.Context) ([]string, error) { return nil, nil }
 
+	if err := service.PrepareReplicationStartup(t.Context()); !errors.Is(err, ErrReplicationStartupDeferred) {
+		t.Fatalf("a follower defers startup authority until its listeners serve token calls, got %v", err)
+	}
 	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
 	defer cancel()
 	err := service.PrepareReplicationStartup(ctx)

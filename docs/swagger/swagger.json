@@ -6513,7 +6513,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Get all nodes in the cluster, with the maintenance entry of each node that is in maintenance",
+                "description": "Get all nodes in the cluster, with the maintenance entry of each node that is in maintenance and each node's fencing record and replication freeze",
                 "consumes": [
                     "application/json"
                 ],
@@ -7282,7 +7282,8 @@
                         "type": "string",
                         "description": "Event scope",
                         "name": "scope",
-                        "in": "query"
+                        "in": "query",
+                        "required": true
                     },
                     {
                         "type": "string",
@@ -7433,6 +7434,229 @@
                     },
                     "504": {
                         "description": "Remote Node Timeout",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    }
+                }
+            }
+        },
+        "/cluster/replication/ha": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Cluster-wide HA state, shutdown policy and frozen nodes",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Cluster Replication"
+                ],
+                "summary": "Get Replication HA Status",
+                "responses": {
+                    "200": {
+                        "description": "Success",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-internal_handlers_cluster_ReplicationHAStatus"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    }
+                }
+            }
+        },
+        "/cluster/replication/ha/arm": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Start re-arming; HA is armed once every owner reports a valid lease and armed watchdog, or after one lease TTL",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Cluster Replication"
+                ],
+                "summary": "Re-arm Replication HA",
+                "responses": {
+                    "200": {
+                        "description": "Success",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-internal_handlers_cluster_ReplicationHAStatus"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    }
+                }
+            }
+        },
+        "/cluster/replication/ha/disarm": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Suspend fencing and automatic failover cluster-wide",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Cluster Replication"
+                ],
+                "summary": "Disarm Replication HA",
+                "parameters": [
+                    {
+                        "description": "Disarm Options",
+                        "name": "request",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers_cluster.ReplicationHADisarmRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Success",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-internal_handlers_cluster_ReplicationHAStatus"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    }
+                }
+            }
+        },
+        "/cluster/replication/ha/shutdown-policy": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "What reboot and poweroff from the power menu do with protected guests: conditional, freeze or handoff",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Cluster Replication"
+                ],
+                "summary": "Set the HA Shutdown Policy",
+                "parameters": [
+                    {
+                        "description": "Shutdown Policy",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers_cluster.ReplicationHAShutdownPolicyRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Success",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-internal_handlers_cluster_ReplicationHAStatus"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
                         "schema": {
                             "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
                         }
@@ -7778,6 +8002,157 @@
                 }
             }
         },
+        "/cluster/replication/policies/{id}/cancel-delete": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Stop a delete that could not finish. The policy returns to initializing and every target is re-seeded from scratch.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Cluster Replication"
+                ],
+                "summary": "Cancel a Replication Policy Delete",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Replication Policy ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Success",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "404": {
+                        "description": "Replication Policy Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    }
+                }
+            }
+        },
+        "/cluster/replication/policies/{id}/claim": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Take ownership from a frozen or failed owner that is offline",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Cluster Replication"
+                ],
+                "summary": "Claim a Replication Policy",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Replication Policy ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Claim Options",
+                        "name": "request",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers_cluster.ReplicationClaimRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "Accepted",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "404": {
+                        "description": "Replication Policy Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    }
+                }
+            }
+        },
         "/cluster/replication/policies/{id}/failover": {
             "post": {
                 "security": [
@@ -7883,6 +8258,88 @@
                 }
             }
         },
+        "/cluster/replication/policies/{id}/force-delete": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Remove a policy whose owner node is lost. Only cluster state is removed: target replicas are quarantined and the former owner keeps its copy as an ordinary guest if it returns.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Cluster Replication"
+                ],
+                "summary": "Force Delete a Replication Policy",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Replication Policy ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Force Delete Confirmation",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers_cluster.ReplicationForceDeleteRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Success",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "404": {
+                        "description": "Replication Policy Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    }
+                }
+            }
+        },
         "/cluster/replication/policies/{id}/run": {
             "post": {
                 "security": [
@@ -7967,6 +8424,118 @@
                     },
                     "504": {
                         "description": "Remote Node Timeout",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    }
+                }
+            }
+        },
+        "/cluster/replication/quarantine": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "List diverged and orphaned replica datasets kept on every reachable node",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Cluster Replication"
+                ],
+                "summary": "List Quarantined Replica Data",
+                "responses": {
+                    "200": {
+                        "description": "Success",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_services_zelta_ReplicationQuarantineListing"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    }
+                }
+            }
+        },
+        "/cluster/replication/quarantine/purge": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Destroy one quarantined dataset tree on the node that holds it",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Cluster Replication"
+                ],
+                "summary": "Purge Quarantined Replica Data",
+                "parameters": [
+                    {
+                        "description": "Dataset To Purge",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers_cluster.ReplicationQuarantinePurgeRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Success",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
                         "schema": {
                             "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
                         }
@@ -25793,6 +26362,147 @@
                 }
             }
         },
+        "/system/fencing": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Report this node's watchdog fencing: the mode, the effective timeout, whether it is armed, and the last fencing test",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "System"
+                ],
+                "summary": "Get Fencing Status",
+                "responses": {
+                    "200": {
+                        "description": "Success",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_services_zelta_ReplicationFencingStatus"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    }
+                }
+            }
+        },
+        "/system/fencing/test": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Arm the watchdog without patting it, so the node resets within seconds; the result is recorded when Sylve starts again. The node must be in maintenance with no guests running",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "System"
+                ],
+                "summary": "Test Fencing",
+                "responses": {
+                    "202": {
+                        "description": "Accepted",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "409": {
+                        "description": "Not In Maintenance Or Armed",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "503": {
+                        "description": "Fencing Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    }
+                }
+            }
+        },
+        "/system/fencing/watchdogd-takeover": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Stop and disable watchdogd(8) so Sylve's fence helper can own the watchdog",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "System"
+                ],
+                "summary": "Take Over From watchdogd",
+                "responses": {
+                    "200": {
+                        "description": "Success",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_services_zelta_ReplicationFencingStatus"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "503": {
+                        "description": "Fencing Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    }
+                }
+            }
+        },
         "/system/file-explorer": {
             "get": {
                 "security": [
@@ -40103,6 +40813,40 @@
                 }
             }
         },
+        "github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_services_zelta_ReplicationFencingStatus": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_services_zelta.ReplicationFencingStatus"
+                },
+                "error": {
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_services_zelta_ReplicationQuarantineListing": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_services_zelta.ReplicationQuarantineListing"
+                },
+                "error": {
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_alchemillahq_sylve_internal.APIResponse-github_com_alchemillahq_sylve_internal_services_zelta_SnapshotPage": {
             "type": "object",
             "properties": {
@@ -40380,6 +41124,23 @@
             "properties": {
                 "data": {
                     "$ref": "#/definitions/internal_handlers_cluster.JoinKeyResponse"
+                },
+                "error": {
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_alchemillahq_sylve_internal.APIResponse-internal_handlers_cluster_ReplicationHAStatus": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/internal_handlers_cluster.ReplicationHAStatus"
                 },
                 "error": {
                     "type": "string"
@@ -41859,6 +42620,38 @@
                 }
             }
         },
+        "github_com_alchemillahq_sylve_internal_db_models_cluster.NodeFence": {
+            "type": "object",
+            "properties": {
+                "drivers": {
+                    "type": "string"
+                },
+                "effectiveMs": {
+                    "type": "integer"
+                },
+                "generation": {
+                    "type": "integer"
+                },
+                "kernel": {
+                    "type": "string"
+                },
+                "mode": {
+                    "type": "string"
+                },
+                "nodeId": {
+                    "type": "string"
+                },
+                "reason": {
+                    "type": "string"
+                },
+                "state": {
+                    "type": "string"
+                },
+                "updatedAt": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_alchemillahq_sylve_internal_db_models_cluster.NodeMaintenance": {
             "type": "object",
             "properties": {
@@ -41950,7 +42743,53 @@
                 "targetNodeId": {
                     "type": "string"
                 },
+                "targetResults": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_db_models_cluster.ReplicationEventTargetResult"
+                    }
+                },
                 "transitionRunId": {
+                    "type": "string"
+                },
+                "updatedAt": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_alchemillahq_sylve_internal_db_models_cluster.ReplicationEventTargetResult": {
+            "type": "object",
+            "properties": {
+                "detail": {
+                    "type": "string"
+                },
+                "nodeId": {
+                    "type": "string"
+                },
+                "succeeded": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "github_com_alchemillahq_sylve_internal_db_models_cluster.ReplicationNodeFreeze": {
+            "type": "object",
+            "properties": {
+                "bootId": {
+                    "type": "string"
+                },
+                "guestsVerifiedStopped": {
+                    "type": "boolean"
+                },
+                "nodeId": {
+                    "type": "string"
+                },
+                "reason": {
+                    "type": "string"
+                },
+                "requestedAt": {
+                    "type": "string"
+                },
+                "runningPolicies": {
                     "type": "string"
                 },
                 "updatedAt": {
@@ -42030,11 +42869,17 @@
                 "poolCapacityPct": {
                     "type": "integer"
                 },
+                "poolDegradedFailover": {
+                    "type": "boolean"
+                },
                 "poolHealthCheck": {
                     "type": "boolean"
                 },
                 "protectionState": {
                     "type": "string"
+                },
+                "relinquishedOwnerEpoch": {
+                    "type": "integer"
                 },
                 "scheduleRevision": {
                     "type": "integer"
@@ -42125,6 +42970,24 @@
         "github_com_alchemillahq_sylve_internal_db_models_cluster.ReplicationPolicyTarget": {
             "type": "object",
             "properties": {
+                "committedDatasetCount": {
+                    "type": "integer"
+                },
+                "committedGenerationId": {
+                    "type": "string"
+                },
+                "committedManifestHash": {
+                    "type": "string"
+                },
+                "committedOwnerEpoch": {
+                    "type": "integer"
+                },
+                "committedReadyUntil": {
+                    "type": "string"
+                },
+                "committedVerifiedAt": {
+                    "type": "string"
+                },
                 "completedDatasetCount": {
                     "type": "integer"
                 },
@@ -42154,6 +43017,9 @@
                 },
                 "policyId": {
                     "type": "integer"
+                },
+                "promotingSince": {
+                    "type": "string"
                 },
                 "ready": {
                     "type": "boolean"
@@ -45710,6 +46576,35 @@
                 }
             }
         },
+        "github_com_alchemillahq_sylve_internal_fencing.TestRecord": {
+            "type": "object",
+            "properties": {
+                "bootId": {
+                    "type": "string"
+                },
+                "checkedAt": {
+                    "type": "string"
+                },
+                "drivers": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "kernel": {
+                    "type": "string"
+                },
+                "mode": {
+                    "type": "string"
+                },
+                "result": {
+                    "type": "string"
+                },
+                "startedAt": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_alchemillahq_sylve_internal_interfaces_services_cluster.BackupJobReq": {
             "type": "object",
             "required": [
@@ -45938,6 +46833,9 @@
                 },
                 "poolCapacityPct": {
                     "type": "integer"
+                },
+                "poolDegradedFailover": {
+                    "type": "boolean"
                 },
                 "poolHealthCheck": {
                     "type": "boolean"
@@ -52090,6 +52988,9 @@
                 "name": {
                     "type": "string"
                 },
+                "resolution": {
+                    "type": "string"
+                },
                 "role": {
                     "type": "string"
                 },
@@ -53736,6 +54637,12 @@
                 "reason": {
                     "type": "string"
                 },
+                "shutdownPolicy": {
+                    "type": "string"
+                },
+                "suggestHandoff": {
+                    "type": "boolean"
+                },
                 "supported": {
                     "type": "boolean"
                 },
@@ -54125,6 +55032,126 @@
                 },
                 "totalBytes": {
                     "type": "integer"
+                }
+            }
+        },
+        "github_com_alchemillahq_sylve_internal_services_zelta.ReplicationFencingStatus": {
+            "type": "object",
+            "properties": {
+                "armed": {
+                    "type": "boolean"
+                },
+                "armedGuests": {
+                    "type": "integer"
+                },
+                "available": {
+                    "type": "boolean"
+                },
+                "debuggerOnPanic": {
+                    "type": "integer"
+                },
+                "drivers": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "effectiveMs": {
+                    "type": "integer"
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "helperPid": {
+                    "type": "integer"
+                },
+                "inMaintenance": {
+                    "type": "boolean"
+                },
+                "kernel": {
+                    "type": "string"
+                },
+                "lastError": {
+                    "type": "string"
+                },
+                "lastTest": {
+                    "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_fencing.TestRecord"
+                },
+                "memlocked": {
+                    "type": "boolean"
+                },
+                "mode": {
+                    "type": "string"
+                },
+                "panicRebootWait": {
+                    "type": "integer"
+                },
+                "reason": {
+                    "type": "string"
+                },
+                "state": {
+                    "type": "string"
+                },
+                "testPending": {
+                    "type": "boolean"
+                },
+                "tested": {
+                    "type": "boolean"
+                },
+                "unproven": {
+                    "type": "boolean"
+                },
+                "watchdogdRunning": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "github_com_alchemillahq_sylve_internal_services_zelta.ReplicationQuarantineEntry": {
+            "type": "object",
+            "properties": {
+                "dataset": {
+                    "type": "string"
+                },
+                "epoch": {
+                    "type": "integer"
+                },
+                "guestId": {
+                    "type": "integer"
+                },
+                "guestType": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string"
+                },
+                "nodeId": {
+                    "type": "string"
+                },
+                "policyId": {
+                    "type": "integer"
+                },
+                "quarantinedAt": {
+                    "type": "string"
+                },
+                "usedBytes": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_alchemillahq_sylve_internal_services_zelta.ReplicationQuarantineListing": {
+            "type": "object",
+            "properties": {
+                "entries": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_services_zelta.ReplicationQuarantineEntry"
+                    }
+                },
+                "unreachable": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 }
             }
         },
@@ -56041,6 +57068,12 @@
                 "diskUsage": {
                     "type": "number"
                 },
+                "fence": {
+                    "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_db_models_cluster.NodeFence"
+                },
+                "freeze": {
+                    "$ref": "#/definitions/github_com_alchemillahq_sylve_internal_db_models_cluster.ReplicationNodeFreeze"
+                },
                 "guestIDs": {
                     "type": "array",
                     "items": {
@@ -56173,10 +57206,27 @@
                 }
             }
         },
+        "internal_handlers_cluster.ReplicationClaimRequest": {
+            "type": "object",
+            "properties": {
+                "confirmOwnerOff": {
+                    "type": "boolean"
+                },
+                "startGuest": {
+                    "type": "boolean"
+                },
+                "targetNodeId": {
+                    "type": "string"
+                }
+            }
+        },
         "internal_handlers_cluster.ReplicationFailoverRequest": {
             "type": "object",
             "properties": {
                 "confirmDataLoss": {
+                    "type": "boolean"
+                },
+                "confirmOwnerOff": {
                     "type": "boolean"
                 },
                 "mode": {
@@ -56186,6 +57236,115 @@
                     "type": "boolean"
                 },
                 "targetNodeId": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_handlers_cluster.ReplicationForceDeleteRequest": {
+            "type": "object",
+            "properties": {
+                "confirmOwnerLost": {
+                    "type": "boolean"
+                },
+                "reason": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_handlers_cluster.ReplicationHADisarmRequest": {
+            "type": "object",
+            "properties": {
+                "mode": {
+                    "type": "string"
+                },
+                "reason": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_handlers_cluster.ReplicationHAShutdownPolicyRequest": {
+            "type": "object",
+            "required": [
+                "policy"
+            ],
+            "properties": {
+                "policy": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_handlers_cluster.ReplicationHAStatus": {
+            "type": "object",
+            "properties": {
+                "freezes": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_handlers_cluster.ReplicationNodeFreezeView"
+                    }
+                },
+                "mode": {
+                    "type": "string"
+                },
+                "reason": {
+                    "type": "string"
+                },
+                "requestedBy": {
+                    "type": "string"
+                },
+                "shutdownPolicy": {
+                    "type": "string"
+                },
+                "state": {
+                    "type": "string"
+                },
+                "supported": {
+                    "type": "boolean"
+                },
+                "updatedAt": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_handlers_cluster.ReplicationNodeFreezeView": {
+            "type": "object",
+            "properties": {
+                "guestsVerifiedStopped": {
+                    "type": "boolean"
+                },
+                "hostname": {
+                    "type": "string"
+                },
+                "nodeId": {
+                    "type": "string"
+                },
+                "reason": {
+                    "type": "string"
+                },
+                "requestedAt": {
+                    "type": "string"
+                },
+                "runningPolicies": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "updatedAt": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_handlers_cluster.ReplicationQuarantinePurgeRequest": {
+            "type": "object",
+            "required": [
+                "dataset",
+                "nodeId"
+            ],
+            "properties": {
+                "dataset": {
+                    "type": "string"
+                },
+                "nodeId": {
                     "type": "string"
                 }
             }

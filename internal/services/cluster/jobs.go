@@ -584,16 +584,7 @@ func (s *Service) probePeerStatus(raftAddr string) string {
 }
 
 func (s *Service) probePeerStatusWithHysteresis(peerKey, raftAddr string) string {
-	firstObserved := s.probePeerStatus(raftAddr)
-	status := s.applyProbeHysteresis(peerKey, firstObserved)
-
-	// Confirm a first failure immediately so offline can converge within one 5s cycle.
-	if firstObserved == nodeStatusOffline && status != nodeStatusOffline {
-		secondObserved := s.probePeerStatus(raftAddr)
-		status = s.applyProbeHysteresis(peerKey, secondObserved)
-	}
-
-	return status
+	return s.applyProbeHysteresis(peerKey, s.probePeerStatus(raftAddr))
 }
 
 func (s *Service) probePeerStatuses(peerIDs []string, peerAddrs map[string]string) map[string]string {

@@ -33,23 +33,23 @@ load_rc_config $name
 
 export PATH="${PATH}:/usr/local/bin:/usr/local/sbin"
 
-pidfile="/var/run/${name}.pid"
-daemon_pidfile="/var/run/${name}-daemon.pid"
-procname="%%PREFIX%%/sbin/sylve"
+pidfile="/var/run/${name}-daemon.pid"
+child_pidfile="/var/run/${name}.pid"
+procname="/usr/sbin/daemon"
+sylve_command="%%PREFIX%%/sbin/sylve"
 command="/usr/sbin/daemon"
-command_args="-f -c -T ${name} -p ${pidfile} -P ${daemon_pidfile} ${procname} ${sylve_args}"
+command_args="-f -c -r -R 2 -C 32 -T ${name} -p ${child_pidfile} -P ${pidfile} ${sylve_command} ${sylve_args}"
 
 start_precmd=sylve_startprecmd
 stop_precmd=sylve_stopprecmd
-stop_postcmd=sylve_stoppostcmd
 
 sylve_startprecmd()
 {
-	if [ ! -e ${daemon_pidfile} ]; then
-		install -o ${sylve_user} -g ${sylve_group} /dev/null ${daemon_pidfile};
-	fi
 	if [ ! -e ${pidfile} ]; then
 		install -o ${sylve_user} -g ${sylve_group} /dev/null ${pidfile};
+	fi
+	if [ ! -e ${child_pidfile} ]; then
+		install -o ${sylve_user} -g ${sylve_group} /dev/null ${child_pidfile};
 	fi
 }
 
@@ -63,18 +63,9 @@ sylve_stopprecmd()
 		elif [ -z "${sylve_shutdown_timeout}" ]; then
 			sylve_shutdown_timeout=$(( ${rcshutdown_timeout:-90} > 40 ? ${rcshutdown_timeout:-90} - 30 : 10 ))
 		fi
-		${procname} ${sylve_args} host shutdown-guests --budget ${sylve_shutdown_timeout} || true
+		${sylve_command} ${sylve_args} host shutdown-guests --budget ${sylve_shutdown_timeout} || true
 		;;
 	esac
-}
-
-sylve_stoppostcmd()
-{
-	if [ -f "${daemon_pidfile}" ]; then
-		pids=$( pgrep -F ${daemon_pidfile} 2>&1 )
-		_err=$?
-		[ ${_err} -eq 0 ] && kill -9 ${pids}
-	fi
 }
 
 run_rc_command "$1"

@@ -188,7 +188,7 @@ func (s *Service) evaluateReplicationPolicyHA(
 		activeNodeID = strings.TrimSpace(opts.ActiveNodeIDOverride)
 	}
 
-	effectiveRunner := replicationPolicyEffectiveRunner(strings.TrimSpace(policy.SourceMode), sourceNodeID, activeNodeID)
+	effectiveRunner := replicationPolicyEffectiveRunner(sourceNodeID, activeNodeID)
 	eval.EffectiveRunner = effectiveRunner
 
 	remoteReason := strings.TrimSpace(opts.RemoteTargetReason)
@@ -324,8 +324,7 @@ func replicationHARuntimeSnapshotFor(
 	return snapshot
 }
 
-func replicationPolicyEffectiveRunner(sourceMode, sourceNodeID, activeNodeID string) string {
-	_ = strings.ToLower(strings.TrimSpace(sourceMode))
+func replicationPolicyEffectiveRunner(sourceNodeID, activeNodeID string) string {
 	sourceNodeID = strings.TrimSpace(sourceNodeID)
 	activeNodeID = strings.TrimSpace(activeNodeID)
 	// The active owner is the only node allowed to read and replicate a

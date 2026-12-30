@@ -13,6 +13,7 @@ import { SimpleContainerSchema } from '../container/container';
 import { SimpleJailSchema, SimpleJailTemplateSchema } from '../jail/jail';
 import { SimpleVmSchema, SimpleVmTemplateSchema } from '../vm/vm';
 import { NodeMaintenanceSchema } from '../system/power';
+import { NodeFenceSchema, NodeFreezeSchema } from '../system/fencing';
 
 export const ClusterSchema = z.object({
 	id: z.number(),
@@ -81,7 +82,9 @@ export const ClusterNodeSchema = z.object({
 	updatedAt: z.string(),
 	lastSeenAt: z.string().nullish(),
 	guestIDs: z.union([z.array(z.number()), z.null()]).default([]),
-	maintenance: NodeMaintenanceSchema.nullish()
+	maintenance: NodeMaintenanceSchema.nullish(),
+	fence: NodeFenceSchema.nullish(),
+	freeze: NodeFreezeSchema.nullish()
 });
 
 export const NodeResourceSchema = z.object({
@@ -104,7 +107,8 @@ export const PeerRemovalDependencySchema = z.object({
 	id: z.string(),
 	name: z.string().optional(),
 	role: z.string().optional(),
-	state: z.string().optional()
+	state: z.string().optional(),
+	resolution: z.string().optional()
 });
 
 export const PeerRemovalConflictSchema = z.object({

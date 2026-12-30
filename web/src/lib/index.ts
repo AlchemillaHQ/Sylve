@@ -28,7 +28,6 @@ type SharedStorage = {
 	enabledServicesByHostname: Record<string, AvailableService[]> | null;
 	openAbout: boolean;
 	openCommands: boolean;
-	showReplication: boolean;
 	windowResized: boolean;
 	windowSize: number;
 	interface: 'zen' | 'classic' | null;
@@ -50,7 +49,6 @@ export const storage = createReactiveStorage<SharedStorage>(
 		['enabledServicesByHostname', { storage: 'local', init: {} }],
 		['openAbout', { storage: 'local', init: false }],
 		['openCommands', { storage: 'local', init: false }],
-		['showReplication', { storage: 'local', init: false }],
 		['windowResized', { storage: 'local', init: false }],
 		['windowSize', { storage: 'local', init: 0 }],
 		['interface', { storage: 'local' }],

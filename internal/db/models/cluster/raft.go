@@ -94,7 +94,9 @@ var errUnknownCommand = errors.New("raft_command_unknown")
 // Adding a command bumps ClusterProtocol and registers it with OnSince at the
 // new value (a changed command gets a new action), so a leader proposes it
 // only once every member runs a build that knows it.
-const ClusterProtocol = 5
+const ClusterProtocol = 10
+
+const ReplicationV2Protocol = 6
 
 type FSMDispatcher struct {
 	DB           *gorm.DB
@@ -104,6 +106,7 @@ type FSMDispatcher struct {
 	protocols    map[string]int
 	types        map[string]bool
 	afterApply   map[string][]func()
+	afterCommand map[string][]func(string, json.RawMessage)
 	appliedIndex atomic.Uint64
 }
 
@@ -154,6 +157,24 @@ func (f *FSMDispatcher) AfterApply(commandType string, fn func()) {
 		f.afterApply = make(map[string][]func())
 	}
 	f.afterApply[commandType] = append(f.afterApply[commandType], fn)
+}
+
+func (f *FSMDispatcher) AfterApplyCommand(commandType string, fn func(action string, data json.RawMessage)) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.afterCommand == nil {
+		f.afterCommand = make(map[string][]func(string, json.RawMessage))
+	}
+	f.afterCommand[commandType] = append(f.afterCommand[commandType], fn)
+}
+
+func (f *FSMDispatcher) runAfterCommand(cmd Command) {
+	f.mu.RLock()
+	hooks := append([]func(string, json.RawMessage){}, f.afterCommand[cmd.Type]...)
+	f.mu.RUnlock()
+	for _, fn := range hooks {
+		fn(cmd.Action, cmd.Data)
+	}
 }
 
 func (f *FSMDispatcher) runAfterApply(commandType string) {
@@ -221,6 +242,7 @@ func (f *FSMDispatcher) Apply(l *raft.Log) any {
 		return rejected
 	}
 	f.runAfterApply(cmd.Type)
+	f.runAfterCommand(cmd)
 	return nil
 }
 
@@ -455,6 +477,10 @@ func RegisterDefaultHandlers(f *FSMDispatcher) {
 	RegisterSylveUserHandlers(f)
 	RegisterSylveUserMFAHandlers(f)
 	RegisterNodeMaintenanceHandlers(f)
+	RegisterNodeFenceHandlers(f)
+	RegisterReplicationHAHandlers(f)
+	RegisterReplicationRecoveryHandlers(f)
+	RegisterReplicationReadinessHandlers(f)
 	RegisterOIDCHandlers(f)
 	OnSince(f, aclProtocol, "cluster_identity", "initialize", initializeClusterIdentityTx)
 
@@ -622,13 +648,13 @@ func RegisterDefaultHandlers(f *FSMDispatcher) {
 		return db.Model(&BackupJob{}).Where("id IN ?", jobIDs).Update("friendly_src", friendlySrc).Error
 	})
 
-	On(f, "replication_policy", "create", func(db *gorm.DB, p *ReplicationPolicyPayload) error {
+	OnSince(f, ReplicationV2Protocol, "replication_policy", "create_v2", func(db *gorm.DB, p *ReplicationPolicyPayload) error {
 		if err := upsertReplicationPolicy(db, &p.Policy, p.Targets); err != nil {
 			return err
 		}
 		return dropDisabledReplicationPolicyLeases(db, &p.Policy)
 	})
-	On(f, "replication_policy", "update", func(db *gorm.DB, p *ReplicationPolicyPayload) error {
+	OnSince(f, ReplicationV2Protocol, "replication_policy", "update_v2", func(db *gorm.DB, p *ReplicationPolicyPayload) error {
 		if err := updateReplicationPolicy(db, p); err != nil {
 			return err
 		}
@@ -653,29 +679,20 @@ func RegisterDefaultHandlers(f *FSMDispatcher) {
 	})
 
 	On(f, "replication_lease", "upsert", upsertReplicationLease)
-	On(f, "replication_lease", "upsert_batch", func(db *gorm.DB, leases *[]ReplicationLease) error {
-		for i := range *leases {
-			if err := upsertReplicationLease(db, &(*leases)[i]); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
+	OnSince(f, ReplicationV2Protocol, "replication_lease", "upsert_batch_v2", upsertReplicationLeasesBatchV2)
+	OnSince(f, ReplicationV2Protocol, "replication_lease", "relinquish", relinquishReplicationLease)
 
 	On(f, "replication_guest_operation", "acquire", acquireReplicationGuestOperation)
 	On(f, "replication_guest_operation", "seal", sealReplicationGuestOperation)
 	On(f, "replication_guest_operation", "abort", abortReplicationGuestOperation)
 	On(f, "replication_guest_operation", "complete", completeReplicationGuestOperation)
 
-	On(f, "replication_policy_transition", "begin", beginReplicationPolicyTransition)
 	On(f, "replication_policy_transition", "update", func(db *gorm.DB, p *replicationPolicyTransitionUpdate) error {
 		return upsertReplicationPolicyTransition(db, p.PolicyID, &p.Transition)
 	})
 
-	On(f, "replication_ownership_transition", "commit", applyReplicationOwnershipTransition)
 	On(f, "replication_ownership_transition", "reassign_disabled", reassignDisabledReplicationPolicyOwner)
 
-	On(f, "replication_target_readiness", "update", updateReplicationTargetReadiness)
 	On(f, "replication_policy_protection_state", "update", updateReplicationPolicyProtectionState)
 
 	On(f, "cluster_ssh_identity", "upsert", upsertClusterSSHIdentity)

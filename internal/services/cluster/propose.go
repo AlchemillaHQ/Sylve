@@ -78,6 +78,9 @@ var proposable = map[string]func(data json.RawMessage) string{
 	"node_maintenance/enter":           maintenanceNode,
 	"node_maintenance/set_state":       maintenanceNode,
 	"node_maintenance/exit":            nil,
+	"cluster_node_fence/set":           maintenanceNode,
+	"replication_node/freeze":          maintenanceNode,
+	"replication_node/unfreeze":        maintenanceNode,
 }
 
 func maintenanceNode(data json.RawMessage) string {

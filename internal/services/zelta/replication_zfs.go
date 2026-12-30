@@ -13,11 +13,13 @@ import (
 	"bytes"
 	"context"
 	"fmt"
-	"io"
+	"os"
 	"os/exec"
 	"sort"
 	"strconv"
 	"strings"
+	"sync/atomic"
+	"time"
 
 	clusterModels "github.com/alchemillahq/sylve/internal/db/models/cluster"
 	"github.com/alchemillahq/sylve/internal/logger"
@@ -308,11 +310,9 @@ func (s *Service) replicationZFSSendPreparedToPath(
 	ctx context.Context,
 	target *clusterModels.BackupTarget,
 	sourceDataset string,
-	_ string,
 	targetPath string,
 	snapshotName string,
 	receiveProperties map[string]string,
-	allowProvenForce bool,
 	authorizeProvenForce func() error,
 	resetProvenDataset func() error,
 	onLine func(string),
@@ -360,7 +360,6 @@ func (s *Service) replicationZFSSendPreparedToPath(
 		sourceClonePreflightComplete := false
 		attemptErr := runReplicationAttempts(
 			3,
-			allowProvenForce,
 			replicationAttemptHooks{
 				Run: func(forceRecv bool) (string, error) {
 					// A full -R stream includes earlier snapshots and clone
@@ -452,7 +451,6 @@ func requireReplicationReadonly(harden func() error) error {
 
 func runReplicationAttempts(
 	maxAttempts int,
-	allowProvenForce bool,
 	hooks replicationAttemptHooks,
 	appendLine func(string),
 ) error {
@@ -509,9 +507,6 @@ func runReplicationAttempts(
 		}
 
 		if isReplicationTargetModifiedError(sendErr) {
-			if !allowProvenForce {
-				return fmt.Errorf("replication_target_diverged_requires_staged_reseed: %w", sendErr)
-			}
 			if !forceRecv {
 				appendLine("proven_staging_dataset_diverged_retrying_with_force_recv")
 				forceRecv = true
@@ -523,7 +518,7 @@ func runReplicationAttempts(
 		lowerOut := strings.ToLower(out)
 		needsReset := strings.Contains(lowerSend, "has snapshots") ||
 			strings.Contains(lowerSend, "must destroy")
-		if allowProvenForce && needsReset && attempt+1 < maxAttempts {
+		if needsReset && attempt+1 < maxAttempts {
 			if hooks.Reset == nil {
 				return fmt.Errorf("replication_proven_staging_reset_required: %w", sendErr)
 			}
@@ -622,16 +617,23 @@ func (s *Service) runReplicationPipelineWithProperties(
 		return "", fmt.Errorf("ssh_recv_command_invalid: %w", err)
 	}
 
-	sendCmd := exec.CommandContext(ctx, "zfs", sendArgs...)
-	recvCmd := exec.CommandContext(ctx, "ssh", recvArgs...)
+	transferCtx, cancelTransfer := context.WithCancel(ctx)
+	defer cancelTransfer()
+	sendCmd := exec.CommandContext(transferCtx, "zfs", sendArgs...)
+	recvCmd := exec.CommandContext(transferCtx, "ssh", recvArgs...)
 
-	pr, pw := io.Pipe()
+	pr, pw, err := os.Pipe()
+	if err != nil {
+		return "", fmt.Errorf("replication_pipe_failed: %w", err)
+	}
 	sendCmd.Stdout = pw
 	recvCmd.Stdin = pr
 
-	var sendStderr bytes.Buffer
+	progress := newReplicationTransferProgress(time.Now())
+	policyID, _ := strconv.ParseUint(receiveProperties[replicationPropertyPolicyID], 10, 64)
+	defer s.trackReplicationTransfer(uint(policyID), progress)()
 	var recvStderr bytes.Buffer
-	sendCmd.Stderr = &sendStderr
+	sendCmd.Stderr = progress
 	recvCmd.Stderr = &recvStderr
 
 	if err := sendCmd.Start(); err != nil {
@@ -639,27 +641,47 @@ func (s *Service) runReplicationPipelineWithProperties(
 		pr.Close()
 		return "", fmt.Errorf("zfs_send_start_failed: %w", err)
 	}
+	pw.Close()
 	if err := recvCmd.Start(); err != nil {
-		pw.Close()
 		pr.Close()
-		sendCmd.Wait()
+		cancelTransfer()
+		_ = sendCmd.Wait()
 		return "", fmt.Errorf("ssh_recv_start_failed: %w", err)
 	}
+	pr.Close()
+
+	var stalled atomic.Bool
+	watchdogDone := make(chan struct{})
+	go func() {
+		ticker := time.NewTicker(replicationTransferStallCheck)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-watchdogDone:
+				return
+			case now := <-ticker.C:
+				if progress.idleFor(now) >= replicationTransferStallTimeout {
+					stalled.Store(true)
+					cancelTransfer()
+					return
+				}
+			}
+		}
+	}()
 
 	var sendErr error
 	done := make(chan struct{})
 	go func() {
 		sendErr = sendCmd.Wait()
-		pw.Close()
 		close(done)
 	}()
 
 	recvErr := recvCmd.Wait()
-	pr.Close()
 	<-done
+	close(watchdogDone)
 
 	var combined strings.Builder
-	sendOut := strings.TrimSpace(sendStderr.String())
+	sendOut := progress.output()
 	recvOut := strings.TrimSpace(recvStderr.String())
 	if sendOut != "" {
 		combined.WriteString(sendOut)
@@ -671,6 +693,9 @@ func (s *Service) runReplicationPipelineWithProperties(
 		combined.WriteString(recvOut)
 	}
 
+	if stalled.Load() {
+		return combined.String(), fmt.Errorf("replication_transfer_stalled: no data moved for %s", replicationTransferStallTimeout)
+	}
 	if recvErr != nil {
 		recvErr = targetSSHHostKeyError(target, recvOut, recvErr)
 		return combined.String(), fmt.Errorf("%s: %w", remoteexec.SSHDiagnostic(combined.String()), recvErr)
@@ -690,9 +715,9 @@ func replicationZFSSendArgs(
 ) []string {
 	var args []string
 	if encrypted {
-		args = append(args, "send", "--raw", "-P", "-R")
+		args = append(args, "send", "--raw", "-v", "-P", "-R")
 	} else {
-		args = append(args, "send", "-P", "-R", "-L", "-c", "-e")
+		args = append(args, "send", "-v", "-P", "-R", "-L", "-c", "-e")
 	}
 	if commonSnapshot = strings.TrimSpace(commonSnapshot); commonSnapshot != "" {
 		args = append(args, "-i", "@"+commonSnapshot)
@@ -2246,7 +2271,6 @@ func buildDestroyProvenStagingScript(
 	functions, release := replicationLineageReleaseStep(
 		expected[replicationPropertyTarget],
 		expected[replicationPropertyPolicyID],
-		`"$ds"`,
 		42,
 	)
 	return fmt.Sprintf(
@@ -2316,7 +2340,6 @@ func buildAbortAndDestroyProvenStagingScript(stagingDataset string, expected map
 	functions, release := replicationLineageReleaseStep(
 		expected[replicationPropertyTarget],
 		expected[replicationPropertyPolicyID],
-		`"$ds"`,
 		42,
 	)
 	return fmt.Sprintf(
@@ -2523,11 +2546,9 @@ func (s *Service) ReplicationZFSSendStaged(
 		ctx,
 		target,
 		sourceDataset,
-		destSuffix,
 		stagingDataset,
 		opts.SnapshotName,
 		receiveProperties,
-		true,
 		func() error {
 			return s.verifyExistingStagingDataset(
 				ctx,
@@ -3066,9 +3087,11 @@ func replicationEncryptionValuesRequireRaw(output string) (bool, error) {
 func (s *Service) retainReplicationSnapshots(
 	ctx context.Context,
 	target *clusterModels.BackupTarget,
+	policyID uint,
 	sourceDataset string,
 	destSuffix string,
 	keep int,
+	protected map[string]struct{},
 ) error {
 	if keep <= 0 {
 		keep = defaultReplicationPruneKeepLast
@@ -3085,12 +3108,10 @@ func (s *Service) retainReplicationSnapshots(
 		return fmt.Errorf("list_target_snapshots_failed: %w", err)
 	}
 
-	common := intersectSnapshotNames(sourceSnaps, targetSnaps)
-	if len(common) <= keep {
+	stale := replicationRetentionStale(policyReplicationSnapshots(intersectSnapshotNames(sourceSnaps, targetSnaps), policyID), keep, protected)
+	if len(stale) == 0 {
 		return nil
 	}
-
-	stale := common[:len(common)-keep]
 	var errs []string
 	for _, snap := range stale {
 		if err := s.destroyLocalSnapshotBestEffort(ctx, sourceDataset, snap); err != nil {
@@ -3166,4 +3187,59 @@ func (s *Service) destroyRemoteSnapshotBestEffort(ctx context.Context, target *c
 	}
 
 	return nil
+}
+
+func replicationReadonlyAlreadyFenced(output string) bool {
+	lines := strings.Split(strings.TrimSpace(output), "\n")
+	if len(lines) == 0 || strings.TrimSpace(lines[0]) == "" {
+		return false
+	}
+	for i, line := range lines {
+		fields := strings.Fields(line)
+		if len(fields) < 2 || fields[0] != "on" {
+			return false
+		}
+		if i == 0 && fields[1] != "local" {
+			return false
+		}
+	}
+	return true
+}
+
+func policyReplicationSnapshots(names []string, policyID uint) []string {
+	owned := make([]string, 0, len(names))
+	for _, name := range names {
+		if ownership, ok := parseReplicationPolicySnapshotOwnership(name); ok && ownership.PolicyID == policyID {
+			owned = append(owned, name)
+		}
+	}
+	return owned
+}
+
+func replicationRetentionStale(common []string, keep int, protected map[string]struct{}) []string {
+	if len(common) <= keep {
+		return nil
+	}
+	stale := make([]string, 0, len(common)-keep)
+	for _, name := range common[:len(common)-keep] {
+		if _, ok := protected[name]; !ok {
+			stale = append(stale, name)
+		}
+	}
+	return stale
+}
+
+func otherTargetsLastSnapshots(policy *clusterModels.ReplicationPolicy, currentTarget string) map[string]struct{} {
+	protected := make(map[string]struct{})
+	for _, target := range policy.Targets {
+		if strings.TrimSpace(target.NodeID) == strings.TrimSpace(currentTarget) {
+			continue
+		}
+		for _, generationID := range []string{target.GenerationID, target.CommittedGenerationID} {
+			if name, err := replicationGenerationSnapshotName(policy.ID, generationID); err == nil {
+				protected[name] = struct{}{}
+			}
+		}
+	}
+	return protected
 }

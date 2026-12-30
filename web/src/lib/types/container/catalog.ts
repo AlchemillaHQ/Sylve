@@ -86,6 +86,7 @@ export const CatalogRenderedSchema = ContainerSchema.pick({
 	annotations: true,
 	extraHosts: true,
 	shmSize: true,
+	devfsRuleset: true,
 	webPort: true,
 	webHttps: true,
 	catalogApp: true,

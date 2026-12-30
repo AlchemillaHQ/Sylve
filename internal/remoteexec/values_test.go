@@ -3,6 +3,7 @@
 package remoteexec
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -164,6 +165,38 @@ func TestParseZFSPropertyValuesAndOperationTokens(t *testing.T) {
 	for _, input := range []string{"", "-option", "token with space", "token;touch", "token'quote", `token"quote`, "$(touch)", "token\nnext", strings.Repeat("a", maxOperationTokenLen+1)} {
 		if token, err := ParseOperationToken(input); err == nil {
 			t.Fatalf("accepted token %q as %q", input, token.String())
+		}
+	}
+}
+
+func TestAcceptedZFSNamesAreSafeInsideScripts(t *testing.T) {
+	for _, input := range []string{"tank/`id`", `tank/back\slash`, "tank/$HOME", "tank/a$b", "tank/!bang", "tank/*glob"} {
+		if got, err := ParseZFSDataset(input); err == nil {
+			t.Fatalf("dataset %q accepted as %q; scripts embed names with %%q, which doesn't escape it", input, got.String())
+		}
+	}
+	for _, input := range []string{"`id`", `back\slash`, "$HOME", "a$b", "!bang", "*glob"} {
+		if got, err := ParseZFSSnapshotName(input); err == nil {
+			t.Fatalf("snapshot %q accepted as %q", input, got.String())
+		}
+	}
+	const shellSpecial = "`$\\\"'!*?[]{}();&|<> \t\n"
+	for _, input := range []string{"tank/sylve/jails/140", "tank/sylve/virtual-machines/105_gen-replication-7-ab:c.d-1", "pool0"} {
+		dataset, err := ParseZFSDataset(input)
+		if err != nil {
+			t.Fatalf("%q: %v", input, err)
+		}
+		if quoted := fmt.Sprintf("%q", dataset.String()); quoted != `"`+dataset.String()+`"` || strings.ContainsAny(dataset.String(), shellSpecial) {
+			t.Fatalf("accepted dataset %q changes under %%q: %s", dataset.String(), quoted)
+		}
+	}
+	for _, input := range []string{"ha_replication-7-my7j55yo-1", "bk_107:one", "a.b-c_d"} {
+		name, err := ParseZFSSnapshotName(input)
+		if err != nil {
+			t.Fatalf("%q: %v", input, err)
+		}
+		if quoted := fmt.Sprintf("%q", name.String()); quoted != `"`+name.String()+`"` || strings.ContainsAny(name.String(), shellSpecial) {
+			t.Fatalf("accepted snapshot %q changes under %%q: %s", name.String(), quoted)
 		}
 	}
 }

@@ -77,8 +77,7 @@ func TestCrashRecoveryLoadsTargetsAndRetriesWithoutRepeatedWarnings(t *testing.T
 	service.Cluster = newTestClusterService(database, "owner")
 	jail := &stubJailService{}
 	service.Jail = jail
-	lease.Version = 1
-	service.observeReplicationLeaseAuthority(policy.ID, "owner", 1, &lease)
+	grantTestReplicationAuthority(t, service, lease)
 	badgerCounterSet(badgerCrashKey(policy.ID), 1)
 	var output bytes.Buffer
 	previous := logger.L
@@ -141,8 +140,7 @@ func TestCrashRecoveryLeavesGuestsHeldByAPowerOperation(t *testing.T) {
 	service := newTestZeltaService(database)
 	service.Cluster = newTestClusterService(database, "owner")
 	service.Jail = &stubJailService{}
-	lease.Version = 1
-	service.observeReplicationLeaseAuthority(policy.ID, "owner", 1, &lease)
+	grantTestReplicationAuthority(t, service, lease)
 	held := true
 	service.SetHostPowerHold(func(guestType string, guestID uint) bool {
 		return held && guestType == clusterModels.ReplicationGuestTypeJail && guestID == policy.GuestID

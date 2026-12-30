@@ -404,6 +404,11 @@ under sponsorship from the FreeBSD Foundation.
 			header: 'Version',
 			cell: ({ row }) => renderSnippet(versionCell, row.original)
 		}),
+		helper.accessor((member) => member.fence.label, {
+			id: 'fencing',
+			header: 'Fencing',
+			cell: ({ row }) => renderSnippet(fenceCell, row.original)
+		}),
 		helper.accessor((member) => member.guests, { id: 'guests', header: 'Guests' }),
 		helper.display({
 			id: 'actions',
@@ -522,6 +527,21 @@ under sponsorship from the FreeBSD Foundation.
 		>
 	{:else}
 		<span class="text-muted-foreground">—</span>
+	{/if}
+{/snippet}
+
+{#snippet fenceCell(member: Member)}
+	{#if !nodesKnown}
+		{@render bar('h-4 w-24')}
+	{:else}
+		<span
+			class="whitespace-nowrap {member.fence.tone === 'ok'
+				? 'text-green-700 dark:text-green-400'
+				: member.fence.tone === 'warn'
+					? 'text-amber-700 dark:text-amber-400'
+					: 'text-muted-foreground'}"
+			title={member.fence.detail}>{member.fence.label}</span
+		>
 	{/if}
 {/snippet}
 

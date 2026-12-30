@@ -90,7 +90,8 @@ func (d *activationErrorGuestDriver) demote(context.Context, uint, string) error
 	return nil
 }
 
-func (*activationErrorGuestDriver) selfFence(context.Context, uint, uint, string, string, string) {}
+func (*activationErrorGuestDriver) selfFence(context.Context, uint, uint, string, string, string, bool) {
+}
 
 func TestReplicationZFSTokensRequireExactValues(t *testing.T) {
 	if !validReplicationZFSToken("replication-run_1") {
@@ -271,9 +272,7 @@ func TestIntegrationActivationErrorReconcilesProvenRunningGeneration(t *testing.
 	if err := db.Create(&lease).Error; err != nil {
 		t.Fatalf("create activation lease: %v", err)
 	}
-	service.observeReplicationLeaseAuthority(policyID, "node-target", ownerEpoch, &clusterModels.ReplicationLease{
-		OwnerNodeID: "node-target", OwnerEpoch: ownerEpoch, Version: 1,
-	})
+	grantTestReplicationAuthority(t, service, lease)
 	driver := &activationErrorGuestDriver{
 		activateErr: errors.New("activation response lost"),
 		activateBefore: func() error {
@@ -549,9 +548,19 @@ func TestIntegrationAdoptReturnedForceFailoverSourceAsStandby(t *testing.T) {
 		TransitionSourceNodeID: "node-old",
 		TransitionTargetNodeID: "node-new",
 		TransitionOwnerEpoch:   4,
+		TransitionGenerationID: "replication-43-adopt-1",
 	}
 	if err := db.Create(&policy).Error; err != nil {
 		t.Fatalf("create force-failover policy: %v", err)
+	}
+	shared, err := replicationGenerationSnapshotName(policy.ID, policy.TransitionGenerationID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, dataset := range roots {
+		if output, err := exec.Command("zfs", "snapshot", "-r", dataset+"@"+shared).CombinedOutput(); err != nil {
+			t.Fatalf("snapshot the generation both owners share: %v\n%s", err, output)
+		}
 	}
 
 	service := &Service{
@@ -567,7 +576,7 @@ func TestIntegrationAdoptReturnedForceFailoverSourceAsStandby(t *testing.T) {
 		Updates(map[string]any{"active_node_id": "node-third", "owner_epoch": 5}).Error; err != nil {
 		t.Fatalf("change policy owner before adoption: %v", err)
 	}
-	err := service.adoptReturnedForceFailoverSourceAsStandby(ctx, &policy, "node-old", "node-new")
+	err = service.adoptReturnedForceFailoverSourceAsStandby(ctx, &policy, "node-old", "node-new")
 	if err == nil || !strings.Contains(err.Error(), "replication_returned_source_ownership_changed") {
 		t.Fatalf("changed ownership did not block source adoption: %v", err)
 	}

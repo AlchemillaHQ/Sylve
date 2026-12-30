@@ -66,13 +66,14 @@ const (
 )
 
 const (
-	queueLaneLifecycleID   = "lifecycle"
-	queueLanePackagesID    = "packages"
-	queueLaneDownloadsID   = "downloads"
-	queueLaneZeltaID       = "zelta"
-	queueLaneMaintenanceID = "maintenance"
-	queueLaneDefaultID     = "default"
-	queueLaneLegacyID      = "legacy"
+	queueLaneLifecycleID    = "lifecycle"
+	queueLanePackagesID     = "packages"
+	queueLaneDownloadsID    = "downloads"
+	queueLaneZeltaID        = "zelta"
+	queueLaneZeltaControlID = "zelta-control"
+	queueLaneMaintenanceID  = "maintenance"
+	queueLaneDefaultID      = "default"
+	queueLaneLegacyID       = "legacy"
 )
 
 type queueLaneConfig struct {
@@ -87,6 +88,7 @@ func queueLaneConfigs() []queueLaneConfig {
 		{LaneID: queueLanePackagesID, QueueName: "jobs-packages", Limit: 2},
 		{LaneID: queueLaneDownloadsID, QueueName: "jobs-downloads", Limit: 8},
 		{LaneID: queueLaneZeltaID, QueueName: "jobs-zelta", Limit: 8},
+		{LaneID: queueLaneZeltaControlID, QueueName: "jobs-zelta-control", Limit: 4},
 		{LaneID: queueLaneMaintenanceID, QueueName: "jobs-maintenance", Limit: 4},
 		{LaneID: queueLaneDefaultID, QueueName: "jobs-default", Limit: 2},
 		// Keep consuming the previous single-lane queue so upgrades do not strand pending jobs.
@@ -106,6 +108,8 @@ func resolveQueueLane(jobName string) string {
 		return queueLanePackagesID
 	case strings.HasPrefix(name, "utils-download-"):
 		return queueLaneDownloadsID
+	case strings.HasPrefix(name, "zelta-replication-failover"):
+		return queueLaneZeltaControlID
 	case strings.HasPrefix(name, "zelta-"):
 		return queueLaneZeltaID
 	case strings.HasPrefix(name, "zfs_"), strings.HasPrefix(name, "disk-smart-"):
@@ -170,6 +174,7 @@ func StartQueue(ctx context.Context) {
 		queueLanePackagesID,
 		queueLaneDownloadsID,
 		queueLaneZeltaID,
+		queueLaneZeltaControlID,
 		queueLaneMaintenanceID,
 		queueLaneDefaultID,
 		queueLaneLegacyID,
@@ -221,6 +226,12 @@ func QueueRegisterWithPolicy(
 	}
 
 	runner.RegisterWithPolicy(name, policy, fn)
+
+	if laneID == queueLaneZeltaControlID {
+		if zeltaRunner, ok := laneRunners[queueLaneZeltaID]; ok && zeltaRunner != nil {
+			zeltaRunner.RegisterWithPolicy(name, policy, fn)
+		}
+	}
 
 	// Register every current job in the legacy lane too, so pending pre-lane messages still drain.
 	if laneID != queueLaneLegacyID {

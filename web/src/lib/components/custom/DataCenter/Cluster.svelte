@@ -15,6 +15,7 @@
 	import JoinProgress from '$lib/components/custom/Cluster/JoinProgress.svelte';
 	import LeaveProgress from '$lib/components/custom/Cluster/LeaveProgress.svelte';
 	import RemovePeer from '$lib/components/custom/Cluster/RemovePeer.svelte';
+	import { peerRemovalHint } from '$lib/components/custom/Cluster/peer-removal';
 	import AlertDialog from '$lib/components/custom/Dialog/Alert.svelte';
 	import TreeTable from '$lib/components/custom/TreeTable.svelte';
 	import Search from '$lib/components/custom/TreeTable/Search.svelte';
@@ -31,6 +32,7 @@
 	import { isSuperuser } from '$lib/stores/permissions.svelte';
 	import { endNodeMaintenance, powerExitBlock } from '$lib/stores/power.svelte';
 	import { getClusterLeaveErrorMessage } from '$lib/utils/cluster';
+	import { fenceSummary, withFreeze, type FenceSummary } from '$lib/utils/system/fencing';
 	import { handleAPIError, isAPIResponse, removeCache, updateCache } from '$lib/utils/http';
 	import { toast } from 'svelte-sonner';
 	import type { CellComponent } from 'tabulator-tables';
@@ -300,6 +302,7 @@
 			: 'This clears the cluster data on THIS node: notes, backup targets and jobs, replication policies, encryption keys it only got from other nodes, cluster SSH keys, maintenance state, guest ID claims and events. Queued and running guest tasks are marked as failed. Guests, users and permissions stay. This action cannot be undone.'
 	);
 	let leaveGuests = $state<string[]>([]);
+	let leavePolicies = $state<{ id: string; name: string; hint: string }[]>([]);
 
 	let nodes = resource(
 		() => 'cluster-nodes',
@@ -453,6 +456,22 @@
 				}
 			},
 			{
+				field: 'fence',
+				title: 'Fencing',
+				minWidth: 170,
+				formatter: (cell: CellComponent) => {
+					const summary = cell.getValue() as FenceSummary | undefined;
+					if (!summary) return '';
+					const tone =
+						summary.tone === 'ok'
+							? 'text-green-500'
+							: summary.tone === 'warn'
+								? 'text-amber-500'
+								: 'text-muted-foreground';
+					return `<span class="inline-flex items-center gap-1.5" title="${esc(summary.detail)}"><span class="${summary.icon} h-4 w-4 shrink-0 -translate-y-px ${tone}"></span><span>${esc(summary.label)}</span></span>`;
+				}
+			},
+			{
 				field: 'address',
 				title: 'Address',
 				formatter: (cell: CellComponent) => {
@@ -505,6 +524,7 @@
 				sylveCommit: health?.sylveCommit ?? '',
 				status: health?.status ?? 'offline',
 				maintenance: !!health?.maintenance,
+				fence: withFreeze(fenceSummary(health?.fence), health?.freeze),
 				guestCount: node.guestIDs?.length ?? health?.guestIDs?.length ?? 0,
 				cpuUsage: health?.cpuUsage ?? 0,
 				memoryUsage: health?.memoryUsage ?? 0,
@@ -538,8 +558,18 @@
 					leaveGuests = parsed.success
 						? parsed.data.dependencies.map((dep) => dep.name || String(dep.id))
 						: [];
+					leavePolicies = parsed.success
+						? parsed.data.dependencies
+								.filter((dep) => dep.kind === 'replication_policy')
+								.map((dep) => ({
+									id: dep.id,
+									name: dep.name || dep.id,
+									hint: peerRemovalHint(dep.resolution)
+								}))
+						: [];
 				} else {
 					guestOnlyLeaveConflict = false;
+					leavePolicies = [];
 				}
 				if (!guestOnlyLeaveConflict) {
 					handleAPIError(response);
@@ -554,6 +584,7 @@
 				return;
 			}
 			guestOnlyLeaveConflict = false;
+			leavePolicies = [];
 			if (response.message === 'cluster_join_cancelled') {
 				if (ownsRestartPlan) connection.plannedRestart = null;
 				modals.reset.open = false;
@@ -713,6 +744,23 @@
 				>
 					Cancel
 				</Button>
+			</div>
+		</div>
+	{/if}
+	{#if leavePolicies.length > 0 && !leaveRestarting}
+		<div class="m-3 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+			<p class="font-medium">These replication policies still use this node</p>
+			<ul class="text-muted-foreground mt-1 space-y-0.5 text-xs break-words">
+				{#each leavePolicies as policy (policy.id)}
+					<li>
+						<span class="text-foreground font-medium">{policy.name}</span>{policy.hint
+							? ` · ${policy.hint}`
+							: ''}
+					</li>
+				{/each}
+			</ul>
+			<div class="mt-3 flex items-center gap-2">
+				<Button size="sm" variant="outline" onclick={() => (leavePolicies = [])}>Close</Button>
 			</div>
 		</div>
 	{/if}

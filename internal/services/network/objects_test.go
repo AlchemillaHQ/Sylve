@@ -708,6 +708,54 @@ func TestEditDHCPReferencedObjectRollsBackOnRestartFailure(t *testing.T) {
 	}
 }
 
+func TestEditDHCPReferencedHostObjectRejectsAnotherLeasesAddress(t *testing.T) {
+	svc, db := newDHCPObjectEditServiceForTest(t)
+	seedDHCPConfig(t, db, "lan", nil, true)
+	hostObject := createDHCPLeaseObject(t, db, "ipv4-host", "Host", "192.0.2.20")
+	macObject := createDHCPLeaseObject(t, db, "client-mac", "Mac", testDHCPMAC)
+	ranges := []networkModels.DHCPRange{
+		{Type: "ipv4", StartIP: "192.0.2.10", EndIP: "192.0.2.100"},
+		{Type: "ipv4", StartIP: "192.0.2.200", EndIP: "192.0.2.250"},
+	}
+	if err := db.Create(&ranges).Error; err != nil {
+		t.Fatalf("seed IPv4 ranges: %v", err)
+	}
+	leases := []networkModels.DHCPStaticLease{
+		{Hostname: "client-a", IPObjectID: &hostObject.ID, MACObjectID: &macObject.ID, DHCPRangeID: ranges[0].ID},
+		{Hostname: "client-b", IPRaw: "192.0.2.21", MACRaw: "aa:bb:cc:dd:ee:01", DHCPRangeID: ranges[1].ID},
+	}
+	if err := db.Create(&leases).Error; err != nil {
+		t.Fatalf("seed DHCP leases: %v", err)
+	}
+	restarts := 0
+	configureDHCPRuntimeForTest(t, svc, "old config\n", func() error {
+		restarts++
+		return nil
+	})
+
+	err := svc.EditObject(hostObject.ID, hostObject.Name, hostObject.Type, []string{"192.0.2.21"})
+	if !errors.Is(err, ErrNetworkObjectConflict) || NetworkObjectErrorCode(err) != "network_object_dhcp_duplicate_ip" {
+		t.Fatalf("expected duplicate lease address conflict, got %v (%q)", err, NetworkObjectErrorCode(err))
+	}
+	var unchanged networkModels.Object
+	if err := db.Preload("Entries").First(&unchanged, hostObject.ID).Error; err != nil {
+		t.Fatalf("reload host object: %v", err)
+	}
+	if len(unchanged.Entries) != 1 || unchanged.Entries[0].Value != "192.0.2.20" || restarts != 0 {
+		t.Fatalf("rejected edit changed state: entries=%#v restarts=%d", unchanged.Entries, restarts)
+	}
+
+	if err := svc.EditObject(hostObject.ID, hostObject.Name, hostObject.Type, []string{"192.0.2.22"}); err != nil {
+		t.Fatalf("edit to a free address: %v", err)
+	}
+	if err := db.Model(&leases[1]).Update("ip_raw", "192.0.2.22").Error; err != nil {
+		t.Fatalf("seed legacy duplicate: %v", err)
+	}
+	if err := svc.EditObject(hostObject.ID, "ipv4-host-renamed", hostObject.Type, []string{"192.0.2.22"}); err != nil {
+		t.Fatalf("a rename that keeps a legacy duplicate address must stay allowed: %v", err)
+	}
+}
+
 func TestEditDHCPReferencedObjectRestoresDNSMasqAfterLaterFirewallFailure(t *testing.T) {
 	svc, db := newDHCPObjectEditServiceForTest(t)
 	if err := db.Create(&models.BasicSettings{Services: []models.AvailableService{models.Firewall}}).Error; err != nil {

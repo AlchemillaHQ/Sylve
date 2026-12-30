@@ -16,6 +16,7 @@ func backupJobRunnerRebindModels() []any {
 		&BackupJobRunnerRebind{}, &BackupJobRunnerRebindItem{},
 		&ReplicationPolicy{}, &ReplicationPolicyTarget{}, &ReplicationLease{},
 		&ReplicationGuestOperation{}, &ReplicationGuestOperationReceipt{}, &GuestIdentityClaim{},
+		&ReplicationRunOperation{}, &ScheduledRunReceipt{},
 	}
 }
 
@@ -352,7 +353,7 @@ func TestFailoverOwnershipCutoverRequiresReplicatedRebindPlan(t *testing.T) {
 	seedControlPlanePolicy(t, db)
 	payload := ownershipCommitPayload()
 	payload.BackupJobRunnerRebindToken = payload.ExpectedTransitionRunID
-	if err := applyReplicationOwnershipTransition(db, &payload); err == nil {
+	if err := applyReplicationOwnershipTransitionV4(db, &payload); err == nil {
 		t.Fatal("ownership cutover without a rebind plan succeeded")
 	}
 	var policy ReplicationPolicy
@@ -401,7 +402,7 @@ func TestFailoverBackupJobRunnerRebindIsAtomicWithOwnershipAndRollback(t *testin
 
 	cutover := ownershipCommitPayload()
 	cutover.BackupJobRunnerRebindToken = plan.Token
-	if err := applyReplicationOwnershipTransition(db, &cutover); err != nil {
+	if err := applyReplicationOwnershipTransitionV4(db, &cutover); err != nil {
 		t.Fatalf("atomic ownership/rebind cutover: %v", err)
 	}
 	var operation BackupJobRunnerRebind
@@ -457,7 +458,7 @@ func TestFailoverBackupJobRunnerRebindIsAtomicWithOwnershipAndRollback(t *testin
 		},
 		ProtectionState: ReplicationProtectionStateDegraded,
 	}
-	if err := applyReplicationOwnershipTransition(db, &rollback); err != nil {
+	if err := applyReplicationOwnershipTransitionV4(db, &rollback); err != nil {
 		t.Fatalf("atomic ownership/rebind rollback: %v", err)
 	}
 	if err := db.First(&operation, "token = ?", plan.Token).Error; err != nil {

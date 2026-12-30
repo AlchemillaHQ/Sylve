@@ -35,7 +35,7 @@ func TestFSMDispatcherReplicationPolicyCommands(t *testing.T) {
 			},
 		})
 		if err := applyFSMCommand(t, fsm, Command{
-			Type: "replication_policy", Action: "create", Data: raw,
+			Type: "replication_policy", Action: "create_v2", Data: raw,
 		}); err != nil {
 			t.Fatalf("create failed: %v", err)
 		}
@@ -82,7 +82,7 @@ func TestFSMDispatcherReplicationPolicyCommands(t *testing.T) {
 			},
 		})
 		if err := applyFSMCommand(t, fsm2, Command{
-			Type: "replication_policy", Action: "create", Data: raw,
+			Type: "replication_policy", Action: "create_v2", Data: raw,
 		}); err != nil {
 			t.Fatalf("create disabled policy failed: %v", err)
 		}
@@ -113,7 +113,7 @@ func TestFSMDispatcherReplicationPolicyCommands(t *testing.T) {
 			},
 		})
 		if err := applyFSMCommand(t, fsm3, Command{
-			Type: "replication_policy", Action: "create", Data: createRaw,
+			Type: "replication_policy", Action: "create_v2", Data: createRaw,
 		}); err != nil {
 			t.Fatalf("seed create: %v", err)
 		}
@@ -132,7 +132,7 @@ func TestFSMDispatcherReplicationPolicyCommands(t *testing.T) {
 			ExpectedOwnerEpoch: 1,
 		})
 		if err := applyFSMCommand(t, fsm3, Command{
-			Type: "replication_policy", Action: "update", Data: updateRaw,
+			Type: "replication_policy", Action: "update_v2", Data: updateRaw,
 		}); err != nil {
 			t.Fatalf("update failed: %v", err)
 		}
@@ -170,7 +170,7 @@ func TestFSMDispatcherReplicationPolicyCommands(t *testing.T) {
 			ExpectedOwnerEpoch: 1,
 		})
 		if err := applyFSMCommand(t, fsm3, Command{
-			Type: "replication_policy", Action: "update", Data: immutableRaw,
+			Type: "replication_policy", Action: "update_v2", Data: immutableRaw,
 		}); err == nil || !strings.Contains(err.Error(), "guest_identity_immutable") {
 			t.Fatalf("expected immutable guest rejection, got %v", err)
 		}
@@ -196,7 +196,7 @@ func TestFSMDispatcherReplicationPolicyCommands(t *testing.T) {
 			},
 		})
 		if err := applyFSMCommand(t, fsm4, Command{
-			Type: "replication_policy", Action: "create", Data: createRaw,
+			Type: "replication_policy", Action: "create_v2", Data: createRaw,
 		}); err != nil {
 			t.Fatalf("create: %v", err)
 		}
@@ -217,7 +217,7 @@ func TestFSMDispatcherReplicationPolicyCommands(t *testing.T) {
 			ExpectedOwnerEpoch: 1,
 		})
 		if err := applyFSMCommand(t, fsm4, Command{
-			Type: "replication_policy", Action: "update", Data: updateRaw,
+			Type: "replication_policy", Action: "update_v2", Data: updateRaw,
 		}); err != nil {
 			t.Fatalf("update targets: %v", err)
 		}
@@ -252,7 +252,7 @@ func TestFSMDispatcherReplicationPolicyCommands(t *testing.T) {
 			Targets: []ReplicationPolicyTarget{{NodeID: "node-1", Weight: 100}},
 		})
 		if err := applyFSMCommand(t, fsm5, Command{
-			Type: "replication_policy", Action: "create", Data: createRaw,
+			Type: "replication_policy", Action: "create_v2", Data: createRaw,
 		}); err != nil {
 			t.Fatalf("seed create: %v", err)
 		}
@@ -315,7 +315,7 @@ func TestFSMDispatcherReplicationPolicyCommands(t *testing.T) {
 
 	t.Run("malformed payload returns error", func(t *testing.T) {
 		err := applyFSMCommand(t, fsm, Command{
-			Type: "replication_policy", Action: "create",
+			Type: "replication_policy", Action: "create_v2",
 			Data: json.RawMessage(`"bad-payload"`),
 		})
 		if err == nil {
@@ -340,7 +340,7 @@ func TestFSMDispatcherReplicationPolicyMissingTargets(t *testing.T) {
 		},
 	})
 	if err := applyFSMCommand(t, fsm, Command{
-		Type: "replication_policy", Action: "create", Data: raw,
+		Type: "replication_policy", Action: "create_v2", Data: raw,
 	}); err != nil {
 		t.Fatalf("create with zero targets failed: %v", err)
 	}
@@ -374,7 +374,7 @@ func TestFSMDispatcherReplicationPolicyDuplicateNames(t *testing.T) {
 			},
 		})
 		return applyFSMCommand(t, fsm, Command{
-			Type: "replication_policy", Action: "create", Data: raw,
+			Type: "replication_policy", Action: "create_v2", Data: raw,
 		})
 	}
 

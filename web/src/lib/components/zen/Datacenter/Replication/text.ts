@@ -28,6 +28,11 @@ const MOVES: [string, string][] = [
 	['manual_failover', 'Manual move'],
 	['node_down_auto_force', 'Forced automatic move'],
 	['node_down_auto_safe', 'Automatic move'],
+	['pool_degraded_handoff', 'Move off a degraded pool'],
+	['pool_capacity_handoff', 'Move off a full pool'],
+	['maintenance_handoff', 'Maintenance move'],
+	['crash_handoff', 'Move after repeated crashes'],
+	['auto_failback', 'Automatic move back'],
 	['transition_recovery', 'Interrupted move']
 ];
 
@@ -83,8 +88,6 @@ const REASONS: Record<string, string> = {
 	replication_target_readonly_hardening_required: 'The target needs read-only protection first',
 	replication_target_readonly_hardening_failed:
 		'Read-only protection couldn’t be applied on the target',
-	replication_target_diverged_requires_staged_reseed:
-		'The target’s copy no longer matches and needs a fresh full copy',
 	replication_source_snapshot_clone_dependency:
 		'A clone of a source snapshot is in the way. Remove or promote it, then try again',
 	replication_target_dataset_lookup_failed: 'The target’s dataset couldn’t be read',
@@ -159,6 +162,8 @@ export function reasonText(error: string): string {
 	if (network !== null) return networkText(network);
 	const boot = nested(text, 'replication_target_boot_incompatible');
 	if (boot !== null) return `Can’t boot this VM: ${boot}`;
+	const barrier = nested(text, 'replication_force_promotion_barrier_not_elapsed');
+	if (barrier !== null) return `Waiting to fence off the old node: ${barrier}`;
 	const clone = nested(text, 'replication_source_snapshot_clone_dependency');
 	if (clone !== null) {
 		return clone

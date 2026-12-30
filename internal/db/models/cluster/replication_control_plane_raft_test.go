@@ -88,7 +88,7 @@ func TestFSMReplicationOwnershipTransitionAtomicCommit(t *testing.T) {
 	payload := ownershipCommitPayload()
 	raw, _ := json.Marshal(payload)
 	if err := applyFSMCommand(t, fsm, Command{
-		Type: "replication_ownership_transition", Action: "commit", Data: raw,
+		Type: "replication_ownership_transition", Action: "commit_v4", Data: raw,
 	}); err != nil {
 		t.Fatalf("commit ownership: %v", err)
 	}
@@ -123,7 +123,7 @@ func TestFSMReplicationOwnershipTransitionAtomicCommit(t *testing.T) {
 
 	// The original CAS can never overwrite the completed cutover.
 	if err := applyFSMCommand(t, fsm, Command{
-		Type: "replication_ownership_transition", Action: "commit", Data: raw,
+		Type: "replication_ownership_transition", Action: "commit_v4", Data: raw,
 	}); err == nil || !strings.Contains(err.Error(), "replication_ownership_cas_conflict") {
 		t.Fatalf("expected stale CAS rejection, got %v", err)
 	}
@@ -141,7 +141,7 @@ func TestReplicationOwnershipTransitionRollsBackEveryTable(t *testing.T) {
 	}
 
 	payload := ownershipCommitPayload()
-	if err := applyReplicationOwnershipTransition(db, &payload); err == nil || !strings.Contains(err.Error(), "injected_target_write_failure") {
+	if err := applyReplicationOwnershipTransitionV4(db, &payload); err == nil || !strings.Contains(err.Error(), "injected_target_write_failure") {
 		t.Fatalf("expected injected failure, got %v", err)
 	}
 
@@ -175,7 +175,7 @@ func TestReplicationOwnershipTransitionRejectsTerminalOrWrongPredecessor(t *test
 	}
 
 	payload := ownershipCommitPayload()
-	if err := applyReplicationOwnershipTransition(db, &payload); err == nil ||
+	if err := applyReplicationOwnershipTransitionV4(db, &payload); err == nil ||
 		!strings.Contains(err.Error(), "invalid_predecessor_state") {
 		t.Fatalf("late ownership commit should be rejected, got %v", err)
 	}
@@ -194,7 +194,7 @@ func TestReplicationOwnershipTransitionLeaseExpiryPredicateIsAtomic(t *testing.T
 	cutoff := time.Now().UTC()
 	payload.PreviousLeaseExpiresAtOrBefore = &cutoff
 
-	if err := applyReplicationOwnershipTransition(db, &payload); err == nil ||
+	if err := applyReplicationOwnershipTransitionV4(db, &payload); err == nil ||
 		!strings.Contains(err.Error(), "previous_owner_lease_not_expired") {
 		t.Fatalf("active previous-owner lease should reject cutover, got %v", err)
 	}
@@ -206,7 +206,7 @@ func TestReplicationOwnershipTransitionLeaseExpiryPredicateIsAtomic(t *testing.T
 
 	cutoff = cutoff.Add(2 * time.Hour)
 	payload.PreviousLeaseExpiresAtOrBefore = &cutoff
-	if err := applyReplicationOwnershipTransition(db, &payload); err != nil {
+	if err := applyReplicationOwnershipTransitionV4(db, &payload); err != nil {
 		t.Fatalf("expired previous-owner lease should permit cutover: %v", err)
 	}
 }
@@ -237,17 +237,18 @@ func TestReplicationOwnershipTransitionLeaseVersionPredicateIsAtomic(t *testing.
 	db := newClusterModelTestDB(t, &ReplicationPolicy{}, &ReplicationPolicyTarget{}, &ReplicationLease{}, &GuestIdentityClaim{})
 	seedControlPlanePolicy(t, db)
 	payload := unsafeOwnershipCommitPayload(t, db)
+	armNodeFence(t, db, payload.ExpectedActiveNodeID)
 	if err := db.Model(&ReplicationLease{}).Where("policy_id = ?", 1).Update("version", 11).Error; err != nil {
 		t.Fatal(err)
 	}
 
-	if err := applyReplicationOwnershipTransition(db, &payload); err == nil ||
+	if err := applyReplicationOwnershipTransitionV4(db, &payload); err == nil ||
 		!strings.Contains(err.Error(), "previous_owner_lease_version_changed") {
 		t.Fatalf("advanced lease should reject force cutover, got %v", err)
 	}
 	version := uint64(11)
 	payload.ExpectedPreviousLeaseVersion = &version
-	if err := applyReplicationOwnershipTransition(db, &payload); err != nil {
+	if err := applyReplicationOwnershipTransitionV4(db, &payload); err != nil {
 		t.Fatalf("unchanged observed lease should permit force cutover: %v", err)
 	}
 }
@@ -262,7 +263,7 @@ func TestReplicationOwnershipTransitionRevalidatesForcedGenerationAtomically(t *
 		t.Fatal(err)
 	}
 
-	if err := applyReplicationOwnershipTransition(db, &payload); err == nil ||
+	if err := applyReplicationOwnershipTransitionV4(db, &payload); err == nil ||
 		!strings.Contains(err.Error(), "replication_force_target_generation_changed") {
 		t.Fatalf("changed target generation should reject force cutover, got %v", err)
 	}
@@ -299,13 +300,13 @@ func TestFSMReplicationPolicyTransitionBeginCASAndRecoveryOptions(t *testing.T) 
 	}
 	raw, _ := json.Marshal(begin)
 	if err := applyFSMCommand(t, fsm, Command{
-		Type: "replication_policy_transition", Action: "begin", Data: raw,
+		Type: "replication_policy_transition", Action: "begin_v2", Data: raw,
 	}); err != nil {
 		t.Fatalf("begin: %v", err)
 	}
 	// Same run is an idempotent acquisition.
 	if err := applyFSMCommand(t, fsm, Command{
-		Type: "replication_policy_transition", Action: "begin", Data: raw,
+		Type: "replication_policy_transition", Action: "begin_v2", Data: raw,
 	}); err != nil {
 		t.Fatalf("idempotent begin: %v", err)
 	}
@@ -314,7 +315,7 @@ func TestFSMReplicationPolicyTransitionBeginCASAndRecoveryOptions(t *testing.T) 
 	mismatched.Transition.TargetNodeID = "node-3"
 	mismatchedRaw, _ := json.Marshal(mismatched)
 	if err := applyFSMCommand(t, fsm, Command{
-		Type: "replication_policy_transition", Action: "begin", Data: mismatchedRaw,
+		Type: "replication_policy_transition", Action: "begin_v2", Data: mismatchedRaw,
 	}); err == nil || !strings.Contains(err.Error(), "begin_replay_mismatch") {
 		t.Fatalf("same-run mismatched begin should be rejected, got %v", err)
 	}
@@ -322,7 +323,7 @@ func TestFSMReplicationPolicyTransitionBeginCASAndRecoveryOptions(t *testing.T) 
 	begin.Transition.RunID = "run-b"
 	competingRaw, _ := json.Marshal(begin)
 	if err := applyFSMCommand(t, fsm, Command{
-		Type: "replication_policy_transition", Action: "begin", Data: competingRaw,
+		Type: "replication_policy_transition", Action: "begin_v2", Data: competingRaw,
 	}); err == nil || !strings.Contains(err.Error(), "replication_policy_transition_already_running") {
 		t.Fatalf("expected competing run rejection, got %v", err)
 	}
@@ -400,7 +401,7 @@ func TestFSMReplicationTargetReadinessCAS(t *testing.T) {
 	}
 	raw, _ := json.Marshal(update)
 	if err := applyFSMCommand(t, fsm, Command{
-		Type: "replication_target_readiness", Action: "update", Data: raw,
+		Type: "replication_target_readiness", Action: "update_v3", Data: raw,
 	}); err != nil {
 		t.Fatalf("update readiness: %v", err)
 	}
@@ -422,7 +423,7 @@ func TestFSMReplicationTargetReadinessCAS(t *testing.T) {
 	conflictingSameInstant.ManifestHash = "different-hash"
 	conflictingRaw, _ := json.Marshal(conflictingSameInstant)
 	if err := applyFSMCommand(t, fsm, Command{
-		Type: "replication_target_readiness", Action: "update", Data: conflictingRaw,
+		Type: "replication_target_readiness", Action: "update_v3", Data: conflictingRaw,
 	}); err == nil || !strings.Contains(err.Error(), "readiness_stale") {
 		t.Fatalf("same-instant conflicting readiness should be rejected, got %v", err)
 	}
@@ -436,7 +437,7 @@ func TestFSMReplicationTargetReadinessCAS(t *testing.T) {
 	staleSameEpoch.ReadyUntil = ptrTime(older.Add(time.Hour))
 	staleSameEpochRaw, _ := json.Marshal(staleSameEpoch)
 	if err := applyFSMCommand(t, fsm, Command{
-		Type: "replication_target_readiness", Action: "update", Data: staleSameEpochRaw,
+		Type: "replication_target_readiness", Action: "update_v3", Data: staleSameEpochRaw,
 	}); err == nil || !strings.Contains(err.Error(), "readiness_stale") {
 		t.Fatalf("expected same-epoch older generation rejection, got %v", err)
 	}
@@ -445,7 +446,7 @@ func TestFSMReplicationTargetReadinessCAS(t *testing.T) {
 	update.GenerationID = "stale"
 	staleRaw, _ := json.Marshal(update)
 	if err := applyFSMCommand(t, fsm, Command{
-		Type: "replication_target_readiness", Action: "update", Data: staleRaw,
+		Type: "replication_target_readiness", Action: "update_v3", Data: staleRaw,
 	}); err == nil || !strings.Contains(err.Error(), "cas_conflict") {
 		t.Fatalf("expected stale readiness rejection, got %v", err)
 	}
@@ -479,7 +480,7 @@ func TestReplicationReadinessRequiresEveryTargetBeforeArming(t *testing.T) {
 		RequiredDatasetCount: 2, CompletedDatasetCount: 2,
 		LastVerifiedAt: &now, ReadyUntil: &readyUntil,
 	}
-	if err := updateReplicationTargetReadiness(db, &first); err != nil {
+	if err := updateReplicationTargetReadinessV3(db, &first); err != nil {
 		t.Fatalf("first readiness: %v", err)
 	}
 	var policy ReplicationPolicy
@@ -492,7 +493,7 @@ func TestReplicationReadinessRequiresEveryTargetBeforeArming(t *testing.T) {
 	second.NodeID = "node-3"
 	second.GenerationID = "gen-b"
 	second.ManifestHash = "hash-b"
-	if err := updateReplicationTargetReadiness(db, &second); err != nil {
+	if err := updateReplicationTargetReadinessV3(db, &second); err != nil {
 		t.Fatalf("second readiness: %v", err)
 	}
 	db.First(&policy, 1)
@@ -539,65 +540,6 @@ func TestFSMReplicationPolicyProtectionStateCAS(t *testing.T) {
 	db.First(&policy, 1)
 	if policy.ProtectionState != ReplicationProtectionStateArmed {
 		t.Fatalf("stale update changed state: %q", policy.ProtectionState)
-	}
-}
-
-func TestReplicationPolicyEditPreservesOnlyUnchangedTargetReadiness(t *testing.T) {
-	db := newClusterModelTestDB(t, &ReplicationPolicy{}, &ReplicationPolicyTarget{})
-	now := time.Now().UTC()
-	policy := ReplicationPolicy{
-		ID: 1, Name: "before", GuestType: ReplicationGuestTypeVM, GuestID: 10,
-		SourceNodeID: "node-1", ActiveNodeID: "node-1", OwnerEpoch: 2,
-		SourceMode: ReplicationSourceModeFollowActive, FailbackMode: ReplicationFailbackManual,
-		FailoverMode: ReplicationFailoverManual, Enabled: true,
-		ProtectionState: ReplicationProtectionStateArmed,
-	}
-	if err := db.Create(&policy).Error; err != nil {
-		t.Fatalf("seed policy: %v", err)
-	}
-	if err := db.Create(&ReplicationPolicyTarget{
-		PolicyID: 1, NodeID: "node-2", Weight: 100, Ready: true,
-		GenerationID: "gen", OwnerEpoch: 2, ManifestHash: "hash",
-		RequiredDatasetCount: 1, CompletedDatasetCount: 1,
-		LastVerifiedAt: &now, ReadyUntil: ptrTime(now.Add(time.Hour)),
-	}).Error; err != nil {
-		t.Fatalf("seed target: %v", err)
-	}
-
-	policy.Name = "after"
-	if err := updateReplicationPolicy(db, &ReplicationPolicyPayload{
-		Policy: policy, Targets: []ReplicationPolicyTarget{{NodeID: "node-2", Weight: 100}}, ExpectedOwnerEpoch: policy.OwnerEpoch,
-	}); err != nil {
-		t.Fatalf("ordinary edit: %v", err)
-	}
-	var target ReplicationPolicyTarget
-	db.Where("policy_id = ? AND node_id = ?", 1, "node-2").First(&target)
-	if !target.Ready || target.GenerationID != "gen" {
-		t.Fatalf("unchanged target lost readiness: %+v", target)
-	}
-	var persistedPolicy ReplicationPolicy
-	if err := db.First(&persistedPolicy, policy.ID).Error; err != nil {
-		t.Fatalf("reload metadata-edited policy: %v", err)
-	}
-	if persistedPolicy.ProtectionState != ReplicationProtectionStateArmed {
-		t.Fatalf("metadata-only edit changed protection state: %q", persistedPolicy.ProtectionState)
-	}
-
-	if err := updateReplicationPolicy(db, &ReplicationPolicyPayload{
-		Policy: policy, Targets: []ReplicationPolicyTarget{{NodeID: "node-2", Weight: 200}}, ExpectedOwnerEpoch: policy.OwnerEpoch,
-	}); err != nil {
-		t.Fatalf("reconfigure target: %v", err)
-	}
-	target = ReplicationPolicyTarget{}
-	db.Where("policy_id = ? AND node_id = ?", 1, "node-2").First(&target)
-	if target.Ready || target.GenerationID != "" || target.OwnerEpoch != 0 {
-		t.Fatalf("reconfigured target retained readiness: %+v", target)
-	}
-	if err := db.First(&persistedPolicy, policy.ID).Error; err != nil {
-		t.Fatalf("reload reconfigured policy: %v", err)
-	}
-	if persistedPolicy.ProtectionState != ReplicationProtectionStateInitializing {
-		t.Fatalf("reconfigured policy state = %q, want initializing", persistedPolicy.ProtectionState)
 	}
 }
 
@@ -726,6 +668,9 @@ func TestReplicationPolicyUpdateAtomicallyReflectsTargetReadinessInvalidation(t 
 				}
 				if !wantReady && (target.GenerationID != "" || target.OwnerEpoch != 0) {
 					t.Fatalf("target %s retained readiness evidence: %+v", target.NodeID, target)
+				}
+				if wantReady && (target.GenerationID == "" || target.OwnerEpoch != policy.OwnerEpoch) {
+					t.Fatalf("target %s lost its readiness evidence: %+v", target.NodeID, target)
 				}
 			}
 		})
@@ -883,7 +828,7 @@ func TestReplicationLeaseBatchStaleEntryDoesNotRollbackValidRenewal(t *testing.T
 		{PolicyID: 1, GuestType: ReplicationGuestTypeVM, GuestID: 1, OwnerNodeID: "node-a", OwnerEpoch: 1, Version: 500, ExpiresAt: now.Add(time.Hour)},
 		{PolicyID: 2, GuestType: ReplicationGuestTypeJail, GuestID: 2, OwnerNodeID: "node-c", OwnerEpoch: 1, Version: 11, ExpiresAt: now.Add(time.Hour)},
 	})
-	if err := applyFSMCommand(t, fsm, Command{Type: "replication_lease", Action: "upsert_batch", Data: raw}); err != nil {
+	if err := applyFSMCommand(t, fsm, Command{Type: "replication_lease", Action: "upsert_batch_v2", Data: raw}); err != nil {
 		t.Fatalf("batch: %v", err)
 	}
 	var lease ReplicationLease

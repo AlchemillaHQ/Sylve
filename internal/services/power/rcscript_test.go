@@ -32,6 +32,15 @@ func shippedScript(t *testing.T) []byte {
 	return data
 }
 
+func previousHookScript(t *testing.T) []byte {
+	t.Helper()
+	data, err := os.ReadFile("testdata/rc.d.sylve.919ab0f9")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
+}
+
 func useRealRCScript(h *harness, content []byte) {
 	h.t.Helper()
 	h.service.readFile = os.ReadFile
@@ -108,6 +117,8 @@ func TestRCScriptStates(t *testing.T) {
 		{name: "current", content: rcScript, owner: "sysutils/sylve", want: RCScriptCurrent},
 		{name: "package", content: shippedScript(t), owner: "sysutils/sylve", want: RCScriptPackage},
 		{name: "outdated", content: shippedScript(t), want: RCScriptOutdated},
+		{name: "outdated hook script", content: previousHookScript(t), want: RCScriptOutdated},
+		{name: "hook script edited", content: append(previousHookScript(t), "# local tweak\n"...), want: RCScriptModified},
 		{name: "modified", content: append(shippedScript(t), "# local tweak\n"...), want: RCScriptModified},
 		{name: "unknown", content: shippedScript(t), err: errors.New("pkg locked"), want: RCScriptUnknown},
 	} {
@@ -300,7 +311,7 @@ func TestRCScriptLiftsTheShutdownWatchdog(t *testing.T) {
 		t.Fatal(err)
 	}
 	const harness = `
-procname=/bin/echo
+sylve_command=/bin/echo
 sylve_args=
 eval "$(sed -n '/^sylve_stopprecmd()/,/^}/p' "$1")"
 rc_shutdown=$2

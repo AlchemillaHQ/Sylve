@@ -10,13 +10,13 @@ under sponsorship from the FreeBSD Foundation.
 
 <script lang="ts">
 	import { storage } from '$lib';
-	import { getReplicationEventProgress } from '$lib/api/cluster/replication';
+	import { getReplicationEvent, getReplicationEventProgress } from '$lib/api/cluster/replication';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import { Progress } from '$lib/components/ui/progress/index.js';
 	import { ScrollArea } from '$lib/components/ui/scroll-area/index.js';
 	import type { ClusterNode } from '$lib/types/cluster/cluster';
-	import type { ReplicationEventProgress } from '$lib/types/cluster/replication';
+	import type { ReplicationEvent, ReplicationEventProgress } from '$lib/types/cluster/replication';
 	import { formatBytesBinary } from '$lib/utils/bytes';
 	import { onDestroy, untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
@@ -61,12 +61,13 @@ under sponsorship from the FreeBSD Foundation.
 	const initial = untrack(() => row);
 	const local = initial.scope !== 'transition';
 	let progress = $state.raw<ReplicationEventProgress | null>(null);
+	let full = $state.raw<ReplicationEvent | null>(null);
 	let failure = $state('');
-	let loaded = $state(!local);
+	let loaded = $state(false);
 	let now = $state(Date.now());
 	let closed = false;
 
-	let event = $derived(progress?.event ?? row);
+	let event = $derived(progress?.event ?? full ?? row);
 	let status = $derived(statusOf(event));
 	let results = $derived(outcomes(event));
 	let percent = $derived.by((): number | null => {
@@ -82,14 +83,21 @@ under sponsorship from the FreeBSD Foundation.
 	});
 
 	async function load() {
-		if (!local) return;
 		const before = busy(event);
 		try {
-			const result = await getReplicationEventProgress(initial.id, initial.node || undefined);
-			if (closed) return;
-			progress = result;
+			let latest: ReplicationEvent;
+			if (local) {
+				const result = await getReplicationEventProgress(initial.id, initial.node || undefined);
+				if (closed) return;
+				progress = result;
+				latest = result.event;
+			} else {
+				latest = await getReplicationEvent(initial.id, 'transition', initial.node || undefined);
+				if (closed) return;
+				full = latest;
+			}
 			failure = '';
-			if (before && !busy(result.event)) onFinished();
+			if (before && !busy(latest)) onFinished();
 		} catch (error) {
 			if (!closed)
 				failure = error instanceof Error ? error.message : 'The event couldn’t be loaded';

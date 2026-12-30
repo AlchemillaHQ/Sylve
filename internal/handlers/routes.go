@@ -709,6 +709,7 @@ func RegisterRoutes(r *gin.Engine,
 		hostUpdates := systemJSON.Group("/updates")
 		systemHandlers.RegisterHostUpdateRoutes(hostUpdates, systemService.HostUpdates)
 		systemHandlers.RegisterPowerRoutes(systemJSON.Group("/power"), powerService, authService)
+		systemHandlers.RegisterFencingRoutes(systemJSON.Group("/fencing"), zeltaService)
 	}
 
 	fileExplorer := system.Group("/file-explorer")
@@ -1154,6 +1155,15 @@ func RegisterRoutes(r *gin.Engine,
 		clusterReplication.DELETE("/policies/:id", leaderOnly, clusterHandlers.DeleteReplicationPolicy(clusterService, zeltaService))
 		clusterReplication.POST("/policies/:id/run", clusterHandlers.RunReplicationPolicyNow(clusterService, zeltaService))
 		clusterReplication.POST("/policies/:id/failover", leaderOnly, clusterHandlers.FailoverReplicationPolicy(clusterService, zeltaService))
+		clusterReplication.POST("/policies/:id/claim", leaderOnly, clusterHandlers.ClaimReplicationPolicy(zeltaService))
+		clusterReplication.POST("/policies/:id/force-delete", leaderOnly, clusterHandlers.ForceDeleteReplicationPolicy(zeltaService))
+		clusterReplication.POST("/policies/:id/cancel-delete", leaderOnly, clusterHandlers.CancelReplicationPolicyDelete(zeltaService))
+		clusterReplication.GET("/quarantine", clusterHandlers.ReplicationQuarantine(zeltaService))
+		clusterReplication.POST("/quarantine/purge", clusterHandlers.PurgeReplicationQuarantine(zeltaService))
+		clusterReplication.GET("/ha", clusterHandlers.ReplicationHA(clusterService))
+		clusterReplication.POST("/ha/disarm", leaderOnly, clusterHandlers.DisarmReplicationHA(clusterService))
+		clusterReplication.POST("/ha/arm", leaderOnly, clusterHandlers.ArmReplicationHA(clusterService))
+		clusterReplication.PUT("/ha/shutdown-policy", leaderOnly, clusterHandlers.SetReplicationHAShutdownPolicy(clusterService))
 
 		clusterReplication.GET("/events", clusterHandlers.ReplicationEvents(clusterService))
 		clusterReplication.GET("/events/:id", clusterHandlers.ReplicationEventByID(clusterService))

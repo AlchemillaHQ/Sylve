@@ -24,6 +24,7 @@ type ClusterOption struct {
 	KeyboardLayout          string    `json:"keyboardLayout"`
 	JoinKeyHash             string    `gorm:"not null;default:''" json:"-"`
 	ClusterID               string    `gorm:"not null;default:''" json:"-"`
+	HAShutdownPolicy        string    `gorm:"not null;default:''" json:"haShutdownPolicy"`
 	CreatedAt               time.Time `gorm:"autoCreateTime" json:"createdAt"`
 	UpdatedAt               time.Time `gorm:"autoUpdateTime" json:"updatedAt"`
 }

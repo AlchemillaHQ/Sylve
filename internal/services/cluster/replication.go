@@ -20,6 +20,7 @@ import (
 	clusterModels "github.com/alchemillahq/sylve/internal/db/models/cluster"
 	vmModels "github.com/alchemillahq/sylve/internal/db/models/vm"
 	clusterServiceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services/cluster"
+	"github.com/alchemillahq/sylve/internal/logger"
 	"github.com/hashicorp/raft"
 	"github.com/robfig/cron/v3"
 	"gorm.io/gorm"
@@ -52,6 +53,7 @@ func (s *Service) ListReplicationPolicies() ([]clusterModels.ReplicationPolicy, 
 		if err := s.applyBackupJobRunnerRebindHAState(&policies[idx]); err != nil {
 			return policies, err
 		}
+		s.applyReplicationFencingHAState(&policies[idx])
 	}
 
 	return policies, nil
@@ -71,6 +73,7 @@ func (s *Service) GetReplicationPolicyByID(id uint) (*clusterModels.ReplicationP
 	if err := s.applyBackupJobRunnerRebindHAState(&policy); err != nil {
 		return nil, err
 	}
+	s.applyReplicationFencingHAState(&policy)
 	return &policy, nil
 }
 
@@ -90,10 +93,14 @@ func (s *Service) ProposeReplicationPolicyCreate(input clusterServiceInterfaces.
 		return err
 	}
 
-	return s.apply("replication_policy", "create", clusterModels.ReplicationPolicyPayload{
+	return s.applyReplicationPolicyPayload("create", clusterModels.ReplicationPolicyPayload{
 		Policy:  *policy,
 		Targets: targets,
 	})
+}
+
+func (s *Service) applyReplicationPolicyPayload(action string, payload clusterModels.ReplicationPolicyPayload) error {
+	return s.apply("replication_policy", action+"_v2", payload)
 }
 
 func (s *Service) ProposeReplicationPolicyUpdate(id uint, input clusterServiceInterfaces.ReplicationPolicyReq) error {
@@ -116,7 +123,7 @@ func (s *Service) ProposeReplicationPolicyUpdate(id uint, input clusterServiceIn
 		Targets:            targets,
 		ExpectedOwnerEpoch: policy.OwnerEpoch,
 	}
-	return s.apply("replication_policy", "update", payload)
+	return s.applyReplicationPolicyPayload("update", payload)
 }
 
 func (s *Service) ProposeReplicationPolicyDelete(id uint) error {
@@ -374,6 +381,20 @@ func (s *Service) buildReplicationPolicy(
 	if activeNodeID == "" {
 		return nil, nil, fmt.Errorf("guest_owner_node_not_found")
 	}
+	for _, target := range targets {
+		if strings.TrimSpace(target.NodeID) == activeNodeID {
+			return nil, nil, fmt.Errorf("invalid_target_is_active_node")
+		}
+	}
+	if check := s.replicationTargetPoolCheck; check != nil {
+		targetNodeIDs := make([]string, 0, len(targets))
+		for _, target := range targets {
+			targetNodeIDs = append(targetNodeIDs, strings.TrimSpace(target.NodeID))
+		}
+		if err := check(guestType, input.GuestID, activeNodeID, targetNodeIDs); err != nil {
+			return nil, nil, err
+		}
+	}
 
 	protectionState := clusterModels.ReplicationProtectionStateInitializing
 	if !enabled {
@@ -389,28 +410,30 @@ func (s *Service) buildReplicationPolicy(
 	crashRestartMax := resolveOptional(existingByIDFound, existingByID.CrashRestartMax, input.CrashRestartMax, 3)
 	poolHealthCheck := resolveOptional(existingByIDFound, existingByID.PoolHealthCheck, input.PoolHealthCheck, true)
 	poolCapacityPct := resolveOptional(existingByIDFound, existingByID.PoolCapacityPct, input.PoolCapacityPct, 90)
+	poolDegradedFailover := resolveOptional(existingByIDFound, existingByID.PoolDegradedFailover, input.PoolDegradedFailover, false)
 
 	policy := &clusterModels.ReplicationPolicy{
-		ID:               id,
-		Name:             name,
-		Description:      description,
-		GuestType:        guestType,
-		GuestID:          input.GuestID,
-		SourceNodeID:     sourceNodeID,
-		ActiveNodeID:     activeNodeID,
-		OwnerEpoch:       ownerEpoch,
-		SourceMode:       sourceMode,
-		FailbackMode:     failbackMode,
-		FailoverMode:     failoverMode,
-		CronExpr:         cronExpr,
-		Enabled:          enabled,
-		ProtectionState:  protectionState,
-		CrashRecovery:    crashRecovery,
-		CrashRestartMax:  crashRestartMax,
-		PoolHealthCheck:  poolHealthCheck,
-		PoolCapacityPct:  poolCapacityPct,
-		NextRunAt:        next,
-		ScheduleRevision: 1,
+		ID:                   id,
+		Name:                 name,
+		Description:          description,
+		GuestType:            guestType,
+		GuestID:              input.GuestID,
+		SourceNodeID:         sourceNodeID,
+		ActiveNodeID:         activeNodeID,
+		OwnerEpoch:           ownerEpoch,
+		SourceMode:           sourceMode,
+		FailbackMode:         failbackMode,
+		FailoverMode:         failoverMode,
+		CronExpr:             cronExpr,
+		Enabled:              enabled,
+		ProtectionState:      protectionState,
+		CrashRecovery:        crashRecovery,
+		CrashRestartMax:      crashRestartMax,
+		PoolHealthCheck:      poolHealthCheck,
+		PoolCapacityPct:      poolCapacityPct,
+		PoolDegradedFailover: poolDegradedFailover,
+		NextRunAt:            next,
+		ScheduleRevision:     1,
 	}
 
 	// Preserve transition state from the existing row.
@@ -449,8 +472,60 @@ func (s *Service) buildReplicationPolicy(
 	if !haEval.Eligible {
 		return nil, nil, NewReplicationHAIneligibleError(haEval.Reasons)
 	}
+	if enabled && failoverMode == clusterModels.ReplicationFailoverAutoForce {
+		if err := s.requireReplicationNodesFenced(activeNodeID, targets); err != nil {
+			return nil, nil, err
+		}
+	}
 
 	return policy, targets, nil
+}
+
+func (s *Service) replicationNodesWithoutFencing(ownerNodeID string, targets []clusterModels.ReplicationPolicyTarget) ([]string, error) {
+	fences, err := s.NodeFences()
+	if err != nil {
+		return nil, err
+	}
+	nodeIDs := []string{strings.TrimSpace(ownerNodeID)}
+	for _, target := range targets {
+		nodeIDs = append(nodeIDs, strings.TrimSpace(target.NodeID))
+	}
+	missing := make([]string, 0)
+	seen := make(map[string]struct{}, len(nodeIDs))
+	for _, nodeID := range nodeIDs {
+		if _, done := seen[nodeID]; done || nodeID == "" {
+			continue
+		}
+		seen[nodeID] = struct{}{}
+		if fence, ok := fences[nodeID]; !ok || !fence.Available() {
+			missing = append(missing, nodeID)
+		}
+	}
+	return missing, nil
+}
+
+func (s *Service) requireReplicationNodesFenced(ownerNodeID string, targets []clusterModels.ReplicationPolicyTarget) error {
+	missing, err := s.replicationNodesWithoutFencing(ownerNodeID, targets)
+	if err != nil {
+		return fmt.Errorf("replication_fencing_lookup_failed: %w", err)
+	}
+	if len(missing) == 0 {
+		return nil
+	}
+	names := make([]string, 0, len(missing))
+	for _, nodeID := range missing {
+		names = append(names, s.replicationNodeDisplayName(nodeID))
+	}
+	return fmt.Errorf("auto_force_requires_fencing_on_node: %s", strings.Join(names, ", "))
+}
+
+func (s *Service) replicationNodeDisplayName(nodeID string) string {
+	var node clusterModels.ClusterNode
+	if err := s.DB.Select("node_uuid", "hostname").Where("node_uuid = ?", nodeID).Limit(1).Find(&node).Error; err == nil &&
+		strings.TrimSpace(node.Hostname) != "" {
+		return strings.TrimSpace(node.Hostname)
+	}
+	return nodeID
 }
 
 func (s *Service) ResolveReplicationGuestOwnerNode(guestType string, guestID uint) (string, error) {
@@ -657,27 +732,30 @@ func (s *Service) UpsertReplicationLeasesBatch(leases []clusterModels.Replicatio
 
 	s.clusterJoinMu.Lock()
 	defer s.clusterJoinMu.Unlock()
-	checkedOwners := make(map[string]struct{}, len(leases))
+	voterOwners := make(map[string]bool, len(leases))
+	renewals := make([]clusterModels.ReplicationLease, 0, len(leases))
 	for _, lease := range leases {
 		ownerNodeID := strings.TrimSpace(lease.OwnerNodeID)
-		if _, checked := checkedOwners[ownerNodeID]; checked {
-			continue
+		voter, checked := voterOwners[ownerNodeID]
+		if !checked {
+			err := s.RequireCurrentRaftVoter(ownerNodeID)
+			voter = err == nil
+			voterOwners[ownerNodeID] = voter
+			if err != nil {
+				logger.L.Warn().Err(err).Str("owner_node_id", ownerNodeID).
+					Msg("replication_lease_renewal_skipped_owner_not_current_voter")
+			}
 		}
-		if err := s.RequireCurrentRaftVoter(ownerNodeID); err != nil {
-			return fmt.Errorf("replication_lease_owner_not_current_voter: %w", err)
+		if voter {
+			renewals = append(renewals, lease)
 		}
-		checkedOwners[ownerNodeID] = struct{}{}
 	}
-	data, err := json.Marshal(leases)
-	if err != nil {
-		return fmt.Errorf("failed_to_marshal_replication_leases_batch: %w", err)
+	if len(renewals) == 0 {
+		return nil
 	}
 
-	return s.applyRaftCommand(clusterModels.Command{
-		Type:   "replication_lease",
-		Action: "upsert_batch",
-		Data:   data,
-	})
+	s.logReplicationLeaseRenewalSkips(renewals)
+	return s.apply("replication_lease", "upsert_batch_v2", renewals)
 }
 
 func (s *Service) requireReplicationRaftLeader() error {
@@ -740,7 +818,7 @@ func (s *Service) BeginReplicationPolicyTransition(
 			}
 		}
 	}
-	return s.apply("replication_policy_transition", "begin", begin)
+	return s.apply("replication_policy_transition", "begin_v2", begin)
 }
 
 // CommitReplicationOwnershipTransition performs the ownership cutover as one
@@ -771,7 +849,7 @@ func (s *Service) CommitReplicationOwnershipTransition(
 			}
 		}
 	}
-	return s.apply("replication_ownership_transition", "commit", payload)
+	return s.apply("replication_ownership_transition", "commit_v4", payload)
 }
 
 func (s *Service) ReassignDisabledReplicationPolicyOwner(
@@ -891,7 +969,19 @@ func (s *Service) UpdateReplicationTargetReadiness(
 			return err
 		}
 	}
-	return s.apply("replication_target_readiness", "update", update)
+	return s.apply("replication_target_readiness", "update_v3", update)
+}
+
+func (s *Service) RelinquishReplicationLease(payload clusterModels.ReplicationLeaseRelinquish) error {
+	if payload.PolicyID == 0 {
+		return fmt.Errorf("invalid_policy_id")
+	}
+	if !s.Standalone() {
+		if err := s.requireReplicationRaftLeader(); err != nil {
+			return err
+		}
+	}
+	return s.apply("replication_lease", "relinquish", payload)
 }
 
 func (s *Service) UpdateReplicationPolicyProtectionState(
@@ -979,18 +1069,13 @@ func (s *Service) ListReplicationEvents(limit int, policyID uint) ([]clusterMode
 	if len(events) > limit {
 		events = events[:limit]
 	}
+	for i := range events {
+		events[i].SummarizeOutput()
+	}
 	return events, nil
 }
 
-func (s *Service) GetReplicationEventByID(id uint) (*clusterModels.ReplicationEvent, error) {
-	event, err := s.GetReplicationEventByScopedID(id, clusterModels.ReplicationEventScopeLocal)
-	if err == nil || !errors.Is(err, gorm.ErrRecordNotFound) {
-		return event, err
-	}
-	return s.GetReplicationEventByScopedID(id, clusterModels.ReplicationEventScopeTransition)
-}
-
-func (s *Service) GetReplicationEventByScopedID(id uint, scope string) (*clusterModels.ReplicationEvent, error) {
+func (s *Service) GetReplicationEventByID(id uint, scope string) (*clusterModels.ReplicationEvent, error) {
 	if id == 0 {
 		return nil, fmt.Errorf("invalid_event_id")
 	}
@@ -1000,6 +1085,7 @@ func (s *Service) GetReplicationEventByScopedID(id uint, scope string) (*cluster
 			return nil, err
 		}
 		event := transition.AsReplicationEvent()
+		event.ParseTargetResults()
 		return &event, nil
 	}
 
@@ -1008,6 +1094,7 @@ func (s *Service) GetReplicationEventByScopedID(id uint, scope string) (*cluster
 		return nil, err
 	}
 	event.Scope = clusterModels.ReplicationEventScopeLocal
+	event.ParseTargetResults()
 	return &event, nil
 }
 

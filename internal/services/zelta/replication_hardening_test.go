@@ -345,7 +345,7 @@ func TestReplicationCatchupGenerationIDIsStableAndPolicyAddressable(t *testing.T
 	}
 }
 
-func TestBindReplicationTransitionGenerationAcceptsCanonicalAndLegacyCatchup(t *testing.T) {
+func TestBindReplicationTransitionGenerationAcceptsOnlyTheCatchupGeneration(t *testing.T) {
 	const (
 		policyID = uint(77)
 		epoch    = uint64(5)
@@ -362,7 +362,7 @@ func TestBindReplicationTransitionGenerationAcceptsCanonicalAndLegacyCatchup(t *
 		wantErr    bool
 	}{
 		{name: "canonical catch-up", generation: canonical},
-		{name: "legacy exact transition run", generation: runID},
+		{name: "the bare transition run", generation: runID, wantErr: true},
 		{name: "unrelated generation", generation: "catchup-77-other-run", wantErr: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -376,7 +376,7 @@ func TestBindReplicationTransitionGenerationAcceptsCanonicalAndLegacyCatchup(t *
 			err := bindReplicationTransitionGenerationEvidence(policy, "node-b", transition, true)
 			if tc.wantErr {
 				if err == nil || !strings.Contains(err.Error(), "generation_run_mismatch") {
-					t.Fatalf("unrelated generation error=%v", err)
+					t.Fatalf("%s: error=%v", tc.name, err)
 				}
 				return
 			}
@@ -498,104 +498,7 @@ func TestForceCutoverMarginCoversSupervisedRestartAndColdFence(t *testing.T) {
 	}
 }
 
-func TestReplicationLeaseAuthorityRequiresPostStartVersion(t *testing.T) {
-	start := time.Date(2026, time.July, 11, 8, 0, 0, 0, time.UTC)
-	clock := &fakeReplicationRuntimeClock{now: start}
-	service := &Service{}
-	service.setReplicationRuntimeClock(clock)
-	lease := &clusterModels.ReplicationLease{
-		PolicyID: 7, OwnerNodeID: "node-a", OwnerEpoch: 9,
-		Version: 40, ExpiresAt: start.Add(100 * 365 * 24 * time.Hour),
-	}
-
-	if service.observeReplicationLeaseAuthority(7, "node-a", 9, lease) {
-		t.Fatal("startup lease version granted authority")
-	}
-	if service.observeReplicationLeaseAuthority(7, "node-a", 9, lease) {
-		t.Fatal("repeated startup lease version granted authority")
-	}
-	lease.Version = 41
-	lease.ExpiresAt = start.Add(-100 * 365 * 24 * time.Hour)
-	if !service.observeReplicationLeaseAuthority(7, "node-a", 9, lease) {
-		t.Fatal("newer lease version did not grant authority")
-	}
-}
-
-func TestReplicationLeaseAuthorityRepeatedVersionDoesNotExtendDeadline(t *testing.T) {
-	start := time.Date(2026, time.July, 11, 9, 0, 0, 0, time.UTC)
-	clock := &fakeReplicationRuntimeClock{now: start}
-	service := &Service{}
-	service.setReplicationRuntimeClock(clock)
-	lease := &clusterModels.ReplicationLease{PolicyID: 8, OwnerNodeID: "node-a", OwnerEpoch: 3, Version: 10}
-
-	if service.observeReplicationLeaseAuthority(8, "node-a", 3, lease) {
-		t.Fatal("baseline version granted authority")
-	}
-	lease.Version = 11
-	if !service.observeReplicationLeaseAuthority(8, "node-a", 3, lease) {
-		t.Fatal("advanced version did not grant authority")
-	}
-	service.replicationFenceMu.Lock()
-	deadline := service.replicationLeaseAuthorities[8].authorityDeadline
-	service.replicationFenceMu.Unlock()
-
-	clock.Sleep(replicationLeaseTTL - time.Second)
-	if !service.observeReplicationLeaseAuthority(8, "node-a", 3, lease) {
-		t.Fatal("authority expired before its local deadline")
-	}
-	service.replicationFenceMu.Lock()
-	repeatedDeadline := service.replicationLeaseAuthorities[8].authorityDeadline
-	service.replicationFenceMu.Unlock()
-	if !repeatedDeadline.Equal(deadline) {
-		t.Fatalf("repeated version extended deadline: got %s want %s", repeatedDeadline, deadline)
-	}
-
-	clock.Sleep(time.Second)
-	if service.observeReplicationLeaseAuthority(8, "node-a", 3, lease) {
-		t.Fatal("repeated version revived expired authority")
-	}
-	lease.Version = 12
-	if !service.observeReplicationLeaseAuthority(8, "node-a", 3, lease) {
-		t.Fatal("new version did not refresh expired authority")
-	}
-}
-
-func TestReplicationLeaseAuthorityDelayedOrUnavailableStateFailsClosed(t *testing.T) {
-	start := time.Date(2026, time.July, 11, 10, 0, 0, 0, time.UTC)
-	service := &Service{}
-	service.setReplicationRuntimeClock(&fakeReplicationRuntimeClock{now: start})
-	lease := &clusterModels.ReplicationLease{PolicyID: 9, OwnerNodeID: "node-a", OwnerEpoch: 4, Version: 20}
-
-	if service.observeReplicationLeaseAuthority(9, "node-a", 4, lease) {
-		t.Fatal("baseline version granted authority")
-	}
-	lease.Version = 22
-	if !service.observeReplicationLeaseAuthority(9, "node-a", 4, lease) {
-		t.Fatal("newer version did not grant authority")
-	}
-	lease.Version = 21
-	if service.observeReplicationLeaseAuthority(9, "node-a", 4, lease) {
-		t.Fatal("delayed older version retained authority")
-	}
-	lease.Version = 22
-	if service.observeReplicationLeaseAuthority(9, "node-a", 4, lease) {
-		t.Fatal("last accepted version restored invalidated authority")
-	}
-	lease.Version = 23
-	if !service.observeReplicationLeaseAuthority(9, "node-a", 4, lease) {
-		t.Fatal("fresh version did not restore authority")
-	}
-	service.invalidateAllReplicationLeaseAuthorities()
-	if service.observeReplicationLeaseAuthority(9, "node-a", 4, lease) {
-		t.Fatal("cached version restored authority after local state became unavailable")
-	}
-	lease.Version = 24
-	if !service.observeReplicationLeaseAuthority(9, "node-a", 4, lease) {
-		t.Fatal("post-failure version did not restore authority")
-	}
-}
-
-func TestDurableReplicationFenceObservationDoesNotRestoreAuthority(t *testing.T) {
+func TestDurableReplicationFenceObservationsRoundTrip(t *testing.T) {
 	t.Setenv("SYLVE_DATA_PATH", t.TempDir())
 	want := map[uint]replicationFenceObservation{
 		7: {
@@ -615,13 +518,6 @@ func TestDurableReplicationFenceObservationDoesNotRestoreAuthority(t *testing.T)
 	observation, ok := got[7]
 	if !ok || observation.Policy.GuestID != 700 {
 		t.Fatalf("observation mismatch: %+v", got)
-	}
-
-	service := &Service{}
-	service.replaceReplicationFenceCache(got)
-	lease := &clusterModels.ReplicationLease{PolicyID: 7, OwnerNodeID: "node-a", OwnerEpoch: 3, Version: 50}
-	if service.observeReplicationLeaseAuthority(7, "node-a", 3, lease) {
-		t.Fatal("durable observation restored process-local authority")
 	}
 }
 
@@ -655,13 +551,14 @@ func TestReplicationOwnerRunsUnfencedOnlyWhileNothingIsPromotable(t *testing.T) 
 	}
 
 	policy.Targets[0] = clusterModels.ReplicationPolicyTarget{NodeID: "node-b"}
-	lease := &clusterModels.ReplicationLease{PolicyID: 7, OwnerNodeID: "node-a", OwnerEpoch: 2, Version: 10}
-	service.observeReplicationLeaseAuthority(7, "node-a", 2, lease)
-	lease.Version = 11
-	if !service.observeReplicationLeaseAuthority(7, "node-a", 2, lease) {
-		t.Fatal("renewal did not grant authority")
+	owner, _ := newFencingTestService(t)
+	seedFencingLease(t, owner, 7, 2, 11)
+	lease := clusterModels.ReplicationLease{PolicyID: 7, OwnerNodeID: "node-a", OwnerEpoch: 2, Version: 11}
+	grantTestReplicationAuthority(t, owner, lease)
+	if !owner.observeReplicationLeaseAuthority(7, "node-a", 2, &lease) {
+		t.Fatal("a renewal with a fresh token did not grant authority")
 	}
-	for name, s := range map[string]*Service{"running": service, "restarted": {}} {
+	for name, s := range map[string]*Service{"running": owner, "restarted": {}} {
 		if s.replicationOwnerMayRunUnfenced(policy) {
 			t.Fatalf("%s: ran unfenced at an epoch it held authority at", name)
 		}
@@ -681,11 +578,13 @@ func TestReplicationOwnerRunsUnfencedOnlyWhileNothingIsPromotable(t *testing.T) 
 
 type recordingFenceGuestDriver struct {
 	disposableReplicationGuestDriver
-	fenced []uint
+	fenced  []uint
+	retired []bool
 }
 
-func (d *recordingFenceGuestDriver) selfFence(_ context.Context, policyID uint, _ uint, _, _, _ string) {
+func (d *recordingFenceGuestDriver) selfFence(_ context.Context, policyID uint, _ uint, _, _, _ string, retire bool) {
 	d.fenced = append(d.fenced, policyID)
+	d.retired = append(d.retired, retire)
 }
 
 func TestSelfFenceLeavesANewPolicysGuestRunning(t *testing.T) {
@@ -788,5 +687,43 @@ func TestSelfFenceUnfencesTheOwnersGuestOnceItsPolicyIsDeleted(t *testing.T) {
 	_ = service.selfFenceExpiredLeasesForLocalNode(t.Context(), "node-a")
 	if len(unfenced) != 2 {
 		t.Fatalf("a finished unfence ran again: %v", unfenced)
+	}
+}
+
+func TestSelfFenceKeepsTheOldOwnersRecordUntilTheMoveCompletes(t *testing.T) {
+	t.Setenv("SYLVE_DATA_PATH", t.TempDir())
+	db := newZeltaServiceTestDB(t,
+		&clusterModels.ReplicationPolicy{}, &clusterModels.ReplicationPolicyTarget{},
+		&clusterModels.ReplicationLease{}, &clusterModels.ReplicationGuestOperation{}, &vmModels.VM{},
+	)
+	const guestID = 9902
+	if err := db.Create(&vmModels.VM{RID: guestID, Name: "moving"}).Error; err != nil {
+		t.Fatal(err)
+	}
+	policy := clusterModels.ReplicationPolicy{
+		ID: 72, Name: "moving", GuestType: clusterModels.ReplicationGuestTypeVM, GuestID: guestID,
+		SourceNodeID: "node-b", ActiveNodeID: "node-b", OwnerEpoch: 2, Enabled: true,
+		TransitionState: clusterModels.ReplicationTransitionStatePromoting,
+		Targets:         []clusterModels.ReplicationPolicyTarget{{NodeID: "node-a"}},
+	}
+	if err := db.Create(&policy).Error; err != nil {
+		t.Fatal(err)
+	}
+	service := newTestZeltaService(db)
+	service.Cluster = newTestClusterService(db, "node-a")
+	driver := &recordingFenceGuestDriver{}
+	service.replicationGuestDriverFactory = func(string) (replicationGuestDriver, error) { return driver, nil }
+
+	_ = service.selfFenceExpiredLeasesForLocalNode(t.Context(), "node-a")
+	if len(driver.retired) != 1 || driver.retired[0] {
+		t.Fatalf("the old owner must stay fenced but keep its record while promoting: %v", driver.retired)
+	}
+	if err := db.Model(&clusterModels.ReplicationPolicy{}).Where("id = ?", policy.ID).
+		Update("transition_state", clusterModels.ReplicationTransitionStateCompleted).Error; err != nil {
+		t.Fatal(err)
+	}
+	_ = service.selfFenceExpiredLeasesForLocalNode(t.Context(), "node-a")
+	if len(driver.retired) != 2 || !driver.retired[1] {
+		t.Fatalf("once the move completes the old owner retires its record: %v", driver.retired)
 	}
 }

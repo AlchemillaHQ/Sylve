@@ -12,6 +12,10 @@ under sponsorship from the FreeBSD Foundation.
 	import { storage } from '$lib';
 	import { getSimpleContainers } from '$lib/api/container/container';
 	import { getBasicInfo } from '$lib/api/info/basic';
+	import { getFencingStatus } from '$lib/api/system/fencing';
+	import Fencing from '$lib/components/custom/Node/Fencing.svelte';
+	import type { FencingStatus } from '$lib/types/system/fencing';
+	import { fenceModeLabel, fenceReason, fenceStateLabel } from '$lib/utils/system/fencing';
 	import { getCPUInfo } from '$lib/api/info/cpu';
 	import { getRAMInfo, getSwapInfo } from '$lib/api/info/ram';
 	import { getNodeSummaryHistory } from '$lib/api/info/summary';
@@ -100,7 +104,20 @@ under sponsorship from the FreeBSD Foundation.
 		return isAPIResponse(result) ? null : result;
 	}
 
+	async function loadFencing(): Promise<FencingStatus | null> {
+		const result = await quiet(() => getFencingStatus({ hostname: initial.hostname }));
+		return result && !isAPIResponse(result) ? result : null;
+	}
+
 	const basic = live('basic-info', getBasicInfo, initial.basicInfo);
+	const fencing = live('fencing-status', loadFencing, null);
+	let fencingOpen = $state(false);
+	let fencingLabel = $derived.by(() => {
+		const status = fencing.current;
+		if (!status?.enabled) return '';
+		if (status.mode === 'none') return `Unavailable: ${fenceReason(status.reason)}`;
+		return `${fenceModeLabel(status.mode, status.drivers)} · ${fenceStateLabel(status.armed ? 'armed' : status.state)}`;
+	});
 	const cpu = live('cpu-info', () => getCPUInfo('current'), initial.cpuInfo);
 	const ram = live('ram-info', () => getRAMInfo('current'), initial.ramInfo);
 	const swap = live('swap-info', () => getSwapInfo('current'), initial.swapInfo);
@@ -159,6 +176,7 @@ under sponsorship from the FreeBSD Foundation.
 
 	function refreshSteady() {
 		swap.refetch();
+		fencing.refetch();
 		snapshot.refetch();
 		void history.refetch('delta');
 	}
@@ -531,6 +549,18 @@ under sponsorship from the FreeBSD Foundation.
 							<dd class="min-w-0 text-right break-words">{detail.value}</dd>
 						</div>
 					{/each}
+					{#if fencingLabel}
+						<div class="flex items-baseline justify-between gap-4">
+							<dt class="text-muted-foreground shrink-0">Fencing</dt>
+							<dd class="min-w-0 text-right break-words">
+								<button
+									type="button"
+									class="hover:text-foreground decoration-muted-foreground/50 underline underline-offset-4"
+									onclick={() => (fencingOpen = true)}>{fencingLabel}</button
+								>
+							</dd>
+						</div>
+					{/if}
 				</dl>
 			</Panel>
 		</div>
@@ -568,3 +598,13 @@ under sponsorship from the FreeBSD Foundation.
 		</div>
 	</div>
 </div>
+
+{#if fencing.current}
+	<Fencing
+		bind:open={fencingOpen}
+		status={fencing.current}
+		onChanged={() => {
+			void fencing.refetch();
+		}}
+	/>
+{/if}

@@ -1,8 +1,11 @@
 <script lang="ts">
 	import {
+		cancelReplicationPolicyDelete,
 		createReplicationPolicy,
 		deleteReplicationPolicy,
 		failoverReplicationPolicy,
+		getReplicationHA,
+		getReplicationQuarantine,
 		listReplicationPolicies,
 		runReplicationPolicy,
 		updateReplicationPolicy,
@@ -23,14 +26,35 @@
 	import * as Table from '$lib/components/ui/table/index.js';
 	import * as Tabs from '$lib/components/ui/tabs/index.js';
 	import type { ClusterNode } from '$lib/types/cluster/cluster';
-	import type { ReplicationPolicy } from '$lib/types/cluster/replication';
+	import type {
+		ReplicationHAStatus,
+		ReplicationPolicy,
+		ReplicationQuarantineListing
+	} from '$lib/types/cluster/replication';
+	import { allowed } from '$lib/stores/permissions.svelte';
+	import {
+		busyPolicy,
+		haReason,
+		moving,
+		quarantineBytes,
+		replicationError
+	} from '$lib/components/zen/Datacenter/Replication/replication';
+	import { getNodes } from '$lib/api/cluster/cluster';
+	import { storage } from '$lib';
+	import { reasonText } from '$lib/components/zen/Datacenter/Replication/text';
+	import { formatBytesBinary } from '$lib/utils/bytes';
+	import Claim from './Claim.svelte';
+	import ForceDelete from './ForceDelete.svelte';
+	import HAStrip from './HAStrip.svelte';
+	import Quarantine from './Quarantine.svelte';
 	import type { SimpleJail } from '$lib/types/jail/jail';
 	import type { SimpleVm } from '$lib/types/vm/vm';
 	import type { Column, Row } from '$lib/types/components/tree-table';
 	import { handleAPIError, isRequestCancellation, removeCache, updateCache } from '$lib/utils/http';
 	import { convertDbTime, cronToHuman } from '$lib/utils/time';
 	import { renderWithIcon } from '$lib/utils/table';
-	import { watch } from 'runed';
+	import { escapeHTML } from '$lib/utils/string';
+	import { useInterval, watch } from 'runed';
 	import { onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import type { CellComponent } from 'tabulator-tables';
@@ -72,6 +96,7 @@
 		| 'Unprotected'
 		| 'Blocked'
 		| 'Deleting'
+		| 'Moving'
 		| 'Suspended'
 		| 'Failed'
 		| 'Degraded'
@@ -92,6 +117,7 @@
 		Unprotected: { icon: 'mdi:shield-off-outline', className: 'text-gray-500' },
 		Blocked: { icon: 'mdi:alert-octagon', className: 'text-red-500' },
 		Deleting: { icon: 'mdi:delete-clock', className: 'text-amber-500' },
+		Moving: { icon: 'mdi:swap-horizontal', className: 'text-amber-500' },
 		Suspended: { icon: 'mdi:pause-circle-outline', className: 'text-blue-500' },
 		Failed: { icon: 'mdi:close-circle', className: 'text-red-500' },
 		Degraded: { icon: 'mdi:alert-circle-outline', className: 'text-amber-500' },
@@ -174,203 +200,9 @@
 		return String(value || '');
 	}
 
-	function userFailoverErrorMessage(message: unknown, error: unknown): string {
-		const combined = `${normalizeErrorInput(message).toLowerCase()} ${normalizeErrorInput(error).toLowerCase()}`;
-
-		if (combined.includes('cluster_requires_min_three_voters')) {
-			return 'Replication HA requires at least 3 configured Raft voters.';
-		}
-		if (
-			combined.includes('policy_requires_min_one_target') ||
-			combined.includes('policy_requires_min_two_targets')
-		) {
-			return 'This policy needs at least one target server.';
-		}
-		if (combined.includes('policy_requires_remote_target')) {
-			return 'At least one target must be different from the effective runner node.';
-		}
-		if (combined.includes('transition_would_remove_remote_target')) {
-			return 'This move would leave no remote target for replication; adjust targets first.';
-		}
-		if (combined.includes('quorum_lost')) {
-			return 'Cluster quorum is unavailable. Bring quorum back before running this action.';
-		}
-
-		if (combined.includes('transition_already_running')) {
-			return 'A move is already running for this policy. Wait for it to finish and try again.';
-		}
-		if (combined.includes('safe_failover_requires_online_owner')) {
-			return 'Safe move needs the current active node online. Use Force recovery only if the node is down.';
-		}
-		if (combined.includes('confirm_data_loss_required')) {
-			return 'Force recovery needs data-loss confirmation before starting.';
-		}
-		if (combined.includes('replication_target_not_configured_for_policy')) {
-			return "The selected target server is not in this policy's target list.";
-		}
-		if (combined.includes('replication_target_node_offline')) {
-			return 'The selected target server is offline. Choose an online target.';
-		}
-		if (combined.includes('no_healthy_target_nodes')) {
-			return 'No healthy target server is available for this policy right now.';
-		}
-		if (combined.includes('replication_target_same_as_owner')) {
-			return 'The target server must be different from the current active server.';
-		}
-		if (combined.includes('force_failover_requires_quorum')) {
-			return 'Force recovery requires cluster quorum. Bring enough nodes online and try again.';
-		}
-		if (combined.includes('not_leader')) {
-			return 'This node is no longer cluster leader. Retry in a few seconds.';
-		}
-
-		return 'Could not start failover. Check cluster status and try again.';
-	}
-
-	function userPolicySaveErrorMessage(message: unknown, error: unknown): string {
-		const combined = `${normalizeErrorInput(message).toLowerCase()} ${normalizeErrorInput(error).toLowerCase()}`;
-		if (combined.includes('cluster_requires_min_three_voters')) {
-			return 'Replication HA requires at least 3 configured Raft voters.';
-		}
-		if (
-			combined.includes('policy_requires_min_one_target') ||
-			combined.includes('policy_requires_min_two_targets')
-		) {
-			return 'Add at least one target server.';
-		}
-		if (combined.includes('policy_requires_remote_target')) {
-			return 'At least one target must be different from the effective runner node.';
-		}
-		if (combined.includes('quorum_lost')) {
-			return 'Cluster quorum is unavailable. Retry after quorum is restored.';
-		}
-		return policyModal.edit ? 'Failed to update policy' : 'Failed to create policy';
-	}
-
-	function userPolicyActionErrorMessage(message: unknown, error: unknown): string {
-		const combined = `${normalizeErrorInput(message).toLowerCase()} ${normalizeErrorInput(error).toLowerCase()}`;
-		if (combined.includes('cluster_requires_min_three_voters')) {
-			return 'Replication HA requires at least 3 configured Raft voters.';
-		}
-		if (
-			combined.includes('policy_requires_min_one_target') ||
-			combined.includes('policy_requires_min_two_targets')
-		) {
-			return 'This policy needs at least one target server.';
-		}
-		if (combined.includes('policy_requires_remote_target')) {
-			return 'This policy needs at least one remote target from its effective runner node.';
-		}
-		if (combined.includes('quorum_lost')) {
-			return 'Cluster quorum is unavailable. Retry after quorum is restored.';
-		}
-		return '';
-	}
-
 	function isPolicyDeleteCleanupIncomplete(message: unknown, error: unknown): boolean {
 		const combined = `${normalizeErrorInput(message).toLowerCase()} ${normalizeErrorInput(error).toLowerCase()}`;
 		return combined.includes('replication_policy_delete_cleanup_incomplete');
-	}
-
-	function userPolicyDeleteErrorMessage(message: unknown, error: unknown): string {
-		const combined = `${normalizeErrorInput(message).toLowerCase()} ${normalizeErrorInput(error).toLowerCase()}`;
-
-		if (combined.includes('replication_policy_delete_cleanup_incomplete')) {
-			return 'Cleanup is incomplete; the policy remains safely disabled. Retry when all cluster nodes are available.';
-		}
-		if (
-			combined.includes('policy_transition_in_progress') ||
-			combined.includes('cannot_delete_policy_during_failover') ||
-			combined.includes('transition_in_progress')
-		) {
-			return 'This policy is currently moving between nodes. Wait for that operation to finish, then retry.';
-		}
-		if (combined.includes('quorum')) {
-			return 'Cluster quorum is unavailable. Restore quorum, then retry cleanup.';
-		}
-		if (
-			combined.includes('not_leader') ||
-			combined.includes('not the leader') ||
-			combined.includes('leadership')
-		) {
-			return 'The cluster leader changed during deletion. Wait a few seconds, then retry.';
-		}
-		if (
-			combined.includes('node_unavailable') ||
-			combined.includes('node_id_unavailable') ||
-			combined.includes('node offline') ||
-			combined.includes('unreachable') ||
-			combined.includes('connection refused') ||
-			combined.includes('no route to host')
-		) {
-			return 'A cluster node is unavailable. Bring all nodes back online, then retry cleanup.';
-		}
-		if (
-			combined.includes('replication_policy_delete_revalidation_failed') ||
-			combined.includes('owner_epoch') ||
-			combined.includes('cas_conflict')
-		) {
-			return 'Policy ownership changed during cleanup. Refresh the policy state, then retry.';
-		}
-		if (
-			combined.includes('replication_policy_delete_cleanup_unavailable') ||
-			combined.includes('replication_service_unavailable')
-		) {
-			return 'Replication cleanup is temporarily unavailable. Restore the replication service, then retry.';
-		}
-		if (
-			combined.includes('replication_policy_not_found') ||
-			combined.includes('record not found')
-		) {
-			return 'This policy no longer exists. Refresh the policy list.';
-		}
-		if (combined.includes('timeout') || combined.includes('deadline exceeded')) {
-			return 'Deletion timed out before cleanup was confirmed. Check cluster health, then retry.';
-		}
-		if (
-			combined.includes('request failed') ||
-			combined.includes('failed to fetch') ||
-			combined.includes('network error') ||
-			combined.includes('econnreset') ||
-			combined.includes('econnrefused')
-		) {
-			return 'The delete request could not be completed. Check your connection and cluster status, then retry.';
-		}
-
-		return 'Could not delete the policy. Check the reported error and cluster status, then retry.';
-	}
-
-	function describePolicyHAReasons(reasons: string[]): string {
-		const values = (reasons || []).map((value) =>
-			String(value || '')
-				.trim()
-				.toLowerCase()
-		);
-		if (values.includes('cluster_requires_min_three_voters')) {
-			return 'Replication HA requires at least 3 configured Raft voters.';
-		}
-		if (
-			values.includes('policy_requires_min_one_target') ||
-			values.includes('policy_requires_min_two_targets')
-		) {
-			return 'This policy needs at least one target server.';
-		}
-		if (values.includes('policy_requires_remote_target')) {
-			return 'At least one target must be different from the effective runner node.';
-		}
-		if (values.includes('transition_would_remove_remote_target')) {
-			return 'This move would leave no remote target for replication.';
-		}
-		if (values.includes('quorum_lost')) {
-			return 'Cluster quorum is unavailable.';
-		}
-		if (values.includes('backup_job_runner_rebind_pending')) {
-			return 'Backup jobs are still being assigned to the new active node.';
-		}
-		if (values.includes('backup_job_runner_rebind_repair_required')) {
-			return 'One or more backup jobs require repair after ownership changed.';
-		}
-		return 'This policy is currently blocked by HA constraints.';
 	}
 
 	type SourceModeCard = {
@@ -418,7 +250,8 @@
 			value: 'auto_force',
 			title: 'Automatic force recovery',
 			description: 'Automatically recover even when clean handoff is impossible.',
-			impact: 'Fastest recovery, but newest writes may be lost.',
+			impact:
+				'Fastest recovery, but newest writes may be lost. Every node it uses needs working fencing.',
 			dangerous: true
 		}
 	];
@@ -455,6 +288,45 @@
 	// svelte-ignore state_referenced_locally
 	let policies = $state<ReplicationPolicy[]>(data.policies);
 
+	let ha = $state<ReplicationHAStatus | null>(null);
+	let quarantine = $state<ReplicationQuarantineListing | null>(null);
+	let quarantineOpen = $state(false);
+	let claimOpen = $state(false);
+	let forceDeleteOpen = $state(false);
+	let cancelDeleteOpen = $state(false);
+	let pendingCancelDelete = $state<{ id: number; name: string } | null>(null);
+	let canModify = $derived(allowed('Sys.Modify', '/'));
+
+	let haLoading = false;
+	let quarantineLoading = false;
+	let quarantineLoadedAt = 0;
+	let nodesLoading = false;
+
+	async function refreshHA() {
+		if (haLoading) return;
+		haLoading = true;
+		const result = await getReplicationHA().catch(() => null);
+		haLoading = false;
+		if (result) ha = result;
+	}
+
+	async function refreshQuarantine() {
+		if (quarantineLoading) return;
+		quarantineLoading = true;
+		quarantineLoadedAt = Date.now();
+		const result = await getReplicationQuarantine().catch(() => null);
+		quarantineLoading = false;
+		if (result) quarantine = result;
+	}
+
+	async function refreshNodes() {
+		if (nodesLoading) return;
+		nodesLoading = true;
+		const result = await getNodes().catch(() => null);
+		nodesLoading = false;
+		if (result && result.length > 0) nodes = result;
+	}
+
 	async function refreshPolicyList() {
 		const generation = ++policyRefreshGeneration;
 		const refreshedPolicies = await listReplicationPolicies();
@@ -469,40 +341,62 @@
 		(value) => {
 			if (!value) return;
 			void refreshPolicyList().catch(() => undefined);
+			void refreshHA();
+			void refreshQuarantine();
 			reload = false;
 		}
 	);
 
+	let policiesBusy = $derived(policies.some(busyPolicy));
+
 	onMount(() => {
-		const timer = window.setInterval(() => {
-			freshnessNow = Date.now();
-			if (periodicRefreshRunning || policySaving) return;
-
-			periodicRefreshRunning = true;
-			const generation = policyRefreshGeneration;
-			const previousPolicies = policies;
-			void listReplicationPolicies()
-				.then((refreshedPolicies) => {
-					if (generation !== policyRefreshGeneration || policySaving) return;
-
-					// Array API failures collapse to an empty array. Do not blank a healthy
-					// table during background polling when we cannot distinguish that from
-					// a legitimate remote deletion; an explicit reload can reconcile deletions.
-					if (previousPolicies.length > 0 && refreshedPolicies?.length === 0) {
-						return;
-					}
-
-					updateCache('replication-policies', refreshedPolicies);
-					policies = refreshedPolicies;
-				})
-				.catch(() => undefined)
-				.finally(() => {
-					periodicRefreshRunning = false;
-				});
-		}, 30_000);
-
-		return () => window.clearInterval(timer);
+		void refreshHA();
+		void refreshQuarantine();
 	});
+
+	useInterval(() => (policiesBusy ? 5_000 : storage.idle ? 120_000 : 30_000), {
+		callback: () => {
+			if (storage.visible) periodicRefresh();
+		}
+	});
+
+	watch(
+		[() => storage.visible, () => storage.idle],
+		([visible, idle]) => {
+			if (visible && !idle) periodicRefresh();
+		},
+		{ lazy: true }
+	);
+
+	function periodicRefresh() {
+		freshnessNow = Date.now();
+		void refreshHA();
+		void refreshNodes();
+		if (Date.now() - quarantineLoadedAt >= 30_000) void refreshQuarantine();
+		if (periodicRefreshRunning || policySaving) return;
+
+		periodicRefreshRunning = true;
+		const generation = policyRefreshGeneration;
+		const previousPolicies = policies;
+		void listReplicationPolicies()
+			.then((refreshedPolicies) => {
+				if (generation !== policyRefreshGeneration || policySaving) return;
+
+				// Array API failures collapse to an empty array. Do not blank a healthy
+				// table during background polling when we cannot distinguish that from
+				// a legitimate remote deletion; an explicit reload can reconcile deletions.
+				if (previousPolicies.length > 0 && refreshedPolicies?.length === 0) {
+					return;
+				}
+
+				updateCache('replication-policies', refreshedPolicies);
+				policies = refreshedPolicies;
+			})
+			.catch(() => undefined)
+			.finally(() => {
+				periodicRefreshRunning = false;
+			});
+	}
 
 	let selectedPolicyId = $derived.by(() => {
 		if (!activeRows || activeRows.length !== 1) return 0;
@@ -530,6 +424,7 @@
 		crashRestartMax: 3,
 		poolHealthCheck: true,
 		poolCapacityPct: 90,
+		poolDegradedFailover: false,
 		targets: [{ nodeId: '', weight: '100' }] as EditableTarget[]
 	});
 
@@ -881,13 +776,13 @@
 		policy: ReplicationPolicy,
 		targetSync: PolicyTargetSync[]
 	): PolicyProtectionLabel {
-		if (!policy.enabled) return 'Unprotected';
-		if (!policy.haEligible) return 'Blocked';
-
 		const protectionState = String(policy.protectionState || '')
 			.trim()
 			.toLowerCase();
 		if (protectionState === 'deleting') return 'Deleting';
+		if (moving(policy)) return 'Moving';
+		if (!policy.enabled) return 'Unprotected';
+		if (!policy.haEligible) return 'Blocked';
 		if (protectionState === 'suspended') return 'Suspended';
 		if (protectionState === 'unprotected') return 'Unprotected';
 
@@ -954,6 +849,65 @@
 	let selectedPolicyOwnerOnline = $derived.by(() =>
 		selectedPolicyOwnerNodeId ? isOnlineNode(selectedPolicyOwnerNodeId) : true
 	);
+	let selectedPolicyOwnerFenced = $derived.by(
+		() =>
+			nodes.find((node) => node.nodeUUID === selectedPolicyOwnerNodeId)?.fence?.state === 'armed'
+	);
+	let selectedPolicyFreeze = $derived(
+		ha?.freezes.find((freeze) => freeze.nodeId === selectedPolicyOwnerNodeId) ?? null
+	);
+
+	const noPermission = 'You don’t have permission to change replication';
+
+	function policyBlock(policy: ReplicationPolicy | null | undefined, ...reasons: string[]): string {
+		if (!canModify) return noPermission;
+		if (!policy) return '';
+		if (moving(policy)) return 'Wait until the guest has finished moving';
+		if (policy.protectionState === 'deleting') return 'The policy is being deleted';
+		return reasons.find(Boolean) ?? '';
+	}
+
+	let selectedPolicyTargetOnline = $derived(
+		(selectedPolicy?.targets ?? []).some(
+			(target) => target.nodeId !== selectedPolicyOwnerNodeId && isOnlineNode(target.nodeId)
+		)
+	);
+	let runBlock = $derived(
+		policyBlock(
+			selectedPolicy,
+			selectedPolicy?.enabled ? '' : 'Enable the policy first',
+			selectedPolicy?.haEligible ? '' : haReason(selectedPolicy?.haReasons ?? []),
+			selectedPolicy?.lastStatus === 'running' ? 'A sync is already running' : ''
+		)
+	);
+	let moveBlock = $derived(
+		policyBlock(
+			selectedPolicy,
+			selectedPolicy?.enabled ? '' : 'Enable the policy first',
+			selectedPolicy?.haEligible ? '' : haReason(selectedPolicy?.haReasons ?? []),
+			selectedPolicyTargetOnline ? '' : 'No target node is online'
+		)
+	);
+	let claimBlock = $derived(
+		policyBlock(
+			selectedPolicy,
+			ha?.supported ? '' : 'HA status isn’t available yet',
+			selectedPolicy?.enabled ? '' : 'Enable the policy first',
+			ha && ha.state !== 'armed' ? 'HA is disarmed' : ''
+		)
+	);
+	let editBlock = $derived(policyBlock(selectedPolicy));
+	let deleteBlock = $derived(
+		!canModify
+			? noPermission
+			: selectedPolicy && moving(selectedPolicy)
+				? 'Wait until the guest has finished moving'
+				: ''
+	);
+
+	let failoverNeedsOwnerOff = $derived(
+		failoverModal.mode === 'force' && !selectedPolicyOwnerOnline && !selectedPolicyOwnerFenced
+	);
 	let failoverModeCards = $derived.by(() => failoverModeOptions(selectedPolicyOwnerOnline));
 
 	let failoverTargetOptions = $derived.by(() => {
@@ -1013,14 +967,26 @@
 					enabled: boolean;
 					lastStatus: string;
 					transitionState: string;
+					transitionError: string;
 					isSyncing: boolean;
 					haReasons: string[];
+					frozen: boolean;
 				};
 				const icons = [];
 				if (row.enabled) {
 					icons.push(renderWithIcon('mdi:check-circle', 'Enabled', 'text-green-500'));
 				} else {
 					icons.push(renderWithIcon('mdi:close-circle', 'Disabled', 'text-red-500'));
+				}
+				if (row.frozen) {
+					icons.push(
+						renderWithIcon(
+							'mdi:snowflake',
+							'Frozen',
+							'text-sky-500',
+							'The active node is frozen, so this guest doesn’t fail over'
+						)
+					);
 				}
 
 				const transitionState = String(row.transitionState || 'none');
@@ -1030,10 +996,23 @@
 					transitionState !== 'failed'
 				) {
 					const phaseLabels: Record<string, string> = {
+						requested: 'Move Requested',
 						demoting: 'Demoting',
 						catchup: 'Catching Up',
-						promoting: 'Promoting'
+						promoting: 'Promoting',
+						rolling_back: 'Rolling Back'
 					};
+					if (transitionState === 'promoting' && row.transitionError) {
+						icons.push(
+							renderWithIcon(
+								'mdi:alert-circle-outline',
+								'Can’t Start on New Node',
+								'text-red-500',
+								`Retrying: ${reasonText(row.transitionError)}`
+							)
+						);
+						return `<div class="flex flex-col gap-1">${icons.join(' ')}</div>`;
+					}
 					icons.push(
 						renderWithIcon(
 							'mdi:swap-horizontal-bold',
@@ -1050,6 +1029,16 @@
 				} else if (healthReasons.includes('backup_job_runner_rebind_pending')) {
 					icons.push(
 						renderWithIcon('mdi:server-network', 'Backup runner pending', 'text-amber-500')
+					);
+				}
+				if (healthReasons.includes('auto_force_inactive_no_fencing')) {
+					icons.push(
+						renderWithIcon(
+							'mdi:alert-circle-outline',
+							'Auto failover inactive',
+							'text-amber-500',
+							'A node this policy uses has no working fencing'
+						)
 					);
 				}
 
@@ -1083,14 +1072,44 @@
 			}
 		},
 		{ field: 'activeNode', title: 'Active Node' },
-		{ field: 'mode', title: 'Behavior' },
+		{
+			field: 'mode',
+			title: 'Behavior',
+			formatter: (cell: CellComponent) =>
+				`<div class="flex flex-col gap-1">${String(cell.getValue() || '')
+					.split(' | ')
+					.map((part) => `<span>${escapeHtml(part)}</span>`)
+					.join('')}</div>`
+		},
 		{
 			field: 'haState',
 			title: 'Protection',
+			cellClick: (_event: UIEvent, cell: CellComponent) => {
+				if (cell.getValue() !== 'Deleting') return;
+				const id = Number(cell.getRow().getData().id);
+				openCancelDelete(policies.find((policy) => policy.id === id));
+			},
 			formatter: (cell: CellComponent) => {
+				const row = cell.getRow().getData() as {
+					haEligible: boolean;
+					haDegraded: boolean;
+					haReasons: string[];
+				};
 				const label = String(cell.getValue() || 'Eligible') as PolicyProtectionLabel;
 				const style = protectionStyles[label] || protectionStyles.Eligible;
-				return renderWithIcon(style.icon, label, style.className);
+				const badge = renderWithIcon(
+					style.icon,
+					label,
+					style.className,
+					label === 'Deleting' && canModify ? 'Click to cancel the delete' : ''
+				);
+				const reason =
+					row.haReasons.length > 0 &&
+					((label === 'Blocked' && !row.haEligible) || (label === 'Degraded' && row.haDegraded))
+						? haReason(row.haReasons)
+						: '';
+				if (!reason) return badge;
+				return `<div class="flex flex-col gap-0.5">${badge}<span class="text-muted-foreground text-xs whitespace-normal">${escapeHTML(reason)}</span></div>`;
 			}
 		},
 		{
@@ -1179,6 +1198,8 @@
 					(target) => target.state === 'pending' && target.statusLabel === 'Syncing'
 				),
 				transitionState: policy.transitionState,
+				transitionError: policy.transitionError,
+				frozen: !!ha?.freezes.some((freeze) => freeze.nodeId === sourceNode),
 				lastRunAt: policy.lastRunAt,
 				nextRunAt: policy.nextRunAt
 			};
@@ -1205,6 +1226,7 @@
 		policyModal.crashRestartMax = 3;
 		policyModal.poolHealthCheck = true;
 		policyModal.poolCapacityPct = 90;
+		policyModal.poolDegradedFailover = false;
 		policyModal.targets = [{ nodeId: '', weight: '100' }];
 	}
 
@@ -1237,6 +1259,7 @@
 		policyModal.crashRestartMax = policy.crashRestartMax ?? 3;
 		policyModal.poolHealthCheck = policy.poolHealthCheck ?? true;
 		policyModal.poolCapacityPct = policy.poolCapacityPct ?? 90;
+		policyModal.poolDegradedFailover = policy.poolDegradedFailover ?? false;
 		policyModal.targets =
 			policy.targets.length > 0
 				? policy.targets.map((target) => ({
@@ -1429,7 +1452,8 @@
 		const targets = parseTargetsInput(policyModal.targets);
 		if (!targets) return null;
 
-		const sourceNodeId = policyModal.sourceNodeId.trim();
+		const sourceNodeId =
+			policyModal.sourceMode === 'pinned_primary' ? policyModal.sourceNodeId.trim() : '';
 		const distinctTargets = Array.from(
 			new Set(targets.map((target) => String(target.nodeId || '').trim()))
 		);
@@ -1479,6 +1503,7 @@
 			crashRestartMax: Number.parseInt(String(policyModal.crashRestartMax || '3'), 10) || 3,
 			poolHealthCheck: policyModal.poolHealthCheck,
 			poolCapacityPct: Number.parseInt(String(policyModal.poolCapacityPct || '90'), 10) || 90,
+			poolDegradedFailover: policyModal.poolHealthCheck && policyModal.poolDegradedFailover,
 			targets
 		};
 	}
@@ -1512,6 +1537,7 @@
 			Number(policy.crashRestartMax) === Number(payload.crashRestartMax) &&
 			policy.poolHealthCheck === payload.poolHealthCheck &&
 			Number(policy.poolCapacityPct) === Number(payload.poolCapacityPct) &&
+			Boolean(policy.poolDegradedFailover) === Boolean(payload.poolDegradedFailover) &&
 			actualTargets.length === expectedTargets.length &&
 			actualTargets.every((target, index) => target === expectedTargets[index])
 		);
@@ -1590,9 +1616,13 @@
 			}
 
 			handleAPIError(result);
-			toast.error(userPolicySaveErrorMessage(result.message || '', result.error || ''), {
-				position: 'bottom-center'
-			});
+			toast.error(
+				replicationError(
+					result,
+					editingPolicy ? 'The policy couldn’t be updated.' : 'The policy couldn’t be created.'
+				),
+				{ position: 'bottom-center' }
+			);
 		} finally {
 			policySaving = false;
 		}
@@ -1641,16 +1671,17 @@
 				pendingPolicyDelete = { ...target, protectionState: 'deleting' };
 				reload = true;
 			}
-			toast.error(userPolicyDeleteErrorMessage(result.message || '', result.error || ''), {
-				position: 'bottom-center'
-			});
+			toast.error(
+				replicationError(
+					result,
+					'The policy couldn’t be deleted. Check the cluster’s status, then try again.'
+				),
+				{ position: 'bottom-center' }
+			);
 		} catch (error) {
 			console.error('Replication policy delete request failed', error);
 			toast.error(
-				userPolicyDeleteErrorMessage(
-					'Request failed',
-					error instanceof Error ? error.message : error
-				),
+				'The delete request didn’t finish. Check your connection and the cluster’s status, then try again.',
 				{ position: 'bottom-center' }
 			);
 		} finally {
@@ -1658,12 +1689,35 @@
 		}
 	}
 
+	function openCancelDelete(policy: ReplicationPolicy | null | undefined) {
+		if (!policy || policy.protectionState !== 'deleting' || !canModify) return;
+		pendingCancelDelete = { id: policy.id, name: policy.name };
+		cancelDeleteOpen = true;
+	}
+
+	async function cancelDelete() {
+		if (!pendingCancelDelete) return;
+		const fallback = 'The delete couldn’t be cancelled.';
+		try {
+			const result = await cancelReplicationPolicyDelete(pendingCancelDelete.id);
+			if (result.status === 'success') {
+				toast.success('Delete cancelled', { position: 'bottom-center' });
+				return;
+			}
+			handleAPIError(result);
+			toast.error(replicationError(result, fallback), { position: 'bottom-center' });
+		} catch {
+			toast.error(fallback, { position: 'bottom-center' });
+		} finally {
+			cancelDeleteOpen = false;
+			reload = true;
+		}
+	}
+
 	async function runNow() {
 		if (!selectedPolicyId) return;
 		if (selectedPolicy && !selectedPolicy.haEligible) {
-			toast.error(describePolicyHAReasons(selectedPolicy.haReasons || []), {
-				position: 'bottom-center'
-			});
+			toast.error(haReason(selectedPolicy.haReasons || []), { position: 'bottom-center' });
 			return;
 		}
 		const result = await runReplicationPolicy(selectedPolicyId);
@@ -1674,16 +1728,15 @@
 		}
 
 		handleAPIError(result);
-		const msg = userPolicyActionErrorMessage(result.message || '', result.error || '');
-		toast.error(msg || 'Failed to start replication run', { position: 'bottom-center' });
+		toast.error(replicationError(result, 'The sync couldn’t be started.'), {
+			position: 'bottom-center'
+		});
 	}
 
 	function openFailoverModal() {
 		if (!selectedPolicy) return;
 		if (!selectedPolicy.haEligible) {
-			toast.error(describePolicyHAReasons(selectedPolicy.haReasons || []), {
-				position: 'bottom-center'
-			});
+			toast.error(haReason(selectedPolicy.haReasons || []), { position: 'bottom-center' });
 			return;
 		}
 		failoverModal.mode = normalizeFailoverMode('safe', selectedPolicyOwnerOnline);
@@ -1719,7 +1772,8 @@
 			targetNodeId: failoverModal.targetNodeId.trim() || undefined,
 			mode: failoverModal.mode,
 			confirmDataLoss: failoverModal.mode === 'force' ? true : undefined,
-			movePinnedSource: failoverModal.movePinnedSource
+			movePinnedSource: failoverModal.movePinnedSource,
+			confirmOwnerOff: failoverNeedsOwnerOff ? failoverModal.confirmDataLoss : undefined
 		});
 
 		failoverLoading = false;
@@ -1735,9 +1789,13 @@
 		}
 
 		handleAPIError(result);
-		toast.error(userFailoverErrorMessage(result.message || '', result.error || ''), {
-			position: 'bottom-center'
-		});
+		toast.error(
+			replicationError(
+				result,
+				'The move couldn’t be started. Check the cluster’s status and try again.'
+			),
+			{ position: 'bottom-center' }
+		);
 	}
 
 	watch(
@@ -1805,82 +1863,114 @@
 
 {#snippet actionButtons(type: string)}
 	{#if type === 'failover' && selectedPolicyId > 0}
-		<Button
-			onclick={openFailoverModal}
-			size="sm"
-			variant="outline"
-			class="h-6"
-			disabled={Boolean(
-				selectedPolicy &&
-				(!selectedPolicy.haEligible ||
-					(selectedPolicy.transitionState !== 'none' &&
-						selectedPolicy.transitionState !== 'completed' &&
-						selectedPolicy.transitionState !== 'failed'))
-			)}
-		>
-			<div class="flex items-center">
-				<span class="icon-[mdi--swap-horizontal-bold] mr-1 h-4 w-4"></span>
-				<span>Move Active</span>
-			</div>
-		</Button>
+		{@render toolbarButton(
+			'Move Active',
+			'icon-[mdi--swap-horizontal-bold]',
+			moveBlock,
+			openFailoverModal
+		)}
+	{/if}
+
+	{#if type === 'claim' && selectedPolicyId > 0 && !selectedPolicyOwnerOnline && ha?.supported}
+		{@render toolbarButton(
+			'Claim',
+			'icon-[mdi--hand-back-right-outline]',
+			claimBlock,
+			() => (claimOpen = true)
+		)}
 	{/if}
 
 	{#if type === 'run' && selectedPolicyId > 0}
-		<Button
-			onclick={runNow}
-			size="sm"
-			variant="outline"
-			class="h-6"
-			disabled={Boolean(
-				selectedPolicy &&
-				(!selectedPolicy.haEligible ||
-					(selectedPolicy.transitionState !== 'none' &&
-						selectedPolicy.transitionState !== 'completed' &&
-						selectedPolicy.transitionState !== 'failed'))
-			)}
-		>
-			<div class="flex items-center">
-				<span class="icon-[mdi--play] mr-1 h-4 w-4"></span>
-				<span>Sync Now</span>
-			</div>
-		</Button>
+		{@render toolbarButton('Sync Now', 'icon-[mdi--play]', runBlock, runNow)}
 	{/if}
 
 	{#if type === 'edit' && selectedPolicyId > 0}
-		<Button onclick={openEditPolicy} size="sm" variant="outline" class="h-6">
-			<div class="flex items-center">
-				<span class="icon-[mdi--note-edit] mr-1 h-4 w-4"></span>
-				<span>Edit</span>
-			</div>
-		</Button>
+		{@render toolbarButton('Edit', 'icon-[mdi--note-edit]', editBlock, openEditPolicy)}
 	{/if}
 
 	{#if type === 'delete' && selectedPolicyId > 0}
-		<Button onclick={openDeletePolicyModal} size="sm" variant="outline" class="h-6">
+		{@render toolbarButton('Delete', 'icon-[mdi--delete]', deleteBlock, openDeletePolicyModal)}
+	{/if}
+
+	{#if type === 'force-delete' && selectedPolicyId > 0 && !selectedPolicyOwnerOnline}
+		{@render toolbarButton(
+			'Force Delete',
+			'icon-[mdi--delete-alert-outline]',
+			canModify ? '' : noPermission,
+			() => (forceDeleteOpen = true)
+		)}
+	{/if}
+
+	{#if type === 'cancel-delete' && selectedPolicy?.protectionState === 'deleting'}
+		{@render toolbarButton(
+			'Cancel Delete',
+			'icon-[mdi--delete-restore]',
+			canModify ? '' : noPermission,
+			() => openCancelDelete(selectedPolicy)
+		)}
+	{/if}
+{/snippet}
+
+{#snippet toolbarButton(label: string, icon: string, block: string, onclick: () => void)}
+	<span class="inline-flex" title={block}>
+		<Button {onclick} size="sm" variant="outline" class="h-6" disabled={Boolean(block)}>
 			<div class="flex items-center">
-				<span class="icon-[mdi--delete] mr-1 h-4 w-4"></span>
-				<span>Delete</span>
+				<span class="{icon} mr-1 h-4 w-4"></span>
+				<span>{label}</span>
 			</div>
 		</Button>
-	{/if}
+	</span>
 {/snippet}
 
 <div class="flex h-full w-full flex-col">
 	<div class="flex h-10 w-full items-center gap-2 border-b p-2">
 		<Search bind:query />
 
-		<Button onclick={openCreatePolicy} size="sm" class="h-6">
-			<div class="flex items-center">
-				<span class="icon-[gg--add] mr-1 h-4 w-4"></span>
-				<span>New</span>
-			</div>
-		</Button>
+		<span class="inline-flex" title={canModify ? '' : noPermission}>
+			<Button onclick={openCreatePolicy} size="sm" class="h-6" disabled={!canModify}>
+				<div class="flex items-center">
+					<span class="icon-[gg--add] mr-1 h-4 w-4"></span>
+					<span>New</span>
+				</div>
+			</Button>
+		</span>
 
 		{@render actionButtons('failover')}
+		{@render actionButtons('claim')}
 		{@render actionButtons('run')}
 		{@render actionButtons('edit')}
 		{@render actionButtons('delete')}
+		{@render actionButtons('force-delete')}
+		{@render actionButtons('cancel-delete')}
+
+		<Button
+			onclick={() => {
+				quarantineOpen = true;
+				void refreshQuarantine();
+			}}
+			size="sm"
+			variant="outline"
+			class="ml-auto h-6"
+			title={quarantine?.entries.length
+				? `${quarantine.entries.length} quarantined, ${formatBytesBinary(quarantineBytes(quarantine))} in total`
+				: 'Quarantined Data'}
+		>
+			<div class="flex items-center">
+				<span class="icon-[mdi--archive-alert-outline] mr-1 h-4 w-4"></span>
+				<span>Quarantine</span>
+				{#if quarantine?.entries.length}
+					<span
+						class="ml-1.5 inline-flex items-center rounded border border-amber-400/50 px-1 font-mono text-xs leading-tight text-amber-400"
+						>{quarantine.entries.length}</span
+					>
+				{/if}
+			</div>
+		</Button>
 	</div>
+
+	{#if ha?.supported}
+		<HAStrip {ha} {nodes} {canModify} onChange={refreshHA} />
+	{/if}
 
 	<div class="flex h-full flex-col overflow-hidden">
 		<TreeTable
@@ -1956,6 +2046,7 @@
 										{ value: 'vm', label: 'Virtual machine (VM)' },
 										{ value: 'jail', label: 'Jail (container)' }
 									]}
+									disabled={policyModal.edit}
 									onChange={(value) => {
 										policyModal.guestType = (value || 'vm') as 'vm' | 'jail';
 										policyModal.guestId = '';
@@ -1966,6 +2057,7 @@
 									label="Find workload on"
 									value={policyModal.workloadNodeId}
 									options={workloadNodeOptions}
+									disabled={policyModal.edit}
 									onChange={(value) => {
 										policyModal.workloadNodeId = value;
 										policyModal.guestId = '';
@@ -1977,9 +2069,10 @@
 									value={policyModal.guestId}
 									options={guestOptions}
 									placeholder={policyModal.guestType === 'vm' ? 'Choose VM' : 'Choose Jail'}
-									disabled={policyModal.guestType === 'vm'
-										? vmsLoading || guestOptions.length === 0
-										: jailsLoading || guestOptions.length === 0}
+									disabled={policyModal.edit ||
+										(policyModal.guestType === 'vm'
+											? vmsLoading || guestOptions.length === 0
+											: jailsLoading || guestOptions.length === 0)}
 									onChange={(value) => {
 										policyModal.guestId = value;
 									}}
@@ -2046,6 +2139,10 @@
 										bind:checked={policyModal.confirmAutoForce}
 										classes="flex items-start gap-2"
 									/>
+									<p class="text-muted-foreground mt-2 text-xs">
+										Every node it uses needs working fencing. Without it, the old copy may still be
+										running, so Sylve won't recover the guest automatically.
+									</p>
 								</div>
 							{/if}
 						</div>
@@ -2165,6 +2262,7 @@
 										{ value: 'manual', label: 'Stay on current active node until admin moves it' },
 										{ value: 'auto', label: 'Automatically move back to preferred primary node' }
 									]}
+									disabled={policyModal.sourceMode !== 'pinned_primary'}
 									onChange={(value) => {
 										policyModal.failbackMode = (value || 'manual') as 'manual' | 'auto';
 									}}
@@ -2214,12 +2312,9 @@
 							<div class="mb-2">
 								<p class="text-sm font-medium">Pool health monitoring</p>
 								<p class="text-muted-foreground text-xs">
-									Monitor ZFS pool health and capacity. Trigger failover if the pool becomes
-									unhealthy or full.
-								</p>
-								<p class="mt-1 text-xs text-amber-300">
-									An unhealthy pool uses force recovery and may lose the newest writes. Capacity
-									pressure uses a safe handoff.
+									Warns when a pool is DEGRADED. Auto modes move the guest off a pool that stays too
+									full; Auto (force) also fails over from a broken pool, losing the newest writes.
+									Manual mode only warns.
 								</p>
 							</div>
 							<CustomCheckbox
@@ -2227,13 +2322,19 @@
 								bind:checked={policyModal.poolHealthCheck}
 								classes="flex items-center gap-2"
 							/>
-							<div class="ml-6">
+							<div class="ml-6 space-y-3">
 								<CustomValueInput
 									label="Capacity threshold (%)"
 									type="number"
 									bind:value={policyModal.poolCapacityPct}
 									placeholder="90"
 									classes="space-y-1"
+								/>
+								<CustomCheckbox
+									label="Also hand off when the pool is DEGRADED"
+									bind:checked={policyModal.poolDegradedFailover}
+									disabled={!policyModal.poolHealthCheck}
+									classes="flex items-center gap-2"
 								/>
 							</div>
 						</div>
@@ -2291,7 +2392,7 @@
 										<Table.Cell class="text-muted-foreground">Pool Health Check</Table.Cell>
 										<Table.Cell>
 											{policyModal.poolHealthCheck
-												? `Yes (alert at ${String(policyModal.poolCapacityPct || 90)}%)`
+												? `Yes (move at ${String(policyModal.poolCapacityPct || 90)}%${policyModal.poolDegradedFailover ? ', also on DEGRADED' : ''})`
 												: 'No'}
 										</Table.Cell>
 									</Table.Row>
@@ -2316,6 +2417,41 @@
 		</Dialog.Footer>
 	</Dialog.Content>
 </Dialog.Root>
+
+{#if claimOpen && selectedPolicy}
+	<Claim
+		bind:open={claimOpen}
+		policy={selectedPolicy}
+		{nodes}
+		freeze={selectedPolicyFreeze}
+		onDone={() => (reload = true)}
+	/>
+{/if}
+
+{#if forceDeleteOpen && selectedPolicy}
+	<ForceDelete
+		bind:open={forceDeleteOpen}
+		policy={selectedPolicy}
+		{nodes}
+		onDone={() => {
+			activeRows = [];
+			reload = true;
+		}}
+	/>
+{/if}
+
+<AlertDialog
+	bind:open={cancelDeleteOpen}
+	title="Cancel Delete"
+	description={`${pendingCancelDelete?.name || ''} goes back to Initializing. Every target is re-seeded from scratch on the next run.`}
+	confirmLabel="Cancel Delete"
+	loadingLabel="Cancelling"
+	keepOpenOnConfirm
+	actions={{
+		onConfirm: cancelDelete,
+		onCancel: () => (cancelDeleteOpen = false)
+	}}
+/>
 
 <Dialog.Root bind:open={failoverModalOpen}>
 	<Dialog.Content
@@ -2400,7 +2536,9 @@
 					<div class="rounded-md border border-red-500/40 bg-red-500/10 p-3">
 						<div class="space-y-3">
 							<CustomCheckbox
-								label="I understand Force recovery may lose the newest writes from the old active node."
+								label={failoverNeedsOwnerOff
+									? `I have checked that ${nodeNameByID[selectedPolicyOwnerNodeId] || 'the current active node'} is powered off, and I accept losing its newest writes.`
+									: 'I understand Force recovery may lose the newest writes from the old active node.'}
 								bind:checked={failoverModal.confirmDataLoss}
 								classes="flex items-start gap-2"
 							/>
@@ -2450,4 +2588,12 @@
 		onConfirm: removePolicy,
 		onCancel: closeDeletePolicyModal
 	}}
+/>
+
+<Quarantine
+	bind:open={quarantineOpen}
+	listing={quarantine}
+	{nodes}
+	{canModify}
+	onChange={refreshQuarantine}
 />

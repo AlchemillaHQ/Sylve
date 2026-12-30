@@ -76,6 +76,16 @@ export function specProblem(spec: ContainerSpec): SpecProblem | null {
 			return { message: `Give ${which} an absolute host directory`, tab: 'Storage' };
 		}
 	}
+	const rules = spec.devfsRuleset.trim();
+	if (
+		rules &&
+		rules.split('\n').some((line) => {
+			const trimmed = line.trim();
+			return trimmed.startsWith('[') && trimmed.endsWith(']');
+		})
+	) {
+		return { message: 'Devfs rules cannot define ruleset headers', tab: 'Resources' };
+	}
 	return null;
 }
 
