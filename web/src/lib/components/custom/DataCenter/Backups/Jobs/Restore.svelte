@@ -11,6 +11,7 @@
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import SimpleSelect from '$lib/components/custom/SimpleSelect.svelte';
 	import SpanWithIcon from '$lib/components/custom/SpanWithIcon.svelte';
+	import { restoreError } from '$lib/components/zen/Datacenter/Backups/restore';
 	import type { ClusterDetails, ClusterNode } from '$lib/types/cluster/cluster';
 	import type { BackupJob, SnapshotInfo } from '$lib/types/cluster/backups';
 	import { parseGuestFromDatasetPath } from '$lib/utils/backup-jobs-page-state';
@@ -42,6 +43,7 @@
 	let loading = $state(false);
 	let restoring = $state(false);
 	let jobRunning = $state(false);
+	let runningUnknown = $state(false);
 	let snapshots = $state<SnapshotInfo[]>([]);
 	let selectedGeneration = $state('');
 	let selectedSnapshot = $state('');
@@ -154,6 +156,7 @@
 
 		loading = true;
 		jobRunning = false;
+		runningUnknown = false;
 		snapshots = [];
 		selectedGeneration = '';
 		selectedSnapshot = '';
@@ -170,9 +173,10 @@
 		try {
 			const [snapshotResult, runningJobIds] = await Promise.all([
 				listBackupJobSnapshots(job.id),
-				getTargetRunningJobIds(job.targetId)
+				getTargetRunningJobIds(job.targetId).catch(() => null)
 			]);
 			if (revision !== snapshotLoadRevision) return;
+			runningUnknown = runningJobIds === null;
 			if (snapshotResult.error) {
 				error = snapshotResult.error;
 				return;
@@ -180,7 +184,7 @@
 
 			const page = snapshotResult.page;
 			const items = page.items;
-			jobRunning = runningJobIds.includes(job.id);
+			jobRunning = !!runningJobIds?.includes(job.id);
 			if (!jobRunning) {
 				nextSnapshotCursor = page.nextCursor;
 				hasMoreSnapshots = page.hasMore && page.nextCursor !== '';
@@ -289,7 +293,9 @@
 				return;
 			}
 			handleAPIError(response);
-			toast.error('Failed to start restore', { position: 'bottom-center' });
+			toast.error(restoreError(response, 'Failed to start restore'), {
+				position: 'bottom-center'
+			});
 		} catch (e: unknown) {
 			toast.error((e as { message?: string })?.message || 'Failed to start restore', {
 				position: 'bottom-center'
@@ -377,6 +383,15 @@
 					No snapshots found on the backup target. Run a backup first.
 				</div>
 			{:else}
+				{#if runningUnknown}
+					<div
+						class="space-y-2 rounded-md border border-red-500/30 bg-red-500/10 p-3 text-center text-sm text-red-600 dark:text-red-400"
+					>
+						<p>Sylve couldn’t check whether a backup is running. Restore is off until it can.</p>
+						<Button size="sm" variant="outline" onclick={() => void loadSnapshots()}>Retry</Button>
+					</div>
+				{/if}
+
 				<SimpleSelect
 					label="Generation"
 					placeholder="Select generation"
@@ -595,10 +610,17 @@
 		<Dialog.Footer>
 			<Button
 				onclick={triggerRestore}
-				disabled={!selectedSnapshot || restoring || loading || jobRunning || legacyVMRestoreBlocked}
+				disabled={!selectedSnapshot ||
+					restoring ||
+					loading ||
+					jobRunning ||
+					runningUnknown ||
+					legacyVMRestoreBlocked}
 				title={legacyVMRestoreBlocked
 					? 'Legacy VM restore points cannot prove that every disk root is complete'
-					: ''}
+					: runningUnknown
+						? 'Sylve couldn’t check whether a backup is running'
+						: ''}
 				variant="destructive"
 			>
 				{#if restoring}

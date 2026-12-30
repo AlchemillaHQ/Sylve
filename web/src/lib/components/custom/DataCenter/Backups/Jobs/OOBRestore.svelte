@@ -136,10 +136,12 @@
 	}
 
 	let targetOptions = $derived(
-		targets.map((entry) => ({
-			value: String(entry.id),
-			label: entry.name
-		}))
+		targets
+			.filter((entry) => entry.enabled)
+			.map((entry) => ({
+				value: String(entry.id),
+				label: entry.name
+			}))
 	);
 
 	let nodeNameById = $derived.by(() => {
@@ -151,13 +153,15 @@
 	let restoreNodeOptions = $derived.by(() => {
 		const detailsNodes = clusterDetails?.nodes || [];
 		if (detailsNodes.length > 0) {
-			return detailsNodes.map((node) => {
-				const hostname = nodeNameById[node.id] || node.id;
-				return {
-					value: node.id,
-					label: node.isLeader ? `${hostname} (Leader)` : hostname
-				};
-			});
+			return detailsNodes
+				.filter((node) => node.suffrage === 'voter')
+				.map((node) => {
+					const hostname = nodeNameById[node.id] || node.id;
+					return {
+						value: node.id,
+						label: node.isLeader ? `${hostname} (Leader)` : hostname
+					};
+				});
 		}
 		return nodes.map((node) => ({ value: node.nodeUUID, label: node.hostname }));
 	});
@@ -495,12 +499,14 @@
 		clusterDetails = null;
 
 		const details = await loadRestoreClusterDetails();
-		restoreNodeId = details?.nodeId || nodes[0]?.nodeUUID || '';
+		restoreNodeId = restoreNodeOptions.some((option) => option.value === details?.nodeId)
+			? details?.nodeId || ''
+			: restoreNodeOptions[0]?.value || '';
 		void loadRestorePools();
 
 		if (!targetId) {
 			checkingRunningJobStatus = false;
-			error = 'No backup targets available';
+			error = 'No enabled backup targets';
 			return;
 		}
 

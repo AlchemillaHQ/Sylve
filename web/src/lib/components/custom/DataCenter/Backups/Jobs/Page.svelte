@@ -1,10 +1,14 @@
 <script lang="ts">
+	import { storage } from '$lib';
 	import {
 		deleteBackupJob,
 		listBackupJobsResult,
 		listBackupTargetsResult,
 		runBackupJob
 	} from '$lib/api/cluster/backups';
+	import { jobError } from '$lib/components/zen/Datacenter/Backups/Jobs/jobs';
+	import { allowed } from '$lib/stores/permissions.svelte';
+	import { getQuorumStatus } from '$lib/utils/cluster';
 	import Form from '$lib/components/custom/DataCenter/Backups/Jobs/Form.svelte';
 	import SpanWithIcon from '$lib/components/custom/SpanWithIcon.svelte';
 	import OOBRestore from '$lib/components/custom/DataCenter/Backups/Jobs/OOBRestore.svelte';
@@ -26,7 +30,8 @@
 	import { escapeHTML } from '$lib/utils/string';
 	import { renderWithIcon } from '$lib/utils/table';
 	import { convertDbTime, cronToHuman } from '$lib/utils/time';
-	import { resource, watch } from 'runed';
+	import { resource, useInterval, watch } from 'runed';
+	import { onDestroy } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import type { CellComponent } from 'tabulator-tables';
 
@@ -117,9 +122,60 @@
 	let deleteModalOpen = $state(false);
 	let errorModal = $state({ open: false, title: '', value: '' });
 	let canViewError = $derived(Boolean(selectedJob?.lastError.trim()));
-	let selectedJobExecutionBlocked = $derived(
-		selectedJob?.lastStatus === 'runner_rebind_pending' ||
-			selectedJob?.lastStatus === 'repair_required'
+
+	let running = $derived(jobs.current.some((job) => job.lastStatus === 'running'));
+	const poll = useInterval(() => (running ? 5_000 : 30_000), {
+		callback: () => {
+			if (storage.visible && !reload) reload = true;
+		}
+	});
+	onDestroy(() => poll.pause());
+
+	let canModify = $derived(allowed('Sys.Modify', '/'));
+	let quorumLost = $derived(
+		data.clusterMode === 'clustered' &&
+			!!data.details &&
+			getQuorumStatus(data.details, nodes) === 'error'
+	);
+	let modifyBlocked = $derived(
+		!canModify
+			? 'Needs Sys.Modify on /'
+			: quorumLost
+				? 'The cluster has no quorum, so changes are off until enough voters are back'
+				: ''
+	);
+	let selectedJobTarget = $derived(
+		selectedJob ? targets.current.find((target) => target.id === selectedJob.targetId) : undefined
+	);
+	let runBlocked = $derived.by(() => {
+		if (modifyBlocked || !selectedJob) return modifyBlocked;
+		switch (selectedJob.lastStatus) {
+			case 'running':
+				return 'It’s already running';
+			case 'runner_rebind_pending':
+				return 'Its guest is moving to another node';
+			case 'repair_required':
+				return 'It needs repair because its guest moved';
+		}
+		return selectedJobTarget && !selectedJobTarget.enabled
+			? `The target ${selectedJobTarget.name} is disabled`
+			: '';
+	});
+	let restoreBlocked = $derived(
+		runBlocked ||
+			(selectedJob && !selectedJob.lastRunAt && !selectedJob.lastStatus
+				? 'It hasn’t backed anything up yet'
+				: '')
+	);
+	let deleteBlocked = $derived(
+		modifyBlocked ||
+			(selectedJob?.lastStatus === 'running' ? 'Wait for the running backup to finish' : '')
+	);
+	let oobRestoreBlocked = $derived(
+		modifyBlocked ||
+			(targets.current.some((target) => target.enabled)
+				? ''
+				: 'Add or enable a backup target first')
 	);
 
 	let nodeNameById = $derived.by(() => {
@@ -167,6 +223,10 @@
 					);
 				} else if (lastStatus === 'repair_required') {
 					icons.push(renderWithIcon('mdi:wrench-clock', 'Repair required', 'text-red-500'));
+				} else if (lastStatus === 'blocked') {
+					icons.push(renderWithIcon('mdi:cancel', 'Blocked', 'text-amber-500'));
+				} else if (lastStatus) {
+					icons.push(renderWithIcon('mdi:help-circle-outline', escapeHTML(lastStatus), ''));
 				}
 
 				return `<div class="flex flex-col gap-1">${icons.join(' ')}</div>`;
@@ -303,20 +363,20 @@
 	});
 
 	function openCreateJob() {
-		if (!mutationsAvailable) return;
+		if (!mutationsAvailable || modifyBlocked) return;
 		jobModal.edit = false;
 		jobModal.open = true;
 		activeRows = [];
 	}
 
 	function openEditJob() {
-		if (!mutationsAvailable || !selectedJobId) return;
+		if (!mutationsAvailable || modifyBlocked || !selectedJobId) return;
 		jobModal.edit = true;
 		jobModal.open = true;
 	}
 
 	function openRestoreModal() {
-		if (!mutationsAvailable || !selectedJobId) return;
+		if (!mutationsAvailable || restoreBlocked || !selectedJobId) return;
 		restoreModalOpen = true;
 	}
 
@@ -331,7 +391,7 @@
 	}
 
 	async function removeJob() {
-		if (!mutationsAvailable || !selectedJobId) return;
+		if (!mutationsAvailable || deleteBlocked || !selectedJobId) return;
 		const response = await deleteBackupJob(selectedJobId);
 		if (response.status === 'success') {
 			toast.success('Backup job deleted', { position: 'bottom-center' });
@@ -342,11 +402,11 @@
 		}
 
 		handleAPIError(response);
-		toast.error('Failed to delete job', { position: 'bottom-center' });
+		toast.error(jobError(response, 'Failed to delete job'), { position: 'bottom-center' });
 	}
 
 	async function triggerJob() {
-		if (!mutationsAvailable || !selectedJobId) return;
+		if (!mutationsAvailable || runBlocked || !selectedJobId) return;
 		const response = await runBackupJob(selectedJobId);
 		if (response.status === 'success') {
 			toast.success('Backup job started', { position: 'bottom-center' });
@@ -355,7 +415,7 @@
 		}
 
 		handleAPIError(response);
-		toast.error('Failed to run job', { position: 'bottom-center' });
+		toast.error(jobError(response, 'Failed to run job'), { position: 'bottom-center' });
 	}
 </script>
 
@@ -366,8 +426,9 @@
 				onclick={openEditJob}
 				size="sm"
 				variant="outline"
-				class="h-6.5"
-				disabled={!mutationsAvailable}
+				class="h-6.5 disabled:pointer-events-auto!"
+				disabled={!mutationsAvailable || !!modifyBlocked}
+				title={modifyBlocked}
 			>
 				<SpanWithIcon icon="icon-[mdi--note-edit]" size="h-4 w-4" gap="gap-2" title="Edit" />
 			</Button>
@@ -378,8 +439,9 @@
 				onclick={() => (deleteModalOpen = true)}
 				size="sm"
 				variant="outline"
-				class="h-6.5"
-				disabled={!mutationsAvailable}
+				class="h-6.5 disabled:pointer-events-auto!"
+				disabled={!mutationsAvailable || !!deleteBlocked}
+				title={deleteBlocked}
 			>
 				<SpanWithIcon icon="icon-[mdi--delete]" size="h-4 w-4" gap="gap-2" title="Delete" />
 			</Button>
@@ -390,8 +452,9 @@
 				onclick={triggerJob}
 				size="sm"
 				variant="outline"
-				class="h-6.5"
-				disabled={!mutationsAvailable || selectedJobExecutionBlocked}
+				class="h-6.5 disabled:pointer-events-auto!"
+				disabled={!mutationsAvailable || !!runBlocked}
+				title={runBlocked}
 			>
 				<SpanWithIcon icon="icon-[mdi--play]" size="h-4 w-4" gap="gap-2" title="Run Now" />
 			</Button>
@@ -402,8 +465,9 @@
 				onclick={openRestoreModal}
 				size="sm"
 				variant="outline"
-				class="h-6.5"
-				disabled={!mutationsAvailable || selectedJobExecutionBlocked}
+				class="h-6.5 disabled:pointer-events-auto!"
+				disabled={!mutationsAvailable || !!restoreBlocked}
+				title={restoreBlocked}
 			>
 				<SpanWithIcon
 					icon="icon-[mdi--backup-restore]"
@@ -444,8 +508,12 @@
 		<Button
 			onclick={openCreateJob}
 			size="sm"
-			class="h-6"
-			disabled={!mutationsAvailable || targets.current.length === 0 || nodes.length === 0}
+			class="h-6 disabled:pointer-events-auto!"
+			disabled={!mutationsAvailable ||
+				!!modifyBlocked ||
+				targets.current.length === 0 ||
+				nodes.length === 0}
+			title={modifyBlocked}
 		>
 			<div class="flex items-center">
 				<span class="icon-[gg--add] mr-1 h-4 w-4"></span>
@@ -464,8 +532,9 @@
 				onclick={() => (restoreTargetModalOpen = true)}
 				size="sm"
 				variant="outline"
-				class="ml-auto h-6"
-				disabled={!mutationsAvailable || targets.current.length === 0}
+				class="ml-auto h-6 disabled:pointer-events-auto!"
+				disabled={!mutationsAvailable || !!oobRestoreBlocked}
+				title={oobRestoreBlocked}
 			>
 				<div class="flex items-center">
 					<span class="icon-[mdi--database-sync-outline] mr-1 h-4 w-4"></span>
@@ -473,13 +542,6 @@
 				</div>
 			</Button>
 		{/if}
-
-		<Button onclick={() => (reload = true)} size="sm" variant="outline" class="ml-auto h-6 hidden">
-			<div class="flex items-center">
-				<span class="icon-[mdi--refresh] mr-1 h-4 w-4"></span>
-				<span>Refresh</span>
-			</div>
-		</Button>
 	</div>
 
 	<div class="flex h-full flex-col overflow-hidden">
@@ -501,6 +563,7 @@
 	{selectedJob}
 	targets={targets.current}
 	{nodes}
+	details={data.details}
 	localNodeId={data.localNodeId}
 	{standaloneMode}
 	{guestScope}

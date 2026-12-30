@@ -13,6 +13,14 @@
 	import { handleAPIError } from '$lib/utils/http';
 	import { watch } from 'runed';
 	import SpanWithIcon from '$lib/components/custom/SpanWithIcon.svelte';
+	import {
+		keyIssue,
+		nameIssue,
+		portIssue,
+		requestError,
+		rootIssue,
+		sshHostIssue
+	} from '$lib/components/zen/Datacenter/Backups/Targets/targets';
 
 	interface Props {
 		open: boolean;
@@ -27,6 +35,7 @@
 		enabled: boolean;
 		reload: boolean;
 		selectedTarget: BackupTarget | null;
+		targets: BackupTarget[];
 		disabled?: boolean;
 	}
 
@@ -43,28 +52,36 @@
 		enabled = $bindable(),
 		reload = $bindable(),
 		selectedTarget,
+		targets,
 		disabled = false
 	}: Props = $props();
 
 	let loading = $state(false);
 
+	function formIssue(): string {
+		const checks: [string, string][] = [
+			['Name', nameIssue(name, targets, edit ? (selectedTarget?.id ?? 0) : 0)]
+		];
+		if (!edit) {
+			checks.push(
+				['SSH Host', sshHostIssue(sshHost)],
+				['SSH Port', portIssue(String(sshPort || 22))],
+				['Backup Root', rootIssue(backupRoot)],
+				['SSH private key', keyIssue(sshKey)]
+			);
+		} else if (sshKey.trim()) {
+			checks.push(['SSH private key', keyIssue(sshKey)]);
+		}
+		const failed = checks.find(([, issue]) => issue);
+		return failed ? `${failed[0]}: ${failed[1]}` : '';
+	}
+
 	async function saveTarget() {
 		if (disabled) return;
 
-		if (!name.trim()) {
-			toast.error('Name is required', { position: 'bottom-center' });
-			return;
-		}
-		if (!sshHost.trim()) {
-			toast.error('SSH Host is required', { position: 'bottom-center' });
-			return;
-		}
-		if (!backupRoot.trim()) {
-			toast.error('Backup Root is required', { position: 'bottom-center' });
-			return;
-		}
-		if (!edit && !sshKey.trim()) {
-			toast.error('SSH private key is required', { position: 'bottom-center' });
+		const issue = formIssue();
+		if (issue) {
+			toast.error(issue, { position: 'bottom-center' });
 			return;
 		}
 		if (edit && selectedTarget && sshKey.trim()) {
@@ -98,9 +115,9 @@
 		}
 
 		const payload: BackupTargetInput = {
-			name: name,
+			name: name.trim(),
 			sshHost: sshHost,
-			sshPort: sshPort || 22,
+			sshPort: Number(sshPort) || 22,
 			sshKey: sshKey || undefined,
 			backupRoot: backupRoot,
 			createBackupRoot: createBackupRoot,
@@ -127,37 +144,15 @@
 		}
 
 		handleAPIError(response);
-		if (response.error?.includes('backup_root_not_found')) {
-			toast.error('Backup root not found on target', { position: 'bottom-center' });
-		} else if (response.error?.includes('managed_ssh_key_required')) {
-			toast.error('Paste the SSH private key for this target', { position: 'bottom-center' });
-		} else if (
-			response.error?.includes('backup_target_root_immutable') ||
-			response.error?.includes('backup_target_endpoint_immutable')
-		) {
-			toast.error('Create a new target to change its SSH endpoint or backup root', {
+		toast.error(
+			requestError(response, edit ? 'Failed to update target' : 'Failed to create target'),
+			{
 				position: 'bottom-center'
-			});
-		} else if (response.error?.includes('backup_target_must_be_disabled_for_key_rotation')) {
-			toast.error('Disable the target before rotating its SSH key', { position: 'bottom-center' });
-		} else if (response.error?.includes('backup_target_has_active_operations')) {
-			toast.error('Wait for queued and running target operations to finish', {
-				position: 'bottom-center'
-			});
-		} else {
-			toast.error(edit ? 'Failed to update target' : 'Failed to create target', {
-				position: 'bottom-center'
-			});
-		}
+			}
+		);
 	}
 
-	function reset(values: boolean) {
-		if (values && edit) {
-			open = true;
-		} else {
-			open = false;
-		}
-
+	function fill() {
 		name = edit ? selectedTarget?.name || '' : '';
 		sshHost = edit ? selectedTarget?.sshHost || '' : '';
 		sshPort = edit ? selectedTarget?.sshPort || 22 : 22;
@@ -171,16 +166,7 @@
 	watch(
 		() => open,
 		(value) => {
-			if (value) {
-				name = edit ? selectedTarget?.name || '' : '';
-				sshHost = edit ? selectedTarget?.sshHost || '' : '';
-				sshPort = edit ? selectedTarget?.sshPort || 22 : 22;
-				sshKey = '';
-				backupRoot = edit ? selectedTarget?.backupRoot || '' : '';
-				createBackupRoot = edit ? selectedTarget?.createBackupRoot || false : false;
-				description = edit ? selectedTarget?.description || '' : '';
-				enabled = edit ? (selectedTarget?.enabled ?? true) : true;
-			}
+			if (value) fill();
 		}
 	);
 </script>
@@ -190,8 +176,8 @@
 		class="w-[90%] max-w-xl overflow-hidden p-6"
 		showCloseButton={true}
 		showResetButton={edit}
-		onReset={() => reset(true)}
-		onClose={() => reset(false)}
+		onReset={fill}
+		onClose={() => (open = false)}
 	>
 		<Dialog.Header>
 			<Dialog.Title>
