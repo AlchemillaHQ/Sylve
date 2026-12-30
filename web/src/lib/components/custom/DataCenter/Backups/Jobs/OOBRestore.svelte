@@ -99,10 +99,6 @@
 	let error = $state('');
 	let clusterDetails = $state<ClusterDetails | null>(null);
 
-	function formatSnapshotCount(count: number): string {
-		return `${count} ${count === 1 ? 'snap' : 'snaps'}`;
-	}
-
 	function extractJobLabel(baseSuffix: string): string {
 		const match = baseSuffix.match(/(?:^|\/)(job-[0-9]+|j-[0-9a-z]+)(?:\/|$)/i);
 		if (!match) return '';
@@ -175,8 +171,6 @@
 				kind: BackupGuestKind;
 				jailCtId: number;
 				vmRid: number;
-				totalSnapshots: number;
-				snapshotCountKnown: boolean;
 				encrypted: boolean;
 			}
 		>();
@@ -195,15 +189,11 @@
 					kind: item.kind || 'dataset',
 					jailCtId: item.jailCtId || 0,
 					vmRid: item.vmRid || 0,
-					totalSnapshots: item.snapshotCount || 0,
-					snapshotCountKnown: item.snapshotCountKnown,
 					encrypted: item.encrypted
 				});
 				continue;
 			}
 			existing.datasets.push(item);
-			existing.totalSnapshots += item.snapshotCount || 0;
-			existing.snapshotCountKnown &&= item.snapshotCountKnown;
 			existing.encrypted ||= item.encrypted;
 			if (existing.kind !== 'jail' && item.kind === 'jail') existing.kind = 'jail';
 			if (!existing.jailCtId && item.jailCtId) existing.jailCtId = item.jailCtId;
@@ -236,10 +226,6 @@
 						? (anchor.containerOcId ?? 0)
 						: entry.vmRid;
 
-			const totalSnapshots =
-				entry.kind === 'vm' || entry.kind === 'container'
-					? Math.max(...entry.datasets.map((d) => d.snapshotCount || 0), 0)
-					: entry.totalSnapshots;
 			const stack =
 				entry.datasets
 					.map(
@@ -262,8 +248,6 @@
 				vmRid: entry.vmRid,
 				containerOcId: entry.kind === 'container' ? guestId : 0,
 				stack,
-				totalSnapshots,
-				snapshotCountKnown: entry.snapshotCountKnown,
 				encrypted: entry.encrypted
 			});
 		}
@@ -278,8 +262,7 @@
 		restoreTargetDatasetGroups.map((entry) => ({
 			value: entry.representativeDataset,
 			label: entry.label,
-			icon: kindIcons[entry.kind],
-			detail: entry.snapshotCountKnown ? formatSnapshotCount(entry.totalSnapshots) : ''
+			icon: kindIcons[entry.kind]
 		}))
 	);
 
@@ -330,7 +313,9 @@
 	);
 
 	let generationAliasByTag = $derived(buildGenerationAliasMap(snapshots));
-	let generationOptions = $derived(buildGenerationOptions(snapshots, generationAliasByTag));
+	let generationOptions = $derived(
+		buildGenerationOptions(snapshots, generationAliasByTag, hasMoreSnapshots)
+	);
 	let visibleSnapshots = $derived(filterSnapshotsByGeneration(snapshots, selectedGeneration));
 
 	let snapshotOptions = $derived(

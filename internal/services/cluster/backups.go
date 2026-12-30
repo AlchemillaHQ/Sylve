@@ -20,7 +20,6 @@ import (
 
 	clusterModels "github.com/alchemillahq/sylve/internal/db/models/cluster"
 	clusterServiceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services/cluster"
-	"github.com/alchemillahq/sylve/internal/logger"
 	"github.com/alchemillahq/sylve/internal/remoteexec"
 	"github.com/hashicorp/raft"
 	"github.com/robfig/cron/v3"
@@ -132,9 +131,6 @@ type backupJobFriendlySourceCommandPayload struct {
 func (s *Service) ListBackupTargets() ([]clusterModels.BackupTarget, error) {
 	if err := s.requireBackupTargetReadinessBarrier(); err != nil {
 		return nil, err
-	}
-	if err := s.InitializeBackupTargetHostTrust(); err != nil {
-		logger.L.Warn().Err(err).Msg("backup_target_host_key_initialization_failed")
 	}
 	var targets []clusterModels.BackupTarget
 	if err := s.DB.Order("name ASC").Find(&targets).Error; err != nil {

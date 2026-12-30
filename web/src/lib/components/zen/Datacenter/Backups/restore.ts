@@ -21,7 +21,6 @@ export type Group = {
 	dataset: string;
 	kind: Kind;
 	guest: number;
-	count: number | null;
 	encrypted: boolean;
 	jobId: number;
 	label: string;
@@ -68,14 +67,10 @@ function containerGroup(
 	const ocIds = new Set(members.map((item) => item.containerOcId ?? 0));
 	const friendly = job?.friendlySrc.trim() ?? '';
 	const guest = anchor.containerOcId ?? 0;
-	const counts = members
-		.filter((item) => item.snapshotCountKnown)
-		.map((item) => item.snapshotCount);
 	return {
 		dataset: anchor.name,
 		kind: 'container',
 		guest,
-		count: counts.length === members.length && counts.length ? Math.max(...counts) : null,
 		encrypted: items.some((item) => item.encrypted),
 		jobId,
 		label: friendly || stack || 'Container',
@@ -123,11 +118,6 @@ export function groups(datasets: BackupTargetDatasetInfo[], jobs: BackupJob[]): 
 					: 0;
 		const jobId = jobIdOf(base);
 		const job = jobs.find((entry) => entry.id === jobId);
-		const known = items.every((item) => item.snapshotCountKnown);
-		const count =
-			kind === 'vm'
-				? Math.max(0, ...items.map((item) => item.snapshotCount))
-				: items.reduce((sum, item) => sum + item.snapshotCount, 0);
 		const friendly = job?.friendlySrc.trim() ?? '';
 		const label =
 			kind === 'dataset'
@@ -143,7 +133,6 @@ export function groups(datasets: BackupTargetDatasetInfo[], jobs: BackupJob[]): 
 			dataset: representative.name,
 			kind,
 			guest,
-			count: known && count > 0 ? count : null,
 			encrypted: items.some((item) => item.encrypted),
 			jobId,
 			label,

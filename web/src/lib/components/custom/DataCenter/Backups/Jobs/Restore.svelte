@@ -301,7 +301,7 @@
 
 	let generationAliasByTag = $derived.by(() => buildGenerationAliasMap(snapshots));
 	let generationOptions = $derived.by(() =>
-		buildGenerationOptions(snapshots, generationAliasByTag)
+		buildGenerationOptions(snapshots, generationAliasByTag, hasMoreSnapshots)
 	);
 	let visibleSnapshots = $derived.by(() =>
 		filterSnapshotsByGeneration(snapshots, selectedGeneration)

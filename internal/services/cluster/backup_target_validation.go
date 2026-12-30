@@ -501,7 +501,6 @@ func backupTargetReadinessStatuses(
 	target clusterModels.BackupTarget,
 	rows []clusterModels.BackupTargetNodeReadiness,
 	voterIDs []string,
-	now time.Time,
 ) []clusterModels.BackupTargetNodeReadinessStatus {
 	voters := make(map[string]struct{}, len(voterIDs))
 	for _, nodeID := range voterIDs {
@@ -540,7 +539,6 @@ func backupTargetReadinessStatuses(
 		verifiedAt := row.LastVerifiedAt.UTC()
 		status.ValidationSucceeded = row.ValidationSucceeded
 		status.LastVerifiedAt = &verifiedAt
-		status.ReadyUntil = row.ReadyUntil
 		status.LastError = row.LastError
 		status.Revision = row.Revision
 		status.ConfigurationCurrent = strings.TrimSpace(row.TargetFingerprint) == fingerprint
@@ -549,14 +547,11 @@ func backupTargetReadinessStatuses(
 			status.ConfigurationCurrent = status.ConfigurationCurrent && row.HostKeyRevision == target.HostKey.Revision
 			trusted = target.HostKey.State == "trusted"
 		}
-		status.Expired = row.ValidationSucceeded && (row.ReadyUntil == nil || !row.ReadyUntil.After(now))
-		status.Ready = row.ValidationSucceeded && trusted && currentVoter && status.ConfigurationCurrent && !status.Expired
+		status.Ready = row.ValidationSucceeded && trusted && currentVoter && status.ConfigurationCurrent
 		if !currentVoter && status.LastError == "" {
 			status.LastError = "backup_target_validation_node_not_current_voter"
 		} else if !status.ConfigurationCurrent && status.LastError == "" {
 			status.LastError = "backup_target_configuration_changed"
-		} else if status.Expired && status.LastError == "" {
-			status.LastError = "backup_target_readiness_expired"
 		}
 		statuses = append(statuses, status)
 	}
@@ -580,9 +575,8 @@ func (s *Service) attachBackupTargetReadiness(targets []clusterModels.BackupTarg
 	if err != nil {
 		return err
 	}
-	now := time.Now().UTC()
 	for i := range targets {
-		targets[i].Readiness = backupTargetReadinessStatuses(targets[i], rows, voters, now)
+		targets[i].Readiness = backupTargetReadinessStatuses(targets[i], rows, voters)
 	}
 	return nil
 }

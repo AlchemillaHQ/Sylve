@@ -5,12 +5,10 @@ export const BackupTargetNodeReadinessSchema = z.object({
 	nodeId: z.string(),
 	validationSucceeded: z.boolean().default(false),
 	lastVerifiedAt: z.string().nullable().optional(),
-	readyUntil: z.string().nullable().optional(),
 	lastError: z.string().optional().default(''),
 	revision: z.number().int().nonnegative().default(0),
 	ready: z.boolean().default(false),
 	currentVoter: z.boolean().default(false),
-	expired: z.boolean().default(false),
 	configurationCurrent: z.boolean().default(true)
 });
 
@@ -120,8 +118,6 @@ export const BackupTargetDatasetInfoSchema = z.object({
 	baseSuffix: z.string().optional().default(''),
 	lineage: z.enum(['active', 'rotated', 'preserved', 'other']).optional().default('active'),
 	outOfBand: z.boolean().optional().default(false),
-	snapshotCount: z.number().int().nonnegative().default(0),
-	snapshotCountKnown: z.boolean().optional().default(true),
 	kind: z.enum(['dataset', 'jail', 'vm', 'container']).default('dataset'),
 	jailCtId: z.number().int().nonnegative().optional(),
 	vmRid: z.number().int().nonnegative().optional(),
@@ -173,7 +169,5 @@ export interface RestoreTargetDatasetGroup {
 	vmRid: number;
 	containerOcId: number;
 	stack: string;
-	totalSnapshots: number;
-	snapshotCountKnown: boolean;
 	encrypted: boolean;
 }

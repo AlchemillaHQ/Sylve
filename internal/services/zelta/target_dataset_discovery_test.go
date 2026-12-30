@@ -43,9 +43,6 @@ backup/legacy/tree	off
 	names := make(map[string]BackupTargetDatasetInfo, len(datasets))
 	for _, dataset := range datasets {
 		names[dataset.Name] = dataset
-		if dataset.SnapshotCountKnown {
-			t.Fatalf("snapshot count unexpectedly marked known for %q", dataset.Name)
-		}
 	}
 	for _, want := range []string{
 		"backup/pool/sylve/jails/102/j-abc/active",

@@ -138,12 +138,10 @@ type DemoBackupReadiness = {
 	nodeId: string;
 	validationSucceeded: boolean;
 	lastVerifiedAt: string | null;
-	readyUntil: string | null;
 	lastError: string;
 	revision: number;
 	ready: boolean;
 	currentVoter: boolean;
-	expired: boolean;
 	configurationCurrent: boolean;
 };
 
@@ -398,12 +396,10 @@ function backupReadiness(targetId: number): DemoBackupReadiness[] {
 		nodeId,
 		validationSucceeded: true,
 		lastVerifiedAt: `2026-08-14T0${7 + index}:20:00.000Z`,
-		readyUntil: `2026-08-15T0${7 + index}:20:00.000Z`,
 		lastError: '',
 		revision: 1,
 		ready: true,
 		currentVoter: true,
-		expired: false,
 		configurationCurrent: true
 	}));
 }
@@ -2411,10 +2407,8 @@ export async function handleDemoRequest<T = unknown>(
 		const verifiedAt = new Date();
 		readiness.validationSucceeded = true;
 		readiness.lastVerifiedAt = verifiedAt.toISOString();
-		readiness.readyUntil = new Date(verifiedAt.getTime() + 24 * 60 * 60 * 1000).toISOString();
 		readiness.lastError = '';
 		readiness.ready = true;
-		readiness.expired = false;
 		readiness.configurationCurrent = true;
 		readiness.revision += 1;
 		return mutationSuccess('target_validated') as DemoClientResponse<T>;

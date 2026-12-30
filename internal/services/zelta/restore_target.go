@@ -72,19 +72,17 @@ func preflightContainerRestoreDestination(destination string) (*oobGuestRestoreD
 }
 
 type BackupTargetDatasetInfo struct {
-	Name               string `json:"name"` // full remote dataset path
-	Encrypted          bool   `json:"encrypted"`
-	Suffix             string `json:"suffix"`
-	BaseSuffix         string `json:"baseSuffix"`
-	Lineage            string `json:"lineage"` // "active" | "rotated" | "other"
-	OutOfBand          bool   `json:"outOfBand"`
-	SnapshotCount      int    `json:"snapshotCount"`
-	SnapshotCountKnown bool   `json:"snapshotCountKnown"`
-	Kind               string `json:"kind"` // "dataset" | "jail" | "vm"
-	JailCTID           uint   `json:"jailCtId,omitempty"`
-	VMRID              uint   `json:"vmRid,omitempty"`
-	ContainerOCID      uint   `json:"containerOcId,omitempty"`
-	ContainerStack     string `json:"containerStack,omitempty"`
+	Name           string `json:"name"` // full remote dataset path
+	Encrypted      bool   `json:"encrypted"`
+	Suffix         string `json:"suffix"`
+	BaseSuffix     string `json:"baseSuffix"`
+	Lineage        string `json:"lineage"` // "active" | "rotated" | "other"
+	OutOfBand      bool   `json:"outOfBand"`
+	Kind           string `json:"kind"` // "dataset" | "jail" | "vm"
+	JailCTID       uint   `json:"jailCtId,omitempty"`
+	VMRID          uint   `json:"vmRid,omitempty"`
+	ContainerOCID  uint   `json:"containerOcId,omitempty"`
+	ContainerStack string `json:"containerStack,omitempty"`
 }
 
 type oobGuestRestoreDestination struct {
@@ -415,19 +413,17 @@ func buildBackupTargetDatasetInfos(backupRoot, fsOutput, markerOutput string) []
 		}
 
 		datasets = append(datasets, BackupTargetDatasetInfo{
-			Name:               entry.name,
-			Encrypted:          entry.encrypted,
-			Suffix:             suffix,
-			BaseSuffix:         baseSuffix,
-			Lineage:            lineage,
-			OutOfBand:          outOfBand,
-			SnapshotCount:      0,
-			SnapshotCountKnown: false,
-			Kind:               kind,
-			JailCTID:           jailCTID,
-			VMRID:              vmRID,
-			ContainerOCID:      containerOCID,
-			ContainerStack:     containerStack,
+			Name:           entry.name,
+			Encrypted:      entry.encrypted,
+			Suffix:         suffix,
+			BaseSuffix:     baseSuffix,
+			Lineage:        lineage,
+			OutOfBand:      outOfBand,
+			Kind:           kind,
+			JailCTID:       jailCTID,
+			VMRID:          vmRID,
+			ContainerOCID:  containerOCID,
+			ContainerStack: containerStack,
 		})
 	}
 

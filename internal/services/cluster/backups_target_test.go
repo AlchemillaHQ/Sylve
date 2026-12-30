@@ -58,15 +58,11 @@ func TestListBackupTargetsKeepsTargetsWithUnreadableHostKeyState(t *testing.T) {
 	if err := db.Create(&targets).Error; err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.ListBackupTargets(); err != nil {
+	if err := s.InitializeBackupTargetHostTrust(); err != nil {
 		t.Fatal(err)
 	}
-	// Bravo's trust row no longer matches its endpoint, which also fails the
-	// one-time initialization.
+	// Bravo's trust row no longer matches its endpoint.
 	if err := db.Model(&clusterModels.BackupTarget{}).Where("id = ?", targets[1].ID).Update("ssh_host", "user@moved").Error; err != nil {
-		t.Fatal(err)
-	}
-	if err := db.Model(&clusterModels.ClusterOption{}).Where("id = ?", 1).Update("ssh_host_trust_initialized", false).Error; err != nil {
 		t.Fatal(err)
 	}
 

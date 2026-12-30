@@ -333,9 +333,17 @@ func TestBackupTargetsHandlerCreate(t *testing.T) {
 		if created.SSHKey != "ssh-key-data" {
 			t.Fatalf("expected ssh key material to be persisted, got %q", created.SSHKey)
 		}
-		if len(zStub.validateCalls) != 1 || zStub.validateCalls[0].ID != 0 ||
-			zStub.validateCalls[0].SSHKey != "ssh-key-data" || zStub.validateCalls[0].SSHKeyPath != "" {
-			t.Fatalf("unexpected create validation candidate: %+v", zStub.validateCalls)
+		if len(zStub.validateCalls) != 2 || zStub.validateCalls[0].ID != 0 ||
+			zStub.validateCalls[0].SSHKey != "ssh-key-data" || zStub.validateCalls[0].SSHKeyPath != "" ||
+			zStub.validateCalls[1].ID != created.ID {
+			t.Fatalf("unexpected create validation calls: %+v", zStub.validateCalls)
+		}
+		var readiness []clusterModels.BackupTargetNodeReadiness
+		if err := db.Where("target_id = ?", created.ID).Find(&readiness).Error; err != nil {
+			t.Fatalf("load readiness: %v", err)
+		}
+		if len(readiness) != 1 || !readiness[0].ValidationSucceeded {
+			t.Fatalf("create did not record local readiness: %+v", readiness)
 		}
 	})
 
