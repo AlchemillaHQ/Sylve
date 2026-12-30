@@ -34,7 +34,11 @@ under sponsorship from the FreeBSD Foundation.
 	import { onDestroy, untrack, type Snippet } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { toast } from 'svelte-sonner';
-	import { isEncrypted, isSylveDataset } from '../../../Storage/FileSystems/filesystems';
+	import {
+		isEncrypted,
+		isPoolRoot,
+		isSylveDataset
+	} from '../../../Storage/FileSystems/filesystems';
 	import FieldBlock from '../../../VMs/Create/Field.svelte';
 	import Toggle from '../../../VMs/Create/Toggle.svelte';
 	import EditDialog from '../../../VMs/VM/EditDialog.svelte';
@@ -177,7 +181,7 @@ under sponsorship from the FreeBSD Foundation.
 		if (draft.mode === 'dataset') {
 			return (
 				datasets
-					?.filter((dataset) => !isSylveDataset(dataset.name))
+					?.filter((dataset) => !isPoolRoot(dataset) && !isSylveDataset(dataset.name))
 					.sort((a, b) => a.name.localeCompare(b.name))
 					.map((dataset) => ({
 						value: dataset.name,
@@ -249,6 +253,7 @@ under sponsorship from the FreeBSD Foundation.
 		path && draft.targetId
 			? jobs.find(
 					(entry) =>
+						entry.id !== original?.id &&
 						entry.targetId === Number(draft.targetId) &&
 						entry.mode === draft.mode &&
 						covered.has(sourcePath(entry))
@@ -269,9 +274,7 @@ under sponsorship from the FreeBSD Foundation.
 						: 'This jail has no root dataset'
 				: !scope && !draft.source
 					? 'Required'
-					: duplicate
-						? `Already backed up there by ${duplicate.name}`
-						: '',
+					: '',
 		target: original ? '' : draft.targetId ? '' : 'Required',
 		cron: draft.frequency === CUSTOM ? cronIssue(draft.cron) : '',
 		keepLast: countIssue(draft.keepLast),
@@ -492,6 +495,14 @@ under sponsorship from the FreeBSD Foundation.
 	</FieldBlock>
 {/snippet}
 
+{#snippet duplicateNote()}
+	{#if duplicate}
+		<p class="text-xs leading-snug text-amber-600 dark:text-amber-400" role="note">
+			{duplicate.name} already backs this up to the same target. This job keeps a separate copy.
+		</p>
+	{/if}
+{/snippet}
+
 {#snippet coverageInfo()}
 	{#if coverage && (coverageNote || coverage.skipped.length)}
 		<div class="text-muted-foreground space-y-1 text-xs leading-snug">
@@ -595,6 +606,7 @@ under sponsorship from the FreeBSD Foundation.
 				touched.add('source');
 			}
 		)}
+		{@render duplicateNote()}
 	{:else}
 		{@const sourceError = problem('source')}
 		<RadioGroup.Root
@@ -694,6 +706,7 @@ under sponsorship from the FreeBSD Foundation.
 			})),
 			(value) => (draft.targetId = value)
 		)}
+		{@render duplicateNote()}
 	{/if}
 {/snippet}
 

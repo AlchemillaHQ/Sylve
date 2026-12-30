@@ -563,7 +563,7 @@
 			{@const action = actionMeta(event.mode)}
 			{@const guest = eventGuest(event)}
 			{@const restorePoint = eventRestorePoint(event)}
-			{@const finalizing = eventDetails.current.phase === 'finalizing'}
+			{@const finalizing = eventDetails.current.phase === 'finalizing' && eventActive(event.status)}
 			{@const status = finalizing
 				? { icon: 'mdi:sync', label: 'Finalizing', className: 'text-blue-500' }
 				: eventStatusMeta(event.status)}

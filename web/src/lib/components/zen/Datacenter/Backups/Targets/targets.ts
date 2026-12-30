@@ -11,6 +11,7 @@
 import type { BackupTargetInput } from '$lib/api/cluster/backups';
 import type { BackupTarget, BackupTargetNodeReadiness } from '$lib/types/cluster/backups';
 import type { APIResponse } from '$lib/types/common';
+import { clusterForwardError } from '$lib/utils/cluster';
 import { isValidIPv4, isValidIPv6 } from '$lib/utils/string';
 import { dateToAgo } from '$lib/utils/time';
 import { errorText, type Tone } from '../shared';
@@ -219,6 +220,8 @@ export function requestError(
 	fallback: string
 ): string {
 	const raw = errorText(response).toLowerCase();
+	const forwarded = clusterForwardError(raw);
+	if (forwarded) return forwarded;
 	for (const [pattern, message] of REQUEST_REASONS) {
 		const match = raw.match(pattern);
 		if (match) return typeof message === 'string' ? message : message(match);

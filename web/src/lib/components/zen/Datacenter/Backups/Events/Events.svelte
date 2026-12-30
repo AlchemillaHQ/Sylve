@@ -65,15 +65,17 @@ under sponsorship from the FreeBSD Foundation.
 	let total = $state(0);
 	let unreachable = $state.raw<string[]>([]);
 	let older = $state.raw<string[]>([]);
+	let capped = $state(false);
 	let loading = $state(false);
 	let opened = $state.raw<EventRow | null>(null);
 	let round = 0;
 
 	let localName = $derived(storage.localHostname || storage.hostname || 'This node');
-	let merged = $derived(node === ALL);
 	let members = $derived(
 		data.details ? (data.clustered ? data.details.nodes.map((entry) => entry.id) : ['']) : []
 	);
+	let merged = $derived(node === ALL && members.length > 1);
+	let single = $derived(node === ALL ? (members[0] ?? '') : node);
 	let statuses = $derived(STATUS_FILTERS.find((entry) => entry.value === status)?.statuses ?? []);
 	let jobs = $derived([...(data.jobs ?? [])].sort((a, b) => a.name.localeCompare(b.name)));
 	let filtered = $derived(job !== ALL || status !== ALL || node !== ALL);
@@ -81,7 +83,7 @@ under sponsorship from the FreeBSD Foundation.
 		JSON.stringify(
 			merged
 				? { node, job, status, members }
-				: { node, job, status, search: search.current, sorting, pageOffset, pageSize }
+				: { node: single, job, status, search: search.current, sorting, pageOffset, pageSize }
 		)
 	);
 
@@ -99,8 +101,8 @@ under sponsorship from the FreeBSD Foundation.
 
 	async function load() {
 		const current = ++round;
-		const ids = merged ? members : [node];
-		if (ids.length === 0) return;
+		if (members.length === 0) return;
+		const ids = merged ? members : [single];
 		loading = true;
 		const jobId = job === ALL ? undefined : Number(job);
 		const sortField = sorting[0]?.id === 'status' ? 'status' : 'startedAt';
@@ -147,6 +149,11 @@ under sponsorship from the FreeBSD Foundation.
 			}
 		});
 		rows = merged ? next.sort((a, b) => b.startedAt.localeCompare(a.startedAt)) : next;
+		capped =
+			merged &&
+			results.some(
+				(result) => result && !isAPIResponse(result) && (result.total ?? 0) > result.data.length
+			);
 		unreachable = failed;
 		older = outdated;
 		loading = false;
@@ -369,6 +376,11 @@ under sponsorship from the FreeBSD Foundation.
 			{/if}
 		</p>
 	{/if}
+	{#if capped}
+		<p class="text-muted-foreground mt-2 text-xs" role="status">
+			Showing the newest {MERGED_SIZE} events from each node. Pick a node to see older ones.
+		</p>
+	{/if}
 {/snippet}
 
 {#snippet mobileRow(row: Row<DataTableFeatures, EventRow>)}
@@ -387,7 +399,7 @@ under sponsorship from the FreeBSD Foundation.
 	</div>
 {/snippet}
 
-<svelte:head><title>Events · Data Center</title></svelte:head>
+<svelte:head><title>Backup Events · Data Center</title></svelte:head>
 
 <div class="@container px-4 pt-3 pb-4 md:px-5 md:pb-5">
 	<header class="mb-5 flex flex-wrap items-center justify-between gap-3">
@@ -467,11 +479,11 @@ under sponsorship from the FreeBSD Foundation.
 				pageSizeOptions={[25, 50, 100]}
 				columnWidths={{ target: '16%', started: '11rem', duration: '7rem', status: '20%' }}
 				loading={rows === null}
-				searchPlaceholder="Search datasets, targets, statuses or errors…"
+				searchPlaceholder="Search datasets, jobs, targets, statuses or errors…"
 				fullWidthSearch
 				emptyMessage={filtered || search.current
 					? 'No events match these filters.'
-					: `No backups or restores have run on ${nodeName(node)}.`}
+					: `No backups or restores have run on ${nodeName(single)}.`}
 				{filters}
 				{mobileRow}
 			/>
