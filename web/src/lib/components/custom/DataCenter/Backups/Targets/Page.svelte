@@ -262,13 +262,13 @@
 			field: 'description',
 			title: 'Description',
 			formatter: (cell: CellComponent) => {
-				const value = cell.getValue();
-				if (typeof value === 'string' && value.length > 32) {
-					const truncated = value.slice(0, 32) + '...';
-					return `<span title="${value}">${truncated}</span>`;
+				const value = String(cell.getValue() || '');
+				if (!value) return '-';
+				if (value.length > 32) {
+					return `<span title="${escapeHTML(value)}">${escapeHTML(value.slice(0, 32))}...</span>`;
 				}
 
-				return value || '-';
+				return escapeHTML(value);
 			}
 		}
 	];

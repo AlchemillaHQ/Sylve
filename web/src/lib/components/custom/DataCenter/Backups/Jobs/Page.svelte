@@ -182,7 +182,7 @@
 					sourceGuestId?: number;
 					encrypted?: boolean;
 				};
-				const value = String(cell.getValue() || '');
+				const value = escapeHTML(String(cell.getValue() || ''));
 				const lockIcon = row.encrypted
 					? renderWithIcon('mdi:lock', '', 'text-green-500', 'Encrypted')
 					: '';
@@ -207,7 +207,7 @@
 						value && value !== String(row.sourceGuestId || 0)
 							? value
 							: `OCID ${row.sourceGuestId || '-'}`;
-					return `${lockIcon} ${renderWithIcon('lucide:container', escapeHTML(name))}`;
+					return `${lockIcon} ${renderWithIcon('lucide:container', name)}`;
 				}
 
 				if (row.mode === 'dataset') {
@@ -226,13 +226,13 @@
 				const targetId = row.targetId || 0;
 				const nodeName = nodeNameById[nodeId] || nodeId || '-';
 				const targetName = targetNameById[targetId] || String(targetId);
-				return `${nodeName} → ${targetName}`;
+				return `${escapeHTML(nodeName)} → ${escapeHTML(targetName)}`;
 			}
 		},
 		{
 			field: 'destSuffix',
 			title: 'Dest Suffix',
-			formatter: (cell: CellComponent) => cell.getValue() || '-',
+			formatter: (cell: CellComponent) => escapeHTML(String(cell.getValue() || '')) || '-',
 			visible: false
 		},
 		{
