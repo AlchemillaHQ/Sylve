@@ -327,6 +327,73 @@ func TestStaticMapRawIPValidationAndConflicts(t *testing.T) {
 	}
 }
 
+func TestStaticMapRejectsHostnamesDnsmasqReadsAsOptions(t *testing.T) {
+	fixture := setupDHCPLeaseService(t, func() error { return nil })
+	for _, hostname := range []string{"ignore", "infinite", "0", "42", "1h", "12H", "3w", "90s"} {
+		request := validIPv4StaticMapRequest(fixture)
+		request.Hostname = hostname
+		if _, err := fixture.svc.CreateStaticMap(&request); !errors.Is(err, ErrInvalidDHCPLease) || DHCPLeaseErrorCode(err) != "dhcp_lease_hostname_reserved" {
+			t.Fatalf("%s: error = %v (%q)", hostname, err, DHCPLeaseErrorCode(err))
+		}
+	}
+	for i, hostname := range []string{"Ignore", "s", "h1", "1host", "web42"} {
+		request := validIPv4StaticMapRequest(fixture)
+		request.Hostname, request.IPObjectID, request.IPRaw = hostname, nil, fmt.Sprintf("192.0.2.%d", 30+i)
+		request.MACObjectID, request.MACRaw = nil, fmt.Sprintf("aa:bb:cc:dd:ee:%02x", i)
+		if _, err := fixture.svc.CreateStaticMap(&request); err != nil {
+			t.Fatalf("%s: %v", hostname, err)
+		}
+	}
+}
+
+func TestStaticMapRejectsIPv4ReservedInAnotherRange(t *testing.T) {
+	fixture := setupDHCPLeaseService(t, func() error { return nil })
+	otherRange := networkModels.DHCPRange{
+		Type:             "ipv4",
+		StartIP:          "192.0.2.200",
+		EndIP:            "192.0.2.250",
+		StandardSwitchID: fixture.ipv4Range.StandardSwitchID,
+	}
+	if err := fixture.db.Create(&otherRange).Error; err != nil {
+		t.Fatalf("seed second IPv4 range: %v", err)
+	}
+	first := validIPv4StaticMapRequest(fixture)
+	if _, err := fixture.svc.CreateStaticMap(&first); err != nil {
+		t.Fatalf("create first lease: %v", err)
+	}
+
+	second := networkServiceInterfaces.CreateStaticMapRequest{
+		Hostname: "client-b", IPRaw: "192.0.2.20", MACRaw: "aa:bb:cc:dd:ee:01", DHCPRangeID: otherRange.ID,
+	}
+	if _, err := fixture.svc.CreateStaticMap(&second); !errors.Is(err, ErrDHCPLeaseConflict) || DHCPLeaseErrorCode(err) != "duplicate_ip" {
+		t.Fatalf("expected cross-range duplicate, got %v (%q)", err, DHCPLeaseErrorCode(err))
+	}
+	second.IPRaw = "192.0.2.21"
+	secondID, err := fixture.svc.CreateStaticMap(&second)
+	if err != nil {
+		t.Fatalf("create second lease: %v", err)
+	}
+
+	onto := networkServiceInterfaces.ModifyStaticMapRequest{
+		Hostname: "client-b", IPRaw: "192.0.2.20", MACRaw: "aa:bb:cc:dd:ee:01", DHCPRangeID: otherRange.ID,
+	}
+	if err := fixture.svc.ModifyStaticMap(secondID, &onto); !errors.Is(err, ErrDHCPLeaseConflict) || DHCPLeaseErrorCode(err) != "duplicate_ip" {
+		t.Fatalf("expected cross-range duplicate on edit, got %v (%q)", err, DHCPLeaseErrorCode(err))
+	}
+
+	if err := fixture.db.Create(&networkModels.DHCPStaticLease{
+		Hostname: "legacy", IPRaw: "192.0.2.21", MACRaw: "aa:bb:cc:dd:ee:02", DHCPRangeID: fixture.ipv4Range.ID,
+	}).Error; err != nil {
+		t.Fatalf("seed legacy cross-range duplicate: %v", err)
+	}
+	rename := networkServiceInterfaces.ModifyStaticMapRequest{
+		Hostname: "client-b-renamed", IPRaw: "192.0.2.21", MACRaw: "aa:bb:cc:dd:ee:01", DHCPRangeID: otherRange.ID,
+	}
+	if err := fixture.svc.ModifyStaticMap(secondID, &rename); err != nil {
+		t.Fatalf("an edit that keeps a legacy duplicate address must stay allowed: %v", err)
+	}
+}
+
 func TestStaticMapModifySwitchesIPStorage(t *testing.T) {
 	restarts := 0
 	fixture := setupDHCPLeaseService(t, func() error {

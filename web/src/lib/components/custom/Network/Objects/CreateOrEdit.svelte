@@ -628,6 +628,8 @@
 				return 'This object is in use and must contain exactly one IP address';
 			case 'network_object_switch_requires_one_network':
 				return 'This object is in use and must contain exactly one network';
+			case 'network_object_dhcp_duplicate_ip':
+				return 'A DHCP reservation uses this object, and another reservation already has this address';
 			case 'network_object_jail_requires_one_value':
 			case 'network_object_route_requires_one_value':
 				return 'This object is in use and must contain exactly one value';

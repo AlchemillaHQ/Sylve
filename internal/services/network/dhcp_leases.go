@@ -175,6 +175,9 @@ func normalizeStaticMapRequest(
 	if !isValidDHCPLeaseHostname(hostname) {
 		return nil, invalidDHCPLease("invalid_dhcp_lease_hostname", nil)
 	}
+	if dnsmasqReadsAsHostOption(hostname) {
+		return nil, invalidDHCPLease("dhcp_lease_hostname_reserved", nil)
+	}
 	if len(comments) > MaxDHCPLeaseCommentsBytes {
 		return nil, invalidDHCPLease("dhcp_lease_comments_too_long", nil)
 	}
@@ -345,6 +348,17 @@ func isValidDHCPLeaseHostname(hostname string) bool {
 	return !strings.Contains(hostname, "--") && !strings.Contains(hostname, "__")
 }
 
+func dnsmasqReadsAsHostOption(hostname string) bool {
+	if hostname == "ignore" || hostname == "infinite" {
+		return true
+	}
+	digits := hostname
+	if len(digits) > 1 && strings.ContainsRune("wWdDhHmMsS", rune(digits[len(digits)-1])) {
+		digits = digits[:len(digits)-1]
+	}
+	return strings.Trim(digits, "0123456789") == ""
+}
+
 func loadDHCPLeaseObject(tx *gorm.DB, id uint, expectedType string, role string) (*networkModels.Object, error) {
 	var object networkModels.Object
 	if err := tx.Preload("Entries").First(&object, "id = ?", id).Error; err != nil {
@@ -384,14 +398,17 @@ func checkStaticMapConflicts(
 		return conflictingDHCPLease("duplicate_hostname", nil)
 	}
 
-	checkIP, checkIdentity := true, true
-	if current != nil && current.DHCPRangeID == candidate.rangeID {
+	checkIP, checkIdentity, ipChanged := true, true, true
+	if current != nil {
 		previous, err := loadStaticLeaseValues(tx, current.ID)
 		if err != nil {
 			return err
 		}
-		checkIP = staticLeaseIPValue(previous) != candidate.ipValue
-		checkIdentity = staticLeaseIdentity(previous) != candidate.identity
+		ipChanged = staticLeaseIPValue(previous) != candidate.ipValue
+		if current.DHCPRangeID == candidate.rangeID {
+			checkIP = ipChanged
+			checkIdentity = staticLeaseIdentity(previous) != candidate.identity
+		}
 	}
 
 	query = tx.Model(&networkModels.DHCPStaticLease{}).Where("dhcp_range_id = ?", candidate.rangeID)
@@ -414,7 +431,42 @@ func checkStaticMapConflicts(
 			return conflictingDHCPLease("duplicate_"+candidate.identityKind+"_in_range", nil)
 		}
 	}
+
+	if !ipChanged {
+		return nil
+	}
+	var exclude []uint
+	if excludeID != 0 {
+		exclude = []uint{excludeID}
+	}
+	taken, err := staticLeaseIPv4Taken(tx, candidate.ipValue, exclude)
+	if err != nil {
+		return err
+	}
+	if taken {
+		return conflictingDHCPLease("duplicate_ip", nil)
+	}
 	return nil
+}
+
+func staticLeaseIPv4Taken(tx *gorm.DB, ip string, excludeIDs []uint) (bool, error) {
+	if address, err := netip.ParseAddr(ip); err != nil || !address.Is4() {
+		return false, nil
+	}
+	query := tx.Model(&networkModels.DHCPStaticLease{})
+	if len(excludeIDs) > 0 {
+		query = query.Where("id NOT IN ?", excludeIDs)
+	}
+	var leases []networkModels.DHCPStaticLease
+	if err := query.Preload("IPObject.Entries").Find(&leases).Error; err != nil {
+		return false, fmt.Errorf("check_dhcp_lease_ip_conflict: %w", err)
+	}
+	for i := range leases {
+		if staticLeaseIPValue(&leases[i]) == ip {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 func loadStaticLeaseValues(tx *gorm.DB, id uint) (*networkModels.DHCPStaticLease, error) {

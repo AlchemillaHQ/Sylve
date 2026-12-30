@@ -771,6 +771,10 @@ const LEASE_ERRORS: Record<string, FieldError<LeaseField>> = {
 	dhcp_switch_has_no_ipv4_address: { field: 'range', message: 'Its switch has no IPv4 address' },
 	dhcp_switch_has_no_ipv6_address: { field: 'range', message: 'Its switch has no IPv6 address' },
 	invalid_dhcp_lease_hostname: { field: 'hostname', message: 'Use letters, digits, - and _' },
+	dhcp_lease_hostname_reserved: {
+		field: 'hostname',
+		message: 'dnsmasq reads it as an option, not a name'
+	},
 	duplicate_hostname: { field: 'hostname', message: 'Another reservation in this range uses it' },
 	dhcp_lease_comments_too_long: { field: 'comments', message: 'Use at most 4096 bytes' },
 	dhcp_ip_required: { field: 'ip', message: 'Required' },
@@ -784,6 +788,7 @@ const LEASE_ERRORS: Record<string, FieldError<LeaseField>> = {
 	invalid_dhcp_mac_object_type: { field: 'identity', message: 'The object must be a MAC address' },
 	invalid_dhcp_duid_object_type: { field: 'identity', message: 'The object must be a DUID' },
 	duplicate_ip_in_range: { field: 'ip', message: 'Another reservation uses it' },
+	duplicate_ip: { field: 'ip', message: 'A reservation in another range uses it' },
 	dhcp_lease_ip_outside_switch_subnet: { field: 'ip', message: 'It’s outside the switch’s subnet' },
 	dhcp_lease_ip_is_switch_address: { field: 'ip', message: 'It’s this node’s address' },
 	dhcp_ipv4_mac_required: { field: 'identity', message: 'Required' },
