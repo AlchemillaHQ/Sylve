@@ -65,7 +65,6 @@ func TestRunReplicationAttemptsExhaustionDoesNotReturnSuccess(t *testing.T) {
 	aborts := 0
 	err := runReplicationAttempts(
 		3,
-		false,
 		replicationAttemptHooks{
 			Run: func(bool) (string, error) {
 				attempts++
@@ -96,7 +95,6 @@ func TestRunReplicationAttemptsCompletesOnFinalAttempt(t *testing.T) {
 	attempts := 0
 	err := runReplicationAttempts(
 		3,
-		false,
 		replicationAttemptHooks{
 			Run: func(bool) (string, error) {
 				attempts++
@@ -116,36 +114,11 @@ func TestRunReplicationAttemptsCompletesOnFinalAttempt(t *testing.T) {
 	}
 }
 
-func TestRunReplicationAttemptsLegacyDivergenceFailsClosed(t *testing.T) {
-	resetCalled := false
-	err := runReplicationAttempts(
-		3,
-		false,
-		replicationAttemptHooks{
-			Run: func(bool) (string, error) {
-				return "", errors.New("destination has been modified")
-			},
-			Reset: func() error {
-				resetCalled = true
-				return nil
-			},
-		},
-		nil,
-	)
-	if err == nil || !strings.Contains(err.Error(), "requires_staged_reseed") {
-		t.Fatalf("expected staged reseed requirement, got %v", err)
-	}
-	if resetCalled {
-		t.Fatal("legacy divergence must never reset an unproven target")
-	}
-}
-
 func TestRunReplicationAttemptsResetsOnlyProvenStaging(t *testing.T) {
 	attempts := 0
 	resetCalled := 0
 	err := runReplicationAttempts(
 		3,
-		true,
 		replicationAttemptHooks{
 			Run: func(bool) (string, error) {
 				attempts++
@@ -174,7 +147,6 @@ func TestRunReplicationAttemptsRefusesForceWithoutCurrentProvenance(t *testing.T
 	attempts := 0
 	err := runReplicationAttempts(
 		3,
-		true,
 		replicationAttemptHooks{
 			Run: func(bool) (string, error) {
 				attempts++

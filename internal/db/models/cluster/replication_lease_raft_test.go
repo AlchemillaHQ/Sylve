@@ -83,13 +83,11 @@ func TestFSMDispatcherReplicationLeaseCommands(t *testing.T) {
 		}
 	})
 
-	t.Run("upsert with zero node_id and epoch stored as-is", func(t *testing.T) {
+	t.Run("upsert without an owner is rejected", func(t *testing.T) {
 		db2 := newClusterModelTestDB(t, &ReplicationPolicy{}, &ReplicationLease{})
 		fsm2 := NewFSMDispatcher(db2)
 		RegisterDefaultHandlers(fsm2)
 
-		// upsertLease requires owner_node_id != "" and owner_epoch != 0
-		// so zero values will be rejected by validation. Test that.
 		raw, _ := json.Marshal(ReplicationLease{
 			PolicyID: 2, GuestType: ReplicationGuestTypeVM, GuestID: 200,
 			OwnerNodeID: "", OwnerEpoch: 0,

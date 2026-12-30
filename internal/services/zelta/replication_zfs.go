@@ -310,11 +310,9 @@ func (s *Service) replicationZFSSendPreparedToPath(
 	ctx context.Context,
 	target *clusterModels.BackupTarget,
 	sourceDataset string,
-	_ string,
 	targetPath string,
 	snapshotName string,
 	receiveProperties map[string]string,
-	allowProvenForce bool,
 	authorizeProvenForce func() error,
 	resetProvenDataset func() error,
 	onLine func(string),
@@ -362,7 +360,6 @@ func (s *Service) replicationZFSSendPreparedToPath(
 		sourceClonePreflightComplete := false
 		attemptErr := runReplicationAttempts(
 			3,
-			allowProvenForce,
 			replicationAttemptHooks{
 				Run: func(forceRecv bool) (string, error) {
 					// A full -R stream includes earlier snapshots and clone
@@ -454,7 +451,6 @@ func requireReplicationReadonly(harden func() error) error {
 
 func runReplicationAttempts(
 	maxAttempts int,
-	allowProvenForce bool,
 	hooks replicationAttemptHooks,
 	appendLine func(string),
 ) error {
@@ -511,9 +507,6 @@ func runReplicationAttempts(
 		}
 
 		if isReplicationTargetModifiedError(sendErr) {
-			if !allowProvenForce {
-				return fmt.Errorf("replication_target_diverged_requires_staged_reseed: %w", sendErr)
-			}
 			if !forceRecv {
 				appendLine("proven_staging_dataset_diverged_retrying_with_force_recv")
 				forceRecv = true
@@ -525,7 +518,7 @@ func runReplicationAttempts(
 		lowerOut := strings.ToLower(out)
 		needsReset := strings.Contains(lowerSend, "has snapshots") ||
 			strings.Contains(lowerSend, "must destroy")
-		if allowProvenForce && needsReset && attempt+1 < maxAttempts {
+		if needsReset && attempt+1 < maxAttempts {
 			if hooks.Reset == nil {
 				return fmt.Errorf("replication_proven_staging_reset_required: %w", sendErr)
 			}
@@ -2553,11 +2546,9 @@ func (s *Service) ReplicationZFSSendStaged(
 		ctx,
 		target,
 		sourceDataset,
-		destSuffix,
 		stagingDataset,
 		opts.SnapshotName,
 		receiveProperties,
-		true,
 		func() error {
 			return s.verifyExistingStagingDataset(
 				ctx,

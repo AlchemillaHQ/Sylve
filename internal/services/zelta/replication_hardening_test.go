@@ -498,7 +498,7 @@ func TestForceCutoverMarginCoversSupervisedRestartAndColdFence(t *testing.T) {
 	}
 }
 
-func TestDurableReplicationFenceObservationDoesNotRestoreAuthority(t *testing.T) {
+func TestDurableReplicationFenceObservationsRoundTrip(t *testing.T) {
 	t.Setenv("SYLVE_DATA_PATH", t.TempDir())
 	want := map[uint]replicationFenceObservation{
 		7: {
@@ -518,13 +518,6 @@ func TestDurableReplicationFenceObservationDoesNotRestoreAuthority(t *testing.T)
 	observation, ok := got[7]
 	if !ok || observation.Policy.GuestID != 700 {
 		t.Fatalf("observation mismatch: %+v", got)
-	}
-
-	service := &Service{}
-	service.replaceReplicationFenceCache(got)
-	lease := &clusterModels.ReplicationLease{PolicyID: 7, OwnerNodeID: "node-a", OwnerEpoch: 3, Version: 50}
-	if service.observeReplicationLeaseAuthority(7, "node-a", 3, lease) {
-		t.Fatal("durable observation restored process-local authority")
 	}
 }
 

@@ -27,18 +27,16 @@ func makeRuntimeSnapshot(totalVoters, onlineVoters int) replicationHARuntimeSnap
 
 func TestReplicationPolicyEffectiveRunner(t *testing.T) {
 	tests := []struct {
-		name, mode, sourceNodeID, activeNodeID, want string
+		name, sourceNodeID, activeNodeID, want string
 	}{
-		{"pinned uses active owner", clusterModels.ReplicationSourceModePinned, "node-1", "node-2", "node-2"},
-		{"follow_active prefers active", clusterModels.ReplicationSourceModeFollowActive, "node-1", "node-2", "node-2"},
-		{"follow_active no active falls back to source", clusterModels.ReplicationSourceModeFollowActive, "node-1", "", "node-1"},
-		{"follow_active empty both returns empty", clusterModels.ReplicationSourceModeFollowActive, "", "", ""},
-		{"pinned empty source still uses active owner", clusterModels.ReplicationSourceModePinned, "", "node-2", "node-2"},
-		{"pinned without active falls back to preferred source", clusterModels.ReplicationSourceModePinned, "node-1", "", "node-1"},
+		{"active owner wins over source", "node-1", "node-2", "node-2"},
+		{"no active owner falls back to source", "node-1", "", "node-1"},
+		{"active owner without source", "", "node-2", "node-2"},
+		{"neither returns empty", "", "", ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := replicationPolicyEffectiveRunner(tt.mode, tt.sourceNodeID, tt.activeNodeID)
+			got := replicationPolicyEffectiveRunner(tt.sourceNodeID, tt.activeNodeID)
 			if got != tt.want {
 				t.Fatalf("expected %q, got %q", tt.want, got)
 			}

@@ -88,8 +88,6 @@ const REASONS: Record<string, string> = {
 	replication_target_readonly_hardening_required: 'The target needs read-only protection first',
 	replication_target_readonly_hardening_failed:
 		'Read-only protection couldn’t be applied on the target',
-	replication_target_diverged_requires_staged_reseed:
-		'The target’s copy no longer matches and needs a fresh full copy',
 	replication_source_snapshot_clone_dependency:
 		'A clone of a source snapshot is in the way. Remove or promote it, then try again',
 	replication_target_dataset_lookup_failed: 'The target’s dataset couldn’t be read',

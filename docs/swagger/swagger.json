@@ -7282,7 +7282,8 @@
                         "type": "string",
                         "description": "Event scope",
                         "name": "scope",
-                        "in": "query"
+                        "in": "query",
+                        "required": true
                     },
                     {
                         "type": "string",

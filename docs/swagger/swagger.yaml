@@ -19925,6 +19925,7 @@ paths:
         - transition
         in: query
         name: scope
+        required: true
         type: string
       - description: Cluster node ID
         in: query

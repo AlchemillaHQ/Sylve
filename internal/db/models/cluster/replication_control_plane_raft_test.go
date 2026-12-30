@@ -543,65 +543,6 @@ func TestFSMReplicationPolicyProtectionStateCAS(t *testing.T) {
 	}
 }
 
-func TestReplicationPolicyEditPreservesOnlyUnchangedTargetReadiness(t *testing.T) {
-	db := newClusterModelTestDB(t, &ReplicationPolicy{}, &ReplicationPolicyTarget{})
-	now := time.Now().UTC()
-	policy := ReplicationPolicy{
-		ID: 1, Name: "before", GuestType: ReplicationGuestTypeVM, GuestID: 10,
-		SourceNodeID: "node-1", ActiveNodeID: "node-1", OwnerEpoch: 2,
-		SourceMode: ReplicationSourceModeFollowActive, FailbackMode: ReplicationFailbackManual,
-		FailoverMode: ReplicationFailoverManual, Enabled: true,
-		ProtectionState: ReplicationProtectionStateArmed,
-	}
-	if err := db.Create(&policy).Error; err != nil {
-		t.Fatalf("seed policy: %v", err)
-	}
-	if err := db.Create(&ReplicationPolicyTarget{
-		PolicyID: 1, NodeID: "node-2", Weight: 100, Ready: true,
-		GenerationID: "gen", OwnerEpoch: 2, ManifestHash: "hash",
-		RequiredDatasetCount: 1, CompletedDatasetCount: 1,
-		LastVerifiedAt: &now, ReadyUntil: ptrTime(now.Add(time.Hour)),
-	}).Error; err != nil {
-		t.Fatalf("seed target: %v", err)
-	}
-
-	policy.Name = "after"
-	if err := updateReplicationPolicy(db, &ReplicationPolicyPayload{
-		Policy: policy, Targets: []ReplicationPolicyTarget{{NodeID: "node-2", Weight: 100}}, ExpectedOwnerEpoch: policy.OwnerEpoch,
-	}); err != nil {
-		t.Fatalf("ordinary edit: %v", err)
-	}
-	var target ReplicationPolicyTarget
-	db.Where("policy_id = ? AND node_id = ?", 1, "node-2").First(&target)
-	if !target.Ready || target.GenerationID != "gen" {
-		t.Fatalf("unchanged target lost readiness: %+v", target)
-	}
-	var persistedPolicy ReplicationPolicy
-	if err := db.First(&persistedPolicy, policy.ID).Error; err != nil {
-		t.Fatalf("reload metadata-edited policy: %v", err)
-	}
-	if persistedPolicy.ProtectionState != ReplicationProtectionStateArmed {
-		t.Fatalf("metadata-only edit changed protection state: %q", persistedPolicy.ProtectionState)
-	}
-
-	if err := updateReplicationPolicy(db, &ReplicationPolicyPayload{
-		Policy: policy, Targets: []ReplicationPolicyTarget{{NodeID: "node-2", Weight: 200}}, ExpectedOwnerEpoch: policy.OwnerEpoch,
-	}); err != nil {
-		t.Fatalf("reconfigure target: %v", err)
-	}
-	target = ReplicationPolicyTarget{}
-	db.Where("policy_id = ? AND node_id = ?", 1, "node-2").First(&target)
-	if target.Ready || target.GenerationID != "" || target.OwnerEpoch != 0 {
-		t.Fatalf("reconfigured target retained readiness: %+v", target)
-	}
-	if err := db.First(&persistedPolicy, policy.ID).Error; err != nil {
-		t.Fatalf("reload reconfigured policy: %v", err)
-	}
-	if persistedPolicy.ProtectionState != ReplicationProtectionStateInitializing {
-		t.Fatalf("reconfigured policy state = %q, want initializing", persistedPolicy.ProtectionState)
-	}
-}
-
 func TestReplicationPolicyUpdateAtomicallyReflectsTargetReadinessInvalidation(t *testing.T) {
 	tests := []struct {
 		name            string
@@ -727,6 +668,9 @@ func TestReplicationPolicyUpdateAtomicallyReflectsTargetReadinessInvalidation(t 
 				}
 				if !wantReady && (target.GenerationID != "" || target.OwnerEpoch != 0) {
 					t.Fatalf("target %s retained readiness evidence: %+v", target.NodeID, target)
+				}
+				if wantReady && (target.GenerationID == "" || target.OwnerEpoch != policy.OwnerEpoch) {
+					t.Fatalf("target %s lost its readiness evidence: %+v", target.NodeID, target)
 				}
 			}
 		})

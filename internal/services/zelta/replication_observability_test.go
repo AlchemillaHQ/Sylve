@@ -509,20 +509,27 @@ func testEnsureReplicationTransitionEventIsIdempotent(
 }
 
 func TestFindReplicationTransitionEventOnlyMatchesItsRun(t *testing.T) {
-	database := newZeltaServiceTestDB(t, &clusterModels.ReplicationEvent{})
+	database := newZeltaServiceTestDB(t, &clusterModels.ReplicationTransitionEvent{})
 	service := newTestZeltaService(database)
 	policyID := uint(7004)
 	startedAt := time.Now().UTC().Add(-time.Hour)
-	other := clusterModels.ReplicationEvent{
-		PolicyID: &policyID, EventType: "failover", Status: replicationEventStatusPromoting,
-		SourceNodeID: "node-a", TargetNodeID: "node-b", StartedAt: startedAt,
-	}
-	if err := database.Create(&other).Error; err != nil {
-		t.Fatalf("create event: %v", err)
+	for _, event := range []clusterModels.ReplicationTransitionEvent{
+		{ID: 1, PolicyID: &policyID, TransitionRunID: "run-a", EventType: "failover",
+			Status: replicationEventStatusPromoting, StartedAt: startedAt},
+		{ID: 2, PolicyID: &policyID, EventType: "failover",
+			Status: replicationEventStatusPromoting, StartedAt: startedAt.Add(time.Minute)},
+	} {
+		if err := database.Create(&event).Error; err != nil {
+			t.Fatalf("create event %d: %v", event.ID, err)
+		}
 	}
 
+	event, err := service.findReplicationTransitionEvent(policyID, "run-a")
+	if err != nil || event == nil || event.ID != 1 {
+		t.Fatalf("the run's own event was not found: event=%+v err=%v", event, err)
+	}
 	if event, err := service.findReplicationTransitionEvent(policyID, "different-run"); err == nil || event != nil {
-		t.Fatalf("an event without this run ID was selected: event=%+v err=%v", event, err)
+		t.Fatalf("an event from another run was selected: event=%+v err=%v", event, err)
 	}
 }
 

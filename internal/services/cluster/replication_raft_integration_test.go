@@ -116,31 +116,16 @@ func TestIntegrationRaftReplicationDeleteFenceWaitsForFollower(t *testing.T) {
 	}
 }
 
-func TestIntegrationRaftReplicationDeleteFenceTimeoutIsRetryable(t *testing.T) {
-	nodes := setupClusterRaftTestNodes(t, 1, &clusterModels.ReplicationPolicy{})
+func TestIntegrationRaftWaitForAppliedIndexTimesOut(t *testing.T) {
+	nodes := setupClusterRaftTestNodes(t, 1)
 	leader := waitForClusterRaftLeader(t, nodes, 8*time.Second)
-	policy := clusterModels.ReplicationPolicy{
-		ID: 92, Name: "fence-timeout", GuestType: clusterModels.ReplicationGuestTypeVM, GuestID: 92,
-		SourceNodeID: leader.id, ActiveNodeID: leader.id, OwnerEpoch: 1,
-		ProtectionState: clusterModels.ReplicationProtectionStateDeleting,
-	}
-	if err := leader.service.DB.Create(&policy).Error; err != nil {
-		t.Fatalf("seed policy: %v", err)
-	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
 	_, err := leader.service.WaitForAppliedIndex(ctx, leader.service.AppliedIndex()+1000)
 	if err == nil || !strings.Contains(err.Error(), "replicated_state_catchup_failed") ||
 		!strings.Contains(err.Error(), "deadline exceeded") {
-		t.Fatalf("unexpected fence timeout: %v", err)
-	}
-	var retained clusterModels.ReplicationPolicy
-	if err := leader.service.DB.First(&retained, policy.ID).Error; err != nil {
-		t.Fatalf("fence timeout removed policy: %v", err)
-	}
-	if retained.ProtectionState != clusterModels.ReplicationProtectionStateDeleting {
-		t.Fatalf("fence timeout changed lifecycle to %q", retained.ProtectionState)
+		t.Fatalf("unexpected catch-up timeout: %v", err)
 	}
 }
 

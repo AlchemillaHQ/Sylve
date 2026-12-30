@@ -91,26 +91,18 @@ func TestReplicationAuthorityTokensGrantFromIssueTime(t *testing.T) {
 }
 
 func TestReplicationLeaseAuthorityNeedsAToken(t *testing.T) {
-	service, clock := newFencingTestService(t)
-	lease := func(version uint64) *clusterModels.ReplicationLease {
-		return &clusterModels.ReplicationLease{PolicyID: 1, OwnerNodeID: "node-a", OwnerEpoch: 2, Version: version}
-	}
-	for version := uint64(5); version <= 7; version++ {
-		if service.observeReplicationLeaseAuthority(1, "node-a", 2, lease(version)) {
-			t.Fatalf("lease version %d alone granted authority", version)
-		}
-		clock.Sleep(time.Second)
-	}
+	service, _ := newFencingTestService(t)
+	lease := clusterModels.ReplicationLease{PolicyID: 1, OwnerNodeID: "node-a", OwnerEpoch: 2, Version: 8}
 	seedFencingLease(t, service, 1, 2, 8)
-	token := service.IssueReplicationAuthorityToken()
-	service.observeReplicationLeaseCommand("upsert_batch_v2", leaseCommand(t,
-		clusterModels.ReplicationLease{PolicyID: 1, OwnerNodeID: "node-a", OwnerEpoch: 2, Version: 8, AuthorityToken: token},
-	))
-	if !service.observeReplicationLeaseAuthority(1, "node-a", 2, lease(8)) {
+	if service.observeReplicationLeaseAuthority(1, "node-a", 2, &lease) {
+		t.Fatal("a lease without a token granted authority")
+	}
+	grantTestReplicationAuthority(t, service, lease)
+	if !service.observeReplicationLeaseAuthority(1, "node-a", 2, &lease) {
 		t.Fatal("a fresh token grants authority")
 	}
 	service.invalidateAllReplicationLeaseAuthorities()
-	if service.observeReplicationLeaseAuthority(1, "node-a", 2, lease(8)) {
+	if service.observeReplicationLeaseAuthority(1, "node-a", 2, &lease) {
 		t.Fatal("authority survived invalidation")
 	}
 }
@@ -130,7 +122,7 @@ func seedArmedPolicy(t *testing.T, s *Service, id uint, guestID uint) {
 	}
 }
 
-func TestReplicationFencingCoverageUsesEarliestDeadline(t *testing.T) {
+func TestReplicationFencingCoverageCarriesEachRunningGuestsDeadline(t *testing.T) {
 	service, clock := newFencingTestService(t)
 	seedArmedPolicy(t, service, 1, 101)
 	seedArmedPolicy(t, service, 2, 102)
@@ -151,14 +143,11 @@ func TestReplicationFencingCoverageUsesEarliestDeadline(t *testing.T) {
 	if len(coverage) != 2 {
 		t.Fatalf("stopped guests are not covered, got %d entries", len(coverage))
 	}
-	earliest := coverage[0].deadline
+	want := map[uint]time.Duration{1: 18 * time.Second, 2: 12 * time.Second}
 	for _, covered := range coverage {
-		if covered.deadline.Before(earliest) {
-			earliest = covered.deadline
+		if got := covered.deadline.Sub(now); got != want[covered.policy.ID] {
+			t.Fatalf("policy %d deadline = %s, want %s", covered.policy.ID, got, want[covered.policy.ID])
 		}
-	}
-	if !earliest.Equal(now.Add(12 * time.Second)) {
-		t.Fatalf("the pat deadline is the earliest running guest's authority, got %s", earliest.Sub(now))
 	}
 
 	service.noteProtectedGuestStarting(clusterModels.ReplicationGuestTypeJail, 103)

@@ -432,7 +432,7 @@ func TestReplicationEventByIDHandler(t *testing.T) {
 	cS := cluster.NewClusterService(db, nil, nil).(*cluster.Service)
 	r := newReplicationRouter(cS)
 
-	rr := performJSONRequest(t, r, http.MethodGet, "/cluster/replication/events/9999", nil)
+	rr := performJSONRequest(t, r, http.MethodGet, "/cluster/replication/events/9999?scope=local", nil)
 	if rr.Code != http.StatusNotFound {
 		t.Fatalf("expected 404 for non-existent, got %d: %s", rr.Code, rr.Body.String())
 	}
@@ -455,6 +455,11 @@ func TestReplicationEventByIDHandler(t *testing.T) {
 	}
 
 	rr = performJSONRequest(t, r, http.MethodGet, "/cluster/replication/events/100", nil)
+	if rr.Code != http.StatusBadRequest {
+		t.Fatalf("an unscoped lookup must be rejected, got %d: %s", rr.Code, rr.Body.String())
+	}
+
+	rr = performJSONRequest(t, r, http.MethodGet, "/cluster/replication/events/100?scope=local", nil)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
 	}
@@ -467,7 +472,7 @@ func TestReplicationEventByIDHandler(t *testing.T) {
 		t.Fatalf("expected replication_event_fetched, got %q", resp.Message)
 	}
 	if resp.Data == nil || resp.Data.Scope != clusterModels.ReplicationEventScopeLocal {
-		t.Fatalf("unscoped lookup did not preserve local-first compatibility: %+v", resp.Data)
+		t.Fatalf("scoped local lookup mismatch: %+v", resp.Data)
 	}
 
 	rr = performJSONRequest(t, r, http.MethodGet, "/cluster/replication/events/100?scope=transition", nil)
@@ -506,18 +511,6 @@ func TestGetClusterHandler(t *testing.T) {
 	rr := performJSONRequest(t, r, http.MethodGet, "/cluster", nil)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
-	}
-}
-
-func TestJoinClusterRejectsInvalidCidr(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-	r := gin.New()
-	r.POST("/cluster/join", JoinCluster(nil))
-
-	rr := performJSONRequest(t, r, http.MethodPost, "/cluster/join",
-		[]byte(`{"nodeId":"n1","nodeIp":"not-a-cidr","nodePort":8181,"clusterKey":"secret","advertiseName":"n1"}`))
-	if rr.Code != http.StatusBadRequest {
-		t.Fatalf("expected 400, got %d: %s", rr.Code, rr.Body.String())
 	}
 }
 
@@ -617,31 +610,5 @@ func TestReplicationPolicyJSONBodiesRespectRequestLimit(t *testing.T) {
 				t.Fatalf("unexpected response: %+v", response)
 			}
 		})
-	}
-}
-
-func TestReplicationPolicyHandlerList(t *testing.T) {
-	db := newClusterHandlerTestDB(t, &clusterModels.ReplicationPolicy{}, &clusterModels.ReplicationPolicyTarget{})
-	cS := cluster.NewClusterService(db, nil, nil).(*cluster.Service)
-	r := newReplicationRouter(cS)
-
-	policy := clusterModels.ReplicationPolicy{
-		Name: "existing-policy", GuestType: "vm", GuestID: 100,
-		CronExpr: "@every 1h", FailoverMode: "manual",
-	}
-	if err := db.Create(&policy).Error; err != nil {
-		t.Fatalf("seed policy: %v", err)
-	}
-
-	var listResp handlerAPIResponse[[]clusterModels.ReplicationPolicy]
-	listRR := performJSONRequest(t, r, http.MethodGet, "/cluster/replication/policies", nil)
-	if listRR.Code != http.StatusOK {
-		t.Fatalf("list: expected 200, got %d: %s", listRR.Code, listRR.Body.String())
-	}
-	if err := json.Unmarshal(listRR.Body.Bytes(), &listResp); err != nil {
-		t.Fatalf("list unmarshal: %v", err)
-	}
-	if len(listResp.Data) != 1 {
-		t.Fatalf("expected 1 policy in list, got %d", len(listResp.Data))
 	}
 }

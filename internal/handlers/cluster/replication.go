@@ -696,7 +696,7 @@ func ReplicationEvents(cS *cluster.Service) gin.HandlerFunc {
 // @Produce json
 // @Security BearerAuth
 // @Param id path int true "Replication Event ID"
-// @Param scope query string false "Event scope" Enums(local,transition)
+// @Param scope query string true "Event scope" Enums(local,transition)
 // @Param nodeId query string false "Cluster node ID"
 // @Success 200 {object} internal.APIResponse[clusterModels.ReplicationEvent] "Success"
 // @Failure 400 {object} internal.APIResponse[any] "Bad Request"
@@ -722,7 +722,7 @@ func ReplicationEventByID(cS *cluster.Service) gin.HandlerFunc {
 		}
 
 		scope := strings.TrimSpace(c.Query("scope"))
-		if scope != "" && scope != clusterModels.ReplicationEventScopeLocal &&
+		if scope != clusterModels.ReplicationEventScopeLocal &&
 			scope != clusterModels.ReplicationEventScopeTransition {
 			writeReplicationEventQueryError(c, fmt.Errorf("scope must be local or transition"))
 			return
@@ -734,12 +734,7 @@ func ReplicationEventByID(cS *cluster.Service) gin.HandlerFunc {
 			return
 		}
 
-		var event *clusterModels.ReplicationEvent
-		if scope == "" {
-			event, err = cS.GetReplicationEventByID(uint(id64))
-		} else {
-			event, err = cS.GetReplicationEventByScopedID(uint(id64), scope)
-		}
+		event, err := cS.GetReplicationEventByID(uint(id64), scope)
 		if err != nil {
 			if errors.Is(err, gorm.ErrRecordNotFound) {
 				c.JSON(http.StatusNotFound, internal.APIResponse[any]{

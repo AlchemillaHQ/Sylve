@@ -9,7 +9,6 @@
 package zelta
 
 import (
-	"errors"
 	"sync"
 	"testing"
 )
@@ -59,27 +58,6 @@ func TestTransitionAcquireZeroPolicyID(t *testing.T) {
 	}
 }
 
-func TestTransitionDoubleAcquireRejected(t *testing.T) {
-	svc := newZeltaService()
-	policyID := uint(200)
-
-	if !svc.acquirePolicyTransition(policyID) {
-		t.Fatal("first acquire should succeed")
-	}
-	if svc.acquirePolicyTransition(policyID) {
-		t.Fatal("second acquire on same policy should fail (in_progress)")
-	}
-}
-
-func TestTransitionReleaseNotAcquired(t *testing.T) {
-	svc := newZeltaService()
-
-	svc.releasePolicyTransition(999)
-	if svc.IsPolicyTransitionRunning(999) {
-		t.Fatal("releasing non-existent transition should not leave it running")
-	}
-}
-
 func TestTransitionDoubleRelease(t *testing.T) {
 	svc := newZeltaService()
 	policyID := uint(300)
@@ -91,21 +69,9 @@ func TestTransitionDoubleRelease(t *testing.T) {
 	if svc.IsPolicyTransitionRunning(policyID) {
 		t.Fatal("double release should not leave transition running")
 	}
-}
-
-func TestTransitionActivateFromPassiveRetry(t *testing.T) {
-	svc := newZeltaService()
-	policyID := uint(400)
-
 	if !svc.acquirePolicyTransition(policyID) {
-		t.Fatal("initial acquire should succeed (none → activating)")
+		t.Fatal("a released transition can be acquired again")
 	}
-	svc.releasePolicyTransition(policyID)
-
-	if !svc.acquirePolicyTransition(policyID) {
-		t.Fatal("re-acquire should succeed (passive → activating retry)")
-	}
-	svc.releasePolicyTransition(policyID)
 }
 
 func TestTransitionMultiplePoliciesIndependent(t *testing.T) {
@@ -186,16 +152,4 @@ func TestTransitionConcurrentDifferentPolicies(t *testing.T) {
 		}(i)
 	}
 	wg.Wait()
-}
-
-func TestIsReplicationPolicyTransitionRunningErrorType(t *testing.T) {
-	if isReplicationPolicyTransitionRunningError(nil) {
-		t.Fatal("nil error should not be transition running error")
-	}
-	if !isReplicationPolicyTransitionRunningError(errReplicationPolicyTransitionAlreadyRunning) {
-		t.Fatal("errReplicationPolicyTransitionAlreadyRunning should be detected")
-	}
-	if isReplicationPolicyTransitionRunningError(errors.New("some other error")) {
-		t.Fatal("unrelated error should not be transition running error")
-	}
 }

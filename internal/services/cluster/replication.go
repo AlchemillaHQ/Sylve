@@ -1075,15 +1075,7 @@ func (s *Service) ListReplicationEvents(limit int, policyID uint) ([]clusterMode
 	return events, nil
 }
 
-func (s *Service) GetReplicationEventByID(id uint) (*clusterModels.ReplicationEvent, error) {
-	event, err := s.GetReplicationEventByScopedID(id, clusterModels.ReplicationEventScopeLocal)
-	if err == nil || !errors.Is(err, gorm.ErrRecordNotFound) {
-		return event, err
-	}
-	return s.GetReplicationEventByScopedID(id, clusterModels.ReplicationEventScopeTransition)
-}
-
-func (s *Service) GetReplicationEventByScopedID(id uint, scope string) (*clusterModels.ReplicationEvent, error) {
+func (s *Service) GetReplicationEventByID(id uint, scope string) (*clusterModels.ReplicationEvent, error) {
 	if id == 0 {
 		return nil, fmt.Errorf("invalid_event_id")
 	}

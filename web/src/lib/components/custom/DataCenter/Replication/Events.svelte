@@ -276,9 +276,6 @@
 		replication_target_readonly_hardening_failed: {
 			label: 'Could not apply target read-only protection'
 		},
-		replication_target_diverged_requires_staged_reseed: {
-			label: 'Target diverged and requires reseeding'
-		},
 		replication_source_snapshot_clone_dependency: {
 			label:
 				'Replication is blocked by a cloned source snapshot; remove or promote the listed clone, then retry'

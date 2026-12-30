@@ -187,14 +187,14 @@ func TestGetReplicationEventByID(t *testing.T) {
 		ID: 1, TransitionRunID: "transition-1", EventType: "failover", Status: "active",
 	})
 
-	event, err := s.GetReplicationEventByID(1)
+	event, err := s.GetReplicationEventByID(1, clusterModels.ReplicationEventScopeLocal)
 	if err != nil {
 		t.Fatalf("get: %v", err)
 	}
-	if event.EventType != "run" {
-		t.Fatalf("type: %q", event.EventType)
+	if event.EventType != "run" || event.Scope != clusterModels.ReplicationEventScopeLocal {
+		t.Fatalf("local mismatch: %+v", event)
 	}
-	transition, err := s.GetReplicationEventByScopedID(1, clusterModels.ReplicationEventScopeTransition)
+	transition, err := s.GetReplicationEventByID(1, clusterModels.ReplicationEventScopeTransition)
 	if err != nil {
 		t.Fatalf("get transition: %v", err)
 	}
@@ -202,7 +202,7 @@ func TestGetReplicationEventByID(t *testing.T) {
 		t.Fatalf("transition mismatch: %+v", transition)
 	}
 
-	_, err = s.GetReplicationEventByID(0)
+	_, err = s.GetReplicationEventByID(0, clusterModels.ReplicationEventScopeLocal)
 	if err == nil {
 		t.Fatal("expected error for id=0")
 	}
@@ -212,30 +212,33 @@ func TestCreateOrUpdateReplicationEventStandalone(t *testing.T) {
 	db := newClusterServiceTestDB(t, &clusterModels.ReplicationEvent{})
 	s := withFSM(&Service{DB: db})
 
-	t.Run("create bypass with assigned ID", func(t *testing.T) {
+	var created uint
+	t.Run("create assigns an ID", func(t *testing.T) {
 		id, err := s.CreateOrUpdateReplicationEvent(clusterModels.ReplicationEvent{
-			ID: 100, TransitionRunID: "transition-100", EventType: "run", Status: "running",
+			TransitionRunID: "transition-100", EventType: "run", Status: "running",
 		})
 		if err != nil {
 			t.Fatalf("create: %v", err)
 		}
-		if id != 100 {
-			t.Fatalf("expected id=100, got %d", id)
+		var event clusterModels.ReplicationTransitionEvent
+		if id == 0 || db.First(&event, id).Error != nil || event.Status != "running" {
+			t.Fatalf("created event %d not stored: %+v", id, event)
 		}
+		created = id
 	})
 
-	t.Run("update bypass", func(t *testing.T) {
+	t.Run("update keeps the ID", func(t *testing.T) {
 		id, err := s.CreateOrUpdateReplicationEvent(clusterModels.ReplicationEvent{
-			ID: 100, TransitionRunID: "transition-100", EventType: "run", Status: "success", Message: "done",
+			ID: created, TransitionRunID: "transition-100", EventType: "run", Status: "success", Message: "done",
 		})
 		if err != nil {
 			t.Fatalf("update: %v", err)
 		}
-		if id != 100 {
-			t.Fatalf("expected id=100, got %d", id)
+		if id != created {
+			t.Fatalf("expected id=%d, got %d", created, id)
 		}
 		var event clusterModels.ReplicationTransitionEvent
-		db.First(&event, 100)
+		db.First(&event, created)
 		if event.Status != "success" || event.Message != "done" || event.TransitionRunID != "transition-100" {
 			t.Fatalf("not updated: status=%q msg=%q", event.Status, event.Message)
 		}
@@ -309,7 +312,7 @@ func TestListReplicationEventsSummarizesOutput(t *testing.T) {
 			t.Fatalf("target result %d = %+v, want %+v (the last attempt per node wins, in first-seen order)", i, listed[0].TargetResults[i], want[i])
 		}
 	}
-	single, err := s.GetReplicationEventByScopedID(7, clusterModels.ReplicationEventScopeLocal)
+	single, err := s.GetReplicationEventByID(7, clusterModels.ReplicationEventScopeLocal)
 	if err != nil || single.Output != output {
 		t.Fatalf("the single event keeps its full output: %v %q", err, single.Output)
 	}
