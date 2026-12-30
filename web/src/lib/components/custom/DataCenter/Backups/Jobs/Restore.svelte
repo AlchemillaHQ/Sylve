@@ -385,10 +385,20 @@
 			{:else}
 				{#if runningUnknown}
 					<div
-						class="space-y-2 rounded-md border border-red-500/30 bg-red-500/10 p-3 text-center text-sm text-red-600 dark:text-red-400"
+						class="flex items-center gap-3 rounded-md border border-yellow-500/30 bg-yellow-500/10 px-3 py-2 text-sm text-yellow-700 dark:text-yellow-400"
 					>
-						<p>Sylve couldn’t check whether a backup is running. Restore is off until it can.</p>
-						<Button size="sm" variant="outline" onclick={() => void loadSnapshots()}>Retry</Button>
+						<span class="icon-[mdi--alert] h-4 w-4 shrink-0"></span>
+						<span class="min-w-0 flex-1">
+							Sylve couldn’t check whether a backup is running. Restore is off until it can.
+						</span>
+						<Button
+							size="sm"
+							variant="outline"
+							class="h-7 shrink-0"
+							onclick={() => void loadSnapshots()}
+						>
+							Retry
+						</Button>
 					</div>
 				{/if}
 

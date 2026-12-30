@@ -43,7 +43,7 @@
 			</Tooltip.Trigger>
 		</div>
 		<Tooltip.Content side="top" sideOffset={2} class="max-w-xs whitespace-normal">
-			<p class="text-justify leading-relaxed [text-align-last:justify]">{title}</p>
+			<p class="leading-relaxed">{title}</p>
 		</Tooltip.Content>
 	</Tooltip.Root>
 {:else}

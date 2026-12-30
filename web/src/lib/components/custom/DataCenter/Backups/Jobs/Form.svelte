@@ -115,7 +115,7 @@
 	let targetOptions = $derived(
 		targets.map((target) => ({
 			value: String(target.id),
-			label: target.enabled ? target.name : `${target.name} (disabled)`
+			label: target.enabled ? target.name : `${target.name} (Disabled)`
 		}))
 	);
 
@@ -130,7 +130,7 @@
 	let nodeOptions = $derived.by(() => {
 		const options = runnerNodes.map((node) => ({
 			value: node.nodeUUID,
-			label: node.status === 'online' ? node.hostname : `${node.hostname} (offline)`
+			label: node.status === 'online' ? node.hostname : `${node.hostname} (Offline)`
 		}));
 		return standaloneMode ? options : [{ value: '', label: 'Select a node' }, ...options];
 	});
