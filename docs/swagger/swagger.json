@@ -4571,7 +4571,7 @@
                     },
                     {
                         "type": "string",
-                        "description": "Search source, target, status, or error",
+                        "description": "Search source, target, status, error, job name, or target name",
                         "name": "search",
                         "in": "query"
                     },
@@ -42534,9 +42534,6 @@
                 "currentVoter": {
                     "type": "boolean"
                 },
-                "expired": {
-                    "type": "boolean"
-                },
                 "lastError": {
                     "type": "string"
                 },
@@ -42548,9 +42545,6 @@
                 },
                 "ready": {
                     "type": "boolean"
-                },
-                "readyUntil": {
-                    "type": "string"
                 },
                 "revision": {
                     "type": "integer"
@@ -47150,6 +47144,9 @@
                 "description": {
                     "type": "string"
                 },
+                "devfsRuleset": {
+                    "type": "string"
+                },
                 "entrypoint": {
                     "type": "array",
                     "items": {
@@ -47299,6 +47296,9 @@
                     "type": "boolean"
                 },
                 "description": {
+                    "type": "string"
+                },
+                "devfsRuleset": {
                     "type": "string"
                 },
                 "entrypoint": {
@@ -47582,6 +47582,9 @@
                 "description": {
                     "type": "string"
                 },
+                "devfsRuleset": {
+                    "type": "string"
+                },
                 "entrypoint": {
                     "type": "array",
                     "items": {
@@ -47835,6 +47838,9 @@
                     "items": {
                         "type": "string"
                     }
+                },
+                "devfsRuleset": {
+                    "type": "string"
                 },
                 "entrypoint": {
                     "type": "array",
@@ -55002,12 +55008,6 @@
                     "type": "string"
                 },
                 "outOfBand": {
-                    "type": "boolean"
-                },
-                "snapshotCount": {
-                    "type": "integer"
-                },
-                "snapshotCountKnown": {
                     "type": "boolean"
                 },
                 "suffix": {

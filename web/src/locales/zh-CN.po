@@ -1242,6 +1242,7 @@ msgstr "创建笔记失败"
 #: src/lib/components/custom/DataCenter/Backups/Jobs/Form.svelte
 #: src/lib/components/custom/DataCenter/Backups/Jobs/Page.svelte
 #: src/lib/components/custom/DataCenter/Backups/Targets/Form.svelte
+#: src/lib/components/custom/DataCenter/Backups/Targets/Form.svelte
 #: src/lib/components/custom/DataCenter/Backups/Targets/Page.svelte
 #: src/lib/components/custom/DataCenter/Notes.svelte
 #: src/lib/components/custom/DataCenter/Notes.svelte
@@ -3184,8 +3185,6 @@ msgstr "<0/> 重启"
 msgid "Share name already exists"
 msgstr "共享名称已存在"
 
-#: src/lib/components/custom/DataCenter/Backups/Jobs/Form.svelte
-#: src/lib/components/custom/DataCenter/Backups/Targets/Form.svelte
 #: src/lib/components/custom/DataCenter/Permissions/Groups.svelte
 #: src/lib/components/custom/Jail/Network/Form.svelte
 #: src/lib/components/custom/Network/Objects/CreateOrEdit.svelte
@@ -4647,8 +4646,6 @@ msgstr "立即运行"
 msgid "OOB Restore"
 msgstr "带外还原"
 
-#: src/lib/components/custom/DataCenter/Backups/Jobs/Page.svelte
-#: src/lib/components/custom/DataCenter/Backups/Targets/Page.svelte
 #: src/lib/components/custom/Network/Interfaces/Interfaces.svelte
 #: src/lib/components/custom/Network/Objects/Objects.svelte
 #: src/lib/components/custom/Notifications/RulesPage.svelte
@@ -4663,6 +4660,7 @@ msgstr "带外还原"
 msgid "Refresh"
 msgstr "刷新"
 
+#: src/lib/components/custom/DataCenter/Backups/Targets/Form.svelte
 #: src/lib/components/custom/DataCenter/Backups/Targets/Form.svelte
 #: src/lib/components/custom/DataCenter/Backups/Targets/Page.svelte
 #: src/lib/components/zen/Datacenter/Backups/Targets/Create.svelte
@@ -4692,6 +4690,7 @@ msgstr "SSH 主机"
 msgid "Port"
 msgstr "端口"
 
+#: src/lib/components/custom/DataCenter/Backups/Targets/Form.svelte
 #: src/lib/components/custom/DataCenter/Backups/Targets/Form.svelte
 #: src/lib/components/custom/DataCenter/Backups/Targets/Page.svelte
 #: src/lib/components/zen/Datacenter/Backups/Targets/Create.svelte
@@ -5161,6 +5160,7 @@ msgstr "过期"
 msgid "No online target server is currently available for this policy."
 msgstr "此策略当前没有可用的在线目标服务器。"
 
+#: src/lib/components/custom/DataCenter/Backups/Jobs/Page.svelte
 #: src/lib/components/custom/DataCenter/Replication/Policies.svelte
 #: src/lib/components/custom/DataCenter/Replication/Policies.svelte
 #: src/lib/components/custom/DataCenter/Replication/Policies.svelte
@@ -8621,10 +8621,6 @@ msgid "Failed to load cluster details"
 msgstr "加载集群详情失败"
 
 #: src/lib/components/custom/DataCenter/Backups/Jobs/OOBRestore.svelte
-msgid "No backup targets available"
-msgstr "没有可用的备份目标"
-
-#: src/lib/components/custom/DataCenter/Backups/Jobs/OOBRestore.svelte
 msgid "Failed to load target datasets"
 msgstr "加载目标数据集失败"
 
@@ -8841,24 +8837,12 @@ msgid "Restoring"
 msgstr "正在还原"
 
 #: src/lib/components/custom/DataCenter/Backups/Targets/Form.svelte
-msgid "SSH Host is required"
-msgstr "SSH 主机是必填项"
-
-#: src/lib/components/custom/DataCenter/Backups/Targets/Form.svelte
-msgid "Backup Root is required"
-msgstr "备份根目录是必填项"
-
-#: src/lib/components/custom/DataCenter/Backups/Targets/Form.svelte
 msgid "Backup target updated"
 msgstr "备份目标已更新"
 
 #: src/lib/components/custom/DataCenter/Backups/Targets/Form.svelte
 msgid "Backup target created"
 msgstr "备份目标已创建"
-
-#: src/lib/components/custom/DataCenter/Backups/Targets/Form.svelte
-msgid "Backup root not found on target"
-msgstr "在目标上未找到备份根目录"
 
 #: src/lib/components/custom/DataCenter/Backups/Targets/Form.svelte
 #: src/lib/components/custom/iSCSI/Targets.svelte
@@ -8879,6 +8863,7 @@ msgstr "编辑备份目标"
 msgid "New Backup Target"
 msgstr "新建备份目标"
 
+#: src/lib/components/custom/DataCenter/Backups/Targets/Form.svelte
 #: src/lib/components/custom/DataCenter/Backups/Targets/Form.svelte
 msgid "SSH Port"
 msgstr "SSH 端口"
@@ -12357,6 +12342,7 @@ msgstr "未知错误"
 #: src/lib/components/custom/Charts/LineBrush/Multiple.svelte
 #: src/lib/components/custom/Charts/LineBrush/Single.svelte
 #: src/lib/components/custom/DataCenter/Backups/Jobs/OOBRestore.svelte
+#: src/lib/components/custom/DataCenter/Backups/Jobs/Restore.svelte
 #: src/lib/components/custom/DataCenter/Backups/Jobs/Restore.svelte
 #: src/lib/components/custom/DataCenter/Notes.svelte
 #: src/lib/components/custom/DirectoryServices/KerberosKeytabsPage.svelte
@@ -16018,10 +16004,6 @@ msgid "Could not apply target read-only protection"
 msgstr ""
 
 #: src/lib/components/custom/DataCenter/Replication/Events.svelte
-msgid "Target diverged and requires reseeding"
-msgstr ""
-
-#: src/lib/components/custom/DataCenter/Replication/Events.svelte
 msgid "Could not inspect target dataset"
 msgstr ""
 
@@ -17278,11 +17260,6 @@ msgid "Could not load {0}. Changes are disabled until the page is refreshed succ
 msgstr ""
 
 #: src/lib/components/custom/DataCenter/Backups/Targets/Form.svelte
-msgid "SSH private key is required"
-msgstr ""
-
-#: src/lib/components/custom/DataCenter/Backups/Targets/Form.svelte
-#: src/lib/components/custom/DataCenter/Backups/Targets/Form.svelte
 msgid "Disable the target before rotating its SSH key"
 msgstr ""
 
@@ -17292,18 +17269,6 @@ msgstr ""
 
 #: src/lib/components/custom/DataCenter/Backups/Targets/Form.svelte
 msgid "Change enabled state separately from metadata"
-msgstr ""
-
-#: src/lib/components/custom/DataCenter/Backups/Targets/Form.svelte
-msgid "Paste the SSH private key for this target"
-msgstr ""
-
-#: src/lib/components/custom/DataCenter/Backups/Targets/Form.svelte
-msgid "Create a new target to change its SSH endpoint or backup root"
-msgstr ""
-
-#: src/lib/components/custom/DataCenter/Backups/Targets/Form.svelte
-msgid "Wait for queued and running target operations to finish"
 msgstr ""
 
 #: src/lib/components/custom/DataCenter/Backups/Targets/Form.svelte
@@ -21978,14 +21943,6 @@ msgid "Select an object or enter an IP, CIDR, or (interface). Leave empty to mat
 msgstr ""
 
 #: src/lib/components/custom/Network/Firewall/NAT/Form.svelte
-msgid "Host/FQDN object, IP, or (igb0)"
-msgstr ""
-
-#: src/lib/components/custom/Network/Firewall/NAT/Form.svelte
-msgid "Host/FQDN object, IP, or (igb1.3)"
-msgstr ""
-
-#: src/lib/components/custom/Network/Firewall/NAT/Form.svelte
 msgid "Pass Redirected Traffic"
 msgstr ""
 
@@ -26307,7 +26264,7 @@ msgstr ""
 
 #: src/lib/components/custom/Container/Options/Page.svelte
 #: src/lib/components/custom/Container/Spec.svelte
-#: src/lib/components/zen/Containers/Spec/Advanced.svelte
+#: src/lib/components/zen/Containers/Spec/Command.svelte
 msgid "Shared Memory Size"
 msgstr ""
 
@@ -27524,6 +27481,8 @@ msgid "Inherit network from the host · Needs Sys.Modify on this node"
 msgstr ""
 
 #: src/lib/components/custom/Container/Layout.svelte
+#: src/lib/components/custom/DataCenter/Backups/Jobs/Page.svelte
+#: src/lib/components/custom/DataCenter/Backups/Targets/Page.svelte
 #: src/lib/components/custom/DataCenter/Notes.svelte
 #: src/lib/components/custom/DataCenter/Replication/Policies.svelte
 #: src/lib/components/custom/Jail/Create/Network.svelte
@@ -37608,7 +37567,7 @@ msgstr ""
 msgid "Names added to the container’s /etc/hosts, one name:address per line."
 msgstr ""
 
-#: src/lib/components/zen/Containers/Spec/Advanced.svelte
+#: src/lib/components/zen/Containers/Spec/Command.svelte
 msgid "The size of /dev/shm, mostly needed by Linux apps. Leave it empty for Podman’s default."
 msgstr ""
 
@@ -38087,11 +38046,13 @@ msgid "There are no backups on {0} yet."
 msgstr ""
 
 #: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Restore.svelte
 msgid "Sylve couldn’t check for running backups, so restoring is off until it can."
 msgstr ""
 
 #: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
 #: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Restore.svelte
 #: src/lib/components/zen/Datacenter/Backups/Jobs/Restore.svelte
 #: src/lib/components/zen/Datacenter/Permissions/Realms/Editor.svelte
 msgid "Check Again"
@@ -38221,10 +38182,6 @@ msgstr ""
 
 #: src/lib/components/zen/Datacenter/Backups/Points.svelte
 msgid "Current Chain"
-msgstr ""
-
-#: src/lib/components/zen/Datacenter/Backups/Points.svelte
-msgid "Archived Chain "
 msgstr ""
 
 #: src/lib/components/zen/Datacenter/Backups/Points.svelte
@@ -45427,11 +45384,6 @@ msgstr ""
 msgid "This jail has no root dataset"
 msgstr ""
 
-#. 0: duplicate.name
-#: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
-msgid "Already backed up there by {0}"
-msgstr ""
-
 #: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
 msgid "Source and Target"
 msgstr ""
@@ -45508,15 +45460,7 @@ msgid "Archived Chains to Keep"
 msgstr ""
 
 #: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
-msgid "When a backup has to start over with a full copy, the old chain is archived on the target. This many archived chains are kept. 0 keeps them all."
-msgstr ""
-
-#: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
 msgid "Prune on Target"
-msgstr ""
-
-#: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
-msgid "Also delete old snapshots on the target, keeping the same number. When off, the target keeps every backup."
 msgstr ""
 
 #: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
@@ -45596,6 +45540,7 @@ msgstr ""
 msgid "Enable the target {0} first"
 msgstr ""
 
+#: src/lib/components/custom/DataCenter/Backups/Jobs/Page.svelte
 #: src/lib/components/zen/Datacenter/Backups/Jobs/JobList.svelte
 #: src/lib/components/zen/Datacenter/Backups/Jobs/JobList.svelte
 #: src/lib/components/zen/Datacenter/Backups/Jobs/JobList.svelte
@@ -45691,6 +45636,7 @@ msgstr ""
 msgid "Loading the targets…"
 msgstr ""
 
+#: src/lib/components/custom/DataCenter/Backups/Jobs/Page.svelte
 #: src/lib/components/zen/Datacenter/Backups/Jobs/Jobs.svelte
 msgid "Add or enable a backup target first"
 msgstr ""
@@ -45944,6 +45890,7 @@ msgstr ""
 msgid "Reset Host Key…"
 msgstr ""
 
+#: src/lib/components/custom/DataCenter/Backups/Targets/Page.svelte
 #: src/lib/components/zen/Datacenter/Backups/Targets/Targets.svelte
 msgid "No host key is stored yet"
 msgstr ""
@@ -46095,11 +46042,6 @@ msgstr ""
 
 #: src/lib/components/zen/Datacenter/Backups/Events/Events.svelte
 #: src/lib/components/zen/Datacenter/Replication/Events/Events.svelte
-msgid "Events · Data Center"
-msgstr ""
-
-#: src/lib/components/zen/Datacenter/Backups/Events/Events.svelte
-#: src/lib/components/zen/Datacenter/Replication/Events/Events.svelte
 msgid "Refresh events"
 msgstr ""
 
@@ -46117,11 +46059,7 @@ msgstr ""
 msgid "No backups or restores have run yet."
 msgstr ""
 
-#: src/lib/components/zen/Datacenter/Backups/Events/Events.svelte
-msgid "Search datasets, targets, statuses or errors…"
-msgstr ""
-
-#. 0: nodeName(node)
+#. 0: nodeName(single)
 #: src/lib/components/zen/Datacenter/Backups/Events/Events.svelte
 msgid "No backups or restores have run on {0}."
 msgstr ""
@@ -56570,6 +56508,8 @@ msgstr ""
 msgid "Cancel Join"
 msgstr ""
 
+#: src/lib/components/custom/DataCenter/Backups/Jobs/Page.svelte
+#: src/lib/components/custom/DataCenter/Backups/Targets/Page.svelte
 #: src/lib/components/custom/DataCenter/Notes.svelte
 msgid "Needs Sys.Modify on /"
 msgstr ""
@@ -56704,6 +56644,7 @@ msgstr ""
 
 #: src/lib/components/custom/VM/Storage/Page.svelte
 msgid "Needs Guest.Config.Disk on this VM"
+msgstr ""
 
 #: src/lib/components/custom/Container/Options/Page.svelte
 #: src/lib/components/custom/Container/Spec.svelte
@@ -57150,11 +57091,6 @@ msgstr ""
 
 #: src/lib/components/custom/DataCenter/Replication/Policies.svelte
 #: src/lib/components/zen/Datacenter/Replication/Policies/Policies.svelte
-msgid "Update Sylve on every node first"
-msgstr ""
-
-#: src/lib/components/custom/DataCenter/Replication/Policies.svelte
-#: src/lib/components/zen/Datacenter/Replication/Policies/Policies.svelte
 msgid "HA is disarmed"
 msgstr ""
 
@@ -57534,4 +57470,125 @@ msgstr ""
 #. 0: guestName(policy)
 #: src/lib/components/zen/Datacenter/Replication/Policies/Policies.svelte
 msgid "Every target is re-seeded from scratch on the next run, so each one gets a full new copy of {0}."
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Replication/Policies.svelte
+#: src/lib/components/zen/Datacenter/Replication/Policies/Policies.svelte
+msgid "HA status isn’t available yet"
+msgstr ""
+
+#: src/lib/components/custom/Network/Objects/CreateOrEdit.svelte
+msgid "A DHCP reservation uses this object, and another reservation already has this address"
+msgstr ""
+
+#. 0: nameProblem
+#: src/lib/components/custom/DataCenter/Backups/Jobs/Form.svelte
+msgid "Name: {0}"
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Backups/Jobs/Form.svelte
+msgid "Pick a dataset below the pool root"
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Backups/Jobs/Form.svelte
+msgid "Also delete old snapshots and archived generations on the target. When off, the target keeps every backup."
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Backups/Jobs/OOBRestore.svelte
+msgid "No enabled backup targets"
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Backups/Jobs/Page.svelte
+msgid "The cluster has no quorum, so changes are off until enough voters are back"
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Backups/Jobs/Page.svelte
+msgid "It’s already running"
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Backups/Jobs/Page.svelte
+msgid "Its guest is moving to another node"
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Backups/Jobs/Page.svelte
+msgid "It needs repair because its guest moved"
+msgstr ""
+
+#. 0: selectedJobTarget.name
+#: src/lib/components/custom/DataCenter/Backups/Jobs/Page.svelte
+msgid "The target {0} is disabled"
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Backups/Jobs/Page.svelte
+msgid "It hasn’t backed anything up yet"
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Backups/Jobs/Restore.svelte
+msgid "Sylve couldn’t check whether a backup is running. Restore is off until it can."
+msgstr ""
+
+#. 0: selectedJob.mode === 'vm' ? 'VM' \\: 'jail'
+#: src/lib/components/custom/DataCenter/Backups/Jobs/Restore.svelte
+msgid "A running {0} is stopped for the restore and started again afterwards"
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Backups/Jobs/Restore.svelte
+msgid "Sylve couldn’t check whether a backup is running"
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Backups/Targets/Form.svelte
+#: src/lib/components/custom/DataCenter/Backups/Targets/Form.svelte
+msgid "SSH private key"
+msgstr ""
+
+#. 0: users.join(', ')
+#: src/lib/components/custom/DataCenter/Backups/Targets/Page.svelte
+msgid "Used by {0}. Delete those jobs first."
+msgstr ""
+
+#. 0: failed.join(', ')
+#: src/lib/components/custom/DataCenter/Backups/Targets/Page.svelte
+msgid "Host key reset. The connection test failed on {0}. Check the target and try Validate again."
+msgstr ""
+
+#: src/lib/components/custom/Network/Firewall/NAT/Form.svelte
+msgid "Host or FQDN object, IP, or (igb0)"
+msgstr ""
+
+#: src/lib/components/custom/Network/Firewall/NAT/Form.svelte
+msgid "Host or FQDN object, IP, or (igb1.3)"
+msgstr ""
+
+#. 0: duplicate.name
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
+msgid "{0} already backs this up to the same target. This job keeps a separate copy."
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
+msgid "When a backup has to start over with a full copy, the old chain is archived on the target. With Prune on Target on, this many archived chains are kept. 0 keeps them all."
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
+msgid "Also delete old snapshots and archived chains on the target, keeping the numbers above. When off, the target keeps every backup."
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Restore.svelte
+msgid "If it’s running, it’s stopped for the restore and started again afterwards."
+msgstr ""
+
+#. 0: MERGED_SIZE
+#: src/lib/components/zen/Datacenter/Backups/Events/Events.svelte
+msgid "Showing the newest {0} events from each node. Pick a node to see older ones."
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/Events/Events.svelte
+msgid "Backup Events · Data Center"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Backups/Events/Events.svelte
+msgid "Search datasets, jobs, targets, statuses or errors…"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Replication/Events/Events.svelte
+msgid "Replication Events · Data Center"
 msgstr ""

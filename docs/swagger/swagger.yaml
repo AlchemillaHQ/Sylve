@@ -3644,8 +3644,6 @@ definitions:
         type: boolean
       currentVoter:
         type: boolean
-      expired:
-        type: boolean
       lastError:
         type: string
       lastVerifiedAt:
@@ -3654,8 +3652,6 @@ definitions:
         type: string
       ready:
         type: boolean
-      readyUntil:
-        type: string
       revision:
         type: integer
       targetId:
@@ -6726,6 +6722,8 @@ definitions:
         type: integer
       description:
         type: string
+      devfsRuleset:
+        type: string
       entrypoint:
         items:
           type: string
@@ -6833,6 +6831,8 @@ definitions:
       creationPending:
         type: boolean
       description:
+        type: string
+      devfsRuleset:
         type: string
       entrypoint:
         items:
@@ -7022,6 +7022,8 @@ definitions:
         type: boolean
       description:
         type: string
+      devfsRuleset:
+        type: string
       entrypoint:
         items:
           type: string
@@ -7193,6 +7195,8 @@ definitions:
         items:
           type: string
         type: array
+      devfsRuleset:
+        type: string
       entrypoint:
         items:
           type: string
@@ -11978,10 +11982,6 @@ definitions:
         description: full remote dataset path
         type: string
       outOfBand:
-        type: boolean
-      snapshotCount:
-        type: integer
-      snapshotCountKnown:
         type: boolean
       suffix:
         type: string
@@ -18268,7 +18268,7 @@ paths:
         in: query
         name: nodeId
         type: string
-      - description: Search source, target, status, or error
+      - description: Search source, target, status, error, job name, or target name
         in: query
         name: search
         type: string
