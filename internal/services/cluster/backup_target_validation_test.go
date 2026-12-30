@@ -75,9 +75,7 @@ func TestBackupTargetValidationRecordsPerNodeOutcomes(t *testing.T) {
 	if err := leader.DB.Order("node_id").Find(&rows).Error; err != nil {
 		t.Fatalf("load readiness rows: %v", err)
 	}
-	statuses := backupTargetReadinessStatuses(
-		target, rows, []string{"node-leader", "node-runner"}, time.Now().UTC(),
-	)
+	statuses := backupTargetReadinessStatuses(target, rows, []string{"node-leader", "node-runner"})
 	if len(statuses) != 2 || statuses[0].Ready || !statuses[1].Ready {
 		t.Fatalf("readiness statuses = %+v", statuses)
 	}
@@ -368,27 +366,27 @@ func TestIntegrationRaftBackupTargetReadinessSurvivesLeadershipChange(t *testing
 	t.Fatalf("new leader readiness missing: %+v", statuses)
 }
 
-func TestBackupTargetReadinessEffectiveStatusHandlesExpiryAndRemovedVoter(t *testing.T) {
+func TestBackupTargetReadinessEffectiveStatusKeepsOldChecksAndDropsRemovedVoter(t *testing.T) {
 	now := time.Date(2026, time.March, 4, 5, 6, 7, 0, time.UTC)
 	target := clusterModels.BackupTarget{
 		ID: 51, SSHHost: "root@backup", SSHPort: 22, BackupRoot: "tank/backups",
 	}
 	fingerprint := clusterModels.BackupTargetConnectivityFingerprint(&target)
-	expiredAt := now.Add(-time.Minute)
+	pastTTL := now.Add(-time.Minute)
 	future := now.Add(time.Minute)
 	rows := []clusterModels.BackupTargetNodeReadiness{
-		{TargetID: target.ID, NodeID: "expired-voter", TargetFingerprint: fingerprint,
-			ValidationSucceeded: true, LastVerifiedAt: now.Add(-time.Hour), ReadyUntil: &expiredAt, Revision: 1},
+		{TargetID: target.ID, NodeID: "old-check-voter", TargetFingerprint: fingerprint,
+			ValidationSucceeded: true, LastVerifiedAt: now.Add(-time.Hour), ReadyUntil: &pastTTL, Revision: 1},
 		{TargetID: target.ID, NodeID: "removed-voter", TargetFingerprint: fingerprint,
 			ValidationSucceeded: true, LastVerifiedAt: now, ReadyUntil: &future, Revision: 1},
 	}
-	statuses := backupTargetReadinessStatuses(target, rows, []string{"expired-voter", "never-validated"}, now)
+	statuses := backupTargetReadinessStatuses(target, rows, []string{"old-check-voter", "never-validated"})
 	byNode := make(map[string]clusterModels.BackupTargetNodeReadinessStatus, len(statuses))
 	for _, status := range statuses {
 		byNode[status.NodeID] = status
 	}
-	if !byNode["expired-voter"].Expired || byNode["expired-voter"].Ready {
-		t.Fatalf("expired voter status: %+v", byNode["expired-voter"])
+	if !byNode["old-check-voter"].Ready || byNode["old-check-voter"].LastError != "" {
+		t.Fatalf("old check voter status: %+v", byNode["old-check-voter"])
 	}
 	if byNode["removed-voter"].CurrentVoter || byNode["removed-voter"].Ready {
 		t.Fatalf("removed voter status: %+v", byNode["removed-voter"])
@@ -412,7 +410,7 @@ func TestBackupTargetReadinessFailedCheckBeforeHostKeyIsLearned(t *testing.T) {
 		{TargetID: target.ID, NodeID: "untrusted", TargetFingerprint: fingerprint, HostKeyRevision: 1,
 			ValidationSucceeded: true, LastVerifiedAt: now, ReadyUntil: &future},
 	}
-	statuses := backupTargetReadinessStatuses(target, rows, []string{"failed", "untrusted"}, now)
+	statuses := backupTargetReadinessStatuses(target, rows, []string{"failed", "untrusted"})
 	if !statuses[0].ConfigurationCurrent || statuses[0].LastError != "ssh_connection_failed" {
 		t.Fatalf("failed check status: %+v", statuses[0])
 	}

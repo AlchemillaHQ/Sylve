@@ -444,7 +444,7 @@ func (s *Service) pruneArchivedGenerations(
 	job *clusterModels.BackupJob,
 	scopes []backupScope,
 ) ([]string, error) {
-	if job.PruneKeepGenerations <= 0 {
+	if job.PruneKeepGenerations <= 0 || !job.PruneTarget {
 		return nil, nil
 	}
 	var output []string

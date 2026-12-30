@@ -240,6 +240,72 @@ func TestUpdateBackupJobHandlerHappyPath(t *testing.T) {
 	}
 }
 
+func TestCreateBackupJobHandlerReturnsSafetyRejectionReason(t *testing.T) {
+	cS, cleanup := setupHandlerRaftCluster(t)
+	defer cleanup()
+
+	target := clusterModels.BackupTarget{
+		Name: "test-target", SSHHost: "localhost", SSHPort: 22, BackupRoot: "tank/backup", Enabled: true,
+	}
+	if err := cS.DB.Create(&target).Error; err != nil {
+		t.Fatalf("seed target: %v", err)
+	}
+	seedBackupTargetHostTrust(t, cS.DB, &target)
+
+	r := newBackupJobCrudRouter(cS)
+	body := `{"name":"pool-root","targetId":1,"mode":"dataset","sourceDataset":"tank","cronExpr":"0 0 * * *"}`
+	rr := performJSONRequest(t, r, http.MethodPost, "/cluster/backups/jobs", []byte(body))
+	if rr.Code != http.StatusBadRequest ||
+		!strings.Contains(rr.Body.String(), "dataset_backup_source_reserved_managed_scope") {
+		t.Fatalf("response=%d body=%s, want 400 with the rejection reason", rr.Code, rr.Body.String())
+	}
+}
+
+func TestUpdateBackupJobHandlerSkipsDisabledTargetUnlessEnabling(t *testing.T) {
+	cS, cleanup := setupHandlerRaftCluster(t)
+	defer cleanup()
+
+	target := clusterModels.BackupTarget{
+		Name: "test-target", SSHHost: "localhost", SSHPort: 22, BackupRoot: "tank/backup", Enabled: true,
+	}
+	if err := cS.DB.Create(&target).Error; err != nil {
+		t.Fatalf("seed target: %v", err)
+	}
+	seedBackupTargetHostTrust(t, cS.DB, &target)
+
+	r := newBackupJobCrudRouter(cS)
+	createBody := `{"name":"target-off","targetId":1,"mode":"dataset","sourceDataset":"tank/data","cronExpr":"0 0 * * *"}`
+	rr := performJSONRequest(t, r, http.MethodPost, "/cluster/backups/jobs", []byte(createBody))
+	if rr.Code != http.StatusCreated {
+		t.Fatalf("create: %d: %s", rr.Code, rr.Body.String())
+	}
+	var job clusterModels.BackupJob
+	if err := cS.DB.First(&job).Error; err != nil {
+		t.Fatalf("load job: %v", err)
+	}
+	if err := cS.DB.Model(&target).Update("enabled", false).Error; err != nil {
+		t.Fatalf("disable target: %v", err)
+	}
+	path := "/cluster/backups/jobs/" + toStr(int(job.ID))
+
+	renamed := `{"name":"renamed","targetId":1,"mode":"dataset","sourceDataset":"tank/data","cronExpr":"0 0 * * *","enabled":true}`
+	rr = performJSONRequest(t, r, http.MethodPut, path, []byte(renamed))
+	if rr.Code != http.StatusOK {
+		t.Fatalf("rename with disabled target: %d: %s", rr.Code, rr.Body.String())
+	}
+
+	disabled := `{"name":"renamed","targetId":1,"mode":"dataset","sourceDataset":"tank/data","cronExpr":"0 0 * * *","enabled":false}`
+	rr = performJSONRequest(t, r, http.MethodPut, path, []byte(disabled))
+	if rr.Code != http.StatusOK {
+		t.Fatalf("disable with disabled target: %d: %s", rr.Code, rr.Body.String())
+	}
+
+	rr = performJSONRequest(t, r, http.MethodPut, path, []byte(renamed))
+	if rr.Code != http.StatusConflict || !strings.Contains(rr.Body.String(), "backup_target_disabled") {
+		t.Fatalf("enable with disabled target: %d: %s", rr.Code, rr.Body.String())
+	}
+}
+
 func TestUpdateBackupJobHandlerMissingJobReturnsNotFound(t *testing.T) {
 	database := testutil.NewSQLiteTestDB(t, &clusterModels.BackupJob{})
 	router := newBackupJobCrudRouter(cluster.NewClusterService(database, nil, nil).(*cluster.Service))

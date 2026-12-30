@@ -15,6 +15,7 @@ import type {
 	ReplicationQuarantineListing
 } from '$lib/types/cluster/replication';
 import type { APIResponse } from '$lib/types/common';
+import { clusterForwardError } from '$lib/utils/cluster';
 import { CUSTOM, PRESETS, scheduleLabel } from '../Backups/Jobs/jobs';
 import { errorText } from '../Backups/shared';
 import type { Tone } from '../Backups/shared';
@@ -566,7 +567,9 @@ export function replicationError(
 		return `${missingPool[1]} has no pool named ${missingPool[2]}, which the guest uses. Choose another target or create the pool there.`;
 	}
 	const text = errorText(response).toLowerCase();
-	return MESSAGES.find(([code]) => text.includes(code))?.[1] ?? fallback;
+	return (
+		clusterForwardError(text) || (MESSAGES.find(([code]) => text.includes(code))?.[1] ?? fallback)
+	);
 }
 
 export function quarantineBytes(listing: ReplicationQuarantineListing | null): number {

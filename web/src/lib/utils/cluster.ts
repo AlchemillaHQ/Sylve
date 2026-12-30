@@ -204,6 +204,17 @@ export function getClusterLeaveErrorMessage(error: string): string {
 	return 'The node could not finish leaving the cluster. Review the technical details before retrying or forcing a reset.';
 }
 
+const FORWARD_REASONS: [RegExp, string][] = [
+	[/leader_unknown/, 'The cluster has no leader right now. Try again once it has one.'],
+	[/node_unreachable/, 'Sylve couldn’t reach the node that handles this. Check that it’s online.'],
+	[/node_unavailable/, 'The node that handles this is offline']
+];
+
+export function clusterForwardError(text: string): string {
+	const raw = text.toLowerCase();
+	return FORWARD_REASONS.find(([pattern]) => pattern.test(raw))?.[1] ?? '';
+}
+
 export function isVoter(suffrage: string | null | undefined): boolean {
 	return (suffrage ?? 'voter').toLowerCase() === 'voter';
 }

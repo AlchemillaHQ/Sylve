@@ -61,9 +61,6 @@ export function pickRepresentativeDataset(
 		const rankDiff =
 			datasetLineageRank(left.lineage || 'active') - datasetLineageRank(right.lineage || 'active');
 		if (rankDiff !== 0) return rankDiff;
-		if ((left.snapshotCount || 0) !== (right.snapshotCount || 0)) {
-			return (right.snapshotCount || 0) - (left.snapshotCount || 0);
-		}
 		return left.name.localeCompare(right.name);
 	});
 	return ranked[0];
@@ -158,26 +155,21 @@ export function generationLabelFromKey(key: string, aliasByTag: Map<string, stri
 	return aliasByTag.get(key) || key;
 }
 
+function generationAlias(tag: string): string {
+	const ms = parseGenerationTimestampMs(tag);
+	if (ms === null) return tag;
+	const date = new Date(ms).toLocaleString([], { dateStyle: 'medium', timeStyle: 'medium' });
+	const attempt = tag.match(/^gen-[0-9a-z]+-(\d+)$/i)?.[1];
+	return `Archived ${date}${attempt ? ` (${attempt})` : ''}`;
+}
+
 export function buildGenerationAliasMap(items: SnapshotInfo[]): Map<string, string> {
-	const generationTime = new Map<string, number>();
+	const aliases = new Map<string, string>();
 	for (const item of items) {
 		const generation = snapshotGenerationTag(item);
-		if (!generation || generation === 'active') continue;
-		const generationMs = parseGenerationTimestampMs(generation);
-		const snapshotMs = parseSnapshotTimeMs(item);
-		const inferredMs = generationMs ?? snapshotMs ?? Number.MAX_SAFE_INTEGER;
-		const existing = generationTime.get(generation);
-		if (existing === undefined || inferredMs < existing) {
-			generationTime.set(generation, inferredMs);
+		if (generation && generation !== 'active' && !aliases.has(generation)) {
+			aliases.set(generation, generationAlias(generation));
 		}
-	}
-	const ordered = [...generationTime.entries()].sort((left, right) => {
-		if (left[1] !== right[1]) return left[1] - right[1];
-		return left[0].localeCompare(right[0]);
-	});
-	const aliases = new Map<string, string>();
-	for (let index = 0; index < ordered.length; index++) {
-		aliases.set(ordered[index][0], `Gen ${index + 1}`);
 	}
 	return aliases;
 }
@@ -193,7 +185,8 @@ export function filterSnapshotsByGeneration(
 
 export function buildGenerationOptions(
 	items: SnapshotInfo[],
-	aliasByTag: Map<string, string>
+	aliasByTag: Map<string, string>,
+	more = false
 ): BackupRestoreGenerationOption[] {
 	if (items.length === 0) return [];
 	const groups = new Map<string, { count: number; sortMs: number }>();
@@ -218,8 +211,11 @@ export function buildGenerationOptions(
 		if (left[1].sortMs !== right[1].sortMs) return left[1].sortMs - right[1].sortMs;
 		return lk.localeCompare(rk);
 	});
+	const oldest = more
+		? ordered.reduce((left, right) => (right[1].sortMs < left[1].sortMs ? right : left))[0]
+		: '';
 	return ordered.map(([key, meta]) => ({
 		value: key,
-		label: `${generationLabelFromKey(key, aliasByTag)} (${meta.count})`
+		label: `${generationLabelFromKey(key, aliasByTag)} (${meta.count}${key === oldest ? '+' : ''})`
 	}));
 }

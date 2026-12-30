@@ -464,9 +464,7 @@ under sponsorship from the FreeBSD Foundation.
 							label: entry.label,
 							detail:
 								entry.kind === 'dataset'
-									? entry.count
-										? `${entry.count} points`
-										: ''
+									? ''
 									: entry.members > 1
 										? `Stack · ${entry.members} containers`
 										: String(entry.guest),

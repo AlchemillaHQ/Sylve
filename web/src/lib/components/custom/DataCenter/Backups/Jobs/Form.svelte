@@ -11,7 +11,8 @@
 	import CustomCheckbox from '$lib/components/ui/custom-input/checkbox.svelte';
 	import CustomValueInput from '$lib/components/ui/custom-input/value.svelte';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
-	import type { ClusterNode } from '$lib/types/cluster/cluster';
+	import { jobError, nameIssue } from '$lib/components/zen/Datacenter/Backups/Jobs/jobs';
+	import type { ClusterDetails, ClusterNode } from '$lib/types/cluster/cluster';
 	import type {
 		BackupGuestScope,
 		BackupJob,
@@ -35,6 +36,7 @@
 		selectedJob: BackupJob | null;
 		targets: BackupTarget[];
 		nodes: ClusterNode[];
+		details?: ClusterDetails | null;
 		localNodeId?: string;
 		standaloneMode?: boolean;
 		guestScope?: BackupGuestScope | null;
@@ -68,6 +70,7 @@
 		selectedJob,
 		targets,
 		nodes,
+		details = null,
 		localNodeId = '',
 		standaloneMode = false,
 		guestScope = null,
@@ -112,25 +115,24 @@
 	let targetOptions = $derived(
 		targets.map((target) => ({
 			value: String(target.id),
-			label: target.name
+			label: target.enabled ? target.name : `${target.name} (Disabled)`
 		}))
 	);
 
-	let nodeOptions = $derived.by(() => {
-		if (standaloneMode) {
-			return nodes.map((node) => ({
-				value: node.nodeUUID,
-				label: node.hostname
-			}));
-		}
+	let runnerNodes = $derived.by(() => {
+		if (standaloneMode) return nodes;
+		const voters = new Set(
+			(details?.nodes ?? []).filter((node) => node.suffrage === 'voter').map((node) => node.id)
+		);
+		return nodes.filter((node) => voters.has(node.nodeUUID));
+	});
 
-		return [
-			{ value: '', label: 'Select a node' },
-			...nodes.map((node) => ({
-				value: node.nodeUUID,
-				label: node.hostname
-			}))
-		];
+	let nodeOptions = $derived.by(() => {
+		const options = runnerNodes.map((node) => ({
+			value: node.nodeUUID,
+			label: node.status === 'online' ? node.hostname : `${node.hostname} (Offline)`
+		}));
+		return standaloneMode ? options : [{ value: '', label: 'Select a node' }, ...options];
 	});
 
 	function normalizedNodeHostname(value: string): string {
@@ -371,10 +373,15 @@
 
 	async function applyDefaults() {
 		form.name = '';
-		form.targetId = targets[0]?.id ? String(targets[0].id) : '';
+		const defaultTarget = targets.find((target) => target.enabled) ?? targets[0];
+		form.targetId = defaultTarget?.id ? String(defaultTarget.id) : '';
+		const defaultRunner =
+			runnerNodes.find((node) => node.nodeUUID === localNodeId) ??
+			runnerNodes.find((node) => node.status === 'online') ??
+			runnerNodes[0];
 		form.runnerNodeId =
 			scopedGuestNode?.nodeUUID ||
-			(standaloneMode ? localNodeId || nodes[0]?.nodeUUID || '' : (nodes[0]?.nodeUUID ?? ''));
+			(standaloneMode ? localNodeId || nodes[0]?.nodeUUID || '' : (defaultRunner?.nodeUUID ?? ''));
 		form.mode = scopedGuest?.kind ?? 'dataset';
 		form.sourceDataset = '';
 		form.selectedJailId = '';
@@ -595,8 +602,9 @@
 	}
 
 	async function saveJob() {
-		if (!form.name.trim()) {
-			toast.error('Name is required', { position: 'bottom-center' });
+		const nameProblem = nameIssue(form.name);
+		if (nameProblem) {
+			toast.error(`Name: ${nameProblem}`, { position: 'bottom-center' });
 			return;
 		}
 		if (!form.targetId) {
@@ -605,6 +613,10 @@
 		}
 		if (form.mode === 'dataset' && !form.sourceDataset.trim()) {
 			toast.error('Source dataset is required for dataset mode', { position: 'bottom-center' });
+			return;
+		}
+		if (form.mode === 'dataset' && !form.sourceDataset.trim().includes('/')) {
+			toast.error('Pick a dataset below the pool root', { position: 'bottom-center' });
 			return;
 		}
 		if (!edit && form.mode === 'jail' && !form.selectedJailId) {
@@ -677,7 +689,7 @@
 					: undefined;
 
 		const payload: BackupJobInput = {
-			name: form.name,
+			name: form.name.trim(),
 			targetId: Number.parseInt(form.targetId, 10),
 			runnerNodeId:
 				standaloneMode && (localNodeId || '').trim() !== ''
@@ -722,7 +734,7 @@
 		}
 
 		handleAPIError(response);
-		toast.error(edit ? 'Failed to update job' : 'Failed to create job', {
+		toast.error(jobError(response, edit ? 'Failed to update job' : 'Failed to create job'), {
 			position: 'bottom-center'
 		});
 	}
@@ -1031,6 +1043,7 @@
 					label="Prune on target"
 					bind:checked={form.pruneTarget}
 					classes="flex items-center gap-2"
+					title="Also delete old snapshots and archived generations on the target. When off, the target keeps every backup."
 				/>
 
 				<CustomCheckbox
@@ -1144,7 +1157,7 @@
 					<li>
 						Archived generations:
 						<code class="rounded bg-background px-1"
-							>{Number.parseInt(form.pruneKeepGenerations || '0', 10) > 0
+							>{form.pruneTarget && Number.parseInt(form.pruneKeepGenerations || '0', 10) > 0
 								? `Keep newest ${Number.parseInt(form.pruneKeepGenerations || '0', 10)}`
 								: 'Keep all'}</code
 						>

@@ -1678,8 +1678,14 @@ func (s *Service) ListLocalBackupEventsPaginated(page, size int, sortField, sort
 		query = query.Where("job_id = ?", jobID)
 	}
 	if search != "" {
-		like := "%" + search + "%"
-		query = query.Where("source_dataset LIKE ? OR target_endpoint LIKE ? OR status LIKE ? OR error LIKE ?", like, like, like, like)
+		like := "%" + strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(search) + "%"
+		targets := s.DB.Model(&clusterModels.BackupTarget{}).Select("id").Where(`name LIKE ? ESCAPE '\'`, like)
+		jobs := s.DB.Model(&clusterModels.BackupJob{}).Select("id").
+			Where(`name LIKE ? ESCAPE '\' OR target_id IN (?)`, like, targets)
+		query = query.Where(
+			`source_dataset LIKE ? ESCAPE '\' OR target_endpoint LIKE ? ESCAPE '\' OR status LIKE ? ESCAPE '\' OR error LIKE ? ESCAPE '\' OR job_id IN (?)`,
+			like, like, like, like, jobs,
+		)
 	}
 	if len(statuses) > 0 {
 		query = query.Where("status IN ?", statuses)

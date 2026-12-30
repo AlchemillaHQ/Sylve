@@ -71,6 +71,7 @@ under sponsorship from the FreeBSD Foundation.
 	let loading = $state(true);
 	let loadError = $state('');
 	let running = $state(false);
+	let runningUnknown = $state(false);
 	let cursor = $state('');
 	let more = $state(false);
 	let loadingMore = $state(false);
@@ -103,13 +104,15 @@ under sponsorship from the FreeBSD Foundation.
 		loading = true;
 		loadError = '';
 		running = false;
+		runningUnknown = false;
 		try {
 			const [result, active] = await Promise.all([
 				listBackupJobSnapshots(original.id),
-				getTargetRunningJobIds(original.targetId).catch(() => [] as number[])
+				getTargetRunningJobIds(original.targetId).catch(() => null)
 			]);
 			if (closed) return;
-			running = active.includes(original.id);
+			runningUnknown = active === null;
+			running = !!active?.includes(original.id);
 			if (result.error) {
 				loadError = result.error;
 				return;
@@ -152,7 +155,7 @@ under sponsorship from the FreeBSD Foundation.
 	void load();
 
 	async function submit() {
-		if (saving || !point || blockedPoint || running) return;
+		if (saving || !point || blockedPoint || running || runningUnknown) return;
 		saving = true;
 		saveError = '';
 		saveDetail = '';
@@ -208,7 +211,7 @@ under sponsorship from the FreeBSD Foundation.
 	busy="Starting…"
 	size="sm:max-w-xl"
 	{saving}
-	changed={Boolean(point) && !blockedPoint && !running && !loading}
+	changed={Boolean(point) && !blockedPoint && !running && !runningUnknown && !loading}
 	error={saveError}
 	detail={saveDetail}
 	onSubmit={() => void submit()}
@@ -246,6 +249,17 @@ under sponsorship from the FreeBSD Foundation.
 			`There are no backups of ${original.name} on ${target} yet. Run the job first.`
 		)}
 	{:else}
+		{#if runningUnknown}
+			<div
+				class="flex flex-wrap items-center gap-3 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2.5 text-sm"
+				role="status"
+			>
+				<span class="min-w-0 flex-1">
+					Sylve couldn’t check for running backups, so restoring is off until it can.
+				</span>
+				<Button variant="outline" size="sm" onclick={() => void load()}>Check Again</Button>
+			</div>
+		{/if}
 		<Points
 			{id}
 			{points}
@@ -319,6 +333,9 @@ under sponsorship from the FreeBSD Foundation.
 						</li>
 					{:else}
 						<li>It goes back to how it was on {pointDate(point)}.</li>
+						{#if original.mode === 'jail' || original.mode === 'vm'}
+							<li>If it’s running, it’s stopped for the restore and started again afterwards.</li>
+						{/if}
 						<li>Its local snapshots are deleted. The backups on {target} stay as they are.</li>
 					{/if}
 					{#if point.childCount > 0 && original.mode !== 'container'}

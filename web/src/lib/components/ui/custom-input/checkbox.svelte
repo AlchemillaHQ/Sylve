@@ -2,7 +2,6 @@
 	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
 	import * as Tooltip from '$lib/components/ui/tooltip/index.js';
-	import { generateNanoId } from '$lib/utils/string';
 
 	interface Props {
 		id?: string;
@@ -22,20 +21,20 @@
 		title = ''
 	}: Props = $props();
 
-	// svelte-ignore state_referenced_locally
-	let nanoId = $state(generateNanoId(label + id));
+	const uid = $props.id();
+	let checkboxId = $derived(id || uid);
 </script>
 
 {#if title}
 	<Tooltip.Root>
 		<div class={classes}>
-			<Checkbox id={nanoId} bind:checked aria-labelledby={label} {disabled} />
+			<Checkbox id={checkboxId} bind:checked aria-labelledby="{checkboxId}-label" {disabled} />
 			<Tooltip.Trigger>
 				{#snippet child({ props })}
 					<Label
 						{...props}
-						id={nanoId}
-						for={nanoId}
+						id="{checkboxId}-label"
+						for={checkboxId}
 						class="text-sm font-medium leading-snug peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
 					>
 						{label}
@@ -44,15 +43,15 @@
 			</Tooltip.Trigger>
 		</div>
 		<Tooltip.Content side="top" sideOffset={2} class="max-w-xs whitespace-normal">
-			<p class="text-justify leading-relaxed [text-align-last:justify]">{title}</p>
+			<p class="leading-relaxed">{title}</p>
 		</Tooltip.Content>
 	</Tooltip.Root>
 {:else}
 	<div class={classes}>
-		<Checkbox id={nanoId} bind:checked aria-labelledby={label} {disabled} />
+		<Checkbox id={checkboxId} bind:checked aria-labelledby="{checkboxId}-label" {disabled} />
 		<Label
-			id={nanoId}
-			for={nanoId}
+			id="{checkboxId}-label"
+			for={checkboxId}
 			class="text-sm font-medium leading-snug peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
 		>
 			{label}

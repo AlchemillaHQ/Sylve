@@ -362,7 +362,7 @@ under sponsorship from the FreeBSD Foundation.
 	</div>
 {/snippet}
 
-<svelte:head><title>Events · Data Center</title></svelte:head>
+<svelte:head><title>Replication Events · Data Center</title></svelte:head>
 
 <div class="@container px-4 pt-3 pb-4 md:px-5 md:pb-5">
 	<header class="mb-5 flex flex-wrap items-center justify-between gap-3">

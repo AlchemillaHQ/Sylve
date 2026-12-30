@@ -284,6 +284,19 @@ func writeBackupTargetCandidateValidationError(c *gin.Context, err error) {
 	})
 }
 
+func recordLocalBackupTargetReadiness(
+	ctx context.Context,
+	cS *cluster.Service,
+	zS backupTargetZelta,
+	targetID uint,
+) {
+	ctx, cancel := context.WithTimeout(ctx, 70*time.Second)
+	defer cancel()
+	if _, err := cS.ValidateBackupTargetOnNode(ctx, targetID, cS.LocalNodeID(), zS.ValidateTargetReadiness); err != nil {
+		logger.L.Warn().Err(err).Uint("target_id", targetID).Msg("backup_target_readiness_record_failed")
+	}
+}
+
 func writeBackupTargetKeyMaterializationError(c *gin.Context, err error) {
 	logger.L.Error().Err(err).Msg("backup_target_key_materialization_failed")
 	c.JSON(http.StatusInternalServerError, internal.APIResponse[any]{
@@ -291,8 +304,8 @@ func writeBackupTargetKeyMaterializationError(c *gin.Context, err error) {
 	})
 }
 
-// Connectivity-requiring admission remains leader-local and proves only
-// leader reachability. Metadata/disable updates are observational; runner
+// Connectivity-requiring admission remains leader-local and records only the
+// leader's readiness. Metadata/disable updates are observational; runner
 // readiness is established independently by placement or explicit validation.
 //
 // @Summary Create a Backup Target
@@ -378,6 +391,7 @@ func CreateBackupTarget(cS *cluster.Service, zS backupTargetZelta) gin.HandlerFu
 			writeBackupTargetKeyMaterializationError(c, err)
 			return
 		}
+		recordLocalBackupTargetReadiness(c.Request.Context(), cS, zS, committed.ID)
 
 		c.JSON(http.StatusCreated, internal.APIResponse[any]{
 			Status:  "success",
@@ -457,6 +471,10 @@ func UpdateBackupTarget(cS *cluster.Service, zS backupTargetZelta) gin.HandlerFu
 		if err = cS.ProposeBackupTargetUpdatePlan(plan); err != nil {
 			writeBackupTargetMutationError(c, "backup_target_update_failed", err)
 			return
+		}
+		if plan.Kind == clusterModels.BackupTargetUpdateKindEnable ||
+			plan.Kind == clusterModels.BackupTargetUpdateKindRotateKey {
+			recordLocalBackupTargetReadiness(c.Request.Context(), cS, zS, existing.ID)
 		}
 
 		c.JSON(http.StatusOK, internal.APIResponse[any]{

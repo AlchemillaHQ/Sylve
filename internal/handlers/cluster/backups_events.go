@@ -352,7 +352,7 @@ func BackupEventProgressByID(cS *clusterService.Service, zS *zelta.Service) gin.
 // @Param size query int false "Page size (1-100)" default(25)
 // @Param jobId query int false "Backup Job ID"
 // @Param nodeId query string false "Cluster node ID"
-// @Param search query string false "Search source, target, status, or error"
+// @Param search query string false "Search source, target, status, error, job name, or target name"
 // @Param status query string false "Comma-separated statuses: queued, running, success, failed, interrupted"
 // @Param sort[0][field] query string false "Sort field"
 // @Param sort[0][dir] query string false "Sort direction (asc or desc)"

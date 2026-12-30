@@ -152,6 +152,7 @@ func writeBackupJobError(c *gin.Context, operation string, err error) {
 			detail = err.Error()
 		}
 	case errors.As(err, &validationRejected),
+		cluster.IsBackupJobSafetyRejection(err),
 		strings.Contains(errorText, "invalid_"),
 		strings.Contains(errorText, "_invalid"),
 		strings.Contains(errorText, "_required"),
@@ -182,6 +183,9 @@ func writeBackupJobError(c *gin.Context, operation string, err error) {
 		detail = message
 	default:
 		logger.L.Error().Err(err).Str("operation", operation).Msg("backup_job_request_failed")
+		if err != nil {
+			detail = err.Error()
+		}
 	}
 
 	c.JSON(status, internal.APIResponse[any]{

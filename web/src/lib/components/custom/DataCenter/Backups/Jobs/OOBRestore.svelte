@@ -99,10 +99,6 @@
 	let error = $state('');
 	let clusterDetails = $state<ClusterDetails | null>(null);
 
-	function formatSnapshotCount(count: number): string {
-		return `${count} ${count === 1 ? 'snap' : 'snaps'}`;
-	}
-
 	function extractJobLabel(baseSuffix: string): string {
 		const match = baseSuffix.match(/(?:^|\/)(job-[0-9]+|j-[0-9a-z]+)(?:\/|$)/i);
 		if (!match) return '';
@@ -140,10 +136,12 @@
 	}
 
 	let targetOptions = $derived(
-		targets.map((entry) => ({
-			value: String(entry.id),
-			label: entry.name
-		}))
+		targets
+			.filter((entry) => entry.enabled)
+			.map((entry) => ({
+				value: String(entry.id),
+				label: entry.name
+			}))
 	);
 
 	let nodeNameById = $derived.by(() => {
@@ -155,13 +153,15 @@
 	let restoreNodeOptions = $derived.by(() => {
 		const detailsNodes = clusterDetails?.nodes || [];
 		if (detailsNodes.length > 0) {
-			return detailsNodes.map((node) => {
-				const hostname = nodeNameById[node.id] || node.id;
-				return {
-					value: node.id,
-					label: node.isLeader ? `${hostname} (Leader)` : hostname
-				};
-			});
+			return detailsNodes
+				.filter((node) => node.suffrage === 'voter')
+				.map((node) => {
+					const hostname = nodeNameById[node.id] || node.id;
+					return {
+						value: node.id,
+						label: node.isLeader ? `${hostname} (Leader)` : hostname
+					};
+				});
 		}
 		return nodes.map((node) => ({ value: node.nodeUUID, label: node.hostname }));
 	});
@@ -175,8 +175,6 @@
 				kind: BackupGuestKind;
 				jailCtId: number;
 				vmRid: number;
-				totalSnapshots: number;
-				snapshotCountKnown: boolean;
 				encrypted: boolean;
 			}
 		>();
@@ -195,15 +193,11 @@
 					kind: item.kind || 'dataset',
 					jailCtId: item.jailCtId || 0,
 					vmRid: item.vmRid || 0,
-					totalSnapshots: item.snapshotCount || 0,
-					snapshotCountKnown: item.snapshotCountKnown,
 					encrypted: item.encrypted
 				});
 				continue;
 			}
 			existing.datasets.push(item);
-			existing.totalSnapshots += item.snapshotCount || 0;
-			existing.snapshotCountKnown &&= item.snapshotCountKnown;
 			existing.encrypted ||= item.encrypted;
 			if (existing.kind !== 'jail' && item.kind === 'jail') existing.kind = 'jail';
 			if (!existing.jailCtId && item.jailCtId) existing.jailCtId = item.jailCtId;
@@ -236,10 +230,6 @@
 						? (anchor.containerOcId ?? 0)
 						: entry.vmRid;
 
-			const totalSnapshots =
-				entry.kind === 'vm' || entry.kind === 'container'
-					? Math.max(...entry.datasets.map((d) => d.snapshotCount || 0), 0)
-					: entry.totalSnapshots;
 			const stack =
 				entry.datasets
 					.map(
@@ -262,8 +252,6 @@
 				vmRid: entry.vmRid,
 				containerOcId: entry.kind === 'container' ? guestId : 0,
 				stack,
-				totalSnapshots,
-				snapshotCountKnown: entry.snapshotCountKnown,
 				encrypted: entry.encrypted
 			});
 		}
@@ -278,8 +266,7 @@
 		restoreTargetDatasetGroups.map((entry) => ({
 			value: entry.representativeDataset,
 			label: entry.label,
-			icon: kindIcons[entry.kind],
-			detail: entry.snapshotCountKnown ? formatSnapshotCount(entry.totalSnapshots) : ''
+			icon: kindIcons[entry.kind]
 		}))
 	);
 
@@ -330,7 +317,9 @@
 	);
 
 	let generationAliasByTag = $derived(buildGenerationAliasMap(snapshots));
-	let generationOptions = $derived(buildGenerationOptions(snapshots, generationAliasByTag));
+	let generationOptions = $derived(
+		buildGenerationOptions(snapshots, generationAliasByTag, hasMoreSnapshots)
+	);
 	let visibleSnapshots = $derived(filterSnapshotsByGeneration(snapshots, selectedGeneration));
 
 	let snapshotOptions = $derived(
@@ -510,12 +499,14 @@
 		clusterDetails = null;
 
 		const details = await loadRestoreClusterDetails();
-		restoreNodeId = details?.nodeId || nodes[0]?.nodeUUID || '';
+		restoreNodeId = restoreNodeOptions.some((option) => option.value === details?.nodeId)
+			? details?.nodeId || ''
+			: restoreNodeOptions[0]?.value || '';
 		void loadRestorePools();
 
 		if (!targetId) {
 			checkingRunningJobStatus = false;
-			error = 'No backup targets available';
+			error = 'No enabled backup targets';
 			return;
 		}
 

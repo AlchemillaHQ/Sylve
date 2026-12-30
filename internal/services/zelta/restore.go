@@ -436,7 +436,7 @@ func (s *Service) runRestoreDataset(ctx context.Context, request restoreRequest)
 			return fmt.Errorf("acquire_jail_restore_fence_failed: %w", err)
 		}
 		defer func() {
-			if fence == nil || retErr == nil {
+			if fence == nil {
 				return
 			}
 			if err := fence.release(); err != nil {
@@ -511,12 +511,6 @@ func (s *Service) runRestoreDataset(ctx context.Context, request restoreRequest)
 		}
 	}
 	s.cleanupRestoreArchives(ctx, applied)
-	if fence != nil {
-		if err := fence.release(); err != nil {
-			return fmt.Errorf("release_jail_restore_fence_failed: %w", err)
-		}
-		fence = nil
-	}
 	return nil
 }
 

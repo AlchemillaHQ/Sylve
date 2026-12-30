@@ -24,6 +24,7 @@ export type BackupJobsPageData = {
 	targets: BackupTarget[];
 	jobs: BackupJob[];
 	nodes: ClusterNode[];
+	details: ClusterDetails | null;
 	localNodeId: string;
 	clusterMode: BackupJobsClusterMode;
 	availability: BackupJobsPageAvailability;
@@ -147,6 +148,7 @@ export function resolveBackupJobsPageData(results: BackupJobsPageResults): Backu
 		targets: targets ?? [],
 		jobs: jobs ?? [],
 		nodes: effectiveNodes,
+		details,
 		localNodeId,
 		clusterMode,
 		availability: {

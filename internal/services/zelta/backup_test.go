@@ -258,6 +258,35 @@ func TestGetBackupEventProgressReportsFinalizingTransfer(t *testing.T) {
 	}
 }
 
+func TestListLocalBackupEventsSearchMatchesJobAndTargetNames(t *testing.T) {
+	svc := newRunBackupJobTestDB(t)
+	target := clusterModels.BackupTarget{Name: "offsite_vault", SSHHost: "backup", BackupRoot: "tank/backups"}
+	if err := svc.DB.Create(&target).Error; err != nil {
+		t.Fatalf("create target: %v", err)
+	}
+	job := clusterModels.BackupJob{Name: "nightly-db", TargetID: target.ID, Mode: "dataset", SourceDataset: "tank/db"}
+	if err := svc.DB.Create(&job).Error; err != nil {
+		t.Fatalf("create job: %v", err)
+	}
+	events := []clusterModels.BackupEvent{
+		{JobID: &job.ID, Mode: "dataset", Status: "success", SourceDataset: "tank/db"},
+		{Mode: "dataset", Status: "failed", SourceDataset: "tank/other"},
+	}
+	if err := svc.DB.Create(&events).Error; err != nil {
+		t.Fatalf("create events: %v", err)
+	}
+
+	for search, want := range map[string]int64{"nightly": 1, "offsite_vault": 1, "offsite%": 0, "tank": 2} {
+		page, err := svc.ListLocalBackupEventsPaginated(1, 25, "", "", 0, search, nil)
+		if err != nil {
+			t.Fatalf("search %q: %v", search, err)
+		}
+		if page.Total != want {
+			t.Fatalf("search %q matched %d events, want %d", search, page.Total, want)
+		}
+	}
+}
+
 func TestJailDestSuffixForSource(t *testing.T) {
 	cases := []struct {
 		name       string

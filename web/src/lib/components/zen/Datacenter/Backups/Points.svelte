@@ -56,9 +56,9 @@ under sponsorship from the FreeBSD Foundation.
 	);
 	let aliases = $derived(buildGenerationAliasMap(points));
 	let chains = $derived(
-		buildGenerationOptions(points, aliases).map((option) => ({
+		buildGenerationOptions(points, aliases, more).map((option) => ({
 			value: option.value,
-			label: option.label.replace(/^Current/, 'Current Chain').replace(/^Gen /, 'Archived Chain ')
+			label: option.label.replace(/^Current/, 'Current Chain')
 		}))
 	);
 	let visible = $derived([...filterSnapshotsByGeneration(points, chain)].reverse());

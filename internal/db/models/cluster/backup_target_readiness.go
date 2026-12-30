@@ -21,38 +21,32 @@ import (
 )
 
 // BackupTargetNodeReadinessStatus is the public effective view of one
-// node-specific assessment after membership, fingerprint, and expiry checks.
+// node-specific assessment after membership and fingerprint checks.
 type BackupTargetNodeReadinessStatus struct {
 	TargetID             uint       `json:"targetId"`
 	NodeID               string     `json:"nodeId"`
 	ValidationSucceeded  bool       `json:"validationSucceeded"`
 	LastVerifiedAt       *time.Time `json:"lastVerifiedAt"`
-	ReadyUntil           *time.Time `json:"readyUntil"`
 	LastError            string     `json:"lastError"`
 	Revision             uint64     `json:"revision"`
 	Ready                bool       `json:"ready"`
 	CurrentVoter         bool       `json:"currentVoter"`
-	Expired              bool       `json:"expired"`
 	ConfigurationCurrent bool       `json:"configurationCurrent"`
 }
 
 // BackupTargetNodeReadiness is the replicated durable observation made by one
 // exact node against one exact target configuration.
 type BackupTargetNodeReadiness struct {
-	HostKeyRevision      uint64     `gorm:"not null;default:0" json:"hostKeyRevision,omitempty"`
-	TargetID             uint       `gorm:"primaryKey;autoIncrement:false;index" json:"targetId"`
-	NodeID               string     `gorm:"primaryKey;size:255;index" json:"nodeId"`
-	TargetFingerprint    string     `gorm:"size:64;not null;index" json:"targetFingerprint"`
-	ValidationSucceeded  bool       `gorm:"not null;default:false;index" json:"validationSucceeded"`
-	LastVerifiedAt       time.Time  `gorm:"not null;index" json:"lastVerifiedAt"`
-	ReadyUntil           *time.Time `gorm:"index" json:"readyUntil"`
-	LastError            string     `gorm:"type:text" json:"lastError"`
-	Revision             uint64     `gorm:"not null;default:1" json:"revision"`
-	UpdatedAt            time.Time  `gorm:"not null" json:"updatedAt"`
-	Ready                bool       `gorm:"-" json:"-"`
-	CurrentVoter         bool       `gorm:"-" json:"-"`
-	Expired              bool       `gorm:"-" json:"-"`
-	ConfigurationCurrent bool       `gorm:"-" json:"-"`
+	HostKeyRevision     uint64     `gorm:"not null;default:0" json:"hostKeyRevision,omitempty"`
+	TargetID            uint       `gorm:"primaryKey;autoIncrement:false;index" json:"targetId"`
+	NodeID              string     `gorm:"primaryKey;size:255;index" json:"nodeId"`
+	TargetFingerprint   string     `gorm:"size:64;not null;index" json:"targetFingerprint"`
+	ValidationSucceeded bool       `gorm:"not null;default:false;index" json:"validationSucceeded"`
+	LastVerifiedAt      time.Time  `gorm:"not null;index" json:"lastVerifiedAt"`
+	ReadyUntil          *time.Time `gorm:"index" json:"readyUntil"`
+	LastError           string     `gorm:"type:text" json:"lastError"`
+	Revision            uint64     `gorm:"not null;default:1" json:"revision"`
+	UpdatedAt           time.Time  `gorm:"not null" json:"updatedAt"`
 }
 
 // BackupTargetNodeReadinessUpdate is carried in Raft commands. Every value,

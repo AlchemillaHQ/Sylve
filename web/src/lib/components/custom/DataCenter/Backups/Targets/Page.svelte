@@ -1,6 +1,7 @@
 <script lang="ts">
 	import {
 		deleteBackupTarget,
+		listBackupJobsResult,
 		listBackupTargetsResult,
 		resetBackupTargetHostKey,
 		validateBackupTarget
@@ -10,7 +11,13 @@
 	import TreeTable from '$lib/components/custom/TreeTable.svelte';
 	import Search from '$lib/components/custom/TreeTable/Search.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import type { BackupTarget, BackupTargetNodeReadiness } from '$lib/types/cluster/backups';
+	import { requestError } from '$lib/components/zen/Datacenter/Backups/Targets/targets';
+	import { allowed } from '$lib/stores/permissions.svelte';
+	import type {
+		BackupJob,
+		BackupTarget,
+		BackupTargetNodeReadiness
+	} from '$lib/types/cluster/backups';
 	import type { ClusterDetails, ClusterNode } from '$lib/types/cluster/cluster';
 	import type { Column, Row } from '$lib/types/components/tree-table';
 	import { getQuorumStatus } from '$lib/utils/cluster';
@@ -94,6 +101,18 @@
 		{ initialValue: data.clusterNodes }
 	);
 
+	let jobs = resource(
+		() => 'backup-jobs-backup-targets',
+		async (_key, _previousKey, { data: previousJobs }): Promise<BackupJob[]> => {
+			const result = await listBackupJobsResult();
+			return isAPIResponse(result) ? (previousJobs ?? []) : result;
+		},
+		{ initialValue: [] }
+	);
+
+	const noPermission = 'Needs Sys.Modify on /';
+	let canModify = $derived(allowed('Sys.Modify', '/'));
+
 	type MutationBlockReason = 'cluster_state' | 'cluster_nodes' | 'quorum' | 'targets' | '';
 	let mutationBlockReason = $derived.by((): MutationBlockReason => {
 		const details = clusterDetails.current;
@@ -143,6 +162,7 @@
 		(value) => {
 			if (value) {
 				targets.refetch();
+				jobs.refetch();
 				reload = false;
 			}
 		}
@@ -160,6 +180,22 @@
 		if (!selectedTargetId) return null;
 		return targets.current.find((t) => t.id === selectedTargetId) || null;
 	});
+
+	let deleteBlocked = $derived.by(() => {
+		if (!canModify) return noPermission;
+		if (!selectedTarget || selectedTarget.enabled) return 'Disable the target before deleting it';
+		const users = jobs.current
+			.filter((job) => job.targetId === selectedTarget.id)
+			.map((job) => job.name);
+		return users.length ? `Used by ${users.join(', ')}. Delete those jobs first.` : '';
+	});
+	let hostKeyResetBlocked = $derived(
+		!canModify
+			? noPermission
+			: selectedTarget?.hostKey?.state === 'trusted'
+				? ''
+				: 'No host key is stored yet'
+	);
 
 	let targetModal = $state({
 		open: false,
@@ -183,7 +219,6 @@
 		name: string;
 		revision: number;
 		fingerprint: string;
-		nodeId: string;
 	} | null>(null);
 
 	type ConnectivityState = 'ok' | 'failed' | 'changed' | 'unchecked';
@@ -262,13 +297,13 @@
 			field: 'description',
 			title: 'Description',
 			formatter: (cell: CellComponent) => {
-				const value = cell.getValue();
-				if (typeof value === 'string' && value.length > 32) {
-					const truncated = value.slice(0, 32) + '...';
-					return `<span title="${value}">${truncated}</span>`;
+				const value = String(cell.getValue() || '');
+				if (!value) return '-';
+				if (value.length > 32) {
+					return `<span title="${escapeHTML(value)}">${escapeHTML(value.slice(0, 32))}...</span>`;
 				}
 
-				return value || '-';
+				return escapeHTML(value);
 			}
 		}
 	];
@@ -297,7 +332,7 @@
 	});
 
 	async function removeTarget() {
-		if (!mutationsAvailable || !selectedTargetId) return;
+		if (!mutationsAvailable || !selectedTargetId || deleteBlocked) return;
 		const response = await deleteBackupTarget(selectedTargetId);
 		if (response.status === 'success') {
 			toast.success('Backup target deleted', { position: 'bottom-center' });
@@ -308,20 +343,27 @@
 		}
 
 		handleAPIError(response);
-		toast.error('Failed to delete target', { position: 'bottom-center' });
+		toast.error(requestError(response, 'Failed to delete target'), { position: 'bottom-center' });
+	}
+
+	async function testNodes(targetId: number): Promise<string[]> {
+		const failed: string[] = [];
+		// One node at a time: the first successful check enrolls the host key.
+		for (const nodeId of validationNodeIds) {
+			const response = await validateBackupTarget(targetId, nodeId).catch(() => null);
+			if (response?.status !== 'success') failed.push(nodeNames.get(nodeId) || nodeId);
+		}
+		return failed;
 	}
 
 	async function validateTarget() {
-		if (!mutationsAvailable || !selectedTargetId || validating || resettingHostKey) return;
+		if (!mutationsAvailable || !canModify || !selectedTargetId || validating || resettingHostKey)
+			return;
 		const targetId = selectedTargetId;
-		const failed: string[] = [];
+		let failed: string[] = [];
 		validating = true;
 		try {
-			// One node at a time: the first successful check enrolls the host key.
-			for (const nodeId of validationNodeIds) {
-				const response = await validateBackupTarget(targetId, nodeId).catch(() => null);
-				if (response?.status !== 'success') failed.push(nodeNames.get(nodeId) || nodeId);
-			}
+			failed = await testNodes(targetId);
 		} finally {
 			validating = false;
 			reload = true;
@@ -339,13 +381,19 @@
 	}
 
 	function openHostKeyReset() {
-		if (!mutationsAvailable || !selectedTarget?.hostKey || validating || resettingHostKey) return;
+		if (
+			!mutationsAvailable ||
+			hostKeyResetBlocked ||
+			!selectedTarget?.hostKey ||
+			validating ||
+			resettingHostKey
+		)
+			return;
 		hostKeyResetTarget = {
 			id: selectedTarget.id,
 			name: selectedTarget.name,
 			revision: selectedTarget.hostKey.revision,
-			fingerprint: selectedTarget.hostKey.fingerprint,
-			nodeId: validationNodeIds[0]
+			fingerprint: selectedTarget.hostKey.fingerprint
 		};
 		hostKeyResetOpen = true;
 	}
@@ -364,11 +412,13 @@
 			resetCommitted = true;
 			hostKeyResetOpen = false;
 			await targets.refetch();
-			const validation = await validateBackupTarget(target.id, target.nodeId);
+			const failed = await testNodes(target.id);
 			if (selectedTargetId !== target.id) return;
-			if (validation.status !== 'success') {
+			if (failed.length > 0) {
 				toast.error(
-					'Host key reset. The connection test failed. Check the target and try Validate again.',
+					clusterEnabled
+						? `Host key reset. The connection test failed on ${failed.join(', ')}. Check the target and try Validate again.`
+						: 'Host key reset. The connection test failed. Check the target and try Validate again.',
 					{
 						position: 'bottom-center'
 					}
@@ -398,8 +448,9 @@
 				onclick={validateTarget}
 				size="sm"
 				variant="outline"
-				class="h-6.5"
-				disabled={!mutationsAvailable || validating || resettingHostKey}
+				class="h-6.5 disabled:pointer-events-auto!"
+				disabled={!mutationsAvailable || !canModify || validating || resettingHostKey}
+				title={canModify ? '' : noPermission}
 			>
 				<SpanWithIcon
 					icon={validating ? 'icon-[mdi--loading]' : 'icon-[mdi--connection]'}
@@ -415,8 +466,9 @@
 				onclick={openHostKeyReset}
 				size="sm"
 				variant="outline"
-				class="h-6.5"
-				disabled={!mutationsAvailable || !selectedTarget?.hostKey || validating || resettingHostKey}
+				class="h-6.5 disabled:pointer-events-auto!"
+				disabled={!mutationsAvailable || !!hostKeyResetBlocked || validating || resettingHostKey}
+				title={hostKeyResetBlocked}
 			>
 				<SpanWithIcon
 					icon="icon-[mdi--key-change]"
@@ -435,8 +487,9 @@
 				}}
 				size="sm"
 				variant="outline"
-				class="h-6.5"
-				disabled={!mutationsAvailable}
+				class="h-6.5 disabled:pointer-events-auto!"
+				disabled={!mutationsAvailable || !canModify}
+				title={canModify ? '' : noPermission}
 			>
 				<SpanWithIcon icon="icon-[mdi--note-edit]" size="h-4 w-4" gap="gap-2" title="Edit" />
 			</Button>
@@ -451,11 +504,8 @@
 				size="sm"
 				variant="outline"
 				class="h-6.5 disabled:pointer-events-auto!"
-				disabled={!mutationsAvailable ||
-					(targets.current.find((target) => target.id === selectedTargetId)?.enabled ?? true)}
-				title={(targets.current.find((target) => target.id === selectedTargetId)?.enabled ?? true)
-					? 'Disable the target before deleting it'
-					: ''}
+				disabled={!mutationsAvailable || !!deleteBlocked}
+				title={deleteBlocked}
 			>
 				<SpanWithIcon icon="icon-[mdi--delete]" size="h-4 w-4" gap="gap-2" title="Delete" />
 			</Button>
@@ -481,8 +531,9 @@
 				activeRows = [];
 			}}
 			size="sm"
-			class="h-6"
-			disabled={!mutationsAvailable}
+			class="h-6 disabled:pointer-events-auto!"
+			disabled={!mutationsAvailable || !canModify}
+			title={canModify ? '' : noPermission}
 		>
 			<div class="flex items-center">
 				<span class="icon-[gg--add] mr-1 h-4 w-4"></span>
@@ -495,13 +546,6 @@
 
 		{@render button('validate')}
 		{@render button('reset-host-key')}
-
-		<Button onclick={() => (reload = true)} size="sm" variant="outline" class="ml-auto h-6 hidden">
-			<div class="flex items-center">
-				<span class="icon-[mdi--refresh] mr-1 h-4 w-4"></span>
-				<span>Refresh</span>
-			</div>
-		</Button>
 	</div>
 	<div class="flex h-full flex-col overflow-hidden">
 		<TreeTable
@@ -528,7 +572,8 @@
 	bind:enabled={targetModal.enabled}
 	bind:reload
 	{selectedTarget}
-	disabled={!mutationsAvailable}
+	targets={targets.current}
+	disabled={!mutationsAvailable || !canModify}
 />
 
 <AlertDialog

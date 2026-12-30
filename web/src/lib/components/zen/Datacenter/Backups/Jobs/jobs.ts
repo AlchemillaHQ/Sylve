@@ -12,6 +12,7 @@ import type { BackupJobInput } from '$lib/api/cluster/backups';
 import type { BackupJob, BackupJobMode } from '$lib/types/cluster/backups';
 import type { APIResponse } from '$lib/types/common';
 import { parseGuestFromDatasetPath } from '$lib/utils/backup-jobs-page-state';
+import { clusterForwardError } from '$lib/utils/cluster';
 import { cronToHuman, dateToAgo } from '$lib/utils/time';
 import type { BackupData } from '../data.svelte';
 import { errorText, type Tone } from '../shared';
@@ -238,8 +239,16 @@ export function nextRun(job: BackupJob, now = Date.now()): { text: string; overd
 export function retention(job: BackupJob): { label: string; detail: string; tone: Tone | '' } {
 	const keep = job.pruneKeepLast;
 	const generations =
-		job.pruneKeepGenerations > 0 ? ` · ${job.pruneKeepGenerations} archived kept` : '';
-	if (keep <= 0) return { label: 'Keep All', detail: 'Never pruned', tone: 'warning' };
+		job.pruneTarget && job.pruneKeepGenerations > 0
+			? ` · ${job.pruneKeepGenerations} archived kept`
+			: '';
+	if (keep <= 0) {
+		return {
+			label: 'Keep All',
+			detail: generations ? `Snapshots never pruned${generations}` : 'Never pruned',
+			tone: 'warning'
+		};
+	}
 	return {
 		label: `Keep ${keep}`,
 		detail: `${job.pruneTarget ? 'Here and on the target' : 'Here only'}${generations}`,
@@ -268,6 +277,14 @@ export function jobInput(job: BackupJob, change: Partial<BackupJobInput> = {}): 
 }
 
 const REASONS: [RegExp, string][] = [
+	[/reserved_managed_scope/, 'Pool roots and Sylve’s own datasets can’t be backed up as a dataset'],
+	[/contains_managed_guest/, 'It holds a jail, VM or container. Back that up instead.'],
+	[/_backup_requires_recursive/, 'This backup has to include child datasets'],
+	[
+		/requires_registered_canonical_root|_root_dataset_unresolved/,
+		'Sylve can’t find that guest’s dataset on the node'
+	],
+	[/managed_\w+_inventory_(failed|unavailable)/, 'The node couldn’t list its guests. Try again.'],
 	[/restore_guest_id_conflict/, 'Another node has a guest with the same ID'],
 	[/restore_guest_identity_unavailable/, 'The cluster can’t check guest IDs right now'],
 	[/restore_encryption_key_register_failed/, 'The passphrase couldn’t be used'],
@@ -278,7 +295,7 @@ const REASONS: [RegExp, string][] = [
 	],
 	[/backup_target_disabled/, 'The target is disabled. Enable it first.'],
 	[/backup_job_already_running|backup_job_running/, 'It’s already running'],
-	[/dest_suffix_already_in_use/, 'Another job already backs this up to the same target'],
+	[/dest_suffix_already_in_use/, 'Another job already uses that destination on the target'],
 	[/_immutable/, 'The source, node and target can’t change. Create a new job instead.'],
 	[/invalid_cron_expr/, 'The schedule isn’t a valid cron expression'],
 	[/source_dataset|jail_root_dataset/, 'The source isn’t a valid dataset'],
@@ -310,6 +327,8 @@ export function jobError(
 	fallback: string
 ): string {
 	const raw = errorText(response).toLowerCase();
+	const forwarded = clusterForwardError(raw);
+	if (forwarded) return forwarded;
 	for (const [pattern, message] of REASONS) if (pattern.test(raw)) return message;
 	if (/ssh|backup_root|backup_pool|host_key|target_readiness|target_validation/.test(raw)) {
 		const reason = targetError(raw);
