@@ -579,7 +579,7 @@
 									bind:value={form.translateTo}
 									data={hostTargetOptions}
 									classes="space-y-1"
-									placeholder="Host/FQDN object, IP, or (igb0)"
+									placeholder="Host or FQDN object, IP, or (igb0)"
 									width="w-full"
 									allowCustom={true}
 								/>
@@ -628,7 +628,7 @@
 							bind:value={form.dnatTarget}
 							data={hostTargetOptions}
 							classes="space-y-1"
-							placeholder="Host/FQDN object, IP, or (igb1.3)"
+							placeholder="Host or FQDN object, IP, or (igb1.3)"
 							width="w-full"
 							allowCustom={true}
 						/>

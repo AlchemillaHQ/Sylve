@@ -106,7 +106,8 @@ function validateFamilyAgainstRawAddress(
 	allowCIDR: boolean,
 	allowAnyLiteral: boolean,
 	fieldLabel: string,
-	allowDynamic = true
+	allowDynamic = true,
+	invalidMessage = `${fieldLabel} is not a valid IP/CIDR value`
 ): string | null {
 	const v = String(value ?? '').trim();
 	if (!v) return null;
@@ -120,7 +121,7 @@ function validateFamilyAgainstRawAddress(
 	const isV6CIDR = isValidIPv6(v, true);
 
 	if (!(isV4 || isV6 || isV4CIDR || isV6CIDR)) {
-		return `${fieldLabel} is not a valid IP/CIDR value`;
+		return invalidMessage;
 	}
 
 	if (!allowCIDR && (isV4CIDR || isV6CIDR)) {
@@ -135,6 +136,10 @@ function validateFamilyAgainstRawAddress(
 	}
 
 	return null;
+}
+
+function natTargetInvalidMessage(fieldLabel: string): string {
+	return `${fieldLabel} must be an IP, (interface), or a Host or FQDN object. For a hostname, create an FQDN object.`;
 }
 
 function parsePortToken(value: string): boolean {
@@ -452,7 +457,9 @@ export function validateFirewallNATRulePayload(
 		addressFamily,
 		false,
 		false,
-		'Translate target'
+		'Translate target',
+		true,
+		natTargetInvalidMessage('Translate target')
 	);
 	if (translateError) return { valid: false, error: translateError };
 	const dnatTargetError = validateFamilyAgainstRawAddress(
@@ -460,7 +467,9 @@ export function validateFirewallNATRulePayload(
 		addressFamily,
 		false,
 		false,
-		'DNAT target'
+		'DNAT target',
+		true,
+		natTargetInvalidMessage('DNAT target')
 	);
 	if (dnatTargetError) return { valid: false, error: dnatTargetError };
 

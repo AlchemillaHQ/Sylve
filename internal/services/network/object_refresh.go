@@ -263,12 +263,18 @@ func (s *Service) refreshObjectResolutions(object *networkModels.Object) (bool, 
 			if fqdn == "" {
 				continue
 			}
-			resolved, err := refreshNetworkObjectFQDN(ctx, fqdn)
+			resolved, err := s.dhcpNameAddresses(fqdn)
 			if err != nil {
-				if errors.Is(err, context.DeadlineExceeded) || errors.Is(ctx.Err(), context.DeadlineExceeded) {
-					return false, networkObjectUpstream("network_object_refresh_timeout", err)
+				return false, err
+			}
+			if len(resolved) == 0 {
+				resolved, err = refreshNetworkObjectFQDN(ctx, fqdn)
+				if err != nil {
+					if errors.Is(err, context.DeadlineExceeded) || errors.Is(ctx.Err(), context.DeadlineExceeded) {
+						return false, networkObjectUpstream("network_object_refresh_timeout", err)
+					}
+					return false, networkObjectUpstream("network_object_source_unavailable", err)
 				}
-				return false, networkObjectUpstream("network_object_source_unavailable", err)
 			}
 			values = append(values, resolved...)
 		}
@@ -431,13 +437,19 @@ func (s *Service) RefreshDynamicObjects() (bool, error) {
 		return false, err
 	}
 
-	changedIDs := []uint{}
 	now := time.Now().UTC()
-	for i := range objects {
-		if !objectRefreshDue(objects[i].LastRefreshAt, objects[i].RefreshIntervalSeconds, now) {
-			continue
+	due := objects[:0]
+	for _, object := range objects {
+		if objectRefreshDue(object.LastRefreshAt, object.RefreshIntervalSeconds, now) {
+			due = append(due, object)
 		}
+	}
+	return s.refreshObjects(due)
+}
 
+func (s *Service) refreshObjects(objects []networkModels.Object) (bool, error) {
+	changedIDs := []uint{}
+	for i := range objects {
 		updated, err := s.refreshObjectResolutions(&objects[i])
 		if err != nil {
 			_ = s.DB.Model(&networkModels.Object{}).Where("id = ?", objects[i].ID).Update("last_refresh_error", err.Error()).Error
@@ -563,6 +575,8 @@ func (s *Service) validateFirewallTrafficObjectChange(candidate *networkModels.O
 }
 
 func (s *Service) StartObjectRefreshWorker(ctx context.Context) {
+	go s.watchDHCPNames(ctx)
+
 	ticker := time.NewTicker(defaultObjectRefreshInterval)
 	defer ticker.Stop()
 

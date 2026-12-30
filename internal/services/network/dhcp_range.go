@@ -436,5 +436,6 @@ func (s *Service) applyDHCPMutation(operation string, mutate func(*gorm.DB) (boo
 		return fmt.Errorf("%s_commit_transaction: %w", operation, err)
 	}
 	transactionOpen = false
+	s.notifyDHCPNamesChanged()
 	return nil
 }

@@ -115,6 +115,7 @@ type Service struct {
 	interfaceReferenceCoordinator *interfaceref.Coordinator
 	wireGuardUDPPortInUse         func(port int) bool
 	dhcpRuntime                   dhcpRuntimeOperations
+	dhcpNamesChanged              chan struct{}
 	globalConfigRuntime           globalConfigRuntimeOperations
 	hostInterfaceL3Eligibility    func(*iface.Interface) string
 
@@ -155,6 +156,7 @@ func NewNetworkService(db *gorm.DB, telemetryDB *gorm.DB, libvirt libvirtService
 		LibVirt:              libvirt,
 		firewallTelemetry:    newFirewallTelemetryRuntime(),
 		wgClientMetricsCache: make(map[uint]*wgClientMetricsCache),
+		dhcpNamesChanged:     make(chan struct{}, 1),
 	}
 
 	svc.ensureListSnapshotMigration()

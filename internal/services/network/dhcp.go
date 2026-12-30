@@ -216,6 +216,7 @@ func (s *Service) SaveConfig(req *networkServiceInterfaces.ModifyDHCPConfigReque
 		return fmt.Errorf("commit_dhcp_config: %w", err)
 	}
 	transactionOpen = false
+	s.notifyDHCPNamesChanged()
 
 	return nil
 }
@@ -407,12 +408,14 @@ func (s *Service) WriteDHCPConfig() error {
 		s.restoreDHCPRuntimeAfterFailure(snapshot, "restart_failed")
 		return fmt.Errorf("restart_dnsmasq: %w", err)
 	}
+	s.notifyDHCPNamesChanged()
 	return nil
 }
 
 func (s *Service) ApplyDHCPServiceState(enabled bool) error {
 	s.dhcpRuntimeMutex.Lock()
 	defer s.dhcpRuntimeMutex.Unlock()
+	defer s.notifyDHCPNamesChanged()
 
 	if !enabled {
 		return s.stopDNSMasq()
