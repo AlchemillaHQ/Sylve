@@ -64,6 +64,11 @@ func (e *backupJobSafetyRejectionError) Error() string {
 	return strings.TrimSpace(e.Reason)
 }
 
+func IsBackupJobSafetyRejection(err error) bool {
+	var rejection *backupJobSafetyRejectionError
+	return errors.As(err, &rejection)
+}
+
 type BackupJobSafetyValidationResult struct {
 	NodeID          string `json:"nodeId"`
 	Valid           bool   `json:"valid"`
@@ -501,14 +506,6 @@ func (s *Service) backupJobPreviousPlacementFence(
 		return nil, err
 	}
 	return &fence, nil
-}
-
-func (s *Service) validateBackupJobOnRunner(
-	ctx context.Context,
-	job *clusterModels.BackupJob,
-	authorization BackupJobPlacementAuthorization,
-) (BackupJobSafetyValidationResult, *clusterModels.BackupJobPlacementFence, error) {
-	return s.validateBackupJobOnRunnerWithTarget(ctx, job, authorization, true)
 }
 
 func (s *Service) validateBackupJobOnRunnerWithTarget(

@@ -239,8 +239,16 @@
 			field: 'pruneKeepLast',
 			title: 'Prune',
 			formatter: (cell: CellComponent) => {
+				const row = cell.getRow().getData() as {
+					pruneTarget?: boolean;
+					pruneKeepGenerations?: number;
+				};
 				const value = Number(cell.getValue() || 0);
-				return value > 0 ? `Keep ${value}` : 'Off';
+				const generations = Number(row.pruneKeepGenerations || 0);
+				const snapshots = value > 0 ? `Keep ${value}` : 'Off';
+				return row.pruneTarget && generations > 0
+					? `${snapshots} · ${generations} archived`
+					: snapshots;
 			}
 		},
 		{
@@ -282,6 +290,7 @@
 				destSuffix: job.destSuffix || '',
 				pruneKeepLast: job.pruneKeepLast || 0,
 				pruneTarget: job.pruneTarget || false,
+				pruneKeepGenerations: job.pruneKeepGenerations || 0,
 				cronExpr: job.cronExpr,
 				enabled: job.enabled,
 				encrypted: job.encrypted || false,

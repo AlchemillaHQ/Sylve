@@ -773,14 +773,14 @@ under sponsorship from the FreeBSD Foundation.
 		{@render number(
 			'keepGenerations',
 			'Archived Chains to Keep',
-			'When a backup has to start over with a full copy, the old chain is archived on the target. This many archived chains are kept. 0 keeps them all.'
+			'When a backup has to start over with a full copy, the old chain is archived on the target. With Prune on Target on, this many archived chains are kept. 0 keeps them all.'
 		)}
 	</div>
 	<div class="grid gap-2 sm:grid-cols-2">
 		<Toggle
 			id="{id}-pruneTarget"
 			label="Prune on Target"
-			help="Also delete old snapshots on the target, keeping the same number. When off, the target keeps every backup."
+			help="Also delete old snapshots and archived chains on the target, keeping the numbers above. When off, the target keeps every backup."
 			checked={draft.pruneTarget}
 			disabled={saving}
 			onChange={(value) => (draft.pruneTarget = value)}

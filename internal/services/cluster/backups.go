@@ -366,7 +366,7 @@ func (s *Service) ProposeBackupJobCreateContext(
 		return fmt.Errorf("new_backup_job_id_failed: %w", err)
 	}
 
-	job, fence, err := s.buildBackupJob(ctx, id, input, BackupJobPlacementAuthorization{})
+	job, fence, err := s.buildBackupJob(ctx, id, input, BackupJobPlacementAuthorization{}, true)
 	if err != nil {
 		return err
 	}
@@ -434,7 +434,10 @@ func (s *Service) ProposeBackupJobUpdateContext(
 	if err != nil {
 		return err
 	}
-	job, fence, err := s.buildBackupJob(ctx, id, input, authorization)
+	enabled := input.Enabled == nil || *input.Enabled
+	validateTarget := enabled &&
+		(!existing.Enabled || strings.TrimSpace(existing.RunnerNodeID) != proposedIdentity.RunnerNodeID)
+	job, fence, err := s.buildBackupJob(ctx, id, input, authorization, validateTarget)
 	if err != nil {
 		return err
 	}
@@ -442,7 +445,7 @@ func (s *Service) ProposeBackupJobUpdateContext(
 		job.Encrypted = existing.Encrypted
 	}
 	targetReadiness := job.TargetReadinessReceipt
-	if targetReadiness == nil {
+	if validateTarget && targetReadiness == nil {
 		return fmt.Errorf("backup_target_readiness_job_receipt_missing")
 	}
 	if strings.TrimSpace(existing.RunnerNodeID) != strings.TrimSpace(job.RunnerNodeID) {
@@ -476,6 +479,7 @@ func (s *Service) buildBackupJob(
 	id uint,
 	input clusterServiceInterfaces.BackupJobReq,
 	authorization BackupJobPlacementAuthorization,
+	validateTarget bool,
 ) (*clusterModels.BackupJob, *clusterModels.BackupJobPlacementFence, error) {
 	if ctx == nil {
 		ctx = context.Background()
@@ -600,7 +604,7 @@ func (s *Service) buildBackupJob(
 	}
 	*dataset = parsedDataset.String()
 
-	validation, placementFence, err := s.validateBackupJobOnRunner(ctx, job, authorization)
+	validation, placementFence, err := s.validateBackupJobOnRunnerWithTarget(ctx, job, authorization, validateTarget)
 	if err != nil {
 		return nil, nil, err
 	}

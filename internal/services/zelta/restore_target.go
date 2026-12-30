@@ -962,7 +962,7 @@ func (s *Service) runRestoreVM(ctx context.Context, request restoreRequest) (ret
 		return fmt.Errorf("acquire_vm_restore_fence_failed: restore_fence_schema_unavailable")
 	}
 	defer func() {
-		if vmRestoreFence == nil || retErr == nil {
+		if vmRestoreFence == nil {
 			return
 		}
 		if releaseErr := vmRestoreFence.release(); releaseErr != nil {
@@ -1057,13 +1057,6 @@ func (s *Service) runRestoreVM(ctx context.Context, request restoreRequest) (ret
 	}
 
 	s.cleanupRestoreArchives(ctx, applied)
-	if vmRestoreFence != nil {
-		if releaseErr := vmRestoreFence.release(); releaseErr != nil {
-			return fmt.Errorf("release_vm_restore_fence_failed: %w", releaseErr)
-		}
-		vmRestoreFence = nil
-	}
-
 	return nil
 }
 

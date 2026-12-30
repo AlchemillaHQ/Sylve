@@ -1031,6 +1031,7 @@
 					label="Prune on target"
 					bind:checked={form.pruneTarget}
 					classes="flex items-center gap-2"
+					title="Also delete old snapshots and archived generations on the target. When off, the target keeps every backup."
 				/>
 
 				<CustomCheckbox
@@ -1144,7 +1145,7 @@
 					<li>
 						Archived generations:
 						<code class="rounded bg-background px-1"
-							>{Number.parseInt(form.pruneKeepGenerations || '0', 10) > 0
+							>{form.pruneTarget && Number.parseInt(form.pruneKeepGenerations || '0', 10) > 0
 								? `Keep newest ${Number.parseInt(form.pruneKeepGenerations || '0', 10)}`
 								: 'Keep all'}</code
 						>

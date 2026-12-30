@@ -70,8 +70,8 @@ func TestValidateBackupJobOnRunnerCanSkipDisabledTargetConnectivity(t *testing.T
 		t.Fatalf("unexpected disabled-job validation receipt: %+v", result)
 	}
 
-	_, _, err = service.validateBackupJobOnRunner(
-		context.Background(), job, BackupJobPlacementAuthorization{},
+	_, _, err = service.validateBackupJobOnRunnerWithTarget(
+		context.Background(), job, BackupJobPlacementAuthorization{}, true,
 	)
 	if err == nil || !strings.Contains(err.Error(), "backup_target_not_found") {
 		t.Fatalf("enabled target validation error = %v", err)

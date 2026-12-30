@@ -319,6 +319,9 @@ under sponsorship from the FreeBSD Foundation.
 						</li>
 					{:else}
 						<li>It goes back to how it was on {pointDate(point)}.</li>
+						{#if original.mode === 'jail' || original.mode === 'vm'}
+							<li>If it’s running, it’s stopped for the restore and started again afterwards.</li>
+						{/if}
 						<li>Its local snapshots are deleted. The backups on {target} stay as they are.</li>
 					{/if}
 					{#if point.childCount > 0 && original.mode !== 'container'}

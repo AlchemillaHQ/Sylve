@@ -542,6 +542,12 @@
 							</li>
 						{:else}
 							<li>The current dataset is replaced in place with the selected restore point</li>
+							{#if selectedJob?.mode === 'jail' || selectedJob?.mode === 'vm'}
+								<li>
+									A running {selectedJob.mode === 'vm' ? 'VM' : 'jail'} is stopped for the restore and
+									started again afterwards
+								</li>
+							{/if}
 							<li>All local snapshots of the replaced dataset are permanently removed</li>
 						{/if}
 						<li>
