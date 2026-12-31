@@ -7936,6 +7936,12 @@
                         "name": "id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Finish the delete when only offline targets couldn't be cleaned; their copies are quarantined when they return",
+                        "name": "skipOfflineTargets",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -46822,8 +46828,7 @@
                     "type": "string"
                 },
                 "name": {
-                    "type": "string",
-                    "minLength": 2
+                    "type": "string"
                 },
                 "poolCapacityPct": {
                     "type": "integer"

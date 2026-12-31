@@ -6507,7 +6507,6 @@ definitions:
       guestType:
         type: string
       name:
-        minLength: 2
         type: string
       poolCapacityPct:
         type: integer
@@ -20282,6 +20281,11 @@ paths:
         name: id
         required: true
         type: integer
+      - description: Finish the delete when only offline targets couldn't be cleaned;
+          their copies are quarantined when they return
+        in: query
+        name: skipOfflineTargets
+        type: boolean
       produces:
       - application/json
       responses:
