@@ -36,6 +36,7 @@ import (
 	libvirtServiceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services/libvirt"
 	"github.com/alchemillahq/sylve/internal/logger"
 	networkAttachment "github.com/alchemillahq/sylve/internal/network/attachment"
+	notifier "github.com/alchemillahq/sylve/internal/notifications"
 	clusterService "github.com/alchemillahq/sylve/internal/services/cluster"
 	jailService "github.com/alchemillahq/sylve/internal/services/jail"
 	"github.com/alchemillahq/sylve/internal/services/libvirt"
@@ -4589,6 +4590,40 @@ func (s *Service) logCrashRecoveryWarning(policy *clusterModels.ReplicationPolic
 	s.crashRecoveryWarnings[policy.ID] = reason
 	s.failoverWarningMu.Unlock()
 	logger.L.Warn().Err(err).Uint("policy_id", policy.ID).Uint("guest_id", policy.GuestID).Msg(message)
+	s.notifyReplicationGuestDown(policy, err, message)
+}
+
+func (s *Service) notifyReplicationGuestDown(policy *clusterModels.ReplicationPolicy, err error, message string) {
+	outcome := "Sylve couldn't move it to another node."
+	switch message {
+	case "replication_guest_crashed_manual_failover_mode_no_auto_action":
+		outcome = "Failover is manual, so it stays down until an admin acts."
+	case "replication_crash_recovery_no_failover_target":
+		outcome = "No target is ready to take it over."
+	}
+	body := fmt.Sprintf("Replication policy %q, %s %d: the guest stopped and its restart attempts are used up. %s",
+		policy.Name, policy.GuestType, policy.GuestID, outcome)
+	if err != nil {
+		body += " " + err.Error()
+	}
+	host, _ := os.Hostname()
+	notifyCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if _, notifyErr := notifier.Emit(notifyCtx, notifier.EventInput{
+		Kind:        "replication.crash",
+		Title:       fmt.Sprintf("Protected guest is down (%s)", host),
+		Body:        body,
+		Severity:    "critical",
+		Source:      "replication.crash_recovery",
+		Fingerprint: fmt.Sprintf("replication-crash-%d-%s", policy.ID, message),
+		Metadata: map[string]string{
+			"policy_id": fmt.Sprint(policy.ID),
+			"guest_id":  fmt.Sprint(policy.GuestID),
+			"node":      s.localNodeID(),
+		},
+	}); notifyErr != nil {
+		logger.L.Warn().Err(notifyErr).Uint("policy_id", policy.ID).Msg("replication_crash_notification_failed")
+	}
 }
 
 func replicationFailoverWarningKey(ownerNodeID, message string) string {
@@ -10572,6 +10607,17 @@ func (s *Service) recoverCrashedReplicationGuests(ctx context.Context) error {
 				s.crashMissesReset(policy.ID)
 				continue
 			}
+			if s.replicationVMPoweredOffByGuest(policy.GuestID) {
+				if err := s.VM.SetActionDate(*vm, "shutdown"); err != nil {
+					logger.L.Warn().Err(err).Uint("policy_id", policy.ID).Uint("guest_id", policy.GuestID).
+						Msg("replication_crash_recovery_guest_poweroff_record_failed")
+					continue
+				}
+				logger.L.Info().Uint("policy_id", policy.ID).Uint("guest_id", policy.GuestID).
+					Msg("replication_guest_powered_off_from_inside_left_stopped")
+				s.crashMissesReset(policy.ID)
+				continue
+			}
 		}
 
 		crashLimit := policy.CrashRestartMax
@@ -10635,6 +10681,19 @@ func (s *Service) recoverCrashedReplicationGuests(ctx context.Context) error {
 	s.checkLocalPoolHealth(ctx, localNodeID)
 
 	return nil
+}
+
+type vmShutoffReasonReader interface {
+	DomainShutoffReason(rid uint) (libvirtServiceInterfaces.DomainStateReason, error)
+}
+
+func (s *Service) replicationVMPoweredOffByGuest(rid uint) bool {
+	reader, ok := s.VM.(vmShutoffReasonReader)
+	if !ok {
+		return false
+	}
+	reason, err := reader.DomainShutoffReason(rid)
+	return err == nil && reason == libvirtServiceInterfaces.DomainReasonShutoffShutdown
 }
 
 func shouldAttemptLocalCrashRestart(crashObservation uint64, crashLimit int) bool {

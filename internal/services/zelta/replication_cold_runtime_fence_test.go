@@ -55,6 +55,7 @@ type noEmergencyJailRuntimeCapability struct {
 var (
 	_ emergencyVMRuntimeFencer   = (*libvirtService.Service)(nil)
 	_ emergencyJailRuntimeFencer = (*jailService.Service)(nil)
+	_ vmShutoffReasonReader      = (*libvirtService.Service)(nil)
 )
 
 func TestEmergencyStopAllManagedGuestRuntimesCallsBothAndJoinsErrors(t *testing.T) {
