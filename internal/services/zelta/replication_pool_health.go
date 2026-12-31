@@ -416,31 +416,44 @@ func (s *Service) noteReplicationPoolNotice(
 	if s.poolHealthNotices == nil {
 		s.poolHealthNotices = make(map[string]string)
 	}
+	if s.poolHealthEvents == nil {
+		s.poolHealthEvents = make(map[string]string)
+	}
 	key := replicationPoolHealthCounterKey(policy.ID, pool) + suffix
+	if s.poolHealthNotices[key] == condition && s.poolHealthEvents[key] == condition {
+		return
+	}
+	if condition == "" {
+		s.poolHealthNotices[key], s.poolHealthEvents[key] = "", ""
+		return
+	}
+
+	localNodeID := s.localNodeID()
+	if s.poolHealthEvents[key] != condition {
+		now := s.now().UTC()
+		eventCtx, cancelEvent := context.WithTimeout(context.Background(), 15*time.Second)
+		_, err := s.Cluster.RecordLocalReplicationEvent(eventCtx, clusterModels.ReplicationEvent{
+			PolicyID:    &policy.ID,
+			EventType:   "pool_health",
+			Status:      replicationEventStatusDegraded,
+			Message:     "replication_pool_" + condition,
+			Error:       title,
+			GuestType:   policy.GuestType,
+			GuestID:     policy.GuestID,
+			StartedAt:   now,
+			CompletedAt: &now,
+		})
+		cancelEvent()
+		if err != nil {
+			logger.L.Warn().Err(err).Uint("policy_id", policy.ID).Msg("replication_pool_health_event_failed")
+		} else {
+			s.poolHealthEvents[key] = condition
+		}
+	}
 	if s.poolHealthNotices[key] == condition {
 		return
 	}
 	s.poolHealthNotices[key] = condition
-	if condition == "" {
-		return
-	}
-
-	now := s.now().UTC()
-	localNodeID := s.localNodeID()
-	if _, err := s.Cluster.CreateOrUpdateReplicationEvent(clusterModels.ReplicationEvent{
-		PolicyID:     &policy.ID,
-		EventType:    "pool_health",
-		Status:       replicationEventStatusDegraded,
-		Message:      "replication_pool_" + condition,
-		Error:        title,
-		SourceNodeID: localNodeID,
-		GuestType:    policy.GuestType,
-		GuestID:      policy.GuestID,
-		StartedAt:    now,
-		CompletedAt:  &now,
-	}); err != nil {
-		logger.L.Warn().Err(err).Uint("policy_id", policy.ID).Msg("replication_pool_health_event_failed")
-	}
 
 	host, _ := os.Hostname()
 	notifyCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)

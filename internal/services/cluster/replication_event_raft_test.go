@@ -9,6 +9,8 @@
 package cluster
 
 import (
+	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
@@ -164,4 +166,42 @@ func TestIntegrationRaftRetentionConvergesOrphanCleanup(t *testing.T) {
 		}
 		return true
 	})
+}
+
+func TestIntegrationFollowerRecordsItsOwnReplicationEvents(t *testing.T) {
+	nodes := setupClusterRaftTestNodes(t, 3, &clusterModels.ReplicationTransitionEvent{})
+	leader := waitForClusterRaftLeader(t, nodes, 8*time.Second)
+	var follower *clusterRaftTestNode
+	for _, node := range nodes {
+		if node != leader && follower == nil {
+			follower = node
+		}
+	}
+	routeTestPeerRequests(nodes)
+
+	policyID := uint(11)
+	eventID, err := follower.service.RecordLocalReplicationEvent(t.Context(), clusterModels.ReplicationEvent{
+		PolicyID: &policyID, EventType: "pool_health", Status: "degraded",
+		Message: "replication_pool_full", SourceNodeID: leader.id, StartedAt: time.Now().UTC(),
+	})
+	if err != nil {
+		t.Fatalf("record event from a follower: %v", err)
+	}
+	var stored clusterModels.ReplicationTransitionEvent
+	if err := follower.service.DB.First(&stored, eventID).Error; err != nil {
+		t.Fatalf("event on the follower right after recording: %v", err)
+	}
+	if stored.SourceNodeID != follower.id || stored.EventType != "pool_health" {
+		t.Fatalf("stored event = %+v, want a pool_health event from %s", stored, follower.id)
+	}
+
+	forged := clusterModels.ReplicationTransitionEvent{
+		ID: eventID + 1, EventType: "pool_health", Status: "degraded", SourceNodeID: leader.id, StartedAt: time.Now().UTC(),
+	}
+	raw, _ := json.Marshal(forged)
+	cmd := clusterModels.Command{Type: "replication_transition_event", Action: "create", Data: raw}
+	if _, err := leader.service.ApplyPeerProposal(t.Context(), follower.id, cmd); err == nil ||
+		!strings.Contains(err.Error(), "raft_command_issuer_mismatch") {
+		t.Fatalf("an event naming another node was accepted: %v", err)
+	}
 }

@@ -165,6 +165,7 @@ type Service struct {
 	poolCapacityHits    map[string]int
 	poolHandoffAt       map[uint]time.Time
 	poolHealthNotices   map[string]string
+	poolHealthEvents    map[string]string
 	relinquishMu        sync.Mutex
 	relinquishedRunning map[uint]replicationRelinquishedGuest
 	failoverWarningMu   sync.Mutex

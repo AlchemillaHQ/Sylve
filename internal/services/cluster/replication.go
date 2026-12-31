@@ -1002,11 +1002,39 @@ func (s *Service) UpdateReplicationPolicyProtectionState(
 }
 
 func (s *Service) CreateOrUpdateReplicationEvent(event clusterModels.ReplicationEvent) (uint, error) {
+	action, transition, err := s.prepareReplicationTransitionEvent(event)
+	if err != nil {
+		return 0, err
+	}
+	if err := s.apply("replication_transition_event", action, transition); err != nil {
+		return 0, err
+	}
+	return transition.ID, nil
+}
+
+func (s *Service) RecordLocalReplicationEvent(ctx context.Context, event clusterModels.ReplicationEvent) (uint, error) {
+	if event.ID != 0 {
+		return 0, fmt.Errorf("local_replication_event_must_be_new")
+	}
+	event.SourceNodeID = s.LocalNodeID()
+	_, transition, err := s.prepareReplicationTransitionEvent(event)
+	if err != nil {
+		return 0, err
+	}
+	if err := s.Propose(ctx, "replication_transition_event", "create", transition); err != nil {
+		return 0, err
+	}
+	return transition.ID, nil
+}
+
+func (s *Service) prepareReplicationTransitionEvent(
+	event clusterModels.ReplicationEvent,
+) (string, clusterModels.ReplicationTransitionEvent, error) {
 	action := "create"
 	if event.ID == 0 {
 		id, err := s.newRaftObjectID()
 		if err != nil {
-			return 0, fmt.Errorf("new_replication_transition_event_id_failed: %w", err)
+			return "", clusterModels.ReplicationTransitionEvent{}, fmt.Errorf("new_replication_transition_event_id_failed: %w", err)
 		}
 		event.ID = id
 	} else {
@@ -1020,11 +1048,7 @@ func (s *Service) CreateOrUpdateReplicationEvent(event clusterModels.Replication
 		event.CreatedAt = decidedAt
 	}
 	event.UpdatedAt = decidedAt
-	transition := clusterModels.ReplicationTransitionEventFromEvent(event)
-	if err := s.apply("replication_transition_event", action, transition); err != nil {
-		return 0, err
-	}
-	return event.ID, nil
+	return action, clusterModels.ReplicationTransitionEventFromEvent(event), nil
 }
 
 func (s *Service) ListReplicationEvents(limit int, policyID uint) ([]clusterModels.ReplicationEvent, error) {
