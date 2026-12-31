@@ -550,8 +550,16 @@ const MESSAGES: [string, string][] = [
 	],
 	['replication_target_same_as_owner', 'Choose a node other than the active one.'],
 	[
+		'replication_policy_delete_owner_cleanup_failed',
+		'The active node couldn’t clean up, so the policy can’t be deleted past offline targets. Try again once it answers.'
+	],
+	[
+		'replication_policy_delete_failed_target_online',
+		'A target that couldn’t be cleaned up is online, so Sylve won’t skip it. Retry the cleanup once it answers.'
+	],
+	[
 		'replication_policy_delete_cleanup_incomplete',
-		'Cleanup didn’t finish, so the policy stays disabled. Try again when every node is online.'
+		'Cleanup didn’t finish, so the policy stays disabled. Try again when every node is online, or delete it past the offline targets.'
 	],
 	[
 		'cannot_delete_policy_during_failover',

@@ -277,7 +277,8 @@
 	let query = $state('');
 	let activeRows: Row[] | null = $state(null);
 	let deleteModalOpen = $state(false);
-	let policyDeleting = $state(false);
+	let deletingPolicyIds = $state<number[]>([]);
+	let deletePastOffline = $state(false);
 	let pendingPolicyDelete = $state<PendingPolicyDelete | null>(null);
 	let failoverModalOpen = $state(false);
 	let policySaving = $state(false);
@@ -909,7 +910,9 @@
 			? noPermission
 			: selectedPolicy && moving(selectedPolicy)
 				? 'Wait until the guest has finished moving'
-				: ''
+				: selectedPolicy && deletingPolicyIds.includes(selectedPolicy.id)
+					? 'The policy is being deleted'
+					: ''
 	);
 
 	let failoverNeedsOwnerOff = $derived(
@@ -1682,47 +1685,56 @@
 			name: selectedPolicy.name,
 			protectionState: selectedPolicy.protectionState || ''
 		};
+		deletePastOffline = false;
 		deleteModalOpen = true;
 	}
 
 	function closeDeletePolicyModal() {
-		if (policyDeleting) return;
 		deleteModalOpen = false;
 		pendingPolicyDelete = null;
+		deletePastOffline = false;
 	}
 
-	async function removePolicy() {
+	function removePolicy() {
 		const target = pendingPolicyDelete;
-		if (policyDeleting || !target) return;
+		if (!target || deletingPolicyIds.includes(target.id)) return;
+		const skipOffline = target.protectionState === 'deleting' && deletePastOffline;
+		closeDeletePolicyModal();
+		void deletePolicy(target, skipOffline);
+	}
 
-		policyDeleting = true;
+	async function deletePolicy(target: PendingPolicyDelete, skipOffline: boolean) {
+		deletingPolicyIds = [...deletingPolicyIds, target.id];
+		toast.info(`Deleting ${target.name}…`, { position: 'bottom-center' });
 		try {
-			const result = await deleteReplicationPolicy(target.id);
+			const result = await deleteReplicationPolicy(target.id, skipOffline);
 			if (result.status === 'success') {
 				const remainingPolicies = policies.filter((policy) => policy.id !== target.id);
 				policyRefreshGeneration += 1;
 				policies = remainingPolicies;
 				activeRows = [];
-				deleteModalOpen = false;
-				pendingPolicyDelete = null;
 				await Promise.all([
 					updateCache('replication-policies', remainingPolicies),
 					removeCache('replication-events')
 				]);
-				toast.success('Policy deleted', { position: 'bottom-center' });
+				toast.success(
+					result.message === 'replication_policy_deleted_with_offline_targets'
+						? `${target.name} deleted. Copies on offline targets are quarantined when they come back.`
+						: `${target.name} deleted`,
+					{ position: 'bottom-center' }
+				);
 				return;
 			}
 
 			handleAPIError(result);
 			if (isPolicyDeleteCleanupIncomplete(result.message || '', result.error || '')) {
-				pendingPolicyDelete = { ...target, protectionState: 'deleting' };
 				reload = true;
 			}
 			toast.error(
-				replicationError(
+				`${target.name}: ${replicationError(
 					result,
 					'The policy couldn’t be deleted. Check the cluster’s status, then try again.'
-				),
+				)}`,
 				{ position: 'bottom-center' }
 			);
 		} catch (error) {
@@ -1732,7 +1744,7 @@
 				{ position: 'bottom-center' }
 			);
 		} finally {
-			policyDeleting = false;
+			deletingPolicyIds = deletingPolicyIds.filter((id) => id !== target.id);
 		}
 	}
 
@@ -2649,15 +2661,23 @@
 		? `Replication policy <span class="font-semibold">${escapeHtml(pendingPolicyDelete.name)}</span> is already disabled for deletion. Retry cleanup of its standby replicas and policy-owned HA snapshots. The active VM or jail data will be preserved.`
 		: `This will permanently delete replication policy <span class="font-semibold">${escapeHtml(pendingPolicyDelete?.name || '')}</span>, its standby replicas, and HA snapshots owned by this policy. The active VM or jail data will be preserved.`}
 	confirmLabel={pendingPolicyDelete?.protectionState === 'deleting'
-		? 'Retry cleanup'
-		: 'Delete policy'}
-	loading={policyDeleting}
-	loadingLabel="Cleaning replicas on all nodes..."
+		? deletePastOffline
+			? 'Delete Anyway'
+			: 'Retry Cleanup'
+		: 'Delete Policy'}
 	actions={{
 		onConfirm: removePolicy,
 		onCancel: closeDeletePolicyModal
 	}}
-/>
+>
+	{#if pendingPolicyDelete?.protectionState === 'deleting'}
+		<CustomCheckbox
+			label="If only offline targets can’t be cleaned up, delete the policy anyway. Their copies are quarantined when they come back."
+			bind:checked={deletePastOffline}
+			classes="flex items-start gap-2"
+		/>
+	{/if}
+</AlertDialog>
 
 <Quarantine
 	bind:open={quarantineOpen}

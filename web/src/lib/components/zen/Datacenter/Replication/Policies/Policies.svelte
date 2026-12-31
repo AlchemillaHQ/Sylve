@@ -17,7 +17,9 @@ under sponsorship from the FreeBSD Foundation.
 	} from '$lib/api/cluster/replication';
 	import * as Breadcrumb from '$lib/components/ui/breadcrumb/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
+	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
+	import { Label } from '$lib/components/ui/label/index.js';
 	import * as Tooltip from '$lib/components/ui/tooltip/index.js';
 	import DataTable from '$lib/components/zen/DataTable/DataTable.svelte';
 	import type { DataTableFeatures } from '$lib/components/zen/DataTable/features';
@@ -74,6 +76,7 @@ under sponsorship from the FreeBSD Foundation.
 	);
 	const busy = new SvelteMap<number, string>();
 	let dialog = $state<Dialog | null>(null);
+	let finishPastOffline = $state(false);
 
 	let policies = $derived(data.policies);
 	let nodes = $derived(data.nodes ?? []);
@@ -188,11 +191,13 @@ under sponsorship from the FreeBSD Foundation.
 		);
 	}
 
+	type Reply = { status: string; message?: string; error?: string | string[] };
+
 	async function act(
 		policy: ReplicationPolicy,
 		doing: string,
-		run: () => Promise<{ status: string; message?: string; error?: string | string[] } | null>,
-		done: string,
+		run: () => Promise<Reply | null>,
+		done: string | ((response: Reply) => string),
 		fallback: string
 	): Promise<Outcome> {
 		busy.set(policy.id, doing);
@@ -200,7 +205,9 @@ under sponsorship from the FreeBSD Foundation.
 			const [response] = await Promise.all([run().catch(() => null), sleep(1000)]);
 			if (!data.destroyed) await data.loadPolicies();
 			if (response?.status === 'success') {
-				toast.success(done, { position: 'bottom-center' });
+				toast.success(typeof done === 'string' ? done : done(response), {
+					position: 'bottom-center'
+				});
 				return { error: '' };
 			}
 			return failure(response as never, replicationError, fallback);
@@ -227,14 +234,21 @@ under sponsorship from the FreeBSD Foundation.
 		);
 	}
 
-	async function remove(policy: ReplicationPolicy): Promise<Outcome> {
-		const response = await deleteReplicationPolicy(policy.id).catch(() => null);
-		void data.loadPolicies();
-		if (response?.status === 'success') {
-			toast.success(`${policy.name} deleted`, { position: 'bottom-center' });
-			return { error: '' };
-		}
-		return failure(response, replicationError, 'It couldn’t be deleted.');
+	function remove(policy: ReplicationPolicy, finishPastOffline: boolean): Promise<Outcome> {
+		void act(
+			policy,
+			'Deleting…',
+			() => deleteReplicationPolicy(policy.id, finishPastOffline),
+			(response) =>
+				response.message === 'replication_policy_deleted_with_offline_targets'
+					? `Deleted ${policy.name}. Copies on offline targets are quarantined when they come back.`
+					: `Deleted ${policy.name}`,
+			'It couldn’t be deleted.'
+		).then((result) => {
+			if (result.error)
+				toast.error(`${policy.name}: ${result.error}`, { position: 'bottom-center' });
+		});
+		return Promise.resolve({ error: '' });
 	}
 
 	function searchText(policy: ReplicationPolicy): string {
@@ -769,16 +783,30 @@ under sponsorship from the FreeBSD Foundation.
 		<Confirm
 			title={retry ? `Retry Cleanup of ${policy.name}?` : `Delete ${policy.name}?`}
 			icon="icon-[lucide--trash-2]"
-			action={retry ? 'Retry Cleanup' : 'Delete Policy'}
+			action={retry ? (finishPastOffline ? 'Delete Anyway' : 'Retry Cleanup') : 'Delete Policy'}
 			busy="Cleaning Up Replicas…"
 			destructive
-			onConfirm={() => remove(policy)}
-			onClose={() => (dialog = null)}
+			onConfirm={() => remove(policy, retry && finishPastOffline)}
+			onClose={() => {
+				finishPastOffline = false;
+				dialog = null;
+			}}
 		>
 			<span class="block">
 				{#if retry}
 					The policy is already disabled for deletion. Sylve tries again to remove its replicas and
 					the snapshots it made on other nodes.
+					<span class="mt-3 flex items-start gap-2.5">
+						<Checkbox
+							id="delete-past-offline"
+							checked={finishPastOffline}
+							onCheckedChange={(value) => (finishPastOffline = value === true)}
+						/>
+						<Label for="delete-past-offline" class="leading-snug font-normal">
+							If only offline targets can’t be cleaned up, delete the policy anyway. Their copies
+							are quarantined when they come back.
+						</Label>
+					</span>
 				{:else}
 					<span class="text-foreground font-semibold break-all">{policy.name}</span> is deleted,
 					along with its replicas on {replicas(policy, nodes)
