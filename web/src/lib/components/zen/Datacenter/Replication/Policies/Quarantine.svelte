@@ -55,7 +55,7 @@ under sponsorship from the FreeBSD Foundation.
 		);
 		onChange();
 		if (response?.status === 'success') {
-			toast.success(`${entry.dataset} purged`, { position: 'bottom-center' });
+			toast.success(`Purged ${entry.dataset}`, { position: 'bottom-center' });
 			return { error: '' };
 		}
 		return failure(response, replicationError, 'The quarantined data couldn’t be purged.');

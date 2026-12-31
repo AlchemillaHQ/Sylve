@@ -48,7 +48,7 @@ under sponsorship from the FreeBSD Foundation.
 		try {
 			const result = await forceDeleteReplicationPolicy(policy.id, reason.trim());
 			if (result.status === 'success') {
-				toast.success(`${policy.name} force deleted`, { position: 'bottom-center' });
+				toast.success(`Force deleted ${policy.name}`, { position: 'bottom-center' });
 				open = false;
 				onDone();
 				return;

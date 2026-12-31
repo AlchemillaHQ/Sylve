@@ -303,7 +303,7 @@ under sponsorship from the FreeBSD Foundation.
 				saveDetail = technicalDetail(response);
 				return;
 			}
-			toast.success(`${input.name} ${editing ? 'saved' : 'created'}`, {
+			toast.success(editing ? `Saved ${input.name}` : `Created ${input.name}`, {
 				position: 'bottom-center'
 			});
 			onDone();

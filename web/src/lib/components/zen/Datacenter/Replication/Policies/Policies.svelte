@@ -219,7 +219,7 @@ under sponsorship from the FreeBSD Foundation.
 	function report(policy: ReplicationPolicy, outcome: Promise<Outcome>) {
 		void outcome.then((result) => {
 			if (result.error && !data.destroyed) {
-				toast.error(`${policy.name}: ${result.error}`, { position: 'bottom-center' });
+				toast.error(`Policy ${policy.name}: ${result.error}`, { position: 'bottom-center' });
 			}
 		});
 	}
@@ -229,7 +229,7 @@ under sponsorship from the FreeBSD Foundation.
 			policy,
 			enabled ? 'Enabling…' : 'Disabling…',
 			() => updateReplicationPolicy(policy.id, inputOf(policy, { enabled })),
-			`${policy.name} ${enabled ? 'enabled' : 'disabled'}`,
+			enabled ? `Enabled ${policy.name}` : `Disabled ${policy.name}`,
 			enabled ? 'It couldn’t be enabled.' : 'It couldn’t be disabled.'
 		);
 	}
@@ -246,7 +246,7 @@ under sponsorship from the FreeBSD Foundation.
 			'It couldn’t be deleted.'
 		).then((result) => {
 			if (result.error)
-				toast.error(`${policy.name}: ${result.error}`, { position: 'bottom-center' });
+				toast.error(`Policy ${policy.name}: ${result.error}`, { position: 'bottom-center' });
 		});
 		return Promise.resolve({ error: '' });
 	}
@@ -355,7 +355,7 @@ under sponsorship from the FreeBSD Foundation.
 								policy,
 								'Starting sync…',
 								() => runReplicationPolicy(policy.id),
-								`${policy.name}: sync started`,
+								`Sync started for ${policy.name}`,
 								'The sync couldn’t be started.'
 							)
 						)}
@@ -750,7 +750,7 @@ under sponsorship from the FreeBSD Foundation.
 					policy,
 					'Cancelling Delete…',
 					() => cancelReplicationPolicyDelete(policy.id),
-					`${policy.name}: delete cancelled`,
+					`Delete cancelled for ${policy.name}`,
 					'The delete couldn’t be cancelled.'
 				)}
 			onClose={() => (dialog = null)}

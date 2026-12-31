@@ -1739,8 +1739,8 @@
 				]);
 				toast.success(
 					result.message === 'replication_policy_deleted_with_offline_targets'
-						? `${target.name} deleted. Copies on offline targets are quarantined when they come back.`
-						: `${target.name} deleted`,
+						? `Deleted ${target.name}. Copies on offline targets are quarantined when they come back.`
+						: `Deleted ${target.name}`,
 					{ position: 'bottom-center' }
 				);
 				return;
@@ -1751,7 +1751,7 @@
 				reload = true;
 			}
 			toast.error(
-				`${target.name}: ${replicationError(
+				`Policy ${target.name}: ${replicationError(
 					result,
 					'The policy couldn’t be deleted. Check the cluster’s status, then try again.'
 				)}`,
@@ -2035,7 +2035,7 @@
 			variant="outline"
 			class="ml-auto h-6"
 			title={quarantine?.entries.length
-				? `${quarantine.entries.length} quarantined, ${formatBytesBinary(quarantineBytes(quarantine))} in total`
+				? `Quarantined: ${quarantine.entries.length}, ${formatBytesBinary(quarantineBytes(quarantine))} in total`
 				: 'Quarantined Data'}
 		>
 			<div class="flex items-center">
@@ -2541,7 +2541,7 @@
 <AlertDialog
 	bind:open={cancelDeleteOpen}
 	title="Cancel Delete"
-	description={`${pendingCancelDelete?.name || ''} goes back to Initializing. Every target is re-seeded from scratch on the next run.`}
+	description={`The policy ${pendingCancelDelete?.name || ''} goes back to Initializing. Every target is re-seeded from scratch on the next run.`}
 	confirmLabel="Cancel Delete"
 	cancelLabel="Keep Deleting"
 	loadingLabel="Cancelling"

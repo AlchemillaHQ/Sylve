@@ -72,7 +72,7 @@ under sponsorship from the FreeBSD Foundation.
 				saveDetail = technicalDetail(response);
 				return;
 			}
-			toast.success(`${target.name} force deleted`, { position: 'bottom-center' });
+			toast.success(`Force deleted ${target.name}`, { position: 'bottom-center' });
 			onDone();
 			onClose();
 		} catch {

@@ -116,12 +116,14 @@ under sponsorship from the FreeBSD Foundation.
 		clearInterval(timer);
 	});
 
-	async function copy(text: string, what: string) {
+	async function copy(text: string, log: boolean) {
 		try {
 			await navigator.clipboard.writeText(text);
-			toast.success(`${what} copied`, { position: 'bottom-center' });
+			toast.success(log ? 'Log copied' : 'Error copied', { position: 'bottom-center' });
 		} catch {
-			toast.error(`The ${what.toLowerCase()} couldn’t be copied`, { position: 'bottom-center' });
+			toast.error(log ? 'The log couldn’t be copied' : 'The error couldn’t be copied', {
+				position: 'bottom-center'
+			});
 		}
 	}
 </script>
@@ -248,7 +250,7 @@ under sponsorship from the FreeBSD Foundation.
 								variant="outline"
 								size="sm"
 								class="h-7 shrink-0 gap-1.5 text-xs"
-								onclick={() => void copy(event.error, 'Error')}
+								onclick={() => void copy(event.error, false)}
 							>
 								<span class="icon-[lucide--copy] size-3.5" aria-hidden="true"></span>Copy
 							</Button>
@@ -268,7 +270,7 @@ under sponsorship from the FreeBSD Foundation.
 							size="sm"
 							class="h-7 gap-1.5 text-xs"
 							disabled={!event.output}
-							onclick={() => void copy(event.output, 'Log')}
+							onclick={() => void copy(event.output, true)}
 						>
 							<span class="icon-[lucide--copy] size-3.5" aria-hidden="true"></span>Copy
 						</Button>
