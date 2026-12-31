@@ -543,12 +543,20 @@ const MESSAGES: [string, string][] = [
 	],
 	['invalid_cron_expr', 'That schedule isn’t a valid cron expression.'],
 	['duplicate_target_node', 'Each node can be a target only once.'],
+	[
+		'target_node_not_voter',
+		'One of the target nodes is still joining the cluster. Try again once it’s a voting member.'
+	],
 	['target_node_not_found', 'One of the target nodes isn’t in the cluster.'],
 	['targets_required', 'Add at least one target node.'],
 	['source_node_required_for_pinned_mode', 'Choose the preferred primary node.'],
 	[
 		'invalid_pinned_source_not_target',
 		'The preferred primary must be the node the guest runs on or one of its targets.'
+	],
+	[
+		'source_node_not_voter',
+		'The preferred primary node is still joining the cluster. Try again once it’s a voting member.'
 	],
 	['source_node_not_found', 'The preferred primary node isn’t in the cluster.'],
 	['description_too_long', 'The description can be up to 1024 characters.'],

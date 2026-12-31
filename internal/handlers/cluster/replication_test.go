@@ -146,6 +146,29 @@ func TestReplicationPolicyEnqueueErrorsExposeRetryableAvailability(t *testing.T)
 	}
 }
 
+func TestReplicationPolicyErrorsKeepSpecificCodes(t *testing.T) {
+	for _, test := range []struct {
+		err        string
+		wantStatus int
+		wantDetail string
+	}{
+		{err: "force_failover_requires_quorum", wantStatus: http.StatusServiceUnavailable, wantDetail: "force_failover_requires_quorum"},
+		{err: "force_delete_requires_quorum", wantStatus: http.StatusServiceUnavailable, wantDetail: "force_delete_requires_quorum"},
+		{err: "force_delete_quorum_check_failed: raft down", wantStatus: http.StatusServiceUnavailable, wantDetail: "force_delete_quorum_check_failed: raft down"},
+		{err: "replication_vm_storage_eligibility_unavailable", wantStatus: http.StatusServiceUnavailable, wantDetail: "replication_vm_storage_eligibility_unavailable"},
+		{err: "target_node_not_voter", wantStatus: http.StatusConflict, wantDetail: "target_node_not_voter"},
+		{err: "target_node_check_unavailable: raft down", wantStatus: http.StatusServiceUnavailable, wantDetail: "replication_service_unavailable"},
+		{err: "target_node_not_found", wantStatus: http.StatusNotFound, wantDetail: "target_node_not_found"},
+	} {
+		t.Run(test.err, func(t *testing.T) {
+			status, _, detail := replicationPolicyErrorDetails("update_replication_policy_failed", errors.New(test.err))
+			if status != test.wantStatus || detail != test.wantDetail {
+				t.Fatalf("status=%d detail=%q, want %d %q", status, detail, test.wantStatus, test.wantDetail)
+			}
+		})
+	}
+}
+
 func TestReplicationDeleteDoesNotRemoveMetadataWithoutCleanupService(t *testing.T) {
 	db := newClusterHandlerTestDB(t,
 		&clusterModels.ReplicationPolicy{},

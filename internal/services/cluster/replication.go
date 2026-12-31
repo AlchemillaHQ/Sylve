@@ -294,8 +294,8 @@ func (s *Service) buildReplicationPolicy(
 		if sourceNodeID == "" {
 			return nil, nil, fmt.Errorf("source_node_required_for_pinned_mode")
 		}
-		if !s.backupRunnerNodeExists(sourceNodeID) {
-			return nil, nil, fmt.Errorf("source_node_not_found")
+		if err := s.requireReplicationPolicyNode(sourceNodeID, "source"); err != nil {
+			return nil, nil, err
 		}
 	}
 
@@ -315,8 +315,8 @@ func (s *Service) buildReplicationPolicy(
 		if sourceNodeID == "" {
 			return nil, nil, fmt.Errorf("guest_owner_node_not_found")
 		}
-		if !s.backupRunnerNodeExists(sourceNodeID) {
-			return nil, nil, fmt.Errorf("source_node_not_found")
+		if err := s.requireReplicationPolicyNode(sourceNodeID, "source"); err != nil {
+			return nil, nil, err
 		}
 	}
 
@@ -350,7 +350,7 @@ func (s *Service) buildReplicationPolicy(
 		}
 		if err := requireReplicationVMStorageEligibility(
 			resourceSnapshot, ownerNodeID, input.GuestID,
-		); err != nil {
+		); err != nil && (intent == replicationPolicyMutationCreate || !errors.Is(err, errReplicationVMNotListed)) {
 			return nil, nil, err
 		}
 	}
@@ -639,6 +639,28 @@ func replicationGuestOwnerMatches(
 	return matches
 }
 
+var errReplicationVMNotListed = errors.New("replication_vm_storage_eligibility_unavailable")
+
+func (s *Service) requireReplicationPolicyNode(nodeID, role string) error {
+	if s.Raft() == nil {
+		if s.backupRunnerNodeExists(nodeID) {
+			return nil
+		}
+		return fmt.Errorf("%s_node_not_found", role)
+	}
+	err := s.RequireCurrentRaftVoter(nodeID)
+	switch {
+	case err == nil:
+		return nil
+	case strings.Contains(err.Error(), "not_raft_voter"):
+		return fmt.Errorf("%s_node_not_voter", role)
+	case strings.Contains(err.Error(), "not_raft_member"):
+		return fmt.Errorf("%s_node_not_found", role)
+	default:
+		return fmt.Errorf("%s_node_check_unavailable: %w", role, err)
+	}
+}
+
 func requireReplicationVMStorageEligibility(
 	resources []clusterServiceInterfaces.NodeResources,
 	ownerNodeID string,
@@ -646,7 +668,7 @@ func requireReplicationVMStorageEligibility(
 ) error {
 	ownerNodeID = strings.TrimSpace(ownerNodeID)
 	if ownerNodeID == "" || rid == 0 {
-		return fmt.Errorf("replication_vm_storage_eligibility_unavailable")
+		return errReplicationVMNotListed
 	}
 	found := false
 	for _, node := range resources {
@@ -667,7 +689,7 @@ func requireReplicationVMStorageEligibility(
 		}
 	}
 	if !found {
-		return fmt.Errorf("replication_vm_storage_eligibility_unavailable")
+		return errReplicationVMNotListed
 	}
 	return nil
 }
@@ -684,8 +706,8 @@ func (s *Service) buildReplicationTargets(policyID uint, input []clusterServiceI
 		if nodeID == "" {
 			return nil, fmt.Errorf("target_node_required")
 		}
-		if !s.backupRunnerNodeExists(nodeID) {
-			return nil, fmt.Errorf("target_node_not_found")
+		if err := s.requireReplicationPolicyNode(nodeID, "target"); err != nil {
+			return nil, err
 		}
 		if _, ok := seen[nodeID]; ok {
 			return nil, fmt.Errorf("duplicate_target_node")

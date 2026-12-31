@@ -9,6 +9,7 @@
 package cluster
 
 import (
+	"errors"
 	"testing"
 	"time"
 
@@ -56,11 +57,11 @@ func TestRequireReplicationVMStorageEligibility(t *testing.T) {
 	if err := requireReplicationVMStorageEligibility(resources, "node-a", 43); err == nil || err.Error() != ReplicationVMFilesystemStorageUnsupported {
 		t.Fatalf("enabled filesystem storage was not rejected: %v", err)
 	}
-	if err := requireReplicationVMStorageEligibility(resources, "node-a", 999); err == nil {
-		t.Fatal("missing VM capability evidence was accepted")
+	if err := requireReplicationVMStorageEligibility(resources, "node-a", 999); !errors.Is(err, errReplicationVMNotListed) {
+		t.Fatalf("missing VM capability evidence = %v, want the unlisted error", err)
 	}
-	if err := requireReplicationVMStorageEligibility(resources, "node-b", 42); err == nil {
-		t.Fatal("missing owner capability evidence was accepted")
+	if err := requireReplicationVMStorageEligibility(resources, "node-b", 42); !errors.Is(err, errReplicationVMNotListed) {
+		t.Fatalf("missing owner capability evidence = %v, want the unlisted error", err)
 	}
 }
 

@@ -117,6 +117,7 @@ func replicationPolicyErrorDetails(operation string, err error) (int, string, st
 		"_busy",
 		"_in_progress",
 		"owner_online",
+		"_not_voter",
 	) {
 		message := operation
 		if strings.Contains(errorText, "transition_already_running") {
@@ -125,6 +126,10 @@ func replicationPolicyErrorDetails(operation string, err error) (int, string, st
 			message = "replication_policy_already_running"
 		}
 		return http.StatusConflict, message, err.Error()
+	}
+
+	if replicationErrorContains(errorText, "requires_quorum", "quorum_check_failed", "vm_storage_eligibility") {
+		return http.StatusServiceUnavailable, operation, err.Error()
 	}
 
 	if errors.Is(err, context.DeadlineExceeded) ||
@@ -311,8 +316,8 @@ func UpdateReplicationPolicy(cS *cluster.Service, zS *zelta.Service) gin.Handler
 		if zS != nil && zS.IsPolicyTransitionRunning(uint(id64)) {
 			c.JSON(http.StatusConflict, internal.APIResponse[any]{
 				Status:  "error",
-				Message: "policy_transition_in_progress",
-				Error:   "cannot_update_policy_during_failover",
+				Message: "replication_policy_busy",
+				Error:   "replication_policy_busy",
 				Data:    nil,
 			})
 			return
