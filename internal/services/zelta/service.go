@@ -208,6 +208,9 @@ type Service struct {
 	transitionWorkers        replicationTransitionWorkers
 	selfFencePassMu          sync.Mutex
 	fenceObservationsWritten []byte
+	fenceObservationsKnown   bool
+	fenceNodeStandalone      bool
+	policyReadFailingSince   time.Time
 	liveTransfers            sync.Map
 	tombstoneMu              sync.Mutex
 	tombstonesHandled        map[uint]struct{}

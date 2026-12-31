@@ -1045,16 +1045,13 @@ func TestIntegrationColdStartDatabaseFailureFencesCanonicalGuestsRealZFS(t *test
 		GZFS:    client,
 	}
 	scopeLocalDatasetsToPool(t, svc, pool)
-	svc.replaceReplicationFenceCache(map[uint]replicationFenceObservation{
-		77: {
-			Policy: clusterModels.ReplicationPolicy{
-				ID: 77, GuestType: clusterModels.ReplicationGuestTypeVM, GuestID: 703,
-				Enabled: true, ActiveNodeID: "node-a", SourceNodeID: "node-a", OwnerEpoch: 1,
-			},
-		},
-	})
-	if err := svc.selfFenceExpiredLeases(t.Context()); err == nil {
-		t.Fatal("closed policy database unexpectedly returned success")
+	clock := &fakeReplicationRuntimeClock{now: time.Now().UTC()}
+	svc.setReplicationRuntimeClock(clock)
+	for range 2 {
+		if err := svc.selfFenceExpiredLeases(t.Context()); err == nil {
+			t.Fatal("closed policy database unexpectedly returned success")
+		}
+		clock.Sleep(replicationPolicyReadFailureGrace)
 	}
 
 	for _, dataset := range []string{vmRoot, vmRoot + "/disk", jailRoot, jailRoot + "/root"} {

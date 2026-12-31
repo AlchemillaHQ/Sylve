@@ -60,6 +60,7 @@ const (
 	replicationCrashRestartLimit          = 3
 	replicationLeaseTTL                   = 20 * time.Second
 	replicationSelfFenceInterval          = 2 * time.Second
+	replicationPolicyReadFailureGrace     = replicationLeaseTTL / 4
 	replicationLeaseRenewalInterval       = 5 * time.Second
 	replicationLeaseExpirySafetyMargin    = 30 * time.Second
 	replicationFailoverControllerInterval = 5 * time.Second
@@ -281,26 +282,26 @@ func replicationFenceObservationPath() (string, error) {
 	return filepath.Join(dataPath, replicationFenceObservationFile), nil
 }
 
-func loadDurableReplicationFenceObservations() (map[uint]replicationFenceObservation, error) {
+func loadDurableReplicationFenceObservations() (map[uint]replicationFenceObservation, bool, error) {
 	path, err := replicationFenceObservationPath()
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	data, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
-		return map[uint]replicationFenceObservation{}, nil
+		return map[uint]replicationFenceObservation{}, false, nil
 	}
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	observations := make(map[uint]replicationFenceObservation)
 	if len(data) == 0 {
-		return observations, nil
+		return observations, false, nil
 	}
 	if err := json.Unmarshal(data, &observations); err != nil {
-		return nil, fmt.Errorf("decode_replication_fence_observations_failed: %w", err)
+		return nil, false, fmt.Errorf("decode_replication_fence_observations_failed: %w", err)
 	}
-	return observations, nil
+	return observations, true, nil
 }
 
 func persistDurableReplicationFenceObservations(observations map[uint]replicationFenceObservation) error {
@@ -10207,21 +10208,34 @@ func (s *Service) handleReplicationPolicyReadFailure(
 	policyReadErr error,
 	localNodeID string,
 	previousObservations map[uint]replicationFenceObservation,
+	observationsKnown bool,
 ) error {
+	if ctx.Err() != nil {
+		return errors.Join(policyReadErr, ctx.Err())
+	}
+	now := s.now()
+	if s.policyReadFailingSince.IsZero() {
+		s.policyReadFailingSince = now
+	}
+	if now.Sub(s.policyReadFailingSince) < replicationPolicyReadFailureGrace {
+		return policyReadErr
+	}
+	if s.fenceNodeStandalone && (s.Cluster == nil || !s.Cluster.Clustered()) {
+		return policyReadErr
+	}
 	s.invalidateAllReplicationLeaseAuthorities()
-	// Runtime fail-stop is deliberately first. Dataset discovery may be slow or
-	// unavailable, and no such failure may leave a running guest behind.
-	runtimeFenceErr := s.emergencyStopAllManagedGuestRuntimes(ctx)
+	var runtimeFenceErr, canonicalFenceErr error
+	if !observationsKnown {
+		// Runtime fail-stop is deliberately first. Dataset discovery may be slow or
+		// unavailable, and no such failure may leave a running guest behind.
+		runtimeFenceErr = s.emergencyStopAllManagedGuestRuntimes(ctx)
 
-	// Record and fence every exact canonical Sylve guest tree before the cached
-	// policy path can change readonly state. This preserves the pre-emergency
-	// value needed to restore unprotected guests after the database recovers.
-	canonicalFenceErr := s.selfFenceAllCanonicalGuests(ctx, localNodeID)
+		// Record and fence every exact canonical Sylve guest tree before the cached
+		// policy path can change readonly state. This preserves the pre-emergency
+		// value needed to restore unprotected guests after the database recovers.
+		canonicalFenceErr = s.selfFenceAllCanonicalGuests(ctx, localNodeID)
+	}
 
-	// Preserve the more precise cached-policy path for metadata retirement. A
-	// non-empty cache can still omit a policy enabled immediately before the
-	// database became unreadable, which is why canonical discovery remains
-	// mandatory above.
 	cachedFenceErr := s.selfFenceFromCachedObservations(ctx, localNodeID, previousObservations)
 	discoveryErr := s.selfFenceUnknownProvenanceGuests(ctx, localNodeID, previousObservations)
 
@@ -10246,20 +10260,23 @@ func (s *Service) selfFenceReplicationLeasesForLocalNode(
 	ctx = withReplicationDatasetListing(ctx)
 	localNodeID = strings.TrimSpace(localNodeID)
 	previousObservations := s.snapshotReplicationFenceCache()
-	if len(previousObservations) == 0 {
-		if durable, err := loadDurableReplicationFenceObservations(); err == nil {
+	if len(previousObservations) == 0 && !s.fenceObservationsKnown {
+		if durable, known, err := loadDurableReplicationFenceObservations(); err == nil {
 			previousObservations = durable
+			s.fenceObservationsKnown = known
 			s.replaceReplicationFenceCache(durable)
 		} else {
 			logger.L.Warn().Err(err).Msg("replication_durable_fence_observations_load_failed")
 		}
 	}
+	observationsKnown := s.fenceObservationsKnown || len(previousObservations) > 0
 	if localNodeID == "" {
 		return s.handleReplicationPolicyReadFailure(
 			ctx,
 			fmt.Errorf("replication_local_node_id_unavailable"),
 			localNodeID,
 			previousObservations,
+			observationsKnown,
 		)
 	}
 
@@ -10270,8 +10287,11 @@ func (s *Service) selfFenceReplicationLeasesForLocalNode(
 			err,
 			localNodeID,
 			previousObservations,
+			observationsKnown,
 		)
 	}
+	s.policyReadFailingSince = time.Time{}
+	s.fenceNodeStandalone = s.Cluster != nil && !s.Cluster.Clustered() && s.Cluster.Standalone()
 
 	observations := make(map[uint]replicationFenceObservation, len(policies))
 	var fenceErr error
@@ -10383,6 +10403,7 @@ func (s *Service) selfFenceReplicationLeasesForLocalNode(
 	// A successful policy enumeration is authoritative: remove cache entries
 	// for policies that were disabled or deleted, and retain only this pass.
 	s.replaceReplicationFenceCache(observations)
+	s.fenceObservationsKnown = true
 	if err := s.persistReplicationFenceObservations(observations); err != nil {
 		logger.L.Warn().Err(err).Msg("replication_durable_fence_observations_persist_failed")
 	}

@@ -511,9 +511,9 @@ func TestDurableReplicationFenceObservationsRoundTrip(t *testing.T) {
 	if err := persistDurableReplicationFenceObservations(want); err != nil {
 		t.Fatalf("persist observations: %v", err)
 	}
-	got, err := loadDurableReplicationFenceObservations()
-	if err != nil {
-		t.Fatalf("load observations: %v", err)
+	got, known, err := loadDurableReplicationFenceObservations()
+	if err != nil || !known {
+		t.Fatalf("load observations: known %t err %v", known, err)
 	}
 	observation, ok := got[7]
 	if !ok || observation.Policy.GuestID != 700 {
