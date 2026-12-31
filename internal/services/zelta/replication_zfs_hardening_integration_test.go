@@ -1402,6 +1402,48 @@ func TestIntegrationReplicationPolicyDeleteNonOwnerKeepsForeignGuestRealZFS(t *t
 	}
 }
 
+func TestIntegrationReturnedSourceDivergenceDefersWhenTheEpochIsUnreadable(t *testing.T) {
+	zfstest.SkipIfUnavailable(t)
+
+	pool, client, cleanup := zfstest.SharedPool(t)
+	defer cleanup()
+	service := newTestZeltaService(newZeltaServiceTestDB(t))
+	service.GZFS = client
+	scopeLocalDatasetsToPool(t, service, pool)
+
+	policy := &clusterModels.ReplicationPolicy{
+		ID: 817, GuestType: clusterModels.ReplicationGuestTypeJail, GuestID: 817, OwnerEpoch: 9,
+		TransitionGenerationID: "replication-817-defer-1",
+	}
+	snapshot, err := replicationGenerationSnapshotName(policy.ID, policy.TransitionGenerationID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := fmt.Sprintf("%s/sylve/jails/817", pool)
+	zfstest.EnsureDataset(t, client, root+"/data")
+	if output, err := exec.Command("zfs", "snapshot", "-r", root+"@"+snapshot).CombinedOutput(); err != nil {
+		t.Fatalf("snapshot: %v\n%s", err, output)
+	}
+	mountpoint, err := exec.Command("zfs", "get", "-H", "-o", "value", "mountpoint", root+"/data").Output()
+	if err != nil {
+		t.Fatalf("mountpoint: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(strings.TrimSpace(string(mountpoint)), "late-write"), make([]byte, 128*1024), 0o600); err != nil {
+		t.Fatalf("write after snapshot: %v", err)
+	}
+	_ = exec.Command("sync").Run()
+
+	diverged, reason, err := service.divergedReplicationRoots(context.Background(), policy, []string{root})
+	if err != nil || len(diverged) != 1 || !strings.HasPrefix(reason, "written_since_shared_snapshot") {
+		t.Fatalf("a returned source without replication properties must still be checked: %v %q %v", diverged, reason, err)
+	}
+
+	diverged, _, err = service.divergedReplicationRoots(context.Background(), policy, []string{root + "-renamed-away"})
+	if err == nil || len(diverged) != 0 || !strings.Contains(err.Error(), "replication_divergence_epoch_read_failed") {
+		t.Fatalf("an unreadable owner epoch must defer instead of reaching the divergence check: %v %v", diverged, err)
+	}
+}
+
 func TestIntegrationReturnedSourceDivergenceAndQuarantineRealZFS(t *testing.T) {
 	zfstest.SkipIfUnavailable(t)
 

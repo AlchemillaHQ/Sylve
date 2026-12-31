@@ -10,6 +10,7 @@ package zelta
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"sort"
@@ -71,7 +72,11 @@ func (s *Service) divergedReplicationRoots(
 	candidates := make([]string, 0, len(roots))
 	currentEpoch := strconv.FormatUint(replicationPolicyOwnerEpoch(policy), 10)
 	for _, root := range roots {
-		if epoch, err := readLocalReplicationProperty(ctx, root, replicationPropertyOwnerEpoch); err == nil && epoch == currentEpoch {
+		epoch, err := readLocalReplicationProperty(ctx, root, replicationPropertyOwnerEpoch)
+		if err != nil && !errors.Is(err, errReplicationPropertyNotLocal) {
+			return nil, "", fmt.Errorf("replication_divergence_epoch_read_failed_%s: %w", root, err)
+		}
+		if err == nil && epoch == currentEpoch {
 			continue
 		}
 		candidates = append(candidates, root)
