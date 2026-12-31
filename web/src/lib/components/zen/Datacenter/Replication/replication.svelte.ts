@@ -206,10 +206,14 @@ export function guestIcon(type: string): string {
 	return type === 'jail' ? 'icon-[hugeicons--prison]' : 'icon-[material-symbols--monitor-outline]';
 }
 
+function syncingCode(value: string): boolean {
+	return value.endsWith('_in_progress') || value === 'replication_generation_promoting';
+}
+
 function pendingLabel(reason: string): string {
 	const value = reason.trim().toLowerCase();
 	if (!value) return '';
-	if (value.endsWith('_in_progress')) return 'Syncing';
+	if (syncingCode(value)) return 'Syncing';
 	if (value.startsWith('awaiting_') && value.endsWith('_validation')) return 'Checking';
 	if (value.endsWith('_requires_validation')) return 'Needs Sync';
 	return '';
@@ -418,7 +422,7 @@ export function busyPolicy(policy: ReplicationPolicy): boolean {
 	return (
 		moving(policy) ||
 		policy.lastStatus === 'running' ||
-		policy.targets.some((target) => target.lastError.trim().toLowerCase().endsWith('_in_progress'))
+		policy.targets.some((target) => syncingCode(target.lastError.trim().toLowerCase()))
 	);
 }
 

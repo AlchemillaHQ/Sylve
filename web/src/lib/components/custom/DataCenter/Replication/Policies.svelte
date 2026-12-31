@@ -623,10 +623,7 @@
 			.trim()
 			.toLowerCase();
 		if (!normalized) return '';
-		if (
-			normalized === 'replication_generation_commit_in_progress' ||
-			normalized.endsWith('_in_progress')
-		) {
+		if (normalized === 'replication_generation_promoting' || normalized.endsWith('_in_progress')) {
 			return 'Syncing';
 		}
 		if (

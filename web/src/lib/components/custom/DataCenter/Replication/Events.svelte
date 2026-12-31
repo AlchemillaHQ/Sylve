@@ -269,6 +269,7 @@
 	const targetReasonPresentations: Record<string, TargetReasonPresentation> = {
 		replication_generation_attempt_in_progress: { label: 'Syncing', readiness: true },
 		replication_generation_commit_in_progress: { label: 'Syncing', readiness: true },
+		replication_generation_promoting: { label: 'Syncing', readiness: true },
 		awaiting_post_transition_validation: { label: 'Validating', readiness: true },
 		replication_target_offline: { label: 'Target is offline' },
 		replication_target_ssh_identity_missing: { label: 'Cluster SSH identity is missing' },
