@@ -1,42 +1,71 @@
 ---
 title: Events
-description: Trace synchronization, transitions, progress, and replication failures.
+description: Follow replication syncs and moves, and read their logs and errors.
 ---
 
-**Data Center → Replication → Events** records policy synchronization and workload transitions. Use it alongside the policy table when you need to confirm a replica is current, investigate a failed target, or follow a failover.
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
+import overview from './replication-events-overview.webp';
+import overviewZen from './replication-events-overview-zen.webp';
+import progress from './replication-event-progress.webp';
+import progressZen from './replication-event-progress-zen.webp';
+import details from './replication-event-details.webp';
+import detailsZen from './replication-event-details-zen.webp';
 
-![Replication Events page filtered to node hera, with Ready target results and successful and degraded replication runs of the HA Minimal policy.](./replication-events-overview.webp)
+**Data Center → Replication → Events** lists every sync and move of your [policies](/guides/data-center/replication/policies/), from every node. Use it to check that copies are being made, to follow a move, or to find out why something failed.
 
-## Read target results
+<ModeImage
+  commander={overview}
+  zen={overviewZen}
+  alt="Replication Events page filtered to Alpine HA, with its target results and its syncs and moves from zeus and hera"
+  zenAlt="Zen Replication Events page filtered to Alpine HA, with its syncs and moves, their route, node, start time, duration, and status"
+/>
 
-The **Target Results** table appears above the event history. It shows each configured path from the active source node to a target node, the number of datasets available for that target, when it was last verified, and any target-specific error. It is the quickest way to see whether a policy has a usable standby replica.
+<Commander inline>Narrow the list with the policy and node filters and the search field. **Target Results**, above the events, shows the state of each policy's targets: **Ready**, **Stale**, **Syncing**, **Validating**, **Needs sync**, **Failed**, **Incomplete**, or **Pending**, with the number of datasets copied and when it was last checked.</Commander><Zen inline>Narrow the list by policy, node, type, and status, or search for a policy, guest, node, or error. **Clear Filters** shows everything again. The state of each target is shown on the [Policies](/guides/data-center/replication/policies/#protection) page.</Zen>
+
+## Read the list
+
+<Commander inline>Each event shows its **Status**, **Type**, **Policy**, **Workload**, **Path** from one node to another, the **Node** that recorded it, a **Message**, and when it started and finished.</Commander><Zen inline>Each event shows the policy and guest, its **Route** from one node to another, the **Node** that recorded it when **All Nodes** is selected, when it started, how long it took, and its **Status**.</Zen>
+
+| Type | What it records |
+| --- | --- |
+| <Commander inline>**Replication**</Commander><Zen inline>**Sync**</Zen> | One sync from the guest's node to its targets, recorded on the node that ran it. |
+| <Commander inline>**Failover**</Commander><Zen inline>**Move**</Zen> | A move of the guest, whether you started it, a policy did, or a claim did, and warnings from automatic failover, such as a node that froze. |
+| **Pool Health** | A pool the guest uses is DEGRADED, broken, or too full. |
+
+Moves, failover warnings, and pool health events are recorded for the whole cluster, so **Node** shows **Cluster**.
 
 | Status | Meaning |
 | --- | --- |
-| **Ready** | The target has a current, verified replica. |
-| **Syncing** or **Validating** | Sylve is transferring or verifying the target. Wait for it to complete before relying on the replica. |
-| **Needs sync**, **Incomplete**, or **Pending** | The target is not currently ready for recovery. |
-| **Stale** | The target's readiness verification has expired. Run or wait for another synchronization. |
-| **Failed** | The target reported an error. Read the error column and the event history. |
+| **Running** | Still in progress. A move shows its stage instead: <Commander inline>**Demoting** or **Promoting**</Commander><Zen inline>**Stopping on Old Node** or **Starting on New Node**</Zen>. |
+| <Commander inline>**Success**, or **Completed** for a move</Commander><Zen inline>**Succeeded**</Zen> | Finished. |
+| **Degraded** | Finished with a warning, for example a pool health warning, or a target that didn't get the copy. |
+| **Failed** | Stopped with an error. |
+| **Interrupted** | Was still running when Sylve stopped on that node. |
 
-## Filter and inspect events
+The list refreshes every few seconds while something runs. Events are kept for 90 days: up to 10,000 syncs on each node, and up to 10,000 of the events recorded for the whole cluster.
 
-Use the policy selector to follow one protected VM or jail. The node selector defaults to **Auto-detect node** and uses the policy's active or source node; select a node explicitly to inspect the work associated with that member. The search field narrows the current event list, while refresh requests the latest policy and event state.
+## Follow a sync
 
-The event table records status, type, policy, workload, source-to-target path, message, and start and finish times. It includes **Replication**, **Failover**, **Failback**, and **Demotion** records. A local event describes work performed on a member; a transition event records the cluster-wide workflow.
+<Commander inline>Select a sync, then **Progress**. The dialog shows its status and how far it has got, and refreshes while the sync runs. Moves have no **Progress**, and their **Output** is empty; their stages show under **Status** while they run.</Commander><Zen inline>Select a sync's name. Under **Transfer**, the dialog shows how much has been copied of about how much, with a progress bar, and refreshes while the sync runs.</Zen>
 
-## Track a running operation
+<ModeImage
+  commander={progress}
+  zen={progressZen}
+  alt="Replication Progress dialog for a finished sync of Alpine HA at 100 percent"
+  zenAlt="Zen Sync event dialog for Alpine HA with its policy, guest, route, the result for each target, times, and the log"
+/>
 
-Select a local event and choose **Progress** to open its live status. The dialog shows the current state, transferred and total bytes when available, and calculated progress. It refreshes while the operation is running, demoting, catching up, or promoting. Transition events do not expose this per-transfer progress view.
+## Read a log or error
 
-![Replication Progress dialog showing a completed synchronization at 100 percent.](./replication-event-progress.webp)
+<Commander inline>Select an event, then **Output** for everything it logged, or **Error** for the reason an event failed or was degraded, with the raw error under **Technical Details**. Both have **Copy**.</Commander><Zen inline>The event's dialog shows what happened under **What Happened**, the result for each target under **To**, the error with **Copy** and **Technical Details** if it failed, and the **Log** with **Copy**.</Zen>
 
-## Read output and errors
-
-Select an event and choose **Output** to view its full transfer or workflow output. Choose **Error** when the event has failed. Both dialogs provide a **Copy** button so the complete text can be included in a support request or used while troubleshooting from the terminal.
-
-![Event Output dialog displaying detailed replication transfer output and a Copy button.](./replication-event-details.webp)
+<ModeImage
+  commander={details}
+  zen={detailsZen}
+  alt="Event Output dialog with the log of a sync of Alpine HA from zeus to hera and a Copy button"
+  zenAlt="Zen Move event dialog for Alpine HA from hera to zeus, recorded on Cluster, with What Happened: Manual move: finished"
+/>
 
 :::note
-A successful event means the recorded operation completed. Before a maintenance or recovery decision, also confirm the policy's protection state and target readiness on the Policies page and in Target Results.
+A successful sync means that copy was made. Before you move a guest, also check its **Protection** on the [Policies](/guides/data-center/replication/policies/#protection) page.
 :::

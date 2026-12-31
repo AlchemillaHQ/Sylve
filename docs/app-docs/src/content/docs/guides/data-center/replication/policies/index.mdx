@@ -1,118 +1,235 @@
 ---
 title: Policies
-description: Protect a Sylve VM or jail on other cluster nodes and control failover behavior.
+description: Protect a VM or jail on other cluster nodes, sync it, move it, and remove its protection.
 ---
 
-import replicationPolicyAdvancedWalkthrough from './replication-policies-advanced.mp4';
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
+import overview from './replication-policies-overview.webp';
+import overviewZen from './replication-policies-overview-zen.webp';
+import workload from './replication-policy-workload.webp';
+import workloadZen from './replication-policy-workload-zen.webp';
+import failover from './replication-policies-failover.webp';
+import failoverZen from './replication-policies-failover-zen.webp';
+import targets from './replication-policy-targets.webp';
+import targetsZen from './replication-policy-targets-zen.webp';
+import advanced from './replication-policies-advanced.webp';
+import advancedZen from './replication-policies-advanced-zen.webp';
+import review from './replication-policies-review.webp';
+import reviewZen from './replication-policies-review-zen.webp';
+import actions from './replication-policy-actions.webp';
+import actionsZen from './replication-policy-actions-zen.webp';
+import move from './replication-policy-move-workload.webp';
+import moveZen from './replication-policy-move-workload-zen.webp';
+import remove from './replication-policy-delete.webp';
+import removeZen from './replication-policy-delete-zen.webp';
 
-Replication policies maintain recoverable copies of a Sylve virtual machine or jail on other cluster nodes. They are available after Replication has been revealed in the UI and the cluster has at least three configured Raft voters. The backend enforces these requirements.
+A replication policy protects one VM or jail. It sets which nodes keep copies of the guest, how often they're updated, and what happens when the guest's node fails. See the [Overview](/guides/data-center/replication/) for how replication works and what it needs.
 
-A policy protects one workload and has one or more target servers. At least one target must be remote from the workload's effective source node. A target server is another cluster node, not a Backup Target. Sylve synchronizes the guest's ZFS data on schedule and records whether each target has a current, complete replica. This enables an administrator, or the configured policy, to move recovery to a suitable target.
+Open **Data Center → Replication → Policies**. The HA bar is shown above the policies<Zen inline>, with any quarantined data</Zen>.
 
-:::caution
-Replication is an HA feature, not a substitute for an independent backup. Keep backup targets and retention appropriate to your recovery requirements.
-:::
+<ModeImage
+  commander={overview}
+  zen={overviewZen}
+  alt="Replication Policies table with Alpine HA, active on zeus with a ready copy on hera, and ha-test-1, active on hera, both Protected, under the HA Armed bar"
+  zenAlt="Zen Replication Policies page with the HA Armed bar, one quarantined dataset, and the policies Alpine HA and ha-test-1, both Protected with their replicas Ready"
+/>
 
-![Replication policies table showing an enabled policy, protected workload, active node, and configured behavior.](./replication-policies-overview.webp)
+<Commander inline>Each row shows the policy's **Status**, its **Workload** and **Active Node**, its failover, source, and move-back settings under **Behavior**, its **Protection**, each target under **Targets**, and its **Schedule**, **Last Run**, and **Next Run**.</Commander><Zen inline>Each row shows the policy, its **Guest** and the node it runs on, its **Protection**, a chip for each node under **Replicas**, and its **Schedule** with the next and last run.</Zen>
 
 ## Create a policy
 
-Open **Data Center → Replication → Policies** and select **New**. The policy editor is organized into Workload, Failover, Targets, Advanced, and Review tabs.
+<Commander inline>Select **New**. Fill in the **Workload**, **Failover**, **Targets**, and **Advanced** tabs, check **Review**, then select **Save**.</Commander><Zen inline>Select **New Policy**. Fill in the **Guest**, **Failover**, **Targets**, and **Advanced** steps, check **Review**, then select **Create Policy**. You can create the policy from any step; Sylve opens the first step with a problem.</Zen> <Commander inline>**New**</Commander><Zen inline>**New Policy**</Zen> is unavailable until the cluster has three voting nodes and quorum.
 
-### Workload
+A new policy makes a full copy of the guest on each target first. The guest keeps running meanwhile.
 
-Select the guest type, the node where it is currently found, and then the VM or jail to protect.
+### Guest
 
 | Field | Description |
 | --- | --- |
-| **Policy name** | An operator-facing name for this protection policy. |
-| **Description** | Optional explanation of the service and recovery intent. |
-| **Protect** | Select **Virtual machine (VM)** or **Jail (container)**. |
-| **Find workload on** | Node used to find the selected guest. |
-| **Workload to protect** | The VM or jail included in this policy. |
-| **Enable** | Allows scheduled replication and configured HA behavior. |
+| <Commander inline>**Policy name**</Commander><Zen inline>**Name**</Zen> | 2 to 128 characters. |
+| **Description** | Optional, up to 1024 bytes. |
+| <Commander inline>**Protect**, **Find workload on**, and **Workload to protect**</Commander><Zen inline>**Guest**</Zen> | The VM or jail to protect. <Commander inline>Choose **Virtual machine (VM)** or **Jail (container)**, the node it's on, then the guest.</Commander><Zen inline>Guests that already have a policy, and VMs with filesystem storage, can't be chosen.</Zen> A guest can have only one policy, and a policy always protects the same guest. |
+| <Commander inline>**Enable**</Commander><Zen inline>**Enabled**</Zen> | On by default. A disabled policy copies nothing and never moves the guest, but keeps its copies. |
 
-Each VM or jail can have only one replication policy. After creating a policy, its protected guest type and identifier are fixed. Create a new policy if you need to protect a different guest.
+<ModeImage
+  commander={workload}
+  zen={workloadZen}
+  alt="Workload tab of the New Replication Policy dialog protecting the VM CSM on zeus, with the policy enabled"
+  zenAlt="Guest step of the Zen New Policy dialog with the name CSM HA, a description, the VM CSM on zeus, and Enabled on"
+/>
 
-:::note
-An enabled policy cannot protect a VM with enabled filesystem storage. Replication requires storage that Sylve can replicate safely as ZFS datasets. Remove or disable filesystem storage for that VM before enabling its policy.
-:::
+### Failover
 
-![Workload tab of a new replication policy protecting the Minimal jail (CTID 111) on hera, with the policy enabled.](./replication-policy-workload.webp)
+<Commander inline>**Failover**</Commander><Zen inline>**When the Active Node Fails**</Zen> sets what Sylve may do without you:
 
-### Failover behavior
-
-| Mode | Behaviour |
+| Mode | What it does |
 | --- | --- |
-| **Manual only** | Sylve does not move the workload automatically. An administrator chooses if and where recovery happens. |
-| **Automatic safe handoff** | Sylve may hand off automatically while the active server is reachable. If it is unreachable, recovery waits for an administrator to make the decision. |
-| **Automatic force recovery** | Sylve can recover when a clean handoff is impossible. It minimizes downtime but can lose the newest writes from the old active node. Confirmation is required when you configure it. |
+| <Commander inline>**Manual only**</Commander><Zen inline>**Manual Only**</Zen> | The default. Nothing moves on its own; you decide when and where the guest moves. |
+| <Commander inline>**Automatic safe handoff**</Commander><Zen inline>**Automatic Safe Handoff**</Zen> | Moves the guest with a safe move when it keeps crashing or its pool stays too full, while its node is still reachable. If the node goes offline, Sylve waits for you. |
+| <Commander inline>**Automatic force recovery**</Commander><Zen inline>**Automatic Force Recovery**</Zen> | Also recovers the guest on a target when its node goes offline or its pool breaks. Fastest, but writes that hadn't been copied yet are lost. Tick the confirmation to choose it. |
 
-Choose manual mode unless you have tested the service's recovery behavior and understand the data-loss tradeoff of forced recovery.
+**Automatic force recovery** needs working fencing on the active node and every target. If a node lacks it, the dialog names the node, and the policy can only be saved disabled. See [HA and fencing](/guides/data-center/replication/#ha-and-fencing).
 
-![Failover tab with Manual only selected, alongside the Automatic safe handoff and Automatic force recovery options.](./replication-policies-failover.webp)
+<ModeImage
+  commander={failover}
+  zen={failoverZen}
+  alt="Failover tab with Manual only selected, above Automatic safe handoff and Automatic force recovery"
+  zenAlt="Failover step of the Zen New Policy dialog with Manual Only selected, above Automatic Safe Handoff and Automatic Force Recovery"
+/>
 
-### Target servers
+Automatic moves happen only while HA is armed and the cluster has quorum. When a node goes offline, Sylve waits about a minute before force recovery, so the node's fencing has stopped the guest first. It doesn't recover a guest from a frozen node, or from a node in maintenance.
 
-Add one or more distinct target servers. Do not select the active workload node as a target, and ensure that at least one configured target is remote from the policy's effective source node. The target's **Priority** is used to break ties when forced recovery chooses between equally fresh complete replicas. It does not make a stale or incomplete replica safe to use.
+### Targets
 
-![Targets tab with two distinct replication target servers and their priority values.](./replication-policy-targets.webp)
+| Field | Description |
+| --- | --- |
+| <Commander inline>**Target server**</Commander><Zen inline>**Replicate To**</Zen> | One or more nodes to keep copies on. <Commander inline>Select **Add target** for more.</Commander><Zen inline>Select **Add Target** for more.</Zen> The node the guest runs on can't be a target, and each target needs the guest's ZFS pools. |
+| **Priority** | 100 by default<Zen inline>, from 1 to 1000</Zen>. Higher goes first when Sylve picks a target for a safe move. Force recovery picks the freshest copy first and uses priority to break ties. |
+| <Commander inline>**Sync schedule (Cron)**, on the **Advanced** tab</Commander><Zen inline>**How Often**</Zen> | When the guest is copied, in UTC. <Commander inline>Enter a five-field cron expression; the default is `*/15 * * * *`, every 15 minutes. Leave it empty to copy only when you select **Sync Now**.</Commander><Zen inline>Choose a preset from **Every Minute** to **Every Month**, with **Every 15 Minutes** as the default, **Only When Run Manually**, or **Custom (Cron)**.</Zen> |
 
-### Advanced behavior
+<ModeImage
+  commander={targets}
+  zen={targetsZen}
+  alt="Targets tab with hera as the target server at priority 100 and the Add target button"
+  zenAlt="Targets step of the Zen New Policy dialog replicating to hera at priority 100, every 15 minutes"
+/>
+
+A copy counts as ready for 5 minutes after each sync, or for twice the schedule's interval if that's longer. Without a schedule, that's 5 minutes after each **Sync Now**. A copy that's no longer ready makes **Protection** show **Degraded** and holds back an automatic move back; force recovery can still use it.
+
+### Advanced
 
 | Option | Description |
 | --- | --- |
-| **Normal source behavior: Stay with whichever node is currently active** | After a move, the new active node becomes the source for later replication. |
-| **Normal source behavior: Keep one preferred primary node** | Uses a fixed preferred source node until you change it. Select that node in **Preferred primary node**. |
-| **When preferred primary comes back** | **Manual** leaves the guest on its current active node. **Auto** moves it back to the preferred primary. |
-| **Sync schedule (Cron)** | Five-field cron schedule for regular synchronization, such as `*/15 * * * *`. |
-| **Auto-detect and restart crashed guests** | Attempts local guest restarts before escalating to failover. |
-| **Max local restart attempts before failover** | Number of local restart attempts before the configured failover behaviour applies. |
-| **Monitor ZFS pool health** | Monitors health and capacity of the active storage pool. |
-| **Capacity threshold (%)** | Capacity pressure at this percentage uses a safe handoff. An unhealthy pool uses force recovery and can lose newest writes. |
+| <Commander inline>**Normal source behavior**</Commander><Zen inline>**Replicate From**</Zen> | <Commander inline>**Stay with whichever node is currently active**</Commander><Zen inline>**Follow the Active Node**</Zen>, the default, makes the guest's new node its home after a move. <Commander inline>**Keep one preferred primary node**</Commander><Zen inline>**Keep a Preferred Primary**</Zen> gives the guest a fixed home node. Either way, copies are always sent from the node the guest runs on. |
+| <Commander inline>**Preferred primary node**</Commander><Zen inline>**Preferred Primary**</Zen> | The home node: the guest's node or one of its targets. |
+| <Commander inline>**When preferred primary comes back**</Commander><Zen inline>**When It Comes Back**</Zen> | <Commander inline>**Stay on current active node until admin moves it**</Commander><Zen inline>**Stay Until an Admin Moves It**</Zen>, or <Commander inline>**Automatically move back to preferred primary node**</Commander><Zen inline>**Move Back Automatically**</Zen> once the home node is online and has a ready copy. Moving back is a safe move, so the guest stops briefly. Not available with manual failover. |
+| <Commander inline>**Auto-detect and restart crashed guests**</Commander><Zen inline>**Restart Crashed Guests**</Zen> | On by default. Restarts a guest that stopped without Sylve stopping it. A VM shut down from inside isn't treated as a crash, but a jail stopped from inside is. |
+| <Commander inline>**Max local restart attempts before failover**</Commander><Zen inline>**Restarts Before Moving**</Zen> | 1 to 100, 3 by default. After that many restarts, an automatic mode moves the guest; with manual failover it stays down, and Sylve sends a notification. |
+| <Commander inline>**Monitor ZFS pool health**</Commander><Zen inline>**Watch Pool Health**</Zen> | On by default. Watches every pool the guest uses and warns when one is DEGRADED. |
+| <Commander inline>**Capacity threshold (%)**</Commander><Zen inline>**Move When Full (%)**</Zen> | 11 to 99, 90 by default. In an automatic mode, a pool that stays above this moves the guest to a target whose pool is more than 10 points below it, at most once every 6 hours. |
+| <Commander inline>**Also hand off when the pool is DEGRADED**</Commander><Zen inline>**Also Move When DEGRADED**</Zen> | Off by default. In an automatic mode, also moves the guest off a DEGRADED pool. A FAULTED or unavailable pool moves it only with **Automatic force recovery**. |
 
-<video class="docs-walkthrough-video" autoplay muted loop playsinline controls aria-label="Advanced replication policy settings walkthrough">
-  <source src={replicationPolicyAdvancedWalkthrough} type="video/mp4" />
-</video>
+<ModeImage
+  commander={advanced}
+  zen={advancedZen}
+  alt="Advanced tab with Stay with whichever node is currently active selected, the preferred primary settings, and the */15 * * * * sync schedule"
+  zenAlt="Advanced step of the Zen New Policy dialog with Follow the Active Node, Restart Crashed Guests and Watch Pool Health on, 3 restarts, and 90 percent"
+/>
 
 ### Review
 
-Use **Review** to confirm the workload, failover behavior, source mode, targets, schedule, and monitoring settings before saving. Select **Save** only after verifying that the target nodes and recovery behavior match the service's requirements.
+**Review** sums up the policy before you save it.
 
-![Review tab summarizing the replication policy before it is saved.](./replication-policies-review.webp)
+<ModeImage
+  commander={review}
+  zen={reviewZen}
+  alt="Review tab summarizing CSM HA: the workload, manual failover, follow-active source, one target, the schedule, and crash recovery"
+  zenAlt="Review step of the Zen New Policy dialog summarizing CSM HA, replicating to hera every 15 minutes with manual failover"
+/>
 
-## Synchronize and monitor
+### Changing a policy
 
-Select a policy and use **Sync Now** to queue a replication run outside its normal schedule. The actions are available when the policy is HA-eligible and no transition is running.
+<Commander inline>Select the policy, then **Edit**.</Commander><Zen inline>Select the policy's name, or **Edit** in its **…** menu.</Zen> The guest can't be changed. Changes keep the existing copies. A new target gets a full copy, and the policy shows <Commander inline>**Initializing**</Commander><Zen inline>**Starting**</Zen> until it's ready; a removed target's copy is quarantined about a day later. Policies can't be changed while the guest is moving, while the policy is being deleted, or while the cluster has no quorum or fewer than three voting nodes.
 
-The table shows **Status**, **Policy**, **Workload**, **Active Node**, **Behavior**, **Protection**, **Targets**, **Schedule**, **Last Run**, and **Next Run**:
+## Protection
 
-- **Status** combines enabled or disabled state, last result, transition phases such as Demoting, Catching Up, and Promoting, and backup-runner repair warnings.
-- **Behavior** summarizes failover, source, and failback modes.
-- **Protection** summarizes the current protection state, including **Protected**, **Degraded**, **Syncing**, **Initializing**, **Blocked**, **Unprotected**, **Suspended**, **Deleting**, **Failed**, and **Eligible**.
-- **Targets** shows per-node status and priority. Hover over a target entry for verification times, readiness window, dataset progress, and errors.
+**Protection** shows whether the guest could move now:
 
-A target must have a current and complete replica before it is a credible recovery option. A policy can show reduced redundancy while one voter is down, but replication and recovery actions are blocked when the cluster has lost quorum.
-
-## Move or recover a workload
-
-Use the policy's **Failover** action when you need to move the protected guest.
-
-| Action | When to use it |
+| State | Meaning |
 | --- | --- |
-| **Safe move** | The active owner is online and a clean handoff is possible. This is the preferred planned-maintenance path. |
-| **Force recovery** | The active owner cannot be reached and recovery cannot wait. It requires an explicit data-loss acknowledgement and confirmation text because the newest writes may not be present on the target. |
+| **Protected** | Every target has a ready copy. |
+| **Syncing** | Copying the latest changes. |
+| <Commander inline>**Initializing**</Commander><Zen inline>**Starting**</Zen> | Waiting for the first full copy. |
+| **Degraded** | Some copies need attention, or a cluster node is offline. The reason is shown with it. |
+| **Failed** | The last sync failed. |
+| **Unprotected** | No usable copy yet<Commander inline>, or the policy is disabled</Commander>. |
+| <Zen inline>**Off**</Zen><Commander inline>**Disabled**, under **Status**</Commander> | The policy is disabled. |
+| **Blocked** | The cluster doesn't meet the requirements, for example fewer than three voting nodes or no quorum. |
+| **Suspended** | Paused by the cluster. |
+| <Commander inline>**Moving**</Commander><Zen inline>**Move Requested**, **Stopping on Old Node**, **Catching Up**, **Starting on New Node**</Zen> | A move is running. <Commander inline>**Status** shows its stage, such as **Demoting**, **Catching Up**, or **Promoting**.</Commander><Zen inline>**Can't Start on New Node** means Sylve is retrying the last step.</Zen> |
+| **Deleting** | Cleaning up the copies. |
 
-You can select a target when more than one is available. For a pinned-primary policy, the dialog can also make the recovery target the new preferred primary, avoiding an unwanted move back.
+Each target shows its own state. <Commander inline>Its dot is blue for **Active**, green for **Ready**, red for **Error**, amber for **Stale**, and grey for **Syncing**, **Validating**, **Needs sync**, or **Pending**.</Commander><Zen inline>**Active** is the node the guest runs on; the others show **Ready**, **Syncing**, **Checking**, **Needs Sync**, **Error**, **Out of Date**, or **Waiting**.</Zen> Hover over a target for its priority, when it was last checked, how long its copy stays ready, and any error.
 
-![Move workload dialog with the Safe move option and an available replication target.](./replication-policy-move-workload.webp)
+Force recovery can use a copy that's no longer ready, which loses more writes, but a safe move always sends the latest changes first.
 
-:::danger
-Do not use force recovery simply to speed up a planned move. Its purpose is to restore availability when the previous active node cannot participate safely, and it can discard the newest unreplicated writes.
-:::
+## Sync and other actions
+
+<Commander inline>Select a policy to use the toolbar.</Commander><Zen inline>Open a policy's **…** menu.</Zen>
+
+<ModeImage
+  commander={actions}
+  zen={actionsZen}
+  alt="Policies toolbar with Alpine HA selected, showing Move Active, Sync Now, Edit, and Delete"
+  zenAlt="Zen action menu for Alpine HA with Sync Now, Move Active Guest, Claim greyed out, Edit, Disable, and Delete"
+/>
+
+- **Sync Now** copies the guest's latest changes to its targets straight away. It's unavailable while the policy is disabled, blocked, or deleting, while a sync or move runs, or while the active node is offline.
+- <Commander inline>**Move Active**</Commander><Zen inline>**Move Active Guest…**</Zen> moves the guest; see [Move a guest](#move-a-guest).
+- <Commander inline>**Claim**</Commander><Zen inline>**Claim…**</Zen> starts the guest on a target when its node is offline; see [Claim a guest](#claim-a-guest).
+- <Commander inline>Untick **Enable** in **Edit** to disable a policy.</Commander><Zen inline>**Disable…** and **Enable** turn the policy off and on.</Zen> A disabled policy keeps its copies and settings.
+- **Delete** removes the policy; see [Remove a policy](#remove-a-policy).
+
+## Move a guest
+
+Moves need HA to be armed. <Commander inline>Select the policy, then **Move Active**.</Commander><Zen inline>Select **Move Active Guest…** in the policy's menu.</Zen>
+
+<ModeImage
+  commander={move}
+  zen={moveZen}
+  alt="Move Active Workload dialog for Alpine HA with Safe move selected and Move to set to auto-pick the best eligible target"
+  zenAlt="Zen Move Alpine dialog with Safe Move selected, Force Recovery unavailable while zeus is online, and Move To set to Best Available"
+/>
+
+| Option | Description |
+| --- | --- |
+| <Commander inline>**Safe move**</Commander><Zen inline>**Safe Move**</Zen> | For a node that's online. Sylve stops the guest, copies its last changes, and starts it on the new node if it was running. Nothing is lost. |
+| <Commander inline>**Force recovery**</Commander><Zen inline>**Force Recovery**</Zen> | For a node that's offline. The guest starts from a target's latest copy, and writes that hadn't reached it are lost. Tick the confirmation and type `FORCE`. Unless the node's fencing was armed, the confirmation says you've checked that it's powered off. Needs quorum. |
+| <Commander inline>**Move to (optional)**</Commander><Zen inline>**Move To**</Zen> | <Commander inline>**Auto-pick the best eligible target**</Commander><Zen inline>**Best Available**</Zen>, or a target that's online and not in maintenance. |
+| <Commander inline>**Also set this target as the new preferred primary (prevents bounce-back)**</Commander><Zen inline>**Make It the Preferred Primary**</Zen> | Only for a policy with a preferred primary. On by default, so the guest doesn't move back on its own. |
+
+Only one option is available at a time: a safe move while the node is online, and force recovery once it's offline. Force recovery waits until the old node's lease has run out, about a minute after it went offline. A node that froze before going offline can't be force recovered; claim its guests instead.
+
+Follow the move under **Protection**, or on the [Events](/guides/data-center/replication/events/) page. After the move, the old node becomes a target, and the policy checks every copy again before it shows **Protected**.
+
+## Claim a guest
+
+<Commander inline>**Claim**</Commander><Zen inline>**Claim…**</Zen> is available while the guest's node is offline and HA is armed. Use it when you know the node is down, for example after it froze for a reboot that didn't come back.
+
+Choose the node under **Claim On**, or leave **Best Available**, and whether to start the guest. Tick the confirmation, type `CLAIM`, then select **Claim**. The guest starts from the freshest copy, and the node it starts on becomes the preferred primary. Writes that never reached the copy are lost. When the old node comes back, it doesn't start its old copy. Claims need quorum.
+
+Unless the node froze first, the confirmation says you've checked that it's powered off. If the node's fencing was armed, Sylve otherwise waits about a minute after it went offline; tick the extra box confirming it's powered off to claim straight away.
 
 ## Remove a policy
 
-Deleting a policy removes its HA configuration and starts cleanup of its standby replicas and policy-owned HA snapshots. The active VM or jail data is preserved. If cleanup is incomplete, restore the unavailable node or replication service and retry the deletion until Sylve confirms it has finished.
+<ModeImage
+  commander={remove}
+  zen={removeZen}
+  alt="Delete Policy dialog for Alpine HA, explaining that its replicas and HA snapshots are deleted and the guest is kept"
+  zenAlt="Zen Delete Alpine HA dialog explaining that its replicas on hera and its snapshots are deleted, and Alpine on zeus is kept"
+/>
 
-If cleanup is incomplete, the policy remains safely disabled and shows as **Deleting**. Restore any unavailable node or the replication service and select **Delete** again to retry cleanup until Sylve confirms it has finished. Deletion is refused while a policy transition is in progress.
+**Delete** removes the policy, its copies on the targets, and the snapshots it made. The guest itself stays on its node, unprotected. The delete runs in the background and needs the guest's node and every target to clean up.
+
+If a node can't be reached, the policy stays **Deleting** and keeps its lease, but syncs and moves stop. Bring the node back and select <Commander inline>**Delete**, then **Retry Cleanup**</Commander><Zen inline>**Retry Cleanup**</Zen>. If only offline targets are left, tick the box to delete the policy anyway, then select **Delete Anyway**; their copies are quarantined when they come back. <Commander inline>**Cancel Delete**</Commander><Zen inline>**Cancel Delete…**</Zen> keeps the policy instead; it starts over with a full copy on each target.
+
+<Commander inline>**Force Delete**</Commander><Zen inline>**Force Delete…**</Zen> appears only while the guest's node is offline. It removes the policy from the cluster but destroys nothing: the targets' copies are quarantined, and if the node comes back, it keeps the guest as an ordinary, unprotected guest and doesn't start it. Tick the confirmation, optionally give a reason, then select **Force Delete**. To keep the guest protected on a target, claim it instead.
+
+## Quarantined data
+
+<Commander inline>**Quarantine** on the toolbar shows the number of quarantined copies and opens their list.</Commander><Zen inline>**Quarantined Data** lists the quarantined copies, when there are any.</Zen> Each entry shows its node, dataset, kind, guest, size, and when it was quarantined:
+
+- **Diverged**: the old node's copy after a force recovery, with writes the new node never got.
+- **Orphaned**: a target's copy kept after the target was removed, or after its policy was force deleted or deleted while the target was offline.
+
+Nothing is deleted automatically, and Sylve reminds you of quarantined data every day. To recover data, mount the dataset by hand on its node. Once you no longer need it, select **Purge** to destroy the dataset and everything under it. Purging can't be undone.
+
+## HA
+
+The bar above the policies shows whether HA is **Armed**, **Arming**, or **Disarmed**; see [HA and fencing](/guides/data-center/replication/#ha-and-fencing).
+
+- <Commander inline>**Disarm**</Commander><Zen inline>**Disarm…**</Zen> turns off fencing and automatic failover on every node until you re-arm. Choose **Freeze** to keep everything as it is, or **Ignore** to let each node start and stop its guests without a lease, for example while the cluster network is down. Add a reason if you like, then select **Disarm HA**. HA can't be disarmed during a move.
+- **Re-arm** turns them on again. HA shows **Arming** until the active nodes report their leases and fencing.
+- **Shutdown Policy** sets what happens to protected guests when a node reboots or shuts down: **Conditional**, **Freeze**, or **Hand Off**.
+
+A frozen node is listed under the bar. Its guests don't fail over while it's frozen; if it goes offline, select a policy and use <Commander inline>**Claim**</Commander><Zen inline>**Claim…**</Zen> to start its guest elsewhere.
