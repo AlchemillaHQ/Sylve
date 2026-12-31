@@ -10,6 +10,7 @@ package zelta
 
 import (
 	"context"
+	"fmt"
 	"os/exec"
 	"strings"
 	"testing"
@@ -120,6 +121,57 @@ func TestIntegrationRunBackupJobSkipsUnchangedSource(t *testing.T) {
 		t.Fatalf("run skipped although the target lost the last commit: %q", event.Output)
 	}
 	requireBackupSnapshotCount(t, f.active, prefix, 3)
+}
+
+func writeRandomData(t *testing.T, dataset string, megabytes int) {
+	t.Helper()
+	dir := t.TempDir()
+	if output, err := exec.Command("mount", "-t", "zfs", dataset, dir).CombinedOutput(); err != nil {
+		t.Fatalf("mount %s: %v: %s", dataset, err, output)
+	}
+	defer exec.Command("umount", dir).Run()
+	if output, err := exec.Command(
+		"dd", "if=/dev/urandom", "of="+dir+"/random.bin", "bs=1m", fmt.Sprintf("count=%d", megabytes),
+	).CombinedOutput(); err != nil {
+		t.Fatalf("write %s: %v: %s", dataset, err, output)
+	}
+}
+
+func TestIntegrationRunBackupJobFinishesInterruptedReceive(t *testing.T) {
+	f := newBackupRunFixture(t, "resume")
+	prefix := backupSnapshotPrefixForJob(f.job.ID)
+	f.run()
+
+	var base string
+	for _, snapshot := range listZFSSnapshots(t, f.source) {
+		if strings.HasPrefix(snapshot, f.source+"@"+prefix) {
+			base = snapshot
+		}
+	}
+	writeRandomData(t, f.source, 8)
+	partial := f.source + "@" + backupSnapshotNameForJob(f.job.ID)
+	if output, err := exec.Command("zfs", "snapshot", partial).CombinedOutput(); err != nil {
+		t.Fatalf("snapshot %s: %v: %s", partial, err, output)
+	}
+	pipeline := fmt.Sprintf("zfs send -i %s %s | head -c 1048576 | zfs receive -s %s", base, partial, f.active)
+	if output, err := exec.Command("sh", "-c", pipeline).CombinedOutput(); err == nil {
+		t.Fatalf("truncated receive succeeded: %s", output)
+	}
+	token, err := exec.Command("zfs", "get", "-H", "-o", "value", "receive_resume_token", f.active).Output()
+	if err != nil || strings.TrimSpace(string(token)) == "-" {
+		t.Fatalf("no resume token on %s: %q %v", f.active, token, err)
+	}
+
+	changeDataset(t, f.source)
+	event := f.run()
+	if event.Status != "success" || !strings.Contains(event.Output, "resuming transfer") {
+		t.Fatalf("resumed run: status=%q output=%q", event.Status, event.Output)
+	}
+	requireBackupSnapshotCount(t, f.active, prefix, 3)
+	token, err = exec.Command("zfs", "get", "-H", "-o", "value", "receive_resume_token", f.active).Output()
+	if err != nil || strings.TrimSpace(string(token)) != "-" {
+		t.Fatalf("resume token left on %s: %q %v", f.active, token, err)
+	}
 }
 
 func TestIntegrationRunBackupJobClonesDivergedTargetFromSharedSnapshot(t *testing.T) {
@@ -248,6 +300,19 @@ func TestIntegrationRunBackupJobPrunesOldArchivedGenerations(t *testing.T) {
 		Update("prune_keep_generations", 1).Error; err != nil {
 		t.Fatal(err)
 	}
+	changeDataset(t, f.source)
+	if event := f.run(); strings.Contains(event.Output, "backup_generation_pruned") {
+		t.Fatalf("archive pruned with target pruning off: %q", event.Output)
+	}
+	if kept := listActiveGenerations(t, f.active); len(kept) != 2 {
+		t.Fatalf("archives with target pruning off = %v, want both kept", kept)
+	}
+
+	if err := f.svc.DB.Model(&clusterModels.BackupJob{}).Where("id = ?", f.job.ID).
+		Update("prune_target", true).Error; err != nil {
+		t.Fatal(err)
+	}
+	changeDataset(t, f.source)
 	event := f.run()
 	if !strings.Contains(event.Output, "backup_generation_pruned: "+archives[0]) {
 		t.Fatalf("oldest archive was not pruned: %q", event.Output)

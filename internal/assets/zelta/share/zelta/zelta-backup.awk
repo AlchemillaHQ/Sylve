@@ -989,7 +989,7 @@ function sync_error_message(line, ds_suffix) {
 
 function run_zfs_sync(ds_suffix,		_cmd, _stream_info, _message, _ds_snap,
 						_size, _time, _streams, _sync_msg, _error_msg,
-						_cmd_status, _sync_error) {
+						_cmd_status, _sync_error, _resumed) {
 	# TO-DO: Make 'rotate' logic more explicit
 	# TO-DO: Dryrun mode probably goes here
 	if (Opt["VERB"] == "rotate" && !Action[ds_suffix, "can_rotate"]) return
@@ -1043,6 +1043,7 @@ function run_zfs_sync(ds_suffix,		_cmd, _stream_info, _message, _ds_snap,
 			# Clear the token
 			Dataset["TGT", ds_suffix, "receive_resume_token"] = ""
 			Summary["targetsResumed"]++
+			_resumed = 1
 			report(LOG_BASIC, "resuming transfer for: " _ds_snap)
 			report(LOG_INFO, "to abort a failed resume, run: 'zfs receive -A " Opt["SRC_DS"] ds_suffix"'")
 		}
@@ -1092,8 +1093,14 @@ function run_zfs_sync(ds_suffix,		_cmd, _stream_info, _message, _ds_snap,
 		_message = h_num(_size) " " _sync_msg " received in " _time " seconds"
 		if (_streams > 1) _message = str_add(_message, "("_streams" streams)")
 		report(LOG_INFO, _message)
-		update_latest_snapshot("TGT", ds_suffix, DSPair[ds_suffix, "source_end"])
-		track_bookmark_snapshot(ds_suffix)
+		if (_resumed) {
+			DSTree["resumed_sync"]++
+			DSTree["syncable"]--
+			Action[ds_suffix, "can_sync"] = 0
+		} else {
+			update_latest_snapshot("TGT", ds_suffix, DSPair[ds_suffix, "source_end"])
+			track_bookmark_snapshot(ds_suffix)
+		}
 	} else {
 		if (_sync_error && drop_next_send_feature(ds_suffix, _error_msg)) {
 			Summary["replicationErrorCode"] = 0
@@ -1609,6 +1616,29 @@ function run_backup(		_i, _ds_suffix, _syncing, _syncable) {
 	}
 }
 
+function reload_after_resume(		_attempted) {
+	_attempted = DSTree["snapshot_attempted"]
+	reset_runtime_state()
+	DSTree["snapshot_attempted"] = _attempted
+	validate_source_dataset()
+	validate_target_dataset()
+	validate_snapshots()
+	compute_eligibility()
+}
+
+function run_sync_once() {
+	if (filtered_intermediate_mode())	run_filtered_intermediate_backup()
+	else					run_backup()
+}
+
+function run_sync_passes() {
+	run_sync_once()
+	if (!DSTree["resumed_sync"] || Opt["DRYRUN"] || Summary["replicationErrorCode"]) return
+	report(LOG_NOTICE, "resumed an interrupted transfer; syncing the requested snapshot")
+	reload_after_resume()
+	run_sync_once()
+}
+
 function filtered_intermediate_mode() {
 	return Opt["SEND_INTR"] && (Opt["EXCLUDE"] || Opt["INCLUDE"]) &&
 	    (Opt["VERB"] != "replicate")
@@ -1742,8 +1772,7 @@ BEGIN {
 	else if (Opt["VERB"] == "clone")	create_recursive_clone("SRC", Opt["SRC_DS"], Opt["TGT_DS"])
 	else if (Opt["VERB"] == "revert")	run_revert()
 	else if (Opt["VERB"] == "rotate")	run_rotate()
-	else if (filtered_intermediate_mode())	run_filtered_intermediate_backup()
-	else					run_backup()
+	else					run_sync_passes()
 
 	run_bookmark()
 

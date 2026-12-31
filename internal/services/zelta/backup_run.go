@@ -701,6 +701,13 @@ func (s *Service) sendBackupScopes(
 			ctx, &job.Target, scope.sourceDataset, scope.destSuffix, eventID, snapshotName, job.Recursive,
 		)
 		note(output)
+		if err == nil && targetsResumedRegex.MatchString(output) {
+			note("backup_resumed_previous_transfer: sending " + scope.sourceDataset + "@" + snapshotName)
+			output, err = s.backupWithEventProgressSnapshotNameRecursive(
+				ctx, &job.Target, scope.sourceDataset, scope.destSuffix, eventID, snapshotName, job.Recursive,
+			)
+			note(output)
+		}
 		if err == nil {
 			if code := backupOutputErrorCode(output); code != "" {
 				err = errors.New(code)
