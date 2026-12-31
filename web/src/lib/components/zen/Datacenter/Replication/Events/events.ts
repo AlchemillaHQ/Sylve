@@ -60,7 +60,10 @@ export function problem(event: ReplicationEvent, nodes: ClusterNode[]): string {
 }
 
 export function isMove(event: ReplicationEvent): boolean {
-	return event.scope === 'transition' || event.eventType !== 'replication';
+	return (
+		event.scope === 'transition' ||
+		(event.eventType !== 'replication' && event.eventType !== 'pool_health')
+	);
 }
 
 export function typeLabel(event: ReplicationEvent): string {
@@ -73,6 +76,8 @@ export function typeLabel(event: ReplicationEvent): string {
 			return 'Move Back';
 		case 'demotion':
 			return 'Stop on Old Node';
+		case 'pool_health':
+			return 'Pool Health';
 		default:
 			return humanize(event.eventType) || 'Event';
 	}
@@ -127,7 +132,7 @@ export function matchesStatus(event: ReplicationEvent, filter: string): boolean 
 }
 
 export function matchesType(event: ReplicationEvent, filter: string): boolean {
-	if (filter === 'sync') return !isMove(event);
+	if (filter === 'sync') return !isMove(event) && event.eventType === 'replication';
 	if (filter === 'move') return isMove(event);
 	return true;
 }
