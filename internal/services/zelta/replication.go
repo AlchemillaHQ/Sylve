@@ -2049,6 +2049,11 @@ func (s *Service) fenceReplicationDatasetRoots(
 		subtreeOutput, listErr := utils.RunCommandWithContext(
 			ctx, "zfs", "list", "-H", "-o", "name", "-r", "-t", "filesystem,volume", dataset,
 		)
+		if listErr != nil && isGZFSDatasetNotFoundError(listErr) {
+			logger.L.Debug().Uint("policy_id", policyID).Str("dataset", dataset).
+				Msg("replication_fence_dataset_gone_before_fencing")
+			continue
+		}
 		if listErr != nil {
 			fenceErr = appendReplicationFenceDatasetError(fenceErr, dataset, listErr)
 			continue

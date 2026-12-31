@@ -692,6 +692,18 @@ func TestIntegrationFenceReplicationGuestDatasetsNoMatch(t *testing.T) {
 	}
 }
 
+func TestIntegrationFenceSkipsADatasetThatVanishedMidPass(t *testing.T) {
+	zfstest.SkipIfUnavailable(t)
+	pool, _, cleanup := zfstest.SharedPool(t)
+	defer cleanup()
+
+	s := &Service{}
+	gone := pool + "/sylve/jails/9998"
+	if err := s.fenceReplicationDatasetRoots(context.Background(), 5, []string{gone}, "swap"); err != nil {
+		t.Fatalf("a dataset renamed away during the pass was reported as a fence failure: %v", err)
+	}
+}
+
 func TestFenceReplicationGuestDatasetsNilPolicy(t *testing.T) {
 	s := &Service{}
 	if err := s.fenceReplicationGuestDatasets(context.Background(), nil, "test"); err != nil {
