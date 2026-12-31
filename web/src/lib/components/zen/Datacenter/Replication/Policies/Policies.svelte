@@ -35,6 +35,8 @@ under sponsorship from the FreeBSD Foundation.
 	import { failure, type Outcome } from '../../Backups/shared';
 	import { useReplicationData, type ReplicationSeeds } from '../data.svelte';
 	import {
+		clusterBlock,
+		createBlock,
 		guestIcon,
 		guestKind,
 		guestOf,
@@ -47,6 +49,7 @@ under sponsorship from the FreeBSD Foundation.
 		replicas,
 		replicationError,
 		scheduleText,
+		unfencedNodes,
 		type Replica
 	} from '../replication';
 	import Claim from './Claim.svelte';
@@ -100,14 +103,38 @@ under sponsorship from the FreeBSD Foundation.
 		return data.ha?.freezes.find((freeze) => freeze.nodeId === ownerOf(policy)) ?? null;
 	}
 
+	let haBlock = $derived(
+		data.ha?.state === 'arming'
+			? 'Wait until HA has finished re-arming'
+			: data.ha && data.ha.state !== 'armed'
+				? 'HA is disarmed'
+				: ''
+	);
+	let newBlock = $derived(
+		block || (policies === null ? 'Loading the policies…' : createBlock(policies, nodes))
+	);
+
+	function ownerNode(policy: ReplicationPolicy) {
+		return nodes.find((node) => node.nodeUUID === ownerOf(policy));
+	}
+
+	function enableFencingBlock(policy: ReplicationPolicy): string {
+		if (policy.enabled || policy.failoverMode !== 'auto_force') return '';
+		const missing = unfencedNodes(nodes, [
+			ownerOf(policy),
+			...policy.targets.map((target) => target.nodeId)
+		]);
+		return missing.length ? `No working fencing on ${missing.join(', ')}` : '';
+	}
+
 	function claimBlock(policy: ReplicationPolicy): string {
-		const owner = nodes.find((node) => node.nodeUUID === ownerOf(policy));
+		const owner = ownerNode(policy);
 		return blocked(
 			policy,
 			data.ha?.supported ? '' : 'HA status isn’t available yet',
 			policy.enabled ? '' : 'Enable the policy first',
 			owner?.status === 'online' ? 'The active node is online; use Move instead' : '',
-			data.ha && data.ha.state !== 'armed' ? 'HA is disarmed' : ''
+			haBlock
 		);
 	}
 
@@ -133,10 +160,12 @@ under sponsorship from the FreeBSD Foundation.
 	}
 
 	function runBlock(policy: ReplicationPolicy): string {
+		const owner = ownerNode(policy);
 		return blocked(
 			policy,
 			policy.enabled ? '' : 'Enable the policy first',
 			policy.haEligible ? '' : haReason(policy.haReasons),
+			owner && owner.status !== 'online' ? 'The active node is offline' : '',
 			policy.lastStatus === 'running' ? 'A sync is already running' : ''
 		);
 	}
@@ -148,10 +177,13 @@ under sponsorship from the FreeBSD Foundation.
 				target.nodeId !== owner &&
 				nodes.find((node) => node.nodeUUID === target.nodeId)?.status === 'online'
 		);
+		const ownerOffline = ownerNode(policy)?.status !== 'online';
 		return blocked(
 			policy,
 			policy.enabled ? '' : 'Enable the policy first',
 			policy.haEligible ? '' : haReason(policy.haReasons),
+			haBlock,
+			ownerOffline && freezeOf(policy) ? 'The active node is frozen; use Claim instead' : '',
 			online ? '' : 'No target node is online'
 		);
 	}
@@ -330,13 +362,17 @@ under sponsorship from the FreeBSD Foundation.
 				<MenuAction
 					label="Edit"
 					icon="icon-[lucide--pencil]"
-					blocked={blocked(policy)}
+					blocked={blocked(policy, clusterBlock(policy))}
 					onSelect={() => (dialog = { kind: 'edit', id: policy.id })}
 				/>
 				<MenuAction
 					label={policy.enabled ? 'Disable…' : 'Enable'}
 					icon={policy.enabled ? 'icon-[lucide--circle-pause]' : 'icon-[lucide--circle-play]'}
-					blocked={blocked(policy)}
+					blocked={blocked(
+						policy,
+						policy.haEligible ? '' : haReason(policy.haReasons),
+						enableFencingBlock(policy)
+					)}
 					onSelect={() => {
 						if (policy.enabled) dialog = { kind: 'disable', id: policy.id };
 						else report(policy, setEnabled(policy, true));
@@ -575,7 +611,7 @@ under sponsorship from the FreeBSD Foundation.
 			<BlockedButton
 				label="New Policy"
 				icon="icon-[lucide--plus]"
-				reason={block || (policies === null ? 'Loading the policies…' : '')}
+				reason={newBlock}
 				onclick={() => (dialog = { kind: 'create' })}
 			/>
 			<Button

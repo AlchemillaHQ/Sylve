@@ -34,6 +34,8 @@
 	import { allowed } from '$lib/stores/permissions.svelte';
 	import {
 		busyPolicy,
+		clusterBlock,
+		createBlock,
 		descriptionTooLong,
 		haReason,
 		moving,
@@ -862,11 +864,19 @@
 			(target) => target.nodeId !== selectedPolicyOwnerNodeId && isOnlineNode(target.nodeId)
 		)
 	);
+	let haBlock = $derived(
+		ha?.state === 'arming'
+			? 'Wait until HA has finished re-arming'
+			: ha && ha.state !== 'armed'
+				? 'HA is disarmed'
+				: ''
+	);
 	let runBlock = $derived(
 		policyBlock(
 			selectedPolicy,
 			selectedPolicy?.enabled ? '' : 'Enable the policy first',
 			selectedPolicy?.haEligible ? '' : haReason(selectedPolicy?.haReasons ?? []),
+			selectedPolicyOwnerOnline ? '' : 'The active node is offline',
 			selectedPolicy?.lastStatus === 'running' ? 'A sync is already running' : ''
 		)
 	);
@@ -875,6 +885,10 @@
 			selectedPolicy,
 			selectedPolicy?.enabled ? '' : 'Enable the policy first',
 			selectedPolicy?.haEligible ? '' : haReason(selectedPolicy?.haReasons ?? []),
+			haBlock,
+			!selectedPolicyOwnerOnline && selectedPolicyFreeze
+				? 'The active node is frozen; use Claim instead'
+				: '',
 			selectedPolicyTargetOnline ? '' : 'No target node is online'
 		)
 	);
@@ -883,10 +897,13 @@
 			selectedPolicy,
 			ha?.supported ? '' : 'HA status isn’t available yet',
 			selectedPolicy?.enabled ? '' : 'Enable the policy first',
-			ha && ha.state !== 'armed' ? 'HA is disarmed' : ''
+			haBlock
 		)
 	);
-	let editBlock = $derived(policyBlock(selectedPolicy));
+	let editBlock = $derived(
+		policyBlock(selectedPolicy, selectedPolicy ? clusterBlock(selectedPolicy) : '')
+	);
+	let newBlock = $derived(canModify ? createBlock(policies, nodes) : noPermission);
 	let deleteBlock = $derived(
 		!canModify
 			? noPermission
@@ -1960,8 +1977,8 @@
 	<div class="flex h-10 w-full items-center gap-2 border-b p-2">
 		<Search bind:query />
 
-		<span class="inline-flex" title={canModify ? '' : noPermission}>
-			<Button onclick={openCreatePolicy} size="sm" class="h-6" disabled={!canModify}>
+		<span class="inline-flex" title={newBlock}>
+			<Button onclick={openCreatePolicy} size="sm" class="h-6" disabled={Boolean(newBlock)}>
 				<div class="flex items-center">
 					<span class="icon-[gg--add] mr-1 h-4 w-4"></span>
 					<span>New</span>

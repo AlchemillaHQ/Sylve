@@ -118,6 +118,8 @@ const BLOCKING_REASONS = [
 	'transition_would_remove_remote_target'
 ];
 
+const CLUSTER_REASONS = ['quorum_lost', 'cluster_requires_min_three_voters'];
+
 export function nodeName(nodes: ClusterNode[], id: string): string {
 	const value = id.trim();
 	if (!value) return '—';
@@ -285,6 +287,18 @@ export function haReason(reasons: string[], fallback = 'Blocked by cluster requi
 	return known ? REASONS[known] : fallback;
 }
 
+export function clusterBlock(policy: ReplicationPolicy): string {
+	const values = policy.haReasons.map((reason) => reason.trim().toLowerCase());
+	const blocking = CLUSTER_REASONS.find((reason) => values.includes(reason));
+	return !policy.haEligible && blocking ? REASONS[blocking] : '';
+}
+
+export function createBlock(policies: ReplicationPolicy[], nodes: ClusterNode[]): string {
+	const reason = policies.map(clusterBlock).find(Boolean);
+	if (reason) return reason;
+	return nodes.length && nodes.length < 3 ? REASONS.cluster_requires_min_three_voters : '';
+}
+
 export function protection(policy: ReplicationPolicy, list: Replica[]): Protection {
 	if (moving(policy)) {
 		if (policy.transitionState === 'promoting' && policy.transitionError) {
@@ -418,7 +432,7 @@ const MESSAGES: [string, string][] = [
 		'previous_owner_frozen',
 		'The active node is frozen for planned downtime, so Force Recovery is off. Use Claim once you’ve checked the node.'
 	],
-	['replication_ha_disarmed', 'HA is disarmed. Re-arm it first.'],
+	['replication_ha_disarmed', 'HA isn’t armed. Re-arm it, or wait until re-arming finishes.'],
 	[
 		'replication_ha_disarm_transition_in_progress',
 		'A guest is moving between nodes. Wait for that to finish, then disarm HA.'
