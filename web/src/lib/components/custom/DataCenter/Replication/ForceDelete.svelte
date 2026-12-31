@@ -66,11 +66,14 @@ under sponsorship from the FreeBSD Foundation.
 </script>
 
 <Dialog.Root bind:open>
-	<Dialog.Content class="w-[90%] max-w-xl p-5" onClose={() => (open = false)}>
+	<Dialog.Content
+		class="flex max-h-[85vh] w-[90%] max-w-xl flex-col overflow-hidden p-5"
+		onClose={() => (open = false)}
+	>
 		<Dialog.Header>
 			<Dialog.Title>Force Delete Policy</Dialog.Title>
 		</Dialog.Header>
-		<div class="grid gap-4 text-sm">
+		<div class="grid min-h-0 flex-1 gap-4 overflow-y-auto pr-1 text-sm">
 			<p class="text-muted-foreground">
 				{`${ownerLabel} ${offlinePhrase(ownerNode?.lastSeenAt)}.`}
 				Force Delete removes {policy.name} from the cluster state only. The targets’ replicas are kept
