@@ -230,6 +230,7 @@ type Service struct {
 	replicationSnapshotMetadataReader func(context.Context, string, string, string) ([]byte, bool, error)
 
 	backupOperationEnqueue            func(context.Context, string, any) error
+	backupJobEnqueueAfter             func(context.Context, backupJobPayload, time.Duration) error
 	replicationOperationEnqueue       func(context.Context, string, any) error
 	replicationGuestDriverFactory     func(string) (replicationGuestDriver, error)
 	restoreJobRun                     func(context.Context, *clusterModels.BackupJob, string, string) error
@@ -572,6 +573,13 @@ func (s *Service) handleBackupJobQueue(ctx context.Context, payload backupJobPay
 		s.releaseReservedJob(payload.JobID)
 		logger.L.Info().Uint("job_id", payload.JobID).Msg("queued_backup_job_duplicate_discarded")
 		return nil
+	}
+	if errors.Is(runErr, errBackupReceiveInProgress) {
+		logger.L.Info().Err(runErr).Uint("job_id", payload.JobID).
+			Dur("retry_in", backupReceiveRetryDelay).Msg("queued_backup_job_deferred")
+		return s.deferBackupJob(ctx, backupJobPayload{
+			JobID: payload.JobID, OperationToken: handle.Token, HolderNodeID: handle.HolderNodeID,
+		})
 	}
 	if runErr != nil {
 		logger.L.Warn().Err(runErr).Uint("job_id", payload.JobID).Msg("queued_backup_job_failed")
@@ -964,6 +972,23 @@ func (s *Service) EnqueueBackupJob(ctx context.Context, jobID uint) error {
 	return nil
 }
 
+func (s *Service) deferBackupJob(ctx context.Context, payload backupJobPayload) error {
+	if !s.reserveJob(payload.JobID) {
+		return nil
+	}
+	enqueue := s.backupJobEnqueueAfter
+	if enqueue == nil {
+		enqueue = func(ctx context.Context, payload backupJobPayload, delay time.Duration) error {
+			return db.EnqueueJSONAfter(ctx, backupJobQueueName, payload, delay)
+		}
+	}
+	if err := enqueue(ctx, payload, backupReceiveRetryDelay); err != nil {
+		s.releaseReservedJob(payload.JobID)
+		return err
+	}
+	return nil
+}
+
 func (s *Service) runBackupJob(ctx context.Context, job *clusterModels.BackupJob) error {
 	return s.runBackupJobWithToken(ctx, job, "")
 }
@@ -999,7 +1024,7 @@ func (s *Service) runBackupJobWithToken(
 
 	var encryption backupEncryptionObservation
 	runErr := s.runBackupJobCore(ctx, job, &encryption)
-	if !isJobAlreadyRunningErr(runErr) {
+	if !isJobAlreadyRunningErr(runErr) && !errors.Is(runErr, errBackupReceiveInProgress) {
 		s.updateBackupJobResult(job, runErr, encryption.optional())
 	}
 	return runErr
@@ -1739,15 +1764,26 @@ func (s *Service) CleanupStaleEvents(_ context.Context, maxAge time.Duration) er
 	cutoff := time.Now().UTC().Add(-maxAge)
 	// Exact restore operations are reconciled against their durable outbox
 	// state; age alone must not interrupt a saturated but valid queued restore.
-	query := s.DB.Model(&clusterModels.BackupEvent{}).
-		Where("status = ? AND updated_at < ? AND operation_id IS NULL", "running", cutoff)
-
-	activeJobIDs := s.activeJobIDs()
-	if len(activeJobIDs) > 0 {
-		query = query.Where("(job_id IS NULL OR job_id NOT IN ?)", activeJobIDs)
+	var running []clusterModels.BackupEvent
+	if err := s.DB.Select("id", "job_id", "started_at", "updated_at").
+		Where("status = ? AND operation_id IS NULL", "running").
+		Find(&running).Error; err != nil {
+		return err
 	}
 
-	return query.Updates(map[string]any{
+	activeJobIDs := s.activeJobIDs()
+	var stale []uint
+	for _, event := range running {
+		active := event.JobID != nil && slices.Contains(activeJobIDs, *event.JobID)
+		if event.StartedAt.Before(s.startedAt) || (!active && event.UpdatedAt.Before(cutoff)) {
+			stale = append(stale, event.ID)
+		}
+	}
+	if len(stale) == 0 {
+		return nil
+	}
+
+	return s.DB.Model(&clusterModels.BackupEvent{}).Where("id IN ? AND status = ?", stale, "running").Updates(map[string]any{
 		"status":       "interrupted",
 		"error":        "process_crashed_or_restarted",
 		"completed_at": time.Now().UTC(),

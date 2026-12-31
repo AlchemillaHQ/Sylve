@@ -24,6 +24,7 @@ func TestCleanupStaleEventsSkipsActiveAndRecentlyHeartbeatingEvents(t *testing.T
 	now := time.Now().UTC()
 	staleTime := now.Add(-time.Hour)
 	recentTime := now.Add(-time.Minute)
+	service.startedAt = now.Add(-2 * time.Hour)
 
 	jobRecent := uint(101)
 	jobActive := uint(102)
@@ -115,6 +116,50 @@ func TestCleanupStaleEventsSkipsActiveAndRecentlyHeartbeatingEvents(t *testing.T
 	}
 	if staleEvent.CompletedAt == nil {
 		t.Fatal("expected stale event to have completed_at set")
+	}
+}
+
+func TestCleanupStaleEventsInterruptsEventsFromBeforeRestartAndComparesZones(t *testing.T) {
+	db := newZeltaServiceTestDB(t, &clusterModels.BackupEvent{})
+	service := NewService(db, nil, nil, nil, nil, nil, nil)
+
+	now := time.Now().UTC()
+	ist := time.FixedZone("IST", 5*3600+1800)
+	service.startedAt = now.Add(-30 * time.Minute)
+	replayedJob, idleJob, liveJob := uint(201), uint(202), uint(203)
+	seed := func(jobID uint, startedAt, updatedAt time.Time) clusterModels.BackupEvent {
+		t.Helper()
+		event := clusterModels.BackupEvent{
+			JobID: &jobID, Mode: "backup", Status: "running", StartedAt: startedAt,
+			SourceDataset: "pool/src", TargetEndpoint: "target/dst",
+		}
+		if err := db.Create(&event).Error; err != nil {
+			t.Fatal(err)
+		}
+		if err := db.Model(&event).UpdateColumns(map[string]any{
+			"started_at": startedAt, "updated_at": updatedAt,
+		}).Error; err != nil {
+			t.Fatal(err)
+		}
+		return event
+	}
+	replayed := seed(replayedJob, now.Add(-40*time.Minute), now.Add(-time.Minute))
+	idle := seed(idleJob, now.Add(-20*time.Minute), now.Add(-20*time.Minute).In(ist))
+	live := seed(liveJob, now.Add(-20*time.Minute), now.Add(-20*time.Minute).In(ist))
+	service.runningJobs[replayedJob] = struct{}{}
+	service.runningJobs[liveJob] = struct{}{}
+
+	if err := service.CleanupStaleEvents(context.Background(), 15*time.Minute); err != nil {
+		t.Fatal(err)
+	}
+	for event, want := range map[uint]string{replayed.ID: "interrupted", idle.ID: "interrupted", live.ID: "running"} {
+		var current clusterModels.BackupEvent
+		if err := db.First(&current, event).Error; err != nil {
+			t.Fatal(err)
+		}
+		if current.Status != want {
+			t.Fatalf("event %d status = %q, want %q", event, current.Status, want)
+		}
 	}
 }
 

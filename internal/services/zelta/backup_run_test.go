@@ -10,10 +10,13 @@ package zelta
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os/exec"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	clusterModels "github.com/alchemillahq/sylve/internal/db/models/cluster"
 	"github.com/alchemillahq/sylve/internal/testutil/zfstest"
@@ -123,6 +126,79 @@ func TestIntegrationRunBackupJobSkipsUnchangedSource(t *testing.T) {
 	requireBackupSnapshotCount(t, f.active, prefix, 3)
 }
 
+func TestLiveReceiveDatasetMatchesOnlyReceivesIntoJobDatasets(t *testing.T) {
+	active := "tank/backups/src/j-abc/active"
+	for _, tc := range []struct {
+		line string
+		want string
+	}{
+		{"zfs recv -v -s -u -x mountpoint -o readonly=on " + active, active},
+		{"sh -c zfs recv -v -s '" + active + "/child'", active},
+		{"/sbin/zfs receive -s " + active, active},
+		{"zfs send -i " + active + "@a " + active + "@b", ""},
+		{"zfs recv -v " + active + "2", ""},
+		{"zfs recv -v tank/backups/other/j-abc/active", ""},
+		{"grep recv " + active, ""},
+	} {
+		processes := "/sbin/init\n" + tc.line + "\nsshd: root@notty\n"
+		if got := liveReceiveDataset(processes, []string{"", active}); got != tc.want {
+			t.Fatalf("liveReceiveDataset(%q) = %q, want %q", tc.line, got, tc.want)
+		}
+	}
+}
+
+func TestIsBackupReceiveBusyError(t *testing.T) {
+	for message, want := range map[string]bool{
+		`zelta_failed: exit status 2: error: cannot receive resume stream: destination tank/a/active contains partially-complete state from "zfs receive -s".: tank/a/active`: true,
+		"zelta_failed: exit status 2: error: cannot receive incremental stream: dataset is busy":                                                                              true,
+		"cannot destroy 'tank/a/active/%recv': dataset is busy":                                                                                                               false,
+		"cannot receive incremental stream: destination tank/a/active space quota exceeded.":                                                                                  false,
+	} {
+		if got := isBackupReceiveBusyError(errors.New(message)); got != want {
+			t.Fatalf("isBackupReceiveBusyError(%q) = %v, want %v", message, got, want)
+		}
+	}
+	if isBackupReceiveBusyError(nil) {
+		t.Fatal("nil error reported as busy")
+	}
+}
+
+func TestDeferBackupJobKeepsTheReservationUntilTheRetry(t *testing.T) {
+	svc := &Service{queuedJobs: make(map[uint]struct{}), runningJobs: make(map[uint]struct{})}
+	payload := backupJobPayload{JobID: 9, OperationToken: "backup:node:token", HolderNodeID: "node"}
+	var sent []backupJobPayload
+	var enqueueErr error
+	svc.backupJobEnqueueAfter = func(_ context.Context, payload backupJobPayload, delay time.Duration) error {
+		if delay != backupReceiveRetryDelay {
+			t.Fatalf("delay = %s, want %s", delay, backupReceiveRetryDelay)
+		}
+		sent = append(sent, payload)
+		return enqueueErr
+	}
+
+	if err := svc.deferBackupJob(context.Background(), payload); err != nil {
+		t.Fatal(err)
+	}
+	if len(sent) != 1 || sent[0] != payload {
+		t.Fatalf("deferred payloads = %+v", sent)
+	}
+	if svc.reserveJob(payload.JobID) {
+		t.Fatal("deferred job lost its reservation")
+	}
+	if err := svc.deferBackupJob(context.Background(), payload); err != nil || len(sent) != 1 {
+		t.Fatalf("second defer while reserved: err=%v sent=%+v", err, sent)
+	}
+
+	svc.releaseReservedJob(payload.JobID)
+	enqueueErr = errors.New("queue unavailable")
+	if err := svc.deferBackupJob(context.Background(), payload); err == nil {
+		t.Fatal("enqueue failure was swallowed")
+	}
+	if !svc.reserveJob(payload.JobID) {
+		t.Fatal("failed defer kept the reservation")
+	}
+}
+
 func writeRandomData(t *testing.T, dataset string, megabytes int) {
 	t.Helper()
 	dir := t.TempDir()
@@ -172,6 +248,47 @@ func TestIntegrationRunBackupJobFinishesInterruptedReceive(t *testing.T) {
 	if err != nil || strings.TrimSpace(string(token)) != "-" {
 		t.Fatalf("resume token left on %s: %q %v", f.active, token, err)
 	}
+}
+
+func TestIntegrationRunBackupJobDefersWhileTargetReceives(t *testing.T) {
+	f := newBackupRunFixture(t, "busy")
+	prefix := backupSnapshotPrefixForJob(f.job.ID)
+	first := f.run()
+	changeDataset(t, f.source)
+
+	receive := exec.Command("zfs", "receive", "-s", f.active+"/child")
+	stdin, err := receive.StdinPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := receive.Start(); err != nil {
+		t.Fatal(err)
+	}
+	finish := sync.OnceFunc(func() {
+		stdin.Close()
+		_ = receive.Wait()
+	})
+	t.Cleanup(finish)
+
+	var job clusterModels.BackupJob
+	if err := f.svc.DB.Preload("Target").First(&job, f.job.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	err = f.svc.runBackupJob(context.Background(), &job)
+	if !errors.Is(err, errBackupReceiveInProgress) || !strings.Contains(err.Error(), f.active) {
+		t.Fatalf("run during a live receive: %v", err)
+	}
+	var latest clusterModels.BackupEvent
+	if err := f.svc.DB.Order("id desc").First(&latest).Error; err != nil || latest.ID != first.ID {
+		t.Fatalf("deferred run left event %d (first %d): %v", latest.ID, first.ID, err)
+	}
+	requireBackupSnapshotCount(t, f.source, prefix, 1)
+
+	finish()
+	if event := f.run(); event.Status != "success" {
+		t.Fatalf("run after the receive ended: status=%q output=%q", event.Status, event.Output)
+	}
+	requireBackupSnapshotCount(t, f.active, prefix, 2)
 }
 
 func TestIntegrationRunBackupJobClonesDivergedTargetFromSharedSnapshot(t *testing.T) {
