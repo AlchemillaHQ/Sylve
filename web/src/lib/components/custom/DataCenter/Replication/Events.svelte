@@ -29,6 +29,7 @@
 	import { toast } from 'svelte-sonner';
 	import type { CellComponent } from 'tabulator-tables';
 	import SpanWithIcon from '$lib/components/custom/SpanWithIcon.svelte';
+	import { targetState } from '$lib/components/zen/Datacenter/Replication/replication';
 	import { messageText, reasonText } from '$lib/components/zen/Datacenter/Replication/text';
 
 	interface Data {
@@ -325,17 +326,20 @@
 		return presentation.readiness ? '-' : presentation.label || '-';
 	}
 
-	function targetStatusMeta(target: ReplicationPolicy['targets'][number]): {
+	function targetStatusMeta(
+		policy: ReplicationPolicy,
+		target: ReplicationPolicy['targets'][number]
+	): {
 		icon: string;
 		label: string;
 		className: string;
 	} {
-		if (target.ready) {
-			const readyUntil = target.readyUntil ? Date.parse(target.readyUntil) : Number.NaN;
-			if (Number.isFinite(readyUntil) && readyUntil <= Date.now()) {
-				return { icon: 'mdi:clock-alert-outline', label: 'Stale', className: 'text-amber-500' };
-			}
+		const status = targetState(policy, target);
+		if (status.state === 'ready') {
 			return { icon: 'mdi:check-circle', label: 'Ready', className: 'text-green-500' };
+		}
+		if (status.state === 'stale') {
+			return { icon: 'mdi:clock-alert-outline', label: 'Stale', className: 'text-amber-500' };
 		}
 		const readinessLabel = targetReadinessLabel(target.lastError || '');
 		if (readinessLabel === 'Syncing') {
@@ -776,7 +780,7 @@
 						</thead>
 						<tbody>
 							{#each targetRows as row (`${row.policy.id}-${row.target.nodeId}`)}
-								{@const status = targetStatusMeta(row.target)}
+								{@const status = targetStatusMeta(row.policy, row.target)}
 								<tr class="border-t align-top">
 									<td class="p-2">{row.policy.name || `Policy ${row.policy.id}`}</td>
 									<td class="p-2">

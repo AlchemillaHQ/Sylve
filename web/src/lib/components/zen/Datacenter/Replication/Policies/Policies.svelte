@@ -468,7 +468,7 @@ under sponsorship from the FreeBSD Foundation.
 					{/if}
 					<span class="truncate font-medium">{entry.node}</span>
 					<span class="text-muted-foreground shrink-0"
-						>{entry.progress && entry.state !== 'ready' ? entry.progress : entry.label}</span
+						>{entry.progress && entry.label === 'Syncing' ? entry.progress : entry.label}</span
 					>
 				</button>
 			{/snippet}

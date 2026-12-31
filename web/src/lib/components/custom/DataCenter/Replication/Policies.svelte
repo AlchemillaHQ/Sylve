@@ -37,7 +37,8 @@
 		haReason,
 		moving,
 		quarantineBytes,
-		replicationError
+		replicationError,
+		targetState
 	} from '$lib/components/zen/Datacenter/Replication/replication';
 	import { getNodes } from '$lib/api/cluster/cluster';
 	import { storage } from '$lib';
@@ -704,74 +705,43 @@
 
 			const weight = targetWeightByID[nodeID];
 			const target = targetByID[nodeID];
-			const lastError = String(target?.lastError || '').trim();
-			const lastVerifiedAt = String(target?.lastVerifiedAt || '').trim();
-			const readyUntil = String(target?.readyUntil || '').trim();
-			const lastVerifiedAtMs = Date.parse(lastVerifiedAt);
-			const readyUntilMs = Date.parse(readyUntil);
-			const requiredDatasetCount = Number(target?.requiredDatasetCount || 0);
-			const completedDatasetCount = Number(target?.completedDatasetCount || 0);
-			const datasetProgress =
-				requiredDatasetCount > 0
-					? `${completedDatasetCount}/${requiredDatasetCount} ${requiredDatasetCount === 1 ? 'dataset' : 'datasets'}`
-					: undefined;
-			const targetHasReadiness = Boolean(
-				target?.ready ||
-				String(target?.generationId || '').trim() ||
-				lastVerifiedAt ||
-				readyUntil ||
-				lastError ||
-				requiredDatasetCount > 0 ||
-				completedDatasetCount > 0
-			);
-			const targetGenerationReady = Boolean(
-				target?.ready &&
-				String(target.generationId || '').trim() &&
-				Number(target.ownerEpoch || 0) === Number(policy.ownerEpoch || 0) &&
-				requiredDatasetCount > 0 &&
-				completedDatasetCount === requiredDatasetCount &&
-				Number.isFinite(lastVerifiedAtMs) &&
-				Number.isFinite(readyUntilMs) &&
-				readyUntilMs > now
-			);
-			const pendingLabel = pendingReadinessLabel(lastError);
+			if (!target) return makeTargetSync(nodeID, label, weight, 'pending', 'Pending');
+			const lastError = String(target.lastError || '').trim();
+			const requiredDatasetCount = Number(target.requiredDatasetCount || 0);
+			const completedDatasetCount = Number(target.completedDatasetCount || 0);
+			const status = targetState(policy, target, now);
 			const readinessDetails: PolicyTargetSyncDetails = {
-				verifiedAt: lastVerifiedAt || undefined,
-				readyUntil: readyUntil || undefined,
-				datasetProgress
+				verifiedAt: String(target.lastVerifiedAt || '').trim() || undefined,
+				readyUntil: String(target.readyUntil || '').trim() || undefined,
+				datasetProgress:
+					requiredDatasetCount > 0
+						? `${completedDatasetCount}/${requiredDatasetCount} ${requiredDatasetCount === 1 ? 'dataset' : 'datasets'}`
+						: undefined
 			};
 
-			if (pendingLabel) {
-				return makeTargetSync(nodeID, label, weight, 'pending', pendingLabel, {
-					...readinessDetails,
-					detail: lastError
-				});
+			if (status.state === 'pending' && status.syncing) {
+				return makeTargetSync(
+					nodeID,
+					label,
+					weight,
+					'pending',
+					pendingReadinessLabel(lastError) || status.syncing,
+					{ ...readinessDetails, detail: lastError }
+				);
 			}
-
-			if (lastError) {
+			if (status.state === 'failed') {
 				return makeTargetSync(nodeID, label, weight, 'failed', 'Error', {
 					...readinessDetails,
 					detail: lastError
 				});
 			}
-
-			if (targetGenerationReady) {
+			if (status.state === 'ready') {
 				return makeTargetSync(nodeID, label, weight, 'ready', 'Ready', readinessDetails);
 			}
-
-			if (
-				targetHasReadiness &&
-				(Number.isFinite(lastVerifiedAtMs) ||
-					(target?.ready && Number.isFinite(readyUntilMs) && readyUntilMs <= now))
-			) {
+			if (status.state === 'stale') {
 				return makeTargetSync(nodeID, label, weight, 'stale', 'Stale', readinessDetails);
 			}
-
-			if (targetHasReadiness) {
-				return makeTargetSync(nodeID, label, weight, 'pending', 'Pending', readinessDetails);
-			}
-
-			return makeTargetSync(nodeID, label, weight, 'pending', 'Pending');
+			return makeTargetSync(nodeID, label, weight, 'pending', 'Pending', readinessDetails);
 		});
 	}
 
@@ -1118,7 +1088,7 @@
 				const reason =
 					row.haReasons.length > 0 &&
 					((label === 'Blocked' && !row.haEligible) || (label === 'Degraded' && row.haDegraded))
-						? haReason(row.haReasons)
+						? haReason(row.haReasons, row.haEligible ? '' : undefined)
 						: '';
 				if (!reason) return badge;
 				return `<div class="flex flex-col gap-0.5">${badge}<span class="text-muted-foreground text-xs whitespace-normal">${escapeHTML(reason)}</span></div>`;
@@ -1152,7 +1122,8 @@
 					]
 						.filter(Boolean)
 						.join(' | ');
-					const summaryLabel = progressLabel || roleLabel;
+					const summaryLabel =
+						s.statusLabel === 'Syncing' && progressLabel ? progressLabel : roleLabel;
 					return `<span class="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs" title="${escapeHtml(tooltip)}"><span class="inline-block h-2 w-2 shrink-0 translate-y-px rounded-full" style="background-color:${s.dotColor}"></span><span class="font-medium leading-none">${escapeHtml(s.label)}</span>${s.weight !== undefined ? `<span class="leading-none">(${s.weight})</span>` : ''}<span class="text-muted-foreground leading-none">- ${escapeHtml(summaryLabel)}</span></span>`;
 				};
 

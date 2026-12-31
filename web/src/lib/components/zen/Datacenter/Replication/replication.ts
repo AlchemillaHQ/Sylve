@@ -105,8 +105,18 @@ const REASONS: Record<string, string> = {
 	backup_job_runner_rebind_pending: 'Backup jobs are still moving to the new active node',
 	backup_job_runner_rebind_repair_required: 'A backup job needs repair after the move',
 	auto_force_inactive_no_fencing:
-		'Automatic failover is inactive: a node it uses has no working fencing'
+		'Automatic failover is inactive: a node it uses has no working fencing',
+	reduced_redundancy_one_voter_down: 'A cluster node is offline, so redundancy is reduced'
 };
+
+const BLOCKING_REASONS = [
+	'quorum_lost',
+	'cluster_requires_min_three_voters',
+	'policy_requires_min_one_target',
+	'policy_requires_min_two_targets',
+	'policy_requires_remote_target',
+	'transition_would_remove_remote_target'
+];
 
 export function nodeName(nodes: ClusterNode[], id: string): string {
 	const value = id.trim();
@@ -191,52 +201,26 @@ export function replicas(
 		const base = { nodeId: id, node: nodeName(nodes, id), weight: target.weight };
 		const verified = target.lastVerifiedAt?.trim() ?? '';
 		const until = target.readyUntil?.trim() ?? '';
-		const verifiedMs = Date.parse(verified);
-		const untilMs = Date.parse(until);
 		const progress =
 			target.requiredDatasetCount > 0
 				? `${target.completedDatasetCount} of ${target.requiredDatasetCount} ${target.requiredDatasetCount === 1 ? 'dataset' : 'datasets'}`
 				: undefined;
 		const details = { verifiedAt: verified || undefined, readyUntil: until || undefined, progress };
-		const error = target.lastError.trim();
-		const known = Boolean(
-			target.ready ||
-			target.generationId.trim() ||
-			verified ||
-			until ||
-			error ||
-			target.requiredDatasetCount > 0
-		);
-		const ready =
-			target.ready &&
-			target.generationId.trim() !== '' &&
-			target.ownerEpoch === policy.ownerEpoch &&
-			target.requiredDatasetCount > 0 &&
-			target.completedDatasetCount === target.requiredDatasetCount &&
-			Number.isFinite(verifiedMs) &&
-			Number.isFinite(untilMs) &&
-			untilMs > now;
-		const pending = pendingLabel(error);
-		if (pending) {
-			list.push({
-				...base,
-				...details,
-				tone: 'warning',
-				label: pending,
-				state: 'pending'
-			});
-		} else if (error) {
+		const status = targetState(policy, target, now);
+		if (status.state === 'pending' && status.syncing) {
+			list.push({ ...base, ...details, tone: 'warning', label: status.syncing, state: 'pending' });
+		} else if (status.state === 'failed') {
 			list.push({
 				...base,
 				...details,
 				tone: 'danger',
 				label: 'Error',
 				state: 'failed',
-				detail: reasonText(error)
+				detail: reasonText(target.lastError.trim())
 			});
-		} else if (ready) {
+		} else if (status.state === 'ready') {
 			list.push({ ...base, ...details, tone: 'good', label: 'Ready', state: 'ready' });
-		} else if (known && (Number.isFinite(verifiedMs) || (target.ready && untilMs <= now))) {
+		} else if (status.state === 'stale') {
 			list.push({ ...base, ...details, tone: 'warning', label: 'Out of Date', state: 'stale' });
 		} else {
 			list.push({ ...base, ...details, tone: 'muted', label: 'Waiting', state: 'pending' });
@@ -245,10 +229,44 @@ export function replicas(
 	return list;
 }
 
-export function haReason(reasons: string[]): string {
+export type TargetState = {
+	state: 'ready' | 'failed' | 'stale' | 'pending';
+	syncing: string;
+};
+
+export function targetState(
+	policy: ReplicationPolicy,
+	target: ReplicationPolicy['targets'][number],
+	now = Date.now()
+): TargetState {
+	const verifiedMs = Date.parse(target.lastVerifiedAt?.trim() ?? '');
+	const untilMs = Date.parse(target.readyUntil?.trim() ?? '');
+	const error = target.lastError.trim();
+	const syncing = pendingLabel(error);
+	if (syncing) return { state: 'pending', syncing };
+	if (error) return { state: 'failed', syncing: '' };
+	const ready =
+		target.ready &&
+		target.generationId.trim() !== '' &&
+		target.ownerEpoch === policy.ownerEpoch &&
+		target.requiredDatasetCount > 0 &&
+		target.completedDatasetCount === target.requiredDatasetCount &&
+		Number.isFinite(verifiedMs) &&
+		Number.isFinite(untilMs) &&
+		untilMs > now;
+	if (ready) return { state: 'ready', syncing: '' };
+	if (Number.isFinite(verifiedMs) || (target.ready && untilMs <= now)) {
+		return { state: 'stale', syncing: '' };
+	}
+	return { state: 'pending', syncing: '' };
+}
+
+export function haReason(reasons: string[], fallback = 'Blocked by cluster requirements'): string {
 	const values = reasons.map((reason) => reason.trim().toLowerCase());
-	const known = values.find((reason) => REASONS[reason]);
-	return known ? REASONS[known] : 'Blocked by cluster requirements';
+	const known =
+		BLOCKING_REASONS.find((reason) => values.includes(reason)) ??
+		values.find((reason) => REASONS[reason]);
+	return known ? REASONS[known] : fallback;
 }
 
 export function protection(policy: ReplicationPolicy, list: Replica[]): Protection {
@@ -286,7 +304,7 @@ export function protection(policy: ReplicationPolicy, list: Replica[]): Protecti
 	const states = list.filter((entry) => entry.state !== 'active').map((entry) => entry.state);
 	const syncing = list.some((entry) => entry.state === 'pending' && entry.label === 'Syncing');
 	const status = policy.lastStatus.trim().toLowerCase();
-	const reason = policy.haReasons.length ? haReason(policy.haReasons) : '';
+	const reason = policy.haReasons.length ? haReason(policy.haReasons, '') : '';
 	if (policy.haDegraded || states.some((entry) => entry === 'failed' || entry === 'stale')) {
 		const failed = list.filter((entry) => entry.state === 'failed' || entry.state === 'stale');
 		return {
