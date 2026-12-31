@@ -85,7 +85,7 @@
 			return;
 		}
 		if (edit && selectedTarget && sshKey.trim()) {
-			if (selectedTarget.enabled || enabled) {
+			if (enabled) {
 				toast.error('Disable the target before rotating its SSH key', {
 					position: 'bottom-center'
 				});
@@ -226,7 +226,7 @@
 					type="textarea"
 					disabled={edit && (selectedTarget?.enabled !== false || enabled)}
 					classes="space-y-1"
-					textAreaClasses="min-h-[80px]! max-h-[200px]!"
+					textAreaClasses="min-h-[80px]! max-h-[200px]! h-28 [field-sizing:fixed] overflow-y-auto break-all"
 				/>
 				<p class="text-muted-foreground text-xs">
 					{#if edit && selectedTarget?.enabled !== false}
@@ -261,7 +261,12 @@
 					/>
 				{/if}
 
-				<CustomCheckbox label="Enabled" bind:checked={enabled} classes="flex items-center gap-2" />
+				<CustomCheckbox
+					label="Enabled"
+					bind:checked={enabled}
+					disabled={edit && sshKey.trim() !== ''}
+					classes="flex items-center gap-2"
+				/>
 			</div>
 			{#if edit}
 				<p class="text-muted-foreground text-xs">
