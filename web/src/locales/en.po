@@ -17546,11 +17546,6 @@ msgstr "Fragmentation"
 msgid "Dedup ratio"
 msgstr "Dedup ratio"
 
-#. 0: data.hostname
-#: src/lib/components/custom/ZFS/Dashboard/Dashboard.svelte
-msgid "ZFS Dashboard · {0}"
-msgstr "ZFS Dashboard · {0}"
-
 #. 0: formatBytesBinary(pool.free)
 #. 0: formatBytesBinary(entry.free, { fallback\\: '0 B' })
 #. 0: available.filter((choice) => !choice.blocked).length
@@ -22180,6 +22175,7 @@ msgid "Target Settings"
 msgstr "Target Settings"
 
 #: src/lib/components/custom/DataCenter/Backups/Events/Page.svelte
+#: src/lib/components/custom/DataCenter/Backups/Events/Page.svelte
 #: src/lib/components/custom/iSCSI/ExtraConfig.svelte
 #: src/lib/components/ui/custom-input/combobox.svelte
 msgid "Loading..."
@@ -25030,11 +25026,6 @@ msgstr "Preview selected packages. Downloads and installs no packages."
 msgid "Release channel saved"
 msgstr "Release channel saved"
 
-#. 0: updates.node
-#: src/lib/components/custom/System/Updates/SylvePage.svelte
-msgid "Sylve Updates · {0}"
-msgstr "Sylve Updates · {0}"
-
 #: src/lib/components/custom/System/Updates/SylvePage.svelte
 msgid "Checking..."
 msgstr "Checking..."
@@ -26887,7 +26878,7 @@ msgstr "From"
 msgid "To"
 msgstr "To"
 
-#. 0: formatBytesBinary(eventDetails.current.totalBytes)
+#. 0: formatBytesBinary(loaded.totalBytes)
 #. 0: formatBytesBinary(progress.totalBytes)
 #. 0: formatBytesBinary(progress.totalBytes)
 #: src/lib/components/custom/DataCenter/Backups/Events/Page.svelte
@@ -29123,7 +29114,9 @@ msgstr "Detailed device status is unavailable for one or more pools."
 msgid "Pool {0} is"
 msgstr "Pool {0} is"
 
+#. 0: data.hostname
 #. 0: initial.hostname
+#: src/lib/components/custom/ZFS/Dashboard/Dashboard.svelte
 #: src/lib/components/zen/Storage/Dashboard.svelte
 msgid "Storage Dashboard · {0}"
 msgstr "Storage Dashboard · {0}"
@@ -30215,7 +30208,9 @@ msgstr "Keytabs couldn’t be read from Directory Services."
 msgid "No keytab has an nfs/ principal. Add one in Directory Services to use Kerberos."
 msgstr "No keytab has an nfs/ principal. Add one in Directory Services to use Kerberos."
 
+#. 0: page.params.node
 #. 0: hostname
+#: src/lib/components/custom/NFS/Settings.svelte
 #: src/lib/components/zen/Shares/NFS/Settings.svelte
 msgid "NFS Settings · {0}"
 msgstr "NFS Settings · {0}"
@@ -30341,7 +30336,9 @@ msgstr "This share can’t be enabled again."
 msgid "New shares can’t export this dataset anymore. {0}. {1}"
 msgstr "New shares can’t export this dataset anymore. {0}. {1}"
 
+#. 0: page.params.node
 #. 0: initial.hostname
+#: src/lib/components/custom/NFS/Shares.svelte
 #: src/lib/components/zen/Shares/NFS/Shares.svelte
 msgid "NFS Shares · {0}"
 msgstr "NFS Shares · {0}"
@@ -30525,7 +30522,9 @@ msgstr "No filters are set"
 msgid "Unknown user"
 msgstr "Unknown user"
 
+#. 0: page.params.node
 #. 0: host
+#: src/lib/components/custom/Samba/AuditLogs.svelte
 #: src/lib/components/zen/Shares/Samba/AuditLog.svelte
 msgid "Samba Audit Log · {0}"
 msgstr "Samba Audit Log · {0}"
@@ -30959,7 +30958,9 @@ msgstr "Advertise on the Network"
 msgid "Lets Macs and other devices find this server automatically over mDNS. Turning this on also turns on the mDNS service."
 msgstr "Lets Macs and other devices find this server automatically over mDNS. Turning this on also turns on the mDNS service."
 
+#. 0: page.params.node
 #. 0: hostname
+#: src/lib/components/custom/Samba/Settings.svelte
 #: src/lib/components/zen/Shares/Samba/Settings.svelte
 msgid "Samba Settings · {0}"
 msgstr "Samba Settings · {0}"
@@ -31078,7 +31079,9 @@ msgstr "The share can’t be enabled again."
 msgid "This dataset can’t be shared anymore. {0}. {1}"
 msgstr "This dataset can’t be shared anymore. {0}. {1}"
 
+#. 0: page.params.node
 #. 0: initial.hostname
+#: src/lib/components/custom/Samba/Shares.svelte
 #: src/lib/components/zen/Shares/Samba/Shares.svelte
 msgid "Samba Shares · {0}"
 msgstr "Samba Shares · {0}"
@@ -31397,7 +31400,9 @@ msgstr "It’s connecting"
 msgid "<0/> Connecting"
 msgstr "<0/> Connecting"
 
+#. 0: page.params.node
 #. 0: initial.hostname
+#: src/lib/components/custom/iSCSI/Initiators.svelte
 #: src/lib/components/zen/Shares/iSCSI/Initiators.svelte
 msgid "iSCSI Initiators · {0}"
 msgstr "iSCSI Initiators · {0}"
@@ -31777,7 +31782,9 @@ msgstr "<0/> Delete Selected ({0}) <1>: Some selected targets have connected ini
 msgid "Some selected targets have connected initiators. Disconnect them first."
 msgstr "Some selected targets have connected initiators. Disconnect them first."
 
+#. 0: page.params.node
 #. 0: initial.hostname
+#: src/lib/components/custom/iSCSI/Targets.svelte
 #: src/lib/components/zen/Shares/iSCSI/Targets.svelte
 msgid "iSCSI Targets · {0}"
 msgstr "iSCSI Targets · {0}"
@@ -32112,7 +32119,9 @@ msgstr "Wearout"
 msgid "S.M.A.R.T."
 msgstr "S.M.A.R.T."
 
+#. 0: page.params.node
 #. 0: initial.hostname
+#: src/lib/components/custom/Disk/Disks.svelte
 #: src/lib/components/zen/Storage/Disks/Disks.svelte
 msgid "Storage Disks · {0}"
 msgstr "Storage Disks · {0}"
@@ -32873,7 +32882,9 @@ msgstr "<0/>Upload"
 msgid "<0/>New <1/>"
 msgstr "<0/>New <1/>"
 
+#. 0: page.params.node
 #. 0: hostname
+#: src/lib/components/custom/FileExplorer/Explorer.svelte
 #: src/lib/components/zen/Storage/Explorer/Explorer.svelte
 msgid "Explorer · {0}"
 msgstr "Explorer · {0}"
@@ -33410,7 +33421,9 @@ msgstr "· Not Mounted"
 msgid "Filter by pool"
 msgstr "Filter by pool"
 
+#. 0: page.params.node
 #. 0: initial.hostname
+#: src/lib/components/custom/ZFS/datasets/fs/FileSystems.svelte
 #: src/lib/components/zen/Storage/FileSystems/FileSystems.svelte
 msgid "File Systems · {0}"
 msgstr "File Systems · {0}"
@@ -34846,7 +34859,9 @@ msgstr "Cloned to {0}"
 msgid "Show snapshot kinds: {0}"
 msgstr "Show snapshot kinds: {0}"
 
+#. 0: page.params.node
 #. 0: initial.hostname
+#: src/lib/components/custom/ZFS/datasets/snapshots/Snapshots.svelte
 #: src/lib/components/zen/Storage/Snapshots/Snapshots.svelte
 msgid "Snapshots · {0}"
 msgstr "Snapshots · {0}"
@@ -35081,7 +35096,9 @@ msgstr "Thick"
 msgid "Shared over iSCSI by {0}"
 msgstr "Shared over iSCSI by {0}"
 
+#. 0: page.params.node
 #. 0: initial.hostname
+#: src/lib/components/custom/ZFS/datasets/volumes/Volumes.svelte
 #: src/lib/components/zen/Storage/Volumes/Volumes.svelte
 msgid "Volumes · {0}"
 msgstr "Volumes · {0}"
@@ -35454,7 +35471,9 @@ msgstr "Change the name the {0} stack is shown under."
 msgid "The name the stack is shown under. Leave it empty to show {0} again. Its containers, network and folders keep their names."
 msgstr "The name the stack is shown under. Leave it empty to show {0} again. Its containers, network and folders keep their names."
 
+#. 0: page.params.node
 #. 0: initial.hostname
+#: src/lib/components/custom/Node/Summary.svelte
 #: src/lib/components/zen/Dashboard/Dashboard.svelte
 msgid "Summary · {0}"
 msgstr "Summary · {0}"
@@ -35578,6 +35597,7 @@ msgstr "Not part of a cluster"
 msgid "Loading {0}"
 msgstr "Loading {0}"
 
+#: src/lib/components/custom/DataCenter/Summary.svelte
 #: src/lib/components/zen/Datacenter/Overview.svelte
 msgid "Summary · Data Center"
 msgstr "Summary · Data Center"
@@ -35725,7 +35745,9 @@ msgstr "This node is changing its address, so notes can’t change here."
 msgid "This note no longer exists."
 msgstr "This note no longer exists."
 
+#. 0: page.params.node
 #. 0: datacenter ? 'Data Center' \\: initial.hostname
+#: src/lib/components/custom/Node/Notes.svelte
 #: src/lib/components/zen/Notes/Notes.svelte
 msgid "Notes · {0}"
 msgstr "Notes · {0}"
@@ -37310,7 +37332,9 @@ msgstr "New Container…"
 msgid "Pull Newest Build"
 msgstr "Pull Newest Build"
 
+#. 0: page.params.node
 #. 0: hostname
+#: src/lib/components/custom/Container/Images/Page.svelte
 #: src/lib/components/zen/Containers/Images/Images.svelte
 msgid "Images · {0}"
 msgstr "Images · {0}"
@@ -37524,7 +37548,9 @@ msgstr "Gateway <0/>"
 msgid "Whole Subnet"
 msgstr "Whole Subnet"
 
+#. 0: page.params.node
 #. 0: hostname
+#: src/lib/components/custom/Container/Networks/Page.svelte
 #: src/lib/components/zen/Containers/Networks/Networks.svelte
 msgid "Networks · {0}"
 msgstr "Networks · {0}"
@@ -37947,7 +37973,9 @@ msgstr "Edit…"
 msgid "No containers"
 msgstr "No containers"
 
+#. 0: page.params.node
 #. 0: hostname
+#: src/lib/components/custom/Container/Registries/Page.svelte
 #: src/lib/components/zen/Containers/Registries/Registries.svelte
 msgid "Registries · {0}"
 msgstr "Registries · {0}"
@@ -38388,6 +38416,7 @@ msgstr "Leaving the Cluster · {0}"
 msgid "When to cancel"
 msgstr "When to cancel"
 
+#: src/lib/components/custom/DataCenter/Cluster.svelte
 #: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
 msgid "Cluster · Data Center"
 msgstr "Cluster · Data Center"
@@ -38894,7 +38923,9 @@ msgstr "Active Directory couldn’t be turned {0}"
 msgid "Turned Active Directory {0}"
 msgstr "Turned Active Directory {0}"
 
+#. 0: page.params.node
 #. 0: hostname
+#: src/lib/components/custom/DirectoryServices/ActiveDirectoryPage.svelte
 #: src/lib/components/zen/Directory/ActiveDirectory/ActiveDirectory.svelte
 msgid "Active Directory · {0}"
 msgstr "Active Directory · {0}"
@@ -39681,7 +39712,9 @@ msgstr "Deleted the {0} keytab"
 msgid "{0} · Changed {1}"
 msgstr "{0} · Changed {1}"
 
+#. 0: page.params.node
 #. 0: hostname
+#: src/lib/components/custom/DirectoryServices/KerberosKeytabsPage.svelte
 #: src/lib/components/zen/Directory/Kerberos/Keytabs.svelte
 msgid "Keytabs · {0}"
 msgstr "Keytabs · {0}"
@@ -39811,7 +39844,9 @@ msgstr "Deleted the {0} realm"
 msgid "KDCs found via DNS"
 msgstr "KDCs found via DNS"
 
+#. 0: page.params.node
 #. 0: hostname
+#: src/lib/components/custom/DirectoryServices/KerberosRealmsPage.svelte
 #: src/lib/components/zen/Directory/Kerberos/Realms.svelte
 msgid "Realms · {0}"
 msgstr "Realms · {0}"
@@ -39841,7 +39876,9 @@ msgstr "Sylve stops listing its servers. Kerberos then finds them through DNS, i
 msgid "You can’t change Kerberos settings"
 msgstr "You can’t change Kerberos settings"
 
+#. 0: page.params.node
 #. 0: hostname
+#: src/lib/components/custom/DirectoryServices/KerberosSettingsPage.svelte
 #: src/lib/components/zen/Directory/Kerberos/Settings.svelte
 msgid "Kerberos Settings · {0}"
 msgstr "Kerberos Settings · {0}"
@@ -41184,7 +41221,9 @@ msgstr "Interface type"
 msgid "All"
 msgstr "All"
 
+#. 0: page.params.node
 #. 0: hostname
+#: src/lib/components/custom/Network/Interfaces/Interfaces.svelte
 #: src/lib/components/zen/Network/Interfaces/Interfaces.svelte
 msgid "Network Interfaces · {0}"
 msgstr "Network Interfaces · {0}"
@@ -41275,7 +41314,9 @@ msgstr "The configuration couldn’t be saved."
 msgid "Through the Interface"
 msgstr "Through the Interface"
 
+#. 0: page.params.node
 #. 0: hostname
+#: src/lib/components/custom/Network/GlobalConfig/GlobalConfig.svelte
 #: src/lib/components/zen/Network/GlobalConfig/GlobalConfig.svelte
 msgid "Global Configuration · {0}"
 msgstr "Global Configuration · {0}"
@@ -41599,7 +41640,9 @@ msgstr "Not used"
 msgid "Doesn’t refresh"
 msgstr "Doesn’t refresh"
 
+#. 0: page.params.node
 #. 0: initial.hostname
+#: src/lib/components/custom/Network/Objects/Objects.svelte
 #: src/lib/components/zen/Network/Objects/Objects.svelte
 msgid "Network Objects · {0}"
 msgstr "Network Objects · {0}"
@@ -41908,7 +41951,9 @@ msgstr "Gateway · {0}"
 msgid "FIB"
 msgstr "FIB"
 
+#. 0: page.params.node
 #. 0: hostname
+#: src/lib/components/custom/Network/Routes/Routes.svelte
 #: src/lib/components/zen/Network/Routes/Routes.svelte
 msgid "Routes · {0}"
 msgstr "Routes · {0}"
@@ -42057,7 +42102,9 @@ msgstr "Certificate"
 msgid "Next Restart"
 msgstr "Next Restart"
 
+#. 0: page.params.node
 #. 0: hostname
+#: src/lib/components/custom/Services/Certificates/Page.svelte
 #: src/lib/components/zen/Services/Certificates/Certificates.svelte
 msgid "Certificates · {0}"
 msgstr "Certificates · {0}"
@@ -42379,7 +42426,9 @@ msgstr "Update Now"
 msgid "Not Published"
 msgstr "Not Published"
 
+#. 0: page.params.node
 #. 0: hostname
+#: src/lib/components/custom/Services/DynamicDNS/Page.svelte
 #: src/lib/components/zen/Services/DynamicDNS/DynamicDNS.svelte
 msgid "Dynamic DNS · {0}"
 msgstr "Dynamic DNS · {0}"
@@ -42692,7 +42741,9 @@ msgstr "The target is gone"
 msgid "Remove…"
 msgstr "Remove…"
 
+#. 0: page.params.node
 #. 0: hostname
+#: src/lib/components/custom/Notifications/RulesPage.svelte
 #: src/lib/components/zen/System/Notifications/Rules.svelte
 msgid "Notification Rules · {0}"
 msgstr "Notification Rules · {0}"
@@ -43039,7 +43090,9 @@ msgstr "It couldn’t be turned {0}."
 msgid "Sends To"
 msgstr "Sends To"
 
+#. 0: page.params.node
 #. 0: hostname
+#: src/lib/components/custom/Notifications/TransportsPage.svelte
 #: src/lib/components/zen/System/Notifications/Transports.svelte
 msgid "Transports · {0}"
 msgstr "Transports · {0}"
@@ -43101,7 +43154,9 @@ msgstr "It takes effect once Sylve restarts."
 msgid "Open {0}"
 msgstr "Open {0}"
 
+#. 0: page.params.node
 #. 0: hostname
+#: src/lib/components/custom/System/ServicesPage.svelte
 #: src/lib/components/zen/System/Services/Services.svelte
 msgid "Services · {0}"
 msgstr "Services · {0}"
@@ -43253,7 +43308,9 @@ msgstr "It has no valid link"
 msgid "Package Details"
 msgstr "Package Details"
 
+#. 0: page.params.node
 #. 0: hostname
+#: src/lib/components/custom/System/Updates/AuditPage.svelte
 #: src/lib/components/zen/System/Updates/Audit.svelte
 msgid "Audit · {0}"
 msgstr "Audit · {0}"
@@ -43415,7 +43472,9 @@ msgstr "Cancel Prepare…"
 msgid "It isn’t waiting for a reboot"
 msgstr "It isn’t waiting for a reboot"
 
+#. 0: page.params.node
 #. 0: hostname
+#: src/lib/components/custom/System/PassthroughPage.svelte
 #: src/lib/components/zen/System/Passthrough/Passthrough.svelte
 msgid "PCI Passthrough · {0}"
 msgstr "PCI Passthrough · {0}"
@@ -43616,7 +43675,9 @@ msgstr "Clear filters"
 msgid "Clear filters: No filters are set"
 msgstr "Clear filters: No filters are set"
 
+#. 0: page.params.node
 #. 0: hostname
+#: src/lib/components/custom/System/Updates/HistoryPage.svelte
 #: src/lib/components/zen/System/Updates/History.svelte
 msgid "History · {0}"
 msgstr "History · {0}"
@@ -43903,7 +43964,9 @@ msgstr "Vulnerable"
 msgid "Has Update"
 msgstr "Has Update"
 
+#. 0: page.params.node
 #. 0: hostname
+#: src/lib/components/custom/System/Updates/PackagesPage.svelte
 #: src/lib/components/zen/System/Updates/Packages.svelte
 msgid "Packages · {0}"
 msgstr "Packages · {0}"
@@ -44070,7 +44133,9 @@ msgstr "Sylve updates with the host packages"
 msgid "See what the {0} channel has"
 msgstr "See what the {0} channel has"
 
+#. 0: updates.node
 #. 0: hostname
+#: src/lib/components/custom/System/Updates/SylvePage.svelte
 #: src/lib/components/zen/System/Updates/Sylve.svelte
 msgid "Sylve · {0}"
 msgstr "Sylve · {0}"
@@ -44192,7 +44257,9 @@ msgstr "Stop Managing…"
 msgid "Sylve doesn’t manage it"
 msgstr "Sylve doesn’t manage it"
 
+#. 0: page.params.node
 #. 0: hostname
+#: src/lib/components/custom/System/TunablesPage.svelte
 #: src/lib/components/zen/System/Tunables/Tunables.svelte
 msgid "Tunables · {0}"
 msgstr "Tunables · {0}"
@@ -45013,7 +45080,9 @@ msgstr "Save to Computer"
 msgid "Copy Link"
 msgstr "Copy Link"
 
+#. 0: page.params.node
 #. 0: hostname
+#: src/lib/components/custom/Utilities/Downloader/DownloaderPage.svelte
 #: src/lib/components/zen/Tools/Downloader/Downloader.svelte
 msgid "Downloader · {0}"
 msgstr "Downloader · {0}"
@@ -45256,7 +45325,9 @@ msgstr "Duplicate…"
 msgid "Updated {0}"
 msgstr "Updated {0}"
 
+#. 0: page.params.node
 #. 0: hostname
+#: src/lib/components/custom/Utilities/Cloud-Init/TemplatesPage.svelte
 #: src/lib/components/zen/Tools/CloudInit/CloudInit.svelte
 msgid "Cloud Init Templates · {0}"
 msgstr "Cloud Init Templates · {0}"
@@ -45540,8 +45611,12 @@ msgstr "Wait until it finishes moving"
 msgid "Move it to {0} first"
 msgstr "Move it to {0} first"
 
+#. 0: draftTarget.name
 #. 0: target.name
 #. 0: target.name
+#. 0: target.name
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
+#: src/lib/components/zen/Datacenter/Backups/Jobs/JobList.svelte
 #: src/lib/components/zen/Datacenter/Backups/Jobs/JobList.svelte
 #: src/lib/components/zen/Datacenter/Backups/Jobs/JobList.svelte
 msgid "Enable the target {0} first"
@@ -45664,6 +45739,7 @@ msgstr "Enable a backup target first"
 msgid "No node can run backups right now"
 msgstr "No node can run backups right now"
 
+#: src/lib/components/custom/DataCenter/Backups/Jobs/Page.svelte
 #: src/lib/components/zen/Datacenter/Backups/Jobs/Jobs.svelte
 msgid "Jobs · Data Center"
 msgstr "Jobs · Data Center"
@@ -45935,6 +46011,7 @@ msgstr "Not Stored"
 msgid "Learned on first connection"
 msgstr "Learned on first connection"
 
+#: src/lib/components/custom/DataCenter/Backups/Targets/Page.svelte
 #: src/lib/components/zen/Datacenter/Backups/Targets/Targets.svelte
 msgid "Targets · Data Center"
 msgstr "Targets · Data Center"
@@ -46190,6 +46267,7 @@ msgstr "No Grants"
 msgid "Gives no access"
 msgstr "Gives no access"
 
+#: src/lib/components/custom/DataCenter/Permissions/Groups.svelte
 #: src/lib/components/zen/Datacenter/Permissions/Groups/Groups.svelte
 msgid "Groups · Data Center"
 msgstr "Groups · Data Center"
@@ -46497,6 +46575,7 @@ msgstr "All Roles"
 msgid "Filter by place"
 msgstr "Filter by place"
 
+#: src/lib/components/custom/DataCenter/Permissions/Grants.svelte
 #: src/lib/components/zen/Datacenter/Permissions/Grants/Grants.svelte
 msgid "Grants · Data Center"
 msgstr "Grants · Data Center"
@@ -46911,6 +46990,7 @@ msgstr "Created on sign-in"
 msgid "Added by hand"
 msgstr "Added by hand"
 
+#: src/lib/components/custom/DataCenter/Permissions/Realms.svelte
 #: src/lib/components/zen/Datacenter/Permissions/Realms/Realms.svelte
 msgid "Realms · Data Center"
 msgstr "Realms · Data Center"
@@ -47034,6 +47114,7 @@ msgstr "Built-in roles can’t be deleted"
 msgid "No privileges"
 msgstr "No privileges"
 
+#: src/lib/components/custom/DataCenter/Permissions/Roles.svelte
 #: src/lib/components/zen/Datacenter/Permissions/Roles/Roles.svelte
 msgid "Roles · Data Center"
 msgstr "Roles · Data Center"
@@ -47429,6 +47510,7 @@ msgstr "Can’t sign in"
 msgid "Can’t sign in yet"
 msgstr "Can’t sign in yet"
 
+#: src/lib/components/custom/DataCenter/Permissions/Users.svelte
 #: src/lib/components/zen/Datacenter/Permissions/Users/Users.svelte
 msgid "Users · Data Center"
 msgstr "Users · Data Center"
@@ -47921,6 +48003,7 @@ msgstr "The guest runs here; copies are taken from it."
 msgid "Never run"
 msgstr "Never run"
 
+#: src/lib/components/custom/DataCenter/Replication/Policies.svelte
 #: src/lib/components/zen/Datacenter/Replication/Policies/Policies.svelte
 msgid "Policies · Data Center"
 msgstr "Policies · Data Center"
@@ -49090,7 +49173,9 @@ msgstr "Outside every pool"
 msgid "Not in use"
 msgstr "Not in use"
 
+#. 0: page.params.node
 #. 0: hostname
+#: src/lib/components/custom/Network/DHCP/Leases.svelte
 #: src/lib/components/zen/Network/DHCP/Leases/Leases.svelte
 msgid "DHCP Leases · {0}"
 msgstr "DHCP Leases · {0}"
@@ -49200,7 +49285,9 @@ msgstr "Where this node forwards lookups it can’t answer itself. Clients use t
 msgid "Upstream DNS servers"
 msgstr "Upstream DNS servers"
 
+#. 0: page.params.node
 #. 0: hostname
+#: src/lib/components/custom/Network/DHCP/Settings.svelte
 #: src/lib/components/zen/Network/DHCP/Settings/Settings.svelte
 msgid "DHCP Settings · {0}"
 msgstr "DHCP Settings · {0}"
@@ -49735,7 +49822,9 @@ msgstr "Some of them are being changed"
 msgid "<0/> Delete Selected ({0}) <1/>"
 msgstr "<0/> Delete Selected ({0}) <1/>"
 
+#. 0: page.params.node
 #. 0: hostname
+#: src/lib/components/custom/Network/Firewall/NAT/NAT.svelte
 #: src/lib/components/zen/Network/Firewall/NAT/NAT.svelte
 msgid "NAT Rules · {0}"
 msgstr "NAT Rules · {0}"
@@ -49818,7 +49907,9 @@ msgstr "Actions for the {0} range on {1}"
 msgid "None, SLAAC only"
 msgstr "None, SLAAC only"
 
+#. 0: page.params.node
 #. 0: hostname
+#: src/lib/components/custom/Network/DHCP/Ranges.svelte
 #: src/lib/components/zen/Network/DHCP/Ranges/Ranges.svelte
 msgid "DHCP Ranges · {0}"
 msgstr "DHCP Ranges · {0}"
@@ -49946,7 +50037,9 @@ msgstr ", has a problem"
 msgid ", changed"
 msgstr ", changed"
 
+#. 0: page.params.node
 #. 0: hostname
+#: src/lib/components/custom/Network/Firewall/Advanced/Advanced.svelte
 #: src/lib/components/zen/Network/Firewall/Advanced/Advanced.svelte
 msgid "Advanced Firewall · {0}"
 msgstr "Advanced Firewall · {0}"
@@ -50233,7 +50326,9 @@ msgstr "Filter by direction"
 msgid "Both Directions"
 msgstr "Both Directions"
 
+#. 0: page.params.node
 #. 0: hostname
+#: src/lib/components/custom/Network/Firewall/Logs/Logs.svelte
 #: src/lib/components/zen/Network/Firewall/Logs/Logs.svelte
 msgid "Firewall Logs · {0}"
 msgstr "Firewall Logs · {0}"
@@ -50304,7 +50399,9 @@ msgstr "Set in its PF rules"
 msgid "Advanced PF rules aren’t counted"
 msgstr "Advanced PF rules aren’t counted"
 
+#. 0: page.params.node
 #. 0: hostname
+#: src/lib/components/custom/Network/Firewall/Traffic/Traffic.svelte
 #: src/lib/components/zen/Network/Firewall/Traffic/Traffic.svelte
 msgid "Traffic Rules · {0}"
 msgstr "Traffic Rules · {0}"
@@ -50449,7 +50546,9 @@ msgstr "Same as Settings"
 msgid "Samba manages it. Change it in Samba settings."
 msgstr "Samba manages it. Change it in Samba settings."
 
+#. 0: page.params.node
 #. 0: hostname
+#: src/lib/components/custom/Network/MDNS/Records.svelte
 #: src/lib/components/zen/Network/MDNS/Records/Records.svelte
 msgid "mDNS Records · {0}"
 msgstr "mDNS Records · {0}"
@@ -50491,7 +50590,9 @@ msgstr "Delete Record"
 msgid "Other devices stop seeing it right away."
 msgstr "Other devices stop seeing it right away."
 
+#. 0: page.params.node
 #. 0: hostname
+#: src/lib/components/custom/Network/MDNS/Settings.svelte
 #: src/lib/components/zen/Network/MDNS/Settings/Settings.svelte
 msgid "mDNS Settings · {0}"
 msgstr "mDNS Settings · {0}"
@@ -50970,7 +51071,9 @@ msgstr "· not found"
 msgid "No ports"
 msgstr "No ports"
 
+#. 0: page.params.node
 #. 0: hostname
+#: src/lib/components/custom/Network/Switch/Standard/Standard.svelte
 #: src/lib/components/zen/Network/Switches/Standard/Standard.svelte
 msgid "Standard Switches · {0}"
 msgstr "Standard Switches · {0}"
@@ -51056,7 +51159,9 @@ msgstr "The bridge isn’t on this node."
 msgid "Read from the bridge. Sylve doesn’t change it; set it up on the host."
 msgstr "Read from the bridge. Sylve doesn’t change it; set it up on the host."
 
+#. 0: page.params.node
 #. 0: hostname
+#: src/lib/components/custom/Network/Switch/Manual/Manual.svelte
 #: src/lib/components/zen/Network/Switches/Manual/Manual.svelte
 msgid "Manual Switches · {0}"
 msgstr "Manual Switches · {0}"
@@ -51312,7 +51417,9 @@ msgstr "Show Config"
 msgid "Only people who can change WireGuard can see its keys"
 msgstr "Only people who can change WireGuard can see its keys"
 
+#. 0: page.params.node
 #. 0: hostname
+#: src/lib/components/custom/Network/WireGuard/Server/Server.svelte
 #: src/lib/components/zen/Network/WireGuard/Server/Server.svelte
 msgid "WireGuard Server · {0}"
 msgstr "WireGuard Server · {0}"
@@ -51551,7 +51658,9 @@ msgstr "(wgc{0})"
 msgid "Routes in FIB {0}"
 msgstr "Routes in FIB {0}"
 
+#. 0: page.params.node
 #. 0: hostname
+#: src/lib/components/custom/Network/WireGuard/Client/Clients.svelte
 #: src/lib/components/zen/Network/WireGuard/Clients/Clients.svelte
 msgid "WireGuard Clients · {0}"
 msgstr "WireGuard Clients · {0}"
@@ -52051,7 +52160,9 @@ msgstr "Removed"
 msgid "UID"
 msgstr "UID"
 
+#. 0: page.params.node
 #. 0: hostname
+#: src/lib/components/custom/Authentication/UsersPage.svelte
 #: src/lib/components/zen/System/Authentication/Users/Users.svelte
 msgid "Users · {0}"
 msgstr "Users · {0}"
@@ -52188,7 +52299,9 @@ msgstr "Sylve’s shared group"
 msgid "Edit Members…"
 msgstr "Edit Members…"
 
+#. 0: page.params.node
 #. 0: hostname
+#: src/lib/components/custom/Authentication/GroupsPage.svelte
 #: src/lib/components/zen/System/Authentication/Groups/Groups.svelte
 msgid "Unix Groups · {0}"
 msgstr "Unix Groups · {0}"
@@ -53856,7 +53969,9 @@ msgstr "Banned by hand"
 msgid "This address has been banned {0} times, so this ban lasts longer."
 msgstr "This address has been banned {0} times, so this ban lasts longer."
 
+#. 0: page.params.node
 #. 0: hostname
+#: src/lib/components/custom/Services/Guard/Bans.svelte
 #: src/lib/components/zen/Services/Guard/Bans/Bans.svelte
 msgid "Guard Bans · {0}"
 msgstr "Guard Bans · {0}"
@@ -54051,7 +54166,9 @@ msgstr "Saving turns it on right away."
 msgid "Saving turns it off and lifts its bans until it’s back on."
 msgstr "Saving turns it off and lifts its bans until it’s back on."
 
+#. 0: page.params.node
 #. 0: hostname
+#: src/lib/components/custom/Services/Guard/Settings.svelte
 #: src/lib/components/zen/Services/Guard/Settings/Settings.svelte
 msgid "Guard Settings · {0}"
 msgstr "Guard Settings · {0}"
@@ -56113,7 +56230,9 @@ msgstr "Console Shutdowns"
 msgid "Guest Drains"
 msgstr "Guest Drains"
 
+#. 0: page.params.node
 #. 0: node
+#: src/lib/components/custom/System/Power/HistoryPage.svelte
 #: src/lib/components/zen/System/Power/History.svelte
 msgid "Power · {0}"
 msgstr "Power · {0}"
@@ -57588,6 +57707,7 @@ msgstr "If it’s running, it’s stopped for the restore and started again afte
 msgid "Showing the newest {0} events from each node. Pick a node to see older ones."
 msgstr "Showing the newest {0} events from each node. Pick a node to see older ones."
 
+#: src/lib/components/custom/DataCenter/Backups/Events/Page.svelte
 #: src/lib/components/zen/Datacenter/Backups/Events/Events.svelte
 msgid "Backup Events · Data Center"
 msgstr "Backup Events · Data Center"
@@ -57596,6 +57716,23 @@ msgstr "Backup Events · Data Center"
 msgid "Search datasets, jobs, targets, statuses or errors…"
 msgstr "Search datasets, jobs, targets, statuses or errors…"
 
+#: src/lib/components/custom/DataCenter/Replication/Events.svelte
 #: src/lib/components/zen/Datacenter/Replication/Events/Events.svelte
 msgid "Replication Events · Data Center"
 msgstr "Replication Events · Data Center"
+
+#: src/lib/components/custom/DataCenter/Notes.svelte
+msgid "Notes · Data Center"
+msgstr "Notes · Data Center"
+
+#. 0: page.params.node
+#. 0: node
+#: src/lib/components/custom/Node/Terminal.svelte
+#: src/lib/components/zen/Terminal/Terminal.svelte
+msgid "Terminal · {0}"
+msgstr "Terminal · {0}"
+
+#. 0: page.params.node
+#: src/lib/components/custom/ZFS/pools/Pools.svelte
+msgid "Storage Pools · {0}"
+msgstr "Storage Pools · {0}"
