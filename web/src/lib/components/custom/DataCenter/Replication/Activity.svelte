@@ -7,33 +7,16 @@
 	import { convertDbTime } from '$lib/utils/time';
 	import { storage } from '$lib';
 	import { resource, useInterval, watch } from 'runed';
+	import {
+		collect,
+		rowKey,
+		type EventRow
+	} from '$lib/components/zen/Datacenter/Replication/Events/events';
 	import { busyPolicy } from '$lib/components/zen/Datacenter/Replication/replication';
 	import { messageText } from '$lib/components/zen/Datacenter/Replication/text';
 	import SpanWithIcon from '../../SpanWithIcon.svelte';
 
-	const IN_PROGRESS_STATUSES = new Set([
-		'running',
-		'demoting',
-		'promoting',
-		'catchup',
-		'catch-up',
-		'catching_up',
-		'catching-up'
-	]);
-
-	function hasCatchupHint(message: string): boolean {
-		const normalized = String(message || '')
-			.trim()
-			.toLowerCase();
-		if (!normalized) return false;
-		return (
-			normalized.includes('catchup') ||
-			normalized.includes('catch-up') ||
-			normalized.includes('catch_up') ||
-			normalized.includes('catching_up') ||
-			normalized.includes('catching-up')
-		);
-	}
+	const IN_PROGRESS_STATUSES = new Set(['running', 'demoting', 'promoting', 'catchup']);
 
 	function parsedTime(value: string | null | undefined): number | null {
 		if (!value) return null;
@@ -55,10 +38,7 @@
 		const status = String(event.status || '')
 			.trim()
 			.toLowerCase();
-		const statusInProgress =
-			IN_PROGRESS_STATUSES.has(status) ||
-			((status === 'demoting' || status === 'running') && hasCatchupHint(event.message || ''));
-		if (!statusInProgress) return false;
+		if (!IN_PROGRESS_STATUSES.has(status)) return false;
 		if (!policy) return true;
 
 		if (eventType === 'failover') {
@@ -91,9 +71,9 @@
 	}
 
 	function filterInProgressReplicationEvents(
-		events: ReplicationEvent[],
+		events: EventRow[],
 		policyById: Record<number, ReplicationPolicy>
-	): ReplicationEvent[] {
+	): EventRow[] {
 		return events.filter((event) =>
 			isReplicationEventInProgress(event, event.policyId ? policyById[event.policyId] : undefined)
 		);
@@ -163,10 +143,14 @@
 						error: ''
 					};
 				}
-				const [events, nodes] = await Promise.all([
-					listReplicationEvents(50),
-					getNodes().catch(() => [])
-				]);
+				const nodes = await getNodes().catch(() => []);
+				const ids = nodes.length ? nodes.map((node) => node.nodeUUID) : [''];
+				const results = await Promise.all(
+					ids.map((id) => listReplicationEvents(50, undefined, id || undefined).catch(() => null))
+				);
+				const { rows: events, failed } = collect(results, ids);
+				if (failed.length === ids.length)
+					throw new Error('Replication activity couldn’t be loaded');
 				const policyById: Record<number, ReplicationPolicy> = {};
 				const policyNameById: Record<number, string> = {};
 				for (const policy of policies) {
@@ -237,10 +221,7 @@
 			case 'promoting':
 				return 'Promoting';
 			case 'catchup':
-			case 'catch-up':
-			case 'catching_up':
-			case 'catching-up':
-				return 'Catching up';
+				return 'Catching Up';
 			default:
 				return 'Running';
 		}
@@ -304,7 +285,7 @@
 			</div>
 		{:else}
 			<div class="max-h-[55vh] space-y-2 overflow-auto pr-1">
-				{#each runningReplicationEvents as event (`${event.scope}:${event.id}`)}
+				{#each runningReplicationEvents as event (rowKey(event))}
 					<div class="rounded-md border p-3">
 						<div class="flex items-center justify-between gap-2">
 							<div class="text-sm font-medium">
@@ -314,7 +295,10 @@
 						</div>
 						<div class="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-muted-foreground">
 							<div>Workload</div>
-							<div class="text-right">{event.guestType || 'guest'} {event.guestId || 0}</div>
+							<div class="text-right">
+								{event.guestType === 'jail' ? 'CTID' : 'RID'}
+								{event.guestId || 0}
+							</div>
 							<div>Path</div>
 							<div class="text-right">{event.path}</div>
 							<div>Started</div>
@@ -329,9 +313,8 @@
 
 		{#if replicationActivity.current.updatedAt}
 			<div class="text-xs text-muted-foreground">
-				Auto-refreshes every 5 seconds · Last updated: {convertDbTime(
-					replicationActivity.current.updatedAt
-				)}
+				Refreshes every {storage.idle ? '2 minutes' : busy ? '5 seconds' : '30 seconds'} · Last updated:
+				{convertDbTime(replicationActivity.current.updatedAt)}
 			</div>
 		{/if}
 	</Dialog.Content>

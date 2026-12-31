@@ -220,11 +220,11 @@
 	<div class="flex w-full items-center justify-end gap-2 md:ml-auto">
 		<TaskActivity hostname={activeNode} {clustered} {onActiveGuestsChange} />
 
-		<div class="hidden lg:contents">
-			{#if clustered && allowed('Sys.Audit', '/')}
-				<ReplicationActivity />
-			{/if}
+		{#if clustered && allowed('Sys.Audit', '/')}
+			<ReplicationActivity />
+		{/if}
 
+		<div class="hidden lg:contents">
 			{#if virtualizationEnabled}
 				<Button class="relative h-6" size="sm" onclick={openCreateVM}>
 					<div class="flex items-center gap-2">
