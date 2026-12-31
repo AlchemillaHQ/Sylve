@@ -36,6 +36,7 @@ under sponsorship from the FreeBSD Foundation.
 	import type { Option } from '../../Permissions/access';
 	import type { ReplicationData } from '../data.svelte';
 	import {
+		descriptionTooLong,
 		FAILOVER_MODES,
 		guestIcon,
 		guestKind,
@@ -46,7 +47,8 @@ under sponsorship from the FreeBSD Foundation.
 		SCHEDULES,
 		scheduleOf,
 		scheduleText,
-		SOURCE_MODES
+		SOURCE_MODES,
+		unfencedNodes
 	} from '../replication';
 
 	let {
@@ -153,6 +155,9 @@ under sponsorship from the FreeBSD Foundation.
 		)
 	);
 	let effectiveFailback = $derived(failoverMode === 'manual' ? 'manual' : failbackMode);
+	let unfenced = $derived(
+		unfencedNodes(nodes, [guestNode, ...filled.map((target) => target.nodeId)])
+	);
 
 	let guestOptions = $derived(
 		all.map((entry): Option => {
@@ -182,9 +187,16 @@ under sponsorship from the FreeBSD Foundation.
 				: [...name.trim()].length > 128
 					? 'Up to 128 characters'
 					: '',
-		description: description.trim().length > 1024 ? 'Up to 1024 characters' : '',
+		description: descriptionTooLong(description) ? 'Up to 1024 bytes' : '',
 		guest: editing || chosen ? '' : 'Required',
-		confirmForce: failoverMode === 'auto_force' && !confirmForce ? 'Required' : '',
+		confirmForce:
+			failoverMode !== 'auto_force'
+				? ''
+				: !confirmForce
+					? 'Required'
+					: enabled && unfenced.length
+						? `No working fencing on ${unfenced.join(', ')}`
+						: '',
 		targets: targetsIssue(),
 		cron: frequency === CUSTOM ? cronIssue(cron) : '',
 		sourceNodeId:
@@ -386,7 +398,7 @@ under sponsorship from the FreeBSD Foundation.
 	<FieldBlock
 		id="{id}-description"
 		label="Description"
-		help="Optional notes, up to 1024 characters."
+		help="Optional notes, up to 1024 bytes."
 		error={problem('description')}
 	>
 		<Textarea
@@ -482,7 +494,13 @@ under sponsorship from the FreeBSD Foundation.
 				onChange={(value) => (confirmForce = value)}
 			/>
 		</div>
-		{#if problem('confirmForce')}
+		{#if enabled && unfenced.length}
+			<p class="text-destructive text-xs">
+				Automatic force recovery needs working fencing on every node it uses. Missing on {unfenced.join(
+					', '
+				)}.
+			</p>
+		{:else if problem('confirmForce')}
 			<p id="{id}-confirmForce-error" class="text-destructive text-xs">
 				Tick this to use automatic force recovery.
 			</p>
@@ -724,7 +742,7 @@ under sponsorship from the FreeBSD Foundation.
 				label="Also Move When DEGRADED"
 				help="Hand the guest off to a replica when its pool loses redundancy, instead of only warning."
 				checked={poolHealthCheck && poolDegradedFailover}
-				disabled={saving || !poolHealthCheck}
+				disabled={saving || !poolHealthCheck || failoverMode === 'manual'}
 				onChange={(value) => (poolDegradedFailover = value)}
 			/>
 		</div>

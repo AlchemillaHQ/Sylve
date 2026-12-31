@@ -34,11 +34,13 @@
 	import { allowed } from '$lib/stores/permissions.svelte';
 	import {
 		busyPolicy,
+		descriptionTooLong,
 		haReason,
 		moving,
 		quarantineBytes,
 		replicationError,
-		targetState
+		targetState,
+		unfencedNodes
 	} from '$lib/components/zen/Datacenter/Replication/replication';
 	import { getNodes } from '$lib/api/cluster/cluster';
 	import { storage } from '$lib';
@@ -825,6 +827,12 @@
 		];
 	});
 	let workloadNodeOptions = $derived.by(() => [...nodeOptions]);
+	let unfenced = $derived(
+		unfencedNodes(nodes, [
+			String(policyModal.workloadNodeId || ''),
+			...policyModal.targets.map((target) => String(target.nodeId || ''))
+		])
+	);
 	let selectedPolicyOwnerNodeId = $derived.by(() =>
 		String(selectedPolicy?.activeNodeId || selectedPolicy?.sourceNodeId || '').trim()
 	);
@@ -1443,8 +1451,8 @@
 			return null;
 		}
 		const description = String(policyModal.description || '').trim();
-		if (description.length > 1024) {
-			toast.error('Description is too long. Keep it within 1024 characters.', {
+		if (descriptionTooLong(description)) {
+			toast.error('Description is too long. Keep it within 1024 bytes.', {
 				position: 'bottom-center'
 			});
 			return null;
@@ -1499,6 +1507,14 @@
 			toast.error('Confirm the risk before enabling automatic force recovery.', {
 				position: 'bottom-center'
 			});
+			return null;
+		}
+
+		if (policyModal.failoverMode === 'auto_force' && policyModal.enabled && unfenced.length) {
+			toast.error(
+				`Automatic force recovery needs working fencing on every node it uses. Missing on ${unfenced.join(', ')}.`,
+				{ position: 'bottom-center' }
+			);
 			return null;
 		}
 
@@ -2161,6 +2177,12 @@
 										Every node it uses needs working fencing. Without it, the old copy may still be
 										running, so Sylve won't recover the guest automatically.
 									</p>
+									{#if policyModal.enabled && unfenced.length}
+										<p class="mt-2 text-xs text-red-500">
+											No working fencing on {unfenced.join(', ')}. Set it up there, or save the
+											policy disabled.
+										</p>
+									{/if}
 								</div>
 							{/if}
 						</div>
@@ -2324,6 +2346,7 @@
 									type="number"
 									bind:value={policyModal.crashRestartMax}
 									placeholder="3"
+									disabled={!policyModal.crashRecovery}
 									classes="space-y-1"
 								/>
 							</div>
@@ -2349,12 +2372,13 @@
 									type="number"
 									bind:value={policyModal.poolCapacityPct}
 									placeholder="90"
+									disabled={!policyModal.poolHealthCheck}
 									classes="space-y-1"
 								/>
 								<CustomCheckbox
 									label="Also hand off when the pool is DEGRADED"
 									bind:checked={policyModal.poolDegradedFailover}
-									disabled={!policyModal.poolHealthCheck}
+									disabled={!policyModal.poolHealthCheck || policyModal.failoverMode === 'manual'}
 									classes="flex items-center gap-2"
 								/>
 							</div>

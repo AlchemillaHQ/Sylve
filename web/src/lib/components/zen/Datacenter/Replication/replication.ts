@@ -124,6 +124,22 @@ export function nodeName(nodes: ClusterNode[], id: string): string {
 	return nodes.find((node) => node.nodeUUID === value)?.hostname ?? value.slice(0, 8);
 }
 
+export function unfencedNodes(nodes: ClusterNode[], ids: string[]): string[] {
+	if (!nodes.length) return [];
+	return [...new Set(ids.map((value) => value.trim()).filter(Boolean))]
+		.filter((value) => {
+			const fence = nodes.find((node) => node.nodeUUID === value)?.fence;
+			return (
+				!fence || fence.mode === 'none' || fence.state === 'unavailable' || fence.effectiveMs <= 0
+			);
+		})
+		.map((value) => nodeName(nodes, value));
+}
+
+export function descriptionTooLong(text: string): boolean {
+	return new TextEncoder().encode(text.trim()).length > 1024;
+}
+
 export function ownerOf(policy: ReplicationPolicy): string {
 	return (policy.activeNodeId || policy.sourceNodeId || '').trim();
 }
@@ -576,7 +592,7 @@ const MESSAGES: [string, string][] = [
 		'The preferred primary node is still joining the cluster. Try again once it’s a voting member.'
 	],
 	['source_node_not_found', 'The preferred primary node isn’t in the cluster.'],
-	['description_too_long', 'The description can be up to 1024 characters.'],
+	['description_too_long', 'The description can be up to 1024 bytes.'],
 	['name_required', 'Give the policy a name.'],
 	['invalid_policy_name_length', 'Policy names are 2 to 128 characters long.'],
 	['invalid_crash_restart_max', 'Restart attempts must be a whole number from 1 to 100.'],
