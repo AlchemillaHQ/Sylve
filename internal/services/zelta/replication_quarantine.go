@@ -37,6 +37,7 @@ const (
 
 	replicationQuarantineReminderEvery = 24 * time.Hour
 	replicationQuarantineCheckEvery    = time.Hour
+	replicationUnlistedReplicaGrace    = 24 * time.Hour
 )
 
 var replicationProvenancePropertyNames = []string{
@@ -316,6 +317,124 @@ func (s *Service) notifyReplicationQuarantine(entries []ReplicationQuarantineEnt
 	}); err != nil {
 		logger.L.Warn().Err(err).Msg("replication_quarantine_notification_failed")
 	}
+}
+
+func (s *Service) retireUnlistedReplicaCopies(ctx context.Context) {
+	now := s.now()
+	s.quarantineMu.Lock()
+	first := s.unlistedReplicasCheckedAt.IsZero()
+	if !first && now.Sub(s.unlistedReplicasCheckedAt) < replicationQuarantineCheckEvery {
+		s.quarantineMu.Unlock()
+		return
+	}
+	s.unlistedReplicasCheckedAt = now
+	s.quarantineMu.Unlock()
+	if first || !s.replicationStartupIsReady() || !s.Cluster.LeaderKnown() {
+		return
+	}
+
+	moved, err := s.quarantineUnlistedReplicaCopies(ctx, now)
+	if err != nil {
+		logger.L.Warn().Err(err).Msg("replication_unlisted_replica_check_failed")
+	}
+	if len(moved) == 0 {
+		return
+	}
+	logger.L.Warn().Strs("quarantined", moved).Msg("replication_unlisted_replicas_quarantined")
+	if entries, listErr := s.ListLocalReplicationQuarantine(ctx); listErr == nil {
+		s.notifyReplicationQuarantine(entries, false)
+	}
+}
+
+func (s *Service) quarantineUnlistedReplicaCopies(ctx context.Context, now time.Time) ([]string, error) {
+	localNodeID := strings.TrimSpace(s.Cluster.LocalNodeID())
+	if localNodeID == "" {
+		return nil, nil
+	}
+	datasets, err := s.listLocalFilesystemDatasets(ctx)
+	if err != nil {
+		return nil, err
+	}
+	properties, err := s.readLocalReplicationProperties(ctx, replicationPropertyPolicyID, replicationPropertyRole, replicationPropertySnapshot)
+	if err != nil {
+		return nil, err
+	}
+	var moved []string
+	var errs error
+	for _, dataset := range datasets {
+		dataset = normalizeDatasetPath(dataset)
+		if isReplicationLineageDatasetPath(dataset) {
+			continue
+		}
+		guestType, guestID, root, canonical := parseCanonicalReplicationGuestDataset(dataset)
+		if !canonical || normalizeDatasetPath(root) != dataset {
+			continue
+		}
+		values := properties[dataset]
+		if values[replicationPropertyRole] != replicationRoleStandby {
+			continue
+		}
+		policyID, parseErr := strconv.ParseUint(values[replicationPropertyPolicyID], 10, 64)
+		if parseErr != nil || policyID == 0 {
+			continue
+		}
+		var policy clusterModels.ReplicationPolicy
+		found := s.DB.WithContext(ctx).Preload("Targets").Where("id = ?", policyID).Limit(1).Find(&policy)
+		if found.Error != nil {
+			errs = errors.Join(errs, found.Error)
+			continue
+		}
+		if found.RowsAffected == 0 || policy.GuestType != guestType || policy.GuestID != guestID ||
+			replicationPolicyListsNode(&policy, localNodeID) {
+			continue
+		}
+		registered, lookupErr := s.replicationGuestRegistrationStatus(guestType, guestID)
+		if lookupErr != nil || registered {
+			continue
+		}
+		updatedAt, ok := s.replicaLastReceivedAt(ctx, dataset, values[replicationPropertySnapshot])
+		if !ok || now.Sub(updatedAt) < replicationUnlistedReplicaGrace {
+			continue
+		}
+		names, quarantineErr := s.quarantineLocalReplicationRoots(
+			ctx, []string{dataset}, ReplicationQuarantineKindOrphaned, &policy, policy.OwnerEpoch,
+		)
+		moved = append(moved, names...)
+		errs = errors.Join(errs, quarantineErr)
+	}
+	return moved, errs
+}
+
+func replicationPolicyListsNode(policy *clusterModels.ReplicationPolicy, nodeID string) bool {
+	if transitionStateInProgress(policy.TransitionState) {
+		return true
+	}
+	for _, listed := range []string{
+		policy.ActiveNodeID, policy.SourceNodeID, policy.TransitionSourceNodeID, policy.TransitionTargetNodeID,
+	} {
+		if strings.TrimSpace(listed) == nodeID {
+			return true
+		}
+	}
+	for _, target := range policy.Targets {
+		if strings.TrimSpace(target.NodeID) == nodeID {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *Service) replicaLastReceivedAt(ctx context.Context, dataset, snapshot string) (time.Time, bool) {
+	snapshot = strings.TrimSpace(snapshot)
+	if snapshot == "" {
+		return time.Time{}, false
+	}
+	created, err := s.localDatasetCreationTimes(ctx, []string{dataset + "@" + snapshot})
+	if err != nil {
+		return time.Time{}, false
+	}
+	at, ok := created[normalizeDatasetPath(dataset+"@"+snapshot)]
+	return at, ok
 }
 
 func (s *Service) remindReplicationQuarantine(ctx context.Context) {

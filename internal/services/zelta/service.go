@@ -217,9 +217,10 @@ type Service struct {
 	tombstonesHandled        map[uint]struct{}
 	transitionLeaderCheck    func() bool
 
-	quarantineMu         sync.Mutex
-	quarantineCheckedAt  time.Time
-	quarantineRemindedAt time.Time
+	quarantineMu              sync.Mutex
+	quarantineCheckedAt       time.Time
+	quarantineRemindedAt      time.Time
+	unlistedReplicasCheckedAt time.Time
 
 	// Local dataset seams keep host-level ZFS tests scoped to disposable pools.
 	// Production leaves them nil and uses gzfs directly.

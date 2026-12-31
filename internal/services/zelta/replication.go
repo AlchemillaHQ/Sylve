@@ -845,6 +845,7 @@ func (s *Service) runReplicationMaintenanceLoop(ctx context.Context) {
 					tombstoneRetryAt = now.Add(time.Minute)
 				}
 			}
+			s.retireUnlistedReplicaCopies(ctx)
 			s.remindReplicationQuarantine(ctx)
 			return nil
 		})

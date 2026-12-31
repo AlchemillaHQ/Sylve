@@ -270,3 +270,64 @@ func TestIntegrationPolicySnapshotCleanupBatchesAndFallsBackRealZFS(t *testing.T
 		t.Fatal("when the batch fails, the fallback still removes every snapshot it can")
 	}
 }
+
+func TestIntegrationUnlistedReplicaCopiesAreQuarantinedAfterAGraceRealZFS(t *testing.T) {
+	zfstest.SkipIfUnavailable(t)
+
+	pool, client, cleanup := zfstest.SharedPool(t)
+	defer cleanup()
+	db := newZeltaServiceTestDB(t)
+	service := newTestZeltaService(db)
+	service.GZFS = client
+	service.Cluster.NodeID = "node-local"
+	scopeLocalDatasetsToPool(t, service, pool)
+
+	seed := func(guestID uint, targets []string) string {
+		root := fmt.Sprintf("%s/sylve/jails/%d", pool, guestID)
+		zfstest.EnsureDataset(t, client, root)
+		snapshot := fmt.Sprintf("ha_replication-%d-run-1", guestID)
+		if output, err := exec.Command("zfs", "snapshot", root+"@"+snapshot).CombinedOutput(); err != nil {
+			t.Fatalf("snapshot: %v\n%s", err, output)
+		}
+		setRealZFSProperties(t, root, map[string]string{
+			replicationPropertyPolicyID: fmt.Sprint(guestID),
+			replicationPropertyRole:     replicationRoleStandby,
+			replicationPropertySnapshot: snapshot,
+		})
+		policy := clusterModels.ReplicationPolicy{
+			ID: guestID, Name: fmt.Sprint(guestID), GuestType: clusterModels.ReplicationGuestTypeJail, GuestID: guestID,
+			SourceNodeID: "node-owner", ActiveNodeID: "node-owner", OwnerEpoch: 2, Enabled: true,
+		}
+		for _, nodeID := range targets {
+			policy.Targets = append(policy.Targets, clusterModels.ReplicationPolicyTarget{NodeID: nodeID, Weight: 100})
+		}
+		if err := db.Create(&policy).Error; err != nil {
+			t.Fatal(err)
+		}
+		return root
+	}
+	listed := seed(951, []string{"node-local", "node-other"})
+	unlisted := seed(952, []string{"node-other"})
+	registered := seed(953, []string{"node-other"})
+	if err := db.Create(&jailModels.Jail{CTID: 953, Name: "registered"}).Error; err != nil {
+		t.Fatal(err)
+	}
+
+	moved, err := service.quarantineUnlistedReplicaCopies(t.Context(), time.Now())
+	if err != nil || len(moved) != 0 {
+		t.Fatalf("a recently updated replica was quarantined: moved %v err %v", moved, err)
+	}
+
+	moved, err = service.quarantineUnlistedReplicaCopies(t.Context(), time.Now().Add(replicationUnlistedReplicaGrace+time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(moved) != 1 || moved[0] != unlisted+"_orphaned-952" {
+		t.Fatalf("moved %v, want only the replica of a policy that no longer lists this node", moved)
+	}
+	for _, root := range []string{listed, registered} {
+		if !realZFSDatasetExists(t, root) {
+			t.Fatalf("%s was quarantined", root)
+		}
+	}
+}
