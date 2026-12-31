@@ -30,7 +30,7 @@ under sponsorship from the FreeBSD Foundation.
 	import { untrack } from 'svelte';
 	import { useBackupData } from '../data.svelte';
 	import Dot from '../Dot.svelte';
-	import { nodeNameOf } from '../Jobs/jobs';
+	import { nodeNameOf } from '../Jobs/jobs.svelte';
 	import type { Seeds } from '../shared';
 	import Event from './Event.svelte';
 	import {

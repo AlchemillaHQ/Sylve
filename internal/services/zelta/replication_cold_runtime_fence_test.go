@@ -8,10 +8,12 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	clusterModels "github.com/alchemillahq/sylve/internal/db/models/cluster"
 	jailServiceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services/jail"
 	libvirtServiceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services/libvirt"
+	clusterService "github.com/alchemillahq/sylve/internal/services/cluster"
 	jailService "github.com/alchemillahq/sylve/internal/services/jail"
 	libvirtService "github.com/alchemillahq/sylve/internal/services/libvirt"
 )
@@ -53,6 +55,7 @@ type noEmergencyJailRuntimeCapability struct {
 var (
 	_ emergencyVMRuntimeFencer   = (*libvirtService.Service)(nil)
 	_ emergencyJailRuntimeFencer = (*jailService.Service)(nil)
+	_ vmShutoffReasonReader      = (*libvirtService.Service)(nil)
 )
 
 func TestEmergencyStopAllManagedGuestRuntimesCallsBothAndJoinsErrors(t *testing.T) {
@@ -85,17 +88,35 @@ func TestEmergencyStopAllManagedGuestRuntimesMissingCapabilitiesFailsClosed(t *t
 	}
 }
 
-func TestSelfFenceExpiredLeasesEmptyLocalNodeFailsClosed(t *testing.T) {
+func newColdFenceTestService(t *testing.T, order *[]string) (*Service, *fakeReplicationRuntimeClock) {
+	t.Helper()
 	t.Setenv("SYLVE_DATA_PATH", t.TempDir())
-	order := []string{}
+	clock := &fakeReplicationRuntimeClock{now: time.Date(2035, time.March, 4, 5, 6, 7, 0, time.UTC)}
 	svc := &Service{
-		VM:   &emergencyVMRuntimeFenceSpy{order: &order},
-		Jail: &emergencyJailRuntimeFenceSpy{order: &order},
+		VM:   &emergencyVMRuntimeFenceSpy{order: order},
+		Jail: &emergencyJailRuntimeFenceSpy{order: order},
+		localFilesystemDatasetLister: func(context.Context) ([]string, error) {
+			return nil, nil
+		},
 	}
-	ctx, cancel := context.WithCancel(t.Context())
-	cancel()
+	svc.setReplicationRuntimeClock(clock)
+	return svc, clock
+}
 
-	err := svc.selfFenceExpiredLeasesForLocalNode(ctx, "")
+func TestSelfFenceExpiredLeasesEmptyLocalNodeFailsClosed(t *testing.T) {
+	order := []string{}
+	svc, clock := newColdFenceTestService(t, &order)
+
+	err := svc.selfFenceExpiredLeasesForLocalNode(t.Context(), "")
+	if err == nil || !strings.Contains(err.Error(), "replication_local_node_id_unavailable") {
+		t.Fatalf("empty local node identity was not reported: %v", err)
+	}
+	if len(order) != 0 {
+		t.Fatalf("fenced before the read-failure grace elapsed: %v", order)
+	}
+
+	clock.Sleep(replicationPolicyReadFailureGrace)
+	err = svc.selfFenceExpiredLeasesForLocalNode(t.Context(), "")
 	if err == nil || !strings.Contains(err.Error(), "replication_local_node_id_unavailable") {
 		t.Fatalf("empty local node identity did not fail closed: %v", err)
 	}
@@ -104,15 +125,118 @@ func TestSelfFenceExpiredLeasesEmptyLocalNodeFailsClosed(t *testing.T) {
 	}
 }
 
-func TestReplicationPolicyReadFailureFencesAllRuntimesWithNonemptyCache(t *testing.T) {
-	policyErr := errors.New("policy database unavailable")
-	vmErr := errors.New("vm host fence failed")
-	jailErr := errors.New("jail host fence failed")
+func TestReplicationPolicyReadFailureWaitsOutTransientErrors(t *testing.T) {
 	order := []string{}
-	svc := &Service{
-		VM:   &emergencyVMRuntimeFenceSpy{order: &order, err: vmErr},
-		Jail: &emergencyJailRuntimeFenceSpy{order: &order, err: jailErr},
+	svc, clock := newColdFenceTestService(t, &order)
+	policyErr := errors.New("database is locked")
+	empty := map[uint]replicationFenceObservation{}
+
+	for _, step := range []time.Duration{0, replicationPolicyReadFailureGrace - time.Nanosecond} {
+		clock.Sleep(step)
+		if err := svc.handleReplicationPolicyReadFailure(t.Context(), policyErr, "node-a", empty, false); !errors.Is(err, policyErr) {
+			t.Fatalf("policy read error not preserved: %v", err)
+		}
+		if len(order) != 0 {
+			t.Fatalf("a read failure younger than the grace fenced guests: %v", order)
+		}
 	}
+
+	clock.Sleep(time.Nanosecond)
+	if err := svc.handleReplicationPolicyReadFailure(t.Context(), policyErr, "node-a", empty, false); !errors.Is(err, policyErr) {
+		t.Fatalf("policy read error not preserved: %v", err)
+	}
+	if got := strings.Join(order, ","); got != "vm,jail" {
+		t.Fatalf("runtime fence order = %q, want vm,jail", got)
+	}
+}
+
+func TestReplicationPolicyReadFailureGraceRestartsAfterASuccessfulRead(t *testing.T) {
+	order := []string{}
+	svc, clock := newColdFenceTestService(t, &order)
+	svc.DB = newZeltaServiceTestDB(t,
+		&clusterModels.ReplicationPolicy{}, &clusterModels.ReplicationPolicyTarget{},
+		&clusterModels.ReplicationLease{}, &clusterModels.ReplicationGuestOperation{},
+	)
+	svc.Cluster = newTestClusterService(svc.DB, "node-a")
+	if err := svc.DB.Create(&clusterModels.Cluster{Enabled: true}).Error; err != nil {
+		t.Fatal(err)
+	}
+	policyErr := errors.New("database is locked")
+	empty := map[uint]replicationFenceObservation{}
+
+	_ = svc.handleReplicationPolicyReadFailure(t.Context(), policyErr, "node-a", empty, false)
+	clock.Sleep(replicationPolicyReadFailureGrace - time.Second)
+	if err := svc.selfFenceExpiredLeasesForLocalNode(t.Context(), "node-a"); err != nil {
+		t.Fatalf("successful pass failed: %v", err)
+	}
+	clock.Sleep(time.Second)
+	_ = svc.handleReplicationPolicyReadFailure(t.Context(), policyErr, "node-a", empty, false)
+	if len(order) != 0 {
+		t.Fatalf("a successful read did not restart the grace: %v", order)
+	}
+	clock.Sleep(replicationPolicyReadFailureGrace)
+	_ = svc.handleReplicationPolicyReadFailure(t.Context(), policyErr, "node-a", empty, false)
+	if got := strings.Join(order, ","); got != "vm,jail" {
+		t.Fatalf("a clustered node did not fence after the grace: %q", got)
+	}
+}
+
+func TestReplicationPolicyReadFailureIgnoredAtShutdown(t *testing.T) {
+	order := []string{}
+	svc, clock := newColdFenceTestService(t, &order)
+	policyErr := errors.New("policy read failed")
+	empty := map[uint]replicationFenceObservation{}
+	_ = svc.handleReplicationPolicyReadFailure(t.Context(), policyErr, "node-a", empty, false)
+	clock.Sleep(replicationPolicyReadFailureGrace)
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	err := svc.handleReplicationPolicyReadFailure(ctx, policyErr, "node-a", empty, false)
+	if !errors.Is(err, policyErr) || !errors.Is(err, context.Canceled) {
+		t.Fatalf("shutdown read failure lost its causes: %v", err)
+	}
+	if len(order) != 0 {
+		t.Fatalf("a cancelled pass fenced guests: %v", order)
+	}
+}
+
+func TestReplicationPolicyReadFailureSkipsStandaloneNodes(t *testing.T) {
+	order := []string{}
+	svc, clock := newColdFenceTestService(t, &order)
+	svc.DB = newZeltaServiceTestDB(t,
+		&clusterModels.Cluster{}, &clusterModels.ReplicationPolicy{}, &clusterModels.ReplicationPolicyTarget{},
+		&clusterModels.ReplicationLease{}, &clusterModels.ReplicationGuestOperation{},
+	)
+	svc.Cluster = clusterService.NewClusterService(svc.DB, nil, nil).(*clusterService.Service)
+	policyErr := errors.New("policy read failed")
+	empty := map[uint]replicationFenceObservation{}
+
+	_ = svc.handleReplicationPolicyReadFailure(t.Context(), policyErr, "node-a", empty, false)
+	clock.Sleep(replicationPolicyReadFailureGrace)
+	_ = svc.handleReplicationPolicyReadFailure(t.Context(), policyErr, "node-a", empty, false)
+	if got := strings.Join(order, ","); got != "vm,jail" {
+		t.Fatalf("a node never seen standalone must fail closed: %q", got)
+	}
+
+	order = order[:0]
+	if err := svc.selfFenceExpiredLeasesForLocalNode(t.Context(), "node-a"); err != nil {
+		t.Fatalf("successful pass failed: %v", err)
+	}
+	_ = svc.handleReplicationPolicyReadFailure(t.Context(), policyErr, "node-a", empty, false)
+	clock.Sleep(replicationPolicyReadFailureGrace)
+	if err := svc.handleReplicationPolicyReadFailure(t.Context(), policyErr, "node-a", empty, false); !errors.Is(err, policyErr) {
+		t.Fatalf("policy read error not preserved: %v", err)
+	}
+	if len(order) != 0 {
+		t.Fatalf("a standalone node fenced its guests: %v", order)
+	}
+}
+
+func TestReplicationPolicyReadFailureWithKnownObservationsFencesOnlyThem(t *testing.T) {
+	order := []string{}
+	svc, clock := newColdFenceTestService(t, &order)
+	driver := &recordingFenceGuestDriver{}
+	svc.replicationGuestDriverFactory = func(string) (replicationGuestDriver, error) { return driver, nil }
 	observations := map[uint]replicationFenceObservation{
 		1: {
 			Policy: clusterModels.ReplicationPolicy{
@@ -121,35 +245,33 @@ func TestReplicationPolicyReadFailureFencesAllRuntimesWithNonemptyCache(t *testi
 			},
 		},
 	}
-	ctx, cancel := context.WithCancel(t.Context())
-	cancel()
+	policyErr := errors.New("policy database unavailable")
+	_ = svc.handleReplicationPolicyReadFailure(t.Context(), policyErr, "node-a", observations, true)
+	clock.Sleep(replicationPolicyReadFailureGrace)
 
-	err := svc.handleReplicationPolicyReadFailure(ctx, policyErr, "node-a", observations)
-	if !errors.Is(err, policyErr) || !errors.Is(err, vmErr) || !errors.Is(err, jailErr) {
-		t.Fatalf("policy/runtime errors were not aggregated: %v", err)
+	if err := svc.handleReplicationPolicyReadFailure(t.Context(), policyErr, "node-a", observations, true); !errors.Is(err, policyErr) {
+		t.Fatalf("policy read error not preserved: %v", err)
 	}
-	if got := strings.Join(order, ","); got != "vm,jail" {
-		t.Fatalf("runtime fence order = %q, want vm,jail", got)
+	if len(order) != 0 {
+		t.Fatalf("known observations still stopped every guest: %v", order)
 	}
-	message := err.Error()
-	policyIndex := strings.Index(message, policyErr.Error())
-	vmIndex := strings.Index(message, vmErr.Error())
-	jailIndex := strings.Index(message, jailErr.Error())
-	if policyIndex < 0 || vmIndex < policyIndex || jailIndex < vmIndex {
-		t.Fatalf("unexpected aggregate error order: %q", message)
+	if len(driver.fenced) != 1 || driver.fenced[0] != 1 {
+		t.Fatalf("the observed policy was not fenced: %v", driver.fenced)
 	}
 }
 
-func TestReplicationPolicyReadFailureFencesRuntimesWithMissingEmptyOrCorruptObservationFile(t *testing.T) {
+func TestDurableFenceObservationsKnownOnlyWhenReadable(t *testing.T) {
 	for _, tc := range []struct {
-		name        string
-		contents    []byte
-		writeFile   bool
-		wantLoadErr bool
+		name      string
+		contents  []byte
+		writeFile bool
+		wantKnown bool
+		wantErr   bool
 	}{
 		{name: "missing"},
 		{name: "empty", contents: []byte{}, writeFile: true},
-		{name: "corrupt", contents: []byte("{"), writeFile: true, wantLoadErr: true},
+		{name: "corrupt", contents: []byte("{"), writeFile: true, wantErr: true},
+		{name: "no policies", contents: []byte("{}"), writeFile: true, wantKnown: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("SYLVE_DATA_PATH", t.TempDir())
@@ -162,33 +284,12 @@ func TestReplicationPolicyReadFailureFencesRuntimesWithMissingEmptyOrCorruptObse
 					t.Fatalf("write observation fixture: %v", err)
 				}
 			}
-
-			observations, loadErr := loadDurableReplicationFenceObservations()
-			if (loadErr != nil) != tc.wantLoadErr {
-				t.Fatalf("load error = %v, want error=%t", loadErr, tc.wantLoadErr)
-			}
-			if loadErr != nil {
-				observations = map[uint]replicationFenceObservation{}
+			observations, known, err := loadDurableReplicationFenceObservations()
+			if (err != nil) != tc.wantErr || known != tc.wantKnown {
+				t.Fatalf("load = known %t err %v, want known %t err %t", known, err, tc.wantKnown, tc.wantErr)
 			}
 			if len(observations) != 0 {
-				t.Fatalf("cold observation fixture unexpectedly loaded entries: %#v", observations)
-			}
-
-			order := []string{}
-			svc := &Service{
-				VM:   &emergencyVMRuntimeFenceSpy{order: &order},
-				Jail: &emergencyJailRuntimeFenceSpy{order: &order},
-			}
-			ctx, cancel := context.WithCancel(t.Context())
-			cancel()
-			policyErr := errors.New("policy read failed")
-			if err := svc.handleReplicationPolicyReadFailure(
-				ctx, policyErr, "node-a", observations,
-			); !errors.Is(err, policyErr) {
-				t.Fatalf("policy read error not preserved: %v", err)
-			}
-			if got := strings.Join(order, ","); got != "vm,jail" {
-				t.Fatalf("runtime fence order = %q, want vm,jail", got)
+				t.Fatalf("fixture unexpectedly loaded entries: %#v", observations)
 			}
 		})
 	}

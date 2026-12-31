@@ -401,6 +401,24 @@ func (s *Service) IsDomainShutOff(rid uint) (bool, error) {
 	return false, nil
 }
 
+func (s *Service) DomainShutoffReason(rid uint) (libvirtServiceInterfaces.DomainStateReason, error) {
+	if err := s.requireConnection(); err != nil {
+		return "", err
+	}
+	domain, err := s.conn().DomainLookupByName(strconv.Itoa(int(rid)))
+	if err != nil {
+		return "", fmt.Errorf("failed_to_lookup_domain_by_name: %w", err)
+	}
+	state, reason, err := s.conn().DomainGetState(domain, 0)
+	if err != nil {
+		return "", fmt.Errorf("failed_to_get_domain_state: %w", err)
+	}
+	if state != int32(libvirt.DomainShutoff) {
+		return "", nil
+	}
+	return domainReasonToString(libvirt.DomainShutoff, reason), nil
+}
+
 func (s *Service) isDomainShutOff(rid uint) (bool, error) {
 	if s.isDomainShutOffFn != nil {
 		return s.isDomainShutOffFn(rid)

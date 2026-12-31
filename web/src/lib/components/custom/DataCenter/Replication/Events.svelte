@@ -29,7 +29,13 @@
 	import { toast } from 'svelte-sonner';
 	import type { CellComponent } from 'tabulator-tables';
 	import SpanWithIcon from '$lib/components/custom/SpanWithIcon.svelte';
-	import { messageText, reasonText } from '$lib/components/zen/Datacenter/Replication/text';
+	import {
+		collect,
+		rowKey,
+		type EventRow
+	} from '$lib/components/zen/Datacenter/Replication/Events/events.svelte';
+	import { targetState } from '$lib/components/zen/Datacenter/Replication/replication.svelte';
+	import { messageText, reasonText } from '$lib/components/zen/Datacenter/Replication/text.svelte';
 
 	interface Data {
 		policies: ReplicationPolicy[];
@@ -59,7 +65,6 @@
 		loading: false
 	});
 	let outputRequest = 0;
-	let listedNodeId = $state<string | null>(null);
 
 	// svelte-ignore state_referenced_locally
 	let policies = resource(
@@ -73,19 +78,39 @@
 	);
 
 	// svelte-ignore state_referenced_locally
-	let events = resource(
-		() => `replication-events-${filterPolicyId || 'all'}-${selectedNodeId || 'auto'}`,
-		async (_key, _previousKey, { signal }) => {
-			const policyId = Number.parseInt(filterPolicyId, 10);
-			const numeric = Number.isFinite(policyId) ? policyId : undefined;
-			const nodeId = selectedNodeId || (numeric ? policyNodeIDByID[numeric] : undefined);
-			const res = await listReplicationEvents(200, numeric, nodeId);
-			if (signal.aborted) throw new DOMException('Superseded', 'AbortError');
-			listedNodeId = nodeId || '';
-			updateCache('replication-events', res);
-			return res;
-		},
-		{ initialValue: data.events }
+	let events = $state.raw<EventRow[]>(data.events.map((event) => ({ ...event, node: '' })));
+	let eventsLoading = $state(false);
+	let eventsError = $state('');
+	let round = 0;
+
+	let members = $derived(nodes.length ? nodes.map((node) => node.nodeUUID) : ['']);
+	let request = $derived(JSON.stringify({ filterPolicyId, selectedNodeId, members }));
+
+	async function loadEvents() {
+		const current = ++round;
+		const ids = selectedNodeId ? [selectedNodeId] : members;
+		const policyId = Number.parseInt(filterPolicyId, 10);
+		const numeric = Number.isFinite(policyId) ? policyId : undefined;
+		eventsLoading = true;
+		const results = await Promise.all(
+			ids.map((id) => listReplicationEvents(200, numeric, id || undefined).catch(() => null))
+		);
+		if (current !== round) return;
+		const outcome = collect(results, ids);
+		events = outcome.rows;
+		eventsLoading = false;
+		if (outcome.failed.length === ids.length) {
+			eventsError = 'The events couldn’t be loaded. Check the cluster’s status, then refresh.';
+		} else if (outcome.failed.length) {
+			eventsError = `Couldn’t reach ${outcome.failed.map(compactNodeLabel).join(', ')}, so their events are missing.`;
+		} else {
+			eventsError = '';
+		}
+	}
+
+	watch(
+		() => request,
+		() => void loadEvents()
 	);
 
 	watch(
@@ -93,7 +118,7 @@
 		(value) => {
 			if (!value) return;
 			policies.refetch();
-			events.refetch();
+			void loadEvents();
 			reload = false;
 		}
 	);
@@ -110,17 +135,6 @@
 		const out: Record<number, ReplicationPolicy> = {};
 		for (const policy of policies.current) {
 			out[policy.id] = policy;
-		}
-		return out;
-	});
-
-	let policyNodeIDByID = $derived.by(() => {
-		const out: Record<number, string> = {};
-		for (const policy of policies.current) {
-			const nodeId = (policy.activeNodeId || policy.sourceNodeId || '').trim();
-			if (nodeId) {
-				out[policy.id] = nodeId;
-			}
 		}
 		return out;
 	});
@@ -255,6 +269,7 @@
 	const targetReasonPresentations: Record<string, TargetReasonPresentation> = {
 		replication_generation_attempt_in_progress: { label: 'Syncing', readiness: true },
 		replication_generation_commit_in_progress: { label: 'Syncing', readiness: true },
+		replication_generation_promoting: { label: 'Syncing', readiness: true },
 		awaiting_post_transition_validation: { label: 'Validating', readiness: true },
 		replication_target_offline: { label: 'Target is offline' },
 		replication_target_ssh_identity_missing: { label: 'Cluster SSH identity is missing' },
@@ -325,17 +340,20 @@
 		return presentation.readiness ? '-' : presentation.label || '-';
 	}
 
-	function targetStatusMeta(target: ReplicationPolicy['targets'][number]): {
+	function targetStatusMeta(
+		policy: ReplicationPolicy,
+		target: ReplicationPolicy['targets'][number]
+	): {
 		icon: string;
 		label: string;
 		className: string;
 	} {
-		if (target.ready) {
-			const readyUntil = target.readyUntil ? Date.parse(target.readyUntil) : Number.NaN;
-			if (Number.isFinite(readyUntil) && readyUntil <= Date.now()) {
-				return { icon: 'mdi:clock-alert-outline', label: 'Stale', className: 'text-amber-500' };
-			}
+		const status = targetState(policy, target);
+		if (status.state === 'ready') {
 			return { icon: 'mdi:check-circle', label: 'Ready', className: 'text-green-500' };
+		}
+		if (status.state === 'stale') {
+			return { icon: 'mdi:clock-alert-outline', label: 'Stale', className: 'text-amber-500' };
 		}
 		const readinessLabel = targetReadinessLabel(target.lastError || '');
 		if (readinessLabel === 'Syncing') {
@@ -389,38 +407,24 @@
 	});
 
 	let policyFilterOptions = $derived.by(() => [
-		{ value: '', label: 'All policies' },
+		{ value: '', label: 'All Policies' },
 		...policies.current.map((policy) => ({ value: String(policy.id), label: policy.name }))
 	]);
 
 	let nodeFilterOptions = $derived.by(() => [
-		{ value: '', label: 'Auto-detect node' },
+		{ value: '', label: 'All Nodes' },
 		...nodes.map((node) => ({
 			value: node.nodeUUID,
 			label: node.hostname || node.nodeUUID
 		}))
 	]);
 
-	let selectedEventId = $derived.by(() => {
-		if (!activeRows || activeRows.length !== 1) return 0;
-		const parsed = Number(activeRows[0].eventId);
-		if (!Number.isFinite(parsed) || parsed <= 0) return 0;
-		return parsed;
-	});
-
-	let selectedEventScope = $derived.by(() => {
-		if (!activeRows || activeRows.length !== 1) return 'local';
-		return String(activeRows[0].scope || 'local');
-	});
-
 	let selectedEvent = $derived.by(() => {
-		if (selectedEventId <= 0) return null;
-		return (
-			events.current.find(
-				(event) => event.id === selectedEventId && event.scope === selectedEventScope
-			) || null
-		);
+		if (!activeRows || activeRows.length !== 1) return null;
+		const key = String(activeRows[0].id || '');
+		return events.find((event) => rowKey(event) === key) || null;
 	});
+	let selectedEventId = $derived(selectedEvent?.id ?? 0);
 
 	let progressEventId = $state(0);
 	let progressNodeId: string | undefined = undefined;
@@ -477,12 +481,12 @@
 		}
 	});
 
-	let eventsBusy = $derived(events.current.some((event) => isInProgressStatus(event.status)));
+	let eventsBusy = $derived(events.some((event) => isInProgressStatus(event.status)));
 
-	useInterval(() => (eventsBusy ? 5_000 : 30_000), {
+	useInterval(() => (storage.idle ? 120_000 : eventsBusy ? 5_000 : 30_000), {
 		callback: () => {
-			if (!storage.visible || events.loading) return;
-			events.refetch();
+			if (!storage.visible || eventsLoading) return;
+			void loadEvents();
 		}
 	});
 
@@ -539,16 +543,14 @@
 		if (value === 'replication') return 'Replication';
 		if (value === 'failback') return 'Failback';
 		if (value === 'demotion') return 'Demotion';
+		if (value === 'pool_health') return 'Pool Health';
 		return value || 'Event';
 	}
 
 	function openProgress() {
 		if (!selectedEvent || selectedEventId <= 0) return;
 		progressEventId = selectedEventId;
-		progressNodeId =
-			listedNodeId !== null
-				? listedNodeId || undefined
-				: (selectedEvent.sourceNodeId || '').trim() || undefined;
+		progressNodeId = selectedEvent.node || undefined;
 		progressModal.open = true;
 		progressModal.error = '';
 		progressEvent.refetch();
@@ -570,7 +572,7 @@
 		outputModal.output = '';
 		outputModal.loading = true;
 		try {
-			const res = await getReplicationEvent(event.id, event.scope, listedNodeId || undefined);
+			const res = await getReplicationEvent(event.id, event.scope, event.node || undefined);
 			if (request !== outputRequest) return;
 			outputModal.output = res.output || '';
 			outputModal.loading = false;
@@ -636,6 +638,7 @@
 			}
 		},
 		{ field: 'path', title: 'Path' },
+		{ field: 'node', title: 'Node' },
 		{ field: 'message', title: 'Message' },
 		{
 			field: 'startedAt',
@@ -653,8 +656,8 @@
 	]);
 
 	let tableData = $derived.by(() => ({
-		rows: events.current.map((event) => ({
-			id: `${event.scope}:${event.id}`,
+		rows: events.map((event) => ({
+			id: rowKey(event),
 			eventId: event.id,
 			scope: event.scope,
 			status: event.status,
@@ -663,6 +666,12 @@
 			guestType: event.guestType,
 			workload: workloadLabel(event.guestType || '', event.guestId || 0),
 			path: eventPath(event),
+			node:
+				event.scope === 'transition'
+					? 'Cluster'
+					: event.node
+						? compactNodeLabel(event.node)
+						: storage.hostname || '-',
 			message: messageText(event.message || '') || '-',
 			startedAt: event.startedAt,
 			finishedAt: event.completedAt || null,
@@ -754,6 +763,12 @@
 		</Button>
 	</div>
 
+	{#if eventsError}
+		<div class="border-b border-red-500/30 bg-red-500/10 px-2 py-1.5 text-xs text-red-500">
+			{eventsError}
+		</div>
+	{/if}
+
 	<div class="flex h-full flex-col overflow-hidden">
 		<div class="border-b p-2">
 			<div class="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
@@ -776,7 +791,7 @@
 						</thead>
 						<tbody>
 							{#each targetRows as row (`${row.policy.id}-${row.target.nodeId}`)}
-								{@const status = targetStatusMeta(row.target)}
+								{@const status = targetStatusMeta(row.policy, row.target)}
 								<tr class="border-t align-top">
 									<td class="p-2">{row.policy.name || `Policy ${row.policy.id}`}</td>
 									<td class="p-2">
@@ -838,8 +853,8 @@
 			</div>
 		{:else if progressEvent.current}
 			{@const ev = progressEvent.current.event}
-			{@const sm = statusMeta(ev.status === 'active' && ev.completedAt ? 'success' : ev.status)}
-			{@const terminated = ev.completedAt !== null && ev.completedAt !== undefined}
+			{@const succeeded = ev.status === 'success' || (ev.status === 'active' && !!ev.completedAt)}
+			{@const sm = statusMeta(succeeded ? 'success' : ev.status)}
 			{@const showBytes =
 				(progressEvent.current.movedBytes !== null &&
 					progressEvent.current.movedBytes !== undefined) ||
@@ -851,7 +866,7 @@
 						<span>Status</span>
 						<span class="inline-flex items-center gap-1">
 							<span class={iconClass(sm.icon) + ' h-4 w-4'}></span>
-							<span class={sm.className}>{terminated ? 'Completed' : sm.label}</span>
+							<span class={sm.className}>{succeeded ? 'Completed' : sm.label}</span>
 						</span>
 					</div>
 					{#if showBytes}
@@ -877,8 +892,8 @@
 				</div>
 
 				<div class="space-y-2">
-					<div class="text-sm">{terminated ? 100 : Math.round(progressPercent)}%</div>
-					<Progress value={terminated ? 100 : progressPercent} />
+					<div class="text-sm">{succeeded ? 100 : Math.round(progressPercent)}%</div>
+					<Progress value={succeeded ? 100 : progressPercent} />
 				</div>
 			</div>
 		{:else}

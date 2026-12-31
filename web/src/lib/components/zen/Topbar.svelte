@@ -19,9 +19,11 @@ under sponsorship from the FreeBSD Foundation.
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
 	import * as Sidebar from '$lib/components/ui/sidebar/index.js';
 	import { isDemoMode } from '$lib/demo/runtime';
+	import { reload } from '$lib/stores/api.svelte';
 	import { setInterface, toggleHighContrast, ui } from '$lib/stores/interface.svelte';
 	import { resolveNodeHostname } from '$lib/utils/enabled-services';
 	import { mode, toggleMode } from 'mode-watcher';
+	import { watch } from 'runed';
 	import { loadLocale } from 'wuchale/load-utils';
 	import Alerts from './Alerts.svelte';
 	import { cluster, loadCluster } from './cluster.svelte';
@@ -41,6 +43,11 @@ under sponsorship from the FreeBSD Foundation.
 	let passwordOpen = $state(false);
 
 	void loadCluster();
+	watch(
+		() => reload.datacenterDetailsPulse,
+		() => void loadCluster(),
+		{ lazy: true }
+	);
 </script>
 
 <header class="bg-card flex h-14 shrink-0 items-center gap-2 border-b px-3 md:px-4">

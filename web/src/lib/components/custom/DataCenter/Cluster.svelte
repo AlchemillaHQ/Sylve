@@ -32,7 +32,7 @@
 	import { isSuperuser } from '$lib/stores/permissions.svelte';
 	import { endNodeMaintenance, powerExitBlock } from '$lib/stores/power.svelte';
 	import { getClusterLeaveErrorMessage } from '$lib/utils/cluster';
-	import { fenceSummary, withFreeze, type FenceSummary } from '$lib/utils/system/fencing';
+	import { fenceSummary, withFreeze, type FenceSummary } from '$lib/utils/system/fencing.svelte';
 	import { handleAPIError, isAPIResponse, removeCache, updateCache } from '$lib/utils/http';
 	import { toast } from 'svelte-sonner';
 	import type { CellComponent } from 'tabulator-tables';

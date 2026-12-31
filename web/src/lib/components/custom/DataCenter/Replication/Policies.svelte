@@ -34,14 +34,19 @@
 	import { allowed } from '$lib/stores/permissions.svelte';
 	import {
 		busyPolicy,
+		clusterBlock,
+		createBlock,
+		descriptionTooLong,
 		haReason,
 		moving,
 		quarantineBytes,
-		replicationError
-	} from '$lib/components/zen/Datacenter/Replication/replication';
+		replicationError,
+		targetState,
+		unfencedNodes
+	} from '$lib/components/zen/Datacenter/Replication/replication.svelte';
 	import { getNodes } from '$lib/api/cluster/cluster';
 	import { storage } from '$lib';
-	import { reasonText } from '$lib/components/zen/Datacenter/Replication/text';
+	import { reasonText } from '$lib/components/zen/Datacenter/Replication/text.svelte';
 	import { formatBytesBinary } from '$lib/utils/bytes';
 	import Claim from './Claim.svelte';
 	import ForceDelete from './ForceDelete.svelte';
@@ -135,6 +140,7 @@
 		title: string;
 		description: string;
 		impact: string;
+		disabled?: boolean;
 	};
 
 	const FORCE_RECOVERY_CONFIRM_TEXT = 'FORCE';
@@ -155,16 +161,18 @@
 		options.push({
 			value: 'force',
 			title: 'Force recovery',
-			description: 'Recover quickly when current active node is unreachable.',
-			impact: 'May lose the newest writes that never reached other nodes.'
+			description: ownerOnline
+				? 'Not available while the active node is online. If it is stuck, power it off first.'
+				: 'Recover quickly when current active node is unreachable.',
+			impact: 'May lose the newest writes that never reached other nodes.',
+			disabled: ownerOnline
 		});
 
 		return options;
 	}
 
-	function normalizeFailoverMode(mode: FailoverMode, ownerOnline: boolean): FailoverMode {
-		if (!ownerOnline) return 'force';
-		return mode;
+	function normalizeFailoverMode(ownerOnline: boolean): FailoverMode {
+		return ownerOnline ? 'safe' : 'force';
 	}
 
 	function validateFailoverAction(input: {
@@ -269,7 +277,8 @@
 	let query = $state('');
 	let activeRows: Row[] | null = $state(null);
 	let deleteModalOpen = $state(false);
-	let policyDeleting = $state(false);
+	let deletingPolicyIds = $state<number[]>([]);
+	let deletePastOffline = $state(false);
 	let pendingPolicyDelete = $state<PendingPolicyDelete | null>(null);
 	let failoverModalOpen = $state(false);
 	let policySaving = $state(false);
@@ -354,7 +363,7 @@
 		void refreshQuarantine();
 	});
 
-	useInterval(() => (policiesBusy ? 5_000 : storage.idle ? 120_000 : 30_000), {
+	useInterval(() => (storage.idle ? 120_000 : policiesBusy ? 5_000 : 30_000), {
 		callback: () => {
 			if (storage.visible) periodicRefresh();
 		}
@@ -614,10 +623,7 @@
 			.trim()
 			.toLowerCase();
 		if (!normalized) return '';
-		if (
-			normalized === 'replication_generation_commit_in_progress' ||
-			normalized.endsWith('_in_progress')
-		) {
+		if (normalized === 'replication_generation_promoting' || normalized.endsWith('_in_progress')) {
 			return 'Syncing';
 		}
 		if (
@@ -701,74 +707,43 @@
 
 			const weight = targetWeightByID[nodeID];
 			const target = targetByID[nodeID];
-			const lastError = String(target?.lastError || '').trim();
-			const lastVerifiedAt = String(target?.lastVerifiedAt || '').trim();
-			const readyUntil = String(target?.readyUntil || '').trim();
-			const lastVerifiedAtMs = Date.parse(lastVerifiedAt);
-			const readyUntilMs = Date.parse(readyUntil);
-			const requiredDatasetCount = Number(target?.requiredDatasetCount || 0);
-			const completedDatasetCount = Number(target?.completedDatasetCount || 0);
-			const datasetProgress =
-				requiredDatasetCount > 0
-					? `${completedDatasetCount}/${requiredDatasetCount} ${requiredDatasetCount === 1 ? 'dataset' : 'datasets'}`
-					: undefined;
-			const targetHasReadiness = Boolean(
-				target?.ready ||
-				String(target?.generationId || '').trim() ||
-				lastVerifiedAt ||
-				readyUntil ||
-				lastError ||
-				requiredDatasetCount > 0 ||
-				completedDatasetCount > 0
-			);
-			const targetGenerationReady = Boolean(
-				target?.ready &&
-				String(target.generationId || '').trim() &&
-				Number(target.ownerEpoch || 0) === Number(policy.ownerEpoch || 0) &&
-				requiredDatasetCount > 0 &&
-				completedDatasetCount === requiredDatasetCount &&
-				Number.isFinite(lastVerifiedAtMs) &&
-				Number.isFinite(readyUntilMs) &&
-				readyUntilMs > now
-			);
-			const pendingLabel = pendingReadinessLabel(lastError);
+			if (!target) return makeTargetSync(nodeID, label, weight, 'pending', 'Pending');
+			const lastError = String(target.lastError || '').trim();
+			const requiredDatasetCount = Number(target.requiredDatasetCount || 0);
+			const completedDatasetCount = Number(target.completedDatasetCount || 0);
+			const status = targetState(policy, target, now);
 			const readinessDetails: PolicyTargetSyncDetails = {
-				verifiedAt: lastVerifiedAt || undefined,
-				readyUntil: readyUntil || undefined,
-				datasetProgress
+				verifiedAt: String(target.lastVerifiedAt || '').trim() || undefined,
+				readyUntil: String(target.readyUntil || '').trim() || undefined,
+				datasetProgress:
+					requiredDatasetCount > 0
+						? `${completedDatasetCount}/${requiredDatasetCount} ${requiredDatasetCount === 1 ? 'dataset' : 'datasets'}`
+						: undefined
 			};
 
-			if (pendingLabel) {
-				return makeTargetSync(nodeID, label, weight, 'pending', pendingLabel, {
-					...readinessDetails,
-					detail: lastError
-				});
+			if (status.state === 'pending' && status.syncing) {
+				return makeTargetSync(
+					nodeID,
+					label,
+					weight,
+					'pending',
+					pendingReadinessLabel(lastError) || status.syncing,
+					{ ...readinessDetails, detail: lastError }
+				);
 			}
-
-			if (lastError) {
+			if (status.state === 'failed') {
 				return makeTargetSync(nodeID, label, weight, 'failed', 'Error', {
 					...readinessDetails,
 					detail: lastError
 				});
 			}
-
-			if (targetGenerationReady) {
+			if (status.state === 'ready') {
 				return makeTargetSync(nodeID, label, weight, 'ready', 'Ready', readinessDetails);
 			}
-
-			if (
-				targetHasReadiness &&
-				(Number.isFinite(lastVerifiedAtMs) ||
-					(target?.ready && Number.isFinite(readyUntilMs) && readyUntilMs <= now))
-			) {
+			if (status.state === 'stale') {
 				return makeTargetSync(nodeID, label, weight, 'stale', 'Stale', readinessDetails);
 			}
-
-			if (targetHasReadiness) {
-				return makeTargetSync(nodeID, label, weight, 'pending', 'Pending', readinessDetails);
-			}
-
-			return makeTargetSync(nodeID, label, weight, 'pending', 'Pending');
+			return makeTargetSync(nodeID, label, weight, 'pending', 'Pending', readinessDetails);
 		});
 	}
 
@@ -841,8 +816,23 @@
 		return nodeStatusByID[String(nodeId || '').trim()] === 'online';
 	}
 
-	let sourceNodeOptions = $derived.by(() => [{ value: '', label: 'None' }, ...nodeOptions]);
+	let sourceNodeOptions = $derived.by(() => {
+		const workload = String(policyModal.workloadNodeId || '').trim();
+		const chosenTargets = new Set(
+			policyModal.targets.map((target) => String(target.nodeId || '').trim())
+		);
+		return [
+			{ value: '', label: 'None' },
+			...nodeOptions.filter((node) => node.value === workload || chosenTargets.has(node.value))
+		];
+	});
 	let workloadNodeOptions = $derived.by(() => [...nodeOptions]);
+	let unfenced = $derived(
+		unfencedNodes(nodes, [
+			String(policyModal.workloadNodeId || ''),
+			...policyModal.targets.map((target) => String(target.nodeId || ''))
+		])
+	);
 	let selectedPolicyOwnerNodeId = $derived.by(() =>
 		String(selectedPolicy?.activeNodeId || selectedPolicy?.sourceNodeId || '').trim()
 	);
@@ -872,11 +862,19 @@
 			(target) => target.nodeId !== selectedPolicyOwnerNodeId && isOnlineNode(target.nodeId)
 		)
 	);
+	let haBlock = $derived(
+		ha?.state === 'arming'
+			? 'Wait until HA has finished re-arming'
+			: ha && ha.state !== 'armed'
+				? 'HA is disarmed'
+				: ''
+	);
 	let runBlock = $derived(
 		policyBlock(
 			selectedPolicy,
 			selectedPolicy?.enabled ? '' : 'Enable the policy first',
 			selectedPolicy?.haEligible ? '' : haReason(selectedPolicy?.haReasons ?? []),
+			selectedPolicyOwnerOnline ? '' : 'The active node is offline',
 			selectedPolicy?.lastStatus === 'running' ? 'A sync is already running' : ''
 		)
 	);
@@ -885,6 +883,10 @@
 			selectedPolicy,
 			selectedPolicy?.enabled ? '' : 'Enable the policy first',
 			selectedPolicy?.haEligible ? '' : haReason(selectedPolicy?.haReasons ?? []),
+			haBlock,
+			!selectedPolicyOwnerOnline && selectedPolicyFreeze
+				? 'The active node is frozen; use Claim instead'
+				: '',
 			selectedPolicyTargetOnline ? '' : 'No target node is online'
 		)
 	);
@@ -893,16 +895,21 @@
 			selectedPolicy,
 			ha?.supported ? '' : 'HA status isn’t available yet',
 			selectedPolicy?.enabled ? '' : 'Enable the policy first',
-			ha && ha.state !== 'armed' ? 'HA is disarmed' : ''
+			haBlock
 		)
 	);
-	let editBlock = $derived(policyBlock(selectedPolicy));
+	let editBlock = $derived(
+		policyBlock(selectedPolicy, selectedPolicy ? clusterBlock(selectedPolicy) : '')
+	);
+	let newBlock = $derived(canModify ? createBlock(policies, nodes) : noPermission);
 	let deleteBlock = $derived(
 		!canModify
 			? noPermission
 			: selectedPolicy && moving(selectedPolicy)
 				? 'Wait until the guest has finished moving'
-				: ''
+				: selectedPolicy && deletingPolicyIds.includes(selectedPolicy.id)
+					? 'The policy is being deleted'
+					: ''
 	);
 
 	let failoverNeedsOwnerOff = $derived(
@@ -936,7 +943,7 @@
 		return 'No online target server is currently available for this policy.';
 	});
 
-	let guestOptions = $derived.by(() => {
+	let loadedGuestOptions = $derived.by(() => {
 		const nodeId = String(policyModal.workloadNodeId || '').trim();
 		if (!nodeId) return [];
 		if (policyModal.guestType === 'vm') {
@@ -948,6 +955,18 @@
 			value: String(jail.ctId),
 			label: `${jail.name} (CTID ${jail.ctId})`
 		}));
+	});
+	let guestOptions = $derived.by(() => {
+		const current = String(policyModal.guestId || '').trim();
+		if (
+			!policyModal.edit ||
+			!current ||
+			loadedGuestOptions.some((option) => option.value === current)
+		) {
+			return loadedGuestOptions;
+		}
+		const prefix = policyModal.guestType === 'vm' ? 'RID' : 'CTID';
+		return [{ value: current, label: `${prefix} ${current}` }, ...loadedGuestOptions];
 	});
 
 	function policyWorkloadLabel(policy: ReplicationPolicy): string {
@@ -1106,7 +1125,7 @@
 				const reason =
 					row.haReasons.length > 0 &&
 					((label === 'Blocked' && !row.haEligible) || (label === 'Degraded' && row.haDegraded))
-						? haReason(row.haReasons)
+						? haReason(row.haReasons, row.haEligible ? '' : undefined)
 						: '';
 				if (!reason) return badge;
 				return `<div class="flex flex-col gap-0.5">${badge}<span class="text-muted-foreground text-xs whitespace-normal">${escapeHTML(reason)}</span></div>`;
@@ -1140,7 +1159,8 @@
 					]
 						.filter(Boolean)
 						.join(' | ');
-					const summaryLabel = progressLabel || roleLabel;
+					const summaryLabel =
+						s.statusLabel === 'Syncing' && progressLabel ? progressLabel : roleLabel;
 					return `<span class="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs" title="${escapeHtml(tooltip)}"><span class="inline-block h-2 w-2 shrink-0 translate-y-px rounded-full" style="background-color:${s.dotColor}"></span><span class="font-medium leading-none">${escapeHtml(s.label)}</span>${s.weight !== undefined ? `<span class="leading-none">(${s.weight})</span>` : ''}<span class="text-muted-foreground leading-none">- ${escapeHtml(summaryLabel)}</span></span>`;
 				};
 
@@ -1309,7 +1329,11 @@
 			jails = res;
 			jailsLoadedForNode = nodeId;
 		} catch (error) {
-			if (!isRequestCancellation(error)) throw error;
+			if (!isRequestCancellation(error) && generation === jailLoadGeneration) {
+				toast.error(`The jails on ${hostname || 'that node'} couldn’t be loaded. Is it online?`, {
+					position: 'bottom-center'
+				});
+			}
 		} finally {
 			if (generation === jailLoadGeneration) {
 				jailLoadController = null;
@@ -1345,7 +1369,11 @@
 			vms = res;
 			vmsLoadedForNode = nodeId;
 		} catch (error) {
-			if (!isRequestCancellation(error)) throw error;
+			if (!isRequestCancellation(error) && generation === vmLoadGeneration) {
+				toast.error(`The VMs on ${hostname || 'that node'} couldn’t be loaded. Is it online?`, {
+					position: 'bottom-center'
+				});
+			}
 		} finally {
 			if (generation === vmLoadGeneration) {
 				vmLoadController = null;
@@ -1435,9 +1463,33 @@
 			toast.error('Give this policy a name.', { position: 'bottom-center' });
 			return null;
 		}
+		if ([...name].length < 2 || [...name].length > 128) {
+			toast.error('Policy names are 2 to 128 characters long.', { position: 'bottom-center' });
+			return null;
+		}
+		const crashRestartMax = Number(policyModal.crashRestartMax);
+		if (
+			policyModal.crashRecovery &&
+			(!Number.isInteger(crashRestartMax) || crashRestartMax < 1 || crashRestartMax > 100)
+		) {
+			toast.error('Restart attempts must be a whole number from 1 to 100.', {
+				position: 'bottom-center'
+			});
+			return null;
+		}
+		const poolCapacityPct = Number(policyModal.poolCapacityPct);
+		if (
+			policyModal.poolHealthCheck &&
+			(!Number.isInteger(poolCapacityPct) || poolCapacityPct < 11 || poolCapacityPct > 99)
+		) {
+			toast.error('The capacity threshold must be a whole number from 11 to 99.', {
+				position: 'bottom-center'
+			});
+			return null;
+		}
 		const description = String(policyModal.description || '').trim();
-		if (description.length > 1024) {
-			toast.error('Description is too long. Keep it within 1024 characters.', {
+		if (descriptionTooLong(description)) {
+			toast.error('Description is too long. Keep it within 1024 bytes.', {
 				position: 'bottom-center'
 			});
 			return null;
@@ -1465,17 +1517,24 @@
 			return null;
 		}
 
-		let effectiveRunnerNodeID = '';
-		if (policyModal.sourceMode === 'pinned_primary') {
-			effectiveRunnerNodeID = sourceNodeId;
-		} else {
-			effectiveRunnerNodeID = String(policyModal.workloadNodeId || '').trim() || sourceNodeId;
-		}
+		const workloadNodeId = String(policyModal.workloadNodeId || '').trim();
 		if (
-			effectiveRunnerNodeID &&
-			distinctTargets.every((targetNodeID) => targetNodeID === effectiveRunnerNodeID)
+			sourceNodeId &&
+			sourceNodeId !== workloadNodeId &&
+			!distinctTargets.includes(sourceNodeId)
 		) {
-			toast.error('At least one target must be a remote node from the effective runner.', {
+			toast.error(
+				'The preferred primary must be the node the guest runs on or one of its targets.',
+				{ position: 'bottom-center' }
+			);
+			return null;
+		}
+
+		if (
+			workloadNodeId &&
+			distinctTargets.every((targetNodeID) => targetNodeID === workloadNodeId)
+		) {
+			toast.error('Add a target other than the node the guest runs on.', {
 				position: 'bottom-center'
 			});
 			return null;
@@ -1488,6 +1547,14 @@
 			return null;
 		}
 
+		if (policyModal.failoverMode === 'auto_force' && policyModal.enabled && unfenced.length) {
+			toast.error(
+				`Automatic force recovery needs working fencing on every node it uses. Missing on ${unfenced.join(', ')}.`,
+				{ position: 'bottom-center' }
+			);
+			return null;
+		}
+
 		return {
 			name,
 			description,
@@ -1495,7 +1562,7 @@
 			guestId,
 			sourceMode: policyModal.sourceMode,
 			sourceNodeId,
-			failbackMode: policyModal.failbackMode,
+			failbackMode: policyModal.failoverMode === 'manual' ? 'manual' : policyModal.failbackMode,
 			failoverMode: policyModal.failoverMode,
 			cronExpr: policyModal.cronExpr.trim(),
 			enabled: policyModal.enabled,
@@ -1635,47 +1702,56 @@
 			name: selectedPolicy.name,
 			protectionState: selectedPolicy.protectionState || ''
 		};
+		deletePastOffline = false;
 		deleteModalOpen = true;
 	}
 
 	function closeDeletePolicyModal() {
-		if (policyDeleting) return;
 		deleteModalOpen = false;
 		pendingPolicyDelete = null;
+		deletePastOffline = false;
 	}
 
-	async function removePolicy() {
+	function removePolicy() {
 		const target = pendingPolicyDelete;
-		if (policyDeleting || !target) return;
+		if (!target || deletingPolicyIds.includes(target.id)) return;
+		const skipOffline = target.protectionState === 'deleting' && deletePastOffline;
+		closeDeletePolicyModal();
+		void deletePolicy(target, skipOffline);
+	}
 
-		policyDeleting = true;
+	async function deletePolicy(target: PendingPolicyDelete, skipOffline: boolean) {
+		deletingPolicyIds = [...deletingPolicyIds, target.id];
+		toast.info(`Deleting ${target.name}…`, { position: 'bottom-center' });
 		try {
-			const result = await deleteReplicationPolicy(target.id);
+			const result = await deleteReplicationPolicy(target.id, skipOffline);
 			if (result.status === 'success') {
 				const remainingPolicies = policies.filter((policy) => policy.id !== target.id);
 				policyRefreshGeneration += 1;
 				policies = remainingPolicies;
 				activeRows = [];
-				deleteModalOpen = false;
-				pendingPolicyDelete = null;
 				await Promise.all([
 					updateCache('replication-policies', remainingPolicies),
 					removeCache('replication-events')
 				]);
-				toast.success('Policy deleted', { position: 'bottom-center' });
+				toast.success(
+					result.message === 'replication_policy_deleted_with_offline_targets'
+						? `Deleted ${target.name}. Copies on offline targets are quarantined when they come back.`
+						: `Deleted ${target.name}`,
+					{ position: 'bottom-center' }
+				);
 				return;
 			}
 
 			handleAPIError(result);
 			if (isPolicyDeleteCleanupIncomplete(result.message || '', result.error || '')) {
-				pendingPolicyDelete = { ...target, protectionState: 'deleting' };
 				reload = true;
 			}
 			toast.error(
-				replicationError(
+				`Policy ${target.name}: ${replicationError(
 					result,
 					'The policy couldn’t be deleted. Check the cluster’s status, then try again.'
-				),
+				)}`,
 				{ position: 'bottom-center' }
 			);
 		} catch (error) {
@@ -1685,7 +1761,7 @@
 				{ position: 'bottom-center' }
 			);
 		} finally {
-			policyDeleting = false;
+			deletingPolicyIds = deletingPolicyIds.filter((id) => id !== target.id);
 		}
 	}
 
@@ -1739,7 +1815,7 @@
 			toast.error(haReason(selectedPolicy.haReasons || []), { position: 'bottom-center' });
 			return;
 		}
-		failoverModal.mode = normalizeFailoverMode('safe', selectedPolicyOwnerOnline);
+		failoverModal.mode = normalizeFailoverMode(selectedPolicyOwnerOnline);
 		failoverModal.targetNodeId = '';
 		failoverModal.movePinnedSource = true;
 		failoverModal.confirmDataLoss = false;
@@ -1780,7 +1856,9 @@
 
 		if (result.status === 'success') {
 			toast.success(
-				failoverModal.mode === 'force' ? 'Force recovery requested.' : 'Safe move requested.',
+				failoverModal.mode === 'force'
+					? 'Recovering the guest on another node.'
+					: 'Safe move requested.',
 				{ position: 'bottom-center' }
 			);
 			failoverModalOpen = false;
@@ -1826,7 +1904,7 @@
 
 	watch([() => failoverModalOpen, () => selectedPolicyOwnerOnline], ([isOpen, ownerOnline]) => {
 		if (!isOpen) return;
-		failoverModal.mode = normalizeFailoverMode(failoverModal.mode, ownerOnline);
+		failoverModal.mode = normalizeFailoverMode(ownerOnline);
 		if (failoverModal.mode !== 'force') {
 			failoverModal.confirmDataLoss = false;
 			failoverModal.forceConfirmText = '';
@@ -1928,8 +2006,8 @@
 	<div class="flex h-10 w-full items-center gap-2 border-b p-2">
 		<Search bind:query />
 
-		<span class="inline-flex" title={canModify ? '' : noPermission}>
-			<Button onclick={openCreatePolicy} size="sm" class="h-6" disabled={!canModify}>
+		<span class="inline-flex" title={newBlock}>
+			<Button onclick={openCreatePolicy} size="sm" class="h-6" disabled={Boolean(newBlock)}>
 				<div class="flex items-center">
 					<span class="icon-[gg--add] mr-1 h-4 w-4"></span>
 					<span>New</span>
@@ -1954,7 +2032,7 @@
 			variant="outline"
 			class="ml-auto h-6"
 			title={quarantine?.entries.length
-				? `${quarantine.entries.length} quarantined, ${formatBytesBinary(quarantineBytes(quarantine))} in total`
+				? `Quarantined: ${quarantine.entries.length}, ${formatBytesBinary(quarantineBytes(quarantine))} in total`
 				: 'Quarantined Data'}
 		>
 			<div class="flex items-center">
@@ -2145,6 +2223,12 @@
 										Every node it uses needs working fencing. Without it, the old copy may still be
 										running, so Sylve won't recover the guest automatically.
 									</p>
+									{#if policyModal.enabled && unfenced.length}
+										<p class="mt-2 text-xs text-red-500">
+											No working fencing on {unfenced.join(', ')}. Set it up there, or save the
+											policy disabled.
+										</p>
+									{/if}
 								</div>
 							{/if}
 						</div>
@@ -2259,12 +2343,15 @@
 
 								<SimpleSelect
 									label="When preferred primary comes back"
-									value={policyModal.failbackMode}
+									value={policyModal.failoverMode === 'manual'
+										? 'manual'
+										: policyModal.failbackMode}
 									options={[
 										{ value: 'manual', label: 'Stay on current active node until admin moves it' },
 										{ value: 'auto', label: 'Automatically move back to preferred primary node' }
 									]}
-									disabled={policyModal.sourceMode !== 'pinned_primary'}
+									disabled={policyModal.sourceMode !== 'pinned_primary' ||
+										policyModal.failoverMode === 'manual'}
 									onChange={(value) => {
 										policyModal.failbackMode = (value || 'manual') as 'manual' | 'auto';
 									}}
@@ -2305,6 +2392,7 @@
 									type="number"
 									bind:value={policyModal.crashRestartMax}
 									placeholder="3"
+									disabled={!policyModal.crashRecovery}
 									classes="space-y-1"
 								/>
 							</div>
@@ -2330,12 +2418,13 @@
 									type="number"
 									bind:value={policyModal.poolCapacityPct}
 									placeholder="90"
+									disabled={!policyModal.poolHealthCheck}
 									classes="space-y-1"
 								/>
 								<CustomCheckbox
 									label="Also hand off when the pool is DEGRADED"
 									bind:checked={policyModal.poolDegradedFailover}
-									disabled={!policyModal.poolHealthCheck}
+									disabled={!policyModal.poolHealthCheck || policyModal.failoverMode === 'manual'}
 									classes="flex items-center gap-2"
 								/>
 							</div>
@@ -2368,7 +2457,11 @@
 									</Table.Row>
 									<Table.Row>
 										<Table.Cell class="text-muted-foreground">Failback</Table.Cell>
-										<Table.Cell>{failbackModeSummary(policyModal.failbackMode)}</Table.Cell>
+										<Table.Cell
+											>{failbackModeSummary(
+												policyModal.failoverMode === 'manual' ? 'manual' : policyModal.failbackMode
+											)}</Table.Cell
+										>
 									</Table.Row>
 									<Table.Row>
 										<Table.Cell class="text-muted-foreground">Targets</Table.Cell>
@@ -2445,8 +2538,9 @@
 <AlertDialog
 	bind:open={cancelDeleteOpen}
 	title="Cancel Delete"
-	description={`${pendingCancelDelete?.name || ''} goes back to Initializing. Every target is re-seeded from scratch on the next run.`}
+	description={`The policy ${pendingCancelDelete?.name || ''} goes back to Initializing. Every target is re-seeded from scratch on the next run.`}
 	confirmLabel="Cancel Delete"
+	cancelLabel="Keep Deleting"
 	loadingLabel="Cancelling"
 	keepOpenOnConfirm
 	actions={{
@@ -2490,13 +2584,16 @@
 						{#each failoverModeCards as card (card.value)}
 							<label
 								for={`failover-mode-${card.value}`}
-								class={`flex cursor-pointer items-start gap-3 rounded-md border p-3 ${
+								class={`flex items-start gap-3 rounded-md border p-3 ${
 									failoverModal.mode === card.value ? 'border-primary bg-muted/30' : 'border-border'
-								} ${card.value === 'force' ? 'border-red-500/40' : ''}`}
+								} ${card.value === 'force' ? 'border-red-500/40' : ''} ${
+									card.disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'
+								}`}
 							>
 								<RadioGroup.Item
 									value={card.value}
 									id={`failover-mode-${card.value}`}
+									disabled={card.disabled}
 									class="mt-1"
 								/>
 								<div class="space-y-1">
@@ -2578,19 +2675,28 @@
 
 <AlertDialog
 	bind:open={deleteModalOpen}
+	title={pendingPolicyDelete?.protectionState === 'deleting' ? 'Retry Cleanup' : 'Delete Policy'}
 	customTitle={pendingPolicyDelete?.protectionState === 'deleting'
 		? `Replication policy <span class="font-semibold">${escapeHtml(pendingPolicyDelete.name)}</span> is already disabled for deletion. Retry cleanup of its standby replicas and policy-owned HA snapshots. The active VM or jail data will be preserved.`
 		: `This will permanently delete replication policy <span class="font-semibold">${escapeHtml(pendingPolicyDelete?.name || '')}</span>, its standby replicas, and HA snapshots owned by this policy. The active VM or jail data will be preserved.`}
 	confirmLabel={pendingPolicyDelete?.protectionState === 'deleting'
-		? 'Retry cleanup'
-		: 'Delete policy'}
-	loading={policyDeleting}
-	loadingLabel="Cleaning replicas on all nodes..."
+		? deletePastOffline
+			? 'Delete Anyway'
+			: 'Retry Cleanup'
+		: 'Delete Policy'}
 	actions={{
 		onConfirm: removePolicy,
 		onCancel: closeDeletePolicyModal
 	}}
-/>
+>
+	{#if pendingPolicyDelete?.protectionState === 'deleting'}
+		<CustomCheckbox
+			label="If only offline targets can’t be cleaned up, delete the policy anyway. Their copies are quarantined when they come back."
+			bind:checked={deletePastOffline}
+			classes="flex items-start gap-2"
+		/>
+	{/if}
+</AlertDialog>
 
 <Quarantine
 	bind:open={quarantineOpen}

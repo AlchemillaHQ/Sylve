@@ -24,7 +24,7 @@ under sponsorship from the FreeBSD Foundation.
 	import { untrack } from 'svelte';
 	import Dot from '../../Backups/Dot.svelte';
 	import { useReplicationData, type ReplicationSeeds } from '../data.svelte';
-	import { guestIcon, guestKind, guests, nodeName } from '../replication';
+	import { guestIcon, guestKind, guests, nodeName } from '../replication.svelte';
 	import Event from './Event.svelte';
 	import {
 		busy,
@@ -36,13 +36,13 @@ under sponsorship from the FreeBSD Foundation.
 		problem,
 		route,
 		rowKey,
-		STATUS_FILTERS,
+		statusFilters,
 		statusOf,
-		TYPE_FILTERS,
+		typeFilters,
 		typeLabel,
 		type EventRow
-	} from './events';
-	import { informative, messageText } from '../text';
+	} from './events.svelte';
+	import { informative, messageText } from '../text.svelte';
 
 	let { cached }: { cached: ReplicationSeeds } = $props();
 
@@ -63,8 +63,15 @@ under sponsorship from the FreeBSD Foundation.
 	let round = 0;
 
 	let nodes = $derived(data.nodes ?? []);
+	let membersUnknown = $derived(data.nodes === null && data.failed.nodes);
 	let members = $derived(
-		data.nodes === null ? [] : nodes.length ? nodes.map((entry) => entry.nodeUUID) : ['']
+		data.nodes === null
+			? membersUnknown
+				? ['']
+				: []
+			: nodes.length
+				? nodes.map((entry) => entry.nodeUUID)
+				: ['']
 	);
 	let merged = $derived(node === ALL);
 	let policies = $derived([...(data.policies ?? [])].sort((a, b) => a.name.localeCompare(b.name)));
@@ -313,8 +320,14 @@ under sponsorship from the FreeBSD Foundation.
 			(value) => (node = value),
 			true
 		)}
-		{@render choice(type, 'Filter by type', TYPE_FILTERS, (value) => (type = value), false)}
-		{@render choice(status, 'Filter by status', STATUS_FILTERS, (value) => (status = value), false)}
+		{@render choice(type, 'Filter by type', typeFilters(), (value) => (type = value), false)}
+		{@render choice(
+			status,
+			'Filter by status',
+			statusFilters(),
+			(value) => (status = value),
+			false
+		)}
 		{#if filtered}
 			<Button variant="outline" class="h-9 gap-2" onclick={clear}>
 				<span class="icon-[lucide--filter-x] size-4" aria-hidden="true"></span>
@@ -343,6 +356,11 @@ under sponsorship from the FreeBSD Foundation.
 			</Tooltip.Root>
 		{/if}
 	</div>
+	{#if membersUnknown}
+		<p class="mt-2 text-xs text-amber-600 dark:text-amber-400" role="status">
+			Sylve couldn’t load the cluster members, so only this node’s events are shown.
+		</p>
+	{/if}
 	{#if unreachable.length}
 		<p class="mt-2 text-xs text-amber-600 dark:text-amber-400" role="status">
 			Couldn’t reach {unreachable.map((id) => (id ? nodeName(nodes, id) : 'this node')).join(', ')}.
@@ -390,7 +408,10 @@ under sponsorship from the FreeBSD Foundation.
 			size="icon"
 			class="size-9"
 			disabled={loading}
-			onclick={() => void load()}
+			onclick={() => {
+				void data.refresh();
+				void load();
+			}}
 			aria-label="Refresh events"
 		>
 			<span class="icon-[lucide--refresh-cw] size-4" class:animate-spin={loading} aria-hidden="true"

@@ -11,7 +11,7 @@
 import type { BackupJob, BackupTargetDatasetInfo } from '$lib/types/cluster/backups';
 import type { APIResponse } from '$lib/types/common';
 import { pickRepresentativeDataset } from '$lib/utils/zfs';
-import { jobError } from './Jobs/jobs';
+import { jobError } from './Jobs/jobs.svelte';
 import { errorText } from './shared';
 import { rootIssue } from './Targets/targets';
 

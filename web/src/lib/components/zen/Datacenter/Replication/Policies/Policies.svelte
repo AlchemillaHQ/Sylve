@@ -17,7 +17,9 @@ under sponsorship from the FreeBSD Foundation.
 	} from '$lib/api/cluster/replication';
 	import * as Breadcrumb from '$lib/components/ui/breadcrumb/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
+	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
+	import { Label } from '$lib/components/ui/label/index.js';
 	import * as Tooltip from '$lib/components/ui/tooltip/index.js';
 	import DataTable from '$lib/components/zen/DataTable/DataTable.svelte';
 	import type { DataTableFeatures } from '$lib/components/zen/DataTable/features';
@@ -35,6 +37,8 @@ under sponsorship from the FreeBSD Foundation.
 	import { failure, type Outcome } from '../../Backups/shared';
 	import { useReplicationData, type ReplicationSeeds } from '../data.svelte';
 	import {
+		clusterBlock,
+		createBlock,
 		guestIcon,
 		guestKind,
 		guestOf,
@@ -47,8 +51,9 @@ under sponsorship from the FreeBSD Foundation.
 		replicas,
 		replicationError,
 		scheduleText,
+		unfencedNodes,
 		type Replica
-	} from '../replication';
+	} from '../replication.svelte';
 	import Claim from './Claim.svelte';
 	import Editor from './Editor.svelte';
 	import ForceDelete from './ForceDelete.svelte';
@@ -71,6 +76,7 @@ under sponsorship from the FreeBSD Foundation.
 	);
 	const busy = new SvelteMap<number, string>();
 	let dialog = $state<Dialog | null>(null);
+	let finishPastOffline = $state(false);
 
 	let policies = $derived(data.policies);
 	let nodes = $derived(data.nodes ?? []);
@@ -100,14 +106,38 @@ under sponsorship from the FreeBSD Foundation.
 		return data.ha?.freezes.find((freeze) => freeze.nodeId === ownerOf(policy)) ?? null;
 	}
 
+	let haBlock = $derived(
+		data.ha?.state === 'arming'
+			? 'Wait until HA has finished re-arming'
+			: data.ha && data.ha.state !== 'armed'
+				? 'HA is disarmed'
+				: ''
+	);
+	let newBlock = $derived(
+		block || (policies === null ? 'Loading the policies…' : createBlock(policies, nodes))
+	);
+
+	function ownerNode(policy: ReplicationPolicy) {
+		return nodes.find((node) => node.nodeUUID === ownerOf(policy));
+	}
+
+	function enableFencingBlock(policy: ReplicationPolicy): string {
+		if (policy.enabled || policy.failoverMode !== 'auto_force') return '';
+		const missing = unfencedNodes(nodes, [
+			ownerOf(policy),
+			...policy.targets.map((target) => target.nodeId)
+		]);
+		return missing.length ? `No working fencing on ${missing.join(', ')}` : '';
+	}
+
 	function claimBlock(policy: ReplicationPolicy): string {
-		const owner = nodes.find((node) => node.nodeUUID === ownerOf(policy));
+		const owner = ownerNode(policy);
 		return blocked(
 			policy,
 			data.ha?.supported ? '' : 'HA status isn’t available yet',
 			policy.enabled ? '' : 'Enable the policy first',
 			owner?.status === 'online' ? 'The active node is online; use Move instead' : '',
-			data.ha && data.ha.state !== 'armed' ? 'HA is disarmed' : ''
+			haBlock
 		);
 	}
 
@@ -133,10 +163,12 @@ under sponsorship from the FreeBSD Foundation.
 	}
 
 	function runBlock(policy: ReplicationPolicy): string {
+		const owner = ownerNode(policy);
 		return blocked(
 			policy,
 			policy.enabled ? '' : 'Enable the policy first',
 			policy.haEligible ? '' : haReason(policy.haReasons),
+			owner && owner.status !== 'online' ? 'The active node is offline' : '',
 			policy.lastStatus === 'running' ? 'A sync is already running' : ''
 		);
 	}
@@ -148,19 +180,24 @@ under sponsorship from the FreeBSD Foundation.
 				target.nodeId !== owner &&
 				nodes.find((node) => node.nodeUUID === target.nodeId)?.status === 'online'
 		);
+		const ownerOffline = ownerNode(policy)?.status !== 'online';
 		return blocked(
 			policy,
 			policy.enabled ? '' : 'Enable the policy first',
 			policy.haEligible ? '' : haReason(policy.haReasons),
+			haBlock,
+			ownerOffline && freezeOf(policy) ? 'The active node is frozen; use Claim instead' : '',
 			online ? '' : 'No target node is online'
 		);
 	}
 
+	type Reply = { status: string; message?: string; error?: string | string[] };
+
 	async function act(
 		policy: ReplicationPolicy,
 		doing: string,
-		run: () => Promise<{ status: string; message?: string; error?: string | string[] } | null>,
-		done: string,
+		run: () => Promise<Reply | null>,
+		done: string | ((response: Reply) => string),
 		fallback: string
 	): Promise<Outcome> {
 		busy.set(policy.id, doing);
@@ -168,7 +205,9 @@ under sponsorship from the FreeBSD Foundation.
 			const [response] = await Promise.all([run().catch(() => null), sleep(1000)]);
 			if (!data.destroyed) await data.loadPolicies();
 			if (response?.status === 'success') {
-				toast.success(done, { position: 'bottom-center' });
+				toast.success(typeof done === 'string' ? done : done(response), {
+					position: 'bottom-center'
+				});
 				return { error: '' };
 			}
 			return failure(response as never, replicationError, fallback);
@@ -180,7 +219,7 @@ under sponsorship from the FreeBSD Foundation.
 	function report(policy: ReplicationPolicy, outcome: Promise<Outcome>) {
 		void outcome.then((result) => {
 			if (result.error && !data.destroyed) {
-				toast.error(`${policy.name}: ${result.error}`, { position: 'bottom-center' });
+				toast.error(`Policy ${policy.name}: ${result.error}`, { position: 'bottom-center' });
 			}
 		});
 	}
@@ -190,19 +229,26 @@ under sponsorship from the FreeBSD Foundation.
 			policy,
 			enabled ? 'Enabling…' : 'Disabling…',
 			() => updateReplicationPolicy(policy.id, inputOf(policy, { enabled })),
-			`${policy.name} ${enabled ? 'enabled' : 'disabled'}`,
+			enabled ? `Enabled ${policy.name}` : `Disabled ${policy.name}`,
 			enabled ? 'It couldn’t be enabled.' : 'It couldn’t be disabled.'
 		);
 	}
 
-	async function remove(policy: ReplicationPolicy): Promise<Outcome> {
-		const response = await deleteReplicationPolicy(policy.id).catch(() => null);
-		void data.loadPolicies();
-		if (response?.status === 'success') {
-			toast.success(`${policy.name} deleted`, { position: 'bottom-center' });
-			return { error: '' };
-		}
-		return failure(response, replicationError, 'It couldn’t be deleted.');
+	function remove(policy: ReplicationPolicy, finishPastOffline: boolean): Promise<Outcome> {
+		void act(
+			policy,
+			'Deleting…',
+			() => deleteReplicationPolicy(policy.id, finishPastOffline),
+			(response) =>
+				response.message === 'replication_policy_deleted_with_offline_targets'
+					? `Deleted ${policy.name}. Copies on offline targets are quarantined when they come back.`
+					: `Deleted ${policy.name}`,
+			'It couldn’t be deleted.'
+		).then((result) => {
+			if (result.error)
+				toast.error(`Policy ${policy.name}: ${result.error}`, { position: 'bottom-center' });
+		});
+		return Promise.resolve({ error: '' });
 	}
 
 	function searchText(policy: ReplicationPolicy): string {
@@ -309,7 +355,7 @@ under sponsorship from the FreeBSD Foundation.
 								policy,
 								'Starting sync…',
 								() => runReplicationPolicy(policy.id),
-								`${policy.name}: sync started`,
+								`Sync started for ${policy.name}`,
 								'The sync couldn’t be started.'
 							)
 						)}
@@ -330,13 +376,17 @@ under sponsorship from the FreeBSD Foundation.
 				<MenuAction
 					label="Edit"
 					icon="icon-[lucide--pencil]"
-					blocked={blocked(policy)}
+					blocked={blocked(policy, clusterBlock(policy))}
 					onSelect={() => (dialog = { kind: 'edit', id: policy.id })}
 				/>
 				<MenuAction
 					label={policy.enabled ? 'Disable…' : 'Enable'}
 					icon={policy.enabled ? 'icon-[lucide--circle-pause]' : 'icon-[lucide--circle-play]'}
-					blocked={blocked(policy)}
+					blocked={blocked(
+						policy,
+						policy.haEligible ? '' : haReason(policy.haReasons),
+						enableFencingBlock(policy)
+					)}
 					onSelect={() => {
 						if (policy.enabled) dialog = { kind: 'disable', id: policy.id };
 						else report(policy, setEnabled(policy, true));
@@ -468,7 +518,7 @@ under sponsorship from the FreeBSD Foundation.
 					{/if}
 					<span class="truncate font-medium">{entry.node}</span>
 					<span class="text-muted-foreground shrink-0"
-						>{entry.progress && entry.state !== 'ready' ? entry.progress : entry.label}</span
+						>{entry.progress && entry.label === 'Syncing' ? entry.progress : entry.label}</span
 					>
 				</button>
 			{/snippet}
@@ -575,7 +625,7 @@ under sponsorship from the FreeBSD Foundation.
 			<BlockedButton
 				label="New Policy"
 				icon="icon-[lucide--plus]"
-				reason={block || (policies === null ? 'Loading the policies…' : '')}
+				reason={newBlock}
 				onclick={() => (dialog = { kind: 'create' })}
 			/>
 			<Button
@@ -700,7 +750,7 @@ under sponsorship from the FreeBSD Foundation.
 					policy,
 					'Cancelling Delete…',
 					() => cancelReplicationPolicyDelete(policy.id),
-					`${policy.name}: delete cancelled`,
+					`Delete cancelled for ${policy.name}`,
 					'The delete couldn’t be cancelled.'
 				)}
 			onClose={() => (dialog = null)}
@@ -733,16 +783,30 @@ under sponsorship from the FreeBSD Foundation.
 		<Confirm
 			title={retry ? `Retry Cleanup of ${policy.name}?` : `Delete ${policy.name}?`}
 			icon="icon-[lucide--trash-2]"
-			action={retry ? 'Retry Cleanup' : 'Delete Policy'}
+			action={retry ? (finishPastOffline ? 'Delete Anyway' : 'Retry Cleanup') : 'Delete Policy'}
 			busy="Cleaning Up Replicas…"
 			destructive
-			onConfirm={() => remove(policy)}
-			onClose={() => (dialog = null)}
+			onConfirm={() => remove(policy, retry && finishPastOffline)}
+			onClose={() => {
+				finishPastOffline = false;
+				dialog = null;
+			}}
 		>
 			<span class="block">
 				{#if retry}
 					The policy is already disabled for deletion. Sylve tries again to remove its replicas and
 					the snapshots it made on other nodes.
+					<span class="mt-3 flex items-start gap-2.5">
+						<Checkbox
+							id="delete-past-offline"
+							checked={finishPastOffline}
+							onCheckedChange={(value) => (finishPastOffline = value === true)}
+						/>
+						<Label for="delete-past-offline" class="leading-snug font-normal">
+							If only offline targets can’t be cleaned up, delete the policy anyway. Their copies
+							are quarantined when they come back.
+						</Label>
+					</span>
 				{:else}
 					<span class="text-foreground font-semibold break-all">{policy.name}</span> is deleted,
 					along with its replicas on {replicas(policy, nodes)

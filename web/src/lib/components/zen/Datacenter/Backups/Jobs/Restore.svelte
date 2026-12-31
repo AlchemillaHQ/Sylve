@@ -27,7 +27,7 @@ under sponsorship from the FreeBSD Foundation.
 	import EditDialog from '../../../VMs/VM/EditDialog.svelte';
 	import Points from '../Points.svelte';
 	import { pointDate, technicalDetail } from '../shared';
-	import { guestId, jobError, sourceText } from './jobs';
+	import { guestId, jobError, sourceText } from './jobs.svelte';
 
 	let {
 		job,

@@ -15,12 +15,12 @@ under sponsorship from the FreeBSD Foundation.
 	import { Label } from '$lib/components/ui/label/index.js';
 	import type { ClusterNode } from '$lib/types/cluster/cluster';
 	import type { ReplicationPolicy } from '$lib/types/cluster/replication';
-	import { offlinePhrase } from '$lib/utils/system/fencing';
+	import { offlinePhrase } from '$lib/utils/system/fencing.svelte';
 	import { onDestroy, untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import EditDialog from '../../../VMs/VM/EditDialog.svelte';
 	import { technicalDetail } from '../../Backups/shared';
-	import { nodeName, ownerOf, replicationError } from '../replication';
+	import { nodeName, ownerOf, replicationError } from '../replication.svelte';
 
 	let {
 		policy,
@@ -72,7 +72,7 @@ under sponsorship from the FreeBSD Foundation.
 				saveDetail = technicalDetail(response);
 				return;
 			}
-			toast.success(`${target.name} force deleted`, { position: 'bottom-center' });
+			toast.success(`Force deleted ${target.name}`, { position: 'bottom-center' });
 			onDone();
 			onClose();
 		} catch {

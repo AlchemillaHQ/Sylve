@@ -13,9 +13,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	clusterModels "github.com/alchemillahq/sylve/internal/db/models/cluster"
 	vmModels "github.com/alchemillahq/sylve/internal/db/models/vm"
@@ -293,8 +295,8 @@ func (s *Service) buildReplicationPolicy(
 		if sourceNodeID == "" {
 			return nil, nil, fmt.Errorf("source_node_required_for_pinned_mode")
 		}
-		if !s.backupRunnerNodeExists(sourceNodeID) {
-			return nil, nil, fmt.Errorf("source_node_not_found")
+		if err := s.requireReplicationPolicyNode(sourceNodeID, "source"); err != nil {
+			return nil, nil, err
 		}
 	}
 
@@ -314,8 +316,8 @@ func (s *Service) buildReplicationPolicy(
 		if sourceNodeID == "" {
 			return nil, nil, fmt.Errorf("guest_owner_node_not_found")
 		}
-		if !s.backupRunnerNodeExists(sourceNodeID) {
-			return nil, nil, fmt.Errorf("source_node_not_found")
+		if err := s.requireReplicationPolicyNode(sourceNodeID, "source"); err != nil {
+			return nil, nil, err
 		}
 	}
 
@@ -349,7 +351,7 @@ func (s *Service) buildReplicationPolicy(
 		}
 		if err := requireReplicationVMStorageEligibility(
 			resourceSnapshot, ownerNodeID, input.GuestID,
-		); err != nil {
+		); err != nil && (intent == replicationPolicyMutationCreate || !errors.Is(err, errReplicationVMNotListed)) {
 			return nil, nil, err
 		}
 	}
@@ -386,6 +388,9 @@ func (s *Service) buildReplicationPolicy(
 			return nil, nil, fmt.Errorf("invalid_target_is_active_node")
 		}
 	}
+	if err := requirePinnedSourceReplicated(sourceMode, sourceNodeID, activeNodeID, targets); err != nil {
+		return nil, nil, err
+	}
 	if check := s.replicationTargetPoolCheck; check != nil {
 		targetNodeIDs := make([]string, 0, len(targets))
 		for _, target := range targets {
@@ -411,6 +416,13 @@ func (s *Service) buildReplicationPolicy(
 	poolHealthCheck := resolveOptional(existingByIDFound, existingByID.PoolHealthCheck, input.PoolHealthCheck, true)
 	poolCapacityPct := resolveOptional(existingByIDFound, existingByID.PoolCapacityPct, input.PoolCapacityPct, 90)
 	poolDegradedFailover := resolveOptional(existingByIDFound, existingByID.PoolDegradedFailover, input.PoolDegradedFailover, false)
+	var existingLimits *clusterModels.ReplicationPolicy
+	if existingByIDFound {
+		existingLimits = &existingByID
+	}
+	if err := validateReplicationPolicyLimits(existingLimits, name, crashRestartMax, poolCapacityPct); err != nil {
+		return nil, nil, err
+	}
 
 	policy := &clusterModels.ReplicationPolicy{
 		ID:                   id,
@@ -479,6 +491,50 @@ func (s *Service) buildReplicationPolicy(
 	}
 
 	return policy, targets, nil
+}
+
+const (
+	replicationPolicyNameMinRunes   = 2
+	replicationPolicyNameMaxRunes   = 128
+	replicationCrashRestartMaxLimit = 100
+	replicationPoolCapacityPctMin   = 11
+	replicationPoolCapacityPctMax   = 99
+)
+
+func validateReplicationPolicyLimits(
+	existing *clusterModels.ReplicationPolicy,
+	name string,
+	crashRestartMax, poolCapacityPct int,
+) error {
+	runes := utf8.RuneCountInString(name)
+	if (existing == nil || existing.Name != name) &&
+		(runes < replicationPolicyNameMinRunes || runes > replicationPolicyNameMaxRunes) {
+		return fmt.Errorf("invalid_policy_name_length")
+	}
+	if (existing == nil || existing.CrashRestartMax != crashRestartMax) &&
+		(crashRestartMax < 1 || crashRestartMax > replicationCrashRestartMaxLimit) {
+		return fmt.Errorf("invalid_crash_restart_max")
+	}
+	if (existing == nil || existing.PoolCapacityPct != poolCapacityPct) &&
+		(poolCapacityPct < replicationPoolCapacityPctMin || poolCapacityPct > replicationPoolCapacityPctMax) {
+		return fmt.Errorf("invalid_pool_capacity_pct")
+	}
+	return nil
+}
+
+func requirePinnedSourceReplicated(
+	sourceMode, sourceNodeID, activeNodeID string,
+	targets []clusterModels.ReplicationPolicyTarget,
+) error {
+	if sourceMode != clusterModels.ReplicationSourceModePinned || sourceNodeID == activeNodeID {
+		return nil
+	}
+	if slices.ContainsFunc(targets, func(target clusterModels.ReplicationPolicyTarget) bool {
+		return strings.TrimSpace(target.NodeID) == sourceNodeID
+	}) {
+		return nil
+	}
+	return fmt.Errorf("invalid_pinned_source_not_target")
 }
 
 func (s *Service) replicationNodesWithoutFencing(ownerNodeID string, targets []clusterModels.ReplicationPolicyTarget) ([]string, error) {
@@ -620,6 +676,28 @@ func replicationGuestOwnerMatches(
 	return matches
 }
 
+var errReplicationVMNotListed = errors.New("replication_vm_storage_eligibility_unavailable")
+
+func (s *Service) requireReplicationPolicyNode(nodeID, role string) error {
+	if s.Raft() == nil {
+		if s.backupRunnerNodeExists(nodeID) {
+			return nil
+		}
+		return fmt.Errorf("%s_node_not_found", role)
+	}
+	err := s.RequireCurrentRaftVoter(nodeID)
+	switch {
+	case err == nil:
+		return nil
+	case strings.Contains(err.Error(), "not_raft_voter"):
+		return fmt.Errorf("%s_node_not_voter", role)
+	case strings.Contains(err.Error(), "not_raft_member"):
+		return fmt.Errorf("%s_node_not_found", role)
+	default:
+		return fmt.Errorf("%s_node_check_unavailable: %w", role, err)
+	}
+}
+
 func requireReplicationVMStorageEligibility(
 	resources []clusterServiceInterfaces.NodeResources,
 	ownerNodeID string,
@@ -627,7 +705,7 @@ func requireReplicationVMStorageEligibility(
 ) error {
 	ownerNodeID = strings.TrimSpace(ownerNodeID)
 	if ownerNodeID == "" || rid == 0 {
-		return fmt.Errorf("replication_vm_storage_eligibility_unavailable")
+		return errReplicationVMNotListed
 	}
 	found := false
 	for _, node := range resources {
@@ -648,7 +726,7 @@ func requireReplicationVMStorageEligibility(
 		}
 	}
 	if !found {
-		return fmt.Errorf("replication_vm_storage_eligibility_unavailable")
+		return errReplicationVMNotListed
 	}
 	return nil
 }
@@ -665,8 +743,8 @@ func (s *Service) buildReplicationTargets(policyID uint, input []clusterServiceI
 		if nodeID == "" {
 			return nil, fmt.Errorf("target_node_required")
 		}
-		if !s.backupRunnerNodeExists(nodeID) {
-			return nil, fmt.Errorf("target_node_not_found")
+		if err := s.requireReplicationPolicyNode(nodeID, "target"); err != nil {
+			return nil, err
 		}
 		if _, ok := seen[nodeID]; ok {
 			return nil, fmt.Errorf("duplicate_target_node")
@@ -1002,11 +1080,39 @@ func (s *Service) UpdateReplicationPolicyProtectionState(
 }
 
 func (s *Service) CreateOrUpdateReplicationEvent(event clusterModels.ReplicationEvent) (uint, error) {
+	action, transition, err := s.prepareReplicationTransitionEvent(event)
+	if err != nil {
+		return 0, err
+	}
+	if err := s.apply("replication_transition_event", action, transition); err != nil {
+		return 0, err
+	}
+	return transition.ID, nil
+}
+
+func (s *Service) RecordLocalReplicationEvent(ctx context.Context, event clusterModels.ReplicationEvent) (uint, error) {
+	if event.ID != 0 {
+		return 0, fmt.Errorf("local_replication_event_must_be_new")
+	}
+	event.SourceNodeID = s.LocalNodeID()
+	_, transition, err := s.prepareReplicationTransitionEvent(event)
+	if err != nil {
+		return 0, err
+	}
+	if err := s.Propose(ctx, "replication_transition_event", "create", transition); err != nil {
+		return 0, err
+	}
+	return transition.ID, nil
+}
+
+func (s *Service) prepareReplicationTransitionEvent(
+	event clusterModels.ReplicationEvent,
+) (string, clusterModels.ReplicationTransitionEvent, error) {
 	action := "create"
 	if event.ID == 0 {
 		id, err := s.newRaftObjectID()
 		if err != nil {
-			return 0, fmt.Errorf("new_replication_transition_event_id_failed: %w", err)
+			return "", clusterModels.ReplicationTransitionEvent{}, fmt.Errorf("new_replication_transition_event_id_failed: %w", err)
 		}
 		event.ID = id
 	} else {
@@ -1020,11 +1126,7 @@ func (s *Service) CreateOrUpdateReplicationEvent(event clusterModels.Replication
 		event.CreatedAt = decidedAt
 	}
 	event.UpdatedAt = decidedAt
-	transition := clusterModels.ReplicationTransitionEventFromEvent(event)
-	if err := s.apply("replication_transition_event", action, transition); err != nil {
-		return 0, err
-	}
-	return event.ID, nil
+	return action, clusterModels.ReplicationTransitionEventFromEvent(event), nil
 }
 
 func (s *Service) ListReplicationEvents(limit int, policyID uint) ([]clusterModels.ReplicationEvent, error) {

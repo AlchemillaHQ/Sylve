@@ -11,7 +11,7 @@
 	import CustomCheckbox from '$lib/components/ui/custom-input/checkbox.svelte';
 	import CustomValueInput from '$lib/components/ui/custom-input/value.svelte';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
-	import { jobError, nameIssue } from '$lib/components/zen/Datacenter/Backups/Jobs/jobs';
+	import { jobError, nameIssue } from '$lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte';
 	import type { ClusterDetails, ClusterNode } from '$lib/types/cluster/cluster';
 	import type {
 		BackupGuestScope,

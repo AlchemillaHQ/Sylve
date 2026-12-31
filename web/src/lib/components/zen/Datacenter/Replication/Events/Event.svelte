@@ -22,7 +22,7 @@ under sponsorship from the FreeBSD Foundation.
 	import { toast } from 'svelte-sonner';
 	import Fact from '../../../VMs/VM/Fact.svelte';
 	import Dot from '../../Backups/Dot.svelte';
-	import { nodeName } from '../replication';
+	import { nodeName } from '../replication.svelte';
 	import {
 		busy,
 		duration,
@@ -33,8 +33,8 @@ under sponsorship from the FreeBSD Foundation.
 		typeLabel,
 		when,
 		type EventRow
-	} from './events';
-	import { informative, messageText, reasonText } from '../text';
+	} from './events.svelte';
+	import { informative, messageText, reasonText } from '../text.svelte';
 
 	let {
 		row,
@@ -116,12 +116,14 @@ under sponsorship from the FreeBSD Foundation.
 		clearInterval(timer);
 	});
 
-	async function copy(text: string, what: string) {
+	async function copy(text: string, log: boolean) {
 		try {
 			await navigator.clipboard.writeText(text);
-			toast.success(`${what} copied`, { position: 'bottom-center' });
+			toast.success(log ? 'Log copied' : 'Error copied', { position: 'bottom-center' });
 		} catch {
-			toast.error(`The ${what.toLowerCase()} couldn’t be copied`, { position: 'bottom-center' });
+			toast.error(log ? 'The log couldn’t be copied' : 'The error couldn’t be copied', {
+				position: 'bottom-center'
+			});
 		}
 	}
 </script>
@@ -200,12 +202,14 @@ under sponsorship from the FreeBSD Foundation.
 					{/if}
 					<Fact label="Recorded On" value={node} />
 					<Fact label="Started" value={when(event.startedAt)} />
-					<Fact label={event.completedAt ? 'Finished' : 'Running For'}>
+					<Fact label={event.completedAt || !busy(event) ? 'Finished' : 'Running For'}>
 						{#if event.completedAt}
 							{when(event.completedAt)}
 							<span class="text-muted-foreground">· {duration(event)}</span>
-						{:else}
+						{:else if busy(event)}
 							{duration(event, now)}
+						{:else}
+							<span class="text-muted-foreground">Not recorded</span>
 						{/if}
 					</Fact>
 					{#if informative(event.message)}
@@ -246,7 +250,7 @@ under sponsorship from the FreeBSD Foundation.
 								variant="outline"
 								size="sm"
 								class="h-7 shrink-0 gap-1.5 text-xs"
-								onclick={() => void copy(event.error, 'Error')}
+								onclick={() => void copy(event.error, false)}
 							>
 								<span class="icon-[lucide--copy] size-3.5" aria-hidden="true"></span>Copy
 							</Button>
@@ -266,7 +270,7 @@ under sponsorship from the FreeBSD Foundation.
 							size="sm"
 							class="h-7 gap-1.5 text-xs"
 							disabled={!event.output}
-							onclick={() => void copy(event.output, 'Log')}
+							onclick={() => void copy(event.output, true)}
 						>
 							<span class="icon-[lucide--copy] size-3.5" aria-hidden="true"></span>Copy
 						</Button>

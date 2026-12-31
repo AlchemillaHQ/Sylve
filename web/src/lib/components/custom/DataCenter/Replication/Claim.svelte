@@ -18,10 +18,10 @@ under sponsorship from the FreeBSD Foundation.
 	import type { ClusterNode } from '$lib/types/cluster/cluster';
 	import type { ReplicationNodeFreeze, ReplicationPolicy } from '$lib/types/cluster/replication';
 	import { handleAPIError } from '$lib/utils/http';
-	import { frozePhrase, offlinePhrase } from '$lib/utils/system/fencing';
+	import { frozePhrase, offlinePhrase } from '$lib/utils/system/fencing.svelte';
 	import { untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
-	import { replicationError } from '$lib/components/zen/Datacenter/Replication/replication';
+	import { replicationError } from '$lib/components/zen/Datacenter/Replication/replication.svelte';
 
 	let {
 		open = $bindable(),
@@ -45,6 +45,7 @@ under sponsorship from the FreeBSD Foundation.
 	let targetNodeId = $state('');
 	let start = $state(untrack(() => (frozen ? frozen.runningPolicies.includes(policy.id) : true)));
 	let accepted = $state(false);
+	let confirmedOff = $state(false);
 	let typed = $state('');
 	let saving = $state(false);
 
@@ -74,7 +75,7 @@ under sponsorship from the FreeBSD Foundation.
 			const result = await claimReplicationPolicy(policy.id, {
 				targetNodeId: targetNodeId || undefined,
 				startGuest: start,
-				confirmOwnerOff: needsPoweredOff ? accepted : undefined
+				confirmOwnerOff: needsPoweredOff ? accepted : confirmedOff || undefined
 			});
 			if (result.status === 'success') {
 				toast.success(`Claiming ${policy.name}`, { position: 'bottom-center' });
@@ -95,11 +96,14 @@ under sponsorship from the FreeBSD Foundation.
 </script>
 
 <Dialog.Root bind:open>
-	<Dialog.Content class="w-[90%] max-w-xl p-5" onClose={() => (open = false)}>
+	<Dialog.Content
+		class="flex max-h-[85vh] w-[90%] max-w-xl flex-col overflow-hidden p-5"
+		onClose={() => (open = false)}
+	>
 		<Dialog.Header>
 			<Dialog.Title>Claim {policy.name}</Dialog.Title>
 		</Dialog.Header>
-		<div class="grid gap-4 text-sm">
+		<div class="grid min-h-0 flex-1 gap-4 overflow-y-auto pr-1 text-sm">
 			<p class="text-muted-foreground">
 				{#if frozen}
 					{`${ownerLabel} ${frozePhrase(frozen)}, then ${offlinePhrase(ownerNode?.lastSeenAt)}.`}
@@ -123,6 +127,13 @@ under sponsorship from the FreeBSD Foundation.
 				bind:checked={start}
 				classes="flex items-center gap-2"
 			/>
+			{#if !needsPoweredOff && !frozen}
+				<CustomCheckbox
+					label={`I have checked that ${ownerLabel} is powered off, so the claim doesn’t wait for its fencing to reset it.`}
+					bind:checked={confirmedOff}
+					classes="flex items-start gap-2"
+				/>
+			{/if}
 			<div class="rounded-md border border-red-500/40 bg-red-500/10 p-3">
 				<div class="space-y-3">
 					<CustomCheckbox

@@ -9,7 +9,7 @@
  */
 
 import type { BackupEvent, BackupJob, BackupTarget } from '$lib/types/cluster/backups';
-import { jobError, MODES } from '../Jobs/jobs';
+import { jobError, jobModes } from '../Jobs/jobs.svelte';
 import type { Tone } from '../shared';
 
 export type EventRow = BackupEvent & { node: string };
@@ -84,7 +84,8 @@ export function subject(
 					? 'container'
 					: 'vm'
 			: 'dataset');
-	const icon = (MODES.find((mode) => mode.value === kind) ?? MODES[0]).icon;
+	const modes = jobModes();
+	const icon = (modes.find((mode) => mode.value === kind) ?? modes[0]).icon;
 	if (kind !== 'dataset' && match) {
 		const friendly = job?.friendlySrc.trim() ?? '';
 		const name =

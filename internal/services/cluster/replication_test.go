@@ -9,6 +9,8 @@
 package cluster
 
 import (
+	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -56,11 +58,11 @@ func TestRequireReplicationVMStorageEligibility(t *testing.T) {
 	if err := requireReplicationVMStorageEligibility(resources, "node-a", 43); err == nil || err.Error() != ReplicationVMFilesystemStorageUnsupported {
 		t.Fatalf("enabled filesystem storage was not rejected: %v", err)
 	}
-	if err := requireReplicationVMStorageEligibility(resources, "node-a", 999); err == nil {
-		t.Fatal("missing VM capability evidence was accepted")
+	if err := requireReplicationVMStorageEligibility(resources, "node-a", 999); !errors.Is(err, errReplicationVMNotListed) {
+		t.Fatalf("missing VM capability evidence = %v, want the unlisted error", err)
 	}
-	if err := requireReplicationVMStorageEligibility(resources, "node-b", 42); err == nil {
-		t.Fatal("missing owner capability evidence was accepted")
+	if err := requireReplicationVMStorageEligibility(resources, "node-b", 42); !errors.Is(err, errReplicationVMNotListed) {
+		t.Fatalf("missing owner capability evidence = %v, want the unlisted error", err)
 	}
 }
 
@@ -318,5 +320,61 @@ func TestListReplicationEventsSummarizesOutput(t *testing.T) {
 	}
 	if len(single.TargetResults) != len(want) || single.TargetResults[1] != want[1] {
 		t.Fatalf("the single event also carries its target results: %+v", single.TargetResults)
+	}
+}
+
+func TestPinnedSourceMustBeTheActiveNodeOrATarget(t *testing.T) {
+	targets := []clusterModels.ReplicationPolicyTarget{{NodeID: "node-b"}, {NodeID: "node-c"}}
+	pinned := clusterModels.ReplicationSourceModePinned
+	for _, tc := range []struct {
+		name, mode, source string
+		wantErr            bool
+	}{
+		{name: "pinned to the active node", mode: pinned, source: "node-a"},
+		{name: "pinned to a target", mode: pinned, source: "node-c"},
+		{name: "pinned to an unreplicated node", mode: pinned, source: "node-d", wantErr: true},
+		{name: "following the active node", mode: clusterModels.ReplicationSourceModeFollowActive, source: "node-d"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := requirePinnedSourceReplicated(tc.mode, tc.source, "node-a", targets)
+			if (err != nil) != tc.wantErr {
+				t.Fatalf("err = %v, want error %t", err, tc.wantErr)
+			}
+		})
+	}
+}
+
+func TestReplicationPolicyLimitsCheckOnlyChangedValues(t *testing.T) {
+	legacy := &clusterModels.ReplicationPolicy{Name: "x", CrashRestartMax: 0, PoolCapacityPct: 100}
+	for _, tc := range []struct {
+		name     string
+		existing *clusterModels.ReplicationPolicy
+		policy   string
+		restarts int
+		capacity int
+		wantErr  string
+	}{
+		{name: "valid new policy", policy: "web", restarts: 3, capacity: 90},
+		{name: "one character name", policy: "w", restarts: 3, capacity: 90, wantErr: "invalid_policy_name_length"},
+		{name: "two multibyte characters", policy: "日本", restarts: 3, capacity: 90},
+		{name: "long name", policy: strings.Repeat("a", 129), restarts: 3, capacity: 90, wantErr: "invalid_policy_name_length"},
+		{name: "no restarts", policy: "web", restarts: 0, capacity: 90, wantErr: "invalid_crash_restart_max"},
+		{name: "too many restarts", policy: "web", restarts: 101, capacity: 90, wantErr: "invalid_crash_restart_max"},
+		{name: "capacity at the margin", policy: "web", restarts: 3, capacity: 10, wantErr: "invalid_pool_capacity_pct"},
+		{name: "capacity that never triggers", policy: "web", restarts: 3, capacity: 100, wantErr: "invalid_pool_capacity_pct"},
+		{name: "unchanged legacy values", existing: legacy, policy: "x", restarts: 0, capacity: 100},
+		{name: "changed legacy capacity", existing: legacy, policy: "x", restarts: 0, capacity: 5, wantErr: "invalid_pool_capacity_pct"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := validateReplicationPolicyLimits(tc.existing, tc.policy, tc.restarts, tc.capacity)
+			if got := ""; err != nil {
+				got = err.Error()
+				if got != tc.wantErr {
+					t.Fatalf("err = %q, want %q", got, tc.wantErr)
+				}
+			} else if tc.wantErr != "" {
+				t.Fatalf("err = nil, want %q", tc.wantErr)
+			}
+		})
 	}
 }

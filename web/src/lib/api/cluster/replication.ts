@@ -72,8 +72,16 @@ export async function updateReplicationPolicy(
 	);
 }
 
-export async function deleteReplicationPolicy(id: number): Promise<APIResponse> {
-	return await apiRequestResult(`/cluster/replication/policies/${id}`, APIResponseSchema, 'DELETE');
+export async function deleteReplicationPolicy(
+	id: number,
+	skipOfflineTargets = false
+): Promise<APIResponse> {
+	const query = skipOfflineTargets ? '?skipOfflineTargets=true' : '';
+	return await apiRequestResult(
+		`/cluster/replication/policies/${id}${query}`,
+		APIResponseSchema,
+		'DELETE'
+	);
 }
 
 export async function runReplicationPolicy(id: number): Promise<APIResponse> {

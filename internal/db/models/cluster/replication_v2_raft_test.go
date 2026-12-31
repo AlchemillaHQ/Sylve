@@ -419,8 +419,21 @@ func TestReplicationPolicyWritesPoolFailoverAndKeepsCommittedEvidenceLocal(t *te
 	if !stored.PoolDegradedFailover {
 		t.Fatal("update must write pool_degraded_failover")
 	}
+	if stored.Targets[0].CommittedGenerationID != "g1" || stored.Targets[0].Weight != 50 {
+		t.Fatalf("a reweighted target lost its committed copy: %+v", stored.Targets[0])
+	}
+
+	edit.Targets = []ReplicationPolicyTarget{{NodeID: "node-c", Weight: 50}}
+	if err := updateReplicationPolicy(db, &edit); err != nil {
+		t.Fatal(err)
+	}
+	edit.Targets = []ReplicationPolicyTarget{{NodeID: "node-b", Weight: 50}}
+	if err := updateReplicationPolicy(db, &edit); err != nil {
+		t.Fatal(err)
+	}
+	db.Preload("Targets").First(&stored, 1)
 	if stored.Targets[0].CommittedGenerationID != "" {
-		t.Fatalf("a reconfigured target kept its committed copy: %+v", stored.Targets[0])
+		t.Fatalf("a removed and re-added target kept its committed copy: %+v", stored.Targets[0])
 	}
 }
 

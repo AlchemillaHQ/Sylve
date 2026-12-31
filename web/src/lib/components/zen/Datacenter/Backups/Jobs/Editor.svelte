@@ -48,13 +48,15 @@ under sponsorship from the FreeBSD Foundation.
 	import {
 		countIssue,
 		cronIssue,
+		cronOf,
 		CUSTOM,
 		frequencyOf,
 		jobError,
 		jobInput,
-		MODES,
+		jobModes,
+		MANUAL,
 		nameIssue,
-		PRESETS,
+		presets,
 		scopeNoun,
 		skippedText,
 		sourcePath,
@@ -62,7 +64,7 @@ under sponsorship from the FreeBSD Foundation.
 		type Choice,
 		type Runner,
 		type GuestScope
-	} from './jobs';
+	} from './jobs.svelte';
 	import Picker from './Picker.svelte';
 
 	type Field = 'name' | 'node' | 'source' | 'target' | 'cron' | 'keepLast' | 'keepGenerations';
@@ -379,7 +381,7 @@ under sponsorship from the FreeBSD Foundation.
 			? datasets?.find((dataset) => dataset.name === draft.source)
 			: undefined
 	);
-	let cronExpr = $derived(draft.frequency === CUSTOM ? draft.cron.trim() : draft.frequency);
+	let cronExpr = $derived(cronOf(draft.frequency, draft.cron));
 	let settings = $derived<Partial<BackupJobInput>>({
 		name: draft.name.trim(),
 		cronExpr,
@@ -535,7 +537,7 @@ under sponsorship from the FreeBSD Foundation.
 				class="grid gap-3 rounded-md border px-3 py-2.5 sm:grid-cols-2"
 				aria-labelledby="{id}-fixed-heading"
 			>
-				<Fact label="Type" value={MODES.find((mode) => mode.value === original.mode)?.label} />
+				<Fact label="Type" value={jobModes().find((mode) => mode.value === original.mode)?.label} />
 				<Fact label="Source">
 					<span class="font-mono text-xs break-words">
 						{text.name ? `${text.name} (${text.id})` : text.id}
@@ -617,7 +619,7 @@ under sponsorship from the FreeBSD Foundation.
 			class="grid gap-2 sm:grid-cols-2 lg:grid-cols-4"
 			aria-label="What to back up"
 		>
-			{#each MODES as mode (mode.value)}
+			{#each jobModes() as mode (mode.value)}
 				<label
 					for="{id}-mode-{mode.value}"
 					class="has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-muted/40 flex min-w-0 cursor-pointer flex-col gap-1 rounded-lg border p-2.5 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-70"
@@ -716,26 +718,30 @@ under sponsorship from the FreeBSD Foundation.
 		<FieldBlock
 			id="{id}-frequency"
 			label="How Often"
-			help="Every Day, Week and Month run at midnight; weeks start on Sunday. Use Custom (Cron) for anything else, like 0 3 * * 1-5 for 3 AM on weekdays."
+			help="Every Day, Week and Month run at midnight UTC; weeks start on Sunday. Use Custom (Cron) for anything else, like 0 3 * * 1-5 for 3 AM UTC on weekdays."
 		>
 			<Select.Root
 				type="single"
 				value={draft.frequency}
 				onValueChange={(value) => {
-					if (value === CUSTOM && draft.frequency !== CUSTOM) draft.cron = draft.frequency;
+					if (value === CUSTOM && draft.frequency !== CUSTOM) {
+						draft.cron = cronOf(draft.frequency, '');
+					}
 					draft.frequency = value;
 				}}
 				disabled={saving}
 			>
 				<Select.Trigger id="{id}-frequency" class="bg-background w-full dark:hover:bg-input/30">
 					<span class="truncate">
-						{PRESETS.find((preset) => preset.value === draft.frequency)?.label ?? 'Custom (Cron)'}
+						{presets().find((preset) => preset.value === draft.frequency)?.label ??
+							(draft.frequency === MANUAL ? 'Only When Run Manually' : 'Custom (Cron)')}
 					</span>
 				</Select.Trigger>
 				<Select.Content class="z-60">
-					{#each PRESETS as preset (preset.value)}
+					{#each presets() as preset (preset.value)}
 						<Select.Item value={preset.value} label={preset.label} />
 					{/each}
+					<Select.Item value={MANUAL} label="Only When Run Manually" />
 					<Select.Item value={CUSTOM} label="Custom (Cron)" />
 				</Select.Content>
 			</Select.Root>
@@ -745,7 +751,7 @@ under sponsorship from the FreeBSD Foundation.
 			<FieldBlock
 				id="{id}-cron"
 				label="Cron Expression"
-				help="Five fields: minute, hour, day of month, month and day of week."
+				help="Five fields: minute, hour, day of month, month and day of week, in UTC."
 				{error}
 			>
 				<div class="relative" title={cronText && !error ? cronText : undefined}>

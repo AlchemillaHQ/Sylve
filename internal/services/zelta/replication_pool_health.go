@@ -21,6 +21,7 @@ import (
 	clusterModels "github.com/alchemillahq/sylve/internal/db/models/cluster"
 	"github.com/alchemillahq/sylve/internal/logger"
 	notifier "github.com/alchemillahq/sylve/internal/notifications"
+	"github.com/alchemillahq/sylve/internal/services/cluster"
 )
 
 var errReplicationRelinquishNoTarget = errors.New("replication_relinquish_no_promotable_target")
@@ -30,6 +31,7 @@ const (
 	replicationPoolCapacityHoldChecks   = 12
 	replicationPoolCapacityCooldown     = 6 * time.Hour
 	replicationPoolCapacityTargetMargin = 10
+	replicationPoolUsageTimeout         = 5 * time.Second
 	replicationRelinquishStopTimeout    = 30 * time.Second
 
 	replicationPoolConditionHealthy  = "healthy"
@@ -303,18 +305,14 @@ func (s *Service) capacityHandoffTarget(policy *clusterModels.ReplicationPolicy,
 	for _, node := range nodes {
 		nodeByID[strings.TrimSpace(node.NodeUUID)] = node
 	}
-	targets := append([]clusterModels.ReplicationPolicyTarget{}, policy.Targets...)
-	sort.SliceStable(targets, func(i, j int) bool {
-		if targets[i].Weight != targets[j].Weight {
-			return targets[i].Weight > targets[j].Weight
-		}
-		left := nodeByID[strings.TrimSpace(targets[i].NodeID)].DiskUsage
-		right := nodeByID[strings.TrimSpace(targets[j].NodeID)].DiskUsage
-		return left < right
-	})
-	limit := float64(threshold - replicationPoolCapacityTargetMargin)
+	pools, poolsErr := s.replicationGuestPools(policy)
+	if poolsErr != nil {
+		pools = nil
+	}
 	owner := replicationPolicyOwnerNode(policy)
-	for _, target := range targets {
+	candidates := make([]clusterModels.ReplicationPolicyTarget, 0, len(policy.Targets))
+	usage := make(map[string]float64, len(policy.Targets))
+	for _, target := range policy.Targets {
 		nodeID := strings.TrimSpace(target.NodeID)
 		if nodeID == "" || nodeID == owner || !nodeOnlineByID(nodeByID, nodeID) {
 			continue
@@ -322,11 +320,74 @@ func (s *Service) capacityHandoffTarget(policy *clusterModels.ReplicationPolicy,
 		if _, inMaintenance := maintenance[nodeID]; inMaintenance {
 			continue
 		}
-		if nodeByID[nodeID].DiskUsage < limit {
+		candidates = append(candidates, target)
+		usage[nodeID] = s.targetGuestPoolUsage(nodeID, pools, nodeByID[nodeID].DiskUsage)
+	}
+	sort.SliceStable(candidates, func(i, j int) bool {
+		if candidates[i].Weight != candidates[j].Weight {
+			return candidates[i].Weight > candidates[j].Weight
+		}
+		return usage[strings.TrimSpace(candidates[i].NodeID)] < usage[strings.TrimSpace(candidates[j].NodeID)]
+	})
+	limit := float64(threshold - replicationPoolCapacityTargetMargin)
+	for _, target := range candidates {
+		if nodeID := strings.TrimSpace(target.NodeID); usage[nodeID] < limit {
 			return nodeID, nil
 		}
 	}
 	return "", nil
+}
+
+type replicationPoolUsageRequest struct {
+	Pools []string `json:"pools"`
+}
+
+func (s *Service) targetGuestPoolUsage(nodeID string, pools []string, nodeDiskUsage float64) float64 {
+	if len(pools) == 0 {
+		return nodeDiskUsage
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), replicationPoolUsageTimeout)
+	defer cancel()
+	var used map[string]int
+	var err error
+	if s.remotePoolUsage != nil {
+		used, err = s.remotePoolUsage(ctx, nodeID, pools)
+	} else {
+		used, err = cluster.CallNode[replicationPoolUsageRequest, map[string]int](
+			ctx, s.Cluster, nodeID, "replication-pool-usage", replicationPoolUsageRequest{Pools: pools},
+		)
+	}
+	if err != nil {
+		logger.L.Debug().Err(err).Str("node_id", nodeID).Msg("replication_target_pool_usage_unavailable")
+		return nodeDiskUsage
+	}
+	highest := 0
+	for _, pool := range pools {
+		percent, ok := used[pool]
+		if !ok {
+			return nodeDiskUsage
+		}
+		highest = max(highest, percent)
+	}
+	return float64(highest)
+}
+
+func (s *Service) localPoolUsage(ctx context.Context, pools []string) (map[string]int, error) {
+	if s.GZFS == nil || s.GZFS.Zpool == nil {
+		return nil, fmt.Errorf("zfs_unavailable")
+	}
+	used := make(map[string]int, len(pools))
+	for _, pool := range pools {
+		p, err := s.GZFS.Zpool.Get(ctx, pool)
+		if err != nil {
+			return nil, err
+		}
+		if p == nil || p.Size == 0 {
+			return nil, fmt.Errorf("replication_pool_missing: %s", pool)
+		}
+		used[pool] = int(uint64(p.Alloc) * 100 / uint64(p.Size))
+	}
+	return used, nil
 }
 
 func (s *Service) relinquishReplicationPolicyForBrokenPool(
@@ -416,31 +477,44 @@ func (s *Service) noteReplicationPoolNotice(
 	if s.poolHealthNotices == nil {
 		s.poolHealthNotices = make(map[string]string)
 	}
+	if s.poolHealthEvents == nil {
+		s.poolHealthEvents = make(map[string]string)
+	}
 	key := replicationPoolHealthCounterKey(policy.ID, pool) + suffix
+	if s.poolHealthNotices[key] == condition && s.poolHealthEvents[key] == condition {
+		return
+	}
+	if condition == "" {
+		s.poolHealthNotices[key], s.poolHealthEvents[key] = "", ""
+		return
+	}
+
+	localNodeID := s.localNodeID()
+	if s.poolHealthEvents[key] != condition {
+		now := s.now().UTC()
+		eventCtx, cancelEvent := context.WithTimeout(context.Background(), 15*time.Second)
+		_, err := s.Cluster.RecordLocalReplicationEvent(eventCtx, clusterModels.ReplicationEvent{
+			PolicyID:    &policy.ID,
+			EventType:   "pool_health",
+			Status:      replicationEventStatusDegraded,
+			Message:     "replication_pool_" + condition,
+			Error:       title,
+			GuestType:   policy.GuestType,
+			GuestID:     policy.GuestID,
+			StartedAt:   now,
+			CompletedAt: &now,
+		})
+		cancelEvent()
+		if err != nil {
+			logger.L.Warn().Err(err).Uint("policy_id", policy.ID).Msg("replication_pool_health_event_failed")
+		} else {
+			s.poolHealthEvents[key] = condition
+		}
+	}
 	if s.poolHealthNotices[key] == condition {
 		return
 	}
 	s.poolHealthNotices[key] = condition
-	if condition == "" {
-		return
-	}
-
-	now := s.now().UTC()
-	localNodeID := s.localNodeID()
-	if _, err := s.Cluster.CreateOrUpdateReplicationEvent(clusterModels.ReplicationEvent{
-		PolicyID:     &policy.ID,
-		EventType:    "pool_health",
-		Status:       replicationEventStatusDegraded,
-		Message:      "replication_pool_" + condition,
-		Error:        title,
-		SourceNodeID: localNodeID,
-		GuestType:    policy.GuestType,
-		GuestID:      policy.GuestID,
-		StartedAt:    now,
-		CompletedAt:  &now,
-	}); err != nil {
-		logger.L.Warn().Err(err).Uint("policy_id", policy.ID).Msg("replication_pool_health_event_failed")
-	}
 
 	host, _ := os.Hostname()
 	notifyCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)

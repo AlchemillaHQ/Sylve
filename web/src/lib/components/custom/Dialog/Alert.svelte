@@ -18,6 +18,7 @@
 		onOpenChange?: (open: boolean) => void;
 		title?: string;
 		confirmLabel?: string;
+		cancelLabel?: string;
 		loadingLabel?: string;
 		loading?: boolean;
 		keepOpenOnConfirm?: boolean;
@@ -34,6 +35,7 @@
 		onOpenChange,
 		title = 'Are you sure?',
 		confirmLabel = 'Continue',
+		cancelLabel = 'Cancel',
 		loadingLabel = 'Processing...',
 		loading = false,
 		keepOpenOnConfirm = false,
@@ -106,7 +108,7 @@
 		</AlertDialog.Header>
 		{@render children?.()}
 		<AlertDialog.Footer>
-			<AlertDialog.Cancel onclick={handleCancel} disabled={busy}>Cancel</AlertDialog.Cancel>
+			<AlertDialog.Cancel onclick={handleCancel} disabled={busy}>{cancelLabel}</AlertDialog.Cancel>
 			<AlertDialog.Action onclick={handleConfirm} disabled={busy}>
 				{#if busy}
 					<span class="icon-[mdi--loading] mr-2 h-4 w-4 animate-spin"></span>

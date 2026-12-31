@@ -10,6 +10,7 @@ package zelta
 
 import (
 	"bytes"
+	"context"
 	"reflect"
 	"strings"
 	"testing"
@@ -17,6 +18,8 @@ import (
 
 	clusterModels "github.com/alchemillahq/sylve/internal/db/models/cluster"
 	jailModels "github.com/alchemillahq/sylve/internal/db/models/jail"
+	vmModels "github.com/alchemillahq/sylve/internal/db/models/vm"
+	libvirtServiceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services/libvirt"
 	"github.com/alchemillahq/sylve/internal/logger"
 	"github.com/alchemillahq/sylve/internal/testutil"
 	"github.com/rs/zerolog"
@@ -197,5 +200,77 @@ func TestReplicationGuestPoolsLoadsJailStorages(t *testing.T) {
 	}
 	if want := []string{"tank", "zroot"}; !reflect.DeepEqual(pools, want) {
 		t.Fatalf("jail pools = %v, want %v", pools, want)
+	}
+}
+
+type guestPoweroffVMStub struct {
+	libvirtServiceInterfaces.LibvirtServiceInterface
+	reason   libvirtServiceInterfaces.DomainStateReason
+	actions  []string
+	recorded []string
+}
+
+func (s *guestPoweroffVMStub) IsDomainShutOff(uint) (bool, error) { return true, nil }
+
+func (s *guestPoweroffVMStub) DomainShutoffReason(uint) (libvirtServiceInterfaces.DomainStateReason, error) {
+	return s.reason, nil
+}
+
+func (s *guestPoweroffVMStub) SetActionDate(_ vmModels.VM, action string) error {
+	s.recorded = append(s.recorded, action)
+	return nil
+}
+
+func (s *guestPoweroffVMStub) LvVMAction(_ vmModels.VM, action string) error {
+	s.actions = append(s.actions, action)
+	return nil
+}
+
+func TestCrashRecoveryLeavesAGuestPoweredOffFromInsideStopped(t *testing.T) {
+	for _, tc := range []struct {
+		reason      libvirtServiceInterfaces.DomainStateReason
+		wantRecord  []string
+		wantActions []string
+		wantCount   uint64
+	}{
+		{reason: libvirtServiceInterfaces.DomainReasonShutoffShutdown, wantRecord: []string{"shutdown"}, wantCount: 0},
+		{reason: libvirtServiceInterfaces.DomainReasonShutoffCrashed, wantActions: []string{"start"}, wantCount: 1},
+		{reason: libvirtServiceInterfaces.DomainReasonUnknown, wantActions: []string{"start"}, wantCount: 1},
+	} {
+		t.Run(string(tc.reason), func(t *testing.T) {
+			installZeltaCounterCache(t)
+			database := newZeltaServiceTestDB(t, &clusterModels.ReplicationPolicy{}, &clusterModels.ReplicationPolicyTarget{},
+				&clusterModels.ReplicationLease{}, &clusterModels.ClusterNode{}, &vmModels.VM{},
+				&vmModels.VMStorageDataset{}, &vmModels.Storage{}, &vmModels.Network{}, &vmModels.VMCPUPinning{})
+			policy := clusterModels.ReplicationPolicy{ID: 73, Name: "poweroff", GuestType: clusterModels.ReplicationGuestTypeVM,
+				GuestID: 173, SourceNodeID: "owner", ActiveNodeID: "owner", OwnerEpoch: 1, Enabled: true,
+				CrashRecovery: true, CrashRestartMax: 3, FailoverMode: clusterModels.ReplicationFailoverAutoSafe, CronExpr: "* * * * *"}
+			if err := seedReplicationPolicy(database, &policy, []clusterModels.ReplicationPolicyTarget{{NodeID: "target", Weight: 100}}); err != nil {
+				t.Fatal(err)
+			}
+			lease := clusterModels.ReplicationLease{PolicyID: policy.ID, OwnerNodeID: "owner", OwnerEpoch: 1, Version: 2, ExpiresAt: time.Now().Add(time.Hour)}
+			for _, row := range []any{&lease, &vmModels.VM{RID: policy.GuestID, Name: "poweroff"}} {
+				if err := database.Create(row).Error; err != nil {
+					t.Fatal(err)
+				}
+			}
+			service := newTestZeltaService(database)
+			service.Cluster = newTestClusterService(database, "owner")
+			vm := &guestPoweroffVMStub{reason: tc.reason}
+			service.VM = vm
+			service.localFilesystemDatasetLister = func(context.Context) ([]string, error) { return nil, nil }
+			grantTestReplicationAuthority(t, service, lease)
+			defer service.replicationCountersDelete(policy.ID)
+
+			if err := service.recoverCrashedReplicationGuests(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(vm.recorded, tc.wantRecord) || !reflect.DeepEqual(vm.actions, tc.wantActions) {
+				t.Fatalf("recorded %v and acted %v, want %v and %v", vm.recorded, vm.actions, tc.wantRecord, tc.wantActions)
+			}
+			if got := badgerCounterGet(badgerCrashKey(policy.ID)); got != tc.wantCount {
+				t.Fatalf("crash count = %d, want %d", got, tc.wantCount)
+			}
+		})
 	}
 }

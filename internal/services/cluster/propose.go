@@ -81,6 +81,13 @@ var proposable = map[string]func(data json.RawMessage) string{
 	"cluster_node_fence/set":           maintenanceNode,
 	"replication_node/freeze":          maintenanceNode,
 	"replication_node/unfreeze":        maintenanceNode,
+	"replication_transition_event/create": func(data json.RawMessage) string {
+		var event clusterModels.ReplicationTransitionEvent
+		if json.Unmarshal(data, &event) != nil {
+			return ""
+		}
+		return strings.TrimSpace(event.SourceNodeID)
+	},
 }
 
 func maintenanceNode(data json.RawMessage) string {

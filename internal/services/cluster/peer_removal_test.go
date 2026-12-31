@@ -289,6 +289,45 @@ func TestIntegrationRaftRemoveMemberReleasesTargetOnlyNode(t *testing.T) {
 	}
 }
 
+func TestIntegrationRaftRefusedRemovalKeepsReplicationTargets(t *testing.T) {
+	nodes, leader, _ := newLeaveTestCluster(t, 3)
+	removed := leaveTestFollowers(nodes, leader)[0]
+	for _, node := range nodes {
+		for _, value := range []any{
+			&clusterModels.BackupTarget{
+				ID: 1, Name: "target", SSHHost: "backup", BackupRoot: "tank/backups", Enabled: true,
+			},
+			&clusterModels.BackupJob{
+				ID: 12, Name: "job", TargetID: 1, RunnerNodeID: removed.id,
+				Mode: clusterModels.BackupJobModeDataset, SourceDataset: "tank/data",
+				CronExpr: "0 * * * *", Enabled: true,
+			},
+			&clusterModels.ReplicationPolicy{
+				ID: 24, Name: "protected", GuestType: clusterModels.ReplicationGuestTypeJail, GuestID: 44,
+				SourceNodeID: leader.id, ActiveNodeID: leader.id, OwnerEpoch: 2,
+				CronExpr: "0 * * * *", Enabled: true, ProtectionState: clusterModels.ReplicationProtectionStateArmed,
+			},
+			&clusterModels.ReplicationPolicyTarget{PolicyID: 24, NodeID: removed.id, Weight: 100},
+		} {
+			if err := node.service.DB.Create(value).Error; err != nil {
+				t.Fatalf("seed %T: %v", value, err)
+			}
+		}
+	}
+	err := leader.service.RemoveMember(context.Background(), removed.id, true)
+	var blocked *PeerRemovalBlockedError
+	if !errors.As(err, &blocked) {
+		t.Fatalf("remove error = %v, want the backup job to block it", err)
+	}
+	var targets []clusterModels.ReplicationPolicyTarget
+	if err := leader.service.DB.Where("policy_id = ?", 24).Find(&targets).Error; err != nil {
+		t.Fatal(err)
+	}
+	if len(targets) != 1 || targets[0].NodeID != removed.id {
+		t.Fatalf("a refused removal changed the targets: %+v", targets)
+	}
+}
+
 func TestIntegrationRaftRemoveMemberNamesOwnerRecovery(t *testing.T) {
 	nodes, leader, _ := newLeaveTestCluster(t, 3)
 	removed := leaveTestFollowers(nodes, leader)[0]

@@ -18,7 +18,7 @@ under sponsorship from the FreeBSD Foundation.
 		nodeIdOf,
 		runnersOf,
 		type GuestScope
-	} from '$lib/components/zen/Datacenter/Backups/Jobs/jobs';
+	} from '$lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte';
 	import type { Seeds } from '$lib/components/zen/Datacenter/Backups/shared';
 	import { onMount, untrack } from 'svelte';
 	import { getJailPage } from '../context';

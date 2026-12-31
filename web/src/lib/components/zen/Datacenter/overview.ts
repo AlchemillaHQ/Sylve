@@ -19,6 +19,7 @@ import type { SimpleJail } from '$lib/types/jail/jail';
 import { DomainState, type SimpleVm } from '$lib/types/vm/vm';
 import type { PoolsDiskUsage } from '$lib/types/zfs/pool';
 import { getQuorumStatus } from '$lib/utils/cluster';
+import { attentionOf } from './Replication/replication.svelte';
 
 export type NodeRow = {
 	id: string;
@@ -257,6 +258,7 @@ export type ProtectionLine = {
 	count: number;
 	failed: string[];
 	blocked: string[];
+	degraded: string[];
 	running: number;
 	next: { name: string; at: Date } | null;
 };
@@ -272,7 +274,26 @@ export function protectionOf(items: Schedule[]): ProtectionLine {
 		count: items.length,
 		failed: items.filter((item) => status(item) === 'failed').map((item) => item.name),
 		blocked: items.filter((item) => status(item) === 'blocked').map((item) => item.name),
+		degraded: [],
 		running: items.filter((item) => status(item) === 'running').length,
 		next: upcoming[0] ?? null
+	};
+}
+
+export function replicationProtectionOf(
+	policies: ReplicationPolicy[],
+	nodes: ClusterNode[]
+): ProtectionLine {
+	const states = policies.map((policy) => ({
+		name: policy.name,
+		attention: attentionOf(policy, nodes)
+	}));
+	const names = (kind: string) =>
+		states.filter((entry) => entry.attention === kind).map((entry) => entry.name);
+	return {
+		...protectionOf(policies),
+		failed: names('failed'),
+		blocked: names('blocked'),
+		degraded: names('degraded')
 	};
 }

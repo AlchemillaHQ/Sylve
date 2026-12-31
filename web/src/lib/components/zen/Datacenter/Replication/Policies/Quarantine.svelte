@@ -21,7 +21,7 @@ under sponsorship from the FreeBSD Foundation.
 	import BlockedButton from '../../Backups/BlockedButton.svelte';
 	import Confirm from '../../Backups/Confirm.svelte';
 	import { failure, type Outcome } from '../../Backups/shared';
-	import { guestKind, nodeName, quarantineBytes, replicationError } from '../replication';
+	import { guestKind, nodeName, quarantineBytes, replicationError } from '../replication.svelte';
 
 	let {
 		quarantine,
@@ -55,7 +55,7 @@ under sponsorship from the FreeBSD Foundation.
 		);
 		onChange();
 		if (response?.status === 'success') {
-			toast.success(`${entry.dataset} purged`, { position: 'bottom-center' });
+			toast.success(`Purged ${entry.dataset}`, { position: 'bottom-center' });
 			return { error: '' };
 		}
 		return failure(response, replicationError, 'The quarantined data couldn’t be purged.');

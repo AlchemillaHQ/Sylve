@@ -17,7 +17,7 @@ under sponsorship from the FreeBSD Foundation.
 	import { cronToHuman } from '$lib/utils/time';
 	import { onDestroy, untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
-	import { cronIssue } from '../../../Datacenter/Backups/Jobs/jobs';
+	import { cronIssue } from '../../../Datacenter/Backups/Jobs/jobs.svelte';
 	import { typing } from '../../../typing.svelte';
 	import FieldBlock from '../../../VMs/Create/Field.svelte';
 	import EditDialog from '../../../VMs/VM/EditDialog.svelte';

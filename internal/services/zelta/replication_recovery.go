@@ -10,9 +10,12 @@ package zelta
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
+	"path/filepath"
 	"slices"
 	"sort"
 	"strconv"
@@ -170,7 +173,12 @@ func (s *Service) reconcileReplicationTombstones(ctx context.Context) error {
 	s.tombstoneMu.Lock()
 	defer s.tombstoneMu.Unlock()
 	if s.tombstonesHandled == nil {
-		s.tombstonesHandled = make(map[uint]struct{})
+		handled, err := loadHandledReplicationTombstones()
+		if err != nil {
+			logger.L.Warn().Err(err).Msg("replication_handled_tombstones_load_failed")
+			handled = make(map[uint]struct{})
+		}
+		s.tombstonesHandled = handled
 	}
 	var errs error
 	for i := range tombstones {
@@ -182,8 +190,51 @@ func (s *Service) reconcileReplicationTombstones(ctx context.Context) error {
 			continue
 		}
 		s.tombstonesHandled[tombstones[i].PolicyID] = struct{}{}
+		if err := persistHandledReplicationTombstones(s.tombstonesHandled); err != nil {
+			logger.L.Warn().Err(err).Uint("policy_id", tombstones[i].PolicyID).Msg("replication_handled_tombstones_persist_failed")
+		}
 	}
 	return errs
+}
+
+func replicationTombstonesHandledPath() (string, error) {
+	observationPath, err := replicationFenceObservationPath()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(filepath.Dir(observationPath), replicationTombstonesHandledFile), nil
+}
+
+func loadHandledReplicationTombstones() (map[uint]struct{}, error) {
+	path, err := replicationTombstonesHandledPath()
+	if err != nil {
+		return nil, err
+	}
+	handled := make(map[uint]struct{})
+	data, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return handled, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var ids []uint
+	if err := json.Unmarshal(data, &ids); err != nil {
+		return nil, fmt.Errorf("decode_replication_handled_tombstones_failed: %w", err)
+	}
+	for _, id := range ids {
+		handled[id] = struct{}{}
+	}
+	return handled, nil
+}
+
+func persistHandledReplicationTombstones(handled map[uint]struct{}) error {
+	path, err := replicationTombstonesHandledPath()
+	if err != nil {
+		return err
+	}
+	ids := slices.Sorted(maps.Keys(handled))
+	return writeReplicationStateFile(path, ids)
 }
 
 func (s *Service) reconcileReplicationTombstone(
@@ -230,18 +281,29 @@ func (s *Service) reconcileReplicationTombstone(
 	if err != nil {
 		return err
 	}
-	quarantine := roots
-	if !hasRecord {
-		properties, err := s.readLocalReplicationProperties(ctx, replicationPropertyPolicyID)
-		if err != nil {
+	properties, err := s.readLocalReplicationProperties(ctx, replicationPropertyPolicyID)
+	if err != nil {
+		return err
+	}
+	var createdAt map[string]time.Time
+	if hasRecord && !tombstone.ForcedAt.IsZero() {
+		if createdAt, err = s.localDatasetCreationTimes(ctx, roots); err != nil {
 			return err
 		}
-		want := strconv.FormatUint(uint64(tombstone.PolicyID), 10)
-		quarantine = make([]string, 0, len(roots))
-		for _, root := range roots {
-			if properties[normalizeDatasetPath(root)][replicationPropertyPolicyID] == want {
-				quarantine = append(quarantine, root)
-			}
+	}
+	want := strconv.FormatUint(uint64(tombstone.PolicyID), 10)
+	quarantine := make([]string, 0, len(roots))
+	for _, root := range roots {
+		root = normalizeDatasetPath(root)
+		if properties[root][replicationPropertyPolicyID] == want {
+			quarantine = append(quarantine, root)
+			continue
+		}
+		if !hasRecord {
+			continue
+		}
+		if created, ok := createdAt[root]; tombstone.ForcedAt.IsZero() || (ok && !created.After(tombstone.ForcedAt)) {
+			quarantine = append(quarantine, root)
 		}
 	}
 	if len(quarantine) == 0 {
@@ -295,6 +357,30 @@ func (s *Service) replicationGuestClaimedAway(tombstone *clusterModels.Replicati
 		}
 	}
 	return false, nil
+}
+
+func (s *Service) localDatasetCreationTimes(ctx context.Context, datasets []string) (map[string]time.Time, error) {
+	created := make(map[string]time.Time, len(datasets))
+	if len(datasets) == 0 {
+		return created, nil
+	}
+	args := append([]string{"get", "-Hp", "-o", "name,value", "creation"}, datasets...)
+	output, err := utils.RunCommandWithContext(ctx, "zfs", args...)
+	if err != nil {
+		return nil, fmt.Errorf("replication_dataset_creation_lookup_failed: %w", err)
+	}
+	for _, line := range strings.Split(strings.TrimSpace(output), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) != 2 {
+			continue
+		}
+		seconds, parseErr := strconv.ParseInt(fields[1], 10, 64)
+		if parseErr != nil {
+			continue
+		}
+		created[normalizeDatasetPath(fields[0])] = time.Unix(seconds, 0).UTC()
+	}
+	return created, nil
 }
 
 func (s *Service) localReplicationGuestRecordExists(guestType string, guestID uint) (bool, error) {

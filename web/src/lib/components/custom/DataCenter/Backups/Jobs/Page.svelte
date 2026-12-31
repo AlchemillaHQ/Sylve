@@ -6,7 +6,7 @@
 		listBackupTargetsResult,
 		runBackupJob
 	} from '$lib/api/cluster/backups';
-	import { jobError } from '$lib/components/zen/Datacenter/Backups/Jobs/jobs';
+	import { jobError } from '$lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte';
 	import { allowed } from '$lib/stores/permissions.svelte';
 	import { getQuorumStatus } from '$lib/utils/cluster';
 	import Form from '$lib/components/custom/DataCenter/Backups/Jobs/Form.svelte';

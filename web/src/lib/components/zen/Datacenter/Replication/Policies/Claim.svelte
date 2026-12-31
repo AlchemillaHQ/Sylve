@@ -16,14 +16,14 @@ under sponsorship from the FreeBSD Foundation.
 	import * as Select from '$lib/components/ui/select/index.js';
 	import type { ClusterNode } from '$lib/types/cluster/cluster';
 	import type { ReplicationNodeFreeze, ReplicationPolicy } from '$lib/types/cluster/replication';
-	import { frozePhrase, offlinePhrase } from '$lib/utils/system/fencing';
+	import { frozePhrase, offlinePhrase } from '$lib/utils/system/fencing.svelte';
 	import { onDestroy, untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import FieldBlock from '../../../VMs/Create/Field.svelte';
 	import Toggle from '../../../VMs/Create/Toggle.svelte';
 	import EditDialog from '../../../VMs/VM/EditDialog.svelte';
 	import { technicalDetail } from '../../Backups/shared';
-	import { nodeName, ownerOf, replicationError } from '../replication';
+	import { nodeName, ownerOf, replicationError } from '../replication.svelte';
 
 	let {
 		policy,
@@ -52,6 +52,7 @@ under sponsorship from the FreeBSD Foundation.
 	let destination = $state(AUTO);
 	let start = $state(frozen ? frozen.runningPolicies.includes(target.id) : true);
 	let accepted = $state(false);
+	let confirmedOff = $state(false);
 	let typed = $state('');
 	let attempted = $state(false);
 	let saving = $state(false);
@@ -93,7 +94,7 @@ under sponsorship from the FreeBSD Foundation.
 			const response = await claimReplicationPolicy(target.id, {
 				targetNodeId: destination === AUTO ? undefined : destination,
 				startGuest: start,
-				confirmOwnerOff: needsPoweredOff ? accepted : undefined
+				confirmOwnerOff: needsPoweredOff ? accepted : confirmedOff || undefined
 			});
 			if (closed) return;
 			if (response.status !== 'success') {
@@ -188,6 +189,21 @@ under sponsorship from the FreeBSD Foundation.
 		disabled={saving}
 		onChange={(value) => (start = value)}
 	/>
+
+	{#if !needsPoweredOff && !frozen}
+		<div class="flex items-start gap-2.5">
+			<Checkbox
+				id="{id}-confirm-off"
+				checked={confirmedOff}
+				disabled={saving}
+				onCheckedChange={(value) => (confirmedOff = value === true)}
+			/>
+			<Label for="{id}-confirm-off" class="leading-snug font-normal">
+				I have checked that {ownerLabel} is powered off, so the claim doesn’t wait for its fencing to
+				reset it.
+			</Label>
+		</div>
+	{/if}
 
 	<div class="space-y-3 rounded-md border border-red-500/40 bg-red-500/5 p-3">
 		<div class="flex items-start gap-2.5">

@@ -33,7 +33,7 @@ import { cachedFetch, updateCache } from '$lib/utils/http';
 import { useInterval, watch } from 'runed';
 import { onDestroy } from 'svelte';
 import { z } from 'zod/v4';
-import { busyPolicy } from './replication';
+import { busyPolicy } from './replication.svelte';
 
 export type ReplicationSeeds = { policies: unknown; nodes: unknown; resources: unknown };
 
@@ -169,7 +169,7 @@ export function useReplicationData(
 ): ReplicationData {
 	const data = new ReplicationData(seeds, quarantine);
 	void data.refresh();
-	const interval = useInterval(() => (data.busy ? 5_000 : storage.idle ? 120_000 : 30_000), {
+	const interval = useInterval(() => (storage.idle ? 120_000 : data.busy ? 5_000 : 30_000), {
 		callback: () => {
 			if (storage.visible) void data.refresh();
 		}

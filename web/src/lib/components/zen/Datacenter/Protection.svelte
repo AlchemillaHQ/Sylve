@@ -47,7 +47,11 @@ under sponsorship from the FreeBSD Foundation.
 	);
 	let problems = $derived(
 		lines.reduce(
-			(sum, entry) => sum + (entry.line?.failed.length ?? 0) + (entry.line?.blocked.length ?? 0),
+			(sum, entry) =>
+				sum +
+				(entry.line?.failed.length ?? 0) +
+				(entry.line?.blocked.length ?? 0) +
+				(entry.line?.degraded.length ?? 0),
 			0
 		)
 	);
@@ -102,6 +106,14 @@ under sponsorship from the FreeBSD Foundation.
 									Blocked: {line.blocked.join(', ')}
 								</p>
 							{/if}
+							{#if line.degraded.length > 0}
+								<p
+									class="truncate text-amber-600 dark:text-amber-500"
+									title={line.degraded.join(', ')}
+								>
+									Not fully protected: {line.degraded.join(', ')}
+								</p>
+							{/if}
 							{#if line.count === 0}
 								<p class="text-muted-foreground">{entry.empty}</p>
 							{:else if line.running > 0}
@@ -111,7 +123,7 @@ under sponsorship from the FreeBSD Foundation.
 									Next: {line.next.name}
 									{formatDistanceToNow(line.next.at, { addSuffix: true })}
 								</p>
-							{:else if line.failed.length === 0 && line.blocked.length === 0}
+							{:else if line.failed.length === 0 && line.blocked.length === 0 && line.degraded.length === 0}
 								<p class="text-muted-foreground">Nothing scheduled</p>
 							{/if}
 						</div>

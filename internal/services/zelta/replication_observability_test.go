@@ -765,3 +765,27 @@ func TestFinalizeReplicationEventPersistenceFailurePropagates(t *testing.T) {
 		t.Fatalf("finalize error = %v", err)
 	}
 }
+
+func TestReplicationRunThatFailsBeforeTransferLeavesAFailedEvent(t *testing.T) {
+	database := newZeltaServiceTestDB(t, &clusterModels.ReplicationEvent{}, &clusterModels.ReplicationTransitionEvent{})
+	service := newTestZeltaService(database)
+	service.Cluster = newTestClusterService(database, "node-local")
+	policy := &clusterModels.ReplicationPolicy{
+		ID: 9301, Name: "elsewhere", GuestType: clusterModels.ReplicationGuestTypeJail, GuestID: 9301,
+		SourceNodeID: "node-other", ActiveNodeID: "node-other", OwnerEpoch: 1, Enabled: true,
+		ProtectionState: clusterModels.ReplicationProtectionStateArmed,
+		Targets:         []clusterModels.ReplicationPolicyTarget{{NodeID: "node-local"}},
+	}
+	if err := service.runReplicationPolicyCore(t.Context(), policy); err == nil ||
+		!strings.Contains(err.Error(), "policy_runner_mismatch") {
+		t.Fatalf("run error = %v, want policy_runner_mismatch", err)
+	}
+	var events []clusterModels.ReplicationEvent
+	if err := database.Where("policy_id = ?", policy.ID).Find(&events).Error; err != nil {
+		t.Fatal(err)
+	}
+	if len(events) != 1 || events[0].Status != replicationEventStatusFailed ||
+		events[0].CompletedAt == nil || !strings.Contains(events[0].Error, "policy_runner_mismatch") {
+		t.Fatalf("events = %+v, want one failed event naming the cause", events)
+	}
+}

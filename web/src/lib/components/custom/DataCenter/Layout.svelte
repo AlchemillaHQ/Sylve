@@ -6,10 +6,11 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as Resizable from '$lib/components/ui/resizable';
 	import { ScrollArea } from '$lib/components/ui/scroll-area/index.js';
+	import { reload } from '$lib/stores/api.svelte';
 	import { visibleItems, type Need } from '$lib/stores/permissions.svelte';
 	import type { ClusterDetails } from '$lib/types/cluster/cluster';
 	import { isAPIResponse } from '$lib/utils/http';
-	import { resource } from 'runed';
+	import { resource, watch } from 'runed';
 
 	interface NodeItem {
 		label: string;
@@ -29,6 +30,12 @@
 			return res;
 		},
 		{ initialValue: null as ClusterDetails | null }
+	);
+
+	watch(
+		() => reload.datacenterDetailsPulse,
+		() => void clusterDetails.refetch(),
+		{ lazy: true }
 	);
 
 	let clusterEnabled = $derived(clusterDetails.current?.cluster?.enabled === true);

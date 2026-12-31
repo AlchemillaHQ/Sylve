@@ -17,10 +17,10 @@ under sponsorship from the FreeBSD Foundation.
 	import type { ClusterNode } from '$lib/types/cluster/cluster';
 	import type { ReplicationPolicy } from '$lib/types/cluster/replication';
 	import { handleAPIError } from '$lib/utils/http';
-	import { offlinePhrase } from '$lib/utils/system/fencing';
+	import { offlinePhrase } from '$lib/utils/system/fencing.svelte';
 	import { untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
-	import { replicationError } from '$lib/components/zen/Datacenter/Replication/replication';
+	import { replicationError } from '$lib/components/zen/Datacenter/Replication/replication.svelte';
 
 	let {
 		open = $bindable(),
@@ -48,7 +48,7 @@ under sponsorship from the FreeBSD Foundation.
 		try {
 			const result = await forceDeleteReplicationPolicy(policy.id, reason.trim());
 			if (result.status === 'success') {
-				toast.success(`${policy.name} force deleted`, { position: 'bottom-center' });
+				toast.success(`Force deleted ${policy.name}`, { position: 'bottom-center' });
 				open = false;
 				onDone();
 				return;
@@ -66,11 +66,14 @@ under sponsorship from the FreeBSD Foundation.
 </script>
 
 <Dialog.Root bind:open>
-	<Dialog.Content class="w-[90%] max-w-xl p-5" onClose={() => (open = false)}>
+	<Dialog.Content
+		class="flex max-h-[85vh] w-[90%] max-w-xl flex-col overflow-hidden p-5"
+		onClose={() => (open = false)}
+	>
 		<Dialog.Header>
 			<Dialog.Title>Force Delete Policy</Dialog.Title>
 		</Dialog.Header>
-		<div class="grid gap-4 text-sm">
+		<div class="grid min-h-0 flex-1 gap-4 overflow-y-auto pr-1 text-sm">
 			<p class="text-muted-foreground">
 				{`${ownerLabel} ${offlinePhrase(ownerNode?.lastSeenAt)}.`}
 				Force Delete removes {policy.name} from the cluster state only. The targets’ replicas are kept

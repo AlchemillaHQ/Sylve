@@ -23,7 +23,7 @@ under sponsorship from the FreeBSD Foundation.
 	import Toggle from '../../../VMs/Create/Toggle.svelte';
 	import EditDialog from '../../../VMs/VM/EditDialog.svelte';
 	import { technicalDetail } from '../../Backups/shared';
-	import { nodeName, ownerOf, replicationError } from '../replication';
+	import { nodeName, ownerOf, replicationError } from '../replication.svelte';
 
 	let {
 		policy,
@@ -46,7 +46,6 @@ under sponsorship from the FreeBSD Foundation.
 
 	let online = $derived(nodes.find((node) => node.nodeUUID === owner)?.status === 'online');
 	let fenced = $derived(nodes.find((node) => node.nodeUUID === owner)?.fence?.state === 'armed');
-	let mode = $state<'safe' | 'force'>(untrack(() => (online ? 'safe' : 'force')));
 	let destination = $state(AUTO);
 	let pin = $state(true);
 	let accepted = $state(false);
@@ -71,7 +70,7 @@ under sponsorship from the FreeBSD Foundation.
 			}))
 	);
 	let reachable = $derived(choices.filter((choice) => choice.online && !choice.maintenance));
-	let force = $derived(mode === 'force' || !online);
+	let force = $derived(!online);
 	let needsPoweredOff = $derived(force && !online && !fenced);
 	let issues = $derived({
 		destination: reachable.length ? '' : 'No target node is online',
@@ -100,7 +99,7 @@ under sponsorship from the FreeBSD Foundation.
 				saveDetail = technicalDetail(response);
 				return;
 			}
-			toast.success(force ? `Force recovery of ${guest} started` : `Moving ${guest}`, {
+			toast.success(force ? `Recovering ${guest} on another node` : `Moving ${guest}`, {
 				position: 'bottom-center'
 			});
 			onDone();
@@ -129,7 +128,6 @@ under sponsorship from the FreeBSD Foundation.
 >
 	<RadioGroup.Root
 		value={force ? 'force' : 'safe'}
-		onValueChange={(value) => (mode = value as 'safe' | 'force')}
 		disabled={saving}
 		class="grid gap-2"
 		aria-label="How to move"
@@ -150,17 +148,16 @@ under sponsorship from the FreeBSD Foundation.
 		</label>
 		<label
 			for="{id}-force"
-			class="has-[[data-state=checked]]:bg-destructive/5 flex min-w-0 cursor-pointer flex-col gap-1 rounded-lg border p-2.5 has-[[data-state=checked]]:border-red-500/60"
+			class="has-[[data-state=checked]]:bg-destructive/5 flex min-w-0 cursor-pointer flex-col gap-1 rounded-lg border p-2.5 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60 has-[[data-state=checked]]:border-red-500/60"
 		>
 			<span class="flex items-center justify-between gap-2">
 				<span class="text-sm font-medium">Force Recovery</span>
-				<RadioGroup.Item value="force" id="{id}-force" />
+				<RadioGroup.Item value="force" id="{id}-force" disabled={online} />
 			</span>
 			<span class="text-muted-foreground text-xs leading-snug">
-				Starts the guest from the freshest complete copy on another node without waiting for {nodeName(
-					nodes,
-					owner
-				)}. Writes that never reached that copy are lost.
+				{online
+					? `Not available while ${nodeName(nodes, owner)} is online. If it’s stuck, power it off first.`
+					: `Starts the guest from the freshest complete copy on another node without waiting for ${nodeName(nodes, owner)}. Writes that never reached that copy are lost.`}
 			</span>
 		</label>
 	</RadioGroup.Root>

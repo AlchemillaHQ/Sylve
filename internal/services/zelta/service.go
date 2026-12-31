@@ -165,6 +165,7 @@ type Service struct {
 	poolCapacityHits    map[string]int
 	poolHandoffAt       map[uint]time.Time
 	poolHealthNotices   map[string]string
+	poolHealthEvents    map[string]string
 	relinquishMu        sync.Mutex
 	relinquishedRunning map[uint]replicationRelinquishedGuest
 	failoverWarningMu   sync.Mutex
@@ -208,20 +209,25 @@ type Service struct {
 	transitionWorkers        replicationTransitionWorkers
 	selfFencePassMu          sync.Mutex
 	fenceObservationsWritten []byte
+	fenceObservationsKnown   bool
+	fenceNodeStandalone      bool
+	policyReadFailingSince   time.Time
 	liveTransfers            sync.Map
 	tombstoneMu              sync.Mutex
 	tombstonesHandled        map[uint]struct{}
 	transitionLeaderCheck    func() bool
 
-	quarantineMu         sync.Mutex
-	quarantineCheckedAt  time.Time
-	quarantineRemindedAt time.Time
+	quarantineMu              sync.Mutex
+	quarantineCheckedAt       time.Time
+	quarantineRemindedAt      time.Time
+	unlistedReplicasCheckedAt time.Time
 
 	// Local dataset seams keep host-level ZFS tests scoped to disposable pools.
 	// Production leaves them nil and uses gzfs directly.
 	localFilesystemDatasetLister      func(context.Context) ([]string, error)
 	localVolumeDatasetLister          func(context.Context) ([]string, error)
 	localReplicationPropertyReader    func(context.Context, ...string) (map[string]map[string]string, error)
+	remotePoolUsage                   func(context.Context, string, []string) (map[string]int, error)
 	localDatasetUnmounter             func(context.Context, string, bool) error
 	localDatasetMounter               func(context.Context, string) error
 	replicationSnapshotDatasetState   func(context.Context, string) (string, string, error)

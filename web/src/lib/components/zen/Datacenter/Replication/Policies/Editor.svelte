@@ -30,24 +30,26 @@ under sponsorship from the FreeBSD Foundation.
 	import Fact from '../../../VMs/VM/Fact.svelte';
 	import { typing } from '../../../typing.svelte';
 	import BlockedButton from '../../Backups/BlockedButton.svelte';
-	import { CUSTOM, cronIssue } from '../../Backups/Jobs/jobs';
+	import { CUSTOM, cronIssue, cronOf, MANUAL } from '../../Backups/Jobs/jobs.svelte';
 	import { technicalDetail } from '../../Backups/shared';
 	import Picker from '../../Permissions/Picker.svelte';
 	import type { Option } from '../../Permissions/access';
 	import type { ReplicationData } from '../data.svelte';
 	import {
-		FAILOVER_MODES,
+		descriptionTooLong,
+		failoverModes,
 		guestIcon,
 		guestKind,
 		guests,
 		nodeName,
 		ownerOf,
 		replicationError,
-		SCHEDULES,
 		scheduleOf,
+		schedules,
 		scheduleText,
-		SOURCE_MODES
-	} from '../replication';
+		sourceModes,
+		unfencedNodes
+	} from '../replication.svelte';
 
 	let {
 		policy,
@@ -142,11 +144,20 @@ under sponsorship from the FreeBSD Foundation.
 	let all = $derived(guests(data.resources ?? []));
 	let chosen = $derived(all.find((entry) => `${entry.type}:${entry.id}` === guest));
 	let guestNode = $derived(editing ? ownerOf(original) : (chosen?.nodeId ?? ''));
-	let runner = $derived(sourceMode === 'pinned_primary' ? sourceNodeId : guestNode);
 	let filled = $derived(targets.filter((target) => target.nodeId));
-	let schedule = $derived(frequency === CUSTOM ? cron.trim() : frequency);
+	let schedule = $derived(cronOf(frequency, cron));
 	let cronText = $derived(frequency === CUSTOM && !cronIssue(cron) ? cronToHuman(cron.trim()) : '');
 	let others = $derived(nodes.filter((node) => node.nodeUUID !== guestNode));
+	let primaryChoices = $derived(
+		nodes.filter(
+			(node) =>
+				node.nodeUUID === guestNode || filled.some((target) => target.nodeId === node.nodeUUID)
+		)
+	);
+	let effectiveFailback = $derived(failoverMode === 'manual' ? 'manual' : failbackMode);
+	let unfenced = $derived(
+		unfencedNodes(nodes, [guestNode, ...filled.map((target) => target.nodeId)])
+	);
 
 	let guestOptions = $derived(
 		all.map((entry): Option => {
@@ -169,15 +180,35 @@ under sponsorship from the FreeBSD Foundation.
 	);
 
 	let issues = $derived<Record<Field, string>>({
-		name: name.trim() ? '' : 'Required',
-		description: description.trim().length > 1024 ? 'Up to 1024 characters' : '',
+		name: !name.trim()
+			? 'Required'
+			: [...name.trim()].length < 2
+				? 'At least 2 characters'
+				: [...name.trim()].length > 128
+					? 'Up to 128 characters'
+					: '',
+		description: descriptionTooLong(description) ? 'Up to 1024 bytes' : '',
 		guest: editing || chosen ? '' : 'Required',
-		confirmForce: failoverMode === 'auto_force' && !confirmForce ? 'Required' : '',
+		confirmForce:
+			failoverMode !== 'auto_force'
+				? ''
+				: !confirmForce
+					? 'Required'
+					: enabled && unfenced.length
+						? `No working fencing on ${unfenced.join(', ')}`
+						: '',
 		targets: targetsIssue(),
 		cron: frequency === CUSTOM ? cronIssue(cron) : '',
-		sourceNodeId: sourceMode === 'pinned_primary' && !sourceNodeId ? 'Required' : '',
+		sourceNodeId:
+			sourceMode !== 'pinned_primary'
+				? ''
+				: !sourceNodeId
+					? 'Required'
+					: primaryChoices.some((node) => node.nodeUUID === sourceNodeId)
+						? ''
+						: 'Pick the node the guest runs on or one of its targets',
 		crashRestartMax: crashRecovery && !whole(crashRestartMax, 1, 100) ? 'From 1 to 100' : '',
-		poolCapacityPct: poolHealthCheck && !whole(poolCapacityPct, 1, 100) ? 'From 1 to 100' : ''
+		poolCapacityPct: poolHealthCheck && !whole(poolCapacityPct, 11, 99) ? 'From 11 to 99' : ''
 	});
 	let valid = $derived(Object.values(issues).every((issue) => !issue));
 
@@ -191,8 +222,8 @@ under sponsorship from the FreeBSD Foundation.
 		if (targets.some((target) => target.nodeId && !whole(target.weight, 1, 1000))) {
 			return 'Priorities are whole numbers from 1 to 1000';
 		}
-		if (runner && filled.every((target) => target.nodeId === runner)) {
-			return `Add a node other than ${nodeName(nodes, runner)}`;
+		if (guestNode && filled.every((target) => target.nodeId === guestNode)) {
+			return `Add a node other than ${nodeName(nodes, guestNode)}`;
 		}
 		return '';
 	}
@@ -235,14 +266,16 @@ under sponsorship from the FreeBSD Foundation.
 			enabled,
 			cronExpr: schedule,
 			targets: filled.map((target) => ({ nodeId: target.nodeId, weight: Number(target.weight) })),
-			failbackMode,
+			failbackMode: effectiveFailback,
 			failoverMode,
 			sourceMode,
 			sourceNodeId: sourceMode === 'pinned_primary' ? sourceNodeId : '',
 			crashRecovery,
-			crashRestartMax: Number(crashRestartMax) || 3,
+			crashRestartMax: crashRecovery ? Number(crashRestartMax) : (original?.crashRestartMax ?? 3),
 			poolHealthCheck,
-			poolCapacityPct: Number(poolCapacityPct) || 90,
+			poolCapacityPct: poolHealthCheck
+				? Number(poolCapacityPct)
+				: (original?.poolCapacityPct ?? 90),
 			poolDegradedFailover: poolHealthCheck && poolDegradedFailover
 		};
 	}
@@ -270,7 +303,7 @@ under sponsorship from the FreeBSD Foundation.
 				saveDetail = technicalDetail(response);
 				return;
 			}
-			toast.success(`${input.name} ${editing ? 'saved' : 'created'}`, {
+			toast.success(editing ? `Saved ${input.name}` : `Created ${input.name}`, {
 				position: 'bottom-center'
 			});
 			onDone();
@@ -365,7 +398,7 @@ under sponsorship from the FreeBSD Foundation.
 	<FieldBlock
 		id="{id}-description"
 		label="Description"
-		help="Optional notes, up to 1024 characters."
+		help="Optional notes, up to 1024 bytes."
 		error={problem('description')}
 	>
 		<Textarea
@@ -388,8 +421,12 @@ under sponsorship from the FreeBSD Foundation.
 		>
 			<dl class="grid gap-3 rounded-md border px-3 py-2.5 sm:grid-cols-2">
 				<Fact label={guestKind(original.guestType)}>
-					{chosen?.name ?? `${guestKind(original.guestType)} ${original.guestId}`}
-					<span class="text-muted-foreground font-mono text-xs">{original.guestId}</span>
+					{#if chosen}
+						{chosen.name}
+						<span class="text-muted-foreground font-mono text-xs">{original.guestId}</span>
+					{:else}
+						{guestKind(original.guestType)} {original.guestId}
+					{/if}
 				</Fact>
 				<Fact label="Active On" value={nodeName(nodes, ownerOf(original))} />
 			</dl>
@@ -442,7 +479,7 @@ under sponsorship from the FreeBSD Foundation.
 		{@render cards(
 			'failover',
 			failoverMode,
-			FAILOVER_MODES,
+			failoverModes(),
 			(value) => {
 				failoverMode = value as ReplicationPolicyInput['failoverMode'];
 				if (value !== 'auto_force') confirmForce = false;
@@ -461,7 +498,13 @@ under sponsorship from the FreeBSD Foundation.
 				onChange={(value) => (confirmForce = value)}
 			/>
 		</div>
-		{#if problem('confirmForce')}
+		{#if enabled && unfenced.length}
+			<p class="text-destructive text-xs">
+				Automatic force recovery needs working fencing on every node it uses. Missing on {unfenced.join(
+					', '
+				)}.
+			</p>
+		{:else if problem('confirmForce')}
 			<p id="{id}-confirmForce-error" class="text-destructive text-xs">
 				Tick this to use automatic force recovery.
 			</p>
@@ -544,35 +587,43 @@ under sponsorship from the FreeBSD Foundation.
 		<FieldBlock
 			id="{id}-frequency"
 			label="How Often"
-			help="How often the latest changes are copied to the targets. Every Day, Week and Month run at midnight. Use Custom (Cron) for anything else."
+			help="How often the latest changes are copied to the targets. Every Day, Week and Month run at midnight UTC. Use Custom (Cron) for anything else."
 		>
 			<Select.Root
 				type="single"
 				value={frequency}
 				onValueChange={(value) => {
-					if (value === CUSTOM && frequency !== CUSTOM) cron = frequency;
+					if (value === CUSTOM && frequency !== CUSTOM) cron = cronOf(frequency, '');
 					frequency = value;
 				}}
 				disabled={saving}
 			>
 				<Select.Trigger id="{id}-frequency" class="bg-background h-9 w-full dark:hover:bg-input/30">
 					<span class="truncate">
-						{SCHEDULES.find((preset) => preset.value === frequency)?.label ?? 'Custom (Cron)'}
+						{schedules().find((preset) => preset.value === frequency)?.label ??
+							(frequency === MANUAL ? 'Only When Run Manually' : 'Custom (Cron)')}
 					</span>
 				</Select.Trigger>
 				<Select.Content class="z-60">
-					{#each SCHEDULES as preset (preset.value)}
+					{#each schedules() as preset (preset.value)}
 						<Select.Item value={preset.value} label={preset.label} />
 					{/each}
+					<Select.Item value={MANUAL} label="Only When Run Manually" />
 					<Select.Item value={CUSTOM} label="Custom (Cron)" />
 				</Select.Content>
 			</Select.Root>
 		</FieldBlock>
+		{#if frequency === MANUAL}
+			<p class="text-muted-foreground text-xs">
+				Without a schedule, a copy counts as ready for only 5 minutes after each sync. After that,
+				Sylve won’t fail over to it until you run Sync Now again.
+			</p>
+		{/if}
 		{#if frequency === CUSTOM}
 			<FieldBlock
 				id="{id}-cron"
 				label="Cron Expression"
-				help="Five fields: minute, hour, day of month, month and day of week."
+				help="Five fields: minute, hour, day of month, month and day of week, in UTC."
 				error={problem('cron')}
 			>
 				<div class="relative" title={cronText || undefined}>
@@ -610,7 +661,7 @@ under sponsorship from the FreeBSD Foundation.
 		help="Which node copies are taken from in normal operation."
 		labelFor={false}
 	>
-		{@render cards('source', sourceMode, SOURCE_MODES, (value) => {
+		{@render cards('source', sourceMode, sourceModes(), (value) => {
 			sourceMode = value as ReplicationPolicyInput['sourceMode'];
 		})}
 	</FieldBlock>
@@ -638,7 +689,7 @@ under sponsorship from the FreeBSD Foundation.
 						</span>
 					</Select.Trigger>
 					<Select.Content class="z-60">
-						{#each nodes as node (node.nodeUUID)}
+						{#each primaryChoices as node (node.nodeUUID)}
 							<Select.Item value={node.nodeUUID} label={node.hostname} />
 						{/each}
 					</Select.Content>
@@ -647,21 +698,25 @@ under sponsorship from the FreeBSD Foundation.
 			<FieldBlock
 				id="{id}-failback"
 				label="When It Comes Back"
-				help="What happens after the guest moved away and the preferred primary is healthy again."
+				help={failoverMode === 'manual'
+					? 'With manual failover, the guest only moves when an admin moves it.'
+					: 'What happens after the guest moved away and the preferred primary has a ready copy again.'}
 			>
 				<Select.Root
 					type="single"
-					value={failbackMode}
+					value={effectiveFailback}
 					onValueChange={(value) =>
 						(failbackMode = value as ReplicationPolicyInput['failbackMode'])}
-					disabled={saving}
+					disabled={saving || failoverMode === 'manual'}
 				>
 					<Select.Trigger
 						id="{id}-failback"
 						class="bg-background h-9 w-full dark:hover:bg-input/30"
 					>
 						<span class="truncate">
-							{failbackMode === 'auto' ? 'Move Back Automatically' : 'Stay Until an Admin Moves It'}
+							{effectiveFailback === 'auto'
+								? 'Move Back Automatically'
+								: 'Stay Until an Admin Moves It'}
 						</span>
 					</Select.Trigger>
 					<Select.Content class="z-60">
@@ -699,7 +754,7 @@ under sponsorship from the FreeBSD Foundation.
 				label="Also Move When DEGRADED"
 				help="Hand the guest off to a replica when its pool loses redundancy, instead of only warning."
 				checked={poolHealthCheck && poolDegradedFailover}
-				disabled={saving || !poolHealthCheck}
+				disabled={saving || !poolHealthCheck || failoverMode === 'manual'}
 				onChange={(value) => (poolDegradedFailover = value)}
 			/>
 		</div>
@@ -743,7 +798,7 @@ under sponsorship from the FreeBSD Foundation.
 			</Fact>
 			<Fact
 				label="When the Active Node Fails"
-				value={FAILOVER_MODES.find((mode) => mode.value === failoverMode)?.label}
+				value={failoverModes().find((mode) => mode.value === failoverMode)?.label}
 			/>
 			<Fact
 				label="Restart Crashed Guests"
@@ -764,12 +819,12 @@ under sponsorship from the FreeBSD Foundation.
 					<span class="text-muted-foreground">—</span>
 				{/if}
 			</Fact>
-			<Fact label="How Often" value={schedule ? scheduleText(schedule) : '—'} />
+			<Fact label="How Often" value={scheduleText(schedule)} />
 			<Fact label="Replicate From">
-				{SOURCE_MODES.find((mode) => mode.value === sourceMode)?.label}
+				{sourceModes().find((mode) => mode.value === sourceMode)?.label}
 				{#if sourceMode === 'pinned_primary'}
 					<span class="text-muted-foreground text-xs">
-						{sourceNodeId ? nodeName(nodes, sourceNodeId) : '—'} · {failbackMode === 'auto'
+						{sourceNodeId ? nodeName(nodes, sourceNodeId) : '—'} · {effectiveFailback === 'auto'
 							? 'moves back automatically'
 							: 'stays until moved'}
 					</span>

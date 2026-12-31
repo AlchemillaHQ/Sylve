@@ -24,10 +24,10 @@ under sponsorship from the FreeBSD Foundation.
 	import type { ClusterNode } from '$lib/types/cluster/cluster';
 	import type { ReplicationHAStatus } from '$lib/types/cluster/replication';
 	import { handleAPIError } from '$lib/utils/http';
-	import { frozePhrase, offlinePhrase } from '$lib/utils/system/fencing';
+	import { frozePhrase, offlinePhrase } from '$lib/utils/system/fencing.svelte';
 	import { dateToAgo } from '$lib/utils/time';
 	import { toast } from 'svelte-sonner';
-	import { replicationError } from '$lib/components/zen/Datacenter/Replication/replication';
+	import { replicationError } from '$lib/components/zen/Datacenter/Replication/replication.svelte';
 
 	let {
 		ha,

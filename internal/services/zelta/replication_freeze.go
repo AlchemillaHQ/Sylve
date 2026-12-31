@@ -185,6 +185,7 @@ func (s *Service) ShutdownReplicationWithFreeze(ctx context.Context, frozen bool
 	}
 	localNodeID := strings.TrimSpace(s.Cluster.LocalNodeID())
 	s.publishReplicationFenceState(ctx, localNodeID, clusterModels.NodeFenceStateDisarming)
+	s.stopReplicationFencingLoop()
 	if err := s.Fencer.Disarm(ctx); err != nil {
 		return true, fmt.Errorf("replication_freeze_disarm_failed: %w", err)
 	}
