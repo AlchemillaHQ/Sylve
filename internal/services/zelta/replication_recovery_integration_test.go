@@ -47,13 +47,18 @@ func TestIntegrationReplicationTombstoneReconcileRealZFS(t *testing.T) {
 
 	pool, client, cleanup := zfstest.SharedPool(t)
 	defer cleanup()
+	t.Setenv("SYLVE_DATA_PATH", t.TempDir())
 	db := newZeltaServiceTestDB(t)
-	service := newTestZeltaService(db)
-	service.GZFS = client
-	service.Cluster.NodeID = "node-local"
+	newService := func(jails *tombstoneJailStub) *Service {
+		service := newTestZeltaService(db)
+		service.GZFS = client
+		service.Cluster.NodeID = "node-local"
+		service.Jail = jails
+		scopeLocalDatasetsToPool(t, service, pool)
+		return service
+	}
 	jails := &tombstoneJailStub{db: db}
-	service.Jail = jails
-	scopeLocalDatasetsToPool(t, service, pool)
+	service := newService(jails)
 
 	seed := func(policyID, guestID uint, owner string, provenance bool) string {
 		root := fmt.Sprintf("%s/sylve/jails/%d", pool, guestID)
@@ -106,6 +111,17 @@ func TestIntegrationReplicationTombstoneReconcileRealZFS(t *testing.T) {
 	}).Error; err != nil {
 		t.Fatal(err)
 	}
+	restoredRoot := fmt.Sprintf("%s/sylve/jails/907", pool)
+	zfstest.EnsureDataset(t, client, restoredRoot)
+	if err := db.Create(&jailModels.Jail{CTID: 907, Name: "restored"}).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Create(&clusterModels.ReplicationPolicyTombstone{
+		PolicyID: 907, GuestType: clusterModels.ReplicationGuestTypeJail, GuestID: 907,
+		OwnerNodeID: "node-dead", OwnerEpoch: 4, ForcedAt: time.Now().UTC().Add(-time.Hour),
+	}).Error; err != nil {
+		t.Fatal(err)
+	}
 
 	if err := service.reconcileReplicationTombstones(context.Background()); err != nil {
 		t.Fatal(err)
@@ -140,9 +156,34 @@ func TestIntegrationReplicationTombstoneReconcileRealZFS(t *testing.T) {
 	if !realZFSDatasetExists(t, protectedRoot) {
 		t.Fatal("a guest protected again by a new policy must be left to that policy")
 	}
+	if !realZFSDatasetExists(t, restoredRoot) {
+		t.Fatal("a guest created after the force delete must be left alone")
+	}
 
 	if err := service.reconcileReplicationTombstones(context.Background()); err != nil {
 		t.Fatalf("a second pass must be a no-op: %v", err)
+	}
+
+	handled, err := loadHandledReplicationTombstones()
+	if err != nil {
+		t.Fatalf("load handled tombstones: %v", err)
+	}
+	for _, policyID := range []uint{901, 902, 903, 904, 905, 907} {
+		if _, ok := handled[policyID]; !ok {
+			t.Fatalf("handled tombstones %v lack policy %d", handled, policyID)
+		}
+	}
+
+	zfstest.EnsureDataset(t, client, staleRoot)
+	if err := db.Create(&jailModels.Jail{CTID: 903, Name: "back"}).Error; err != nil {
+		t.Fatal(err)
+	}
+	restarted := &tombstoneJailStub{db: db}
+	if err := newService(restarted).reconcileReplicationTombstones(context.Background()); err != nil {
+		t.Fatalf("a pass after a restart must be a no-op: %v", err)
+	}
+	if !realZFSDatasetExists(t, staleRoot) || len(restarted.retired) != 0 {
+		t.Fatalf("a handled tombstone ran again after a restart: retired %v", restarted.retired)
 	}
 }
 

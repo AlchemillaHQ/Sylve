@@ -150,6 +150,7 @@ const (
 	replicationFenceObservationFile  = "replication-fence-observations.json"
 	replicationEmergencyReadonlyFile = "replication-emergency-readonly.json"
 	replicationAuthorityEpochFile    = "replication-authority-epochs.json"
+	replicationTombstonesHandledFile = "replication-tombstones-handled.json"
 	replicationEmergencyReadonlyProp = "sylve:emergency-readonly-token"
 )
 
