@@ -186,13 +186,24 @@ func (s *Service) removeMember(ctx context.Context, nodeID string, keepGuests, k
 	if err := r.Barrier(raftApplyTimeout).Error(); err != nil {
 		return fmt.Errorf("peer_removal_leader_barrier_failed: %w", err)
 	}
-	s.releasePeerReplicationRoles(ctx, nodeID)
 	dependencies, err := s.replicatedPeerRemovalDependencies(ctx, nodeID)
 	if err != nil {
 		return err
 	}
-	if blocked := blockingPeerRemovalDependencies(dependencies, keepGuests); len(blocked) != 0 {
+	blocked := blockingPeerRemovalDependencies(dependencies, keepGuests)
+	if slices.ContainsFunc(blocked, func(dependency PeerRemovalDependency) bool {
+		return !releasablePeerReplicationRole(dependency)
+	}) {
 		return &PeerRemovalBlockedError{Conflict: PeerRemovalConflict{NodeID: nodeID, Dependencies: blocked}}
+	}
+	if len(blocked) != 0 {
+		s.releasePeerReplicationRoles(ctx, nodeID)
+		if dependencies, err = s.replicatedPeerRemovalDependencies(ctx, nodeID); err != nil {
+			return err
+		}
+		if blocked = blockingPeerRemovalDependencies(dependencies, keepGuests); len(blocked) != 0 {
+			return &PeerRemovalBlockedError{Conflict: PeerRemovalConflict{NodeID: nodeID, Dependencies: blocked}}
+		}
 	}
 	if err := r.RemoveServer(server.ID, 0, raftApplyTimeout).Error(); err != nil {
 		return fmt.Errorf("failed_to_remove_peer: %w", err)

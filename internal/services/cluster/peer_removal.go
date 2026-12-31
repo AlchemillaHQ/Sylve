@@ -81,6 +81,18 @@ func blockingPeerRemovalDependencies(dependencies []PeerRemovalDependency, keepG
 	return blocking
 }
 
+func releasablePeerReplicationRole(dependency PeerRemovalDependency) bool {
+	switch dependency.Kind {
+	case PeerRemovalDependencyReplicationPolicy:
+		return dependency.Role == "target"
+	case PeerRemovalDependencyReplicationOperation:
+		return true
+	case PeerRemovalDependencyGuestOperation:
+		return dependency.Role == "owner"
+	}
+	return false
+}
+
 func appendPeerRemovalDependency(
 	dependencies *[]PeerRemovalDependency,
 	kind string,
