@@ -2543,6 +2543,7 @@
 	title="Cancel Delete"
 	description={`${pendingCancelDelete?.name || ''} goes back to Initializing. Every target is re-seeded from scratch on the next run.`}
 	confirmLabel="Cancel Delete"
+	cancelLabel="Keep Deleting"
 	loadingLabel="Cancelling"
 	keepOpenOnConfirm
 	actions={{
@@ -2677,6 +2678,7 @@
 
 <AlertDialog
 	bind:open={deleteModalOpen}
+	title={pendingPolicyDelete?.protectionState === 'deleting' ? 'Retry Cleanup' : 'Delete Policy'}
 	customTitle={pendingPolicyDelete?.protectionState === 'deleting'
 		? `Replication policy <span class="font-semibold">${escapeHtml(pendingPolicyDelete.name)}</span> is already disabled for deletion. Retry cleanup of its standby replicas and policy-owned HA snapshots. The active VM or jail data will be preserved.`
 		: `This will permanently delete replication policy <span class="font-semibold">${escapeHtml(pendingPolicyDelete?.name || '')}</span>, its standby replicas, and HA snapshots owned by this policy. The active VM or jail data will be preserved.`}
