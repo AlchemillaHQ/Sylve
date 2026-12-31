@@ -17,6 +17,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	clusterModels "github.com/alchemillahq/sylve/internal/db/models/cluster"
 	vmModels "github.com/alchemillahq/sylve/internal/db/models/vm"
@@ -415,6 +416,13 @@ func (s *Service) buildReplicationPolicy(
 	poolHealthCheck := resolveOptional(existingByIDFound, existingByID.PoolHealthCheck, input.PoolHealthCheck, true)
 	poolCapacityPct := resolveOptional(existingByIDFound, existingByID.PoolCapacityPct, input.PoolCapacityPct, 90)
 	poolDegradedFailover := resolveOptional(existingByIDFound, existingByID.PoolDegradedFailover, input.PoolDegradedFailover, false)
+	var existingLimits *clusterModels.ReplicationPolicy
+	if existingByIDFound {
+		existingLimits = &existingByID
+	}
+	if err := validateReplicationPolicyLimits(existingLimits, name, crashRestartMax, poolCapacityPct); err != nil {
+		return nil, nil, err
+	}
 
 	policy := &clusterModels.ReplicationPolicy{
 		ID:                   id,
@@ -483,6 +491,35 @@ func (s *Service) buildReplicationPolicy(
 	}
 
 	return policy, targets, nil
+}
+
+const (
+	replicationPolicyNameMinRunes   = 2
+	replicationPolicyNameMaxRunes   = 128
+	replicationCrashRestartMaxLimit = 100
+	replicationPoolCapacityPctMin   = 11
+	replicationPoolCapacityPctMax   = 99
+)
+
+func validateReplicationPolicyLimits(
+	existing *clusterModels.ReplicationPolicy,
+	name string,
+	crashRestartMax, poolCapacityPct int,
+) error {
+	runes := utf8.RuneCountInString(name)
+	if (existing == nil || existing.Name != name) &&
+		(runes < replicationPolicyNameMinRunes || runes > replicationPolicyNameMaxRunes) {
+		return fmt.Errorf("invalid_policy_name_length")
+	}
+	if (existing == nil || existing.CrashRestartMax != crashRestartMax) &&
+		(crashRestartMax < 1 || crashRestartMax > replicationCrashRestartMaxLimit) {
+		return fmt.Errorf("invalid_crash_restart_max")
+	}
+	if (existing == nil || existing.PoolCapacityPct != poolCapacityPct) &&
+		(poolCapacityPct < replicationPoolCapacityPctMin || poolCapacityPct > replicationPoolCapacityPctMax) {
+		return fmt.Errorf("invalid_pool_capacity_pct")
+	}
+	return nil
 }
 
 func requirePinnedSourceReplicated(

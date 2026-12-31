@@ -175,7 +175,13 @@ under sponsorship from the FreeBSD Foundation.
 	);
 
 	let issues = $derived<Record<Field, string>>({
-		name: name.trim() ? '' : 'Required',
+		name: !name.trim()
+			? 'Required'
+			: [...name.trim()].length < 2
+				? 'At least 2 characters'
+				: [...name.trim()].length > 128
+					? 'Up to 128 characters'
+					: '',
 		description: description.trim().length > 1024 ? 'Up to 1024 characters' : '',
 		guest: editing || chosen ? '' : 'Required',
 		confirmForce: failoverMode === 'auto_force' && !confirmForce ? 'Required' : '',
@@ -190,7 +196,7 @@ under sponsorship from the FreeBSD Foundation.
 						? ''
 						: 'Pick the node the guest runs on or one of its targets',
 		crashRestartMax: crashRecovery && !whole(crashRestartMax, 1, 100) ? 'From 1 to 100' : '',
-		poolCapacityPct: poolHealthCheck && !whole(poolCapacityPct, 1, 100) ? 'From 1 to 100' : ''
+		poolCapacityPct: poolHealthCheck && !whole(poolCapacityPct, 11, 99) ? 'From 11 to 99' : ''
 	});
 	let valid = $derived(Object.values(issues).every((issue) => !issue));
 
@@ -253,9 +259,11 @@ under sponsorship from the FreeBSD Foundation.
 			sourceMode,
 			sourceNodeId: sourceMode === 'pinned_primary' ? sourceNodeId : '',
 			crashRecovery,
-			crashRestartMax: Number(crashRestartMax) || 3,
+			crashRestartMax: crashRecovery ? Number(crashRestartMax) : (original?.crashRestartMax ?? 3),
 			poolHealthCheck,
-			poolCapacityPct: Number(poolCapacityPct) || 90,
+			poolCapacityPct: poolHealthCheck
+				? Number(poolCapacityPct)
+				: (original?.poolCapacityPct ?? 90),
 			poolDegradedFailover: poolHealthCheck && poolDegradedFailover
 		};
 	}

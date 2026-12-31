@@ -1444,6 +1444,30 @@
 			toast.error('Give this policy a name.', { position: 'bottom-center' });
 			return null;
 		}
+		if ([...name].length < 2 || [...name].length > 128) {
+			toast.error('Policy names are 2 to 128 characters long.', { position: 'bottom-center' });
+			return null;
+		}
+		const crashRestartMax = Number(policyModal.crashRestartMax);
+		if (
+			policyModal.crashRecovery &&
+			(!Number.isInteger(crashRestartMax) || crashRestartMax < 1 || crashRestartMax > 100)
+		) {
+			toast.error('Restart attempts must be a whole number from 1 to 100.', {
+				position: 'bottom-center'
+			});
+			return null;
+		}
+		const poolCapacityPct = Number(policyModal.poolCapacityPct);
+		if (
+			policyModal.poolHealthCheck &&
+			(!Number.isInteger(poolCapacityPct) || poolCapacityPct < 11 || poolCapacityPct > 99)
+		) {
+			toast.error('The capacity threshold must be a whole number from 11 to 99.', {
+				position: 'bottom-center'
+			});
+			return null;
+		}
 		const description = String(policyModal.description || '').trim();
 		if (description.length > 1024) {
 			toast.error('Description is too long. Keep it within 1024 characters.', {
