@@ -44,6 +44,7 @@ under sponsorship from the FreeBSD Foundation.
 		healthOf,
 		localRow,
 		protectionOf,
+		replicationProtectionOf,
 		readSnapshot,
 		totals,
 		workloadsOf,
@@ -469,7 +470,7 @@ under sponsorship from the FreeBSD Foundation.
 					loading={snapshot.protection === null}
 					backups={snapshot.protection?.jobs ? protectionOf(snapshot.protection.jobs) : null}
 					replication={clustered && snapshot.protection?.policies
-						? protectionOf(snapshot.protection.policies)
+						? replicationProtectionOf(snapshot.protection.policies, snapshot.nodes)
 						: null}
 					targets={snapshot.protection?.targets ?? null}
 				/>
