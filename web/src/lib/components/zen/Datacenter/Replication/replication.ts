@@ -16,7 +16,7 @@ import type {
 } from '$lib/types/cluster/replication';
 import type { APIResponse } from '$lib/types/common';
 import { clusterForwardError } from '$lib/utils/cluster';
-import { CUSTOM, PRESETS, scheduleLabel } from '../Backups/Jobs/jobs';
+import { CUSTOM, MANUAL, PRESETS, scheduleLabel } from '../Backups/Jobs/jobs';
 import { errorText } from '../Backups/shared';
 import type { Tone } from '../Backups/shared';
 import { reasonText } from './text';
@@ -48,6 +48,7 @@ export type Protection = { label: string; tone: Tone; busy: boolean; detail: str
 export const SCHEDULES = [{ value: '* * * * *', label: 'Every Minute' }, ...PRESETS];
 
 export function scheduleOf(cron: string): string {
+	if (!cron.trim()) return MANUAL;
 	return SCHEDULES.find((entry) => entry.value === cron.trim())?.value ?? CUSTOM;
 }
 

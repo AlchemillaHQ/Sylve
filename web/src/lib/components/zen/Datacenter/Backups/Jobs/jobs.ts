@@ -71,13 +71,22 @@ export const KIND_LABELS: Record<BackupJobMode, string> = {
 	container: 'Container'
 };
 
+export const MANUAL = 'manual';
+export const MANUAL_LABEL = 'Only When Run Manually';
+
 export function frequencyOf(cron: string): string {
+	if (!cron.trim()) return MANUAL;
 	return PRESETS.find((preset) => preset.value === cron.trim())?.value ?? CUSTOM;
+}
+
+export function cronOf(frequency: string, cron: string): string {
+	if (frequency === CUSTOM) return cron.trim();
+	return frequency === MANUAL ? '' : frequency;
 }
 
 export function scheduleLabel(cron: string): string {
 	const value = cron.trim();
-	if (!value) return 'Only When Run Manually';
+	if (!value) return MANUAL_LABEL;
 	const preset = PRESETS.find((choice) => choice.value === value);
 	if (preset) return preset.label;
 	const text = cronToHuman(value);

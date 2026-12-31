@@ -30,7 +30,7 @@ under sponsorship from the FreeBSD Foundation.
 	import Fact from '../../../VMs/VM/Fact.svelte';
 	import { typing } from '../../../typing.svelte';
 	import BlockedButton from '../../Backups/BlockedButton.svelte';
-	import { CUSTOM, cronIssue } from '../../Backups/Jobs/jobs';
+	import { CUSTOM, cronIssue, cronOf, MANUAL, MANUAL_LABEL } from '../../Backups/Jobs/jobs';
 	import { technicalDetail } from '../../Backups/shared';
 	import Picker from '../../Permissions/Picker.svelte';
 	import type { Option } from '../../Permissions/access';
@@ -145,7 +145,7 @@ under sponsorship from the FreeBSD Foundation.
 	let chosen = $derived(all.find((entry) => `${entry.type}:${entry.id}` === guest));
 	let guestNode = $derived(editing ? ownerOf(original) : (chosen?.nodeId ?? ''));
 	let filled = $derived(targets.filter((target) => target.nodeId));
-	let schedule = $derived(frequency === CUSTOM ? cron.trim() : frequency);
+	let schedule = $derived(cronOf(frequency, cron));
 	let cronText = $derived(frequency === CUSTOM && !cronIssue(cron) ? cronToHuman(cron.trim()) : '');
 	let others = $derived(nodes.filter((node) => node.nodeUUID !== guestNode));
 	let primaryChoices = $derived(
@@ -589,24 +589,32 @@ under sponsorship from the FreeBSD Foundation.
 				type="single"
 				value={frequency}
 				onValueChange={(value) => {
-					if (value === CUSTOM && frequency !== CUSTOM) cron = frequency;
+					if (value === CUSTOM && frequency !== CUSTOM) cron = cronOf(frequency, '');
 					frequency = value;
 				}}
 				disabled={saving}
 			>
 				<Select.Trigger id="{id}-frequency" class="bg-background h-9 w-full dark:hover:bg-input/30">
 					<span class="truncate">
-						{SCHEDULES.find((preset) => preset.value === frequency)?.label ?? 'Custom (Cron)'}
+						{SCHEDULES.find((preset) => preset.value === frequency)?.label ??
+							(frequency === MANUAL ? MANUAL_LABEL : 'Custom (Cron)')}
 					</span>
 				</Select.Trigger>
 				<Select.Content class="z-60">
 					{#each SCHEDULES as preset (preset.value)}
 						<Select.Item value={preset.value} label={preset.label} />
 					{/each}
+					<Select.Item value={MANUAL} label={MANUAL_LABEL} />
 					<Select.Item value={CUSTOM} label="Custom (Cron)" />
 				</Select.Content>
 			</Select.Root>
 		</FieldBlock>
+		{#if frequency === MANUAL}
+			<p class="text-muted-foreground text-xs">
+				Without a schedule, a copy counts as ready for only 5 minutes after each sync. After that,
+				Sylve won’t fail over to it until you run Sync Now again.
+			</p>
+		{/if}
 		{#if frequency === CUSTOM}
 			<FieldBlock
 				id="{id}-cron"
@@ -807,7 +815,7 @@ under sponsorship from the FreeBSD Foundation.
 					<span class="text-muted-foreground">—</span>
 				{/if}
 			</Fact>
-			<Fact label="How Often" value={schedule ? scheduleText(schedule) : '—'} />
+			<Fact label="How Often" value={scheduleText(schedule)} />
 			<Fact label="Replicate From">
 				{SOURCE_MODES.find((mode) => mode.value === sourceMode)?.label}
 				{#if sourceMode === 'pinned_primary'}

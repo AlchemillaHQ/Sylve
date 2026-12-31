@@ -48,10 +48,13 @@ under sponsorship from the FreeBSD Foundation.
 	import {
 		countIssue,
 		cronIssue,
+		cronOf,
 		CUSTOM,
 		frequencyOf,
 		jobError,
 		jobInput,
+		MANUAL,
+		MANUAL_LABEL,
 		MODES,
 		nameIssue,
 		PRESETS,
@@ -379,7 +382,7 @@ under sponsorship from the FreeBSD Foundation.
 			? datasets?.find((dataset) => dataset.name === draft.source)
 			: undefined
 	);
-	let cronExpr = $derived(draft.frequency === CUSTOM ? draft.cron.trim() : draft.frequency);
+	let cronExpr = $derived(cronOf(draft.frequency, draft.cron));
 	let settings = $derived<Partial<BackupJobInput>>({
 		name: draft.name.trim(),
 		cronExpr,
@@ -722,20 +725,24 @@ under sponsorship from the FreeBSD Foundation.
 				type="single"
 				value={draft.frequency}
 				onValueChange={(value) => {
-					if (value === CUSTOM && draft.frequency !== CUSTOM) draft.cron = draft.frequency;
+					if (value === CUSTOM && draft.frequency !== CUSTOM) {
+						draft.cron = cronOf(draft.frequency, '');
+					}
 					draft.frequency = value;
 				}}
 				disabled={saving}
 			>
 				<Select.Trigger id="{id}-frequency" class="bg-background w-full dark:hover:bg-input/30">
 					<span class="truncate">
-						{PRESETS.find((preset) => preset.value === draft.frequency)?.label ?? 'Custom (Cron)'}
+						{PRESETS.find((preset) => preset.value === draft.frequency)?.label ??
+							(draft.frequency === MANUAL ? MANUAL_LABEL : 'Custom (Cron)')}
 					</span>
 				</Select.Trigger>
 				<Select.Content class="z-60">
 					{#each PRESETS as preset (preset.value)}
 						<Select.Item value={preset.value} label={preset.label} />
 					{/each}
+					<Select.Item value={MANUAL} label={MANUAL_LABEL} />
 					<Select.Item value={CUSTOM} label="Custom (Cron)" />
 				</Select.Content>
 			</Select.Root>
