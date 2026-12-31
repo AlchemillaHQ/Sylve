@@ -226,6 +226,7 @@ type Service struct {
 	localFilesystemDatasetLister      func(context.Context) ([]string, error)
 	localVolumeDatasetLister          func(context.Context) ([]string, error)
 	localReplicationPropertyReader    func(context.Context, ...string) (map[string]map[string]string, error)
+	remotePoolUsage                   func(context.Context, string, []string) (map[string]int, error)
 	localDatasetUnmounter             func(context.Context, string, bool) error
 	localDatasetMounter               func(context.Context, string) error
 	replicationSnapshotDatasetState   func(context.Context, string) (string, string, error)

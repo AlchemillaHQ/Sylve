@@ -9,12 +9,14 @@
 package zelta
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
 
 	"github.com/alchemillahq/gzfs"
 	clusterModels "github.com/alchemillahq/sylve/internal/db/models/cluster"
+	jailModels "github.com/alchemillahq/sylve/internal/db/models/jail"
 )
 
 func committedOnlyTarget(nodeID, generation string, epoch uint64, verifiedAt time.Time, weight int) clusterModels.ReplicationPolicyTarget {
@@ -308,3 +310,49 @@ func TestReplicationTargetAttemptSettlesPromoteOnlyWhenRollbackProven(t *testing
 }
 
 var errFakeTransfer = errors.New("fake_transfer_failed")
+
+func TestCapacityHandoffTargetUsesTheGuestPoolOnEachTarget(t *testing.T) {
+	db := newZeltaServiceTestDB(t, &clusterModels.ClusterNode{})
+	s := newTestZeltaService(db)
+	jail := jailModels.Jail{CTID: 186, Name: "pool-aware", Hostname: "pool-aware"}
+	if err := db.Create(&jail).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Create(&jailModels.Storage{JailID: jail.ID, Pool: "tank", GUID: "pool-aware-tank", Name: "root", IsBase: true}).Error; err != nil {
+		t.Fatal(err)
+	}
+	for _, node := range []clusterModels.ClusterNode{
+		{NodeUUID: "owner", Hostname: "owner", Status: "online", DiskUsage: 95},
+		{NodeUUID: "light-node-full-pool", Hostname: "a", Status: "online", DiskUsage: 20},
+		{NodeUUID: "busy-node-roomy-pool", Hostname: "b", Status: "online", DiskUsage: 85},
+	} {
+		if err := db.Create(&node).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	poolUsage := map[string]map[string]int{
+		"light-node-full-pool": {"tank": 95},
+		"busy-node-roomy-pool": {"tank": 30},
+	}
+	s.remotePoolUsage = func(_ context.Context, nodeID string, pools []string) (map[string]int, error) {
+		if len(pools) != 1 || pools[0] != "tank" {
+			t.Fatalf("asked %s about pools %v, want the guest's pool", nodeID, pools)
+		}
+		return poolUsage[nodeID], nil
+	}
+	policy := &clusterModels.ReplicationPolicy{
+		GuestType: clusterModels.ReplicationGuestTypeJail, GuestID: jail.CTID,
+		ActiveNodeID: "owner", SourceNodeID: "owner", OwnerEpoch: 1,
+		Targets: []clusterModels.ReplicationPolicyTarget{
+			{NodeID: "light-node-full-pool", Weight: 100},
+			{NodeID: "busy-node-roomy-pool", Weight: 100},
+		},
+	}
+	got, err := s.capacityHandoffTarget(policy, 90)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != "busy-node-roomy-pool" {
+		t.Fatalf("got %q, want the target whose guest pool has room", got)
+	}
+}

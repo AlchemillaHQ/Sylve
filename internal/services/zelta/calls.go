@@ -47,6 +47,9 @@ func (s *Service) registerCalls(c *cluster.Service) {
 	cluster.OnNode(c, "replication-guest-pools", func(_ context.Context, _ string, req replicationGuestPoolsRequest) ([]string, error) {
 		return s.replicationGuestPools(&clusterModels.ReplicationPolicy{GuestType: req.GuestType, GuestID: req.GuestID})
 	})
+	cluster.OnNode(c, "replication-pool-usage", func(ctx context.Context, _ string, req replicationPoolUsageRequest) (map[string]int, error) {
+		return s.localPoolUsage(ctx, req.Pools)
+	})
 	cluster.OnNode(c, "replication-quarantine-list", func(ctx context.Context, _ string, _ struct{}) ([]ReplicationQuarantineEntry, error) {
 		return s.ListLocalReplicationQuarantine(ctx)
 	})
