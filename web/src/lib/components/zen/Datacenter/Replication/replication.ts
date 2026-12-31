@@ -395,7 +395,7 @@ const MESSAGES: [string, string][] = [
 	['replication_claim_owner_online_use_move', 'The active node is online. Use Move instead.'],
 	[
 		'replication_claim_owner_not_offline_long_enough',
-		'The active node hasn’t been offline long enough for its fencing to have reset it. Wait, or confirm it’s powered off.'
+		'The active node hasn’t been offline long enough for its fencing to have reset it. Wait about a minute, or tick the box confirming it’s powered off.'
 	],
 	[
 		'replication_claim_owner_powered_off_confirmation_required',

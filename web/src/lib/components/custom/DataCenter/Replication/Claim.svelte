@@ -45,6 +45,7 @@ under sponsorship from the FreeBSD Foundation.
 	let targetNodeId = $state('');
 	let start = $state(untrack(() => (frozen ? frozen.runningPolicies.includes(policy.id) : true)));
 	let accepted = $state(false);
+	let confirmedOff = $state(false);
 	let typed = $state('');
 	let saving = $state(false);
 
@@ -74,7 +75,7 @@ under sponsorship from the FreeBSD Foundation.
 			const result = await claimReplicationPolicy(policy.id, {
 				targetNodeId: targetNodeId || undefined,
 				startGuest: start,
-				confirmOwnerOff: needsPoweredOff ? accepted : undefined
+				confirmOwnerOff: needsPoweredOff ? accepted : confirmedOff || undefined
 			});
 			if (result.status === 'success') {
 				toast.success(`Claiming ${policy.name}`, { position: 'bottom-center' });
@@ -126,6 +127,13 @@ under sponsorship from the FreeBSD Foundation.
 				bind:checked={start}
 				classes="flex items-center gap-2"
 			/>
+			{#if !needsPoweredOff && !frozen}
+				<CustomCheckbox
+					label={`I have checked that ${ownerLabel} is powered off, so the claim doesn’t wait for its fencing to reset it.`}
+					bind:checked={confirmedOff}
+					classes="flex items-start gap-2"
+				/>
+			{/if}
 			<div class="rounded-md border border-red-500/40 bg-red-500/10 p-3">
 				<div class="space-y-3">
 					<CustomCheckbox
