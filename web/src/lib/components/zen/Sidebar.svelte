@@ -58,7 +58,7 @@ under sponsorship from the FreeBSD Foundation.
 	);
 	let datacenter = $derived(isDatacenterScope(page.url.pathname));
 	let items = $derived.by(() => {
-		if (datacenter) return visibleItems(getDatacenterNavigation(!cluster.known || cluster.enabled));
+		if (datacenter) return visibleItems(getDatacenterNavigation(cluster.known && cluster.enabled));
 		const services = getEnabledServicesForHostname(node);
 		return visibleItems(
 			getNodeNavigation(
