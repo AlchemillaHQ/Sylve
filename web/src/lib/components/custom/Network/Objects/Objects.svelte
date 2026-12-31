@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import {
 		deleteNetworkObject,
 		getNetworkObjects,
@@ -207,6 +208,8 @@
 
 	let query: string = $state('');
 </script>
+
+<svelte:head><title>Network Objects · {page.params.node}</title></svelte:head>
 
 {#snippet button(type: string)}
 	{#if activeRows && activeRows.length == 1}

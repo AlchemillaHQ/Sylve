@@ -9,6 +9,7 @@ under sponsorship from the FreeBSD Foundation.
 -->
 
 <script lang="ts">
+	import { page } from '$app/state';
 	import {
 		bulkDeleteNotificationRules,
 		bulkUpdateNotificationRules,
@@ -843,6 +844,8 @@ under sponsorship from the FreeBSD Foundation.
 		await rulesResource.refetch();
 	}
 </script>
+
+<svelte:head><title>Notification Rules · {page.params.node}</title></svelte:head>
 
 <div class="flex h-full w-full flex-col overflow-hidden">
 	<div class="flex h-10 w-full items-center gap-2 border-b p-2">

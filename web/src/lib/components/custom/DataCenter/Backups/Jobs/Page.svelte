@@ -419,6 +419,10 @@
 	}
 </script>
 
+<svelte:head>
+	{#if !guestScope}<title>Jobs · Data Center</title>{/if}
+</svelte:head>
+
 {#snippet button(type: string)}
 	{#if activeRows.length === 1}
 		{#if type === 'edit'}

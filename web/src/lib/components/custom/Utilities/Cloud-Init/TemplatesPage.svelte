@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import { deleteTemplate, getTemplates } from '$lib/api/utilities/cloud-init';
 	import AlertDialog from '$lib/components/custom/Dialog/Alert.svelte';
 	import SpanWithIcon from '$lib/components/custom/SpanWithIcon.svelte';
@@ -69,6 +70,8 @@
 		delete: false
 	});
 </script>
+
+<svelte:head><title>Cloud Init Templates · {page.params.node}</title></svelte:head>
 
 {#snippet button(type: 'edit' | 'delete')}
 	{#if activeRows && activeRows.length === 1}

@@ -441,6 +441,8 @@
 	}
 </script>
 
+<svelte:head><title>Targets · Data Center</title></svelte:head>
+
 {#snippet button(type: string)}
 	{#if activeRows !== null && activeRows.length === 1}
 		{#if type === 'validate'}

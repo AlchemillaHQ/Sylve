@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import { getBasicSettings } from '$lib/api/system/settings';
 	import { getPeriodicSnapshots } from '$lib/api/zfs/datasets';
 	import TreeTableRemote from '$lib/components/custom/TreeTableRemote.svelte';
@@ -239,6 +240,8 @@
 			: [];
 	});
 </script>
+
+<svelte:head><title>Snapshots · {page.params.node}</title></svelte:head>
 
 {#snippet button(type: string)}
 	{#if type === 'delete-snapshot' && activeRows && activeRows.length >= 1}

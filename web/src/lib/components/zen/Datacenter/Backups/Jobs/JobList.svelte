@@ -121,6 +121,14 @@ under sponsorship from the FreeBSD Foundation.
 		);
 	}
 
+	function toggleBlock(job: BackupJob): string {
+		const target = targetOf(job);
+		return blocked(
+			job,
+			!job.enabled && target && !target.enabled ? `Enable the target ${target.name} first` : ''
+		);
+	}
+
 	function restoreBlock(job: BackupJob): string {
 		const target = targetOf(job);
 		return blocked(
@@ -323,7 +331,7 @@ under sponsorship from the FreeBSD Foundation.
 				<MenuAction
 					label={job.enabled ? 'Disable' : 'Enable'}
 					icon={job.enabled ? 'icon-[lucide--circle-pause]' : 'icon-[lucide--circle-play]'}
-					blocked={blocked(job)}
+					blocked={toggleBlock(job)}
 					onSelect={() => void toggle(job)}
 				/>
 				{#if moved(job)}

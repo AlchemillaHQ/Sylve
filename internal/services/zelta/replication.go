@@ -4182,28 +4182,6 @@ func isReplicationResumeAbortNoopError(err error) bool {
 		strings.Contains(lower, "no resumable receive state")
 }
 
-func (s *Service) abortTargetResumableReceiveState(
-	ctx context.Context,
-	target *clusterModels.BackupTarget,
-	destSuffix string,
-) (string, error) {
-	if target == nil {
-		return "", fmt.Errorf("replication_target_required")
-	}
-
-	targetDataset := targetDatasetPath(target.BackupRoot, destSuffix)
-	if targetDataset == "" {
-		return "", fmt.Errorf("replication_target_dataset_required")
-	}
-
-	output, err := s.runTargetSSH(ctx, target, "zfs", "receive", "-A", targetDataset)
-	if err != nil && !isReplicationResumeAbortNoopError(err) {
-		return output, err
-	}
-
-	return output, nil
-}
-
 func (s *Service) replicationSourceDatasets(ctx context.Context, policy *clusterModels.ReplicationPolicy) ([]string, error) {
 	if policy == nil {
 		return nil, fmt.Errorf("policy_required")

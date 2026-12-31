@@ -110,6 +110,7 @@ under sponsorship from the FreeBSD Foundation.
 		includeImages: original?.includeImages ?? false,
 		enabled: original?.enabled ?? true
 	});
+	let draftTarget = $derived(targets.find((target) => String(target.id) === draft.targetId));
 	const touched = new SvelteSet<Field>();
 	let attempted = $state(false);
 	let saving = $state(false);
@@ -838,6 +839,9 @@ under sponsorship from the FreeBSD Foundation.
 				help="Only enabled jobs run on their schedule. You can still run a disabled job by hand."
 				checked={draft.enabled}
 				disabled={saving}
+				blocked={!draft.enabled && draftTarget && !draftTarget.enabled
+					? `Enable the target ${draftTarget.name} first`
+					: ''}
 				onChange={(value) => (draft.enabled = value)}
 			/>
 		</div>

@@ -12,6 +12,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path"
 	"slices"
 	"sort"
 	"strings"
@@ -40,7 +41,7 @@ func (s *Service) runBackupJobCore(
 	}
 	backupEventCreated := false
 	defer func() {
-		if backupEventCreated || s.TelemetryDB == nil {
+		if backupEventCreated || s.TelemetryDB == nil || errors.Is(resultErr, errBackupReceiveInProgress) {
 			return
 		}
 
@@ -284,6 +285,11 @@ func (s *Service) runBackupJobCore(
 	if err := s.validateBackupScopesDoNotOverlapTarget(ctx, job, backupScopes); err != nil {
 		return fmt.Errorf("backup_scope_validation_failed: %w", err)
 	}
+	if receiving, err := s.liveTargetReceive(ctx, &job.Target, backupScopes); err != nil {
+		logger.L.Debug().Err(err).Uint("job_id", job.ID).Msg("backup_live_receive_check_inconclusive")
+	} else if receiving != "" {
+		return fmt.Errorf("%w: %s", errBackupReceiveInProgress, receiving)
+	}
 	eventTargetEndpoint, err := canonicalZeltaEndpoint(&job.Target, destSuffix)
 	if err != nil {
 		return err
@@ -456,23 +462,13 @@ func (s *Service) runBackupJobCore(
 
 	failed, runErr := s.sendBackupScopes(ctx, job, backupScopes, event.ID, snapshotName, note)
 
-	if runErr != nil && isReplicationResumeStateError(runErr) {
-		logger.L.Info().
-			Uint("job_id", job.ID).
-			Str("source", failed.sourceDataset).
-			Str("target", job.Target.ZeltaEndpoint(failed.destSuffix)).
-			Err(runErr).
-			Msg("backup_resume_state_abort_starting")
-		abortOut, abortErr := s.abortTargetResumableReceiveState(ctx, &job.Target, failed.destSuffix)
-		note(abortOut)
-		if abortErr != nil {
-			runErr = fmt.Errorf("backup_resume_abort_failed: %w (original: %v)", abortErr, runErr)
-		} else {
-			failed, runErr = s.sendBackupScopes(ctx, job, backupScopes, event.ID, snapshotName, note)
-		}
+	if isBackupReceiveBusyError(runErr) {
+		runErr = fmt.Errorf(
+			"%w: %s: %v", errBackupReceiveInProgress, job.Target.ZeltaEndpoint(failed.destSuffix), runErr,
+		)
 	}
 
-	if runErr != nil && shouldAutoRotateBackupErrorCode(runErr.Error()) {
+	if runErr != nil && !errors.Is(runErr, errBackupReceiveInProgress) && shouldAutoRotateBackupErrorCode(runErr.Error()) {
 		logger.L.Info().
 			Uint("job_id", job.ID).
 			Str("source", failed.sourceDataset).
@@ -701,6 +697,13 @@ func (s *Service) sendBackupScopes(
 			ctx, &job.Target, scope.sourceDataset, scope.destSuffix, eventID, snapshotName, job.Recursive,
 		)
 		note(output)
+		if err == nil && targetsResumedRegex.MatchString(output) {
+			note("backup_resumed_previous_transfer: sending " + scope.sourceDataset + "@" + snapshotName)
+			output, err = s.backupWithEventProgressSnapshotNameRecursive(
+				ctx, &job.Target, scope.sourceDataset, scope.destSuffix, eventID, snapshotName, job.Recursive,
+			)
+			note(output)
+		}
 		if err == nil {
 			if code := backupOutputErrorCode(output); code != "" {
 				err = errors.New(code)
@@ -711,6 +714,60 @@ func (s *Service) sendBackupScopes(
 		}
 	}
 	return backupScope{}, nil
+}
+
+var errBackupReceiveInProgress = errors.New("backup_receive_in_progress")
+
+const backupReceiveRetryDelay = 5 * time.Minute
+
+func isBackupReceiveBusyError(err error) bool {
+	if err == nil {
+		return false
+	}
+	lower := strings.ToLower(err.Error())
+	return isReplicationResumeStateError(err) ||
+		(strings.Contains(lower, "cannot receive") && strings.Contains(lower, "dataset is busy"))
+}
+
+func (s *Service) liveTargetReceive(
+	ctx context.Context,
+	target *clusterModels.BackupTarget,
+	scopes []backupScope,
+) (string, error) {
+	output, err := s.runTargetSSH(ctx, target, "ps", "-A", "-ww", "-o", "args=")
+	if err != nil {
+		return "", err
+	}
+	datasets := make([]string, 0, len(scopes))
+	for _, scope := range scopes {
+		datasets = append(datasets, targetDatasetPath(target.BackupRoot, scope.destSuffix))
+	}
+	return liveReceiveDataset(output, datasets), nil
+}
+
+func liveReceiveDataset(processes string, datasets []string) string {
+	unquote := strings.NewReplacer("'", " ", "\"", " ")
+	for _, line := range strings.Split(processes, "\n") {
+		fields := strings.Fields(unquote.Replace(line))
+		receive := false
+		for i := 1; i < len(fields); i++ {
+			if (fields[i] == "recv" || fields[i] == "receive") && path.Base(fields[i-1]) == "zfs" {
+				receive = true
+				break
+			}
+		}
+		if !receive {
+			continue
+		}
+		for _, field := range fields {
+			for _, dataset := range datasets {
+				if dataset != "" && (field == dataset || strings.HasPrefix(field, dataset+"/")) {
+					return dataset
+				}
+			}
+		}
+	}
+	return ""
 }
 
 func (s *Service) reseedDivergedBackupScope(

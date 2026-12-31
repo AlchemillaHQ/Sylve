@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import { createGroup, deleteGroup, listGroups, updateGroupMembers } from '$lib/api/auth/groups';
 	import { listUsers } from '$lib/api/auth/local';
 	import AlertDialog from '$lib/components/custom/Dialog/Alert.svelte';
@@ -330,6 +331,8 @@
 		}
 	);
 </script>
+
+<svelte:head><title>Unix Groups · {page.params.node}</title></svelte:head>
 
 {#snippet button(type: string)}
 	{#if activeRows && activeRows.length === 1 && !activeRows[0].user}

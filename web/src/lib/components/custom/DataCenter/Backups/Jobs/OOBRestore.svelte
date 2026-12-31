@@ -150,6 +150,17 @@
 		return out;
 	});
 
+	let nodeOnlineById = $derived.by(() => {
+		const out: Record<string, boolean> = {};
+		for (const node of nodes) out[node.nodeUUID] = node.status === 'online';
+		return out;
+	});
+
+	function restoreNodeOption(id: string, label: string) {
+		const online = nodeOnlineById[id] ?? false;
+		return { value: id, label: online ? label : `${label} (Offline)`, disabled: !online };
+	}
+
 	let restoreNodeOptions = $derived.by(() => {
 		const detailsNodes = clusterDetails?.nodes || [];
 		if (detailsNodes.length > 0) {
@@ -157,13 +168,10 @@
 				.filter((node) => node.suffrage === 'voter')
 				.map((node) => {
 					const hostname = nodeNameById[node.id] || node.id;
-					return {
-						value: node.id,
-						label: node.isLeader ? `${hostname} (Leader)` : hostname
-					};
+					return restoreNodeOption(node.id, node.isLeader ? `${hostname} (Leader)` : hostname);
 				});
 		}
-		return nodes.map((node) => ({ value: node.nodeUUID, label: node.hostname }));
+		return nodes.map((node) => restoreNodeOption(node.nodeUUID, node.hostname));
 	});
 
 	let restoreTargetDatasetGroups = $derived.by(() => {
@@ -499,9 +507,10 @@
 		clusterDetails = null;
 
 		const details = await loadRestoreClusterDetails();
-		restoreNodeId = restoreNodeOptions.some((option) => option.value === details?.nodeId)
+		const usableNodes = restoreNodeOptions.filter((option) => !option.disabled);
+		restoreNodeId = usableNodes.some((option) => option.value === details?.nodeId)
 			? details?.nodeId || ''
-			: restoreNodeOptions[0]?.value || '';
+			: usableNodes[0]?.value || '';
 		void loadRestorePools();
 
 		if (!targetId) {

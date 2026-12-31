@@ -96,6 +96,8 @@
 	}
 </script>
 
+<svelte:head><title>Groups · Data Center</title></svelte:head>
+
 <div class="flex h-full flex-col overflow-hidden">
 	<div class="flex h-10 w-full items-center gap-2 border-b p-2">
 		<Search bind:query />

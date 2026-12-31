@@ -239,6 +239,8 @@ under sponsorship from the FreeBSD Foundation.
 	);
 </script>
 
+<svelte:head><title>Storage Pools · {page.params.node}</title></svelte:head>
+
 {#snippet button(type: string)}
 	{#if activeRow && Object.keys(activeRow).length > 0}
 		{#if typeof activeRow.name === 'string' && isPool(pools.current, activeRow.name)}

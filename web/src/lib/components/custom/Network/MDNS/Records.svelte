@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import {
 		getMdnsRecords,
 		createMdnsRecord,
@@ -228,6 +229,8 @@
 
 	let canEdit = $derived(selectedRecord !== null && !selectedRecord.managed);
 </script>
+
+<svelte:head><title>mDNS Records · {page.params.node}</title></svelte:head>
 
 {#snippet button(type: string)}
 	{#if activeRow !== null && activeRow.length === 1}

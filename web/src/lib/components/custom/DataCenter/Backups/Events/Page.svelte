@@ -375,7 +375,13 @@
 	let query = $state('');
 	let activeRows: Row[] | null = $state(null);
 
-	let details = $state({ open: false, eventId: 0, nodeId: '', error: '' });
+	let details = $state({
+		open: false,
+		eventId: 0,
+		nodeId: '',
+		error: '',
+		row: null as BackupEvent | null
+	});
 
 	const eventDetails = resource(
 		[() => details.eventId, () => details.nodeId],
@@ -402,6 +408,7 @@
 			details.eventId = eventId;
 			details.nodeId = selectedNodeId;
 			details.error = '';
+			details.row = rows[0] as unknown as BackupEvent;
 			details.open = true;
 		}
 	);
@@ -421,6 +428,7 @@
 				details.eventId = 0;
 				details.nodeId = '';
 				details.error = '';
+				details.row = null;
 				closeTimeout = null;
 			}, 200);
 		}
@@ -430,17 +438,22 @@
 		return status === 'running' || status === 'queued';
 	}
 
+	let loaded = $derived(
+		eventDetails.current?.event?.id === details.eventId ? eventDetails.current : null
+	);
+	let shownEvent = $derived(loaded?.event ?? details.row);
+
 	useInterval(2000, {
 		callback: () => {
 			if (!storage.visible || !details.open || details.eventId <= 0) return;
-			if (eventActive(eventDetails.current?.event?.status)) eventDetails.refetch();
+			if (eventActive(loaded?.event?.status)) eventDetails.refetch();
 		}
 	});
 
 	// A run that finishes while it's open shows its outcome in the table too.
 	let watchedStatus = '';
 	watch(
-		() => eventDetails.current?.event?.status,
+		() => loaded?.event?.status,
 		(status) => {
 			if (details.open && eventActive(watchedStatus) && status && !eventActive(status)) {
 				reload = true;
@@ -457,7 +470,7 @@
 	);
 
 	let progressPercent = $derived.by((): number | null => {
-		const current = eventDetails.current;
+		const current = loaded;
 		if (!current) return null;
 		if (current.event?.status === 'success') return 100;
 		const percent = current.progressPercent;
@@ -489,6 +502,8 @@
 		}
 	}
 </script>
+
+<svelte:head><title>Backup Events · Data Center</title></svelte:head>
 
 <div class="flex h-full w-full flex-col">
 	<div class="flex h-10 w-full items-center justify-between border-b p-2">
@@ -558,12 +573,12 @@
 			<div class="rounded-md border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-500">
 				{details.error}
 			</div>
-		{:else if eventDetails.current?.event}
-			{@const event = eventDetails.current.event}
+		{:else if shownEvent}
+			{@const event = shownEvent}
 			{@const action = actionMeta(event.mode)}
 			{@const guest = eventGuest(event)}
 			{@const restorePoint = eventRestorePoint(event)}
-			{@const finalizing = eventDetails.current.phase === 'finalizing' && eventActive(event.status)}
+			{@const finalizing = loaded?.phase === 'finalizing' && eventActive(event.status)}
 			{@const status = finalizing
 				? { icon: 'mdi:sync', label: 'Finalizing', className: 'text-blue-500' }
 				: eventStatusMeta(event.status)}
@@ -630,16 +645,14 @@
 					</table>
 				</div>
 
-				{#if eventActive(event.status) || eventDetails.current.movedBytes}
+				{#if eventActive(event.status) || loaded?.movedBytes}
 					<div class="rounded-md border p-3">
 						<div class="mb-2 flex items-center justify-between">
 							<span class="font-medium">Transfer</span>
 							<span class="text-muted-foreground">
-								{eventDetails.current.movedBytes
-									? formatBytesBinary(eventDetails.current.movedBytes)
-									: '-'}
-								{#if eventDetails.current.totalBytes}
-									of about {formatBytesBinary(eventDetails.current.totalBytes)}
+								{loaded?.movedBytes ? formatBytesBinary(loaded.movedBytes) : '-'}
+								{#if loaded?.totalBytes}
+									of about {formatBytesBinary(loaded.totalBytes)}
 								{/if}
 								{#if progressPercent !== null}
 									· {Math.round(progressPercent)}%
@@ -679,15 +692,16 @@
 							size="sm"
 							variant="outline"
 							class="h-6"
-							disabled={!event.output}
+							disabled={!loaded || !event.output}
 							onclick={() => copyText(event.output || '', 'Log')}
 						>
 							Copy
 						</Button>
 					</div>
 					<pre
-						class="m-0 max-h-72 overflow-auto whitespace-pre-wrap break-all bg-muted/30 p-2 font-mono text-xs">{event.output ||
-							'No output recorded.'}</pre>
+						class="m-0 max-h-72 overflow-auto whitespace-pre-wrap break-all bg-muted/30 p-2 font-mono text-xs">{loaded
+							? event.output || 'No output recorded.'
+							: 'Loading...'}</pre>
 				</div>
 			</div>
 		{:else}

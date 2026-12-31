@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import {
 		bulkDeleteFirewallNATRules,
 		deleteFirewallNATRule,
@@ -572,6 +573,8 @@
 		};
 	});
 </script>
+
+<svelte:head><title>NAT Rules · {page.params.node}</title></svelte:head>
 
 {#snippet button(type: string)}
 	{#if activeRow !== null && activeRow.length === 1}

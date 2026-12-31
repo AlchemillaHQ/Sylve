@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import {
 		addLUN,
 		addPortal,
@@ -392,6 +393,8 @@
 		}
 	});
 </script>
+
+<svelte:head><title>iSCSI Targets · {page.params.node}</title></svelte:head>
 
 {#snippet targetForm(title: string, onSubmit: () => void, submitLabel: string)}
 	<Dialog.Header>

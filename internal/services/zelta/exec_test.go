@@ -19,6 +19,26 @@ import (
 	"time"
 )
 
+func TestZeltaFailureDiagnosticKeepsFailureLines(t *testing.T) {
+	if got := zeltaFailureDiagnostic("  info: short\n"); got != "info: short" {
+		t.Fatalf("short output = %q", got)
+	}
+
+	noise := strings.Repeat("info: checking properties for tank/src/child\n", 200)
+	failure := "error: cannot receive incremental stream: destination tank/dst space quota exceeded."
+	warning := "info: warning: cannot send 'tank/src@snap': signal received"
+	got := zeltaFailureDiagnostic(noise + failure + "\n" + noise + warning + "\n{\"replicationErrorCode\": 1}")
+	if got != failure+"\n"+warning {
+		t.Fatalf("long output = %q", got)
+	}
+
+	tail := noise + "notice: last line"
+	got = zeltaFailureDiagnostic(tail)
+	if !strings.HasPrefix(got, "...") || !strings.HasSuffix(got, "notice: last line") || len(got) != 4096+3 {
+		t.Fatalf("long output without failures kept %d bytes: %q...", len(got), got[:40])
+	}
+}
+
 func TestRunZeltaCancelKillsChildProcesses(t *testing.T) {
 	dir := t.TempDir()
 	ZeltaInstallDir = dir

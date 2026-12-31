@@ -619,6 +619,8 @@
 	}
 </script>
 
+<svelte:head><title>Cluster · Data Center</title></svelte:head>
+
 {#snippet button(type: string, icon: string, title: string, disabled: boolean, blocked = '')}
 	<Button
 		onclick={() => {

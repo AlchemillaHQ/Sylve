@@ -284,6 +284,8 @@
 	const resourceChartBoxClass = 'h-35 w-50';
 </script>
 
+<svelte:head><title>Summary · Data Center</title></svelte:head>
+
 <div class="flex h-full w-full flex-col space-y-4">
 	<div class="px-4 pt-4">
 		<Card.Root class="gap-2">

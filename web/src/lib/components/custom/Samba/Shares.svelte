@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import { listGroups } from '$lib/api/auth/groups';
 	import { listUsers } from '$lib/api/auth/local';
 	import { getSambaConfig } from '$lib/api/samba/config';
@@ -296,6 +297,8 @@
 
 	let tableData = $derived(generateTableData(shares.current, datasets.current));
 </script>
+
+<svelte:head><title>Samba Shares · {page.params.node}</title></svelte:head>
 
 {#snippet button(type: string)}
 	{#if activeRows !== null && activeRows.length === 1}

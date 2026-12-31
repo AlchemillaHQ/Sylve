@@ -9,6 +9,7 @@ under sponsorship from the FreeBSD Foundation.
 -->
 
 <script lang="ts">
+	import { page } from '$app/state';
 	import { getInterfaces } from '$lib/api/network/iface';
 	import { getHostInterfaceL3 } from '$lib/api/network/ifaceL3';
 	import { getNetworkObjects } from '$lib/api/network/object';
@@ -1040,6 +1041,8 @@ under sponsorship from the FreeBSD Foundation.
 		}
 	);
 </script>
+
+<svelte:head><title>Standard Switches · {page.params.node}</title></svelte:head>
 
 {#snippet button(type: string)}
 	{#if activeRow && Object.keys(activeRow).length > 0}

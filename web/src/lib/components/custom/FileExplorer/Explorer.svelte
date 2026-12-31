@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import { handleAPIResponse } from '$lib/api/common';
 	import {
 		addFileOrFolder,
@@ -475,6 +476,8 @@
 		}
 	}
 </script>
+
+<svelte:head><title>Explorer · {page.params.node}</title></svelte:head>
 
 <div class="flex h-full">
 	<div class="flex flex-1 flex-col">

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import { getGuardProtections, getGuardSettings } from '$lib/api/services/guard';
 	import NeverBanForm from '$lib/components/custom/Services/Guard/NeverBanForm.svelte';
 	import ProtectionForm from '$lib/components/custom/Services/Guard/ProtectionForm.svelte';
@@ -160,6 +161,8 @@
 		}))
 	});
 </script>
+
+<svelte:head><title>Guard Settings · {page.params.node}</title></svelte:head>
 
 <div class="flex h-full w-full flex-col">
 	<div class="flex h-10 w-full items-center gap-2 border-b p-2">

@@ -17,6 +17,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"syscall"
@@ -135,6 +136,26 @@ func zeltaShareDir() string {
 	}
 
 	return filepath.Join(zeltaInstallDir, "share", "zelta")
+}
+
+var zeltaFailureLineRegex = regexp.MustCompile(`^(error|warning|info: warning):|^cannot `)
+
+func zeltaFailureDiagnostic(output string) string {
+	const limit = 4096
+	output = strings.TrimSpace(output)
+	if len(output) <= limit {
+		return output
+	}
+	var failures []string
+	for _, line := range strings.Split(output, "\n") {
+		if line = strings.TrimSpace(line); zeltaFailureLineRegex.MatchString(line) {
+			failures = append(failures, line)
+		}
+	}
+	if len(failures) == 0 {
+		return "..." + output[len(output)-limit:]
+	}
+	return remoteexec.SSHDiagnostic(strings.Join(failures, "\n"))
 }
 
 func runZeltaWithEnvStreaming(
@@ -260,7 +281,7 @@ func runZeltaWithEnvStreaming(
 	finalOutput := strings.TrimSpace(output.String())
 
 	if waitErr != nil {
-		return finalOutput, fmt.Errorf("zelta_failed: %s: %s", waitErr, remoteexec.SSHDiagnostic(finalOutput))
+		return finalOutput, fmt.Errorf("zelta_failed: %s: %s", waitErr, zeltaFailureDiagnostic(finalOutput))
 	}
 
 	return finalOutput, nil

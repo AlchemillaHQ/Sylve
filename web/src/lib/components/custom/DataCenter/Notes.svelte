@@ -195,6 +195,8 @@
 	let query: string = $state('');
 </script>
 
+<svelte:head><title>Notes · Data Center</title></svelte:head>
+
 {#snippet button(type: string)}
 	{#if activeRow !== null && activeRow.length === 1}
 		{#if type === 'view-note'}

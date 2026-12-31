@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import {
 		getDHCPRanges,
 		getLeases,
@@ -305,6 +306,8 @@
 		return { columns, rows };
 	});
 </script>
+
+<svelte:head><title>DHCP Leases · {page.params.node}</title></svelte:head>
 
 {#snippet button(type: 'delete' | 'edit')}
 	{#if activeRows !== null && activeRows.length === 1}

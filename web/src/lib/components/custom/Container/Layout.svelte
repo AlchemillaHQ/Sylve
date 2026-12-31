@@ -2,6 +2,7 @@
 	import { invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import { storage } from '$lib';
+	import { capitalizeFirstLetter } from '$lib/utils/string';
 	import { getNodesResult } from '$lib/api/cluster/cluster';
 	import {
 		containerAction,
@@ -171,6 +172,9 @@
 	setContext('containerSummaryBar', summaryBar);
 
 	let section = $derived(page.url.pathname.split('/')[4] ?? 'summary');
+	let pageTitle = $derived(
+		`${capitalizeFirstLetter(section || 'summary')} · ${containerTitle(current) || data.ocId}`
+	);
 	let inFlight = $state(false);
 	let deleteDialog = $state({ open: false, volumes: false, stack: false });
 	const stackMembers = resource(
@@ -246,6 +250,8 @@
 		await useSafeGoto(`/${data.node}/summary`);
 	}
 </script>
+
+<svelte:head><title>{pageTitle}</title></svelte:head>
 
 <div class="flex h-full min-h-0 w-full flex-col">
 	<div class="flex h-10 w-full shrink-0 items-center justify-between gap-1 border p-4">

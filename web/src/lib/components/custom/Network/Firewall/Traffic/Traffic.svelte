@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import {
 		bulkDeleteFirewallTrafficRules,
 		deleteFirewallTrafficRule,
@@ -518,6 +519,8 @@
 		};
 	});
 </script>
+
+<svelte:head><title>Traffic Rules · {page.params.node}</title></svelte:head>
 
 {#snippet button(type: string)}
 	{#if activeRow !== null && activeRow.length === 1}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import { getFirewallLiveLogs } from '$lib/api/network/firewall';
 	import TreeTableInfinite, {
 		type InfiniteTableControl
@@ -256,6 +257,8 @@
 		};
 	});
 </script>
+
+<svelte:head><title>Firewall Logs · {page.params.node}</title></svelte:head>
 
 <div class="flex h-full w-full flex-col">
 	<div class="flex h-10 w-full items-center gap-2 border-b p-2">

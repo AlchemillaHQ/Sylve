@@ -115,7 +115,7 @@ func TestJobRunnerWakesForEnqueuedAndFinishedJobs(t *testing.T) {
 	}()
 
 	enqueue := func(name string) {
-		if err := createJobMessage(ctx, queue, name, nil); err != nil {
+		if err := createJobMessage(ctx, queue, name, nil, 0); err != nil {
 			t.Fatalf("enqueue %s: %v", name, err)
 		}
 		runner.notify()
@@ -145,7 +145,7 @@ func TestJobRunnerHandlerErrorRetriesByDefault(t *testing.T) {
 		attempts++
 		return errors.New("retry me")
 	})
-	if err := createJobMessage(context.Background(), queue, "retry-job", nil); err != nil {
+	if err := createJobMessage(context.Background(), queue, "retry-job", nil, 0); err != nil {
 		t.Fatalf("enqueue retry job: %v", err)
 	}
 
@@ -166,7 +166,7 @@ func TestJobRunnerLogsHumanReadableDuration(t *testing.T) {
 	log := &recordingJobLogger{}
 	runner.log = log
 	runner.Register("duration-job", func(context.Context, []byte) error { return nil })
-	if err := createJobMessage(context.Background(), queue, "duration-job", nil); err != nil {
+	if err := createJobMessage(context.Background(), queue, "duration-job", nil, 0); err != nil {
 		t.Fatalf("enqueue duration job: %v", err)
 	}
 
@@ -201,7 +201,7 @@ func TestJobRunnerHandlerErrorConsumeDeletesMessage(t *testing.T) {
 		attempts++
 		return errors.New("recorded operational failure")
 	})
-	if err := createJobMessage(context.Background(), queue, "one-attempt-job", nil); err != nil {
+	if err := createJobMessage(context.Background(), queue, "one-attempt-job", nil, 0); err != nil {
 		t.Fatalf("enqueue one-attempt job: %v", err)
 	}
 
@@ -227,7 +227,7 @@ func TestJobRunnerHandlerPanicRetriesByDefault(t *testing.T) {
 		attempts++
 		panic("retry panic")
 	})
-	if err := createJobMessage(context.Background(), queue, "retry-panic-job", nil); err != nil {
+	if err := createJobMessage(context.Background(), queue, "retry-panic-job", nil, 0); err != nil {
 		t.Fatalf("enqueue retry panic job: %v", err)
 	}
 
@@ -250,7 +250,7 @@ func TestJobRunnerHandlerPanicConsumeDeletesMessage(t *testing.T) {
 		attempts++
 		panic("consume panic")
 	})
-	if err := createJobMessage(context.Background(), queue, "consume-panic-job", nil); err != nil {
+	if err := createJobMessage(context.Background(), queue, "consume-panic-job", nil, 0); err != nil {
 		t.Fatalf("enqueue consume panic job: %v", err)
 	}
 
@@ -283,7 +283,7 @@ func TestJobRunnerConsumesCorruptGobMessage(t *testing.T) {
 
 func TestJobRunnerConsumesUnregisteredJobMessage(t *testing.T) {
 	sqlDB, queue, runner := newJobRunnerErrorPolicyTestHarness(t)
-	if err := createJobMessage(context.Background(), queue, "removed-job-name", nil); err != nil {
+	if err := createJobMessage(context.Background(), queue, "removed-job-name", nil, 0); err != nil {
 		t.Fatalf("enqueue unregistered job message: %v", err)
 	}
 
@@ -363,7 +363,7 @@ func TestJobRunnerCancelsInFlightJobsDuringShutdown(t *testing.T) {
 		close(runnerDone)
 	}()
 
-	if err := createJobMessage(context.Background(), queue, "long-job", nil); err != nil {
+	if err := createJobMessage(context.Background(), queue, "long-job", nil, 0); err != nil {
 		t.Fatalf("failed to enqueue job: %v", err)
 	}
 	select {

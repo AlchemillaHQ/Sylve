@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import { storage } from '$lib';
 	import {
 		deinitWireGuardServer,
@@ -371,6 +372,8 @@
 		});
 	}
 </script>
+
+<svelte:head><title>WireGuard Server · {page.params.node}</title></svelte:head>
 
 <div class="space-y-4 p-4">
 	{#if serviceDisabled}

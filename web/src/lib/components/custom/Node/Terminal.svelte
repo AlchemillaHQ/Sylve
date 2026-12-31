@@ -318,6 +318,8 @@
 	});
 </script>
 
+<svelte:head><title>Terminal · {page.params.node}</title></svelte:head>
+
 <div class="flex h-full w-full flex-col">
 	<div class="bg-background flex h-10 w-full items-center gap-2 border p-4">
 		{#if isDemoMode ? !cState.current : ws?.readyState === WebSocket.OPEN}

@@ -5,6 +5,7 @@
 	import { resolve } from '$app/paths';
 	import { setContext, untrack } from 'svelte';
 	import { page } from '$app/state';
+	import { capitalizeFirstLetter } from '$lib/utils/string';
 	import { deleteJail, getJailState, getSimpleJailByCTID, jailAction } from '$lib/api/jail/jail';
 	import LoadingDialog from '$lib/components/custom/Dialog/Loading.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -353,6 +354,10 @@
 		}
 	}
 </script>
+
+<svelte:head>
+	<title>{capitalizeFirstLetter(jailChildRoute || 'summary')} · {jail.current?.name || ctId}</title>
+</svelte:head>
 
 <div class="flex h-full min-h-0 w-full flex-col">
 	<div class="flex h-10 w-full shrink-0 items-center justify-between gap-1 border p-4">

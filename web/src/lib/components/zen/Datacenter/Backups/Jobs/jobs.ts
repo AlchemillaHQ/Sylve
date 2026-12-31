@@ -277,6 +277,19 @@ export function jobInput(job: BackupJob, change: Partial<BackupJobInput> = {}): 
 }
 
 const REASONS: [RegExp, string][] = [
+	[
+		/backup_receive_in_progress/,
+		'The target was still receiving an earlier run. It retries in a few minutes.'
+	],
+	[/quota exceeded/, 'The target dataset is over its quota'],
+	[/cannot receive[^\n]*(out of space|no space left)/, 'The target is out of space'],
+	[/out of space|no space left/, 'A pool is out of space'],
+	[/dataset is busy/, 'A dataset was busy. Try again shortly.'],
+	[/backup_manifest_/, 'Sylve couldn’t verify the backup on the target'],
+	[
+		/permission denied(?! \(|, please)/,
+		'The target user isn’t allowed to run a ZFS command Sylve needs'
+	],
 	[/reserved_managed_scope/, 'Pool roots and Sylve’s own datasets can’t be backed up as a dataset'],
 	[/contains_managed_guest/, 'It holds a jail, VM or container. Back that up instead.'],
 	[/_backup_requires_recursive/, 'This backup has to include child datasets'],

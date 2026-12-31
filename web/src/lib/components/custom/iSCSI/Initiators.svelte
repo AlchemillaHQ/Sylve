@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import {
 		connectInitiator,
 		createInitiator,
@@ -270,6 +271,8 @@
 		}
 	});
 </script>
+
+<svelte:head><title>iSCSI Initiators · {page.params.node}</title></svelte:head>
 
 {#snippet initiatorForm(
 	title: string,

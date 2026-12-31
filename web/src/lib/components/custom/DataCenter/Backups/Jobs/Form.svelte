@@ -118,6 +118,9 @@
 			label: target.enabled ? target.name : `${target.name} (Disabled)`
 		}))
 	);
+	let formTargetDisabled = $derived(
+		targets.find((target) => String(target.id) === form.targetId)?.enabled === false
+	);
 
 	let runnerNodes = $derived.by(() => {
 		if (standaloneMode) return nodes;
@@ -130,7 +133,8 @@
 	let nodeOptions = $derived.by(() => {
 		const options = runnerNodes.map((node) => ({
 			value: node.nodeUUID,
-			label: node.status === 'online' ? node.hostname : `${node.hostname} (Offline)`
+			label: node.status === 'online' ? node.hostname : `${node.hostname} (Offline)`,
+			disabled: node.status !== 'online'
 		}));
 		return standaloneMode ? options : [{ value: '', label: 'Select a node' }, ...options];
 	});
@@ -1022,6 +1026,7 @@
 				<CustomCheckbox
 					label="Enabled"
 					bind:checked={form.enabled}
+					disabled={!form.enabled && formTargetDisabled}
 					classes="flex items-center gap-2"
 				/>
 

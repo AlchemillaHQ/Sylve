@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import { getJWTClaims } from '$lib/api/auth';
 	import { listGroups } from '$lib/api/auth/groups';
 	import { deleteUser, listUsers } from '$lib/api/auth/local';
@@ -215,6 +216,8 @@
 		}
 	);
 </script>
+
+<svelte:head><title>Users · {page.params.node}</title></svelte:head>
 
 {#snippet button(type: string)}
 	{#if activeRows && activeRows.length === 1}

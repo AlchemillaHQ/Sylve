@@ -268,6 +268,10 @@ func QueueRegisterNoPayload(name string, fn func(ctx context.Context) error) {
 }
 
 func Enqueue(ctx context.Context, name string, body []byte) error {
+	return enqueueAfter(ctx, name, body, 0)
+}
+
+func enqueueAfter(ctx context.Context, name string, body []byte, delay time.Duration) error {
 	setupQueueMu.RLock()
 	defer setupQueueMu.RUnlock()
 
@@ -285,7 +289,7 @@ func Enqueue(ctx context.Context, name string, body []byte) error {
 		return fmt.Errorf("queue_lane_not_available")
 	}
 
-	if err := createJobMessage(ctx, q, name, body); err != nil {
+	if err := createJobMessage(ctx, q, name, body, delay); err != nil {
 		return err
 	}
 	if runner := laneRunners[laneID]; runner != nil {
@@ -300,6 +304,14 @@ func EnqueueJSON[T any](ctx context.Context, name string, payload T) error {
 		return err
 	}
 	return Enqueue(ctx, name, b)
+}
+
+func EnqueueJSONAfter[T any](ctx context.Context, name string, payload T, delay time.Duration) error {
+	b, err := json.Marshal(payload)
+	if err != nil {
+		return err
+	}
+	return enqueueAfter(ctx, name, b, delay)
 }
 
 func EnqueueNoPayload(ctx context.Context, name string) error {

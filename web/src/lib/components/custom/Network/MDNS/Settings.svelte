@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import { getMdnsSettings } from '$lib/api/network/mdns';
 	import { getInterfaces } from '$lib/api/network/iface';
 	import { getSwitches } from '$lib/api/network/switch';
@@ -159,6 +160,8 @@
 		return { columns, rows };
 	});
 </script>
+
+<svelte:head><title>mDNS Settings · {page.params.node}</title></svelte:head>
 
 <div class="flex h-full w-full flex-col">
 	<div class="flex h-10 w-full items-center gap-2 border-b p-2">

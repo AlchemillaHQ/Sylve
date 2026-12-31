@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import { getInterfaces } from '$lib/api/network/iface';
 	import { getSwitches } from '$lib/api/network/switch';
 	import { getSambaConfig } from '$lib/api/samba/config';
@@ -193,6 +194,8 @@
 	let query = $state('');
 	let modalOpen = $state(false);
 </script>
+
+<svelte:head><title>Samba Settings · {page.params.node}</title></svelte:head>
 
 <div class="flex h-full w-full flex-col">
 	<div class="flex h-10 w-full items-center gap-2 border-b p-2">

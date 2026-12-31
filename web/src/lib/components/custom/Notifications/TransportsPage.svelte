@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import {
 		deleteNotificationTransport,
 		getNotificationTransports,
@@ -140,6 +141,8 @@
 		}
 	}
 </script>
+
+<svelte:head><title>Transports · {page.params.node}</title></svelte:head>
 
 {#snippet button(type: string)}
 	{#if activeRows && activeRows.length === 1}

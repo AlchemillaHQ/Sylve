@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import { getDHCPConfig } from '$lib/api/network/dhcp';
 	import { getSwitches } from '$lib/api/network/switch';
 	import Config from '$lib/components/custom/Network/DHCP/Config.svelte';
@@ -154,6 +155,8 @@
 	let activeRows: Row[] | null = $state(null);
 	let modalOpen = $state(false);
 </script>
+
+<svelte:head><title>DHCP Settings · {page.params.node}</title></svelte:head>
 
 <div class="flex h-full w-full flex-col">
 	<div class="flex h-10 w-full items-center gap-2 border-b p-2">

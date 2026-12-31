@@ -1861,6 +1861,8 @@
 	});
 </script>
 
+<svelte:head><title>Policies · Data Center</title></svelte:head>
+
 {#snippet actionButtons(type: string)}
 	{#if type === 'failover' && selectedPolicyId > 0}
 		{@render toolbarButton(

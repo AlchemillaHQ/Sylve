@@ -260,6 +260,8 @@ under sponsorship from the FreeBSD Foundation.
 	});
 </script>
 
+<svelte:head><title>Terminal · {node}</title></svelte:head>
+
 <svelte:window onbeforeunload={beforeUnload} />
 
 <div class="flex h-full min-h-96 flex-col px-4 pt-3 pb-4 md:px-5 md:pb-5">

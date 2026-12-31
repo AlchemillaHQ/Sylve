@@ -279,10 +279,10 @@ func (r *jobRunner) deleteMessage(id goqite.ID) error {
 	return r.queue.Delete(deleteCtx, id)
 }
 
-func createJobMessage(ctx context.Context, q *goqite.Queue, name string, m []byte) error {
+func createJobMessage(ctx context.Context, q *goqite.Queue, name string, m []byte, delay time.Duration) error {
 	var buf bytes.Buffer
 	if err := gob.NewEncoder(&buf).Encode(queueJobMessage{Name: name, Message: m}); err != nil {
 		return err
 	}
-	return q.Send(ctx, goqite.Message{Body: buf.Bytes()})
+	return q.Send(ctx, goqite.Message{Body: buf.Bytes(), Delay: delay})
 }
