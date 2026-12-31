@@ -1,59 +1,149 @@
 ---
-title: Targets
-description: Configure and validate SSH and ZFS destinations for Data Center backups.
+title: Backup Targets
+description: Register remote ZFS storage that backup jobs send snapshots to.
 ---
 
-A backup target is the remote ZFS destination that receives data from a backup job. Sylve connects to it over SSH, so the target needs a reachable SSH service, ZFS, and an account whose key can create and write the configured ZFS path.
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
+import overview from './backups-targets-overview.webp';
+import overviewZen from './backups-targets-overview-zen.webp';
+import create from './backups-target-create.webp';
+import createZen from './backups-target-create-zen.webp';
+import validate from './backups-target-validate.webp';
+import validateZen from './backups-target-validate-zen.webp';
+import edit from './backups-target-edit.webp';
+import editZen from './backups-target-edit-zen.webp';
+
+A backup target is a remote ZFS host that backup jobs send snapshots to over SSH. Targets belong to the Data Center, so every node sees the same list and any node can send backups to them. Before adding one, prepare the remote host: Sylve signs in with an SSH key and needs a ZFS dataset there to hold the backups.
+
+<ModeImage
+  commander={overview}
+  zen={overviewZen}
+  alt="Backup Targets table with IPT, Loki, Loki Docs, Loki Docs (old), and NAS, each with its connectivity from ares, hera, and zeus, endpoint, backup root, and description"
+  zenAlt="Zen Backup Targets page listing IPT, Loki, Loki Docs, Loki Docs (old), and NAS with their backup roots, connection state, stored host key, the jobs that use them, and status"
+/>
+
+<Commander inline>The table shows each target's **Status**, its **Connectivity** from each node, **Name**, endpoint (**Target**), **Backup Root**, and **Description**.</Commander><Zen inline>The table shows each target's name and endpoint, **Backup Root**, **Connection** state, stored **Host Key**, the **Jobs** that use it, and **Status**. Use a target's **…** menu for its actions.</Zen>
+
+Viewing targets needs the **Sys.Audit** permission on `/`; adding, changing, testing, and deleting them needs **Sys.Modify** on `/`. <Commander inline>Without it, Commander disables those buttons with the reason **Needs Sys.Modify on /**.</Commander><Zen inline>Without it, Zen disables **New Target** and the target actions and says why.</Zen> Changes go through the cluster leader, so they need a cluster with quorum.
+
+## Prepare the remote host
+
+- Create a key pair without a passphrase, and add the public key to the `authorized_keys` of the account Sylve signs in as. Sylve can't use a key with a passphrase.
+- Decide the backup root: a ZFS dataset on the remote host, such as `tank/sylve-backups`, that holds every backup sent to this target. Sylve can create it for you, but its pool must exist.
+- Give that account the ZFS rights to create, receive into, rename, and destroy datasets under the backup root. Sylve's checks only list the root, so missing rights show up when the first backup fails<Zen inline>, as **The target user isn’t allowed to run a ZFS command Sylve needs**</Zen><Commander inline> with a permission error</Commander>.
+- Let the account run `ps`. Before each backup, Sylve checks the remote host for a receive that's still running, so it doesn't send over it.
 
 ## Add a target
 
-Open **Data Center → Backups → Targets** and select **New**.
-Creating a target checks the SSH connection and backup root before saving it.
-
-![Backup targets table with status, per-node connectivity, target endpoint, backup root, description, and New and Validate actions](./backups-targets-overview.webp)
+<Commander inline>Select **New**, fill in the form, then select **Create**.</Commander><Zen inline>Select **New Target**, fill in the form, then select **Add Target**.</Zen>
 
 | Field | Description |
 | --- | --- |
-| **Name** | A recognizable name for this destination. |
-| **SSH Host** | The target's hostname or IP address. Enter the host only, not `user@host` or a port. |
-| **SSH Port** | SSH port on the target. The default is `22`. |
-| **SSH Private Key** | Private key Sylve uses to authenticate. A new target requires a key. When editing, leave it empty to retain the already stored key. |
-| **Backup Root** | ZFS dataset path that contains backed-up datasets, such as `tank/sylve-backups`. |
-| **Description** | Optional operator-facing context for the target. |
-| **Create Backup Root** | Create the configured root dataset if it does not already exist. |
-| **Enabled** | Allows jobs to use the target. Disable it before deleting it. |
+| **Name** | At least two characters, and unique. Shown in backup jobs, restores, and events. |
+| **SSH Host** | The remote host as `user@host`, or just `host` to sign in as the account Sylve runs as. The host can be a name, an IPv4 address, or an IPv6 address, with or without brackets. Don't add a port. |
+| <Commander inline>**SSH Port**</Commander><Zen inline>**Port**</Zen> | The SSH port, from 1 to 65535. Defaults to `22`. |
+| **SSH Private Key** | The whole private key, including its `BEGIN` and `END` lines. |
+| **Backup Root** | The dataset that holds the backups, starting with its pool name, such as `tank/sylve-backups`. |
+| **Description** | Optional notes, shown with the target. |
+| **Create Backup Root** | Creates the backup root and any missing parents if it doesn't exist. Its pool must exist already. Without it, a missing root stops the target from being added. |
+| **Enabled** | Backup jobs only run against enabled targets. |
 
-![New backup target form with SSH connection details, private key, and remote ZFS backup root](./backups-target-create.webp)
+The SSH host, port, backup root, and the **Create Backup Root** choice can't change later; to back up somewhere else, add another target.
 
-## Validate connectivity per node
+<ModeImage
+  commander={create}
+  zen={createZen}
+  alt="New Backup Target dialog with the name Offsite NAS, SSH host backup@192.0.2.10, port 22, a pasted private key, the backup root tank/sylve-backups, a description, Create Backup Root, and Enabled"
+  zenAlt="Zen New Backup Target dialog filled in with Offsite NAS, backup@192.0.2.10, port 22, the backup root tank/sylve-backups, a private key, a description, and Add Target"
+/>
 
-In a cluster, each participating node needs to be able to reach the target with the configured credentials. Select the node in the validation selector, choose a target, then select **Validate**. The target table shows the selected node's readiness state.
+Before saving, the leader signs in with the key, checks ZFS on the remote host, and checks or creates the backup root. It also stores the remote host's SSH key fingerprint and records its own connection check. The private key is kept in the cluster's shared state and copied to every node, so any node can run backups.
 
-| Connectivity entry | Meaning |
+## Test the connection
+
+<Commander inline>Select a target, then **Validate**.</Commander><Zen inline>Choose **Test Connection** in the target's **…** menu.</Zen> Sylve signs in from every voting node in turn, checks ZFS and the backup root, and records each node's result. No data is sent to the remote host.
+
+<ModeImage
+  commander={validate}
+  zen={validateZen}
+  alt="Loki Docs selected after Validate, with ares, hera, and zeus each checked just now, and the toast Target connectivity validated"
+  zenAlt="Zen Connection Tests by Node popover for Loki Docs showing ares, hera, and zeus connected and tested just now, with the toast Loki Docs: connected from all 3 nodes"
+/>
+
+<Commander>
+
+The **Connectivity** column shows one line per node:
+
+| State | Meaning |
 | --- | --- |
-| **Not checked** | No connection check has been recorded for that node. |
-| **Failed** | The last check failed. Hover over the entry for the error. |
-| **Settings changed** | Target connectivity settings changed after the last check. Validate again. |
-| Relative time | The last check succeeded. Hover over the entry for the exact timestamp. |
+| A time, such as **Just now** | The node's last check passed. |
+| **Not checked** | The node hasn't checked this target yet. |
+| **Failed** | The node's last check failed. Hover over it for the error. |
+| **Settings changed** | The node checked the target before its connection settings changed. Check it again. |
 
-Validation does not send a backup. It is a safe way to check the selected node's path to the remote ZFS target before assigning or running a job.
+</Commander>
 
-Sylve manages SSH host keys separately from system `known_hosts` files. Backup targets store the key after the first successful connection and check it on later connections. If a target's key changes, select **Reset host key** to clear the stored key and run validation again. Cluster-node connections use their published keys automatically.
+<Zen>
 
-VM and jail migrations also validate the destination's access to every target used by an enabled backup job for that guest. The check runs during the initial preflight and again before cutover. Migration is blocked if a required target is missing, disabled, unreachable, or cannot use the configured SSH and ZFS path from the destination node.
+The **Connection** column sums up all nodes; select it to see each node's result.
 
-![Backup target validation showing the selected cluster node and a Ready connectivity result](./backups-target-validate.webp)
+| State | Meaning |
+| --- | --- |
+| **Connected** | Every node's last check passed. |
+| **Not Tested** | At least one node hasn't tested this target yet. |
+| **Needs Testing** | The target's connection settings changed since a node last tested it. |
+| **Failing** | At least one node's last test failed. The reason, such as **The host rejected the SSH key**, is shown with **Technical Details**. |
 
-## Edit, disable, and delete
+</Zen>
 
-Select one row to reveal **Edit** and **Delete**. Changes to host, port, key, or root invalidate previous readiness, so validate again afterwards. Sylve requires a target to be disabled before it can be deleted. This prevents an active destination from disappearing by accident.
+A failing node usually can't reach the host, has a key the host doesn't accept, or can't find the backup root. Fix it and test again. Testing is also a safe way to check a target after changing the remote host or its network.
 
-In **Edit Backup Target**, you can change the name, description, enabled state, and SSH private key. **SSH Host**, **SSH Port**, **Backup Root**, and **Create Backup Root** are fixed after creation; create a new target to change them. Leave the SSH key field empty to keep the stored key.
+### Host keys
 
-To rotate the SSH private key, disable and save the target first, then edit it with a new key. Save key rotation separately from metadata or enabled-state changes. Rotating the key clears existing validation results, so validate again before enabling or using the target.
+Sylve keeps the remote host's SSH key fingerprints separately from the system's `known_hosts`. It stores the fingerprint when the target is added<Zen inline>, and shows it under **Host Key**</Zen>. If the remote host's key changes later, for example after a reinstall, every connection fails<Zen inline> with **The host’s SSH key changed**</Zen>.
 
-Sylve requires a target to be disabled before deletion. Deletion is also blocked while backup jobs reference the target or a restore operation is unfinished.
+When you know the key changed for a good reason, <Commander inline>select the target and choose **Reset host key**</Commander><Zen inline>choose **Reset Host Key…** in the target's menu</Zen>, check the stored fingerprint, and confirm. Sylve forgets the stored key, trusts the one it sees on the next connection, and tests the target from every node again. A reset is only possible while a key is stored, and not while backups or restores use the target.
+
+Before migrating a VM, jail, or container, Sylve also checks that the destination node can reach the targets of the guest's enabled backup jobs, both before starting and again before the switch-over. A target without a stored host key blocks the migration.
+
+## Edit, disable, or replace the key
+
+<Commander>
+
+Select a target and choose **Edit**. You can change its **Name**, **Description**, and **Enabled** setting; the endpoint and backup root are shown but can't change. Change the enabled setting on its own, not together with the name or description.
+
+</Commander>
+
+<Zen>
+
+Select a target's name, or **Edit** in its menu, to change its **Name** and **Description**. The endpoint and backup root are shown but can't change. Use **Disable** and **Enable** in the menu to turn the target off and on; when jobs use it, Zen lists them and asks you to confirm.
+
+</Zen>
+
+<ModeImage
+  commander={edit}
+  zen={editZen}
+  alt="Edit Backup Target dialog for Loki Docs with the name, the fixed SSH host, port, and backup root, the description, Enabled, and Update"
+  zenAlt="Zen Edit Loki Docs dialog with the name, the description, the fixed SSH endpoint and backup root, and Save Changes"
+/>
+
+While a target is disabled, backup jobs that use it skip their runs, nothing can be restored from it, and its disabled jobs can't be enabled. Enabling it again checks the SSH connection and backup root from the leader first.
+
+To replace the SSH key, disable the target first and wait for its backups and restores to finish. <Commander inline>Then edit it again, paste the new key into **SSH Private Key**, and save. Save the key on its own, without other changes; while a key is pasted, **Enabled** stays off.</Commander><Zen inline>Then choose **Replace SSH Key…** in its menu, paste the new key, and select **Replace Key**.</Zen> Sylve signs in with the new key before saving it, so add its public key to the remote host first. The target stays disabled until you enable it.
+
+## Delete a target
+
+<Commander inline>Select a target and choose **Delete**, then **Continue**.</Commander><Zen inline>Choose **Delete** in the target's menu, then **Delete Target**.</Zen> A target can only be deleted when:
+
+- it's disabled;
+- no backup job uses it, enabled or not; delete those jobs first;
+- no restore from it is unfinished;
+- Sylve isn't still creating its backup root.
+
+<Commander inline>Commander disables **Delete** and says which rule stops it.</Commander><Zen inline>Zen disables **Delete** and says which rule stops it.</Zen>
 
 :::caution
-Deleting a target removes its Sylve configuration, not the datasets already stored on the remote ZFS server. Manage retained remote backup data deliberately.
+Deleting a target removes only its settings and stored key from Sylve. The backup datasets and snapshots on the remote host stay. Remove them on the remote host yourself when you no longer need them, after checking that no other system uses that backup root.
 :::
+
+To restore from a target without a job, for example after its job was deleted, use **Restore From Target** on the [Jobs](/guides/data-center/backups/jobs/#restore-from-a-target) page.

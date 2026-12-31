@@ -1,30 +1,75 @@
 ---
 title: Events
-description: Inspect backup runs, transfer progress, output, and failures.
+description: Follow backup and restore runs, their progress, and their errors.
 ---
 
-**Data Center → Backups → Events** is the operational record for backup and restore work. It shows scheduled runs, manual runs, job restores, and out-of-band restores, including the node that ran the work. The newest events appear first.
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
+import overview from './backups-events-overview.webp';
+import overviewZen from './backups-events-overview-zen.webp';
+import progress from './backups-event-progress.webp';
+import progressZen from './backups-event-progress-zen.webp';
+import errorEvent from './backups-event-error.webp';
+import errorEventZen from './backups-event-error-zen.webp';
 
-![Backup events table with successful dataset, jail, and virtual machine backups, source and target labels, filters, and pagination.](./backups-events-overview.webp)
+**Data Center → Backups → Events** lists the backup and restore runs of your [jobs](/guides/data-center/backups/jobs/), and restores from a target. Each node keeps the events of the runs it performed. Viewing events needs the **Sys.Audit** permission on `/`.
 
-## Filter the event history
+<ModeImage
+  commander={overview}
+  zen={overviewZen}
+  alt="Backup Events table for zeus filtered to Nightly files, with each run's status, action, dataset, target, job, start time, duration, and error"
+  zenAlt="Zen Backup Events page for all nodes filtered to Nightly files, with each run's dataset and job, target, node, start time, duration, and status"
+/>
 
-Use the search box to narrow the visible history, the job filter to focus on one job, and the node selector to view events recorded by a particular cluster node. The selected node defaults to the current node. In a cluster, Sylve forwards the request to the selected node when needed, which is useful when diagnosing a target that is reachable from one node but not another.
+<Commander>
 
-In a cluster, Sylve forwards the request to the selected node when needed, which is useful when diagnosing a target that is reachable from one node but not another.
+The table shows each run's **Status**, **Action** (**Backup** or **Restore**), **Guest / Dataset**, **Target**, **Job**, **Started**, **Duration**, and **Error**. A guest shows its name and ID. Restores from a target have no job; a job that was deleted shows **Deleted job**.
 
-The event table is paginated so a long history remains responsive. Use the page controls at the bottom of the table to move through older events, and the refresh button to request the latest rows.
+Choose a node in the node selector to see its events; it starts on the node you're signed in to. Choosing a job in **Filter by job** shows only that job's runs and switches to the node that runs it. The search box matches datasets, targets, jobs, statuses, and errors. Use the refresh button to load new events.
 
-When an event belongs to a known job, Sylve resolves raw ZFS paths into readable source and target labels. Jail and VM events show the guest name with its CT or RID. Target labels include the configured target name and omit internal backup-lineage path segments. Snapshot labels are formatted as dates where possible. Hover a source or target cell to see its complete raw endpoint.
+</Commander>
 
-## Inspect a run
+<Zen>
 
-Select a running event and choose **View Progress** to open its live transfer details. The dialog shows its status, mode, source, target, start and completion times, transferred bytes, stream estimate, and progress percentage. It refreshes while open. A transfer that has sent all data can remain in **Finalizing** while Sylve verifies and commits the backup.
+The table shows each run's dataset or guest with the job that ran it, its **Target**, **Node**, **Started**, **Duration**, and **Status**, with the reason under a failed run. Restores from a target show **No job**; a job that was deleted shows **Deleted job**.
 
-![Event Progress dialog for a virtual machine backup in the finalizing phase, showing transfer bytes and 100 percent progress.](./backups-event-progress.webp)
+In a cluster, the page starts on **All Nodes**: the newest 100 events from each node, together. To see older ones, choose a node in **Filter by node**. **Filter by job** and **Filter by status** (**Failed**, **Running**, or **Succeeded**) narrow the list, and **Clear Filters** resets them. The search box matches guests, datasets, jobs, targets, and errors. The page refreshes every 30 seconds, and every 5 seconds while something runs.
 
-Completed and interrupted events retain their status and timestamps in the table. For a failed event, select the error cell to open the complete error text, then use **Copy** to take it to a ticket, terminal session, or support request. The error normally identifies whether the problem is connectivity, authentication, target readiness, ZFS, or source-side state.
+</Zen>
 
-![Backup event error dialog with the complete Zelta failure output and Copy button.](./backups-event-error.webp)
+| Status | Meaning |
+| --- | --- |
+| **Queued** | Waiting to start. |
+| **Running** | In progress. |
+| <Commander inline>**Success**</Commander><Zen inline>**Succeeded**</Zen> | Finished without errors. |
+| **Failed** | Stopped with an error. |
+| **Interrupted** | Was still running when Sylve stopped; it's marked when Sylve starts again. A run whose job is no longer active is also marked after 15 minutes without an update. The reason is **Process crashed or restarted**. |
 
-Use the event record as the first place to verify a manual or scheduled run. A job row's last status is useful for a summary, while Events provides the individual execution history and diagnostics. Sylve retains completed events for up to 90 days, subject to a 10,000-row cap; queued and running events are not removed merely to satisfy that cap.
+If a run finds the target still receiving an earlier run of the same job, it fails with <Commander inline>**Backup receive in progress**</Commander><Zen inline>**The target was still receiving an earlier run. It retries in a few minutes.**</Zen>, and Sylve tries again 5 minutes later, so you don't need to start it again.
+
+## Follow a running backup
+
+<Commander inline>Select an event's row</Commander><Zen inline>Select an event's name</Zen> to open it. The dialog shows the run's source, job, target, node, and timing, the exact **From** and **To** datasets, and the log, which loads a moment later. For a running backup, **Transfer** shows how much has been sent of about how much in total; the dialog refreshes every 2 seconds. When the transfer is done, Sylve checks and records the backup before the run finishes.
+
+<ModeImage
+  commander={progress}
+  zen={progressZen}
+  alt="Running Backup #25 dialog for zroot/docs-files to Loki Docs, just started, with about 953.67 MiB to send and the log"
+  zenAlt="Zen Backup #19 dialog, running, for zroot/docs-backup-demo to Loki Docs from zeus, with 350.41 MiB of about 953.67 MiB sent and the log"
+/>
+
+For a restore, the dialog also shows the **Restore point** it restores.
+
+## Read an error
+
+<Commander inline>A failed run shows a short summary in the **Error** column. Open the event to read the error text in **Error**, with **Copy**.</Commander><Zen inline>A failed run shows the reason under **Failed**, such as **The target dataset is over its quota**, **The target is out of space**, **A dataset was busy. Try again shortly.**, **Sylve couldn’t verify the backup on the target**, or **The target user isn’t allowed to run a ZFS command Sylve needs**. Open the event for the reason, **Copy**, and the error text under **Technical Details**.</Zen> Very long error output keeps only its error and warning lines; the log holds everything the run printed.
+
+<ModeImage
+  commander={errorEvent}
+  zen={errorEventZen}
+  alt="Failed Backup event dialog for Nightly files with its source, target, job, times, From and To, the quota error text, and the log"
+  zenAlt="Zen failed Backup event dialog for Nightly files with its dataset, job, target, node, times, the reason The target dataset is over its quota, with Technical Details, and the log"
+/>
+
+## How long events are kept
+
+Each node deletes its finished events after 90 days, and keeps at most 10,000, never deleting queued or running ones. Sylve also removes finished events of deleted jobs. It cleans up when it starts and every 6 hours.

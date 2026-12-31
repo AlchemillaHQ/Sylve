@@ -1,61 +1,161 @@
 ---
 title: Jobs
-description: Schedule backups for ZFS datasets, jails, and virtual machines.
+description: Schedule backups of ZFS datasets, VMs, jails, and containers, and restore them.
 ---
 
-A backup job combines a source, a target, a runner node, and a schedule. Create and manage jobs in **Data Center → Backups → Jobs**. Before creating one, add a target and validate it from the node that will run the job.
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
+import overview from './backups-jobs-overview.webp';
+import overviewZen from './backups-jobs-overview-zen.webp';
+import createDataset from './backups-job-create-dataset.webp';
+import createDatasetZen from './backups-job-create-dataset-zen.webp';
+import createGuest from './backups-job-create-guest.webp';
+import createGuestZen from './backups-job-create-guest-zen.webp';
+import actions from './backups-job-actions.webp';
+import actionsZen from './backups-job-actions-zen.webp';
+import errorView from './backups-job-error.webp';
+import errorViewZen from './backups-job-error-zen.webp';
+import restore from './backups-job-restore.webp';
+import restoreZen from './backups-job-restore-zen.webp';
+import oobRestore from './backups-oob-restore.webp';
+import oobRestoreZen from './backups-oob-restore-zen.webp';
 
-![Backup jobs table with status, job name, source, node and target, prune setting, schedule, and last run](./backups-jobs-overview.webp)
+A backup job sends ZFS snapshots of a source to a [backup target](/guides/data-center/backups/targets/) on a schedule. The source is a dataset, a VM, a jail, or a container or stack, and one node runs the job. Jobs belong to the Data Center, so every node shows the same list. To protect one VM from its own page, see [VM backups](/guides/node/virtual-machines/backups/).
+
+<ModeImage
+  commander={overview}
+  zen={overviewZen}
+  alt="Backup Jobs table with Demo files daily, Ency Daily, and Nightly files, all with a failed last run, showing their status, source, node and target, pruning, schedule, and last run"
+  zenAlt="Zen Backup Jobs page listing Demo files daily, whose target is disabled, Ency Daily, and Nightly files, all with a failed last run, with their source, route from node to target, schedule, last run, retention, and status"
+/>
+
+Viewing jobs needs the **Sys.Audit** permission on `/`; creating, changing, running, restoring, and deleting them needs **Sys.Modify** on `/`. Without it, both modes disable those actions and say why. Changes to jobs go through the cluster leader, so they need a cluster with quorum. A job runs on its node, and a restore runs on the node it restores to.
 
 ## Create a job
 
-Select **New** and choose a target, runner, and backup mode.
+<Commander inline>Select **New**, fill in the form, then select **Create**.</Commander><Zen inline>Select **New Job**, choose what to back up, fill in the form, then select **Create Job**.</Zen> **New** needs at least one enabled target.
 
 | Field | Description |
 | --- | --- |
-| **Name** | A name for the scheduled backup. |
-| **Target** | Remote backup target that receives the data. |
-| **Run On Node** | Node that performs the backup. In a cluster, select the node that owns the selected source. |
-| **Mode** | **Dataset** backs up one chosen ZFS dataset, **Jail** backs up a Sylve jail, and **Virtual Machine** backs up a Sylve VM. |
-| **Source Dataset / Jail / Virtual Machine** | The source appropriate to the selected mode. |
-| **Schedule (Cron, 5-field)** | Five-field cron expression, for example `0 * * * *` for hourly. |
-| **Keep Last Snapshots** | Number of backup snapshots to retain. `0` disables count-based pruning. |
-| Keep Archived Generations | Number of archived rollback or reseed generations to keep per target dataset. `0` keeps all archived generations. |
-| **Enabled** | Saves a job without scheduling it when unchecked. |
-| **Recursive backup** | Includes descendant datasets. It is required for VM backups because a VM can have child disk datasets. |
-| **Prune on target** | Applies the configured retention count to copies stored on the remote target. |
-| **Stop before backup** | Stops a running jail or VM while the backup snapshot is taken and starts it again right away, before the transfer. It does not apply to dataset jobs. |
+| **Name** | At least two characters. Shown in the job list, events, and restores. |
+| <Commander inline>**Mode**</Commander><Zen inline>**What to Back Up**</Zen> | <Commander inline>**Single Dataset**, **Jail**, **Virtual Machine**, or **Container or Stack**.</Commander><Zen inline>**Dataset**, **Virtual Machine**, **Jail**, or **Container**.</Zen> |
+| <Commander inline>**Source Dataset**, **Jail**, **Virtual Machine**, or **Container or Stack**</Commander><Zen inline>**Dataset**, **VM**, **Jail**, or **Container or Stack**</Zen> | What to back up. A VM job includes every disk of the VM, a jail job its root dataset, and a container job its volumes and settings; a stack is backed up whole. |
+| <Commander inline>**Run On Node**</Commander><Zen inline>**Runs On**</Zen> | The node that takes and sends the backups. Only voting members can run backups, and offline nodes can't be chosen. |
+| **Target** | The backup target that receives the snapshots. Disabled targets can't be chosen. |
+| <Commander inline>**Schedule (Cron, 5-field)**</Commander><Zen inline>**How Often**</Zen> | When the job runs. <Commander inline>Enter a five-field cron expression, such as `0 2 * * *` for 02:00 every day; the default is `0 * * * *`, every hour.</Commander><Zen inline>Choose **Every 15 Minutes**, **Every Hour** (the default), **Every 6 Hours**, **Every Day**, **Every Week**, or **Every Month**, or **Custom (Cron)** for your own five-field expression. Days, weeks, and months start at midnight.</Zen> |
+| <Commander inline>**Keep Last Snapshots**</Commander><Zen inline>**Snapshots to Keep**</Zen> | How many backup snapshots to keep, 7 by default. `0` turns off count-based pruning. |
+| <Commander inline>**Keep Archived Generations**</Commander><Zen inline>**Archived Chains to Keep**</Zen> | How many archived generations to keep on the target when **Prune on Target** is on. `0` keeps them all. See [Rollbacks and older restores](#rollbacks-and-older-restores). |
+| <Commander inline>**Prune on target**</Commander><Zen inline>**Prune on Target**</Zen> | Also deletes old snapshots and archived generations on the target, by the numbers above. When it's off, the target keeps every backup. |
+| <Commander inline>**Recursive backup**</Commander><Zen inline>**Include Child Datasets**</Zen> | Includes the child datasets of the source. Always on for VMs and containers. |
+| <Commander inline>**Stop before backup**</Commander><Zen inline>**Stop Guest First**</Zen> | Stops a running VM, jail, or containers while the snapshot is taken, and starts them again before the transfer. Not for datasets. |
+| <Commander inline>**Include images**</Commander><Zen inline>**Include Images**</Zen> | Container jobs only. Saves each container's image in the backup, so it can be restored without its registry. |
+| **Enabled** | Only enabled jobs run on their schedule. You can still run a disabled job by hand. A job can't be enabled while its target is disabled. |
 
-### Dataset job
+<ModeImage
+  commander={createDataset}
+  zen={createDatasetZen}
+  alt="New Backup Job form for a single dataset, backing up zroot/docs-files to Loki Docs at 02:00 with the job summary"
+  zenAlt="Zen New Backup Job dialog backing up the dataset zroot/docs-files from zeus to Loki Docs every day, with retention and options"
+/>
 
-![Single-dataset backup job form with its target, runner, schedule, retention, archived generations, and source dataset selected.](./backups-job-create-dataset.webp)
+<ModeImage
+  commander={createGuest}
+  zen={createGuestZen}
+  alt="New Backup Job form for the virtual machine Alpine, with its target, schedule, retention, and Stop before backup"
+  zenAlt="Zen New Backup Job dialog backing up the VM Alpine from zeus to Loki Docs every day, with Stop Guest First"
+/>
 
-### Virtual machine job
-
-![Virtual machine backup job form with a guest source and guest-specific backup options.](./backups-job-create-guest.webp)
+Creating a job checks that the target is enabled and that the job's node can reach it over SSH; so does enabling a disabled job or changing its node. Renaming or disabling a job doesn't contact the target, so it works while the target is down. A job without a schedule is allowed; it runs only when you start it, and Zen shows it as **Only When Run Manually**.
 
 ### Choosing safe job options
 
-- Use **Stop before backup** when you need an offline, application-consistent guest copy and its downtime is acceptable.
-- Keep **Recursive backup** enabled for virtual machines. Disabling it would omit child disk datasets, and Sylve prevents that for VM jobs.
-- Enable **Prune on target** only after choosing a retention count that matches your recovery policy. A value of `0` does not enforce a keep-last limit.
-- Set **Keep Archived Generations** to `0` to retain all archived generations, or to a positive count to bound them on the target.
+- Use **Stop before backup** when you need an offline, application-consistent copy of a guest and its downtime is acceptable. The downtime covers only the snapshot, not the transfer.
+- Turn on **Prune on target** only after choosing retention counts that match your recovery policy. Without it, the target keeps every backup until you remove them yourself.
+- With **Keep Last Snapshots** at `0`, nothing is pruned on the source or the target.
+
+### Dataset source restrictions
+
+**Dataset** mode is for ordinary ZFS datasets, not storage Sylve manages for guests. Sylve refuses a whole pool, such as `zroot`, its managed `<pool>/sylve` hierarchy for VMs, jails, containers, and stacks, the dataset of each guest there, and any dataset that holds a managed guest. Back up those guests in their own mode, so Sylve keeps their settings and can restore them safely. Sylve also checks, when the job runs, that the source and the target dataset don't overlap on the same pool.
+
+### Job identity is fixed after creation
+
+After a job is created, its target, mode, source, and node are fixed, so a job can't silently change what or where it protects. To change them, create a new job.
+
+For VM, jail, and container jobs, the guest can move to another node by migration or failover, and Sylve moves the job with it. If the job can't follow on its own, it's turned off and marked for repair; check its error, then enable it again to repair it. The guest's own **Backups** tab can also move the job to the guest's node.
+
+You can still edit the name, schedule, enabled state, retention, pruning, the stop and image options, and the recursive option for datasets and jails. Changing the recursive option can archive the active generation on the target and start over with a full backup. Enabling a job again re-checks its target.
+
+## Read the jobs table
+
+<Commander>
+
+| Column | Shows |
+| --- | --- |
+| **Status** | **Enabled** or **Disabled**, and the last result: **Success**, **Failed**, **Running**, **Blocked**, **Runner rebind pending**, or **Repair required**. |
+| **Name** | The job's name. |
+| **Source** | The dataset, or the guest's name with its ID, such as `Alpine (RID 127)` or `web (CT 105)`. A lock marks an encrypted source. |
+| **Target** | The node that runs the job and its target, such as `zeus → Loki`. |
+| **Prune** | **Keep** and the snapshot count, or **Off**. |
+| **Schedule** | The schedule in words. |
+| **Last Run** | When the job last ran. |
+
+The page refreshes every 30 seconds, and every 5 seconds while a job runs.
+
+</Commander>
+
+<Zen>
+
+| Column | Shows |
+| --- | --- |
+| **Name** | The job's name, and its source with the guest's ID. A lock marks an encrypted source. |
+| **Route** | The node that runs the job and its target, such as `zeus → Loki`, and **Target disabled** when it is. |
+| **Schedule** | The schedule, and when it next runs, is overdue, or is paused while disabled. |
+| **Last Run** | **Succeeded**, **Failed**, **Running**, **Blocked**, **Moving**, **Needs Repair**, or **Never Run**, and how long ago. Select a failed run to see why. |
+| **Retention** | How many snapshots are kept, and whether here only or on the target too. |
+| **Status** | **Enabled** or **Disabled**. |
+
+Zen refreshes the list every 30 seconds, and every 5 seconds while a job runs.
+
+</Zen>
+
+**Moving** and **Runner rebind pending** mean the job is following its guest to another node. **Needs Repair** and **Repair required** mean it couldn't, and was turned off; see [Job identity is fixed after creation](#job-identity-is-fixed-after-creation).
+
+## Run, edit, and delete jobs
+
+<Commander inline>Select a job to show **Edit**, **Delete**, **Run Now**, **Restore**, and, when its last run failed, **View Error**.</Commander><Zen inline>Use a job's **…** menu: **Run Now**, **Restore…**, **Edit**, **Disable** or **Enable**, and **Delete**. Select a job's name to edit it.</Zen> A disabled button or item says why it can't be used.
+
+<ModeImage
+  commander={actions}
+  zen={actionsZen}
+  alt="Nightly files selected, with New, Edit, Delete, Run Now, Restore, and View Error in the toolbar"
+  zenAlt="Zen menu for Nightly files with Run Now, Restore…, Edit, Disable, and Delete"
+/>
+
+- **Run Now** runs a backup straight away, without changing the schedule. It's unavailable while the job runs or follows its guest, or while its target is disabled.
+- **Edit** changes the job's options; see [Job identity is fixed after creation](#job-identity-is-fixed-after-creation). <Zen inline>**Disable** and **Enable** turn the job off and on at once.</Zen><Commander inline>Untick **Enabled** to turn the job off.</Commander>
+- **Delete** removes the job and its schedule, once no backup or restore of it is running. The backups it made stay on the node and the target, but nothing prunes them any more.
+
+If the target is still receiving an earlier run of the job, a new run doesn't send over it: it waits and tries again 5 minutes later. A run that finds an interrupted transfer on the target finishes it first, then sends its new snapshot.
+
+<Commander inline>**View Error** shows the last run's error, with **Copy**.</Commander><Zen inline>For a failed run, select **Failed** in **Last Run** to see the reason, such as **The target dataset is over its quota**, with **Technical Details**.</Zen> Run history and progress are on the [Events](/guides/data-center/backups/events/) page.
+
+<ModeImage
+  commander={errorView}
+  zen={errorViewZen}
+  alt="Nightly files Error dialog with the full error text and Copy"
+  zenAlt="Zen popover on the failed last run of Nightly files with the reason The target dataset is over its quota and Technical Details"
+/>
 
 ### Large snapshot histories
 
-Sylve does not impose a fixed maximum on backup recovery points. The restore selector loads the newest 100 points first; choose **Load older** to continue through the history without making one request validate and return every snapshot.
+Sylve doesn't limit how many recovery points a job can have. The restore dialogs load the newest 100 points first; <Commander inline>**Load older**</Commander><Zen inline>**Load Older**</Zen> fetches more.
 
-Retention still matters for capacity and routine maintenance. Each successful backup pass selects at most 64 expired generations and applies the budget at generation boundaries, so every eligible snapshot object for a selected generation enters the same pass. Safety-protected incremental bases can remain, as can the recovery point an archived generation branches from (see below). A generation with a held snapshot is kept whole and reported in the backup event. If a larger backlog exists, the backup event includes `backup_prune_deferred` and later successful runs continue draining it.
-
-With **Keep Last Snapshots** set to `0`, count-based cleanup is disabled on both the source and target. With a positive value and **Prune on target** disabled, the source follows the keep-last value while target recovery points continue accumulating.
-
-The out-of-band target browser discovers dataset roots without counting every snapshot first. Snapshot counts are therefore omitted until a dataset is selected, when its recovery points are fetched in the same paged form.
+Each successful run prunes at most 64 expired generations, whole generations at a time, so all eligible snapshots of a generation go in the same run. Safety-protected incremental bases can remain, as can the recovery point an archived generation branches from. A generation with a held snapshot is kept whole and reported in the backup event. If more is due, the event includes `backup_prune_deferred`, and later runs continue.
 
 ### Unchanged sources
 
-Before taking a snapshot, a run checks whether anything in the source has been written since the job's last committed backup, and whether the target still holds that backup intact. If so, the run finishes without a new snapshot or transfer and its event records `backup_unchanged_since: <snapshot>`. A target that has lost or changed that backup gets a normal run.
+Before taking a snapshot, a run checks whether anything in the source has been written since the job's last committed backup, and whether the target still holds that backup intact. If so, the run finishes without a new snapshot or transfer, and its event records `backup_unchanged_since: <snapshot>`. A target that has lost or changed that backup gets a normal run.
 
-Skipped runs add no snapshots, so **Keep Last Snapshots** retains that many different recovery points rather than repeated copies of the same state.
+Skipped runs add no snapshots, so **Keep Last Snapshots** keeps that many different recovery points rather than repeated copies of the same state.
 
 Some activity counts as a change even when the files look the same:
 
@@ -65,103 +165,94 @@ Some activity counts as a change even when the files look the same:
 
 ### Rollbacks and older restores
 
-Rolling a guest back to a snapshot older than its last backup, or restoring an older recovery point, leaves the target with recovery points newer than the source. On the next run, Sylve keeps those as an archived generation and rebuilds the active target dataset as a ZFS clone of the newest recovery point both sides still share, so only the changes made since that point are sent. The archived generation stays available in the restore dialog.
+Rolling a guest back to a snapshot older than its last backup, or restoring an older recovery point, leaves the target with recovery points newer than the source. On the next run, Sylve keeps those as an archived generation and rebuilds the active target dataset as a ZFS clone of the newest recovery point both sides still share, so only the changes since that point are sent. The archived generation stays available in the restore dialogs, labelled with its date.
 
-With **Keep Archived Generations** set to `0`, archived generations are never deleted automatically. With a positive value, backup runs keep the newest configured number of archived generations for each target dataset and delete older archives, promoting any dependent clones first. Archives that cannot be proved to belong to the job are kept and reported in the event output.
+When **Prune on target** is on and **Keep Archived Generations** is above `0`, runs keep that many of the newest archived generations for each target dataset and delete older ones, promoting dependent clones first. Otherwise archived generations stay. Archives that can't be proved to belong to the job are kept and reported in the event.
 
-If no shared recovery point exists, or the target account cannot create clones, Sylve archives the target and sends the source in full instead. A non-root target account needs the `clone` and `promote` permissions (`zfs allow`) for the incremental path.
+If no shared recovery point exists, or the target account can't create clones, Sylve archives the target and sends the source in full instead. A non-root target account needs the `clone` and `promote` permissions (`zfs allow`) for the incremental path.
 
 :::caution
-Archived generations are never deleted automatically. The active target dataset and its archives can depend on each other as clones, so `zfs destroy` refuses to remove one that another depends on. Run `zfs promote` on the dependent dataset first. Never use `zfs destroy -R` on a backup generation: it also destroys every dataset that depends on it, which can include the active backup.
+The active target dataset and its archives can depend on each other as clones, so `zfs destroy` refuses to remove one that another depends on. Run `zfs promote` on the dependent dataset first. Never use `zfs destroy -R` on a backup generation: it also destroys every dataset that depends on it, which can include the active backup.
 :::
 
 ### Encrypted sources
 
-Sylve detects encryption at the start of a backup run. For a recursive job, it checks every included dataset. For a virtual machine, it checks every storage root belonging to that VM, including roots on other pools. If any included source is encrypted, its ZFS key must already be loaded on the runner node. A missing or unavailable key stops the run before data is backed up; load the key with ZFS and run the job again.
+Sylve checks encryption at the start of each run: every included dataset of a recursive job, and every disk root of a VM, including roots on other pools. An encrypted source's key must be available on the job's node. Sylve first tries to load it itself, from a `file://` key location or its own key store; if that fails, the run stops before backing anything up. Load the key with ZFS and run the job again.
 
-The lock in the jobs table records the last encryption state Sylve successfully determined. It is informational and does not decrypt data or replace normal ZFS key management. If a later encryption check cannot be completed, Sylve retains the last known state instead of incorrectly clearing the lock.
-
-### Dataset source restrictions
-
-**Dataset** mode is for ordinary ZFS datasets, not Sylve-managed guest storage. Sylve rejects `<pool>/sylve`, such as `zroot/sylve`, every dataset below that managed hierarchy, and any parent dataset that contains a managed jail or virtual machine. Back up those guests with **Jail** or **Virtual Machine** mode so Sylve can preserve their lifecycle metadata and restore safety checks.
-
-### Job identity is fixed after creation
-
-After a job is created, its **Target**, **Mode**, **Source**, and, for a dataset job, **Run On Node** are fixed. This preserves the backup lineage and prevents a job from silently changing what or where it protects. Create a new job when you need a different target, mode, dataset, or dataset runner.
-
-For jail and VM jobs, the guest can move to another node through migration or failover repair. Sylve updates the guest runner through that workflow rather than allowing it to be selected in the job editor.
-
-You can still edit the job name, schedule, enabled state, retention, pruning, stop-before-backup, and recursive option. Be careful when changing **Recursive backup** for a non-VM job: Sylve can archive the active generation and require a full reseed because the protected dataset set has changed.
-
-## Read the jobs table
-
-For jail and VM jobs, the source column shows the guest's friendly name together with its stable identifier: **CT** for a jail and **RID** for a VM. This makes it easier to distinguish guests with similar names and to follow a guest after its storage location changes.
-
-The Jobs list is cluster-wide. Requests made through a follower are forwarded to the current leader, so the shared job list remains consistent regardless of which Data Center member you are viewing.
-
-## Run, edit, and delete jobs
-
-Select a job to reveal **Edit**, **Delete**, **Run Now**, **Restore**, and, when the job has a recorded error, **View Error** in the toolbar.
-
-- **Run Now** queues an immediate backup without changing its cron schedule.
-- **Edit** changes the job's policy options.
-- **Delete** removes the job definition and schedule. Existing backup snapshots on the source and backup target are preserved and are no longer managed by that job.
-- **View Error** opens the last error text with a **Copy** button.
-- **Restore** opens the restore dialog for the job.
-
-When a guest changes ownership or its routing node, the job can show **Runner rebind pending** or **Repair required** in **Status**. Complete the applicable migration or failover repair workflow before relying on the next scheduled run. **Run Now** and **Restore** are disabled while either state is shown.
-
-When a guest changes ownership or its routing node, a job may show that its runner needs repair. Complete the applicable migration or failover repair workflow before relying on the next scheduled run.
-
-![Backup job context menu with actions to run, edit, delete, or restore the selected job.](./backups-job-actions.webp)
+The lock in the jobs table shows the last encryption state Sylve could determine. It doesn't decrypt anything or replace normal ZFS key management.
 
 ## Restore from a job
 
-Select a job and choose **Restore** to browse the snapshots that belong to that job. Select a generation and snapshot, then supply an encryption passphrase when the source is encrypted. The job restore returns the backup to its job-defined destination.
+<Commander inline>Select a job, choose **Restore**, and pick a generation and a backup point.</Commander><Zen inline>Choose **Restore…** in the job's menu and pick a **Backup Point**; when the job has archived chains, choose them under **Backup chain**.</Zen> Points are listed newest first. A restore can't start while a backup of the job runs, or while Sylve can't check whether one does.
 
-If a backup for the job is currently running, restore is unavailable until it completes. For an encrypted backup, enter an **Encryption Passphrase (Optional)** if no key on the node already unlocks it. Enable **Remember Passphrase** to keep it in the cluster key store for later restores; otherwise it is used for this restore only.
+<ModeImage
+  commander={restore}
+  zen={restoreZen}
+  alt="Restore from Backup dialog for Nightly files with the current generation, its backup points, and the Restore Warning"
+  zenAlt="Zen Restore Nightly files dialog with its backup points, the latest marked, and the warning that the dataset on zeus is replaced"
+/>
 
-The Restore Warning lists the selected backup date, that the current dataset is replaced in place, that all local snapshots of the replaced dataset are removed, and that target snapshots are not deleted. It also notes any archived lineage or child-dataset behavior before you restore.
+A job restore always replaces the source in place, on the job's node:
 
-For a legacy restore point (Pre v0.3.0), Sylve cannot cryptographically verify the complete dataset set. Legacy VM restore points are blocked. For a legacy dataset or jail restore, set **Recursive backup** to the value that was in use when that restore point was created before restoring it.
+- The source goes back to the chosen point, and **all its local snapshots are deleted**. The backups on the target stay.
+- A running VM or jail is stopped for the restore and started again afterwards. Running containers are also started again.
+- Restoring from an archived generation makes that generation the active one on the target, and archives the previous one. Nothing on the target is deleted.
 
-![Job restore dialog with backup generation and recovery snapshot selection.](./backups-job-restore.webp)
+For an encrypted backup, enter the passphrase if no key on the node already unlocks it. <Commander inline>**Remember Passphrase**</Commander><Zen inline>**Remember It**</Zen> stores it in the cluster key store when the restore starts, so later restores unlock on their own.
 
-### Restoring a virtual machine with storage on multiple pools
+Restore points made before Sylve 0.3.0 can't prove they hold every dataset. VM restore points from then are blocked. For an older dataset or jail point, set the recursive option to what it was when that point was made before restoring it.
 
-Sylve treats a virtual machine with storage on multiple pools as one coordinated backup and restore set. It discovers every storage root belonging to the VM, records all roots in one committed manifest, and considers the generation restorable only when the complete set is present. The storage is never flattened into one dataset.
+### VMs with disks on several pools
 
-Restoring from the job returns every root to its original pool and path in place. Before changing storage, Sylve validates every destination pool and rejects mappings where two roots would collide. It restores each root as a coordinated operation and rolls back roots already restored if a later root or VM metadata reconciliation fails.
+Sylve backs up a VM with disks on several pools as one set: it finds every disk root, records them all in one backup, and treats a backup point as restorable only when every root is on the target. The disks are never merged into one dataset.
 
-Before changing storage, Sylve validates every destination pool and rejects mappings where two roots would collide. It restores each root as a coordinated operation and rolls back roots already restored if a later root or VM metadata reconciliation fails.
+A job restore returns every root to its own pool and path. Before changing anything, Sylve checks every destination and refuses mappings where two roots would collide. It restores the roots together, and rolls back those already restored if a later root or the VM's settings fail.
 
-:::caution
-For a restore as new, only the selected VM root moves to the destination pool. Additional storage roots retain their original pool names and must exist on the restore node. If a required pool is absent, preflight fails safely. Sylve cannot currently consolidate every VM disk onto the selected pool during this restore.
-:::
+## Restore from a target
 
-## Out-of-band restore
+To restore to another node, dataset, or ID, or from a backup whose job was deleted, <Commander inline>select **OOB Restore**</Commander><Zen inline>select **Restore From Target…**</Zen>. Only enabled targets can be used. Sylve lists what's on the target over SSH, without changing anything.
 
-Use **OOB Restore** when you need to browse a target independently of its current job, such as restoring to a different node or dataset. Select the target, destination node, remote dataset, generation, snapshot, and destination dataset. For jail and VM data, Sylve detects stored metadata and can present the guest details and an appropriate destination suggestion. The optional network setting restores the guest's saved network metadata.
-
-Restore remains unavailable while a backup for the selected lineage is running or while active backup operations cannot be verified. When verification fails, the dialog offers **Retry Status**.
+<Commander>
 
 | Field | Description |
 | --- | --- |
-| **Target** | Remote target to browse. |
-| **Restore On Node** | Node where Sylve performs the restore. |
-| **Dataset on Target** | Remote backup dataset to restore. |
-| **Generation** | Backup lineage to browse. |
-| **Snapshot** | Exact recovery point to receive. |
-| Destination Pool | For a VM or jail backup, the pool for the primary dataset root. |
-| VM ID / Jail ID | For a VM or jail backup, an unused guest ID for the entire cluster. The destination is built as `<pool>/sylve/virtual-machines/<id>` or `<pool>/sylve/jails/<id>`. |
-| Destination Dataset | For a plain dataset backup, the fully qualified local ZFS destination. It cannot be under `<pool>/sylve`. |
-| Encryption Passphrase (Optional) / Remember Passphrase | Shown for encrypted backups. Remember Passphrase stores it in the cluster key store for later restores. |
-| Restore VM Network Config / Restore Jail Network Config | Restores the guest's saved network metadata when available. |
+| **Target** | The target to restore from. |
+| **Restore On Node** | The voting member to restore on. Offline nodes can't be chosen. |
+| **Dataset on Target** | The backup to restore. |
+| **Generation**, **Snapshot** | The generation, and the backup point in it. |
+| **Destination Pool**, **VM ID** / **Jail ID** / **Container ID** | For a guest, the pool and an ID from 1 to 9999 that's free in the cluster. It's restored as a new guest. |
+| **Destination Dataset** | For a dataset, the full path to restore to, outside `<pool>/sylve`. An existing dataset is replaced. |
+| **Restore as a copy**, **Stack Name**, **Network Subnet (Optional)** | For a stack, restores it as a copy alongside the original, with its own name and subnet. |
+| **Encryption Passphrase (Optional)**, **Remember Passphrase** | For an encrypted backup. |
+| **Restore VM Network Config** / **Restore Jail Network Config** | Restores the guest's saved network settings. |
 
-For jail and VM data, Sylve detects stored metadata and restores the backup as a new guest with the chosen ID and destination pool. For plain dataset data, the destination dataset is replaced if it already exists.
+</Commander>
 
-![Out-of-band restore form with target, recovery point, destination, and detected guest settings.](./backups-oob-restore.webp)
+<Zen>
+
+| Field | Description |
+| --- | --- |
+| **Target** | The target to restore from. |
+| **Backup** | What to restore: everything on the target, including backups whose job was deleted. |
+| **Backup Point** | The point to restore, with older chains under the chain menu. |
+| **Node** | Under **Restore To**, the voting member to restore on. Offline nodes can't be chosen. |
+| **Pool**, **VM ID** / **Jail ID** / **Container ID** | For a guest, the pool and an ID from 1 to 9999 that's free in the cluster. It's restored as a new guest. |
+| **Destination Dataset** | For a dataset, the full path to restore to, such as `tank/restored`, outside `<pool>/sylve`. An existing dataset is replaced. |
+| **Restore as a Copy**, **Stack Name**, **Network Subnet** | For a stack, restores it as a copy alongside the original, with its own name and subnet. |
+| **Encryption Passphrase**, **Remember It** | For an encrypted backup. |
+| **Restore Network Settings** | Restores the guest's saved network settings. |
+
+</Zen>
+
+<ModeImage
+  commander={oobRestore}
+  zen={oobRestoreZen}
+  alt="Restore From Target Dataset dialog for Loki Docs with the restore node, the backup dataset, its generation and snapshot, and the destination dataset"
+  zenAlt="Zen Restore From Target dialog for Loki Docs with the backup, its backup points, and the node and destination dataset to restore to"
+/>
 
 :::caution
-An out-of-band restore can replace an existing destination dataset. Confirm the destination path and retain any data you need before starting it.
+A restore from a target can replace an existing destination dataset. Check the destination path and keep any data you need before starting it.
 :::
+
+For a VM with disks on several pools, only the VM's first disk root moves to the chosen pool. The other roots keep their original pools, which must exist on the restore node; if one is missing, the restore stops before changing anything.
