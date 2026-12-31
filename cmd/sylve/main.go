@@ -699,23 +699,10 @@ func daemonAction(ctx context.Context, c *cli.Command) error {
 	}
 
 	pkgmanager.Drain(func() { logger.L.Info().Msg("Waiting for running package installs to finish") })
-	if clusterSvc.LocalNodeIsLeader() {
-		logger.L.Info().Msg("Handing cluster leadership to another node before shutdown")
-		handoffCtx, handoffCancel := context.WithTimeout(context.Background(), 20*time.Second)
-		if err := clusterSvc.TransferLeadershipAway(handoffCtx); err != nil {
-			logger.L.Warn().Err(err).Msg("leadership_handoff_before_shutdown_failed")
-		}
-		handoffCancel()
-	}
-	replicationFrozen := false
 	if operationalAtBoot {
 		freezeCtx, freezeCancel := context.WithTimeout(context.Background(), 12*time.Second)
-		replicationFrozen = zeltaS.FreezeReplicationForStop(freezeCtx)
+		replicationFrozen := zeltaS.FreezeReplicationForStop(freezeCtx)
 		freezeCancel()
-	}
-	logger.L.Info().Msg("Shutting down servers gracefully")
-	qStop()
-	if operationalAtBoot {
 		fencingCtx, fencingCancel := context.WithTimeout(context.Background(), 15*time.Second)
 		if frozen, err := zeltaS.ShutdownReplicationWithFreeze(fencingCtx, replicationFrozen); err != nil {
 			logger.L.Error().Err(err).Msg("replication_shutdown_fencing_failed")
@@ -724,6 +711,16 @@ func daemonAction(ctx context.Context, c *cli.Command) error {
 		}
 		fencingCancel()
 	}
+	if clusterSvc.LocalNodeIsLeader() {
+		logger.L.Info().Msg("Handing cluster leadership to another node before shutdown")
+		handoffCtx, handoffCancel := context.WithTimeout(context.Background(), 20*time.Second)
+		if err := clusterSvc.TransferLeadershipAway(handoffCtx); err != nil {
+			logger.L.Warn().Err(err).Msg("leadership_handoff_before_shutdown_failed")
+		}
+		handoffCancel()
+	}
+	logger.L.Info().Msg("Shutting down servers gracefully")
+	qStop()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()

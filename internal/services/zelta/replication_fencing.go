@@ -56,6 +56,7 @@ const (
 	replicationAuthorityObservation  = 2 * time.Second
 	replicationFenceRecordTimeout    = 5 * time.Second
 	replicationFencingShutdownVerify = 10 * time.Second
+	replicationFencingLoopStopWait   = 5 * time.Second
 )
 
 type replicationTokenAuthority struct {
@@ -91,6 +92,8 @@ type replicationFencingState struct {
 	ownedRunningBusy bool
 	ownerOff         map[string]time.Time
 	kick             chan struct{}
+	loopStop         context.CancelFunc
+	loopDone         chan struct{}
 	startupDefers    int
 	started          bool
 	inactiveSince    map[uint]time.Time
@@ -521,6 +524,33 @@ func (s *Service) runReplicationFencingLoop(ctx context.Context) {
 	}
 }
 
+func (s *Service) startReplicationFencingLoop(parent context.Context) {
+	ctx, stop := context.WithCancel(context.WithoutCancel(parent))
+	done := make(chan struct{})
+	s.fencing.mu.Lock()
+	s.fencing.loopStop, s.fencing.loopDone = stop, done
+	s.fencing.mu.Unlock()
+	go func() {
+		defer close(done)
+		s.runReplicationFencingLoop(ctx)
+	}()
+}
+
+func (s *Service) stopReplicationFencingLoop() {
+	s.fencing.mu.Lock()
+	stop, done := s.fencing.loopStop, s.fencing.loopDone
+	s.fencing.mu.Unlock()
+	if stop == nil {
+		return
+	}
+	stop()
+	select {
+	case <-done:
+	case <-time.After(replicationFencingLoopStopWait):
+		logger.L.Warn().Msg("replication_fencing_loop_stop_timed_out")
+	}
+}
+
 func (s *Service) runReplicationFencingTick(ctx context.Context) {
 	if s.Fencer == nil || s.Cluster == nil {
 		return
@@ -843,6 +873,7 @@ func (s *Service) stopReplicationFencingForShutdown(ctx context.Context, localNo
 			return fmt.Errorf("replication_shutdown_guest_stop_unverified: %s %d", policy.GuestType, policy.GuestID)
 		}
 	}
+	s.stopReplicationFencingLoop()
 	if err := s.Fencer.Disarm(ctx); err != nil {
 		return fmt.Errorf("replication_shutdown_disarm_failed: %w", err)
 	}

@@ -665,7 +665,7 @@ func (s *Service) StartReplicationScheduler(ctx context.Context) {
 	startWorker(s.runReplicationLeaderWatch)
 	startWorker(s.runReplicationLeaderControlLoop)
 	startWorker(s.runReplicationMaintenanceLoop)
-	startWorker(s.runReplicationFencingLoop)
+	s.startReplicationFencingLoop(ctx)
 
 	<-ctx.Done()
 	workers.Wait()

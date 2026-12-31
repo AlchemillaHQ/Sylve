@@ -9,6 +9,7 @@
 package zelta
 
 import (
+	"context"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -245,5 +246,53 @@ func TestDesiredReplicationFenceRecord(t *testing.T) {
 	if record := service.desiredReplicationFenceRecord("node-a", unavailable); record.State != clusterModels.NodeFenceStateUnavailable ||
 		record.Reason != fencing.ReasonWatchdogdRunning {
 		t.Fatalf("unavailable node = %+v", record)
+	}
+}
+
+type shutdownOrderFencer struct {
+	replicationFencer
+	loopStopped func() bool
+	disarms     []bool
+}
+
+func (f *shutdownOrderFencer) Availability() fencing.Availability { return fencing.Availability{} }
+
+func (f *shutdownOrderFencer) Disarm(context.Context) error {
+	f.disarms = append(f.disarms, f.loopStopped())
+	return nil
+}
+
+func (f *shutdownOrderFencer) Shutdown(context.Context) {}
+
+func TestShutdownKeepsFeedingTheWatchdogUntilDisarm(t *testing.T) {
+	db := newZeltaServiceTestDB(t)
+	service := newTestZeltaService(db)
+	service.Cluster = newTestClusterService(db, "node-a")
+	fencer := &shutdownOrderFencer{}
+	service.Fencer = fencer
+
+	signal, cancel := context.WithCancel(t.Context())
+	service.startReplicationFencingLoop(signal)
+	done := service.fencing.loopDone
+	fencer.loopStopped = func() bool {
+		select {
+		case <-done:
+			return true
+		default:
+			return false
+		}
+	}
+	cancel()
+	time.Sleep(50 * time.Millisecond)
+	if fencer.loopStopped() {
+		t.Fatal("the watchdog feeder stopped with the shutdown signal, before disarm")
+	}
+
+	frozen, err := service.ShutdownReplicationWithFreeze(t.Context(), true)
+	if err != nil || !frozen {
+		t.Fatalf("frozen shutdown = %t, %v", frozen, err)
+	}
+	if len(fencer.disarms) != 1 || !fencer.disarms[0] {
+		t.Fatalf("disarms = %v, want one disarm after the feeder stopped", fencer.disarms)
 	}
 }
