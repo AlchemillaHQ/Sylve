@@ -83,6 +83,7 @@ msgstr "Storage"
 #: src/lib/components/zen/Jails/Jail/Jail.svelte
 #: src/lib/components/zen/VMs/Templates/Templates.svelte
 #: src/lib/components/zen/VMs/VM/VM.svelte
+#: src/lib/utils/system/fencing.svelte.ts
 #: src/routes/[node]/+layout.svelte
 msgid "Hardware"
 msgstr "Hardware"
@@ -473,6 +474,7 @@ msgstr "Difuse-sidebar"
 
 #: src/lib/components/custom/DataCenter/Layout.svelte
 #: src/lib/components/custom/DataCenter/Permissions/Users.svelte
+#: src/lib/components/custom/DataCenter/Replication/Events.svelte
 #: src/lib/components/skeleton/BottomPanel.svelte
 #: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
 #: src/lib/components/zen/Datacenter/Replication/Events/Events.svelte
@@ -700,6 +702,9 @@ msgstr "Jail - Update Description"
 #: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
 #: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
 #: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
 #: src/lib/components/zen/Jails/Templates/MakeTemplate.svelte
 #: src/lib/stores/power.svelte.ts
 msgid "Jail"
@@ -790,7 +795,7 @@ msgstr "Bad Request"
 #: src/lib/components/zen/Datacenter/Backups/Events/Event.svelte
 #: src/lib/components/zen/Datacenter/Backups/Events/Event.svelte
 #: src/lib/components/zen/Datacenter/Replication/Events/Event.svelte
-#: src/lib/components/zen/Datacenter/Replication/Events/Event.svelte
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
 msgid "Error"
 msgstr "Error"
 
@@ -803,6 +808,7 @@ msgid "End Time"
 msgstr "End Time"
 
 #: src/lib/components/custom/Container/Create.svelte
+#: src/lib/components/custom/DataCenter/Replication/Events.svelte
 #: src/lib/components/custom/DataCenter/Replication/Quarantine.svelte
 #: src/lib/components/custom/Dialog/AuditDetailModal.svelte
 #: src/lib/components/custom/Dialog/ErrorDetailModal.svelte
@@ -1013,6 +1019,7 @@ msgstr "Sylve Logo"
 #: src/lib/components/custom/About.svelte
 #: src/lib/components/custom/Login.svelte
 #: src/lib/components/custom/Login.svelte
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
 #: src/lib/components/zen/Sidebar.svelte
 #: src/lib/components/zen/System/Authentication/Users/Details.svelte
 #: src/lib/components/zen/System/Updates/Sylve.svelte
@@ -2189,6 +2196,7 @@ msgstr "Staging"
 #: src/lib/components/custom/iSCSI/Targets.svelte
 #: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
 #: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
+#: src/lib/components/zen/Datacenter/Replication/Events/events.svelte.ts
 #: src/lib/components/zen/Jails/Jail/Summary.svelte
 #: src/lib/components/zen/Network/GlobalConfig/GlobalConfig.svelte
 #: src/lib/components/zen/Network/Interfaces/PendingDialog.svelte
@@ -2196,6 +2204,7 @@ msgstr "Staging"
 #: src/lib/components/zen/System/Updates/Sylve.svelte
 #: src/lib/components/zen/VMs/VM/Summary.svelte
 #: src/lib/stores/power.svelte.ts
+#: src/lib/utils/system/fencing.svelte.ts
 msgid "Unknown"
 msgstr "Unknown"
 
@@ -3220,6 +3229,9 @@ msgstr "Create Samba Share"
 #: src/lib/components/custom/ZFS/datasets/snapshots/Jobs.svelte
 #: src/lib/components/zen/Datacenter/Backups/Events/Event.svelte
 #: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
 #: src/lib/components/zen/Datacenter/Replication/Policies/Quarantine.svelte
 #: src/lib/components/zen/Jails/Create/Create.svelte
 #: src/lib/components/zen/Shares/NFS/Editor.svelte
@@ -3500,6 +3512,7 @@ msgstr "Metric"
 #: src/lib/components/custom/Notifications/RulesPage.svelte
 #: src/lib/components/custom/Services/Certificates/Page.svelte
 #: src/lib/components/zen/Datacenter/Permissions/Users/Users.svelte
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
 msgid "Active"
 msgstr "Active"
 
@@ -4254,6 +4267,10 @@ msgstr "Force Delete"
 #: src/lib/components/custom/VM/Summary/Page.svelte
 #: src/lib/components/custom/VM/Summary/Page.svelte
 #: src/lib/components/custom/VM/Summary/Page.svelte
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+#: src/lib/components/zen/Datacenter/Replication/Events/events.svelte.ts
+#: src/lib/components/zen/Datacenter/Replication/Events/events.svelte.ts
+#: src/lib/components/zen/Datacenter/Replication/Events/events.svelte.ts
 #: src/lib/components/zen/Network/WireGuard/Server/Server.svelte
 #: src/lib/stores/power.svelte.ts
 msgid "Running"
@@ -4349,6 +4366,11 @@ msgstr "Success"
 #: src/lib/components/custom/VM/MigrateModal.svelte
 #: src/lib/components/custom/VM/MigrateModal.svelte
 #: src/lib/components/skeleton/BottomPanel.svelte
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+#: src/lib/components/zen/Datacenter/Replication/Events/events.svelte.ts
+#: src/lib/components/zen/Datacenter/Replication/Events/events.svelte.ts
+#: src/lib/components/zen/Datacenter/Replication/Events/events.svelte.ts
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
 #: src/lib/components/zen/Jails/Jail/Packages/Operation.svelte
 #: src/lib/components/zen/Shares/Samba/AuditLog.svelte
 #: src/lib/components/zen/System/Power/History.svelte
@@ -4368,6 +4390,7 @@ msgstr "Failed"
 #: src/lib/components/custom/System/Power/Operation.svelte
 #: src/lib/components/custom/System/Updates/HistoryPage.svelte
 #: src/lib/components/custom/System/Updates/Operation.svelte
+#: src/lib/components/zen/Datacenter/Replication/Events/events.svelte.ts
 #: src/lib/components/zen/System/Power/History.svelte
 #: src/lib/components/zen/System/Power/Operation.svelte
 #: src/lib/components/zen/System/Updates/History.svelte
@@ -4558,13 +4581,16 @@ msgid "Prune"
 msgstr "Prune"
 
 #. 0: value
+#. 0: keep
 #: src/lib/components/custom/DataCenter/Backups/Jobs/Page.svelte
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
 msgid "Keep {0}"
 msgstr "Keep {0}"
 
 #: src/lib/components/custom/Authentication/UsersPage.svelte
 #: src/lib/components/custom/DataCenter/Backups/Jobs/Page.svelte
 #: src/lib/components/custom/Header.svelte
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
 #: src/lib/components/zen/Directory/ActiveDirectory/ActiveDirectory.svelte
 #: src/lib/components/zen/Directory/ActiveDirectory/ActiveDirectory.svelte
 #: src/lib/components/zen/Jails/Jail/Options/Options.svelte
@@ -4732,9 +4758,8 @@ msgstr "Validating"
 msgid "Validate"
 msgstr "Validate"
 
-#: src/lib/components/custom/DataCenter/Replication/Events.svelte
-msgid "All policies"
-msgstr "All policies"
+#~ msgid "All policies"
+#~ msgstr "All policies"
 
 #: src/lib/components/custom/DataCenter/Replication/Events.svelte
 msgid "Failed to load progress"
@@ -5088,6 +5113,7 @@ msgstr "Review"
 #: src/lib/components/zen/VMs/VM/Summary.svelte
 #: src/lib/components/zen/VMs/VM/Summary.svelte
 #: src/lib/components/zen/VMs/VMs.svelte
+#: src/lib/utils/system/fencing.svelte.ts
 msgid "None"
 msgstr "None"
 
@@ -5165,6 +5191,11 @@ msgstr "No online target server is currently available for this policy."
 #: src/lib/components/custom/DataCenter/Replication/Policies.svelte
 #: src/lib/components/custom/DataCenter/Replication/Policies.svelte
 #: src/lib/components/custom/DataCenter/Replication/Policies.svelte
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
 msgid "Blocked"
 msgstr "Blocked"
 
@@ -5183,6 +5214,10 @@ msgstr "Behavior"
 #: src/lib/components/custom/DataCenter/Replication/Policies.svelte
 #: src/lib/components/custom/Notifications/RulesPage.svelte
 #: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
+#: src/lib/components/zen/Datacenter/Replication/Events/events.svelte.ts
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
 msgid "Degraded"
 msgstr "Degraded"
 
@@ -5211,9 +5246,8 @@ msgstr "Add at least one target server."
 msgid "Give this policy a name."
 msgstr "Give this policy a name."
 
-#: src/lib/components/custom/DataCenter/Replication/Policies.svelte
-msgid "Description is too long. Keep it within 1024 characters."
-msgstr "Description is too long. Keep it within 1024 characters."
+#~ msgid "Description is too long. Keep it within 1024 characters."
+#~ msgstr "Description is too long. Keep it within 1024 characters."
 
 #: src/lib/components/custom/DataCenter/Replication/Policies.svelte
 msgid "Choose the VM or jail to protect."
@@ -5223,9 +5257,8 @@ msgstr "Choose the VM or jail to protect."
 msgid "Pick the preferred primary node for this policy."
 msgstr "Pick the preferred primary node for this policy."
 
-#: src/lib/components/custom/DataCenter/Replication/Policies.svelte
-msgid "At least one target must be a remote node from the effective runner."
-msgstr "At least one target must be a remote node from the effective runner."
+#~ msgid "At least one target must be a remote node from the effective runner."
+#~ msgstr "At least one target must be a remote node from the effective runner."
 
 #: src/lib/components/custom/DataCenter/Replication/Policies.svelte
 msgid "Confirm the risk before enabling automatic force recovery."
@@ -5239,17 +5272,15 @@ msgstr "Policy updated"
 msgid "Policy created"
 msgstr "Policy created"
 
-#: src/lib/components/custom/DataCenter/Replication/Policies.svelte
-msgid "Policy deleted"
-msgstr "Policy deleted"
+#~ msgid "Policy deleted"
+#~ msgstr "Policy deleted"
 
 #: src/lib/components/custom/DataCenter/Replication/Policies.svelte
 msgid "Replication run queued"
 msgstr "Replication run queued"
 
-#: src/lib/components/custom/DataCenter/Replication/Policies.svelte
-msgid "Force recovery requested."
-msgstr "Force recovery requested."
+#~ msgid "Force recovery requested."
+#~ msgstr "Force recovery requested."
 
 #: src/lib/components/custom/DataCenter/Replication/Policies.svelte
 msgid "Safe move requested."
@@ -5560,15 +5591,15 @@ msgstr "Failed to load replication activity"
 #: src/lib/components/custom/DataCenter/Replication/Events.svelte
 #: src/lib/components/zen/Datacenter/Backups/Events/Events.svelte
 #: src/lib/components/zen/Datacenter/Replication/Events/Events.svelte
+#: src/lib/components/zen/Datacenter/Replication/Events/events.svelte.ts
 #: src/lib/components/zen/System/Notifications/RuleAdd.svelte
 #: src/lib/components/zen/System/Notifications/RuleTest.svelte
 #: src/lib/components/zen/System/Notifications/Rules.svelte
 msgid "Event"
 msgstr "Event"
 
-#: src/lib/components/custom/DataCenter/Replication/Activity.svelte
-msgid "Catching up"
-msgstr "Catching up"
+#~ msgid "Catching up"
+#~ msgstr "Catching up"
 
 #: src/lib/components/custom/DataCenter/Replication/Activity.svelte
 msgid "Replication Activity"
@@ -7919,6 +7950,7 @@ msgstr "Create Snapshot"
 #: src/lib/components/custom/DataCenter/Replication/Policies.svelte
 #: src/lib/components/custom/Jail/Snapshots/Page.svelte
 #: src/lib/components/custom/VM/Snapshots/Page.svelte
+#: src/lib/components/zen/Datacenter/Replication/Events/events.svelte.ts
 msgid "Rolling Back"
 msgstr "Rolling Back"
 
@@ -8436,6 +8468,7 @@ msgstr "Single Dataset"
 #: src/lib/components/custom/DataCenter/Backups/Jobs/Form.svelte
 #: src/lib/components/custom/DataCenter/Backups/Jobs/Form.svelte
 #: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
 msgid "Virtual Machine"
 msgstr "Virtual Machine"
 
@@ -10539,6 +10572,7 @@ msgid "Select Upload Type"
 msgstr "Select Upload Type"
 
 #: src/lib/components/skeleton/BottomPanel.svelte
+#: src/lib/components/zen/Datacenter/Replication/Events/events.svelte.ts
 #: src/lib/components/zen/Jails/Create/Create.svelte
 #: src/lib/components/zen/Storage/Explorer/Transfer.svelte
 msgid "Move"
@@ -11287,7 +11321,6 @@ msgstr "Refresh Counters"
 #: src/lib/components/zen/Datacenter/Backups/Events/Event.svelte
 #: src/lib/components/zen/Datacenter/Backups/Events/Event.svelte
 #: src/lib/components/zen/Datacenter/Backups/Events/Event.svelte
-#: src/lib/components/zen/Datacenter/Replication/Events/Event.svelte
 #: src/lib/components/zen/Datacenter/Replication/Events/Event.svelte
 #: src/lib/components/zen/Datacenter/Replication/Events/Event.svelte
 #: src/lib/components/zen/Network/Firewall/NAT/Editor.svelte
@@ -14135,14 +14168,16 @@ msgstr "Condition"
 msgid "<0/> Send Test"
 msgstr "<0/> Send Test"
 
+#: src/lib/components/custom/DataCenter/Replication/Activity.svelte
 #: src/lib/components/custom/DataCenter/Replication/Events.svelte
 #: src/lib/components/custom/DataCenter/Replication/Policies.svelte
+#: src/lib/components/zen/Datacenter/Replication/Events/events.svelte.ts
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
 msgid "Catching Up"
 msgstr "Catching Up"
 
-#: src/lib/components/custom/DataCenter/Replication/Events.svelte
-msgid "Auto-detect node"
-msgstr "Auto-detect node"
+#~ msgid "Auto-detect node"
+#~ msgstr "Auto-detect node"
 
 #: src/lib/components/custom/DataCenter/Replication/Policies.svelte
 msgid "Not targeted"
@@ -15699,6 +15734,7 @@ msgstr "Waiting to retry the migration safely…"
 
 #: src/lib/components/custom/DataCenter/Replication/Events.svelte
 #: src/lib/components/custom/DataCenter/Replication/Policies.svelte
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
 msgid "Ready"
 msgstr "Ready"
 
@@ -15797,7 +15833,12 @@ msgstr "VM deleted; storage retained at {0}"
 #: src/lib/components/custom/DataCenter/Replication/Policies.svelte
 #: src/lib/components/custom/DataCenter/Replication/Policies.svelte
 #: src/lib/components/custom/DataCenter/Replication/Policies.svelte
+#: src/lib/components/custom/DataCenter/Replication/Policies.svelte
 #: src/lib/components/zen/Datacenter/Replication/Policies/Policies.svelte
+#: src/lib/components/zen/Datacenter/Replication/Policies/Policies.svelte
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
 msgid "Syncing"
 msgstr "Syncing"
 
@@ -15810,6 +15851,8 @@ msgstr "Needs sync"
 
 #: src/lib/components/custom/DataCenter/Replication/Policies.svelte
 #: src/lib/components/custom/DataCenter/Replication/Policies.svelte
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
 msgid "Unprotected"
 msgstr "Unprotected"
 
@@ -15822,10 +15865,13 @@ msgstr "Unprotected"
 #: src/lib/components/custom/Jail/Snapshots/Page.svelte
 #: src/lib/components/custom/VM/Snapshots/Page.svelte
 #: src/lib/components/custom/ZFS/pools/Scrub.svelte
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
 msgid "Deleting"
 msgstr "Deleting"
 
 #: src/lib/components/custom/DataCenter/Replication/Policies.svelte
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
 msgid "Suspended"
 msgstr "Suspended"
 
@@ -15834,6 +15880,7 @@ msgid "Initializing"
 msgstr "Initializing"
 
 #: src/lib/components/custom/DataCenter/Replication/Policies.svelte
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
 #: src/lib/components/zen/Jails/Jail/Packages/Packages.svelte
 #: src/lib/components/zen/System/Updates/Packages.svelte
 msgid "Protected"
@@ -15889,10 +15936,8 @@ msgstr "This restore point predates manifest commits. Legacy VM restore is block
 msgid "VM backups must include all child disk datasets"
 msgstr "VM backups must include all child disk datasets"
 
-#. 0: convertDbTime( replicationActivity.current.updatedAt )
-#: src/lib/components/custom/DataCenter/Replication/Activity.svelte
-msgid "Auto-refreshes every 5 seconds · Last updated: {0}"
-msgstr "Auto-refreshes every 5 seconds · Last updated: {0}"
+#~ msgid "Auto-refreshes every 5 seconds · Last updated: {0}"
+#~ msgstr "Auto-refreshes every 5 seconds · Last updated: {0}"
 
 #: src/lib/components/custom/DataCenter/Replication/Policies.svelte
 msgid "Automatic safe handoff"
@@ -16327,6 +16372,7 @@ msgid "Last Error"
 msgstr "Last Error"
 
 #: src/lib/components/custom/Services/DynamicDNS/Page.svelte
+#: src/lib/components/zen/Datacenter/Replication/Events/events.svelte.ts
 msgid "Sync"
 msgstr "Sync"
 
@@ -17050,6 +17096,8 @@ msgstr "Download Certificate & Key"
 #: src/lib/components/zen/Storage/Pools.svelte
 #: src/lib/components/zen/Storage/Pools/DeviceAction.svelte
 #: src/lib/components/zen/System/Updates/Sylve.svelte
+#: src/lib/utils/system/fencing.svelte.ts
+#: src/lib/utils/system/fencing.svelte.ts
 msgid "Unavailable"
 msgstr "Unavailable"
 
@@ -17413,17 +17461,14 @@ msgstr "Replication policy <span class=\"font-semibold\">{0}</span> is already d
 msgid "This will permanently delete replication policy <span class=\"font-semibold\">{0}</span>, its standby replicas, and HA snapshots owned by this policy. The active VM or jail data will be preserved."
 msgstr "This will permanently delete replication policy <span class=\"font-semibold\">{0}</span>, its standby replicas, and HA snapshots owned by this policy. The active VM or jail data will be preserved."
 
-#: src/lib/components/custom/DataCenter/Replication/Policies.svelte
-msgid "Retry cleanup"
-msgstr "Retry cleanup"
+#~ msgid "Retry cleanup"
+#~ msgstr "Retry cleanup"
 
-#: src/lib/components/custom/DataCenter/Replication/Policies.svelte
-msgid "Delete policy"
-msgstr "Delete policy"
+#~ msgid "Delete policy"
+#~ msgstr "Delete policy"
 
-#: src/lib/components/custom/DataCenter/Replication/Policies.svelte
-msgid "Cleaning replicas on all nodes..."
-msgstr "Cleaning replicas on all nodes..."
+#~ msgid "Cleaning replicas on all nodes..."
+#~ msgstr "Cleaning replicas on all nodes..."
 
 #: src/lib/components/custom/DataCenter/Backups/Targets/Page.svelte
 msgid "Delete this backup target? This removes only its saved connection metadata. Backup datasets and snapshots on the remote host are not deleted."
@@ -18466,6 +18511,8 @@ msgstr "Failed to delete {0} items."
 
 #: src/lib/components/custom/DataCenter/Replication/Policies.svelte
 #: src/lib/components/custom/FileExplorer/Explorer.svelte
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
 #: src/lib/components/zen/Storage/Explorer/Transfer.svelte
 #: src/lib/stores/power.svelte.ts
 msgid "Moving"
@@ -19644,6 +19691,7 @@ msgstr "No matches for “{0}”"
 #: src/lib/components/custom/DataCenter/Cluster.svelte
 #: src/lib/components/skeleton/TreeViewCluster.svelte
 #: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
 #: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
 #: src/lib/components/zen/Datacenter/Cluster/Cluster.svelte
 #: src/lib/components/zen/Datacenter/Nodes.svelte
@@ -20226,6 +20274,9 @@ msgstr "Application API Token"
 #: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
 #: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
 #: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
 #: src/lib/components/zen/Datacenter/Backups/Targets/Create.svelte
 #: src/lib/components/zen/Datacenter/Backups/Targets/Edit.svelte
 #: src/lib/components/zen/Datacenter/Backups/Targets/ReplaceKey.svelte
@@ -23369,6 +23420,8 @@ msgstr "Check Connection"
 msgid "Retry Join"
 msgstr "Retry Join"
 
+#: src/lib/components/custom/DataCenter/Replication/Policies.svelte
+#: src/lib/components/custom/DataCenter/Replication/Policies.svelte
 #: src/lib/components/custom/DirectoryServices/ActiveDirectoryPage.svelte
 #: src/lib/components/zen/Datacenter/Replication/Policies/Policies.svelte
 #: src/lib/components/zen/Datacenter/Replication/Policies/Policies.svelte
@@ -23832,6 +23885,7 @@ msgstr "Start scrub on {0}?"
 #: src/lib/components/custom/NFS/Settings.svelte
 #: src/lib/components/custom/ZFS/pools/Scrub.svelte
 #: src/lib/components/zen/Containers/Containers.svelte
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
 msgid "Starting"
 msgstr "Starting"
 
@@ -25624,6 +25678,8 @@ msgstr "Container Catalog"
 #: src/lib/components/zen/Datacenter/Backups/Events/Event.svelte
 #: src/lib/components/zen/Datacenter/Backups/FromTarget.svelte
 #: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
 #: src/lib/stores/power.svelte.ts
 msgid "Container"
 msgstr "Container"
@@ -29172,6 +29228,8 @@ msgstr "Performance history range"
 msgid "Refresh storage dashboard"
 msgstr "Refresh storage dashboard"
 
+#: src/lib/components/custom/DataCenter/Replication/Events.svelte
+#: src/lib/components/zen/Datacenter/Replication/Events/events.svelte.ts
 #: src/lib/components/zen/Storage/Dashboard.svelte
 msgid "Pool Health"
 msgstr "Pool Health"
@@ -32061,6 +32119,7 @@ msgstr "Delete Partition?"
 #: src/lib/components/zen/Datacenter/Permissions/Roles/Roles.svelte
 #: src/lib/components/zen/Datacenter/Permissions/Users/Users.svelte
 #: src/lib/components/zen/Datacenter/Replication/Policies/ForceDelete.svelte
+#: src/lib/components/zen/Datacenter/Replication/Policies/Policies.svelte
 #: src/lib/components/zen/Directory/Kerberos/Keytabs.svelte
 #: src/lib/components/zen/Directory/Kerberos/Realms.svelte
 #: src/lib/components/zen/Jails/Templates/Templates.svelte
@@ -32932,6 +32991,7 @@ msgstr "This folder is empty."
 msgid "Use an absolute path like /zroot/data"
 msgstr "Use an absolute path like /zroot/data"
 
+#: src/lib/components/zen/Datacenter/Replication/Events/events.svelte.ts
 #: src/lib/components/zen/Storage/Explorer/Transfer.svelte
 msgid "Copied"
 msgstr "Copied"
@@ -35399,7 +35459,9 @@ msgstr "There are no containers on this node yet."
 msgid "Deleting the {0} stack…"
 msgstr "Deleting the {0} stack…"
 
+#. 0: target.name
 #. 0: title
+#: src/lib/components/custom/DataCenter/Replication/Policies.svelte
 #: src/lib/components/zen/Containers/Delete.svelte
 msgid "Deleting {0}…"
 msgstr "Deleting {0}…"
@@ -37255,15 +37317,19 @@ msgstr "Stopped pulling {0}"
 msgid "Sylve couldn’t be reached."
 msgstr "Sylve couldn’t be reached."
 
+#. 0: target.name
 #. 0: labelOf(row)
 #. 0: network.name
+#. 0: policy.name
 #. 0: certificate.name
 #. 0: entry.hostname
 #. 0: transport.name
 #. 0: template.name
 #. 0: titleOf(targets[0])
+#: src/lib/components/custom/DataCenter/Replication/Policies.svelte
 #: src/lib/components/zen/Containers/Images/Images.svelte
 #: src/lib/components/zen/Containers/Networks/Networks.svelte
+#: src/lib/components/zen/Datacenter/Replication/Policies/Policies.svelte
 #: src/lib/components/zen/Services/Certificates/Certificates.svelte
 #: src/lib/components/zen/Services/DynamicDNS/DynamicDNS.svelte
 #: src/lib/components/zen/System/Notifications/Transports.svelte
@@ -37425,9 +37491,11 @@ msgid "Order"
 msgstr "Order"
 
 #. 0: result.name
+#. 0: input.name
 #. 0: label
 #. 0: result.name
 #: src/lib/components/zen/Containers/Networks/Create.svelte
+#: src/lib/components/zen/Datacenter/Replication/Policies/Editor.svelte
 #: src/lib/components/zen/System/Authentication/Users/Editor.svelte
 #: src/lib/components/zen/Tools/CloudInit/Editor.svelte
 msgid "Created {0}"
@@ -41146,6 +41214,7 @@ msgstr "Keep Settings"
 msgid "Host IP settings can only be changed on {0} itself"
 msgstr "Host IP settings can only be changed on {0} itself"
 
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
 #: src/lib/components/zen/Network/Interfaces/Interfaces.svelte
 #: src/lib/stores/power.svelte.ts
 msgid "Waiting"
@@ -42344,10 +42413,12 @@ msgstr "Check It Matches the Domain"
 msgid "Refuse a certificate that isn’t issued for the domain above. Sylve always checks the certificate it uses."
 msgstr "Refuse a certificate that isn’t issued for the domain above. Sylve always checks the certificate it uses."
 
+#: src/lib/components/zen/Datacenter/Replication/Events/Event.svelte
 #: src/lib/components/zen/Services/DynamicDNS/Details.svelte
 msgid "Error copied"
 msgstr "Error copied"
 
+#: src/lib/components/zen/Datacenter/Replication/Events/Event.svelte
 #: src/lib/components/zen/Services/DynamicDNS/Details.svelte
 msgid "The error couldn’t be copied"
 msgstr "The error couldn’t be copied"
@@ -42874,10 +42945,12 @@ msgstr "Not a valid email address"
 msgid "The transport couldn’t be added."
 msgstr "The transport couldn’t be added."
 
+#. 0: input.name
 #. 0: label
 #. 0: label
 #. 0: result.name
 #. 0: titleOf(result)
+#: src/lib/components/zen/Datacenter/Replication/Policies/Editor.svelte
 #: src/lib/components/zen/System/Authentication/Users/Editor.svelte
 #: src/lib/components/zen/System/Notifications/TransportEditor.svelte
 #: src/lib/components/zen/Tools/CloudInit/Editor.svelte
@@ -43935,9 +44008,11 @@ msgstr "Audited {0}"
 msgid "Checks only run when you start them"
 msgstr "Checks only run when you start them"
 
+#. 0: clock(next)
 #. 0: when(policy.nextRunAt)
 #. 0: ago(monitoring.nextAuditAt)
 #. 0: ago(view.nextCheckAt)
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
 #: src/lib/components/zen/Datacenter/Replication/Policies/Policies.svelte
 #: src/lib/components/zen/Jails/Jail/Packages/Packages.svelte
 #: src/lib/components/zen/System/Updates/Packages.svelte
@@ -44046,6 +44121,7 @@ msgstr "Updates haven’t been checked. Use Check Now."
 msgid "No packages are installed."
 msgstr "No packages are installed."
 
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
 #: src/lib/components/zen/Jails/Jail/Packages/Schedule.svelte
 #: src/lib/components/zen/System/Updates/Schedule.svelte
 msgid "Not a valid cron expression"
@@ -44704,9 +44780,7 @@ msgstr "Hostname Prefix"
 
 #. 0: what.toLowerCase()
 #. 0: what.toLowerCase()
-#. 0: what.toLowerCase()
 #: src/lib/components/zen/Datacenter/Backups/Events/Event.svelte
-#: src/lib/components/zen/Datacenter/Replication/Events/Event.svelte
 #: src/lib/components/zen/VMs/Templates/Details.svelte
 msgid "The {0} couldn’t be copied"
 msgstr "The {0} couldn’t be copied"
@@ -45515,12 +45589,9 @@ msgstr "No VMs on this node."
 msgid "No jails on this node."
 msgstr "No jails on this node."
 
-#: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
-msgid "Every Day, Week and Month run at midnight; weeks start on Sunday. Use Custom (Cron) for anything else, like 0 3 * * 1-5 for 3 AM on weekdays."
-msgstr "Every Day, Week and Month run at midnight; weeks start on Sunday. Use Custom (Cron) for anything else, like 0 3 * * 1-5 for 3 AM on weekdays."
+#~ msgid "Every Day, Week and Month run at midnight; weeks start on Sunday. Use Custom (Cron) for anything else, like 0 3 * * 1-5 for 3 AM on weekdays."
+#~ msgstr "Every Day, Week and Month run at midnight; weeks start on Sunday. Use Custom (Cron) for anything else, like 0 3 * * 1-5 for 3 AM on weekdays."
 
-#: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
-#: src/lib/components/zen/Datacenter/Replication/Policies/Editor.svelte
 #: src/lib/components/zen/Jails/Jail/Packages/Schedule.svelte
 msgid "Five fields: minute, hour, day of month, month and day of week."
 msgstr "Five fields: minute, hour, day of month, month and day of week."
@@ -46098,6 +46169,7 @@ msgstr "Nothing was logged."
 msgid "Filter by node"
 msgstr "Filter by node"
 
+#: src/lib/components/custom/DataCenter/Replication/Events.svelte
 #: src/lib/components/zen/Datacenter/Backups/Events/Events.svelte
 #: src/lib/components/zen/Datacenter/Backups/Events/Events.svelte
 #: src/lib/components/zen/Datacenter/Permissions/Grants/Editor.svelte
@@ -47594,6 +47666,7 @@ msgstr "Deleted policy"
 msgid "Filter by policy"
 msgstr "Filter by policy"
 
+#: src/lib/components/custom/DataCenter/Replication/Events.svelte
 #: src/lib/components/zen/Datacenter/Replication/Events/Events.svelte
 msgid "All Policies"
 msgstr "All Policies"
@@ -47625,10 +47698,8 @@ msgstr "Type FORCE"
 msgid "The move couldn’t be started."
 msgstr "The move couldn’t be started."
 
-#. 0: guest
-#: src/lib/components/zen/Datacenter/Replication/Policies/Move.svelte
-msgid "Force recovery of {0} started"
-msgstr "Force recovery of {0} started"
+#~ msgid "Force recovery of {0} started"
+#~ msgstr "Force recovery of {0} started"
 
 #. 0: guest
 #: src/lib/components/zen/Datacenter/Replication/Policies/Move.svelte
@@ -47664,7 +47735,7 @@ msgstr "Stops the guest on {0}, copies its last changes, then starts it on the n
 msgid "Not possible: {0}, where the guest runs, looks offline."
 msgstr "Not possible: {0}, where the guest runs, looks offline."
 
-#. 0: nodeName( nodes, owner )
+#. 0: nodeName(nodes, owner)
 #: src/lib/components/zen/Datacenter/Replication/Policies/Move.svelte
 msgid "Starts the guest from the freshest complete copy on another node without waiting for {0}. Writes that never reached that copy are lost."
 msgstr "Starts the guest from the freshest complete copy on another node without waiting for {0}. Writes that never reached that copy are lost."
@@ -47716,16 +47787,16 @@ msgstr "Already protected by {0}"
 msgid "Uses filesystem storage, which can’t be replicated"
 msgstr "Uses filesystem storage, which can’t be replicated"
 
-#: src/lib/components/zen/Datacenter/Replication/Policies/Editor.svelte
-msgid "Up to 1024 characters"
-msgstr "Up to 1024 characters"
+#~ msgid "Up to 1024 characters"
+#~ msgstr "Up to 1024 characters"
 
-#: src/lib/components/zen/Datacenter/Replication/Policies/Editor.svelte
 #: src/lib/components/zen/Datacenter/Replication/Policies/Editor.svelte
 msgid "From 1 to 100"
 msgstr "From 1 to 100"
 
 #: src/lib/components/zen/Datacenter/Replication/Policies/Editor.svelte
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
 msgid "Add at least one target node"
 msgstr "Add at least one target node"
 
@@ -47733,7 +47804,7 @@ msgstr "Add at least one target node"
 msgid "Priorities are whole numbers from 1 to 1000"
 msgstr "Priorities are whole numbers from 1 to 1000"
 
-#. 0: nodeName(nodes, runner)
+#. 0: nodeName(nodes, guestNode)
 #: src/lib/components/zen/Datacenter/Replication/Policies/Editor.svelte
 msgid "Add a node other than {0}"
 msgstr "Add a node other than {0}"
@@ -47755,9 +47826,8 @@ msgstr "Shown in the list and in replication events."
 msgid "Policy Name"
 msgstr "Policy Name"
 
-#: src/lib/components/zen/Datacenter/Replication/Policies/Editor.svelte
-msgid "Optional notes, up to 1024 characters."
-msgstr "Optional notes, up to 1024 characters."
+#~ msgid "Optional notes, up to 1024 characters."
+#~ msgstr "Optional notes, up to 1024 characters."
 
 #: src/lib/components/zen/Datacenter/Replication/Policies/Editor.svelte
 msgid "A policy always protects the same guest. To protect another, create a new policy."
@@ -47841,9 +47911,8 @@ msgstr "Priority of target {0}"
 msgid "Remove target {0}"
 msgstr "Remove target {0}"
 
-#: src/lib/components/zen/Datacenter/Replication/Policies/Editor.svelte
-msgid "How often the latest changes are copied to the targets. Every Day, Week and Month run at midnight. Use Custom (Cron) for anything else."
-msgstr "How often the latest changes are copied to the targets. Every Day, Week and Month run at midnight. Use Custom (Cron) for anything else."
+#~ msgid "How often the latest changes are copied to the targets. Every Day, Week and Month run at midnight. Use Custom (Cron) for anything else."
+#~ msgstr "How often the latest changes are copied to the targets. Every Day, Week and Month run at midnight. Use Custom (Cron) for anything else."
 
 #: src/lib/components/zen/Datacenter/Replication/Policies/Editor.svelte
 #: src/lib/components/zen/Datacenter/Replication/Policies/Editor.svelte
@@ -47866,9 +47935,8 @@ msgstr "The node the guest should normally run on."
 msgid "When It Comes Back"
 msgstr "When It Comes Back"
 
-#: src/lib/components/zen/Datacenter/Replication/Policies/Editor.svelte
-msgid "What happens after the guest moved away and the preferred primary is healthy again."
-msgstr "What happens after the guest moved away and the preferred primary is healthy again."
+#~ msgid "What happens after the guest moved away and the preferred primary is healthy again."
+#~ msgstr "What happens after the guest moved away and the preferred primary is healthy again."
 
 #: src/lib/components/zen/Datacenter/Replication/Policies/Editor.svelte
 #: src/lib/components/zen/Datacenter/Replication/Policies/Editor.svelte
@@ -47953,6 +48021,7 @@ msgstr "Wait until the current action finishes"
 msgid "Wait until the guest has finished moving"
 msgstr "Wait until the guest has finished moving"
 
+#: src/lib/components/custom/DataCenter/Replication/Policies.svelte
 #: src/lib/components/custom/DataCenter/Replication/Policies.svelte
 #: src/lib/components/zen/Datacenter/Replication/Policies/Policies.svelte
 msgid "The policy is being deleted"
@@ -48042,6 +48111,8 @@ msgstr "Nothing is copied while it’s disabled, and {0} won’t move if {1} fai
 msgid "Retry Cleanup of {0}?"
 msgstr "Retry Cleanup of {0}?"
 
+#: src/lib/components/custom/DataCenter/Replication/Policies.svelte
+#: src/lib/components/custom/DataCenter/Replication/Policies.svelte
 #: src/lib/components/zen/Datacenter/Replication/Policies/Policies.svelte
 msgid "Delete Policy"
 msgstr "Delete Policy"
@@ -48050,9 +48121,8 @@ msgstr "Delete Policy"
 msgid "Cleaning Up Replicas…"
 msgstr "Cleaning Up Replicas…"
 
-#: src/lib/components/zen/Datacenter/Replication/Policies/Policies.svelte
-msgid "The policy is already disabled for deletion. Sylve tries again to remove its replicas and the snapshots it made on other nodes."
-msgstr "The policy is already disabled for deletion. Sylve tries again to remove its replicas and the snapshots it made on other nodes."
+#~ msgid "The policy is already disabled for deletion. Sylve tries again to remove its replicas and the snapshots it made on other nodes."
+#~ msgstr "The policy is already disabled for deletion. Sylve tries again to remove its replicas and the snapshots it made on other nodes."
 
 #. 0: replicas(policy, nodes) .filter((entry) => entry.state !== 'active') .map((entry) => entry.node) .join(', ') || 'other nodes'
 #: src/lib/components/zen/Datacenter/Replication/Policies/Policies.svelte
@@ -54575,6 +54645,7 @@ msgid "Size on Disk"
 msgstr "Size on Disk"
 
 #: src/lib/components/custom/FileExplorer/PropertiesModal.svelte
+#: src/lib/components/zen/Datacenter/Replication/Events/Event.svelte
 msgid "Not recorded"
 msgstr "Not recorded"
 
@@ -56354,6 +56425,7 @@ msgstr "Force Stop Now"
 msgid "Start Guests"
 msgstr "Start Guests"
 
+#: src/lib/components/zen/Datacenter/Replication/Events/events.svelte.ts
 #: src/lib/components/zen/System/Power/Operation.svelte
 msgid "Move Back"
 msgstr "Move Back"
@@ -57208,6 +57280,7 @@ msgid "For example, switch maintenance"
 msgstr "For example, switch maintenance"
 
 #: src/lib/components/custom/DataCenter/Replication/HAStrip.svelte
+#: src/lib/utils/system/fencing.svelte.ts
 msgid "Disarming"
 msgstr "Disarming"
 
@@ -57229,15 +57302,19 @@ msgid "The active node is frozen, so this guest doesn’t fail over"
 msgstr "The active node is frozen, so this guest doesn’t fail over"
 
 #: src/lib/components/custom/DataCenter/Replication/Policies.svelte
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
 msgid "Move Requested"
 msgstr "Move Requested"
 
 #: src/lib/components/custom/DataCenter/Replication/Policies.svelte
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
 msgid "Can’t Start on New Node"
 msgstr "Can’t Start on New Node"
 
 #. 0: reasonText(row.transitionError)
+#. 0: reasonText(policy.transitionError)
 #: src/lib/components/custom/DataCenter/Replication/Policies.svelte
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
 msgid "Retrying: {0}"
 msgstr "Retrying: {0}"
 
@@ -57629,6 +57706,7 @@ msgid "The cluster has no quorum, so changes are off until enough voters are bac
 msgstr "The cluster has no quorum, so changes are off until enough voters are back"
 
 #: src/lib/components/custom/DataCenter/Backups/Jobs/Page.svelte
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
 msgid "It’s already running"
 msgstr "It’s already running"
 
@@ -57637,6 +57715,7 @@ msgid "Its guest is moving to another node"
 msgstr "Its guest is moving to another node"
 
 #: src/lib/components/custom/DataCenter/Backups/Jobs/Page.svelte
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
 msgid "It needs repair because its guest moved"
 msgstr "It needs repair because its guest moved"
 
@@ -57736,3 +57815,1182 @@ msgstr "Terminal · {0}"
 #: src/lib/components/custom/ZFS/pools/Pools.svelte
 msgid "Storage Pools · {0}"
 msgstr "Storage Pools · {0}"
+
+#. 0: list.join(', ')
+#: src/lib/utils/system/fencing.svelte.ts
+msgid "Hardware ({0})"
+msgstr "Hardware ({0})"
+
+#: src/lib/utils/system/fencing.svelte.ts
+msgid "Software"
+msgstr "Software"
+
+#: src/lib/utils/system/fencing.svelte.ts
+msgid "Armed"
+msgstr "Armed"
+
+#: src/lib/utils/system/fencing.svelte.ts
+msgid "Standby"
+msgstr "Standby"
+
+#: src/lib/utils/system/fencing.svelte.ts
+msgid "Disarmed"
+msgstr "Disarmed"
+
+#: src/lib/utils/system/fencing.svelte.ts
+msgid "This node has not reported fencing yet."
+msgstr "This node has not reported fencing yet."
+
+#. 0: fenceSeconds(fence.effectiveMs)
+#: src/lib/utils/system/fencing.svelte.ts
+msgid "Resets about {0} after Sylve loses its lease."
+msgstr "Resets about {0} after Sylve loses its lease."
+
+#: src/lib/utils/system/fencing.svelte.ts
+msgid "Arms while this node runs a guest with Auto (force) failover."
+msgstr "Arms while this node runs a guest with Auto (force) failover."
+
+#: src/lib/utils/system/fencing.svelte.ts
+msgid "Disarming the watchdog."
+msgstr "Disarming the watchdog."
+
+#: src/lib/utils/system/fencing.svelte.ts
+msgid "Sylve stopped and disarmed the watchdog."
+msgstr "Sylve stopped and disarmed the watchdog."
+
+#: src/lib/utils/system/fencing.svelte.ts
+msgid "Fencing is not available on this node."
+msgstr "Fencing is not available on this node."
+
+#. 0: since; 1: freeze.guestsVerifiedStopped ? ' Its guests were stopped first.' \\: ''
+#: src/lib/utils/system/fencing.svelte.ts
+msgid "Frozen{0}: its protected guests don’t fail over while it’s down or restarting.{1}"
+msgstr "Frozen{0}: its protected guests don’t fail over while it’s down or restarting.{1}"
+
+#. 0: line.degraded.join(', ')
+#: src/lib/components/zen/Datacenter/Protection.svelte
+msgid "Not fully protected: {0}"
+msgstr "Not fully protected: {0}"
+
+#. 0: storage.idle ? '2 minutes' \\: busy ? '5 seconds' \\: '30 seconds'; 1: convertDbTime(replicationActivity.current.updatedAt)
+#: src/lib/components/custom/DataCenter/Replication/Activity.svelte
+msgid "Refreshes every {0} · Last updated: {1}"
+msgstr "Refreshes every {0} · Last updated: {1}"
+
+#. 0: ownerLabel
+#. 0: ownerLabel
+#: src/lib/components/custom/DataCenter/Replication/Claim.svelte
+#: src/lib/components/zen/Datacenter/Replication/Policies/Claim.svelte
+msgid "I have checked that {0} is powered off, so the claim doesn’t wait for its fencing to reset it."
+msgstr "I have checked that {0} is powered off, so the claim doesn’t wait for its fencing to reset it."
+
+#: src/lib/components/custom/DataCenter/Replication/Events.svelte
+msgid "The events couldn’t be loaded. Check the cluster’s status, then refresh."
+msgstr "The events couldn’t be loaded. Check the cluster’s status, then refresh."
+
+#. 0: outcome.failed.map(compactNodeLabel).join(', ')
+#: src/lib/components/custom/DataCenter/Replication/Events.svelte
+msgid "Couldn’t reach {0}, so their events are missing."
+msgstr "Couldn’t reach {0}, so their events are missing."
+
+#. 0: policy.name
+#. 0: target.name
+#: src/lib/components/custom/DataCenter/Replication/ForceDelete.svelte
+#: src/lib/components/zen/Datacenter/Replication/Policies/ForceDelete.svelte
+msgid "Force deleted {0}"
+msgstr "Force deleted {0}"
+
+#: src/lib/components/custom/DataCenter/Replication/Policies.svelte
+msgid "Not available while the active node is online. If it is stuck, power it off first."
+msgstr "Not available while the active node is online. If it is stuck, power it off first."
+
+#: src/lib/components/custom/DataCenter/Replication/Policies.svelte
+#: src/lib/components/zen/Datacenter/Replication/Policies/Policies.svelte
+msgid "Wait until HA has finished re-arming"
+msgstr "Wait until HA has finished re-arming"
+
+#: src/lib/components/custom/DataCenter/Replication/Policies.svelte
+#: src/lib/components/zen/Datacenter/Replication/Policies/Policies.svelte
+msgid "The active node is offline"
+msgstr "The active node is offline"
+
+#: src/lib/components/custom/DataCenter/Replication/Policies.svelte
+#: src/lib/components/zen/Datacenter/Replication/Policies/Policies.svelte
+msgid "The active node is frozen; use Claim instead"
+msgstr "The active node is frozen; use Claim instead"
+
+#. 0: hostname || 'that node'
+#: src/lib/components/custom/DataCenter/Replication/Policies.svelte
+msgid "The jails on {0} couldn’t be loaded. Is it online?"
+msgstr "The jails on {0} couldn’t be loaded. Is it online?"
+
+#. 0: hostname || 'that node'
+#: src/lib/components/custom/DataCenter/Replication/Policies.svelte
+msgid "The VMs on {0} couldn’t be loaded. Is it online?"
+msgstr "The VMs on {0} couldn’t be loaded. Is it online?"
+
+#: src/lib/components/custom/DataCenter/Replication/Policies.svelte
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "Policy names are 2 to 128 characters long."
+msgstr "Policy names are 2 to 128 characters long."
+
+#: src/lib/components/custom/DataCenter/Replication/Policies.svelte
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "Restart attempts must be a whole number from 1 to 100."
+msgstr "Restart attempts must be a whole number from 1 to 100."
+
+#: src/lib/components/custom/DataCenter/Replication/Policies.svelte
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "The capacity threshold must be a whole number from 11 to 99."
+msgstr "The capacity threshold must be a whole number from 11 to 99."
+
+#: src/lib/components/custom/DataCenter/Replication/Policies.svelte
+msgid "Description is too long. Keep it within 1024 bytes."
+msgstr "Description is too long. Keep it within 1024 bytes."
+
+#: src/lib/components/custom/DataCenter/Replication/Policies.svelte
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "The preferred primary must be the node the guest runs on or one of its targets."
+msgstr "The preferred primary must be the node the guest runs on or one of its targets."
+
+#: src/lib/components/custom/DataCenter/Replication/Policies.svelte
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "Add a target other than the node the guest runs on."
+msgstr "Add a target other than the node the guest runs on."
+
+#. 0: unfenced.join(', ')
+#. 0: unfenced.join( ', ' )
+#: src/lib/components/custom/DataCenter/Replication/Policies.svelte
+#: src/lib/components/zen/Datacenter/Replication/Policies/Editor.svelte
+msgid "Automatic force recovery needs working fencing on every node it uses. Missing on {0}."
+msgstr "Automatic force recovery needs working fencing on every node it uses. Missing on {0}."
+
+#. 0: target.name
+#. 0: policy.name
+#: src/lib/components/custom/DataCenter/Replication/Policies.svelte
+#: src/lib/components/zen/Datacenter/Replication/Policies/Policies.svelte
+msgid "Deleted {0}. Copies on offline targets are quarantined when they come back."
+msgstr "Deleted {0}. Copies on offline targets are quarantined when they come back."
+
+#. 0: target.name; 1: replicationError( result, 'The policy couldn’t be deleted. Check the cluster’s status, then try again.' )
+#. 0: policy.name; 1: result.error
+#. 0: policy.name; 1: result.error
+#: src/lib/components/custom/DataCenter/Replication/Policies.svelte
+#: src/lib/components/zen/Datacenter/Replication/Policies/Policies.svelte
+#: src/lib/components/zen/Datacenter/Replication/Policies/Policies.svelte
+msgid "Policy {0}: {1}"
+msgstr "Policy {0}: {1}"
+
+#: src/lib/components/custom/DataCenter/Replication/Policies.svelte
+msgid "Recovering the guest on another node."
+msgstr "Recovering the guest on another node."
+
+#. 0: quarantine.entries.length; 1: formatBytesBinary(quarantineBytes(quarantine))
+#: src/lib/components/custom/DataCenter/Replication/Policies.svelte
+msgid "Quarantined: {0}, {1} in total"
+msgstr "Quarantined: {0}, {1} in total"
+
+#. 0: unfenced.join(', ')
+#: src/lib/components/custom/DataCenter/Replication/Policies.svelte
+msgid "No working fencing on {0}. Set it up there, or save the policy disabled."
+msgstr "No working fencing on {0}. Set it up there, or save the policy disabled."
+
+#. 0: pendingCancelDelete?.name || ''
+#: src/lib/components/custom/DataCenter/Replication/Policies.svelte
+msgid "The policy {0} goes back to Initializing. Every target is re-seeded from scratch on the next run."
+msgstr "The policy {0} goes back to Initializing. Every target is re-seeded from scratch on the next run."
+
+#: src/lib/components/custom/DataCenter/Replication/Policies.svelte
+msgid "Keep Deleting"
+msgstr "Keep Deleting"
+
+#: src/lib/components/custom/DataCenter/Replication/Policies.svelte
+#: src/lib/components/zen/Datacenter/Replication/Policies/Policies.svelte
+msgid "Delete Anyway"
+msgstr "Delete Anyway"
+
+#: src/lib/components/custom/DataCenter/Replication/Policies.svelte
+msgid "If only offline targets can’t be cleaned up, delete the policy anyway. Their copies are quarantined when they come back."
+msgstr "If only offline targets can’t be cleaned up, delete the policy anyway. Their copies are quarantined when they come back."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "Every Minute"
+msgstr "Every Minute"
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "Manual Only"
+msgstr "Manual Only"
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "Nothing moves on its own. An admin decides when and where to move the guest."
+msgstr "Nothing moves on its own. An admin decides when and where to move the guest."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "Automatic Safe Handoff"
+msgstr "Automatic Safe Handoff"
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "Moves the guest automatically, but only while the active node can still be reached. If it can’t, wait for it or force recovery by hand."
+msgstr "Moves the guest automatically, but only while the active node can still be reached. If it can’t, wait for it or force recovery by hand."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "Automatic Force Recovery"
+msgstr "Automatic Force Recovery"
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "Recovers automatically even when a clean handoff isn’t possible. Fastest, but the newest writes may be lost."
+msgstr "Recovers automatically even when a clean handoff isn’t possible. Fastest, but the newest writes may be lost."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "Follow the Active Node"
+msgstr "Follow the Active Node"
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "After a move, the new active node becomes the source of replication."
+msgstr "After a move, the new active node becomes the source of replication."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "Keep a Preferred Primary"
+msgstr "Keep a Preferred Primary"
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "One fixed node stays the source until you change it."
+msgstr "One fixed node stays the source until you change it."
+
+#: src/lib/components/zen/Datacenter/Replication/Events/events.svelte.ts
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "Stopping on Old Node"
+msgstr "Stopping on Old Node"
+
+#: src/lib/components/zen/Datacenter/Replication/Events/events.svelte.ts
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "Starting on New Node"
+msgstr "Starting on New Node"
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "Replication needs at least 3 voting cluster nodes"
+msgstr "Replication needs at least 3 voting cluster nodes"
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "Add a target other than the node the guest runs on"
+msgstr "Add a target other than the node the guest runs on"
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "That move would leave no other node to replicate to"
+msgstr "That move would leave no other node to replicate to"
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "The cluster has no quorum"
+msgstr "The cluster has no quorum"
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "Backup jobs are still moving to the new active node"
+msgstr "Backup jobs are still moving to the new active node"
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "A backup job needs repair after the move"
+msgstr "A backup job needs repair after the move"
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "Automatic failover is inactive: a node it uses has no working fencing"
+msgstr "Automatic failover is inactive: a node it uses has no working fencing"
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "A cluster node is offline, so redundancy is reduced"
+msgstr "A cluster node is offline, so redundancy is reduced"
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "Checking"
+msgstr "Checking"
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "Needs Sync"
+msgstr "Needs Sync"
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "Out of Date"
+msgstr "Out of Date"
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "Moving the active guest"
+msgstr "Moving the active guest"
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "Cleaning up replicas"
+msgstr "Cleaning up replicas"
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+#: src/lib/components/zen/Datacenter/Replication/text.svelte.ts
+msgid "The policy is disabled"
+msgstr "The policy is disabled"
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "Paused by the cluster"
+msgstr "Paused by the cluster"
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "No usable replica yet"
+msgstr "No usable replica yet"
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "Some replicas need attention"
+msgstr "Some replicas need attention"
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "Copying the latest changes"
+msgstr "Copying the latest changes"
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "The last sync failed"
+msgstr "The last sync failed"
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "Waiting for the first full copy"
+msgstr "Waiting for the first full copy"
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "The active node is frozen for planned downtime, so Force Recovery is off. Use Claim once you’ve checked the node."
+msgstr "The active node is frozen for planned downtime, so Force Recovery is off. Use Claim once you’ve checked the node."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "HA isn’t armed. Re-arm it, or wait until re-arming finishes."
+msgstr "HA isn’t armed. Re-arm it, or wait until re-arming finishes."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "A guest is moving between nodes. Wait for that to finish, then disarm HA."
+msgstr "A guest is moving between nodes. Wait for that to finish, then disarm HA."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "HA isn’t being re-armed. Try again."
+msgstr "HA isn’t being re-armed. Try again."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "Choose how guests behave while HA is disarmed."
+msgstr "Choose how guests behave while HA is disarmed."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "Choose a shutdown policy."
+msgstr "Choose a shutdown policy."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "The active node is online. Use Move instead."
+msgstr "The active node is online. Use Move instead."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "The active node hasn’t been offline long enough for its fencing to have reset it. Wait about a minute, or tick the box confirming it’s powered off."
+msgstr "The active node hasn’t been offline long enough for its fencing to have reset it. Wait about a minute, or tick the box confirming it’s powered off."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "Confirm that the active node is powered off. Its guests may still be running."
+msgstr "Confirm that the active node is powered off. Its guests may still be running."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "That target was taking a new copy when the active node failed, and only part of it changed. Pick another target, or clean it up by hand."
+msgstr "That target was taking a new copy when the active node failed, and only part of it changed. Pick another target, or clean it up by hand."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "This policy has no active node recorded."
+msgstr "This policy has no active node recorded."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "The active node can’t also be a target. Remove it from the targets."
+msgstr "The active node can’t also be a target. Remove it from the targets."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "The active node is online. Use Delete instead."
+msgstr "The active node is online. Use Delete instead."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "Force delete needs cluster quorum. Bring enough nodes back online and try again."
+msgstr "Force delete needs cluster quorum. Bring enough nodes back online and try again."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "Sylve couldn’t check the cluster quorum. Try again."
+msgstr "Sylve couldn’t check the cluster quorum. Try again."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "Confirm that the active node is lost."
+msgstr "Confirm that the active node is lost."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "Another action is running on this policy. Wait for it to finish, then try again."
+msgstr "Another action is running on this policy. Wait for it to finish, then try again."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "This policy is no longer being deleted."
+msgstr "This policy is no longer being deleted."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "The delete is still running. Wait for it to finish, then try again."
+msgstr "The delete is still running. Wait for it to finish, then try again."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "Another dataset is a clone of this one. Purge that one first."
+msgstr "Another dataset is a clone of this one. Purge that one first."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "That quarantined data is no longer on the node. It may already be purged."
+msgstr "That quarantined data is no longer on the node. It may already be purged."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "A restore or migration of this guest is still running on another node."
+msgstr "A restore or migration of this guest is still running on another node."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "Replication needs at least 3 voting cluster nodes."
+msgstr "Replication needs at least 3 voting cluster nodes."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "Add at least one target node."
+msgstr "Add at least one target node."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "That move would leave no other node to replicate to. Change the targets first."
+msgstr "That move would leave no other node to replicate to. Change the targets first."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "The cluster has no quorum. Bring enough nodes back online and try again."
+msgstr "The cluster has no quorum. Bring enough nodes back online and try again."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "Force recovery needs cluster quorum. Bring enough nodes back online and try again."
+msgstr "Force recovery needs cluster quorum. Bring enough nodes back online and try again."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "A move is already running for this policy. Wait for it to finish."
+msgstr "A move is already running for this policy. Wait for it to finish."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "The guest is moving between nodes. Wait for that to finish."
+msgstr "The guest is moving between nodes. Wait for that to finish."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "A sync is already running for this policy."
+msgstr "A sync is already running for this policy."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "A safe move needs the active node online. Use Force Recovery only if it’s down."
+msgstr "A safe move needs the active node online. Use Force Recovery only if it’s down."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "Auto (force) needs working fencing on every node it uses. Check Fencing on each node’s summary, or choose Auto (safe)."
+msgstr "Auto (force) needs working fencing on every node it uses. Check Fencing on each node’s summary, or choose Auto (safe)."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "Confirm that the active node is powered off. It has no armed fencing, so its copy may still be running."
+msgstr "Confirm that the active node is powered off. It has no armed fencing, so its copy may still be running."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "The active node had no armed fencing, so Sylve didn’t start the guest elsewhere."
+msgstr "The active node had no armed fencing, so Sylve didn’t start the guest elsewhere."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "Force recovery needs you to accept that recent writes may be lost."
+msgstr "Force recovery needs you to accept that recent writes may be lost."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "That node isn’t one of this policy’s targets."
+msgstr "That node isn’t one of this policy’s targets."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "That node is offline. Choose an online target."
+msgstr "That node is offline. Choose an online target."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "No healthy target node is available right now."
+msgstr "No healthy target node is available right now."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "That target was mid-way through taking a new copy when the active node failed, so it can’t be promoted safely."
+msgstr "That target was mid-way through taking a new copy when the active node failed, so it can’t be promoted safely."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "Update Sylve on every node first."
+msgstr "Update Sylve on every node first."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "No target has a complete, verified copy yet. Wait for a sync to finish."
+msgstr "No target has a complete, verified copy yet. Wait for a sync to finish."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "Choose a node other than the active one."
+msgstr "Choose a node other than the active one."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "The active node couldn’t clean up, so the policy can’t be deleted past offline targets. Try again once it answers."
+msgstr "The active node couldn’t clean up, so the policy can’t be deleted past offline targets. Try again once it answers."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "A target that couldn’t be cleaned up is online, so Sylve won’t skip it. Retry the cleanup once it answers."
+msgstr "A target that couldn’t be cleaned up is online, so Sylve won’t skip it. Retry the cleanup once it answers."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "Cleanup didn’t finish, so the policy stays disabled. Try again when every node is online, or delete it past the offline targets."
+msgstr "Cleanup didn’t finish, so the policy stays disabled. Try again when every node is online, or delete it past the offline targets."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "The policy’s active node changed during cleanup. Refresh and try again."
+msgstr "The policy’s active node changed during cleanup. Refresh and try again."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "Replication cleanup isn’t available right now. Try again shortly."
+msgstr "Replication cleanup isn’t available right now. Try again shortly."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "Replication isn’t available on this node right now. Try again shortly."
+msgstr "Replication isn’t available on this node right now. Try again shortly."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "Sylve couldn’t start the claim. Try again."
+msgstr "Sylve couldn’t start the claim. Try again."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "The node that has this guest isn’t in the cluster."
+msgstr "The node that has this guest isn’t in the cluster."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "This policy is being deleted."
+msgstr "This policy is being deleted."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "This policy no longer exists."
+msgstr "This policy no longer exists."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "The guest of a policy can’t change."
+msgstr "The guest of a policy can’t change."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "Another policy already protects this guest."
+msgstr "Another policy already protects this guest."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "That guest wasn’t found on any node."
+msgstr "That guest wasn’t found on any node."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "That guest exists on more than one node, so Sylve can’t tell which one to protect."
+msgstr "That guest exists on more than one node, so Sylve can’t tell which one to protect."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "VMs with filesystem storage can’t be replicated."
+msgstr "VMs with filesystem storage can’t be replicated."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "Sylve couldn’t check the VM’s storage. Make sure its node is online."
+msgstr "Sylve couldn’t check the VM’s storage. Make sure its node is online."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "That schedule isn’t a valid cron expression."
+msgstr "That schedule isn’t a valid cron expression."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "Each node can be a target only once."
+msgstr "Each node can be a target only once."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "One of the target nodes is still joining the cluster. Try again once it’s a voting member."
+msgstr "One of the target nodes is still joining the cluster. Try again once it’s a voting member."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "One of the target nodes isn’t in the cluster."
+msgstr "One of the target nodes isn’t in the cluster."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "Choose the preferred primary node."
+msgstr "Choose the preferred primary node."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "The preferred primary node is still joining the cluster. Try again once it’s a voting member."
+msgstr "The preferred primary node is still joining the cluster. Try again once it’s a voting member."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "The preferred primary node isn’t in the cluster."
+msgstr "The preferred primary node isn’t in the cluster."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "The description can be up to 1024 bytes."
+msgstr "The description can be up to 1024 bytes."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "Give the policy a name."
+msgstr "Give the policy a name."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "Backup jobs are still moving to the new active node. Try again shortly."
+msgstr "Backup jobs are still moving to the new active node. Try again shortly."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "The cluster leader just changed. Try again in a few seconds."
+msgstr "The cluster leader just changed. Try again in a few seconds."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "Enable the policy first."
+msgstr "Enable the policy first."
+
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "The cluster didn’t answer in time. Check its health and try again."
+msgstr "The cluster didn’t answer in time. Check its health and try again."
+
+#. 0: missingPool[1]; 1: missingPool[2]
+#: src/lib/components/zen/Datacenter/Replication/replication.svelte.ts
+msgid "The node {0} has no pool named {1}, which the guest uses. Choose another target or create the pool there."
+msgstr "The node {0} has no pool named {1}, which the guest uses. Choose another target or create the pool there."
+
+#: src/lib/components/zen/Datacenter/Replication/text.svelte.ts
+msgid "Sync started"
+msgstr "Sync started"
+
+#: src/lib/components/zen/Datacenter/Replication/text.svelte.ts
+msgid "Sync finished"
+msgstr "Sync finished"
+
+#: src/lib/components/zen/Datacenter/Replication/text.svelte.ts
+msgid "Sync failed"
+msgstr "Sync failed"
+
+#: src/lib/components/zen/Datacenter/Replication/text.svelte.ts
+msgid "Sync finished with problems"
+msgstr "Sync finished with problems"
+
+#: src/lib/components/zen/Datacenter/Replication/text.svelte.ts
+msgid "Automatic handoff waited because the active node can’t be reached"
+msgstr "Automatic handoff waited because the active node can’t be reached"
+
+#: src/lib/components/zen/Datacenter/Replication/text.svelte.ts
+msgid "Automatic recovery waited for cluster quorum"
+msgstr "Automatic recovery waited for cluster quorum"
+
+#: src/lib/components/zen/Datacenter/Replication/text.svelte.ts
+#: src/lib/components/zen/Datacenter/Replication/text.svelte.ts
+msgid "No healthy node to move to"
+msgstr "No healthy node to move to"
+
+#: src/lib/components/zen/Datacenter/Replication/text.svelte.ts
+msgid "The move failed and the guest stayed where it was"
+msgstr "The move failed and the guest stayed where it was"
+
+#: src/lib/components/zen/Datacenter/Replication/text.svelte.ts
+msgid "The move failed"
+msgstr "The move failed"
+
+#: src/lib/components/zen/Datacenter/Replication/text.svelte.ts
+msgid "The guest kept crashing and had no node to move to"
+msgstr "The guest kept crashing and had no node to move to"
+
+#: src/lib/components/zen/Datacenter/Replication/text.svelte.ts
+msgid "Forced move"
+msgstr "Forced move"
+
+#: src/lib/components/zen/Datacenter/Replication/text.svelte.ts
+msgid "Manual move"
+msgstr "Manual move"
+
+#: src/lib/components/zen/Datacenter/Replication/text.svelte.ts
+msgid "Forced automatic move"
+msgstr "Forced automatic move"
+
+#: src/lib/components/zen/Datacenter/Replication/text.svelte.ts
+msgid "Automatic move"
+msgstr "Automatic move"
+
+#: src/lib/components/zen/Datacenter/Replication/text.svelte.ts
+msgid "Move off a degraded pool"
+msgstr "Move off a degraded pool"
+
+#: src/lib/components/zen/Datacenter/Replication/text.svelte.ts
+msgid "Move off a full pool"
+msgstr "Move off a full pool"
+
+#: src/lib/components/zen/Datacenter/Replication/text.svelte.ts
+msgid "Maintenance move"
+msgstr "Maintenance move"
+
+#: src/lib/components/zen/Datacenter/Replication/text.svelte.ts
+msgid "Move after repeated crashes"
+msgstr "Move after repeated crashes"
+
+#: src/lib/components/zen/Datacenter/Replication/text.svelte.ts
+msgid "Automatic move back"
+msgstr "Automatic move back"
+
+#: src/lib/components/zen/Datacenter/Replication/text.svelte.ts
+msgid "Interrupted move"
+msgstr "Interrupted move"
+
+#: src/lib/components/zen/Datacenter/Replication/text.svelte.ts
+#: src/lib/components/zen/Datacenter/Replication/text.svelte.ts
+msgid "The target node is offline"
+msgstr "The target node is offline"
+
+#: src/lib/components/zen/Datacenter/Replication/text.svelte.ts
+msgid "The cluster SSH identity is missing"
+msgstr "The cluster SSH identity is missing"
+
+#: src/lib/components/zen/Datacenter/Replication/text.svelte.ts
+msgid "The target’s copy was invalidated"
+msgstr "The target’s copy was invalidated"
+
+#: src/lib/components/zen/Datacenter/Replication/text.svelte.ts
+msgid "VMs with filesystem storage can’t be replicated"
+msgstr "VMs with filesystem storage can’t be replicated"
+
+#: src/lib/components/zen/Datacenter/Replication/text.svelte.ts
+msgid "The VM’s settings couldn’t be refreshed"
+msgstr "The VM’s settings couldn’t be refreshed"
+
+#: src/lib/components/zen/Datacenter/Replication/text.svelte.ts
+msgid "The target couldn’t be prepared for the sync"
+msgstr "The target couldn’t be prepared for the sync"
+
+#: src/lib/components/zen/Datacenter/Replication/text.svelte.ts
+msgid "The target couldn’t be prepared to save the copy"
+msgstr "The target couldn’t be prepared to save the copy"
+
+#: src/lib/components/zen/Datacenter/Replication/text.svelte.ts
+msgid "The target’s readiness couldn’t be updated"
+msgstr "The target’s readiness couldn’t be updated"
+
+#: src/lib/components/zen/Datacenter/Replication/text.svelte.ts
+msgid "The target needs read-only protection first"
+msgstr "The target needs read-only protection first"
+
+#: src/lib/components/zen/Datacenter/Replication/text.svelte.ts
+msgid "Read-only protection couldn’t be applied on the target"
+msgstr "Read-only protection couldn’t be applied on the target"
+
+#: src/lib/components/zen/Datacenter/Replication/text.svelte.ts
+msgid "A clone of a source snapshot is in the way. Remove or promote it, then try again"
+msgstr "A clone of a source snapshot is in the way. Remove or promote it, then try again"
+
+#: src/lib/components/zen/Datacenter/Replication/text.svelte.ts
+msgid "The target’s dataset couldn’t be read"
+msgstr "The target’s dataset couldn’t be read"
+
+#: src/lib/components/zen/Datacenter/Replication/text.svelte.ts
+msgid "The node’s hold on this policy expired"
+msgstr "The node’s hold on this policy expired"
+
+#: src/lib/components/zen/Datacenter/Replication/text.svelte.ts
+msgid "Another node now runs this guest"
+msgstr "Another node now runs this guest"
+
+#: src/lib/components/zen/Datacenter/Replication/text.svelte.ts
+msgid "Every target failed"
+msgstr "Every target failed"
+
+#: src/lib/components/zen/Datacenter/Replication/text.svelte.ts
+msgid "Some targets failed"
+msgstr "Some targets failed"
+
+#: src/lib/components/zen/Datacenter/Replication/text.svelte.ts
+msgid "No target was available"
+msgstr "No target was available"
+
+#: src/lib/components/zen/Datacenter/Replication/text.svelte.ts
+msgid "Nothing was sent"
+msgstr "Nothing was sent"
+
+#: src/lib/components/zen/Datacenter/Replication/text.svelte.ts
+msgid "The target’s networks couldn’t be checked"
+msgstr "The target’s networks couldn’t be checked"
+
+#. 0: name
+#: src/lib/components/zen/Datacenter/Replication/text.svelte.ts
+msgid "Missing the network switch “{0}”"
+msgstr "Missing the network switch “{0}”"
+
+#. 0: name
+#: src/lib/components/zen/Datacenter/Replication/text.svelte.ts
+msgid "The network switch “{0}” is set up differently"
+msgstr "The network switch “{0}” is set up differently"
+
+#. 0: boot
+#: src/lib/components/zen/Datacenter/Replication/text.svelte.ts
+msgid "Can’t boot this VM: {0}"
+msgstr "Can’t boot this VM: {0}"
+
+#. 0: barrier
+#: src/lib/components/zen/Datacenter/Replication/text.svelte.ts
+msgid "Waiting to fence off the old node: {0}"
+msgstr "Waiting to fence off the old node: {0}"
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
+msgid "Every Day, Week and Month run at midnight UTC; weeks start on Sunday. Use Custom (Cron) for anything else, like 0 3 * * 1-5 for 3 AM UTC on weekdays."
+msgstr "Every Day, Week and Month run at midnight UTC; weeks start on Sunday. Use Custom (Cron) for anything else, like 0 3 * * 1-5 for 3 AM UTC on weekdays."
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+#: src/lib/components/zen/Datacenter/Replication/Policies/Editor.svelte
+#: src/lib/components/zen/Datacenter/Replication/Policies/Editor.svelte
+msgid "Only When Run Manually"
+msgstr "Only When Run Manually"
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/Editor.svelte
+#: src/lib/components/zen/Datacenter/Replication/Policies/Editor.svelte
+msgid "Five fields: minute, hour, day of month, month and day of week, in UTC."
+msgstr "Five fields: minute, hour, day of month, month and day of week, in UTC."
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+msgid "Every 15 Minutes"
+msgstr "Every 15 Minutes"
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+msgid "Every Hour"
+msgstr "Every Hour"
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+msgid "Every 6 Hours"
+msgstr "Every 6 Hours"
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+msgid "Every Day"
+msgstr "Every Day"
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+msgid "Every Week"
+msgstr "Every Week"
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+msgid "Every Month"
+msgstr "Every Month"
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+msgid "A file system or volume"
+msgstr "A file system or volume"
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+msgid "Every disk of one VM"
+msgstr "Every disk of one VM"
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+msgid "The root of one jail"
+msgstr "The root of one jail"
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+msgid "Its volumes, or a whole stack"
+msgstr "Its volumes, or a whole stack"
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+msgid "Use five fields"
+msgstr "Use five fields"
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+msgid "Use a whole number"
+msgstr "Use a whole number"
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+msgid "At most 100000"
+msgstr "At most 100000"
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+msgid "Use at least 2 characters"
+msgstr "Use at least 2 characters"
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+#: src/lib/components/zen/Datacenter/Replication/Events/events.svelte.ts
+#: src/lib/components/zen/Datacenter/Replication/Events/events.svelte.ts
+#: src/lib/components/zen/Datacenter/Replication/Events/events.svelte.ts
+msgid "Succeeded"
+msgstr "Succeeded"
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+msgid "Following its guest to another node"
+msgstr "Following its guest to another node"
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+msgid "Needs Repair"
+msgstr "Needs Repair"
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+msgid "Its guest moved to another node"
+msgstr "Its guest moved to another node"
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+msgid "Never Run"
+msgstr "Never Run"
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+msgid "Paused while disabled"
+msgstr "Paused while disabled"
+
+#. 0: clock(next)
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+msgid "Overdue since {0}"
+msgstr "Overdue since {0}"
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+msgid "Keep All"
+msgstr "Keep All"
+
+#. 0: generations
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+msgid "Snapshots never pruned{0}"
+msgstr "Snapshots never pruned{0}"
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+msgid "Never pruned"
+msgstr "Never pruned"
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+msgid "Here and on the target"
+msgstr "Here and on the target"
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+msgid "Here only"
+msgstr "Here only"
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+msgid "The target was still receiving an earlier run. It retries in a few minutes."
+msgstr "The target was still receiving an earlier run. It retries in a few minutes."
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+msgid "The target dataset is over its quota"
+msgstr "The target dataset is over its quota"
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+msgid "The target is out of space"
+msgstr "The target is out of space"
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+msgid "A pool is out of space"
+msgstr "A pool is out of space"
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+msgid "A dataset was busy. Try again shortly."
+msgstr "A dataset was busy. Try again shortly."
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+msgid "Sylve couldn’t verify the backup on the target"
+msgstr "Sylve couldn’t verify the backup on the target"
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+msgid "The target user isn’t allowed to run a ZFS command Sylve needs"
+msgstr "The target user isn’t allowed to run a ZFS command Sylve needs"
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+msgid "Pool roots and Sylve’s own datasets can’t be backed up as a dataset"
+msgstr "Pool roots and Sylve’s own datasets can’t be backed up as a dataset"
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+msgid "It holds a jail, VM or container. Back that up instead."
+msgstr "It holds a jail, VM or container. Back that up instead."
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+msgid "This backup has to include child datasets"
+msgstr "This backup has to include child datasets"
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+msgid "Sylve can’t find that guest’s dataset on the node"
+msgstr "Sylve can’t find that guest’s dataset on the node"
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+msgid "The node couldn’t list its guests. Try again."
+msgstr "The node couldn’t list its guests. Try again."
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+msgid "Another node has a guest with the same ID"
+msgstr "Another node has a guest with the same ID"
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+msgid "The cluster can’t check guest IDs right now"
+msgstr "The cluster can’t check guest IDs right now"
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+msgid "The passphrase couldn’t be used"
+msgstr "The passphrase couldn’t be used"
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+msgid "That backup point isn’t valid anymore. Reload the list."
+msgstr "That backup point isn’t valid anymore. Reload the list."
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+msgid "Sylve couldn’t prepare the restore"
+msgstr "Sylve couldn’t prepare the restore"
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+msgid "The target is disabled. Enable it first."
+msgstr "The target is disabled. Enable it first."
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+msgid "Another job already uses that destination on the target"
+msgstr "Another job already uses that destination on the target"
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+msgid "The source, node and target can’t change. Create a new job instead."
+msgstr "The source, node and target can’t change. Create a new job instead."
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+msgid "The schedule isn’t a valid cron expression"
+msgstr "The schedule isn’t a valid cron expression"
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+msgid "The source isn’t a valid dataset"
+msgstr "The source isn’t a valid dataset"
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+msgid "The retention values aren’t valid"
+msgstr "The retention values aren’t valid"
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+msgid "Only voting cluster members can run backups"
+msgstr "Only voting cluster members can run backups"
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+msgid "The guest isn’t on that node. Refresh and pick again."
+msgstr "The guest isn’t on that node. Refresh and pick again."
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+msgid "Its guest is busy or moving. Try again later."
+msgstr "Its guest is busy or moving. Try again later."
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+msgid "This job no longer exists"
+msgstr "This job no longer exists"
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+msgid "The target no longer exists"
+msgstr "The target no longer exists"
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+msgid "The cluster can’t handle this right now. Try again shortly."
+msgstr "The cluster can’t handle this right now. Try again shortly."
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+msgid "The node couldn’t check the source"
+msgstr "The node couldn’t check the source"
+
+#: src/lib/components/zen/Datacenter/Backups/Jobs/jobs.svelte.ts
+msgid "The node couldn’t reach the target"
+msgstr "The node couldn’t reach the target"
+
+#: src/lib/components/zen/Datacenter/Replication/Events/Event.svelte
+msgid "Log copied"
+msgstr "Log copied"
+
+#: src/lib/components/zen/Datacenter/Replication/Events/Event.svelte
+msgid "The log couldn’t be copied"
+msgstr "The log couldn’t be copied"
+
+#: src/lib/components/zen/Datacenter/Replication/Events/Events.svelte
+msgid "Sylve couldn’t load the cluster members, so only this node’s events are shown."
+msgstr "Sylve couldn’t load the cluster members, so only this node’s events are shown."
+
+#: src/lib/components/zen/Datacenter/Replication/Events/events.svelte.ts
+msgid "All Types"
+msgstr "All Types"
+
+#: src/lib/components/zen/Datacenter/Replication/Events/events.svelte.ts
+msgid "Syncs"
+msgstr "Syncs"
+
+#: src/lib/components/zen/Datacenter/Replication/Events/events.svelte.ts
+msgid "Moves"
+msgstr "Moves"
+
+#: src/lib/components/zen/Datacenter/Replication/Events/events.svelte.ts
+msgid "All Statuses"
+msgstr "All Statuses"
+
+#. 0: datasets[1]; 1: datasets[2]
+#: src/lib/components/zen/Datacenter/Replication/Events/events.svelte.ts
+msgid "Copied {0} of {1} datasets"
+msgstr "Copied {0} of {1} datasets"
+
+#: src/lib/components/zen/Datacenter/Replication/Events/events.svelte.ts
+msgid "Stop on Old Node"
+msgstr "Stop on Old Node"
+
+#: src/lib/components/zen/Datacenter/Replication/Policies/Editor.svelte
+msgid "At least 2 characters"
+msgstr "At least 2 characters"
+
+#: src/lib/components/zen/Datacenter/Replication/Policies/Editor.svelte
+msgid "Up to 128 characters"
+msgstr "Up to 128 characters"
+
+#: src/lib/components/zen/Datacenter/Replication/Policies/Editor.svelte
+msgid "Up to 1024 bytes"
+msgstr "Up to 1024 bytes"
+
+#. 0: unfenced.join(', ')
+#. 0: missing.join(', ')
+#: src/lib/components/zen/Datacenter/Replication/Policies/Editor.svelte
+#: src/lib/components/zen/Datacenter/Replication/Policies/Policies.svelte
+msgid "No working fencing on {0}"
+msgstr "No working fencing on {0}"
+
+#: src/lib/components/zen/Datacenter/Replication/Policies/Editor.svelte
+msgid "Pick the node the guest runs on or one of its targets"
+msgstr "Pick the node the guest runs on or one of its targets"
+
+#: src/lib/components/zen/Datacenter/Replication/Policies/Editor.svelte
+msgid "From 11 to 99"
+msgstr "From 11 to 99"
+
+#: src/lib/components/zen/Datacenter/Replication/Policies/Editor.svelte
+msgid "Optional notes, up to 1024 bytes."
+msgstr "Optional notes, up to 1024 bytes."
+
+#: src/lib/components/zen/Datacenter/Replication/Policies/Editor.svelte
+msgid "How often the latest changes are copied to the targets. Every Day, Week and Month run at midnight UTC. Use Custom (Cron) for anything else."
+msgstr "How often the latest changes are copied to the targets. Every Day, Week and Month run at midnight UTC. Use Custom (Cron) for anything else."
+
+#: src/lib/components/zen/Datacenter/Replication/Policies/Editor.svelte
+msgid "Without a schedule, a copy counts as ready for only 5 minutes after each sync. After that, Sylve won’t fail over to it until you run Sync Now again."
+msgstr "Without a schedule, a copy counts as ready for only 5 minutes after each sync. After that, Sylve won’t fail over to it until you run Sync Now again."
+
+#: src/lib/components/zen/Datacenter/Replication/Policies/Editor.svelte
+msgid "With manual failover, the guest only moves when an admin moves it."
+msgstr "With manual failover, the guest only moves when an admin moves it."
+
+#: src/lib/components/zen/Datacenter/Replication/Policies/Editor.svelte
+msgid "What happens after the guest moved away and the preferred primary has a ready copy again."
+msgstr "What happens after the guest moved away and the preferred primary has a ready copy again."
+
+#. 0: guest
+#: src/lib/components/zen/Datacenter/Replication/Policies/Move.svelte
+msgid "Recovering {0} on another node"
+msgstr "Recovering {0} on another node"
+
+#. 0: nodeName(nodes, owner)
+#: src/lib/components/zen/Datacenter/Replication/Policies/Move.svelte
+msgid "Not available while {0} is online. If it’s stuck, power it off first."
+msgstr "Not available while {0} is online. If it’s stuck, power it off first."
+
+#. 0: entry.dataset
+#: src/lib/components/zen/Datacenter/Replication/Policies/Quarantine.svelte
+msgid "Purged {0}"
+msgstr "Purged {0}"
+
+#. 0: policy.name
+#: src/lib/components/zen/Datacenter/Replication/Policies/Policies.svelte
+msgid "Enabled {0}"
+msgstr "Enabled {0}"
+
+#. 0: policy.name
+#: src/lib/components/zen/Datacenter/Replication/Policies/Policies.svelte
+msgid "Disabled {0}"
+msgstr "Disabled {0}"
+
+#. 0: policy.name
+#: src/lib/components/zen/Datacenter/Replication/Policies/Policies.svelte
+msgid "Sync started for {0}"
+msgstr "Sync started for {0}"
+
+#. 0: policy.name
+#: src/lib/components/zen/Datacenter/Replication/Policies/Policies.svelte
+msgid "Delete cancelled for {0}"
+msgstr "Delete cancelled for {0}"
+
+#: src/lib/components/zen/Datacenter/Replication/Policies/Policies.svelte
+msgid "The policy is already disabled for deletion. Sylve tries again to remove its replicas and the snapshots it made on other nodes. <0>If only offline targets can’t be cleaned up, delete the policy anyway. Their copies are quarantined when they come back.</0>"
+msgstr "The policy is already disabled for deletion. Sylve tries again to remove its replicas and the snapshots it made on other nodes. <0>If only offline targets can’t be cleaned up, delete the policy anyway. Their copies are quarantined when they come back.</0>"
