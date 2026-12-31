@@ -350,7 +350,6 @@ export function busyPolicy(policy: ReplicationPolicy): boolean {
 	return (
 		moving(policy) ||
 		policy.lastStatus === 'running' ||
-		policy.protectionState === 'deleting' ||
 		policy.targets.some((target) => target.lastError.trim().toLowerCase().endsWith('_in_progress'))
 	);
 }

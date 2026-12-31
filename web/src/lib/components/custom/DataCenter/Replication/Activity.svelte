@@ -246,7 +246,7 @@
 		}
 	}
 
-	useInterval(() => (busy ? 5_000 : storage.idle ? 120_000 : 30_000), {
+	useInterval(() => (storage.idle ? 120_000 : busy ? 5_000 : 30_000), {
 		callback: () => {
 			if (storage.visible) replicationActivity.refetch();
 		}

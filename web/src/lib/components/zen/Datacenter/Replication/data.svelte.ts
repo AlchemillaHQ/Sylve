@@ -169,7 +169,7 @@ export function useReplicationData(
 ): ReplicationData {
 	const data = new ReplicationData(seeds, quarantine);
 	void data.refresh();
-	const interval = useInterval(() => (data.busy ? 5_000 : storage.idle ? 120_000 : 30_000), {
+	const interval = useInterval(() => (storage.idle ? 120_000 : data.busy ? 5_000 : 30_000), {
 		callback: () => {
 			if (storage.visible) void data.refresh();
 		}

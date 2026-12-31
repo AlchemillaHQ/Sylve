@@ -354,7 +354,7 @@
 		void refreshQuarantine();
 	});
 
-	useInterval(() => (policiesBusy ? 5_000 : storage.idle ? 120_000 : 30_000), {
+	useInterval(() => (storage.idle ? 120_000 : policiesBusy ? 5_000 : 30_000), {
 		callback: () => {
 			if (storage.visible) periodicRefresh();
 		}
