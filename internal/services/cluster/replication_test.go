@@ -320,3 +320,24 @@ func TestListReplicationEventsSummarizesOutput(t *testing.T) {
 		t.Fatalf("the single event also carries its target results: %+v", single.TargetResults)
 	}
 }
+
+func TestPinnedSourceMustBeTheActiveNodeOrATarget(t *testing.T) {
+	targets := []clusterModels.ReplicationPolicyTarget{{NodeID: "node-b"}, {NodeID: "node-c"}}
+	pinned := clusterModels.ReplicationSourceModePinned
+	for _, tc := range []struct {
+		name, mode, source string
+		wantErr            bool
+	}{
+		{name: "pinned to the active node", mode: pinned, source: "node-a"},
+		{name: "pinned to a target", mode: pinned, source: "node-c"},
+		{name: "pinned to an unreplicated node", mode: pinned, source: "node-d", wantErr: true},
+		{name: "following the active node", mode: clusterModels.ReplicationSourceModeFollowActive, source: "node-d"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := requirePinnedSourceReplicated(tc.mode, tc.source, "node-a", targets)
+			if (err != nil) != tc.wantErr {
+				t.Fatalf("err = %v, want error %t", err, tc.wantErr)
+			}
+		})
+	}
+}

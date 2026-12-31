@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -386,6 +387,9 @@ func (s *Service) buildReplicationPolicy(
 			return nil, nil, fmt.Errorf("invalid_target_is_active_node")
 		}
 	}
+	if err := requirePinnedSourceReplicated(sourceMode, sourceNodeID, activeNodeID, targets); err != nil {
+		return nil, nil, err
+	}
 	if check := s.replicationTargetPoolCheck; check != nil {
 		targetNodeIDs := make([]string, 0, len(targets))
 		for _, target := range targets {
@@ -479,6 +483,21 @@ func (s *Service) buildReplicationPolicy(
 	}
 
 	return policy, targets, nil
+}
+
+func requirePinnedSourceReplicated(
+	sourceMode, sourceNodeID, activeNodeID string,
+	targets []clusterModels.ReplicationPolicyTarget,
+) error {
+	if sourceMode != clusterModels.ReplicationSourceModePinned || sourceNodeID == activeNodeID {
+		return nil
+	}
+	if slices.ContainsFunc(targets, func(target clusterModels.ReplicationPolicyTarget) bool {
+		return strings.TrimSpace(target.NodeID) == sourceNodeID
+	}) {
+		return nil
+	}
+	return fmt.Errorf("invalid_pinned_source_not_target")
 }
 
 func (s *Service) replicationNodesWithoutFencing(ownerNodeID string, targets []clusterModels.ReplicationPolicyTarget) ([]string, error) {

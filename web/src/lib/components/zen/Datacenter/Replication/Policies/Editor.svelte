@@ -142,11 +142,17 @@ under sponsorship from the FreeBSD Foundation.
 	let all = $derived(guests(data.resources ?? []));
 	let chosen = $derived(all.find((entry) => `${entry.type}:${entry.id}` === guest));
 	let guestNode = $derived(editing ? ownerOf(original) : (chosen?.nodeId ?? ''));
-	let runner = $derived(sourceMode === 'pinned_primary' ? sourceNodeId : guestNode);
 	let filled = $derived(targets.filter((target) => target.nodeId));
 	let schedule = $derived(frequency === CUSTOM ? cron.trim() : frequency);
 	let cronText = $derived(frequency === CUSTOM && !cronIssue(cron) ? cronToHuman(cron.trim()) : '');
 	let others = $derived(nodes.filter((node) => node.nodeUUID !== guestNode));
+	let primaryChoices = $derived(
+		nodes.filter(
+			(node) =>
+				node.nodeUUID === guestNode || filled.some((target) => target.nodeId === node.nodeUUID)
+		)
+	);
+	let effectiveFailback = $derived(failoverMode === 'manual' ? 'manual' : failbackMode);
 
 	let guestOptions = $derived(
 		all.map((entry): Option => {
@@ -175,7 +181,14 @@ under sponsorship from the FreeBSD Foundation.
 		confirmForce: failoverMode === 'auto_force' && !confirmForce ? 'Required' : '',
 		targets: targetsIssue(),
 		cron: frequency === CUSTOM ? cronIssue(cron) : '',
-		sourceNodeId: sourceMode === 'pinned_primary' && !sourceNodeId ? 'Required' : '',
+		sourceNodeId:
+			sourceMode !== 'pinned_primary'
+				? ''
+				: !sourceNodeId
+					? 'Required'
+					: primaryChoices.some((node) => node.nodeUUID === sourceNodeId)
+						? ''
+						: 'Pick the node the guest runs on or one of its targets',
 		crashRestartMax: crashRecovery && !whole(crashRestartMax, 1, 100) ? 'From 1 to 100' : '',
 		poolCapacityPct: poolHealthCheck && !whole(poolCapacityPct, 1, 100) ? 'From 1 to 100' : ''
 	});
@@ -191,8 +204,8 @@ under sponsorship from the FreeBSD Foundation.
 		if (targets.some((target) => target.nodeId && !whole(target.weight, 1, 1000))) {
 			return 'Priorities are whole numbers from 1 to 1000';
 		}
-		if (runner && filled.every((target) => target.nodeId === runner)) {
-			return `Add a node other than ${nodeName(nodes, runner)}`;
+		if (guestNode && filled.every((target) => target.nodeId === guestNode)) {
+			return `Add a node other than ${nodeName(nodes, guestNode)}`;
 		}
 		return '';
 	}
@@ -235,7 +248,7 @@ under sponsorship from the FreeBSD Foundation.
 			enabled,
 			cronExpr: schedule,
 			targets: filled.map((target) => ({ nodeId: target.nodeId, weight: Number(target.weight) })),
-			failbackMode,
+			failbackMode: effectiveFailback,
 			failoverMode,
 			sourceMode,
 			sourceNodeId: sourceMode === 'pinned_primary' ? sourceNodeId : '',
@@ -638,7 +651,7 @@ under sponsorship from the FreeBSD Foundation.
 						</span>
 					</Select.Trigger>
 					<Select.Content class="z-60">
-						{#each nodes as node (node.nodeUUID)}
+						{#each primaryChoices as node (node.nodeUUID)}
 							<Select.Item value={node.nodeUUID} label={node.hostname} />
 						{/each}
 					</Select.Content>
@@ -647,21 +660,25 @@ under sponsorship from the FreeBSD Foundation.
 			<FieldBlock
 				id="{id}-failback"
 				label="When It Comes Back"
-				help="What happens after the guest moved away and the preferred primary is healthy again."
+				help={failoverMode === 'manual'
+					? 'With manual failover, the guest only moves when an admin moves it.'
+					: 'What happens after the guest moved away and the preferred primary has a ready copy again.'}
 			>
 				<Select.Root
 					type="single"
-					value={failbackMode}
+					value={effectiveFailback}
 					onValueChange={(value) =>
 						(failbackMode = value as ReplicationPolicyInput['failbackMode'])}
-					disabled={saving}
+					disabled={saving || failoverMode === 'manual'}
 				>
 					<Select.Trigger
 						id="{id}-failback"
 						class="bg-background h-9 w-full dark:hover:bg-input/30"
 					>
 						<span class="truncate">
-							{failbackMode === 'auto' ? 'Move Back Automatically' : 'Stay Until an Admin Moves It'}
+							{effectiveFailback === 'auto'
+								? 'Move Back Automatically'
+								: 'Stay Until an Admin Moves It'}
 						</span>
 					</Select.Trigger>
 					<Select.Content class="z-60">
@@ -769,7 +786,7 @@ under sponsorship from the FreeBSD Foundation.
 				{SOURCE_MODES.find((mode) => mode.value === sourceMode)?.label}
 				{#if sourceMode === 'pinned_primary'}
 					<span class="text-muted-foreground text-xs">
-						{sourceNodeId ? nodeName(nodes, sourceNodeId) : '—'} · {failbackMode === 'auto'
+						{sourceNodeId ? nodeName(nodes, sourceNodeId) : '—'} · {effectiveFailback === 'auto'
 							? 'moves back automatically'
 							: 'stays until moved'}
 					</span>

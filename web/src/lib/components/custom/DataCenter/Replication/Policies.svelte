@@ -841,7 +841,16 @@
 		return nodeStatusByID[String(nodeId || '').trim()] === 'online';
 	}
 
-	let sourceNodeOptions = $derived.by(() => [{ value: '', label: 'None' }, ...nodeOptions]);
+	let sourceNodeOptions = $derived.by(() => {
+		const workload = String(policyModal.workloadNodeId || '').trim();
+		const chosenTargets = new Set(
+			policyModal.targets.map((target) => String(target.nodeId || '').trim())
+		);
+		return [
+			{ value: '', label: 'None' },
+			...nodeOptions.filter((node) => node.value === workload || chosenTargets.has(node.value))
+		];
+	});
 	let workloadNodeOptions = $derived.by(() => [...nodeOptions]);
 	let selectedPolicyOwnerNodeId = $derived.by(() =>
 		String(selectedPolicy?.activeNodeId || selectedPolicy?.sourceNodeId || '').trim()
@@ -1465,17 +1474,24 @@
 			return null;
 		}
 
-		let effectiveRunnerNodeID = '';
-		if (policyModal.sourceMode === 'pinned_primary') {
-			effectiveRunnerNodeID = sourceNodeId;
-		} else {
-			effectiveRunnerNodeID = String(policyModal.workloadNodeId || '').trim() || sourceNodeId;
-		}
+		const workloadNodeId = String(policyModal.workloadNodeId || '').trim();
 		if (
-			effectiveRunnerNodeID &&
-			distinctTargets.every((targetNodeID) => targetNodeID === effectiveRunnerNodeID)
+			sourceNodeId &&
+			sourceNodeId !== workloadNodeId &&
+			!distinctTargets.includes(sourceNodeId)
 		) {
-			toast.error('At least one target must be a remote node from the effective runner.', {
+			toast.error(
+				'The preferred primary must be the node the guest runs on or one of its targets.',
+				{ position: 'bottom-center' }
+			);
+			return null;
+		}
+
+		if (
+			workloadNodeId &&
+			distinctTargets.every((targetNodeID) => targetNodeID === workloadNodeId)
+		) {
+			toast.error('Add a target other than the node the guest runs on.', {
 				position: 'bottom-center'
 			});
 			return null;
@@ -1495,7 +1511,7 @@
 			guestId,
 			sourceMode: policyModal.sourceMode,
 			sourceNodeId,
-			failbackMode: policyModal.failbackMode,
+			failbackMode: policyModal.failoverMode === 'manual' ? 'manual' : policyModal.failbackMode,
 			failoverMode: policyModal.failoverMode,
 			cronExpr: policyModal.cronExpr.trim(),
 			enabled: policyModal.enabled,
@@ -2259,12 +2275,15 @@
 
 								<SimpleSelect
 									label="When preferred primary comes back"
-									value={policyModal.failbackMode}
+									value={policyModal.failoverMode === 'manual'
+										? 'manual'
+										: policyModal.failbackMode}
 									options={[
 										{ value: 'manual', label: 'Stay on current active node until admin moves it' },
 										{ value: 'auto', label: 'Automatically move back to preferred primary node' }
 									]}
-									disabled={policyModal.sourceMode !== 'pinned_primary'}
+									disabled={policyModal.sourceMode !== 'pinned_primary' ||
+										policyModal.failoverMode === 'manual'}
 									onChange={(value) => {
 										policyModal.failbackMode = (value || 'manual') as 'manual' | 'auto';
 									}}
@@ -2368,7 +2387,11 @@
 									</Table.Row>
 									<Table.Row>
 										<Table.Cell class="text-muted-foreground">Failback</Table.Cell>
-										<Table.Cell>{failbackModeSummary(policyModal.failbackMode)}</Table.Cell>
+										<Table.Cell
+											>{failbackModeSummary(
+												policyModal.failoverMode === 'manual' ? 'manual' : policyModal.failbackMode
+											)}</Table.Cell
+										>
 									</Table.Row>
 									<Table.Row>
 										<Table.Cell class="text-muted-foreground">Targets</Table.Cell>

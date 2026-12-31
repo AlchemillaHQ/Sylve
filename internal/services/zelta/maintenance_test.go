@@ -168,6 +168,7 @@ func TestAutoFailbackWaitsForTheSourceToLeaveMaintenance(t *testing.T) {
 	if err := seedReplicationPolicy(database, &policy, []clusterModels.ReplicationPolicyTarget{{NodeID: "node-home", Weight: 100}}); err != nil {
 		t.Fatal(err)
 	}
+	markTestTargetReady(t, database, policy.ID, "node-home", policy.OwnerEpoch)
 	defer service.replicationCountersDelete(policy.ID)
 	evaluate := func(*clusterModels.ReplicationPolicy) cluster.ReplicationPolicyHAEvaluation {
 		return cluster.ReplicationPolicyHAEvaluation{Eligible: true}
@@ -189,6 +190,69 @@ func TestAutoFailbackWaitsForTheSourceToLeaveMaintenance(t *testing.T) {
 	}
 	if got := hits(); got != 1 {
 		t.Fatalf("failback hits after the source left maintenance = %d, want 1", got)
+	}
+}
+
+func markTestTargetReady(t *testing.T, database *gorm.DB, policyID uint, nodeID string, epoch uint64) {
+	t.Helper()
+	target := completeReplicationTarget(nodeID, epoch)
+	if err := database.Model(&clusterModels.ReplicationPolicyTarget{}).
+		Where("policy_id = ? AND node_id = ?", policyID, nodeID).Updates(&target).Error; err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestAutoFailbackNeedsAReadyReplicaAndAnAutomaticMode(t *testing.T) {
+	installZeltaCounterCache(t)
+	database := newZeltaServiceTestDB(t, &clusterModels.ReplicationPolicy{}, &clusterModels.ReplicationPolicyTarget{},
+		&clusterModels.ReplicationLease{}, &clusterModels.ReplicationEvent{}, &clusterModels.ClusterNode{})
+	service := newTestZeltaService(database)
+	service.Cluster = newTestClusterService(database, "node-local")
+	for _, node := range []clusterModels.ClusterNode{
+		{NodeUUID: "node-local", Status: "online"},
+		{NodeUUID: "node-home", Status: "online"},
+		{NodeUUID: "node-elsewhere", Status: "online"},
+	} {
+		if err := database.Create(&node).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	cases := []struct {
+		id       uint
+		mode     string
+		source   string
+		ready    bool
+		wantHits uint64
+	}{
+		{id: 7211, mode: clusterModels.ReplicationFailoverAutoSafe, source: "node-home", ready: false, wantHits: 0},
+		{id: 7212, mode: clusterModels.ReplicationFailoverManual, source: "node-home", ready: true, wantHits: 0},
+		{id: 7213, mode: clusterModels.ReplicationFailoverAutoSafe, source: "node-elsewhere", ready: true, wantHits: 0},
+		{id: 7214, mode: clusterModels.ReplicationFailoverAutoSafe, source: "node-home", ready: true, wantHits: 1},
+	}
+	for _, tc := range cases {
+		policy := clusterModels.ReplicationPolicy{ID: tc.id, Name: fmt.Sprintf("failback-%d", tc.id),
+			GuestType: clusterModels.ReplicationGuestTypeVM, GuestID: tc.id,
+			SourceNodeID: tc.source, ActiveNodeID: "node-local", OwnerEpoch: 2, Enabled: true,
+			FailoverMode: tc.mode, FailbackMode: clusterModels.ReplicationFailbackAuto,
+			ProtectionState: clusterModels.ReplicationProtectionStateArmed}
+		if err := seedReplicationPolicy(database, &policy, []clusterModels.ReplicationPolicyTarget{{NodeID: "node-home", Weight: 100}}); err != nil {
+			t.Fatal(err)
+		}
+		if tc.ready {
+			markTestTargetReady(t, database, policy.ID, "node-home", policy.OwnerEpoch)
+		}
+		defer service.replicationCountersDelete(policy.ID)
+	}
+	evaluate := func(*clusterModels.ReplicationPolicy) cluster.ReplicationPolicyHAEvaluation {
+		return cluster.ReplicationPolicyHAEvaluation{Eligible: true}
+	}
+	if err := service.runFailoverControllerLeaderTick(t.Context(), evaluate); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range cases {
+		if got := badgerCounterGet(fmt.Sprintf("%s%d", badgerKeyFailbackHits, tc.id)); got != tc.wantHits {
+			t.Fatalf("policy %d failback hits = %d, want %d", tc.id, got, tc.wantHits)
+		}
 	}
 }
 

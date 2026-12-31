@@ -4972,6 +4972,7 @@ func (s *Service) runFailoverControllerLeaderTick(
 
 		if status == "online" {
 			if policy.FailbackMode == clusterModels.ReplicationFailbackAuto &&
+				failoverMode != clusterModels.ReplicationFailoverManual &&
 				strings.TrimSpace(policy.SourceNodeID) != "" &&
 				strings.TrimSpace(policy.SourceNodeID) != owner {
 				sourceOnline := false
@@ -4981,7 +4982,7 @@ func (s *Service) runFailoverControllerLeaderTick(
 				if _, sourceInMaintenance := maintenance[strings.TrimSpace(policy.SourceNodeID)]; sourceInMaintenance {
 					sourceOnline = false
 				}
-				if sourceOnline {
+				if sourceOnline && replicationFailbackTargetReady(&policy, strings.TrimSpace(policy.SourceNodeID), now) {
 					fbVal := s.failbackHitsIncr(policy.ID)
 					if fbVal >= uint64(replicationFailbackHitLimit) {
 						failback := policy
@@ -5159,6 +5160,16 @@ func replicationTargetGenerationComplete(
 		target.CompletedDatasetCount == target.RequiredDatasetCount &&
 		target.LastVerifiedAt != nil && !target.LastVerifiedAt.IsZero() &&
 		target.ReadyUntil != nil && !target.ReadyUntil.IsZero()
+}
+
+func replicationFailbackTargetReady(policy *clusterModels.ReplicationPolicy, nodeID string, now time.Time) bool {
+	epoch := replicationPolicyOwnerEpoch(policy)
+	for i := range policy.Targets {
+		if strings.TrimSpace(policy.Targets[i].NodeID) == nodeID {
+			return replicationTargetEligibleForPromotion(&policy.Targets[i], epoch, now, false)
+		}
+	}
+	return false
 }
 
 func replicationTargetEligibleForPromotion(
