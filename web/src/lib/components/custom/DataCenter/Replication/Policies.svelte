@@ -946,7 +946,7 @@
 		return 'No online target server is currently available for this policy.';
 	});
 
-	let guestOptions = $derived.by(() => {
+	let loadedGuestOptions = $derived.by(() => {
 		const nodeId = String(policyModal.workloadNodeId || '').trim();
 		if (!nodeId) return [];
 		if (policyModal.guestType === 'vm') {
@@ -958,6 +958,18 @@
 			value: String(jail.ctId),
 			label: `${jail.name} (CTID ${jail.ctId})`
 		}));
+	});
+	let guestOptions = $derived.by(() => {
+		const current = String(policyModal.guestId || '').trim();
+		if (
+			!policyModal.edit ||
+			!current ||
+			loadedGuestOptions.some((option) => option.value === current)
+		) {
+			return loadedGuestOptions;
+		}
+		const prefix = policyModal.guestType === 'vm' ? 'RID' : 'CTID';
+		return [{ value: current, label: `${prefix} ${current}` }, ...loadedGuestOptions];
 	});
 
 	function policyWorkloadLabel(policy: ReplicationPolicy): string {
@@ -1320,7 +1332,11 @@
 			jails = res;
 			jailsLoadedForNode = nodeId;
 		} catch (error) {
-			if (!isRequestCancellation(error)) throw error;
+			if (!isRequestCancellation(error) && generation === jailLoadGeneration) {
+				toast.error(`The jails on ${hostname || 'that node'} couldn’t be loaded. Is it online?`, {
+					position: 'bottom-center'
+				});
+			}
 		} finally {
 			if (generation === jailLoadGeneration) {
 				jailLoadController = null;
@@ -1356,7 +1372,11 @@
 			vms = res;
 			vmsLoadedForNode = nodeId;
 		} catch (error) {
-			if (!isRequestCancellation(error)) throw error;
+			if (!isRequestCancellation(error) && generation === vmLoadGeneration) {
+				toast.error(`The VMs on ${hostname || 'that node'} couldn’t be loaded. Is it online?`, {
+					position: 'bottom-center'
+				});
+			}
 		} finally {
 			if (generation === vmLoadGeneration) {
 				vmLoadController = null;
