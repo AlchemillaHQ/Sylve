@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import { createNote, deleteNote, deleteNotes, getNotes, updateNote } from '$lib/api/info/notes';
 	import AlertDialog from '$lib/components/custom/Dialog/Alert.svelte';
 	import SpanWithIcon from '$lib/components/custom/SpanWithIcon.svelte';
@@ -211,6 +212,8 @@
 	let activeRow: Row[] | null = $state(null);
 	let query: string = $state('');
 </script>
+
+<svelte:head><title>Notes · {page.params.node}</title></svelte:head>
 
 {#snippet button(type: string)}
 	{#if activeRow !== null && activeRow.length === 1}

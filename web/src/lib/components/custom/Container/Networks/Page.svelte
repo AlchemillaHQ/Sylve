@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import { deleteContainerNetwork, getContainerNetworks } from '$lib/api/container/resources';
 	import NetworkForm from '$lib/components/custom/Container/NetworkForm.svelte';
 	import AlertDialog from '$lib/components/custom/Dialog/Alert.svelte';
@@ -82,6 +83,8 @@
 		await networks.refetch();
 	}
 </script>
+
+<svelte:head><title>Networks · {page.params.node}</title></svelte:head>
 
 <div class="flex h-full w-full flex-col">
 	<div class="flex h-10 w-full items-center gap-2 border-b p-2">

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import {
 		getFirewallAdvancedSettings,
 		getRenderedConfigOnDisk,
@@ -309,6 +310,8 @@
 		return !['generated', 'objectTables'].includes(section);
 	}
 </script>
+
+<svelte:head><title>Advanced Firewall · {page.params.node}</title></svelte:head>
 
 <div class="flex h-full w-full flex-col gap-4 p-4">
 	<div class="rounded-lg border bg-card p-4">

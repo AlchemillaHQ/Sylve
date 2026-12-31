@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import { getBasicSettings } from '$lib/api/system/settings';
 	import { getDownloadsResult } from '$lib/api/utilities/downloader';
 	import { bulkDelete, deleteVolume, getDatasets } from '$lib/api/zfs/datasets';
@@ -208,6 +209,8 @@
 
 	let query = $state('');
 </script>
+
+<svelte:head><title>Volumes · {page.params.node}</title></svelte:head>
 
 {#snippet button(type: string)}
 	{#if activeRows && activeRows.length == 1}

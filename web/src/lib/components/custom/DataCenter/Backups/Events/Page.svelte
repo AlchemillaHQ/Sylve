@@ -503,6 +503,8 @@
 	}
 </script>
 
+<svelte:head><title>Backup Events · Data Center</title></svelte:head>
+
 <div class="flex h-full w-full flex-col">
 	<div class="flex h-10 w-full items-center justify-between border-b p-2">
 		<div class="flex flex-1 items-center gap-2">

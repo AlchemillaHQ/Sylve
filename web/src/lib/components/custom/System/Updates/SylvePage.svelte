@@ -111,7 +111,7 @@
 	});
 </script>
 
-<svelte:head><title>Sylve Updates · {updates.node}</title></svelte:head>
+<svelte:head><title>Sylve · {updates.node}</title></svelte:head>
 
 <div class="space-y-4 p-4">
 	<Card.Root>

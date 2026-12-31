@@ -174,7 +174,7 @@ under sponsorship from the FreeBSD Foundation.
 </script>
 
 <svelte:head>
-	<title>ZFS Dashboard · {data.hostname}</title>
+	<title>Storage Dashboard · {data.hostname}</title>
 </svelte:head>
 
 <div class="dashboard-root">

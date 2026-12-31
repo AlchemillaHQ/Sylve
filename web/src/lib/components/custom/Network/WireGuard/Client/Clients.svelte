@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import { getWireGuardClients, wireGuardClients } from '$lib/api/network/wireguard';
 	import AlertDialog from '$lib/components/custom/Dialog/Alert.svelte';
 	import ClientForm from '$lib/components/custom/Network/WireGuard/Client/Form.svelte';
@@ -142,6 +143,8 @@
 			: `Disable outbound WireGuard client <b>${modals.data.name}</b> ?`;
 	});
 </script>
+
+<svelte:head><title>WireGuard Clients · {page.params.node}</title></svelte:head>
 
 <div class="flex h-full w-full flex-col gap-4 p-4">
 	{#if serviceDisabled}

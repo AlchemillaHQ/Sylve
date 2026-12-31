@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import {
 		deleteDynamicDNSEntry,
 		getDynamicDNSEntries,
@@ -388,6 +389,8 @@
 		}))
 	});
 </script>
+
+<svelte:head><title>Dynamic DNS · {page.params.node}</title></svelte:head>
 
 {#snippet selectedActions()}
 	{#if selectedEntry}

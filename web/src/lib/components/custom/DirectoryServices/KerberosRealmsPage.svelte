@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import { getKerberosRealms, deleteKerberosRealm } from '$lib/api/directory-services';
 	import Editor from '$lib/components/custom/DirectoryServices/Realm.svelte';
 	import AlertDialog from '$lib/components/custom/Dialog/Alert.svelte';
@@ -128,6 +129,8 @@
 		}))
 	});
 </script>
+
+<svelte:head><title>Realms · {page.params.node}</title></svelte:head>
 
 <div class="flex h-full w-full flex-col">
 	<div class="flex h-10 w-full items-center gap-2 border-b p-2">

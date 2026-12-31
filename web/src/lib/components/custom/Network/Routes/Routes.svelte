@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import { getInterfaces } from '$lib/api/network/iface';
 	import { getNetworkObjects } from '$lib/api/network/object';
 	import { deleteStaticRoute, getStaticRoutes } from '$lib/api/network/route';
@@ -234,6 +235,8 @@
 		}))
 	});
 </script>
+
+<svelte:head><title>Routes · {page.params.node}</title></svelte:head>
 
 {#snippet button(type: string)}
 	{#if activeRows && activeRows.length == 1}

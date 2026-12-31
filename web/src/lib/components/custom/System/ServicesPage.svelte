@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import { storage } from '$lib';
 	import { getPools } from '$lib/api/zfs/pool';
 	import TreeTable from '$lib/components/custom/TreeTable.svelte';
@@ -326,6 +327,8 @@
 		}
 	}
 </script>
+
+<svelte:head><title>Services · {page.params.node}</title></svelte:head>
 
 {#snippet toggleButton(icon: string, label: string)}
 	<span class="{icon} mr-1 h-4 w-4"></span>

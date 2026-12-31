@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import {
 		addPPTDevice,
 		getPCIDevices,
@@ -204,6 +205,8 @@
 		modalState.isOpen = false;
 	}
 </script>
+
+<svelte:head><title>PCI Passthrough · {page.params.node}</title></svelte:head>
 
 {#snippet button(type: string)}
 	{#if activeRow !== null && activeRow.length === 1}

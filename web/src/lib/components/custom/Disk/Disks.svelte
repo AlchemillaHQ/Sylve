@@ -9,6 +9,7 @@ under sponsorship from the FreeBSD Foundation.
 -->
 
 <script lang="ts">
+	import { page } from '$app/state';
 	import {
 		clearPartitionTable,
 		destroyPartition,
@@ -243,6 +244,8 @@ under sponsorship from the FreeBSD Foundation.
 
 	let query = $state('');
 </script>
+
+<svelte:head><title>Storage Disks · {page.params.node}</title></svelte:head>
 
 {#snippet button(type: string)}
 	{#if type == 'smart' && buttonAbilities.smart.ability}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import {
 		bulkDeleteDownloads,
 		deleteDownload,
@@ -553,6 +554,8 @@
 		}
 	);
 </script>
+
+<svelte:head><title>Downloader · {page.params.node}</title></svelte:head>
 
 {#snippet button(type: string)}
 	{#if type === 'download' && onlyChildSelected && isDownloadCompleted}

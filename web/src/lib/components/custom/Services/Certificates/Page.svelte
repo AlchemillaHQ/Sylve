@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import {
 		activateCertificate,
 		cancelCertificateActivation,
@@ -552,6 +553,8 @@
 		})
 	});
 </script>
+
+<svelte:head><title>Certificates · {page.params.node}</title></svelte:head>
 
 {#snippet selectedActions()}
 	{#if selectedCertificate}

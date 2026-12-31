@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import TreeTable from '$lib/components/custom/TreeTableRemote.svelte';
 	import type { Column } from '$lib/types/components/tree-table';
 	import type { SambaShare } from '$lib/types/samba/shares';
@@ -86,6 +87,8 @@
 
 	let reload = $state(false);
 </script>
+
+<svelte:head><title>Samba Audit Log · {page.params.node}</title></svelte:head>
 
 <div class="flex h-full w-full flex-col">
 	<div class="flex h-full flex-col overflow-hidden">

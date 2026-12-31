@@ -9,6 +9,7 @@ under sponsorship from the FreeBSD Foundation.
 -->
 
 <script lang="ts">
+	import { page } from '$app/state';
 	import SpanWithIcon from '$lib/components/custom/SpanWithIcon.svelte';
 	import TreeTable from '$lib/components/custom/TreeTableRemote.svelte';
 	import Button from '$lib/components/ui/button/button.svelte';
@@ -107,6 +108,8 @@ under sponsorship from the FreeBSD Foundation.
 		rows: []
 	};
 </script>
+
+<svelte:head><title>Power · {page.params.node}</title></svelte:head>
 
 <div class="flex h-full w-full flex-col">
 	<div class="flex h-10 w-full items-center gap-2 border-b p-2">

@@ -456,6 +456,8 @@
 	}
 </script>
 
+<svelte:head><title>Network Interfaces · {page.params.node}</title></svelte:head>
+
 {#snippet button(type: string)}
 	{#if type === 'view' && activeRow !== null && activeRow.length > 0}
 		<Button

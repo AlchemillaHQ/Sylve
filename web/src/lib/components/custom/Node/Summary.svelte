@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import { storage } from '$lib';
 	import { getBasicInfo } from '$lib/api/info/basic';
 	import { getFencingStatus } from '$lib/api/system/fencing';
@@ -208,6 +209,8 @@
 		{ lazy: true }
 	);
 </script>
+
+<svelte:head><title>Summary · {page.params.node}</title></svelte:head>
 
 <div class="space-y-4 p-4">
 	<Card.Root class="w-full gap-0 p-0">

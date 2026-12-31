@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import { bulkDelete, deleteFileSystem, getDatasets } from '$lib/api/zfs/datasets';
 	import AlertDialogModal from '$lib/components/custom/Dialog/Alert.svelte';
 	import SpanWithIcon from '$lib/components/custom/SpanWithIcon.svelte';
@@ -161,6 +162,8 @@
 		}
 	});
 </script>
+
+<svelte:head><title>File Systems · {page.params.node}</title></svelte:head>
 
 {#snippet button(type: string)}
 	{#if activeRows && activeRows.length == 1}

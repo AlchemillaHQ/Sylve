@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import { deleteDHCPRange, getDHCPConfig, getDHCPRanges } from '$lib/api/network/dhcp';
 	import { getInterfaces } from '$lib/api/network/iface';
 	import { getSwitches } from '$lib/api/network/switch';
@@ -228,6 +229,8 @@
 			: null
 	);
 </script>
+
+<svelte:head><title>DHCP Ranges · {page.params.node}</title></svelte:head>
 
 {#snippet button(type: 'delete' | 'edit')}
 	<Button

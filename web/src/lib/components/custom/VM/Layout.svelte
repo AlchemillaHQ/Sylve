@@ -4,6 +4,7 @@
 	import CustomCheckbox from '$lib/components/ui/custom-input/checkbox.svelte';
 	import { setContext } from 'svelte';
 	import { page } from '$app/state';
+	import { capitalizeFirstLetter } from '$lib/utils/string';
 	import {
 		actionVm,
 		deleteVM,
@@ -527,6 +528,10 @@
 		await refreshVmDomain();
 	}
 </script>
+
+<svelte:head>
+	<title>{capitalizeFirstLetter(vmChildRoute || 'summary')} · {vm.current?.name || rid}</title>
+</svelte:head>
 
 <div class="flex h-full min-h-0 w-full flex-col">
 	{#if !isSummaryPage}
