@@ -136,7 +136,7 @@ const SSH_REASONS: [RegExp, string][] = [
 	[/host_key_changed|remote host identification has changed/, 'The host’s SSH key changed'],
 	[/host_key_unlearned/, 'The host key isn’t stored yet. Test the connection first.'],
 	[/host key verification failed/, 'The host’s SSH key didn’t match'],
-	[/permission denied/, 'The host rejected the SSH key'],
+	[/permission denied \(|permission denied, please/, 'The host rejected the SSH key'],
 	[/incorrect passphrase|passphrase/, 'The SSH key needs a passphrase, which Sylve can’t use'],
 	[/timed out|context deadline/, 'The host didn’t answer (timed out)'],
 	[/connection refused/, 'The host refused the SSH connection'],
@@ -154,7 +154,10 @@ const SSH_REASONS: [RegExp, string][] = [
 	[/root_creation_not_authorized/, 'Sylve isn’t allowed to create the backup root'],
 	[/backup_root_create/, 'The backup root couldn’t be created'],
 	[/zfs: not found|command not found|zfs_service_not_available/, 'ZFS isn’t available on the host'],
-	[/not permitted|subcommand not allowed/, 'The host doesn’t allow the ZFS commands Sylve needs'],
+	[
+		/not permitted|subcommand not allowed|permission denied/,
+		'The host doesn’t allow the ZFS commands Sylve needs'
+	],
 	[/backup_root_check_failed/, 'The backup root couldn’t be checked'],
 	[/ssh_connection_failed|backup_target_unreachable/, 'Sylve couldn’t connect over SSH']
 ];

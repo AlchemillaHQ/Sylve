@@ -258,6 +258,34 @@ func TestGetBackupEventProgressReportsFinalizingTransfer(t *testing.T) {
 	}
 }
 
+func TestGetBackupEventProgressSkipsTargetLookupForFinishedEvents(t *testing.T) {
+	svc := newRunBackupJobTestDB(t)
+	target := clusterModels.BackupTarget{Name: "offline", SSHHost: "root@192.0.2.1", BackupRoot: "tank/backups"}
+	if err := svc.DB.Create(&target).Error; err != nil {
+		t.Fatal(err)
+	}
+	job := clusterModels.BackupJob{Name: "nightly", TargetID: target.ID, Mode: "dataset", SourceDataset: "tank/db"}
+	if err := svc.DB.Create(&job).Error; err != nil {
+		t.Fatal(err)
+	}
+	for _, status := range []string{"success", "failed", "interrupted"} {
+		event := clusterModels.BackupEvent{
+			JobID: &job.ID, Mode: "dataset", Status: status,
+			TargetEndpoint: "root@192.0.2.1:tank/backups/db", Output: "notice: syncing 1 datasets",
+		}
+		if err := svc.DB.Create(&event).Error; err != nil {
+			t.Fatal(err)
+		}
+		progress, err := svc.GetBackupEventProgress(context.Background(), event.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if progress.ProgressDataset != "" || progress.Event.Output != event.Output {
+			t.Fatalf("%s event: progress dataset %q, output %q", status, progress.ProgressDataset, progress.Event.Output)
+		}
+	}
+}
+
 func TestListLocalBackupEventsSearchMatchesJobAndTargetNames(t *testing.T) {
 	svc := newRunBackupJobTestDB(t)
 	target := clusterModels.BackupTarget{Name: "offsite_vault", SSHHost: "backup", BackupRoot: "tank/backups"}

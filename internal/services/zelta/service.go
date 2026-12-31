@@ -1606,6 +1606,8 @@ func (s *Service) AppendBackupEventOutput(eventID uint, chunk string) error {
 		Update("output", gorm.Expr("COALESCE(output, '') || ?", appendChunk)).Error
 }
 
+const backupEventProgressTimeout = 5 * time.Second
+
 func (s *Service) GetBackupEventProgress(ctx context.Context, id uint) (*BackupEventProgress, error) {
 	event, err := s.GetLocalBackupEvent(id)
 	if err != nil {
@@ -1619,7 +1621,8 @@ func (s *Service) GetBackupEventProgress(ctx context.Context, id uint) (*BackupE
 	}
 	out.MovedBytes = parseMovedBytesFromOutput(event.Output)
 
-	if strings.EqualFold(event.Mode, "restore") {
+	active := event.Status == "running" || event.Status == "queued"
+	if active && strings.EqualFold(event.Mode, "restore") {
 		progressDataset := strings.TrimSpace(event.TargetEndpoint)
 		if progressDataset != "" {
 			progressDataset += ".restoring"
@@ -1635,7 +1638,7 @@ func (s *Service) GetBackupEventProgress(ctx context.Context, id uint) (*BackupE
 				out.MovedBytes = movedBytes
 			}
 		}
-	} else if event.JobID != nil && *event.JobID > 0 {
+	} else if active && event.JobID != nil && *event.JobID > 0 {
 		var job clusterModels.BackupJob
 		if err := s.DB.Preload("Target").First(&job, *event.JobID).Error; err != nil {
 			if !errors.Is(err, gorm.ErrRecordNotFound) {
@@ -1648,7 +1651,9 @@ func (s *Service) GetBackupEventProgress(ctx context.Context, id uint) (*BackupE
 			progressDataset := datasetFromZeltaEndpoint(event.TargetEndpoint)
 			if progressDataset != "" {
 				out.ProgressDataset = progressDataset
-				movedBytes, movedErr := zfsTargetDatasetUsedBytes(s, ctx, &job.Target, progressDataset)
+				sizeCtx, cancel := context.WithTimeout(ctx, backupEventProgressTimeout)
+				movedBytes, movedErr := zfsTargetDatasetUsedBytes(s, sizeCtx, &job.Target, progressDataset)
+				cancel()
 				if movedErr != nil {
 					logger.L.Debug().
 						Uint("event_id", id).
