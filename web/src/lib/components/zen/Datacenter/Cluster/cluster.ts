@@ -11,7 +11,7 @@
 import type { ClusterDetails, ClusterNode, PeerRemovalConflict } from '$lib/types/cluster/cluster';
 import type { APIResponse } from '$lib/types/common';
 import type { NodeMaintenance } from '$lib/types/system/power';
-import { fenceSummary, withFreeze, type FenceSummary } from '$lib/utils/system/fencing';
+import { fenceSummary, withFreeze, type FenceSummary } from '$lib/utils/system/fencing.svelte';
 import { getClusterJoinErrorMessage } from '$lib/utils/cluster';
 
 export type Member = {

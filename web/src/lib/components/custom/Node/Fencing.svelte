@@ -21,7 +21,7 @@ under sponsorship from the FreeBSD Foundation.
 		fenceReason,
 		fenceSeconds,
 		fenceStateLabel
-	} from '$lib/utils/system/fencing';
+	} from '$lib/utils/system/fencing.svelte';
 	import { toast } from 'svelte-sonner';
 
 	let {

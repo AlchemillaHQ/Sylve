@@ -30,26 +30,26 @@ under sponsorship from the FreeBSD Foundation.
 	import Fact from '../../../VMs/VM/Fact.svelte';
 	import { typing } from '../../../typing.svelte';
 	import BlockedButton from '../../Backups/BlockedButton.svelte';
-	import { CUSTOM, cronIssue, cronOf, MANUAL, MANUAL_LABEL } from '../../Backups/Jobs/jobs';
+	import { CUSTOM, cronIssue, cronOf, MANUAL } from '../../Backups/Jobs/jobs.svelte';
 	import { technicalDetail } from '../../Backups/shared';
 	import Picker from '../../Permissions/Picker.svelte';
 	import type { Option } from '../../Permissions/access';
 	import type { ReplicationData } from '../data.svelte';
 	import {
 		descriptionTooLong,
-		FAILOVER_MODES,
+		failoverModes,
 		guestIcon,
 		guestKind,
 		guests,
 		nodeName,
 		ownerOf,
 		replicationError,
-		SCHEDULES,
 		scheduleOf,
+		schedules,
 		scheduleText,
-		SOURCE_MODES,
+		sourceModes,
 		unfencedNodes
-	} from '../replication';
+	} from '../replication.svelte';
 
 	let {
 		policy,
@@ -479,7 +479,7 @@ under sponsorship from the FreeBSD Foundation.
 		{@render cards(
 			'failover',
 			failoverMode,
-			FAILOVER_MODES,
+			failoverModes(),
 			(value) => {
 				failoverMode = value as ReplicationPolicyInput['failoverMode'];
 				if (value !== 'auto_force') confirmForce = false;
@@ -600,15 +600,15 @@ under sponsorship from the FreeBSD Foundation.
 			>
 				<Select.Trigger id="{id}-frequency" class="bg-background h-9 w-full dark:hover:bg-input/30">
 					<span class="truncate">
-						{SCHEDULES.find((preset) => preset.value === frequency)?.label ??
-							(frequency === MANUAL ? MANUAL_LABEL : 'Custom (Cron)')}
+						{schedules().find((preset) => preset.value === frequency)?.label ??
+							(frequency === MANUAL ? 'Only When Run Manually' : 'Custom (Cron)')}
 					</span>
 				</Select.Trigger>
 				<Select.Content class="z-60">
-					{#each SCHEDULES as preset (preset.value)}
+					{#each schedules() as preset (preset.value)}
 						<Select.Item value={preset.value} label={preset.label} />
 					{/each}
-					<Select.Item value={MANUAL} label={MANUAL_LABEL} />
+					<Select.Item value={MANUAL} label="Only When Run Manually" />
 					<Select.Item value={CUSTOM} label="Custom (Cron)" />
 				</Select.Content>
 			</Select.Root>
@@ -661,7 +661,7 @@ under sponsorship from the FreeBSD Foundation.
 		help="Which node copies are taken from in normal operation."
 		labelFor={false}
 	>
-		{@render cards('source', sourceMode, SOURCE_MODES, (value) => {
+		{@render cards('source', sourceMode, sourceModes(), (value) => {
 			sourceMode = value as ReplicationPolicyInput['sourceMode'];
 		})}
 	</FieldBlock>
@@ -798,7 +798,7 @@ under sponsorship from the FreeBSD Foundation.
 			</Fact>
 			<Fact
 				label="When the Active Node Fails"
-				value={FAILOVER_MODES.find((mode) => mode.value === failoverMode)?.label}
+				value={failoverModes().find((mode) => mode.value === failoverMode)?.label}
 			/>
 			<Fact
 				label="Restart Crashed Guests"
@@ -821,7 +821,7 @@ under sponsorship from the FreeBSD Foundation.
 			</Fact>
 			<Fact label="How Often" value={scheduleText(schedule)} />
 			<Fact label="Replicate From">
-				{SOURCE_MODES.find((mode) => mode.value === sourceMode)?.label}
+				{sourceModes().find((mode) => mode.value === sourceMode)?.label}
 				{#if sourceMode === 'pinned_primary'}
 					<span class="text-muted-foreground text-xs">
 						{sourceNodeId ? nodeName(nodes, sourceNodeId) : '—'} · {effectiveFailback === 'auto'

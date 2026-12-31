@@ -26,7 +26,7 @@ under sponsorship from the FreeBSD Foundation.
 	import {
 		quarantineBytes,
 		replicationError
-	} from '$lib/components/zen/Datacenter/Replication/replication';
+	} from '$lib/components/zen/Datacenter/Replication/replication.svelte';
 
 	let {
 		open = $bindable(),

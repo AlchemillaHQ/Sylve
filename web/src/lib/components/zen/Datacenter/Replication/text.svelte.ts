@@ -8,33 +8,37 @@
  * under sponsorship from the FreeBSD Foundation.
  */
 
-const MESSAGES: Record<string, string> = {
-	replication_run_started: 'Sync started',
-	replication_run_completed: 'Sync finished',
-	replication_run_failed: 'Sync failed',
-	replication_run_degraded: 'Sync finished with problems',
-	node_down_auto_safe_blocked_owner_unreachable:
-		'Automatic handoff waited because the active node can’t be reached',
-	node_down_auto_force_blocked_no_quorum: 'Automatic recovery waited for cluster quorum',
-	no_healthy_failover_target: 'No healthy node to move to',
-	failover_failed_rollback_succeeded: 'The move failed and the guest stayed where it was',
-	transition_failed: 'The move failed',
-	replication_crash_recovery_no_failover_target:
-		'The guest kept crashing and had no node to move to'
-};
+function messageTexts(): Record<string, string> {
+	return {
+		replication_run_started: 'Sync started',
+		replication_run_completed: 'Sync finished',
+		replication_run_failed: 'Sync failed',
+		replication_run_degraded: 'Sync finished with problems',
+		node_down_auto_safe_blocked_owner_unreachable:
+			'Automatic handoff waited because the active node can’t be reached',
+		node_down_auto_force_blocked_no_quorum: 'Automatic recovery waited for cluster quorum',
+		no_healthy_failover_target: 'No healthy node to move to',
+		failover_failed_rollback_succeeded: 'The move failed and the guest stayed where it was',
+		transition_failed: 'The move failed',
+		replication_crash_recovery_no_failover_target:
+			'The guest kept crashing and had no node to move to'
+	};
+}
 
-const MOVES: [string, string][] = [
-	['manual_force_failover', 'Forced move'],
-	['manual_failover', 'Manual move'],
-	['node_down_auto_force', 'Forced automatic move'],
-	['node_down_auto_safe', 'Automatic move'],
-	['pool_degraded_handoff', 'Move off a degraded pool'],
-	['pool_capacity_handoff', 'Move off a full pool'],
-	['maintenance_handoff', 'Maintenance move'],
-	['crash_handoff', 'Move after repeated crashes'],
-	['auto_failback', 'Automatic move back'],
-	['transition_recovery', 'Interrupted move']
-];
+function moves(): [string, string][] {
+	return [
+		['manual_force_failover', 'Forced move'],
+		['manual_failover', 'Manual move'],
+		['node_down_auto_force', 'Forced automatic move'],
+		['node_down_auto_safe', 'Automatic move'],
+		['pool_degraded_handoff', 'Move off a degraded pool'],
+		['pool_capacity_handoff', 'Move off a full pool'],
+		['maintenance_handoff', 'Maintenance move'],
+		['crash_handoff', 'Move after repeated crashes'],
+		['auto_failback', 'Automatic move back'],
+		['transition_recovery', 'Interrupted move']
+	];
+}
 
 const STAGES: Record<string, string> = {
 	active: 'finished',
@@ -61,7 +65,7 @@ const STAGES: Record<string, string> = {
 };
 
 function moveText(code: string): string | null {
-	const match = MOVES.find(([prefix]) => code === prefix || code.startsWith(prefix + '_'));
+	const match = moves().find(([prefix]) => code === prefix || code.startsWith(prefix + '_'));
 	if (!match) return null;
 	let stage = code.slice(match[0].length + 1);
 	const pending = stage.endsWith('recovery_pending');
@@ -72,35 +76,37 @@ function moveText(code: string): string | null {
 	return label ? `${text} (waiting to recover)` : `${text}: waiting to recover`;
 }
 
-const REASONS: Record<string, string> = {
-	replication_target_offline: 'The target node is offline',
-	replication_target_node_offline: 'The target node is offline',
-	replication_target_ssh_identity_missing: 'The cluster SSH identity is missing',
-	replication_target_invalidated: 'The target’s copy was invalidated',
-	replication_vm_filesystem_storage_not_supported:
-		'VMs with filesystem storage can’t be replicated',
-	replication_vm_metadata_refresh_failed: 'The VM’s settings couldn’t be refreshed',
-	replication_target_pre_transfer_readiness_invalidation_failed:
-		'The target couldn’t be prepared for the sync',
-	clear_replication_target_readiness_before_commit_failed:
-		'The target couldn’t be prepared to save the copy',
-	publish_replication_target_readiness_failed: 'The target’s readiness couldn’t be updated',
-	replication_target_readonly_hardening_required: 'The target needs read-only protection first',
-	replication_target_readonly_hardening_failed:
-		'Read-only protection couldn’t be applied on the target',
-	replication_source_snapshot_clone_dependency:
-		'A clone of a source snapshot is in the way. Remove or promote it, then try again',
-	replication_target_dataset_lookup_failed: 'The target’s dataset couldn’t be read',
-	replication_lease_expired: 'The node’s hold on this policy expired',
-	replication_policy_disabled: 'The policy is disabled',
-	replication_policy_not_owned_by_local_node: 'Another node now runs this guest',
-	no_healthy_failover_target: 'No healthy node to move to',
-	replication_all_targets_failed: 'Every target failed',
-	replication_degraded: 'Some targets failed',
-	no_eligible_replication_targets: 'No target was available',
-	no_replication_transfers_executed: 'Nothing was sent',
-	replication_target_network_check_failed: 'The target’s networks couldn’t be checked'
-};
+function reasonTexts(): Record<string, string> {
+	return {
+		replication_target_offline: 'The target node is offline',
+		replication_target_node_offline: 'The target node is offline',
+		replication_target_ssh_identity_missing: 'The cluster SSH identity is missing',
+		replication_target_invalidated: 'The target’s copy was invalidated',
+		replication_vm_filesystem_storage_not_supported:
+			'VMs with filesystem storage can’t be replicated',
+		replication_vm_metadata_refresh_failed: 'The VM’s settings couldn’t be refreshed',
+		replication_target_pre_transfer_readiness_invalidation_failed:
+			'The target couldn’t be prepared for the sync',
+		clear_replication_target_readiness_before_commit_failed:
+			'The target couldn’t be prepared to save the copy',
+		publish_replication_target_readiness_failed: 'The target’s readiness couldn’t be updated',
+		replication_target_readonly_hardening_required: 'The target needs read-only protection first',
+		replication_target_readonly_hardening_failed:
+			'Read-only protection couldn’t be applied on the target',
+		replication_source_snapshot_clone_dependency:
+			'A clone of a source snapshot is in the way. Remove or promote it, then try again',
+		replication_target_dataset_lookup_failed: 'The target’s dataset couldn’t be read',
+		replication_lease_expired: 'The node’s hold on this policy expired',
+		replication_policy_disabled: 'The policy is disabled',
+		replication_policy_not_owned_by_local_node: 'Another node now runs this guest',
+		no_healthy_failover_target: 'No healthy node to move to',
+		replication_all_targets_failed: 'Every target failed',
+		replication_degraded: 'Some targets failed',
+		no_eligible_replication_targets: 'No target was available',
+		no_replication_transfers_executed: 'Nothing was sent',
+		replication_target_network_check_failed: 'The target’s networks couldn’t be checked'
+	};
+}
 
 const WRAPPERS = [
 	'replication_target_attempt_failed',
@@ -147,7 +153,7 @@ export function informative(message: string): boolean {
 export function messageText(message: string): string {
 	const value = message.trim();
 	const code = value.toLowerCase();
-	return MESSAGES[code] ?? moveText(code) ?? humanize(value);
+	return messageTexts()[code] ?? moveText(code) ?? humanize(value);
 }
 
 function nested(text: string, code: string): string | null {
@@ -165,15 +171,17 @@ export function reasonText(error: string): string {
 	const barrier = nested(text, 'replication_force_promotion_barrier_not_elapsed');
 	if (barrier !== null) return `Waiting to fence off the old node: ${barrier}`;
 	const clone = nested(text, 'replication_source_snapshot_clone_dependency');
+	const reasons = reasonTexts();
 	if (clone !== null) {
 		return clone
-			? `${REASONS.replication_source_snapshot_clone_dependency}: ${clone}`
-			: REASONS.replication_source_snapshot_clone_dependency;
+			? `${reasons.replication_source_snapshot_clone_dependency}: ${clone}`
+			: reasons.replication_source_snapshot_clone_dependency;
 	}
+	const messages = messageTexts();
 	for (const part of text.split(/[:;]/)) {
 		const code = part.trim().toLowerCase();
 		if (!/^[a-z0-9_]+$/.test(code)) continue;
-		const known = REASONS[code] ?? MESSAGES[code] ?? moveText(code);
+		const known = reasons[code] ?? messages[code] ?? moveText(code);
 		if (known) return known;
 	}
 	const code = text.split(/[:;]/)[0].trim().toLowerCase();

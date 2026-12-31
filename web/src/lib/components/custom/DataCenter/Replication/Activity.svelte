@@ -11,9 +11,9 @@
 		collect,
 		rowKey,
 		type EventRow
-	} from '$lib/components/zen/Datacenter/Replication/Events/events';
-	import { busyPolicy } from '$lib/components/zen/Datacenter/Replication/replication';
-	import { messageText } from '$lib/components/zen/Datacenter/Replication/text';
+	} from '$lib/components/zen/Datacenter/Replication/Events/events.svelte';
+	import { busyPolicy } from '$lib/components/zen/Datacenter/Replication/replication.svelte';
+	import { messageText } from '$lib/components/zen/Datacenter/Replication/text.svelte';
 	import SpanWithIcon from '../../SpanWithIcon.svelte';
 
 	const IN_PROGRESS_STATUSES = new Set(['running', 'demoting', 'promoting', 'catchup']);

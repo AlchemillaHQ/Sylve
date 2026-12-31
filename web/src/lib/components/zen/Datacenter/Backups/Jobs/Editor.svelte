@@ -53,11 +53,10 @@ under sponsorship from the FreeBSD Foundation.
 		frequencyOf,
 		jobError,
 		jobInput,
+		jobModes,
 		MANUAL,
-		MANUAL_LABEL,
-		MODES,
 		nameIssue,
-		PRESETS,
+		presets,
 		scopeNoun,
 		skippedText,
 		sourcePath,
@@ -65,7 +64,7 @@ under sponsorship from the FreeBSD Foundation.
 		type Choice,
 		type Runner,
 		type GuestScope
-	} from './jobs';
+	} from './jobs.svelte';
 	import Picker from './Picker.svelte';
 
 	type Field = 'name' | 'node' | 'source' | 'target' | 'cron' | 'keepLast' | 'keepGenerations';
@@ -538,7 +537,7 @@ under sponsorship from the FreeBSD Foundation.
 				class="grid gap-3 rounded-md border px-3 py-2.5 sm:grid-cols-2"
 				aria-labelledby="{id}-fixed-heading"
 			>
-				<Fact label="Type" value={MODES.find((mode) => mode.value === original.mode)?.label} />
+				<Fact label="Type" value={jobModes().find((mode) => mode.value === original.mode)?.label} />
 				<Fact label="Source">
 					<span class="font-mono text-xs break-words">
 						{text.name ? `${text.name} (${text.id})` : text.id}
@@ -620,7 +619,7 @@ under sponsorship from the FreeBSD Foundation.
 			class="grid gap-2 sm:grid-cols-2 lg:grid-cols-4"
 			aria-label="What to back up"
 		>
-			{#each MODES as mode (mode.value)}
+			{#each jobModes() as mode (mode.value)}
 				<label
 					for="{id}-mode-{mode.value}"
 					class="has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-muted/40 flex min-w-0 cursor-pointer flex-col gap-1 rounded-lg border p-2.5 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-70"
@@ -734,15 +733,15 @@ under sponsorship from the FreeBSD Foundation.
 			>
 				<Select.Trigger id="{id}-frequency" class="bg-background w-full dark:hover:bg-input/30">
 					<span class="truncate">
-						{PRESETS.find((preset) => preset.value === draft.frequency)?.label ??
-							(draft.frequency === MANUAL ? MANUAL_LABEL : 'Custom (Cron)')}
+						{presets().find((preset) => preset.value === draft.frequency)?.label ??
+							(draft.frequency === MANUAL ? 'Only When Run Manually' : 'Custom (Cron)')}
 					</span>
 				</Select.Trigger>
 				<Select.Content class="z-60">
-					{#each PRESETS as preset (preset.value)}
+					{#each presets() as preset (preset.value)}
 						<Select.Item value={preset.value} label={preset.label} />
 					{/each}
-					<Select.Item value={MANUAL} label={MANUAL_LABEL} />
+					<Select.Item value={MANUAL} label="Only When Run Manually" />
 					<Select.Item value={CUSTOM} label="Custom (Cron)" />
 				</Select.Content>
 			</Select.Root>

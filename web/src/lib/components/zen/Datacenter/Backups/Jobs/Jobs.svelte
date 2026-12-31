@@ -18,7 +18,7 @@ under sponsorship from the FreeBSD Foundation.
 	import FromTarget from '../FromTarget.svelte';
 	import type { Seeds } from '../shared';
 	import JobList from './JobList.svelte';
-	import { runnersOf } from './jobs';
+	import { runnersOf } from './jobs.svelte';
 
 	let { cached }: { cached: Seeds } = $props();
 

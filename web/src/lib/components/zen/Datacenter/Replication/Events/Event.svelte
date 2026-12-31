@@ -22,7 +22,7 @@ under sponsorship from the FreeBSD Foundation.
 	import { toast } from 'svelte-sonner';
 	import Fact from '../../../VMs/VM/Fact.svelte';
 	import Dot from '../../Backups/Dot.svelte';
-	import { nodeName } from '../replication';
+	import { nodeName } from '../replication.svelte';
 	import {
 		busy,
 		duration,
@@ -33,8 +33,8 @@ under sponsorship from the FreeBSD Foundation.
 		typeLabel,
 		when,
 		type EventRow
-	} from './events';
-	import { informative, messageText, reasonText } from '../text';
+	} from './events.svelte';
+	import { informative, messageText, reasonText } from '../text.svelte';
 
 	let {
 		row,

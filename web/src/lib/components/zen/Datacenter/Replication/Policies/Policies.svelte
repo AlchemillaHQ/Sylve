@@ -53,7 +53,7 @@ under sponsorship from the FreeBSD Foundation.
 		scheduleText,
 		unfencedNodes,
 		type Replica
-	} from '../replication';
+	} from '../replication.svelte';
 	import Claim from './Claim.svelte';
 	import Editor from './Editor.svelte';
 	import ForceDelete from './ForceDelete.svelte';

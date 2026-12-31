@@ -39,7 +39,7 @@ under sponsorship from the FreeBSD Foundation.
 		scopeNoun,
 		sourceText,
 		type GuestScope
-	} from './jobs';
+	} from './jobs.svelte';
 
 	let {
 		data,

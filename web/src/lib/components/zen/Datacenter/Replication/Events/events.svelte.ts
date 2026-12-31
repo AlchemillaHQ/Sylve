@@ -11,25 +11,29 @@
 import type { ClusterNode } from '$lib/types/cluster/cluster';
 import type { ReplicationEvent, ReplicationPolicy } from '$lib/types/cluster/replication';
 import type { Tone } from '../../Backups/shared';
-import { nodeName, ownerOf } from '../replication';
-import { humanize, reasonText } from '../text';
+import { nodeName, ownerOf } from '../replication.svelte';
+import { humanize, reasonText } from '../text.svelte';
 
 export type EventRow = ReplicationEvent & { node: string };
 
 export type Outcome = { nodeId: string; ok: boolean; detail: string };
 
-export const TYPE_FILTERS = [
-	{ value: 'all', label: 'All Types' },
-	{ value: 'sync', label: 'Syncs' },
-	{ value: 'move', label: 'Moves' }
-];
+export function typeFilters(): { value: string; label: string }[] {
+	return [
+		{ value: 'all', label: 'All Types' },
+		{ value: 'sync', label: 'Syncs' },
+		{ value: 'move', label: 'Moves' }
+	];
+}
 
-export const STATUS_FILTERS = [
-	{ value: 'all', label: 'All Statuses' },
-	{ value: 'failed', label: 'Failed' },
-	{ value: 'running', label: 'Running' },
-	{ value: 'success', label: 'Succeeded' }
-];
+export function statusFilters(): { value: string; label: string }[] {
+	return [
+		{ value: 'all', label: 'All Statuses' },
+		{ value: 'failed', label: 'Failed' },
+		{ value: 'running', label: 'Running' },
+		{ value: 'success', label: 'Succeeded' }
+	];
+}
 
 const BUSY = ['running', 'demoting', 'catchup', 'promoting', 'rolling_back'];
 
@@ -151,9 +155,9 @@ export function route(
 					.sort((a, b) => b.weight - a.weight)
 					.map((target) => target.nodeId.trim())
 			: [];
-	const destinations = [...new Set(targets.filter((id) => id && id !== source))].map((id) =>
-		nodeName(nodes, id)
-	);
+	const destinations = targets
+		.filter((id, index, list) => id && id !== source && list.indexOf(id) === index)
+		.map((id) => nodeName(nodes, id));
 	return {
 		from: source ? nodeName(nodes, source) : '—',
 		to: destinations.length ? destinations.join(', ') : '—'
@@ -172,17 +176,17 @@ export function duration(event: ReplicationEvent, now = Date.now()): string {
 
 export function when(value: string | null | undefined): string {
 	if (!value) return '—';
-	const date = new Date(value);
-	return Number.isNaN(date.getTime())
+	const at = Date.parse(value);
+	return Number.isNaN(at)
 		? value
-		: date.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+		: new Intl.DateTimeFormat([], { dateStyle: 'medium', timeStyle: 'short' }).format(at);
 }
 
 export function collect(
 	results: (ReplicationEvent[] | null)[],
 	ids: string[]
 ): { rows: EventRow[]; failed: string[] } {
-	const seen = new Set<string>();
+	const seen: Record<string, boolean> = {};
 	const rows: EventRow[] = [];
 	const failed: string[] = [];
 	results.forEach((result, index) => {
@@ -193,8 +197,8 @@ export function collect(
 		for (const event of result) {
 			const row = { ...event, node: ids[index] };
 			const key = rowKey(row);
-			if (seen.has(key)) continue;
-			seen.add(key);
+			if (seen[key]) continue;
+			seen[key] = true;
 			rows.push(row);
 		}
 	});

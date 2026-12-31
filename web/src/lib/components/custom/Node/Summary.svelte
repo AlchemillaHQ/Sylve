@@ -5,7 +5,7 @@
 	import { getFencingStatus } from '$lib/api/system/fencing';
 	import Fencing from '$lib/components/custom/Node/Fencing.svelte';
 	import { FencingStatusSchema, type FencingStatus } from '$lib/types/system/fencing';
-	import { fenceModeLabel, fenceReason, fenceStateLabel } from '$lib/utils/system/fencing';
+	import { fenceModeLabel, fenceReason, fenceStateLabel } from '$lib/utils/system/fencing.svelte';
 	import { getCPUInfo } from '$lib/api/info/cpu';
 	import { getRAMInfo, getSwapInfo } from '$lib/api/info/ram';
 	import { getNodeSummaryHistory } from '$lib/api/info/summary';

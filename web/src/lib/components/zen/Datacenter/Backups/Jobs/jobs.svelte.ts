@@ -28,55 +28,69 @@ export type Choice = {
 
 export const CUSTOM = 'custom';
 
-export const PRESETS = [
-	{ value: '*/15 * * * *', label: 'Every 15 Minutes' },
-	{ value: '0 * * * *', label: 'Every Hour' },
-	{ value: '0 */6 * * *', label: 'Every 6 Hours' },
-	{ value: '0 0 * * *', label: 'Every Day' },
-	{ value: '0 0 * * 0', label: 'Every Week' },
-	{ value: '0 0 1 * *', label: 'Every Month' }
-];
+export function presets(): { value: string; label: string }[] {
+	return [
+		{ value: '*/15 * * * *', label: 'Every 15 Minutes' },
+		{ value: '0 * * * *', label: 'Every Hour' },
+		{ value: '0 */6 * * *', label: 'Every 6 Hours' },
+		{ value: '0 0 * * *', label: 'Every Day' },
+		{ value: '0 0 * * 0', label: 'Every Week' },
+		{ value: '0 0 1 * *', label: 'Every Month' }
+	];
+}
 
-export const MODES: { value: BackupJobMode; label: string; description: string; icon: string }[] = [
-	{
-		value: 'dataset',
-		label: 'Dataset',
-		description: 'A file system or volume',
-		icon: 'icon-[eos-icons--file-system]'
-	},
-	{
-		value: 'vm',
-		label: 'Virtual Machine',
-		description: 'Every disk of one VM',
-		icon: 'icon-[material-symbols--monitor-outline]'
-	},
-	{
-		value: 'jail',
-		label: 'Jail',
-		description: 'The root of one jail',
-		icon: 'icon-[hugeicons--prison]'
-	},
-	{
-		value: 'container',
-		label: 'Container',
-		description: 'Its volumes, or a whole stack',
-		icon: 'icon-[lucide--container]'
+export function jobModes(): {
+	value: BackupJobMode;
+	label: string;
+	description: string;
+	icon: string;
+}[] {
+	return [
+		{
+			value: 'dataset',
+			label: 'Dataset',
+			description: 'A file system or volume',
+			icon: 'icon-[eos-icons--file-system]'
+		},
+		{
+			value: 'vm',
+			label: 'Virtual Machine',
+			description: 'Every disk of one VM',
+			icon: 'icon-[material-symbols--monitor-outline]'
+		},
+		{
+			value: 'jail',
+			label: 'Jail',
+			description: 'The root of one jail',
+			icon: 'icon-[hugeicons--prison]'
+		},
+		{
+			value: 'container',
+			label: 'Container',
+			description: 'Its volumes, or a whole stack',
+			icon: 'icon-[lucide--container]'
+		}
+	];
+}
+
+function kindLabel(mode: BackupJobMode): string {
+	switch (mode) {
+		case 'dataset':
+			return 'Dataset';
+		case 'vm':
+			return 'VM';
+		case 'jail':
+			return 'Jail';
+		default:
+			return 'Container';
 	}
-];
-
-export const KIND_LABELS: Record<BackupJobMode, string> = {
-	dataset: 'Dataset',
-	vm: 'VM',
-	jail: 'Jail',
-	container: 'Container'
-};
+}
 
 export const MANUAL = 'manual';
-export const MANUAL_LABEL = 'Only When Run Manually';
 
 export function frequencyOf(cron: string): string {
 	if (!cron.trim()) return MANUAL;
-	return PRESETS.find((preset) => preset.value === cron.trim())?.value ?? CUSTOM;
+	return presets().find((preset) => preset.value === cron.trim())?.value ?? CUSTOM;
 }
 
 export function cronOf(frequency: string, cron: string): string {
@@ -86,8 +100,8 @@ export function cronOf(frequency: string, cron: string): string {
 
 export function scheduleLabel(cron: string): string {
 	const value = cron.trim();
-	if (!value) return MANUAL_LABEL;
-	const preset = PRESETS.find((choice) => choice.value === value);
+	if (!value) return 'Only When Run Manually';
+	const preset = presets().find((choice) => choice.value === value);
 	if (preset) return preset.label;
 	const text = cronToHuman(value);
 	return text && text !== '-' ? text : value;
@@ -148,14 +162,15 @@ export function sourceText(job: BackupJob): {
 	name: string;
 	id: string;
 } {
-	const mode = MODES.find((choice) => choice.value === job.mode) ?? MODES[0];
+	const modes = jobModes();
+	const mode = modes.find((choice) => choice.value === job.mode) ?? modes[0];
 	if (job.mode === 'dataset') {
 		return { kind: 'Dataset', icon: mode.icon, name: '', id: job.sourceDataset };
 	}
 	const id = guestId(job);
 	const friendly = job.friendlySrc.trim();
 	return {
-		kind: KIND_LABELS[job.mode],
+		kind: kindLabel(job.mode),
 		icon: mode.icon,
 		name: friendly && friendly !== String(id) && !friendly.includes('/') ? friendly : '',
 		id: id > 0 ? String(id) : sourcePath(job)
@@ -227,19 +242,18 @@ export function lastRun(job: BackupJob): Run {
 	}
 }
 
-function clock(date: Date): string {
-	const now = new Date();
-	const time = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-	if (date.toDateString() === now.toDateString()) return time;
-	return `${date.toLocaleDateString([], { month: 'short', day: 'numeric' })}, ${time}`;
+function clock(at: number): string {
+	const time = new Intl.DateTimeFormat([], { hour: '2-digit', minute: '2-digit' }).format(at);
+	if (new Date(at).toDateString() === new Date().toDateString()) return time;
+	return `${new Intl.DateTimeFormat([], { month: 'short', day: 'numeric' }).format(at)}, ${time}`;
 }
 
 export function nextRun(job: BackupJob, now = Date.now()): { text: string; overdue: boolean } {
 	if (!job.enabled) return { text: 'Paused while disabled', overdue: false };
 	if (!job.nextRunAt) return { text: '', overdue: false };
-	const next = new Date(job.nextRunAt);
-	if (Number.isNaN(next.getTime())) return { text: '', overdue: false };
-	if (next.getTime() < now - 5 * 60_000 && job.lastStatus !== 'running') {
+	const next = Date.parse(job.nextRunAt);
+	if (Number.isNaN(next)) return { text: '', overdue: false };
+	if (next < now - 5 * 60_000 && job.lastStatus !== 'running') {
 		return { text: `Overdue since ${clock(next)}`, overdue: true };
 	}
 	return { text: `Next ${clock(next)}`, overdue: false };
@@ -285,64 +299,72 @@ export function jobInput(job: BackupJob, change: Partial<BackupJobInput> = {}): 
 	};
 }
 
-const REASONS: [RegExp, string][] = [
-	[
-		/backup_receive_in_progress/,
-		'The target was still receiving an earlier run. It retries in a few minutes.'
-	],
-	[/quota exceeded/, 'The target dataset is over its quota'],
-	[/cannot receive[^\n]*(out of space|no space left)/, 'The target is out of space'],
-	[/out of space|no space left/, 'A pool is out of space'],
-	[/dataset is busy/, 'A dataset was busy. Try again shortly.'],
-	[/backup_manifest_/, 'Sylve couldn’t verify the backup on the target'],
-	[
-		/permission denied(?! \(|, please)/,
-		'The target user isn’t allowed to run a ZFS command Sylve needs'
-	],
-	[/reserved_managed_scope/, 'Pool roots and Sylve’s own datasets can’t be backed up as a dataset'],
-	[/contains_managed_guest/, 'It holds a jail, VM or container. Back that up instead.'],
-	[/_backup_requires_recursive/, 'This backup has to include child datasets'],
-	[
-		/requires_registered_canonical_root|_root_dataset_unresolved/,
-		'Sylve can’t find that guest’s dataset on the node'
-	],
-	[/managed_\w+_inventory_(failed|unavailable)/, 'The node couldn’t list its guests. Try again.'],
-	[/restore_guest_id_conflict/, 'Another node has a guest with the same ID'],
-	[/restore_guest_identity_unavailable/, 'The cluster can’t check guest IDs right now'],
-	[/restore_encryption_key_register_failed/, 'The passphrase couldn’t be used'],
-	[/snapshot_invalid|snapshot_required/, 'That backup point isn’t valid anymore. Reload the list.'],
-	[
-		/restore_precheck_failed|restore_observability_unavailable/,
-		'Sylve couldn’t prepare the restore'
-	],
-	[/backup_target_disabled/, 'The target is disabled. Enable it first.'],
-	[/backup_job_already_running|backup_job_running/, 'It’s already running'],
-	[/dest_suffix_already_in_use/, 'Another job already uses that destination on the target'],
-	[/_immutable/, 'The source, node and target can’t change. Create a new job instead.'],
-	[/invalid_cron_expr/, 'The schedule isn’t a valid cron expression'],
-	[/source_dataset|jail_root_dataset/, 'The source isn’t a valid dataset'],
-	[/invalid_prune/, 'The retention values aren’t valid'],
-	[/not_raft_voter|not_raft_member/, 'Only voting cluster members can run backups'],
-	[
-		/not_guest_owner|placement|owner_epoch/,
-		'The guest isn’t on that node. Refresh and pick again.'
-	],
-	[
-		/runner_rebind_pending|guest_transition|guest_operation/,
-		'Its guest is busy or moving. Try again later.'
-	],
-	[/repair_required/, 'It needs repair because its guest moved'],
-	[/backup_job_not_found/, 'This job no longer exists'],
-	[/backup_target_not_found/, 'The target no longer exists'],
-	[
-		/runner_inventory_unavailable|consensus_unavailable|cluster_leadership_changed|raft|leader_not/,
-		'The cluster can’t handle this right now. Try again shortly.'
-	],
-	[
-		/backup_runner_validation|runner_validation_request_failed/,
-		'The node couldn’t check the source'
-	]
-];
+function reasons(): [RegExp, string][] {
+	return [
+		[
+			/backup_receive_in_progress/,
+			'The target was still receiving an earlier run. It retries in a few minutes.'
+		],
+		[/quota exceeded/, 'The target dataset is over its quota'],
+		[/cannot receive[^\n]*(out of space|no space left)/, 'The target is out of space'],
+		[/out of space|no space left/, 'A pool is out of space'],
+		[/dataset is busy/, 'A dataset was busy. Try again shortly.'],
+		[/backup_manifest_/, 'Sylve couldn’t verify the backup on the target'],
+		[
+			/permission denied(?! \(|, please)/,
+			'The target user isn’t allowed to run a ZFS command Sylve needs'
+		],
+		[
+			/reserved_managed_scope/,
+			'Pool roots and Sylve’s own datasets can’t be backed up as a dataset'
+		],
+		[/contains_managed_guest/, 'It holds a jail, VM or container. Back that up instead.'],
+		[/_backup_requires_recursive/, 'This backup has to include child datasets'],
+		[
+			/requires_registered_canonical_root|_root_dataset_unresolved/,
+			'Sylve can’t find that guest’s dataset on the node'
+		],
+		[/managed_\w+_inventory_(failed|unavailable)/, 'The node couldn’t list its guests. Try again.'],
+		[/restore_guest_id_conflict/, 'Another node has a guest with the same ID'],
+		[/restore_guest_identity_unavailable/, 'The cluster can’t check guest IDs right now'],
+		[/restore_encryption_key_register_failed/, 'The passphrase couldn’t be used'],
+		[
+			/snapshot_invalid|snapshot_required/,
+			'That backup point isn’t valid anymore. Reload the list.'
+		],
+		[
+			/restore_precheck_failed|restore_observability_unavailable/,
+			'Sylve couldn’t prepare the restore'
+		],
+		[/backup_target_disabled/, 'The target is disabled. Enable it first.'],
+		[/backup_job_already_running|backup_job_running/, 'It’s already running'],
+		[/dest_suffix_already_in_use/, 'Another job already uses that destination on the target'],
+		[/_immutable/, 'The source, node and target can’t change. Create a new job instead.'],
+		[/invalid_cron_expr/, 'The schedule isn’t a valid cron expression'],
+		[/source_dataset|jail_root_dataset/, 'The source isn’t a valid dataset'],
+		[/invalid_prune/, 'The retention values aren’t valid'],
+		[/not_raft_voter|not_raft_member/, 'Only voting cluster members can run backups'],
+		[
+			/not_guest_owner|placement|owner_epoch/,
+			'The guest isn’t on that node. Refresh and pick again.'
+		],
+		[
+			/runner_rebind_pending|guest_transition|guest_operation/,
+			'Its guest is busy or moving. Try again later.'
+		],
+		[/repair_required/, 'It needs repair because its guest moved'],
+		[/backup_job_not_found/, 'This job no longer exists'],
+		[/backup_target_not_found/, 'The target no longer exists'],
+		[
+			/runner_inventory_unavailable|consensus_unavailable|cluster_leadership_changed|raft|leader_not/,
+			'The cluster can’t handle this right now. Try again shortly.'
+		],
+		[
+			/backup_runner_validation|runner_validation_request_failed/,
+			'The node couldn’t check the source'
+		]
+	];
+}
 
 export function jobError(
 	response: Pick<APIResponse, 'message' | 'error'>,
@@ -351,10 +373,12 @@ export function jobError(
 	const raw = errorText(response).toLowerCase();
 	const forwarded = clusterForwardError(raw);
 	if (forwarded) return forwarded;
-	for (const [pattern, message] of REASONS) if (pattern.test(raw)) return message;
+	for (const [pattern, message] of reasons()) if (pattern.test(raw)) return message;
 	if (/ssh|backup_root|backup_pool|host_key|target_readiness|target_validation/.test(raw)) {
 		const reason = targetError(raw);
-		return reason === 'The connection test failed' ? 'The node couldn’t reach the target' : reason;
+		// @wc-ignore
+		const generic = 'The connection test failed';
+		return reason === generic ? 'The node couldn’t reach the target' : reason;
 	}
 	return fallback;
 }

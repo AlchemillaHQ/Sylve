@@ -33,7 +33,7 @@ import { cachedFetch, updateCache } from '$lib/utils/http';
 import { useInterval, watch } from 'runed';
 import { onDestroy } from 'svelte';
 import { z } from 'zod/v4';
-import { busyPolicy } from './replication';
+import { busyPolicy } from './replication.svelte';
 
 export type ReplicationSeeds = { policies: unknown; nodes: unknown; resources: unknown };
 

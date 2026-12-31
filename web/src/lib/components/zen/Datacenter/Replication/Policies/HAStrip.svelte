@@ -22,13 +22,13 @@ under sponsorship from the FreeBSD Foundation.
 	import * as Select from '$lib/components/ui/select/index.js';
 	import type { ClusterNode } from '$lib/types/cluster/cluster';
 	import type { ReplicationHAStatus } from '$lib/types/cluster/replication';
-	import { frozePhrase, offlinePhrase } from '$lib/utils/system/fencing';
+	import { frozePhrase, offlinePhrase } from '$lib/utils/system/fencing.svelte';
 	import { dateToAgo } from '$lib/utils/time';
 	import { toast } from 'svelte-sonner';
 	import BlockedButton from '../../Backups/BlockedButton.svelte';
 	import Confirm from '../../Backups/Confirm.svelte';
 	import { failure, type Outcome } from '../../Backups/shared';
-	import { nodeName, replicationError } from '../replication';
+	import { nodeName, replicationError } from '../replication.svelte';
 
 	let {
 		ha,

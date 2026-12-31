@@ -21,7 +21,7 @@ under sponsorship from the FreeBSD Foundation.
 	import BlockedButton from '../../Backups/BlockedButton.svelte';
 	import Confirm from '../../Backups/Confirm.svelte';
 	import { failure, type Outcome } from '../../Backups/shared';
-	import { guestKind, nodeName, quarantineBytes, replicationError } from '../replication';
+	import { guestKind, nodeName, quarantineBytes, replicationError } from '../replication.svelte';
 
 	let {
 		quarantine,

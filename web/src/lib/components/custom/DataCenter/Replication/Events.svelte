@@ -33,9 +33,9 @@
 		collect,
 		rowKey,
 		type EventRow
-	} from '$lib/components/zen/Datacenter/Replication/Events/events';
-	import { targetState } from '$lib/components/zen/Datacenter/Replication/replication';
-	import { messageText, reasonText } from '$lib/components/zen/Datacenter/Replication/text';
+	} from '$lib/components/zen/Datacenter/Replication/Events/events.svelte';
+	import { targetState } from '$lib/components/zen/Datacenter/Replication/replication.svelte';
+	import { messageText, reasonText } from '$lib/components/zen/Datacenter/Replication/text.svelte';
 
 	interface Data {
 		policies: ReplicationPolicy[];

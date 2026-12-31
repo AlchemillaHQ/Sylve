@@ -16,14 +16,14 @@ under sponsorship from the FreeBSD Foundation.
 	import * as Select from '$lib/components/ui/select/index.js';
 	import type { ClusterNode } from '$lib/types/cluster/cluster';
 	import type { ReplicationNodeFreeze, ReplicationPolicy } from '$lib/types/cluster/replication';
-	import { frozePhrase, offlinePhrase } from '$lib/utils/system/fencing';
+	import { frozePhrase, offlinePhrase } from '$lib/utils/system/fencing.svelte';
 	import { onDestroy, untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import FieldBlock from '../../../VMs/Create/Field.svelte';
 	import Toggle from '../../../VMs/Create/Toggle.svelte';
 	import EditDialog from '../../../VMs/VM/EditDialog.svelte';
 	import { technicalDetail } from '../../Backups/shared';
-	import { nodeName, ownerOf, replicationError } from '../replication';
+	import { nodeName, ownerOf, replicationError } from '../replication.svelte';
 
 	let {
 		policy,

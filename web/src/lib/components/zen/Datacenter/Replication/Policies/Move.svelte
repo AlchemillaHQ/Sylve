@@ -23,7 +23,7 @@ under sponsorship from the FreeBSD Foundation.
 	import Toggle from '../../../VMs/Create/Toggle.svelte';
 	import EditDialog from '../../../VMs/VM/EditDialog.svelte';
 	import { technicalDetail } from '../../Backups/shared';
-	import { nodeName, ownerOf, replicationError } from '../replication';
+	import { nodeName, ownerOf, replicationError } from '../replication.svelte';
 
 	let {
 		policy,

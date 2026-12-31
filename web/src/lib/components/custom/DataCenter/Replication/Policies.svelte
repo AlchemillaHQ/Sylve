@@ -43,10 +43,10 @@
 		replicationError,
 		targetState,
 		unfencedNodes
-	} from '$lib/components/zen/Datacenter/Replication/replication';
+	} from '$lib/components/zen/Datacenter/Replication/replication.svelte';
 	import { getNodes } from '$lib/api/cluster/cluster';
 	import { storage } from '$lib';
-	import { reasonText } from '$lib/components/zen/Datacenter/Replication/text';
+	import { reasonText } from '$lib/components/zen/Datacenter/Replication/text.svelte';
 	import { formatBytesBinary } from '$lib/utils/bytes';
 	import Claim from './Claim.svelte';
 	import ForceDelete from './ForceDelete.svelte';
