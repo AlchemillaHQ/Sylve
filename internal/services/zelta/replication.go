@@ -3210,21 +3210,11 @@ func replicationSnapshotManifestHash(
 }
 
 func replicationTargetReadyUntil(policy *clusterModels.ReplicationPolicy, verifiedAt time.Time) time.Time {
-	window := 5 * time.Minute
+	cronExpr := ""
 	if policy != nil {
-		if next, err := nextRunTime(policy.CronExpr, verifiedAt); err == nil {
-			interval := next.Sub(verifiedAt)
-			if following, nextErr := nextRunTime(policy.CronExpr, next); nextErr == nil {
-				if nextInterval := following.Sub(next); nextInterval > interval {
-					interval = nextInterval
-				}
-			}
-			if interval > 0 && 2*interval > window {
-				window = 2 * interval
-			}
-		}
+		cronExpr = policy.CronExpr
 	}
-	return verifiedAt.Add(window)
+	return clusterModels.ReplicationTargetReadyUntil(cronExpr, verifiedAt)
 }
 
 func replicationProtectionStateFromTargets(policy *clusterModels.ReplicationPolicy, now time.Time) string {

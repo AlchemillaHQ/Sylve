@@ -551,6 +551,7 @@ func TestReplicationPolicyUpdateAtomicallyReflectsTargetReadinessInvalidation(t 
 		cronExpr        string
 		wantState       string
 		wantReadyByNode map[string]bool
+		wantFreshFor    time.Duration
 	}{
 		{
 			name:           "metadata edit preserves all readiness",
@@ -587,24 +588,36 @@ func TestReplicationPolicyUpdateAtomicallyReflectsTargetReadinessInvalidation(t 
 			},
 		},
 		{
-			name:           "reweighting target clears readiness and initializes policy",
+			name:           "reweighting target keeps readiness",
 			initialTargets: []ReplicationPolicyTarget{{NodeID: "node-2", Weight: 100}},
 			desiredTargets: []ReplicationPolicyTarget{{NodeID: "node-2", Weight: 200}},
 			cronExpr:       "*/5 * * * *",
-			wantState:      ReplicationProtectionStateInitializing,
+			wantState:      ReplicationProtectionStateArmed,
 			wantReadyByNode: map[string]bool{
-				"node-2": false,
+				"node-2": true,
 			},
 		},
 		{
-			name:           "schedule change clears readiness and initializes policy",
+			name:           "schedule change keeps readiness and recomputes freshness",
 			initialTargets: []ReplicationPolicyTarget{{NodeID: "node-2", Weight: 100}},
 			desiredTargets: []ReplicationPolicyTarget{{NodeID: "node-2", Weight: 100}},
-			cronExpr:       "*/15 * * * *",
-			wantState:      ReplicationProtectionStateInitializing,
+			cronExpr:       "0 */6 * * *",
+			wantState:      ReplicationProtectionStateArmed,
 			wantReadyByNode: map[string]bool{
-				"node-2": false,
+				"node-2": true,
 			},
+			wantFreshFor: 12 * time.Hour,
+		},
+		{
+			name:           "removing the schedule keeps readiness with the minimum freshness",
+			initialTargets: []ReplicationPolicyTarget{{NodeID: "node-2", Weight: 100}},
+			desiredTargets: []ReplicationPolicyTarget{{NodeID: "node-2", Weight: 100}},
+			cronExpr:       "",
+			wantState:      ReplicationProtectionStateArmed,
+			wantReadyByNode: map[string]bool{
+				"node-2": true,
+			},
+			wantFreshFor: 5 * time.Minute,
 		},
 	}
 
@@ -671,6 +684,10 @@ func TestReplicationPolicyUpdateAtomicallyReflectsTargetReadinessInvalidation(t 
 				}
 				if wantReady && (target.GenerationID == "" || target.OwnerEpoch != policy.OwnerEpoch) {
 					t.Fatalf("target %s lost its readiness evidence: %+v", target.NodeID, target)
+				}
+				if tt.wantFreshFor > 0 && target.ReadyUntil.Sub(*target.LastVerifiedAt) != tt.wantFreshFor {
+					t.Fatalf("target %s fresh for %s after the schedule change, want about %s",
+						target.NodeID, target.ReadyUntil.Sub(*target.LastVerifiedAt), tt.wantFreshFor)
 				}
 			}
 		})

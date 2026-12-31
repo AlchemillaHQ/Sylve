@@ -1130,13 +1130,7 @@ func updateReplicationPolicy(db *gorm.DB, payload *ReplicationPolicyPayload) err
 			protectionState = ReplicationProtectionStateUnprotected
 		} else if !existing.Enabled && policy.Enabled {
 			protectionState = ReplicationProtectionStateInitializing
-		}
-
-		preserveTargetReadiness := existing.Enabled == policy.Enabled &&
-			existing.CronExpr == policy.CronExpr
-		preserveAllTargetReadiness := preserveTargetReadiness &&
-			replicationPolicyTargetTopologyEqual(existing.Targets, payload.Targets)
-		if policy.Enabled && !preserveAllTargetReadiness {
+		} else if policy.Enabled && !replicationPolicyTargetNodesEqual(existing.Targets, payload.Targets) {
 			protectionState = ReplicationProtectionStateInitializing
 		}
 
@@ -1170,14 +1164,66 @@ func updateReplicationPolicy(db *gorm.DB, payload *ReplicationPolicyPayload) err
 			return fmt.Errorf("replication_policy_update_cas_conflict")
 		}
 
-		return replaceReplicationPolicyTargets(
+		return replaceReplicationPolicyTargetsKeepingEvidence(
 			tx,
 			policy.ID,
 			payload.Targets,
 			existing.Targets,
-			preserveTargetReadiness,
+			policy.CronExpr,
+			existing.CronExpr != policy.CronExpr,
 		)
 	})
+}
+
+func replicationPolicyTargetNodesEqual(existing, desired []ReplicationPolicyTarget) bool {
+	if len(existing) != len(desired) {
+		return false
+	}
+	nodes := make(map[string]struct{}, len(existing))
+	for _, target := range existing {
+		nodes[strings.TrimSpace(target.NodeID)] = struct{}{}
+	}
+	for _, target := range desired {
+		if _, ok := nodes[strings.TrimSpace(target.NodeID)]; !ok {
+			return false
+		}
+		delete(nodes, strings.TrimSpace(target.NodeID))
+	}
+	return len(nodes) == 0
+}
+
+func replaceReplicationPolicyTargetsKeepingEvidence(
+	tx *gorm.DB,
+	policyID uint,
+	targets []ReplicationPolicyTarget,
+	existing []ReplicationPolicyTarget,
+	cronExpr string,
+	refreshFreshness bool,
+) error {
+	existingByNode := make(map[string]ReplicationPolicyTarget, len(existing))
+	for _, target := range existing {
+		existingByNode[strings.TrimSpace(target.NodeID)] = target
+	}
+	seen := make(map[string]struct{}, len(targets))
+	for i := range targets {
+		if err := normalizeReplicationPolicyTarget(&targets[i], policyID); err != nil {
+			return err
+		}
+		if _, ok := seen[targets[i].NodeID]; ok {
+			return fmt.Errorf("duplicate_replication_target_node")
+		}
+		seen[targets[i].NodeID] = struct{}{}
+		old, kept := existingByNode[targets[i].NodeID]
+		if !kept {
+			clearReplicationTargetReadiness(&targets[i])
+			continue
+		}
+		copyReplicationTargetReadiness(&targets[i], old)
+		if refreshFreshness {
+			refreshReplicationTargetFreshness(&targets[i], cronExpr)
+		}
+	}
+	return writeReplicationPolicyTargets(tx, policyID, targets)
 }
 
 func clearReplicationTargetReadiness(target *ReplicationPolicyTarget) {
@@ -1352,7 +1398,10 @@ func replaceReplicationPolicyTargets(
 			clearReplicationTargetReadiness(&targets[i])
 		}
 	}
+	return writeReplicationPolicyTargets(tx, policyID, targets)
+}
 
+func writeReplicationPolicyTargets(tx *gorm.DB, policyID uint, targets []ReplicationPolicyTarget) error {
 	if err := tx.Where("policy_id = ?", policyID).Delete(&ReplicationPolicyTarget{}).Error; err != nil {
 		return err
 	}
