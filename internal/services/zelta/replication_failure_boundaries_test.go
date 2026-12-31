@@ -193,6 +193,42 @@ func TestReturnedForceFailoverSourceCandidate(t *testing.T) {
 	}
 }
 
+func TestReturnedSourceAdoptionStopsOnceTheNodeHoldsACommittedCopy(t *testing.T) {
+	db := newZeltaServiceTestDB(t, &clusterModels.ReplicationPolicy{}, &clusterModels.ReplicationPolicyTarget{})
+	service := &Service{DB: db, Cluster: newTestClusterService(db, "node-old")}
+	verified := time.Now().UTC()
+	policy := &clusterModels.ReplicationPolicy{
+		ID:                     7,
+		Enabled:                true,
+		ActiveNodeID:           "node-new",
+		OwnerEpoch:             3,
+		TransitionAllowUnsafe:  true,
+		TransitionSourceNodeID: "node-old",
+		TransitionTargetNodeID: "node-new",
+		TransitionOwnerEpoch:   3,
+		Targets: []clusterModels.ReplicationPolicyTarget{{
+			NodeID: "node-old", CommittedOwnerEpoch: 2, CommittedGenerationID: "replication-7-old",
+			CommittedManifestHash: "hash", CommittedDatasetCount: 1,
+			CommittedVerifiedAt: &verified, CommittedReadyUntil: &verified,
+		}},
+	}
+
+	err := service.adoptReturnedForceFailoverSourceAsStandby(context.Background(), policy, "node-old", "node-new")
+	if err == nil || !strings.Contains(err.Error(), "replication_returned_source_policy_revalidation_failed") {
+		t.Fatalf("a copy committed under an older owner epoch must still go through adoption: %v", err)
+	}
+
+	policy.Targets[0].CommittedOwnerEpoch = 3
+	if err := service.adoptReturnedForceFailoverSourceAsStandby(context.Background(), policy, "node-old", "node-new"); err != nil {
+		t.Fatalf("a node holding the current owner's committed copy must not be adopted again: %v", err)
+	}
+	policy.Targets[0].NodeID = "node-third"
+	err = service.adoptReturnedForceFailoverSourceAsStandby(context.Background(), policy, "node-old", "node-new")
+	if err == nil || !strings.Contains(err.Error(), "replication_returned_source_policy_revalidation_failed") {
+		t.Fatalf("another node's committed copy must not end this node's adoption: %v", err)
+	}
+}
+
 func TestCommittedPromotionKeepsTargetOwnerWhenTargetIsOffline(t *testing.T) {
 	db := newZeltaServiceTestDB(t, &clusterModels.ClusterNode{})
 	if err := db.Create(&clusterModels.ClusterNode{

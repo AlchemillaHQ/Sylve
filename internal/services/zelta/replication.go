@@ -768,7 +768,7 @@ func (s *Service) runReplicationMutation(
 	operation func(context.Context) error,
 ) {
 	err := s.withMutation(ctx, operation)
-	if err == nil || errors.Is(err, clusterService.ErrNodeLeaveFenced) {
+	if err == nil || errors.Is(err, clusterService.ErrNodeLeaveFenced) || ctx.Err() != nil {
 		return
 	}
 	logger.L.Warn().Err(err).Msg(message)
@@ -2227,6 +2227,12 @@ func (s *Service) adoptReturnedForceFailoverSourceAsStandby(
 	expectedEpoch := replicationPolicyOwnerEpoch(policy)
 	if expectedEpoch == 0 {
 		return fmt.Errorf("replication_returned_source_owner_epoch_missing")
+	}
+	for i := range policy.Targets {
+		if strings.TrimSpace(policy.Targets[i].NodeID) == strings.TrimSpace(localNodeID) &&
+			replicationTargetCommittedComplete(&policy.Targets[i], expectedEpoch) {
+			return nil
+		}
 	}
 
 	latest, err := s.Cluster.GetReplicationPolicyByID(policy.ID)
@@ -8483,10 +8489,12 @@ func readLocalReplicationProperty(ctx context.Context, dataset string, property 
 	}
 	fields := strings.Fields(strings.TrimSpace(output))
 	if len(fields) != 2 || fields[0] != "local" {
-		return "", fmt.Errorf("replication_property_not_local")
+		return "", errReplicationPropertyNotLocal
 	}
 	return strings.TrimSpace(fields[1]), nil
 }
+
+var errReplicationPropertyNotLocal = errors.New("replication_property_not_local")
 
 func (s *Service) validateReplicationTransitionGenerationForActivation(
 	ctx context.Context,
@@ -9359,24 +9367,28 @@ func (s *Service) selfFenceReplicationPolicy(
 	if strings.TrimSpace(policy.GuestType) == clusterModels.ReplicationGuestTypeJail {
 		if err := s.cleanupStoppedReplicationJailMounts(ctx, policy.GuestID); err != nil {
 			fenceErr = errors.Join(fenceErr, err)
-			logger.L.Warn().
-				Err(err).
-				Uint("policy_id", policy.ID).
-				Uint("guest_id", policy.GuestID).
-				Str("reason", fenceReason).
-				Msg("replication_self_fence_jail_mount_cleanup_failed")
+			if ctx.Err() == nil {
+				logger.L.Warn().
+					Err(err).
+					Uint("policy_id", policy.ID).
+					Uint("guest_id", policy.GuestID).
+					Str("reason", fenceReason).
+					Msg("replication_self_fence_jail_mount_cleanup_failed")
+			}
 		}
 	}
 	datasetFenceErr := s.fenceReplicationGuestDatasets(ctx, policy, fenceReason)
 	if datasetFenceErr != nil {
 		fenceErr = errors.Join(fenceErr, datasetFenceErr)
-		logger.L.Warn().
-			Err(datasetFenceErr).
-			Uint("policy_id", policy.ID).
-			Uint("guest_id", policy.GuestID).
-			Str("guest_type", strings.TrimSpace(policy.GuestType)).
-			Str("reason", fenceReason).
-			Msg("replication_self_fence_dataset_fencing_failed")
+		if ctx.Err() == nil {
+			logger.L.Warn().
+				Err(datasetFenceErr).
+				Uint("policy_id", policy.ID).
+				Uint("guest_id", policy.GuestID).
+				Str("guest_type", strings.TrimSpace(policy.GuestType)).
+				Str("reason", fenceReason).
+				Msg("replication_self_fence_dataset_fencing_failed")
+		}
 	} else if err := s.adoptReturnedForceFailoverSourceAsStandby(
 		ctx,
 		policy,
@@ -9384,14 +9396,16 @@ func (s *Service) selfFenceReplicationPolicy(
 		expectedOwner,
 	); err != nil {
 		fenceErr = errors.Join(fenceErr, err)
-		logger.L.Warn().
-			Err(err).
-			Uint("policy_id", policy.ID).
-			Uint("guest_id", policy.GuestID).
-			Str("guest_type", strings.TrimSpace(policy.GuestType)).
-			Str("local_node_id", strings.TrimSpace(localNodeID)).
-			Str("owner_node_id", strings.TrimSpace(expectedOwner)).
-			Msg("replication_returned_source_adoption_failed")
+		if ctx.Err() == nil {
+			logger.L.Warn().
+				Err(err).
+				Uint("policy_id", policy.ID).
+				Uint("guest_id", policy.GuestID).
+				Str("guest_type", strings.TrimSpace(policy.GuestType)).
+				Str("local_node_id", strings.TrimSpace(localNodeID)).
+				Str("owner_node_id", strings.TrimSpace(expectedOwner)).
+				Msg("replication_returned_source_adoption_failed")
+		}
 	}
 	return fenceErr
 }
