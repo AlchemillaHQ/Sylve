@@ -135,6 +135,7 @@
 		title: string;
 		description: string;
 		impact: string;
+		disabled?: boolean;
 	};
 
 	const FORCE_RECOVERY_CONFIRM_TEXT = 'FORCE';
@@ -155,16 +156,18 @@
 		options.push({
 			value: 'force',
 			title: 'Force recovery',
-			description: 'Recover quickly when current active node is unreachable.',
-			impact: 'May lose the newest writes that never reached other nodes.'
+			description: ownerOnline
+				? 'Not available while the active node is online. If it is stuck, power it off first.'
+				: 'Recover quickly when current active node is unreachable.',
+			impact: 'May lose the newest writes that never reached other nodes.',
+			disabled: ownerOnline
 		});
 
 		return options;
 	}
 
-	function normalizeFailoverMode(mode: FailoverMode, ownerOnline: boolean): FailoverMode {
-		if (!ownerOnline) return 'force';
-		return mode;
+	function normalizeFailoverMode(ownerOnline: boolean): FailoverMode {
+		return ownerOnline ? 'safe' : 'force';
 	}
 
 	function validateFailoverAction(input: {
@@ -1779,7 +1782,7 @@
 			toast.error(haReason(selectedPolicy.haReasons || []), { position: 'bottom-center' });
 			return;
 		}
-		failoverModal.mode = normalizeFailoverMode('safe', selectedPolicyOwnerOnline);
+		failoverModal.mode = normalizeFailoverMode(selectedPolicyOwnerOnline);
 		failoverModal.targetNodeId = '';
 		failoverModal.movePinnedSource = true;
 		failoverModal.confirmDataLoss = false;
@@ -1820,7 +1823,9 @@
 
 		if (result.status === 'success') {
 			toast.success(
-				failoverModal.mode === 'force' ? 'Force recovery requested.' : 'Safe move requested.',
+				failoverModal.mode === 'force'
+					? 'Recovering the guest on another node.'
+					: 'Safe move requested.',
 				{ position: 'bottom-center' }
 			);
 			failoverModalOpen = false;
@@ -1866,7 +1871,7 @@
 
 	watch([() => failoverModalOpen, () => selectedPolicyOwnerOnline], ([isOpen, ownerOnline]) => {
 		if (!isOpen) return;
-		failoverModal.mode = normalizeFailoverMode(failoverModal.mode, ownerOnline);
+		failoverModal.mode = normalizeFailoverMode(ownerOnline);
 		if (failoverModal.mode !== 'force') {
 			failoverModal.confirmDataLoss = false;
 			failoverModal.forceConfirmText = '';
@@ -2537,13 +2542,16 @@
 						{#each failoverModeCards as card (card.value)}
 							<label
 								for={`failover-mode-${card.value}`}
-								class={`flex cursor-pointer items-start gap-3 rounded-md border p-3 ${
+								class={`flex items-start gap-3 rounded-md border p-3 ${
 									failoverModal.mode === card.value ? 'border-primary bg-muted/30' : 'border-border'
-								} ${card.value === 'force' ? 'border-red-500/40' : ''}`}
+								} ${card.value === 'force' ? 'border-red-500/40' : ''} ${
+									card.disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'
+								}`}
 							>
 								<RadioGroup.Item
 									value={card.value}
 									id={`failover-mode-${card.value}`}
+									disabled={card.disabled}
 									class="mt-1"
 								/>
 								<div class="space-y-1">
