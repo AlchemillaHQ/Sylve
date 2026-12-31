@@ -421,8 +421,12 @@ under sponsorship from the FreeBSD Foundation.
 		>
 			<dl class="grid gap-3 rounded-md border px-3 py-2.5 sm:grid-cols-2">
 				<Fact label={guestKind(original.guestType)}>
-					{chosen?.name ?? `${guestKind(original.guestType)} ${original.guestId}`}
-					<span class="text-muted-foreground font-mono text-xs">{original.guestId}</span>
+					{#if chosen}
+						{chosen.name}
+						<span class="text-muted-foreground font-mono text-xs">{original.guestId}</span>
+					{:else}
+						{guestKind(original.guestType)} {original.guestId}
+					{/if}
 				</Fact>
 				<Fact label="Active On" value={nodeName(nodes, ownerOf(original))} />
 			</dl>
@@ -583,7 +587,7 @@ under sponsorship from the FreeBSD Foundation.
 		<FieldBlock
 			id="{id}-frequency"
 			label="How Often"
-			help="How often the latest changes are copied to the targets. Every Day, Week and Month run at midnight. Use Custom (Cron) for anything else."
+			help="How often the latest changes are copied to the targets. Every Day, Week and Month run at midnight UTC. Use Custom (Cron) for anything else."
 		>
 			<Select.Root
 				type="single"
@@ -619,7 +623,7 @@ under sponsorship from the FreeBSD Foundation.
 			<FieldBlock
 				id="{id}-cron"
 				label="Cron Expression"
-				help="Five fields: minute, hour, day of month, month and day of week."
+				help="Five fields: minute, hour, day of month, month and day of week, in UTC."
 				error={problem('cron')}
 			>
 				<div class="relative" title={cronText || undefined}>

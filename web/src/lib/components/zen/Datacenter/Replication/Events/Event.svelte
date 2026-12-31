@@ -200,12 +200,14 @@ under sponsorship from the FreeBSD Foundation.
 					{/if}
 					<Fact label="Recorded On" value={node} />
 					<Fact label="Started" value={when(event.startedAt)} />
-					<Fact label={event.completedAt ? 'Finished' : 'Running For'}>
+					<Fact label={event.completedAt || !busy(event) ? 'Finished' : 'Running For'}>
 						{#if event.completedAt}
 							{when(event.completedAt)}
 							<span class="text-muted-foreground">· {duration(event)}</span>
-						{:else}
+						{:else if busy(event)}
 							{duration(event, now)}
+						{:else}
+							<span class="text-muted-foreground">Not recorded</span>
 						{/if}
 					</Fact>
 					{#if informative(event.message)}

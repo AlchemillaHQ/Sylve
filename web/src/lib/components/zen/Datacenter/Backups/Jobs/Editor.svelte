@@ -719,7 +719,7 @@ under sponsorship from the FreeBSD Foundation.
 		<FieldBlock
 			id="{id}-frequency"
 			label="How Often"
-			help="Every Day, Week and Month run at midnight; weeks start on Sunday. Use Custom (Cron) for anything else, like 0 3 * * 1-5 for 3 AM on weekdays."
+			help="Every Day, Week and Month run at midnight UTC; weeks start on Sunday. Use Custom (Cron) for anything else, like 0 3 * * 1-5 for 3 AM UTC on weekdays."
 		>
 			<Select.Root
 				type="single"
@@ -752,7 +752,7 @@ under sponsorship from the FreeBSD Foundation.
 			<FieldBlock
 				id="{id}-cron"
 				label="Cron Expression"
-				help="Five fields: minute, hour, day of month, month and day of week."
+				help="Five fields: minute, hour, day of month, month and day of week, in UTC."
 				{error}
 			>
 				<div class="relative" title={cronText && !error ? cronText : undefined}>
