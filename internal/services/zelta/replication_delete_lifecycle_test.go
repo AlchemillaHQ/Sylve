@@ -196,3 +196,54 @@ func TestReplicationDeleteCleanupGuardsQuiesceAndRelease(t *testing.T) {
 	}
 	s.releaseWorkloadOperation(policy.GuestType, policy.GuestID)
 }
+
+func TestReplicationDeleteFinishesOnlyPastOfflineTargets(t *testing.T) {
+	fx := SetupZeltaClusterFixture(t, 1)
+	db := fx.DB
+	policy := clusterModels.ReplicationPolicy{
+		ID: 46, Name: "offline-target", GuestType: clusterModels.ReplicationGuestTypeVM,
+		GuestID: 46, SourceNodeID: fx.LocalNodeID, ActiveNodeID: fx.LocalNodeID, OwnerEpoch: 3,
+		ProtectionState: clusterModels.ReplicationProtectionStateDeleting,
+	}
+	if err := db.Create(&policy).Error; err != nil {
+		t.Fatal(err)
+	}
+	fx.SeedClusterNode(&clusterModels.ClusterNode{NodeUUID: "node-b", Status: "offline"})
+	fx.SeedClusterNode(&clusterModels.ClusterNode{NodeUUID: "node-c", Status: "online"})
+	s := fx.NewZeltaService()
+
+	for _, tc := range []struct {
+		name    string
+		err     error
+		wantErr string
+	}{
+		{name: "owner failed", err: &ReplicationPolicyDeleteCleanupError{OwnerFailed: true, FailedNodes: []string{fx.LocalNodeID}}, wantErr: "owner_cleanup_failed"},
+		{name: "online target failed", err: &ReplicationPolicyDeleteCleanupError{FailedNodes: []string{"node-b", "node-c"}}, wantErr: "failed_target_online: node-c"},
+		{name: "unstructured error", err: fmt.Errorf("replication_policy_delete_cleanup_partial_failure: x"), wantErr: "partial_failure"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := s.FinishReplicationPolicyDeleteWithOfflineTargets(policy.ID, tc.err, "admin"); err == nil ||
+				!strings.Contains(err.Error(), tc.wantErr) {
+				t.Fatalf("err = %v, want %q", err, tc.wantErr)
+			}
+			var count int64
+			if err := db.Model(&clusterModels.ReplicationPolicy{}).Where("id = ?", policy.ID).Count(&count).Error; err != nil || count != 1 {
+				t.Fatalf("a refused finish removed the policy: count %d err %v", count, err)
+			}
+		})
+	}
+
+	offline := &ReplicationPolicyDeleteCleanupError{FailedNodes: []string{"node-b"}, Detail: "node-b: dial refused"}
+	if err := s.FinishReplicationPolicyDeleteWithOfflineTargets(policy.ID, offline, "admin"); err != nil {
+		t.Fatalf("finish past an offline target: %v", err)
+	}
+	var count int64
+	if err := db.Model(&clusterModels.ReplicationPolicy{}).Where("id = ?", policy.ID).Count(&count).Error; err != nil || count != 0 {
+		t.Fatalf("policy count after finish = %d err %v", count, err)
+	}
+	var tombstone clusterModels.ReplicationPolicyTombstone
+	if err := db.First(&tombstone, "policy_id = ?", policy.ID).Error; err != nil ||
+		tombstone.OwnerNodeID != fx.LocalNodeID || !strings.Contains(tombstone.Reason, "node-b") {
+		t.Fatalf("tombstone = %+v err %v, want one naming the offline target", tombstone, err)
+	}
+}

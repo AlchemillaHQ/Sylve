@@ -31,6 +31,7 @@ import (
 
 type replicationPolicyDeleteCleanupService interface {
 	CleanupReplicationPolicyDeleteBestEffort(context.Context, uint) error
+	FinishReplicationPolicyDeleteWithOfflineTargets(uint, error, string) error
 }
 
 type replicationPolicyRunService interface {
@@ -349,6 +350,7 @@ func UpdateReplicationPolicy(cS *cluster.Service, zS *zelta.Service) gin.Handler
 // @Produce json
 // @Security BearerAuth
 // @Param id path int true "Replication Policy ID"
+// @Param skipOfflineTargets query bool false "Finish the delete when only offline targets couldn't be cleaned; their copies are quarantined when they return"
 // @Success 200 {object} internal.APIResponse[any] "Success"
 // @Failure 400 {object} internal.APIResponse[any] "Bad Request"
 // @Failure 401 {object} internal.APIResponse[any] "Unauthorized"
@@ -413,12 +415,27 @@ func DeleteReplicationPolicy(cS *cluster.Service, zS replicationPolicyDeleteClea
 		}
 
 		deletingOwnerEpoch := policy.OwnerEpoch
-		if cleanupErr := zS.CleanupReplicationPolicyDeleteBestEffort(c.Request.Context(), uint(id64)); cleanupErr != nil {
+		cleanupCtx := context.WithoutCancel(c.Request.Context())
+		if cleanupErr := zS.CleanupReplicationPolicyDeleteBestEffort(cleanupCtx, uint(id64)); cleanupErr != nil {
 			logger.L.Warn().
 				Uint("policy_id", uint(id64)).
 				Uint64("owner_epoch", deletingOwnerEpoch).
 				Err(cleanupErr).
 				Msg("replication_policy_delete_cleanup_incomplete")
+			if c.Query("skipOfflineTargets") == "true" {
+				if err := zS.FinishReplicationPolicyDeleteWithOfflineTargets(
+					uint(id64), cleanupErr, strings.TrimSpace(c.GetString("Username")),
+				); err != nil {
+					writeReplicationPolicyError(c, "replication_policy_delete_cleanup_incomplete", err)
+					return
+				}
+				c.JSON(http.StatusOK, internal.APIResponse[any]{
+					Status:  "success",
+					Message: "replication_policy_deleted_with_offline_targets",
+					Data:    nil,
+				})
+				return
+			}
 			c.JSON(http.StatusServiceUnavailable, internal.APIResponse[any]{
 				Status:  "error",
 				Message: "replication_policy_delete_cleanup_incomplete",

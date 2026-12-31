@@ -7357,8 +7357,11 @@ func (s *Service) CleanupReplicationPolicyDeleteBestEffort(ctx context.Context, 
 	// would otherwise recreate the replica on an already cleaned target.
 	ownerNodeID := replicationPolicyOwnerNode(policy)
 	if err := s.cleanupReplicationPolicyDeleteOn(cleanupCtx, ownerNodeID, policyID, expectedOwnerEpoch); err != nil {
-		return fmt.Errorf("replication_policy_delete_cleanup_partial_failure: %s",
-			cleanupFailed(cleanupResult{nodeID: ownerNodeID, err: err}))
+		return &ReplicationPolicyDeleteCleanupError{
+			OwnerFailed: true,
+			FailedNodes: []string{ownerNodeID},
+			Detail:      cleanupFailed(cleanupResult{nodeID: ownerNodeID, err: err}),
+		}
 	}
 
 	nodes = slices.DeleteFunc(nodes, func(nodeID string) bool { return nodeID == ownerNodeID })
@@ -7379,9 +7382,11 @@ func (s *Service) CleanupReplicationPolicyDeleteBestEffort(ctx context.Context, 
 	}
 
 	cleanupErrs := make([]string, 0)
+	failedNodes := make([]string, 0)
 	for range nodes {
 		if result := <-results; result.err != nil {
 			cleanupErrs = append(cleanupErrs, cleanupFailed(result))
+			failedNodes = append(failedNodes, result.nodeID)
 		}
 	}
 	for range optional {
@@ -7392,9 +7397,72 @@ func (s *Service) CleanupReplicationPolicyDeleteBestEffort(ctx context.Context, 
 
 	if len(cleanupErrs) > 0 {
 		sort.Strings(cleanupErrs)
-		return fmt.Errorf("replication_policy_delete_cleanup_partial_failure: %s", strings.Join(cleanupErrs, "; "))
+		sort.Strings(failedNodes)
+		return &ReplicationPolicyDeleteCleanupError{FailedNodes: failedNodes, Detail: strings.Join(cleanupErrs, "; ")}
 	}
 
+	return nil
+}
+
+type ReplicationPolicyDeleteCleanupError struct {
+	OwnerFailed bool
+	FailedNodes []string
+	Detail      string
+}
+
+func (e *ReplicationPolicyDeleteCleanupError) Error() string {
+	return "replication_policy_delete_cleanup_partial_failure: " + e.Detail
+}
+
+func (s *Service) FinishReplicationPolicyDeleteWithOfflineTargets(
+	policyID uint,
+	cleanupErr error,
+	requestedBy string,
+) error {
+	var partial *ReplicationPolicyDeleteCleanupError
+	if !errors.As(cleanupErr, &partial) || len(partial.FailedNodes) == 0 {
+		return cleanupErr
+	}
+	if partial.OwnerFailed {
+		return fmt.Errorf("replication_policy_delete_owner_cleanup_failed: %w", cleanupErr)
+	}
+	if !s.acquirePolicyTransition(policyID) {
+		return fmt.Errorf("replication_policy_busy")
+	}
+	defer s.releasePolicyTransition(policyID)
+	policy, err := s.Cluster.GetReplicationPolicyByID(policyID)
+	if err != nil {
+		return err
+	}
+	if err := validateReplicationPolicyDeleteAuthority(policy, policy.OwnerEpoch); err != nil {
+		return err
+	}
+	nodes, err := s.Cluster.Nodes()
+	if err != nil {
+		return err
+	}
+	nodeByID := make(map[string]clusterModels.ClusterNode, len(nodes))
+	for _, node := range nodes {
+		nodeByID[strings.TrimSpace(node.NodeUUID)] = node
+	}
+	for _, nodeID := range partial.FailedNodes {
+		if nodeOnlineByID(nodeByID, nodeID) {
+			return fmt.Errorf("replication_policy_delete_failed_target_online: %s", nodeID)
+		}
+	}
+	if err := s.Cluster.ForceDeleteReplicationPolicy(clusterModels.ReplicationPolicyForceDelete{
+		PolicyID:           policy.ID,
+		ExpectedOwnerEpoch: policy.OwnerEpoch,
+		RequestedBy:        strings.TrimSpace(requestedBy),
+		Reason:             "deleted_with_offline_targets: " + strings.Join(partial.FailedNodes, ","),
+	}); err != nil {
+		return err
+	}
+	s.replicationCountersDelete(policy.ID)
+	logger.L.Warn().Uint("policy_id", policy.ID).Strs("offline_targets", partial.FailedNodes).
+		Msg("replication_policy_deleted_with_offline_targets")
+	s.emitLeftPanelRefresh("replication_policy_deleted")
+	go s.reconcileReplicationTombstonesClusterWide(replicationPolicyOwnerNode(policy), nodeByID)
 	return nil
 }
 

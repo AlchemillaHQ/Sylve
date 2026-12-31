@@ -28,6 +28,18 @@ import (
 
 type replicationPolicyDeleteCleanupStub struct {
 	cleanup func(context.Context, uint) error
+	finish  func(uint, error, string) error
+}
+
+func (s *replicationPolicyDeleteCleanupStub) FinishReplicationPolicyDeleteWithOfflineTargets(
+	policyID uint,
+	cleanupErr error,
+	requestedBy string,
+) error {
+	if s == nil || s.finish == nil {
+		return cleanupErr
+	}
+	return s.finish(policyID, cleanupErr, requestedBy)
 }
 
 func newSingleNodeReplicationHandlerRaft(t *testing.T, fsm *clusterModels.FSMDispatcher) *raft.Raft {
@@ -328,6 +340,56 @@ func TestReplicationDeletePartialCleanupRetryFinalizesOnlyAfterAcknowledgement(t
 		if err := db.Model(model).Where("policy_id IS NULL").Count(&nullCount).Error; err != nil || nullCount != 1 {
 			t.Fatalf("final null %s event count=%d err=%v, want 1", name, nullCount, err)
 		}
+	}
+}
+
+func TestReplicationDeleteCanFinishPastOfflineTargets(t *testing.T) {
+	db := newClusterHandlerTestDB(t,
+		&clusterModels.ReplicationPolicy{},
+		&clusterModels.ReplicationPolicyTarget{},
+		&clusterModels.ReplicationLease{},
+		&clusterModels.ReplicationEvent{},
+		&clusterModels.ReplicationTransitionEvent{},
+	)
+	if err := db.Create(&clusterModels.ReplicationPolicy{
+		ID: 22, Name: "offline-target", GuestType: clusterModels.ReplicationGuestTypeVM,
+		GuestID: 922, SourceNodeID: "node-1", ActiveNodeID: "node-1", OwnerEpoch: 5,
+		ProtectionState: clusterModels.ReplicationProtectionStateArmed,
+	}).Error; err != nil {
+		t.Fatalf("seed policy: %v", err)
+	}
+	partial := errors.New("replication_policy_delete_cleanup_partial_failure: node-3: dial refused")
+	var cleanupCtxDone <-chan struct{}
+	var finished []error
+	cleanup := &replicationPolicyDeleteCleanupStub{
+		cleanup: func(ctx context.Context, _ uint) error {
+			cleanupCtxDone = ctx.Done()
+			return partial
+		},
+		finish: func(policyID uint, cleanupErr error, _ string) error {
+			if policyID != 22 {
+				t.Fatalf("finish policy=%d, want 22", policyID)
+			}
+			finished = append(finished, cleanupErr)
+			return nil
+		},
+	}
+	r := newReplicationRouterWithDeleteCleanup(newTestClusterService(db, "node-1"), cleanup)
+
+	plain := performJSONRequest(t, r, http.MethodDelete, "/cluster/replication/policies/22", nil)
+	if plain.Code != http.StatusServiceUnavailable || len(finished) != 0 {
+		t.Fatalf("a plain delete finished past offline targets: %d %s", plain.Code, plain.Body.String())
+	}
+	if cleanupCtxDone != nil {
+		t.Fatal("delete cleanup ran on a context the request could cancel")
+	}
+
+	skip := performJSONRequest(t, r, http.MethodDelete, "/cluster/replication/policies/22?skipOfflineTargets=true", nil)
+	if skip.Code != http.StatusOK || len(finished) != 1 || !errors.Is(finished[0], partial) {
+		t.Fatalf("skip response=%d %s finished=%v", skip.Code, skip.Body.String(), finished)
+	}
+	if !strings.Contains(skip.Body.String(), "replication_policy_deleted_with_offline_targets") {
+		t.Fatalf("skip response = %s", skip.Body.String())
 	}
 }
 
