@@ -2600,63 +2600,6 @@ func (s *Service) runReplicationPolicyCore(ctx context.Context, policy *clusterM
 	localNodeID := ""
 	localNodeID = strings.TrimSpace(s.Cluster.LocalNodeID())
 
-	runner := s.replicationRunnerNodeID(policy)
-	if runner != "" && localNodeID != "" && runner != localNodeID {
-		return fmt.Errorf("policy_runner_mismatch")
-	}
-
-	haEval := s.Cluster.EvaluateReplicationPolicyHA(policy)
-	if !haEval.Eligible {
-		runErr := replicationPolicyHAError(haEval)
-		return runErr
-	}
-
-	if ownershipErr := s.validateLocalReplicationPolicyLease(policy); ownershipErr != nil {
-		runErr := fmt.Errorf("replication_policy_local_ownership_invalid: %w", ownershipErr)
-		return runErr
-	}
-
-	if runErr := s.refreshReplicationSourceMetadataForRun(policy); runErr != nil {
-		return runErr
-	}
-	networkCheck, err := s.buildReplicationTargetNetworkCheck(policy)
-	if err != nil {
-		runErr := fmt.Errorf("replication_source_network_compatibility_failed: %w", err)
-		if invalidateErr := s.invalidateReplicationPolicyTargetReadiness(policy, runErr); invalidateErr != nil {
-			runErr = errors.Join(runErr, fmt.Errorf("invalidate_replication_target_readiness_failed: %w", invalidateErr))
-		}
-		return runErr
-	}
-
-	sourceDatasets, err := s.replicationSourceDatasets(ctx, policy)
-	if err != nil {
-		if errors.Is(err, errReplicationVMFilesystemStorageUnsupported) {
-			if invalidateErr := s.invalidateReplicationPolicyTargetReadiness(policy, err); invalidateErr != nil {
-				err = errors.Join(err, fmt.Errorf("invalidate_replication_target_readiness_failed: %w", invalidateErr))
-			}
-		}
-		return err
-	}
-	if len(sourceDatasets) == 0 {
-		runErr := fmt.Errorf("no_source_datasets_found")
-		return runErr
-	}
-
-	identities, err := s.Cluster.ListClusterSSHIdentities()
-	if err != nil {
-		return err
-	}
-	identityByNode := make(map[string]clusterModels.ClusterSSHIdentity, len(identities))
-	for _, identity := range identities {
-		identityByNode[strings.TrimSpace(identity.NodeUUID)] = identity
-	}
-
-	nodes, _ := s.Cluster.Nodes()
-	statusByNode := make(map[string]string, len(nodes))
-	for _, node := range nodes {
-		statusByNode[strings.TrimSpace(node.NodeUUID)] = strings.TrimSpace(strings.ToLower(node.Status))
-	}
-
 	event := clusterModels.ReplicationEvent{
 		PolicyID:     &policy.ID,
 		EventType:    "replication",
@@ -2671,14 +2614,70 @@ func (s *Service) runReplicationPolicyCore(ctx context.Context, policy *clusterM
 	if err := s.DB.Create(&event).Error; err != nil {
 		return err
 	}
-
-	privateKeyPath, err := s.Cluster.ClusterSSHPrivateKeyPath()
-	if err != nil {
-		runErr := fmt.Errorf("cluster_ssh_private_key_path_failed: %w", err)
+	failRun := func(runErr error) error {
 		if finalizeErr := s.finalizeReplicationEvent(&event, runErr); finalizeErr != nil {
 			runErr = errors.Join(runErr, finalizeErr)
 		}
 		return runErr
+	}
+
+	runner := s.replicationRunnerNodeID(policy)
+	if runner != "" && localNodeID != "" && runner != localNodeID {
+		return failRun(fmt.Errorf("policy_runner_mismatch"))
+	}
+
+	haEval := s.Cluster.EvaluateReplicationPolicyHA(policy)
+	if !haEval.Eligible {
+		return failRun(replicationPolicyHAError(haEval))
+	}
+
+	if ownershipErr := s.validateLocalReplicationPolicyLease(policy); ownershipErr != nil {
+		return failRun(fmt.Errorf("replication_policy_local_ownership_invalid: %w", ownershipErr))
+	}
+
+	if runErr := s.refreshReplicationSourceMetadataForRun(policy); runErr != nil {
+		return failRun(runErr)
+	}
+	networkCheck, err := s.buildReplicationTargetNetworkCheck(policy)
+	if err != nil {
+		runErr := fmt.Errorf("replication_source_network_compatibility_failed: %w", err)
+		if invalidateErr := s.invalidateReplicationPolicyTargetReadiness(policy, runErr); invalidateErr != nil {
+			runErr = errors.Join(runErr, fmt.Errorf("invalidate_replication_target_readiness_failed: %w", invalidateErr))
+		}
+		return failRun(runErr)
+	}
+
+	sourceDatasets, err := s.replicationSourceDatasets(ctx, policy)
+	if err != nil {
+		if errors.Is(err, errReplicationVMFilesystemStorageUnsupported) {
+			if invalidateErr := s.invalidateReplicationPolicyTargetReadiness(policy, err); invalidateErr != nil {
+				err = errors.Join(err, fmt.Errorf("invalidate_replication_target_readiness_failed: %w", invalidateErr))
+			}
+		}
+		return failRun(err)
+	}
+	if len(sourceDatasets) == 0 {
+		return failRun(fmt.Errorf("no_source_datasets_found"))
+	}
+
+	identities, err := s.Cluster.ListClusterSSHIdentities()
+	if err != nil {
+		return failRun(err)
+	}
+	identityByNode := make(map[string]clusterModels.ClusterSSHIdentity, len(identities))
+	for _, identity := range identities {
+		identityByNode[strings.TrimSpace(identity.NodeUUID)] = identity
+	}
+
+	nodes, _ := s.Cluster.Nodes()
+	statusByNode := make(map[string]string, len(nodes))
+	for _, node := range nodes {
+		statusByNode[strings.TrimSpace(node.NodeUUID)] = strings.TrimSpace(strings.ToLower(node.Status))
+	}
+
+	privateKeyPath, err := s.Cluster.ClusterSSHPrivateKeyPath()
+	if err != nil {
+		return failRun(fmt.Errorf("cluster_ssh_private_key_path_failed: %w", err))
 	}
 
 	targets := append([]clusterModels.ReplicationPolicyTarget{}, policy.Targets...)
