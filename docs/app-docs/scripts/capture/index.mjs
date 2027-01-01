@@ -103,6 +103,9 @@ try {
             const directory = flags.out ? baseDirectory : path.join(baseDirectory, shot.dir ?? '.');
             const file = path.join(directory, `${shot.name}${SUFFIX[mode]}.${extension}`);
             const page = await session.open(mode);
+            // A shot can set its own viewport, such as a smaller layout for a
+            // README demo: { width, height, deviceScaleFactor }.
+            if (shot.viewport) await page.setViewport(shot.viewport);
             const pointer = createPointer(page);
             const target = typeof shot.path === 'function' ? shot.path({ mode, node: session.node }) : shot.path;
             const goto = async (route, options) => {
@@ -119,7 +122,7 @@ try {
                 if (shot.prepare) await shot.prepare(context);
 
                 if (shot.type === 'video') {
-                    await recordVideo(page, file, () => shot.run(context));
+                    await recordVideo(page, file, () => shot.run(context), { fps: shot.fps });
                 } else {
                     if (shot.run) await shot.run(context);
                     const clip = shot.clipTo ? await clipToElement(page, shot.clipTo, shot.clipPadding) : shot.clip;

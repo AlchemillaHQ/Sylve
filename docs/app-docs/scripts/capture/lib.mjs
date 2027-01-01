@@ -2,7 +2,8 @@
 // and the "Capturing screenshots and videos" section of the docs contribution
 // guide for how page capture scripts use these helpers.
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import puppeteer from 'puppeteer-core';
@@ -144,17 +145,46 @@ export async function saveScreenshot(page, file, { clip } = {}) {
  * Record `run` as an H.264 MP4 like the existing walkthrough videos. A cursor
  * is drawn into the page because headless Chrome renders none.
  */
-export async function recordVideo(page, file, run) {
+export async function recordVideo(page, file, run, { fps = VIDEO_FPS } = {}) {
     const ffmpegPath = findFfmpeg();
     const scratch = mkdtempSync(path.join(tmpdir(), 'sylve-capture-'));
-    const raw = path.join(scratch, 'raw.webm');
+    const raw = path.join(scratch, 'frames.txt');
     try {
         await installCursor(page);
-        const recorder = await page.screencast({ path: raw, fps: VIDEO_FPS, ffmpegPath });
+        // Chrome's screencast sends a JPEG whenever the page repaints. Frames
+        // are saved with their timestamps and encoded after the take, so the
+        // encoder doesn't compete with Chrome for CPU while recording.
+        const client = await page.createCDPSession();
+        const frames = [];
+        let writing = Promise.resolve();
+        client.on('Page.screencastFrame', ({ data, metadata, sessionId }) => {
+            client.send('Page.screencastFrameAck', { sessionId }).catch(() => {});
+            const frame = path.join(scratch, `frame-${String(frames.length).padStart(6, '0')}.jpg`);
+            frames.push({ file: frame, time: metadata.timestamp });
+            writing = writing.then(() => writeFile(frame, Buffer.from(data, 'base64')));
+        });
+        const { width, height } = page.viewport();
+        await client.send('Page.startScreencast', { format: 'jpeg', quality: 92, maxWidth: width, maxHeight: height });
+        const started = Date.now() / 1000;
         try {
             await run();
         } finally {
-            await recorder.stop();
+            await client.send('Page.stopScreencast').catch(() => {});
+            await writing;
+            await client.detach().catch(() => {});
+        }
+        if (!frames.length) throw new Error('The screencast produced no frames.');
+
+        // Hold each frame until the next one arrives, and the last one until
+        // the take ended.
+        const ended = Date.now() / 1000;
+        const lines = frames.flatMap((frame, index) => {
+            const next = frames[index + 1]?.time ?? Math.max(ended, frame.time + 1 / fps);
+            return [`file '${frame.file}'`, `duration ${Math.max(next - frame.time, 0.001).toFixed(6)}`];
+        });
+        writeFileSync(raw, [...lines, `file '${frames.at(-1).file}'`, ''].join('\n'));
+        if (process.env.CAPTURE_DEBUG) {
+            console.error(`  ${frames.length} frames in ${(ended - started).toFixed(1)} s`);
         }
 
         mkdirSync(path.dirname(file), { recursive: true });
@@ -164,9 +194,15 @@ export async function recordVideo(page, file, run) {
                 '-y',
                 '-loglevel',
                 'error',
+                '-f',
+                'concat',
+                '-safe',
+                '0',
                 '-i',
                 raw,
                 '-an',
+                '-vf',
+                'scale=trunc(iw/2)*2:trunc(ih/2)*2',
                 '-c:v',
                 'libx264',
                 '-preset',
@@ -174,7 +210,7 @@ export async function recordVideo(page, file, run) {
                 '-crf',
                 '26',
                 '-r',
-                String(VIDEO_FPS),
+                String(fps),
                 '-pix_fmt',
                 'yuv420p',
                 '-movflags',
@@ -207,8 +243,28 @@ export async function installCursor(page) {
             filter: 'drop-shadow(0 1px 2px rgb(0 0 0 / 40%))',
         });
         document.documentElement.append(cursor);
-        const at = (event) => `translate(${event.clientX - 4}px, ${event.clientY - 2}px)`;
-        addEventListener('mousemove', (event) => (cursor.style.transform = at(event)), true);
+        const place = (x, y) => (cursor.style.transform = `translate(${x - 4}px, ${y - 2}px)`);
+        // Glides are animated here, at the display's frame rate: simulated
+        // mouse events arrive too slowly on a busy page to move it smoothly,
+        // and mouse events that arrive during a glide are ignored.
+        let glide = null;
+        window.__captureGlide = (from, to, ms) =>
+            new Promise((done) => {
+                const token = (glide = {});
+                const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
+                const started = performance.now();
+                const step = (now) => {
+                    if (glide !== token) return done();
+                    const t = Math.min(1, (now - started) / ms);
+                    const k = ease(t);
+                    place(from.x + (to.x - from.x) * k, from.y + (to.y - from.y) * k);
+                    if (t < 1) return requestAnimationFrame(step);
+                    glide = null;
+                    done();
+                };
+                requestAnimationFrame(step);
+            });
+        addEventListener('mousemove', (event) => glide || place(event.clientX, event.clientY), true);
         addEventListener(
             'mousedown',
             (event) => {
@@ -255,11 +311,16 @@ export function createPointer(page) {
         return { x: box.x + box.width * at.x, y: box.y + box.height * at.y };
     };
 
-    // Driven by the clock rather than a step count: each `mouse.move` is a
-    // browser round trip, so fixed steps would stretch with machine load.
+    // The drawn cursor glides inside the page (see installCursor), because
+    // each `mouse.move` waits for the page to handle it and is too slow for
+    // smooth motion. Real mouse events follow the same path, driven by the
+    // clock, for hover effects, and the last one lands on the target.
     const moveTo = async (target, { at, duration = 600 } = {}) => {
         const point = await resolve(target, at);
         const from = position;
+        const glide = page
+            .evaluate((a, b, ms) => window.__captureGlide?.(a, b, ms), from, point, duration)
+            .catch(() => {});
         const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
         const started = performance.now();
         for (;;) {
@@ -269,6 +330,7 @@ export function createPointer(page) {
             if (t >= 1) break;
             await sleep(16);
         }
+        await glide;
         position = point;
         return point;
     };
