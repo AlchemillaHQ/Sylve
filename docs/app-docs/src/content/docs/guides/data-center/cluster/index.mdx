@@ -306,7 +306,7 @@ Either way, the node keeps running standalone, with its guests, until you fix th
 
 Old cluster keys stop working; generate a join key to add a node. If a majority of the old voters is gone for good, run `recover-quorum` on a surviving node, as described in [Recover from losing a majority](#recover-from-losing-a-majority). That node then founds the new cluster from its database the next time it starts.
 
-Rolling a rebuilt cluster back to 0.3.0 or 0.3.1 isn't supported. To go back, restore the snapshots on every node.
+Rolling a rebuilt cluster back to 0.3.0 or 0.3.1 isn't supported. To go back, restore the snapshots on every node. For the other changes to check after upgrading, see [Upgrading](/upgrading/#from-031-to-032).
 
 :::caution[Large version jumps require a coordinated outage]
 Do not assume the rolling procedure below is safe for a large version jump. Releases with substantial changes to Raft commands, database schemas, or node-to-node APIs may not be compatible while different versions are running in the same cluster.

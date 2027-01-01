@@ -140,6 +140,7 @@ export default defineConfig({
                     items: [
                         'docs',
                         'getting-started',
+                        'upgrading',
                     ],
                 },
                 {

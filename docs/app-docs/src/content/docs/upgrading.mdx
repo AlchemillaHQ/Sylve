@@ -1,0 +1,59 @@
+---
+title: Upgrading
+description: What to do before and after upgrading Sylve, release by release.
+---
+
+import { Commander, Zen } from '@/components/ui-mode';
+
+This page lists, for each release, what to do before you upgrade and what to check afterwards. To update a node, use [Sylve Updates](/guides/node/system/updates/sylve/) for a standalone installation or [Packages](/guides/node/system/updates/packages/) for a package installation. For a cluster, follow [Upgrade clustered nodes safely](/guides/data-center/cluster/#upgrade-clustered-nodes-safely). The [release notes](https://github.com/AlchemillaHQ/Sylve/tree/master/docs/changelogs) list every change.
+
+## From 0.3.1 to 0.3.2
+
+These steps also apply when upgrading from 0.3.0. The [v0.3.2 release notes](https://github.com/AlchemillaHQ/Sylve/blob/master/docs/changelogs/v0.3.2.md) list everything that changed.
+
+### Before you upgrade
+
+1. On every node, take a ZFS snapshot of the dataset that holds Sylve's `dataPath`, `/var/db/sylve` by default. Restoring it is the only way back to 0.3.1:
+
+   ```sh
+   zfs snapshot "$(zfs list -H -o name /var/db/sylve)@pre-0.3.2"
+   ```
+
+2. In a cluster, let migrations, backups, restores and replication runs finish, and make no cluster changes while the nodes stop. Upgrade every node, ideally together. The cluster rebuilds itself once, as described in [Upgrade from 0.3.0 or 0.3.1](/guides/data-center/cluster/#upgrade-from-030-or-031). A single node upgrades in place.
+3. `pkg install sylve` no longer pulls in optional packages. Upgrading keeps the ones you have; install others when you start using a feature, as listed in [Software Dependencies](/getting-started/#software-dependencies).
+
+### After you upgrade
+
+Sign in again: the session signing secret is now random, so existing sessions end once. Then check the rows that apply to you.
+
+| If you use | What changed | What to do |
+| --- | --- | --- |
+| **Backup targets** | Sylve now pins each target's SSH host key, and existing targets have none stored yet. | <Commander inline>Select each target and choose **Validate**</Commander><Zen inline>Choose **Test Connection** in each target's **…** menu</Zen> once to store its key. Until then, its jobs fail with `backup_target_host_key_unlearned`, and guests that back up to it can't migrate. |
+| **Other users** | Access is role-based. Admin accounts become Administrators, and `root@pam` and `admin@sylve` keep full access. | Give every other user a [grant](/guides/data-center/permissions/grants/); without one, they can't sign in. |
+| **A cluster** | Join keys replace the cluster key, which is no longer an API credential. Members authenticate with mutual TLS, and hostnames must be unique. | Generate a [join key](/guides/data-center/cluster/#generate-a-join-key) to add a node, and update scripts that used the cluster key. Remove and rejoin a member that was reinstalled, or whose `sylve.db` was restored on another machine. |
+| **Replication and HA** | Replication is no longer experimental. While HA is armed, a cluster that loses quorum for more than 20 seconds stops protected guests until quorum returns. Auto (force) fails over only while every node it uses has working [fencing](/guides/data-center/replication/#ha-and-fencing). | Disarm HA with **Ignore** before planned network work, and check the **Fencing** column on the Cluster page. |
+| **VMs on private switches** | Their ports are isolated, which needs libvirt 12.9 or newer. | Upgrade `libvirt`; otherwise they don't start (`private_switch_requires_libvirt`). |
+| **Jail VLANs** | A jail VLAN from 0.3.1 becomes an access port on that VLAN. | Enable VLAN filtering on the switch, or clear the jail's VLAN; otherwise the jail doesn't start (`vlan_policy_requires_filtered_switch`). |
+| **Jail fstab or Additional Options** | fstab mount points must be inside the jail's root, and **Additional Options** no longer take network lines. **Mount procfs** now also mounts `/proc` in FreeBSD jails. | Existing jails keep running. Fix the entries the next time you edit them; the Network tab manages network settings. |
+| **Jail bootstraps** | End-of-life FreeBSD releases can't be bootstrapped. | Use a supported release. |
+| **Samba** | The admin user is no longer synced to Samba, share principals are PAM users, and new shares can't use system or Sylve datasets. | Check the access lists of existing shares. |
+| **PCI passthrough** | `loader.conf` is synced only while the Virtualization service is enabled. | Keep the service enabled on hosts that pass devices through. |
+| **A reverse proxy** | `trustedProxies` now decides, for every request, whose `X-Forwarded-For` header is believed. | List your proxy in `trustedProxies`, so sign-in logs and [Guard](/guides/node/services/guard/settings/) see client addresses. |
+| **Torrent downloads** | The Downloader's torrent engine changed. | Add unfinished torrent downloads again. |
+| **Encrypted restores** | A passphrase is saved only when **Remember Passphrase** is selected. | Select it when you want the passphrase kept for later restores. |
+| **`config.json`** | The `admin` block is needed only to create the admin user, and its email no longer overwrites the stored one. | Nothing. |
+| **Shutting down from a shell** | `sylve host install-hook` installs Sylve's rc.d script, which stops guests before the host shuts down. The old script is saved in `/var/backups`. | Run it once if you want guests stopped cleanly on `shutdown`. |
+
+### API changes
+
+Scripts and integrations that call the API directly may need these changes:
+
+- A request for another node names it in the path, `/api/nodes/<node-id-or-hostname>/<route>`. The `X-Current-Hostname` header and cluster tokens (`X-Cluster-Token`) are gone.
+- `/cluster/join-key` is a `POST` that generates a key and returns it with the address to join through. `POST /cluster/resync-state` is gone.
+- File downloads use single-use tickets from `POST /api/auth/download-tickets` instead of `?hash=`.
+- `POST /system/reboot` drains guests first, and returns 202 with an operation or 409 with the blockers.
+- Signing in with an unknown user returns `invalid_credentials`, and a wrong PAM password returns 401.
+- Deleting a PAM user keeps their home directory unless `removehome=true` is passed.
+- Role, group and realm writes accept `?create=true`, and return 409 when the name exists.
+- The backup target `jail-metadata` and `vm-metadata` routes are removed.
+- Audit records gain `originNode` for requests forwarded from another member.
