@@ -9,16 +9,22 @@
 	import CustomComboBox from '$lib/components/ui/custom-input/combobox.svelte';
 	import CustomValueInput from '$lib/components/ui/custom-input/value.svelte';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
-	import { loadPermissions } from '$lib/stores/permissions.svelte';
+	import { userError } from '$lib/components/zen/Datacenter/Permissions/access';
+	import { storage } from '$lib';
+	import { allowed, loadPermissions } from '$lib/stores/permissions.svelte';
 	import type { Role } from '$lib/types/auth';
 	import type { APIResponse } from '$lib/types/common';
 	import type { Column, Row } from '$lib/types/components/tree-table';
 	import { handleAPIError, isAPIResponse } from '$lib/utils/http';
+	import { useInterval } from 'runed';
 	import { onMount, untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
 
 	let { data }: { data: { roles: Role[]; loadErrors: APIResponse[] } } = $props();
 	let roles = $state(untrack(() => data.roles));
+	let block = $derived(
+		allowed('Permissions.Modify', '/') ? '' : 'You don’t have permission to change roles'
+	);
 
 	onMount(() => {
 		for (const loadError of data.loadErrors) handleAPIError(loadError);
@@ -33,6 +39,15 @@
 		roles = result;
 		await loadPermissions(true);
 	}
+
+	useInterval(() => (storage.idle ? 120_000 : 30_000), {
+		callback: () => {
+			if (!storage.visible || editor.open) return;
+			void listRoles().then((result) => {
+				if (!isAPIResponse(result)) roles = result;
+			});
+		}
+	});
 
 	// Administrator holds every privilege.
 	let privilegeOptions = $derived(
@@ -82,13 +97,23 @@
 			toast.error('Name and privileges are required', { position: 'bottom-center' });
 			return;
 		}
+		if (!editor.editing && !/^[A-Za-z][A-Za-z0-9._-]{0,63}$/.test(name)) {
+			toast.error('Role names start with a letter and use letters, digits, . _ and -', {
+				position: 'bottom-center'
+			});
+			return;
+		}
+		if (!editor.editing && roles.some((role) => role.name === name)) {
+			toast.error('A role with that name already exists', { position: 'bottom-center' });
+			return;
+		}
 
 		saving = true;
 		try {
-			const result = await setRole(name, editor.privileges.value);
+			const result = await setRole(name, editor.privileges.value, !editor.editing);
 			if (result.status !== 'success') {
 				handleAPIError(result);
-				toast.error('Failed to save role', { position: 'bottom-center' });
+				toast.error(userError(result, 'Failed to save role'), { position: 'bottom-center' });
 				return;
 			}
 			toast.success('Role saved', { position: 'bottom-center' });
@@ -108,8 +133,9 @@
 		<Button
 			onclick={() => (editor = { ...emptyEditor(), open: true })}
 			size="sm"
-			class="h-6"
-			disabled={saving}
+			class="h-6 pointer-events-auto!"
+			disabled={saving || Boolean(block)}
+			title={block}
 		>
 			<SpanWithIcon icon="icon-[gg--add]" size="h-4 w-4" gap="gap-2" title="New" />
 		</Button>
@@ -124,8 +150,9 @@
 					})}
 				size="sm"
 				variant="outline"
-				class="h-6.5"
-				disabled={saving}
+				class="h-6.5 pointer-events-auto!"
+				disabled={saving || Boolean(block)}
+				title={block}
 			>
 				<SpanWithIcon
 					icon="icon-[material-symbols--edit]"
@@ -138,8 +165,9 @@
 				onclick={() => (deleteOpen = true)}
 				size="sm"
 				variant="outline"
-				class="h-6.5"
-				disabled={saving}
+				class="h-6.5 pointer-events-auto!"
+				disabled={saving || Boolean(block)}
+				title={block}
 			>
 				<SpanWithIcon icon="icon-[mdi--delete]" size="h-4 w-4" gap="gap-2" title="Delete" />
 			</Button>

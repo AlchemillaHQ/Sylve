@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { listUsers } from '$lib/api/auth/local';
 	import { deleteACLGroup, listACLGroups, setACLGroup } from '$lib/api/auth/permissions';
 	import AlertDialog from '$lib/components/custom/Dialog/Alert.svelte';
 	import SpanWithIcon from '$lib/components/custom/SpanWithIcon.svelte';
@@ -8,21 +9,29 @@
 	import CustomComboBox from '$lib/components/ui/custom-input/combobox.svelte';
 	import CustomValueInput from '$lib/components/ui/custom-input/value.svelte';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
-	import { loadPermissions } from '$lib/stores/permissions.svelte';
+	import { userError } from '$lib/components/zen/Datacenter/Permissions/access';
+	import { storage } from '$lib';
+	import { allowed, loadPermissions } from '$lib/stores/permissions.svelte';
 	import { subjectOf, type ACLGroup, type User } from '$lib/types/auth';
 	import type { APIResponse } from '$lib/types/common';
 	import type { Column, Row } from '$lib/types/components/tree-table';
 	import { handleAPIError, isAPIResponse } from '$lib/utils/http';
+	import { useInterval } from 'runed';
 	import { onMount, untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
 
 	let { data }: { data: { groups: ACLGroup[]; users: User[]; loadErrors: APIResponse[] } } =
 		$props();
 	let groups = $state(untrack(() => data.groups));
+	let block = $derived(
+		allowed('Permissions.Modify', '/') ? '' : 'You don’t have permission to change groups'
+	);
 
 	onMount(() => {
 		for (const loadError of data.loadErrors) handleAPIError(loadError);
 	});
+
+	let users = $state(untrack(() => data.users));
 
 	async function refresh() {
 		const result = await listACLGroups();
@@ -33,6 +42,18 @@
 		groups = result;
 		await loadPermissions(true);
 	}
+
+	async function poll() {
+		const [nextGroups, nextUsers] = await Promise.all([listACLGroups(), listUsers()]);
+		if (!isAPIResponse(nextGroups)) groups = nextGroups;
+		if (!isAPIResponse(nextUsers)) users = nextUsers;
+	}
+
+	useInterval(() => (storage.idle ? 120_000 : 30_000), {
+		callback: () => {
+			if (storage.visible && !form.open) void poll();
+		}
+	});
 
 	function groupForm(group?: ACLGroup) {
 		return {
@@ -49,7 +70,7 @@
 
 	// PAM users of other nodes aren't listed here, so members already in the group stay as options.
 	let memberOptions = $derived(
-		[...new Set([...data.users.map(subjectOf), ...form.members.value])]
+		[...new Set([...users.map(subjectOf), ...form.members.value])]
 			.sort()
 			.map((member) => ({ label: member, value: member }))
 	);
@@ -78,13 +99,23 @@
 			toast.error('Name is required', { position: 'bottom-center' });
 			return;
 		}
+		if (!form.editing && !/^[A-Za-z][A-Za-z0-9._-]{0,63}$/.test(name)) {
+			toast.error('Group names start with a letter and use letters, digits, . _ and -', {
+				position: 'bottom-center'
+			});
+			return;
+		}
+		if (!form.editing && groups.some((group) => group.name === name)) {
+			toast.error('A group with that name already exists', { position: 'bottom-center' });
+			return;
+		}
 
 		saving = true;
 		try {
-			const result = await setACLGroup(name, form.members.value);
+			const result = await setACLGroup(name, form.members.value, !form.editing);
 			if (result.status !== 'success') {
 				handleAPIError(result);
-				toast.error('Failed to save group', { position: 'bottom-center' });
+				toast.error(userError(result, 'Failed to save group'), { position: 'bottom-center' });
 				return;
 			}
 			toast.success('Group saved', { position: 'bottom-center' });
@@ -104,8 +135,9 @@
 		<Button
 			onclick={() => (form = { ...groupForm(), open: true })}
 			size="sm"
-			class="h-6"
-			disabled={saving}
+			class="h-6 pointer-events-auto!"
+			disabled={saving || Boolean(block)}
+			title={block}
 		>
 			<SpanWithIcon icon="icon-[gg--add]" size="h-4 w-4" gap="gap-2" title="New" />
 		</Button>
@@ -114,8 +146,9 @@
 				onclick={() => (form = { ...groupForm(activeGroup), open: true })}
 				size="sm"
 				variant="outline"
-				class="h-6.5"
-				disabled={saving}
+				class="h-6.5 pointer-events-auto!"
+				disabled={saving || Boolean(block)}
+				title={block}
 			>
 				<SpanWithIcon
 					icon="icon-[material-symbols--edit]"
@@ -128,8 +161,9 @@
 				onclick={() => (deleteOpen = true)}
 				size="sm"
 				variant="outline"
-				class="h-6.5"
-				disabled={saving}
+				class="h-6.5 pointer-events-auto!"
+				disabled={saving || Boolean(block)}
+				title={block}
 			>
 				<SpanWithIcon icon="icon-[mdi--delete]" size="h-4 w-4" gap="gap-2" title="Delete" />
 			</Button>
@@ -207,8 +241,8 @@
 	loading={saving}
 	loadingLabel="Deleting..."
 	keepOpenOnConfirm={true}
-	customTitle={activeGroup
-		? `Delete the group ${activeGroup.name}? Every grant to it is removed too.`
+	description={activeGroup
+		? `Delete the group ${activeGroup.name}? Every grant to it is removed too, and so are realm group links to it.`
 		: undefined}
 	names={{ parent: 'group', element: activeGroup?.name || '' }}
 	actions={{

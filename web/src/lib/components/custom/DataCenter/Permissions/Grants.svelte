@@ -1,5 +1,12 @@
 <script lang="ts">
-	import { deleteGrant, listGrants, setGrant } from '$lib/api/auth/permissions';
+	import { listUsers } from '$lib/api/auth/local';
+	import {
+		deleteGrant,
+		listACLGroups,
+		listGrants,
+		listRoles,
+		setGrant
+	} from '$lib/api/auth/permissions';
 	import AlertDialog from '$lib/components/custom/Dialog/Alert.svelte';
 	import SpanWithIcon from '$lib/components/custom/SpanWithIcon.svelte';
 	import TreeTable from '$lib/components/custom/TreeTable.svelte';
@@ -8,11 +15,19 @@
 	import CustomCheckbox from '$lib/components/ui/custom-input/checkbox.svelte';
 	import CustomComboBox from '$lib/components/ui/custom-input/combobox.svelte';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
-	import { loadPermissions, permissions } from '$lib/stores/permissions.svelte';
+	import { userError } from '$lib/components/zen/Datacenter/Permissions/access';
+	import { storage } from '$lib';
+	import {
+		allowed,
+		isSuperuser,
+		loadPermissions,
+		permissions
+	} from '$lib/stores/permissions.svelte';
 	import { subjectOf, type ACLGrant, type ACLGroup, type Role, type User } from '$lib/types/auth';
 	import type { APIResponse } from '$lib/types/common';
 	import type { Column, Row } from '$lib/types/components/tree-table';
 	import { handleAPIError, isAPIResponse } from '$lib/utils/http';
+	import { useInterval } from 'runed';
 	import { onMount, untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
 
@@ -26,9 +41,42 @@
 
 	let { data }: { data: Data } = $props();
 	let grants = $state(untrack(() => data.grants));
+	let users = $state(untrack(() => data.users));
+	let groups = $state(untrack(() => data.groups));
+	let roles = $state(untrack(() => data.roles));
+
+	let canGrantAnywhere = $derived(
+		!permissions.data ||
+			permissions.data.superuser ||
+			Object.values(permissions.data.paths).some(
+				(entry) =>
+					entry.privileges.includes('Permissions.Modify') ||
+					entry.below.includes('Permissions.Modify')
+			)
+	);
+	let newBlock = $derived(canGrantAnywhere ? '' : 'You don’t have permission to change grants');
+
+	function grantBlock(grant: ACLGrant): string {
+		if (isSuperuser() || allowed('Permissions.Modify', grant.path)) return '';
+		return 'You can’t manage permissions on this path';
+	}
 
 	onMount(() => {
 		for (const loadError of data.loadErrors) handleAPIError(loadError);
+	});
+
+	useInterval(() => (storage.idle ? 120_000 : 30_000), {
+		callback: () => {
+			if (!storage.visible || form.open) return;
+			void Promise.all([listGrants(), listUsers(), listACLGroups(), listRoles()]).then(
+				([nextGrants, nextUsers, nextGroups, nextRoles]) => {
+					if (!isAPIResponse(nextGrants)) grants = nextGrants;
+					if (!isAPIResponse(nextUsers)) users = nextUsers;
+					if (!isAPIResponse(nextGroups)) groups = nextGroups;
+					if (!isAPIResponse(nextRoles)) roles = nextRoles;
+				}
+			);
+		}
 	});
 
 	async function refresh() {
@@ -81,40 +129,65 @@
 
 	let subjectOptions = $derived(
 		form.subjectType.value === 'user'
-			? data.users.map((user) => {
+			? users.map((user) => {
 					const subject = subjectOf(user);
 					return { label: subject, value: subject };
 				})
-			: data.groups.map((group) => ({ label: group.name, value: group.name }))
+			: groups.map((group) => ({ label: group.name, value: group.name }))
 	);
-	let roleOptions = $derived(data.roles.map((role) => ({ label: role.name, value: role.name })));
+	let roleOptions = $derived(roles.map((role) => ({ label: role.name, value: role.name })));
+	let choosesPropagation = $derived(['/', '/vm', '/jail'].includes(form.path.value.trim()));
 
 	function grantKey(grant: ACLGrant): string {
 		return [grant.path, grant.subjectType, grant.subject, grant.role].join('\u0000');
 	}
 
+	function nodePath(path: string): string | null {
+		const id = path.startsWith('/nodes/') ? path.slice('/nodes/'.length) : '';
+		if (!id) return path;
+		const nodes = permissions.data?.nodes ?? {};
+		if (Object.values(nodes).includes(id)) return path;
+		return nodes[id] ? `/nodes/${nodes[id]}` : null;
+	}
+
 	async function onSave() {
+		const path = nodePath(form.path.value.trim());
+		if (path === null) {
+			toast.error('That node isn’t in the cluster. Pick it from the list', {
+				position: 'bottom-center'
+			});
+			return;
+		}
 		const grant: ACLGrant = {
-			path: form.path.value.trim(),
+			path,
 			subjectType: form.subjectType.value as ACLGrant['subjectType'],
 			subject: form.subject.value.trim(),
 			role: form.role.value,
-			propagate: form.propagate
+			propagate: choosesPropagation ? form.propagate : true
 		};
 		if (!grant.path || !grant.subject || !grant.role) {
-			toast.error('Path, user or group and role are required', { position: 'bottom-center' });
+			toast.error('Where, user or group and role are required', { position: 'bottom-center' });
 			return;
 		}
 
 		const previous = form.editing;
-		const updated = previous !== null || grants.some((g) => grantKey(g) === grantKey(grant));
+		if (
+			grants.some(
+				(entry) =>
+					grantKey(entry) === grantKey(grant) &&
+					(!previous || grantKey(entry) !== grantKey(previous))
+			)
+		) {
+			toast.error('Already granted. Edit that grant instead', { position: 'bottom-center' });
+			return;
+		}
 
 		saving = true;
 		try {
 			const result = await setGrant(grant);
 			if (result.status !== 'success') {
 				handleAPIError(result);
-				toast.error('Failed to save grant', { position: 'bottom-center' });
+				toast.error(userError(result, 'Failed to save grant'), { position: 'bottom-center' });
 				return;
 			}
 			// Add before removing, so editing your own grant never leaves you without it.
@@ -124,7 +197,7 @@
 				handleAPIError(removed);
 				toast.error('Failed to remove the old grant', { position: 'bottom-center' });
 			} else {
-				toast.success(updated ? 'Grant updated' : 'Grant added', { position: 'bottom-center' });
+				toast.success(previous ? 'Grant saved' : 'Grant added', { position: 'bottom-center' });
 			}
 			form = grantForm();
 			activeRows = null;
@@ -137,11 +210,11 @@
 	let tableData = $derived.by((): { rows: Row[]; columns: Column[] } => {
 		const columns: Column[] = [
 			{ field: 'id', title: 'ID', visible: false },
-			{ field: 'path', title: 'Path' },
+			{ field: 'path', title: 'Where' },
 			{ field: 'subjectType', title: 'Type' },
 			{ field: 'subject', title: 'User or Group' },
 			{ field: 'role', title: 'Role' },
-			{ field: 'propagate', title: 'Propagate' }
+			{ field: 'propagate', title: 'Applies Below' }
 		];
 		const rows: Row[] = grants.map((grant) => ({
 			id: grantKey(grant),
@@ -169,18 +242,21 @@
 		<Button
 			onclick={() => (form = { ...grantForm(), open: true })}
 			size="sm"
-			class="h-6"
-			disabled={saving}
+			class="h-6 pointer-events-auto!"
+			disabled={saving || Boolean(newBlock)}
+			title={newBlock}
 		>
 			<SpanWithIcon icon="icon-[gg--add]" size="h-4 w-4" gap="gap-2" title="New" />
 		</Button>
 		{#if activeGrant}
+			{@const block = grantBlock(activeGrant)}
 			<Button
 				onclick={() => (form = { ...grantForm(activeGrant), open: true })}
 				size="sm"
 				variant="outline"
-				class="h-6.5"
-				disabled={saving}
+				class="h-6.5 pointer-events-auto!"
+				disabled={saving || Boolean(block)}
+				title={block}
 			>
 				<SpanWithIcon
 					icon="icon-[material-symbols--edit]"
@@ -193,10 +269,11 @@
 				onclick={() => (deleteOpen = true)}
 				size="sm"
 				variant="outline"
-				class="h-6.5"
-				disabled={saving}
+				class="h-6.5 pointer-events-auto!"
+				disabled={saving || Boolean(block)}
+				title={block}
 			>
-				<SpanWithIcon icon="icon-[mdi--delete]" size="h-4 w-4" gap="gap-2" title="Delete" />
+				<SpanWithIcon icon="icon-[mdi--delete]" size="h-4 w-4" gap="gap-2" title="Remove" />
 			</Button>
 		{/if}
 	</div>
@@ -234,9 +311,9 @@
 			</Dialog.Header>
 
 			<CustomComboBox
-				label="Path"
+				label="Where"
 				placeholder="Select or type a path"
-				hint="/, /nodes/<node id>, /vm/<id>, /jail/<id>, /container/<id>, /storage/<pool>, /switch/<name> or /access"
+				hint="/, /nodes/<node id>, /vm/<id>, /jail/<id>, /container/<id>, /storage/<pool>, /switch/<name> or /access. A node can also be typed by its hostname."
 				bind:open={form.path.open}
 				bind:value={form.path.value}
 				data={pathOptions}
@@ -283,11 +360,13 @@
 				disabled={saving}
 			/>
 
-			<CustomCheckbox
-				label="Propagate to everything below this path"
-				bind:checked={form.propagate}
-				disabled={saving}
-			/>
+			{#if choosesPropagation}
+				<CustomCheckbox
+					label="Applies Below: also covers everything under this path"
+					bind:checked={form.propagate}
+					disabled={saving}
+				/>
+			{/if}
 
 			<Dialog.Footer class="flex justify-end">
 				<Button onclick={() => onSave()} type="submit" size="sm" disabled={saving}>
@@ -306,14 +385,12 @@
 <AlertDialog
 	open={deleteOpen}
 	loading={saving}
-	loadingLabel="Deleting..."
+	loadingLabel="Removing..."
+	confirmLabel="Remove"
 	keepOpenOnConfirm={true}
-	names={{
-		parent: 'grant',
-		element: activeGrant
-			? `${activeGrant.role} for ${activeGrant.subject} on ${activeGrant.path}`
-			: ''
-	}}
+	description={activeGrant
+		? `Remove ${activeGrant.role} for ${activeGrant.subject} on ${activeGrant.path}?`
+		: undefined}
 	actions={{
 		onConfirm: async () => {
 			if (saving || !activeGrant) return;
@@ -322,10 +399,10 @@
 				const result = await deleteGrant(activeGrant);
 				if (result.status !== 'success') {
 					handleAPIError(result);
-					toast.error('Failed to delete grant', { position: 'bottom-center' });
+					toast.error('Failed to remove grant', { position: 'bottom-center' });
 					return;
 				}
-				toast.success('Grant deleted', { position: 'bottom-center' });
+				toast.success('Grant removed', { position: 'bottom-center' });
 				activeRows = null;
 				deleteOpen = false;
 				await refresh();

@@ -4,6 +4,7 @@
 		createRealmUser,
 		deleteRealm,
 		discoverRealm,
+		listACLGroups,
 		listRealms,
 		setRealm
 	} from '$lib/api/auth/permissions';
@@ -18,10 +19,15 @@
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
 	import * as Tabs from '$lib/components/ui/tabs/index.js';
+	import { userError } from '$lib/components/zen/Datacenter/Permissions/access';
+	import { storage } from '$lib';
+	import { allowed } from '$lib/stores/permissions.svelte';
 	import type { ACLGroup, AuthRealm, RealmDiscovery } from '$lib/types/auth';
 	import type { APIResponse } from '$lib/types/common';
 	import type { Column, Row } from '$lib/types/components/tree-table';
 	import { handleAPIError, isAPIResponse } from '$lib/utils/http';
+	import { isValidEmail } from '$lib/utils/string';
+	import { useInterval } from 'runed';
 	import type { CellComponent } from 'tabulator-tables';
 	import { onMount, tick, untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
@@ -29,10 +35,16 @@
 	let { data }: { data: { realms: AuthRealm[]; groups: ACLGroup[]; loadErrors: APIResponse[] } } =
 		$props();
 	let realms = $state(untrack(() => data.realms));
-	let groupOptions = $derived(
-		data.groups.map((group) => ({ label: group.name, value: group.name }))
-	);
+	let groups = $state(untrack(() => data.groups));
+	let groupOptions = $derived(groups.map((group) => ({ label: group.name, value: group.name })));
 	let callbackURL = $derived(`${window.location.origin}${OIDC_CALLBACK_PATH}`);
+	const insecure = window.location.protocol !== 'https:';
+	let block = $derived(
+		allowed('Permissions.Modify', '/') ? '' : 'You don’t have permission to change realms'
+	);
+	let userBlock = $derived(
+		allowed('User.Modify', '/access') ? '' : 'You don’t have permission to add users'
+	);
 
 	const items = (values: string[]) => values.map((value) => ({ label: value, value }));
 	const usernameClaimOptions = items(['preferred_username', 'email', 'sub', 'nickname', 'name']);
@@ -61,6 +73,16 @@
 		realms = result;
 	}
 
+	useInterval(() => (storage.idle ? 120_000 : 30_000), {
+		callback: () => {
+			if (!storage.visible || editor.open || newUser.open) return;
+			void Promise.all([listRealms(), listACLGroups()]).then(([nextRealms, nextGroups]) => {
+				if (!isAPIResponse(nextRealms)) realms = nextRealms;
+				if (!isAPIResponse(nextGroups)) groups = nextGroups;
+			});
+		}
+	});
+
 	function newRealm(): AuthRealm {
 		return {
 			name: '',
@@ -68,9 +90,9 @@
 			issuer: '',
 			clientId: '',
 			hasSecret: false,
-			scopes: 'openid profile email groups',
+			scopes: 'openid profile email',
 			usernameClaim: 'preferred_username',
-			groupsClaim: 'groups',
+			groupsClaim: '',
 			groupMappings: [],
 			autoCreate: false,
 			queryUserInfo: true,
@@ -120,6 +142,36 @@
 		items(editor.discovery?.scopesSupported ?? ['openid', 'profile', 'email', 'groups'])
 	);
 	let acrOptions = $derived(items(editor.discovery?.acrValuesSupported ?? []));
+	let claimNote = $derived(
+		editor.usernameClaim.value === 'email'
+			? 'Sign-in is refused unless the provider marks the email as verified.'
+			: ['preferred_username', 'name', 'nickname'].includes(editor.usernameClaim.value)
+				? 'Check that people can’t change this claim themselves at the provider. The first sign-in whose claim matches a user added here takes over that user and their grants.'
+				: ''
+	);
+	let providerNote = $derived.by(() => {
+		if (!editor.discovery) return '';
+		const claims = editor.discovery.claimsSupported ?? [];
+		const supported = editor.discovery.scopesSupported ?? [];
+		const unknown = supported.length
+			? editor.scopes.value.filter((scope) => !supported.includes(scope))
+			: [];
+		const claim = editor.usernameClaim.value;
+		return [
+			claims.length && claim && !claims.includes(claim)
+				? `The provider doesn’t list ${claim} among its claims, so sign-ins may get a generated name instead.`
+				: '',
+			unknown.length
+				? `The provider doesn’t list these scopes and may refuse the sign-in: ${unknown.join(', ')}.`
+				: ''
+		]
+			.filter(Boolean)
+			.join(' ');
+	});
+
+	$effect(() => {
+		if (!editor.realm.enabled) editor.realm.default = false;
+	});
 	let discoveredLists = $derived(
 		editor.discovery
 			? [
@@ -163,7 +215,7 @@
 			{ field: 'issuer', title: 'Issuer' },
 			{ field: 'clientId', title: 'Client ID' },
 			{ field: 'autoCreate', title: 'Auto-create' },
-			{ field: 'mappings', title: 'Group mappings', formatter: 'textarea' }
+			{ field: 'mappings', title: 'Group Links', formatter: 'textarea' }
 		];
 		const rows: Row[] = realms.map((realm) => ({
 			id: realm.name,
@@ -188,7 +240,9 @@
 		const result = await discoverRealm(editor.realm.issuer.trim(), editor.realm.caCert);
 		if (isAPIResponse(result)) {
 			handleAPIError(result);
-			toast.error('Discovery failed', { position: 'bottom-center' });
+			toast.error(userError(result, 'Sylve couldn’t read the provider’s configuration'), {
+				position: 'bottom-center'
+			});
 			return;
 		}
 		editor.discovery = result;
@@ -223,6 +277,31 @@
 			editor.tab = 'sign-in';
 			return;
 		}
+		if (
+			!Number.isInteger(realm.sessionHours) ||
+			realm.sessionHours < 1 ||
+			realm.sessionHours > 168
+		) {
+			toast.error('Session hours must be a whole number from 1 to 168', {
+				position: 'bottom-center'
+			});
+			editor.tab = 'sign-in';
+			return;
+		}
+		if (realm.groupMappings.length > 0 && !realm.groupsClaim) {
+			toast.error('Group links need a groups claim to read the provider groups from', {
+				position: 'bottom-center'
+			});
+			editor.tab = 'sign-in';
+			return;
+		}
+		if (!editor.publicClient && !editor.secret && !(editor.editing && editor.realm.hasSecret)) {
+			toast.error('Enter the client secret, or turn on Public Client if the provider gave none', {
+				position: 'bottom-center'
+			});
+			editor.tab = 'provider';
+			return;
+		}
 		let secret: string | undefined = editor.secret || undefined;
 		if (editor.publicClient) {
 			secret = '';
@@ -230,10 +309,10 @@
 
 		saving = true;
 		try {
-			const result = await setRealm(realm, secret);
+			const result = await setRealm(realm, secret, !editor.editing);
 			if (result.status !== 'success') {
 				handleAPIError(result);
-				toast.error('Failed to save realm', { position: 'bottom-center' });
+				toast.error(userError(result, 'Failed to save realm'), { position: 'bottom-center' });
 				return;
 			}
 			toast.success('Realm saved', { position: 'bottom-center' });
@@ -249,6 +328,10 @@
 			toast.error('Username is required', { position: 'bottom-center' });
 			return;
 		}
+		if (newUser.email.trim() && !isValidEmail(newUser.email.trim())) {
+			toast.error('That email address isn’t valid', { position: 'bottom-center' });
+			return;
+		}
 		saving = true;
 		try {
 			const result = await createRealmUser(activeRealm.name, {
@@ -259,7 +342,7 @@
 			});
 			if (result.status !== 'success') {
 				handleAPIError(result);
-				toast.error('Failed to add user', { position: 'bottom-center' });
+				toast.error(userError(result, 'Failed to add user'), { position: 'bottom-center' });
 				return;
 			}
 			toast.success('User added; their first sign-in binds them', {
@@ -280,8 +363,9 @@
 		<Button
 			onclick={() => (editor = editorFor(newRealm(), false))}
 			size="sm"
-			class="h-6"
-			disabled={saving}
+			class="h-6 pointer-events-auto!"
+			disabled={saving || Boolean(block)}
+			title={block}
 		>
 			<SpanWithIcon icon="icon-[gg--add]" size="h-4 w-4" gap="gap-2" title="New" />
 		</Button>
@@ -290,8 +374,9 @@
 				onclick={() => activeRealm && (editor = editorFor(activeRealm, true))}
 				size="sm"
 				variant="outline"
-				class="h-6.5"
-				disabled={saving}
+				class="h-6.5 pointer-events-auto!"
+				disabled={saving || Boolean(block)}
+				title={block}
 			>
 				<SpanWithIcon
 					icon="icon-[material-symbols--edit]"
@@ -304,8 +389,9 @@
 				onclick={() => (newUser = { ...emptyUser(), open: true })}
 				size="sm"
 				variant="outline"
-				class="h-6.5"
-				disabled={saving}
+				class="h-6.5 pointer-events-auto!"
+				disabled={saving || Boolean(userBlock)}
+				title={userBlock}
 			>
 				<SpanWithIcon icon="icon-[mdi--account-plus]" size="h-4 w-4" gap="gap-2" title="Add User" />
 			</Button>
@@ -313,8 +399,9 @@
 				onclick={() => (deleteOpen = true)}
 				size="sm"
 				variant="outline"
-				class="h-6.5"
-				disabled={saving}
+				class="h-6.5 pointer-events-auto!"
+				disabled={saving || Boolean(block)}
+				title={block}
 			>
 				<SpanWithIcon icon="icon-[mdi--delete]" size="h-4 w-4" gap="gap-2" title="Delete" />
 			</Button>
@@ -363,7 +450,7 @@
 					</Tabs.Trigger>
 					<Tabs.Trigger value="groups" class="border-b px-1 text-xs sm:text-sm">
 						<span class="icon-[mdi--account-group-outline] h-4 w-4"></span>
-						Group Mappings
+						Group Links
 					</Tabs.Trigger>
 				</Tabs.List>
 
@@ -389,7 +476,7 @@
 						</div>
 
 						<CustomValueInput
-							label="Issuer URL"
+							label="Issuer"
 							placeholder="https://auth.example.com"
 							hint={editor.editing ? 'Fixed: a new provider is a new realm' : ''}
 							bind:value={editor.realm.issuer}
@@ -460,6 +547,12 @@
 								behind a reverse proxy it's the proxy's public address. Add the same path for every
 								other address people sign in at.
 							</p>
+							{#if insecure}
+								<p class="text-xs text-amber-500">
+									Sylve is open over HTTP here, and realm sign-in only works over HTTPS. Open Sylve
+									at its HTTPS address and register the redirect URI shown there.
+								</p>
+							{/if}
 						</div>
 
 						<div class="space-y-3 rounded-md border p-3" bind:this={discoveryPanel}>
@@ -481,7 +574,7 @@
 										icon="icon-[mdi--magnify]"
 										size="h-4 w-4"
 										gap="gap-2"
-										title="Discover"
+										title={editor.discovery ? 'Check Again' : 'Check Provider'}
 									/>
 								</Button>
 							</div>
@@ -519,7 +612,7 @@
 							<CustomComboBox
 								label="Scopes"
 								placeholder="Select scopes"
-								hint="openid is required; Discover lists what the provider supports"
+								hint="openid is required; Check Provider lists what the provider supports"
 								bind:open={editor.scopes.open}
 								bind:value={editor.scopes.value}
 								data={scopeOptions}
@@ -576,7 +669,7 @@
 							<CustomComboBox
 								label="ACR Values"
 								placeholder="Not required"
-								hint="The provider's ID token must carry one of these. Discover lists what it supports; leave empty for providers without acr"
+								hint="The provider's ID token must carry one of these. Check Provider lists what it supports; leave empty for providers without acr"
 								bind:open={editor.acrValues.open}
 								bind:value={editor.acrValues.value}
 								data={acrOptions}
@@ -601,6 +694,13 @@
 							/>
 						</div>
 
+						{#if claimNote || providerNote}
+							<div class="space-y-1 text-xs text-amber-500">
+								{#if claimNote}<p>{claimNote}</p>{/if}
+								{#if providerNote}<p>{providerNote}</p>{/if}
+							</div>
+						{/if}
+
 						<div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
 							<CustomCheckbox
 								label="Enabled"
@@ -610,7 +710,7 @@
 							<CustomCheckbox
 								label="Default realm on the login page"
 								bind:checked={editor.realm.default}
-								disabled={saving}
+								disabled={saving || !editor.realm.enabled}
 							/>
 							<CustomCheckbox
 								label="Create users on first sign-in"
@@ -630,7 +730,9 @@
 					<div class="space-y-3">
 						<div class="flex items-center justify-between gap-2">
 							<p class="text-muted-foreground text-sm">
-								Members of a provider group join its permission group at their next sign-in.
+								Realm users in a provider group are members of its permission group. Link changes
+								apply right away; a change to someone's groups at the provider applies at their next
+								sign-in. A leading / in Keycloak's group paths is ignored.
 							</p>
 							<Button
 								size="sm"
@@ -677,7 +779,7 @@
 								class="text-muted-foreground flex flex-col items-center justify-center gap-2 py-8 text-sm"
 							>
 								<span class="icon-[mdi--account-group-outline] h-10 w-10"></span>
-								<span>No group mappings</span>
+								<span>No group links</span>
 							</div>
 						{/each}
 					</div>
@@ -722,6 +824,7 @@
 				<CustomValueInput
 					label="Full Name"
 					placeholder="Alice Example"
+					hint="Replaced by the provider's name at each sign-in, or cleared if it sends none"
 					bind:value={newUser.fullName}
 					classes="space-y-1.5"
 					disabled={saving}
@@ -738,6 +841,7 @@
 			<CustomValueInput
 				label="Email"
 				placeholder="alice@example.com"
+				hint="Replaced by the provider's email at each sign-in, or cleared if it sends none"
 				bind:value={newUser.email}
 				classes="space-y-1.5"
 				disabled={saving}
@@ -766,7 +870,7 @@
 	loading={saving}
 	loadingLabel="Deleting..."
 	keepOpenOnConfirm={true}
-	customTitle={activeRealm
+	description={activeRealm
 		? `Delete the realm ${activeRealm.name}? Its users and their grants are removed too.`
 		: undefined}
 	names={{ parent: 'realm', element: activeRealm?.name || '' }}
@@ -778,7 +882,7 @@
 				const result = await deleteRealm(activeRealm.name);
 				if (result.status !== 'success') {
 					handleAPIError(result);
-					toast.error('Failed to delete realm', { position: 'bottom-center' });
+					toast.error(userError(result, 'Failed to delete realm'), { position: 'bottom-center' });
 					return;
 				}
 				toast.success('Realm deleted', { position: 'bottom-center' });

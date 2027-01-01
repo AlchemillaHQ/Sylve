@@ -8,6 +8,7 @@
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
 	import * as Tooltip from '$lib/components/ui/tooltip/index.js';
+	import { userError } from '$lib/components/zen/Datacenter/Permissions/access';
 	import type { User } from '$lib/types/auth';
 	import { handleAPIError, isAPIResponse } from '$lib/utils/http';
 	import { isReservedUsername, isValidEmail, isValidUsername } from '$lib/utils/string';
@@ -43,6 +44,7 @@
 		};
 	}
 
+	let external = $derived(edit && user?.source === 'oidc');
 	let properties = $state(makeDefaults());
 	let loading = $state(false);
 	let componentActive = true;
@@ -55,21 +57,22 @@
 	}
 
 	function validate(): string {
+		if (external) return '';
 		if (!properties.username) return 'Username is required';
 		const changed = !(edit && user && properties.username === user.username);
 		if (changed && isReservedUsername(properties.username)) return 'This name is reserved';
-		if (changed && !isValidUsername(properties.username)) return 'Invalid username format';
+		if (changed && !isValidUsername(properties.username)) {
+			return 'Use up to 32 lowercase letters, digits, - and _, starting with a letter or _';
+		}
 		if (!edit && users.some((u) => u.username === properties.username))
 			return 'Username already exists';
 		if (edit && user && users.some((u) => u.id !== user!.id && u.username === properties.username))
 			return 'Username already exists';
 		if (properties.email && !isValidEmail(properties.email)) return 'Invalid email address';
-		if (!edit) {
-			if (!properties.password) return 'Password is required';
-			if (properties.password.length < 8) return 'Password must be at least 8 characters';
-		}
-		if (new TextEncoder().encode(properties.password).length > 72)
-			return 'Password must be 72 bytes or fewer';
+		const bytes = new TextEncoder().encode(properties.password).length;
+		if (!edit && !properties.password) return 'Password is required';
+		if (properties.password && bytes < 8) return 'Password must be at least 8 bytes';
+		if (bytes > 72) return 'Password must be 72 bytes or fewer';
 		if (properties.password && properties.confirmPassword !== properties.password)
 			return 'Passwords do not match';
 
@@ -94,14 +97,20 @@
 		const requiresReauthentication =
 			requestEdit && (Boolean(properties.password) || renamed) && currentUserID === requestUserID;
 
-		const payload = {
-			fullName: properties.fullName,
-			username: properties.username,
-			email: properties.email,
-			password: properties.password,
-			confirmGuestActions: properties.confirmGuestActions,
-			...(requestEdit && user ? { locked: user.locked } : {})
-		};
+		const payload = external
+			? {
+					username: properties.username,
+					locked: user?.locked ?? false,
+					confirmGuestActions: properties.confirmGuestActions
+				}
+			: {
+					fullName: properties.fullName,
+					username: properties.username,
+					email: properties.email,
+					password: properties.password,
+					confirmGuestActions: properties.confirmGuestActions,
+					...(requestEdit && user ? { locked: user.locked } : {})
+				};
 		const requestHostname = hostname;
 
 		loading = true;
@@ -124,7 +133,7 @@
 
 			if (isAPIResponse(response)) {
 				handleAPIError(response);
-				toast.error(edit ? 'Failed to edit user' : 'Failed to create user', {
+				toast.error(userError(response, edit ? 'Failed to edit user' : 'Failed to create user'), {
 					position: 'bottom-center'
 				});
 				return;
@@ -157,10 +166,7 @@
 
 <Dialog.Root bind:open>
 	<Dialog.Content
-		onInteractOutside={() => {
-			reset();
-			open = false;
-		}}
+		onEscapeKeydown={(e) => e.preventDefault()}
 		class="lg:max-w-2xl w-[92%] gap-4 p-6"
 		showCloseButton={true}
 		showResetButton={true}
@@ -190,35 +196,43 @@
 					label="Full Name"
 					placeholder="John Doe"
 					bind:value={properties.fullName}
+					disabled={external}
 				/>
 				<CustomValueInput
 					label="Username"
 					placeholder="johndoe"
 					bind:value={properties.username}
-					disabled={edit && user?.username === 'admin'}
+					disabled={external || (edit && user?.username === 'admin')}
 				/>
 			</div>
 			<CustomValueInput
-				label="E-Mail"
+				label="Email"
 				placeholder="john@example.com"
 				bind:value={properties.email}
+				disabled={external}
 			/>
-			<div class="grid grid-cols-1 gap-3 md:grid-cols-2">
-				<CustomValueInput
-					label="Password"
-					placeholder="••••••••"
-					type="password"
-					revealOnFocus={true}
-					bind:value={properties.password}
-				/>
-				<CustomValueInput
-					label="Confirm Password"
-					placeholder="••••••••"
-					type="password"
-					revealOnFocus={true}
-					bind:value={properties.confirmPassword}
-				/>
-			</div>
+			{#if external}
+				<p class="text-muted-foreground text-sm">
+					A realm user’s name, email and password come from their identity provider.
+				</p>
+			{:else}
+				<div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+					<CustomValueInput
+						label="Password"
+						placeholder="••••••••"
+						type="password"
+						revealOnFocus={true}
+						bind:value={properties.password}
+					/>
+					<CustomValueInput
+						label="Confirm Password"
+						placeholder="••••••••"
+						type="password"
+						revealOnFocus={true}
+						bind:value={properties.confirmPassword}
+					/>
+				</div>
+			{/if}
 			<div class="flex flex-wrap items-center gap-6 pt-2">
 				<div class="flex items-center gap-2">
 					<Checkbox id="confirm-guest-actions" bind:checked={properties.confirmGuestActions} />

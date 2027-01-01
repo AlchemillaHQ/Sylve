@@ -11,6 +11,8 @@
 	import TreeTable from '$lib/components/custom/TreeTable.svelte';
 	import Search from '$lib/components/custom/TreeTable/Search.svelte';
 	import Button from '$lib/components/ui/button/button.svelte';
+	import { userError } from '$lib/components/zen/Datacenter/Permissions/access';
+	import { allowed, isSuperuser, permissions } from '$lib/stores/permissions.svelte';
 	import type { User } from '$lib/types/auth';
 	import type { APIResponse } from '$lib/types/common';
 	import type { Column, Row } from '$lib/types/components/tree-table';
@@ -18,7 +20,7 @@
 	import { escapeHTML } from '$lib/utils/string';
 	import { renderBadge } from '$lib/utils/table';
 	import { convertDbTime, getLastUsage } from '$lib/utils/time';
-	import { watch } from 'runed';
+	import { useInterval, watch } from 'runed';
 	import { onMount, untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import type { CellComponent } from 'tabulator-tables';
@@ -81,23 +83,67 @@
 		}
 	);
 
+	useInterval(() => (storage.idle ? 120_000 : 30_000), {
+		callback: () => {
+			if (!storage.visible) return;
+			void Promise.all([
+				listUsers('local', { hostname: data.node }),
+				listUsers('oidc', { hostname: data.node })
+			]).then(([local, realm]) => {
+				if (!isAPIResponse(local) && !isAPIResponse(realm)) users = [...local, ...realm];
+			});
+		}
+	});
+
+	let canModify = $derived(allowed('User.Modify', '/access'));
+	let clustered = $derived(Object.keys(permissions.data?.nodes ?? {}).length > 1);
+
+	function isAdminAccount(user: User): boolean {
+		return user.source === 'local' && user.username === 'admin';
+	}
+
+	function changeBlock(user: User): string {
+		if (!canModify) return 'You don’t have permission to change users';
+		if (isAdminAccount(user) && !isSuperuser()) return 'Only a superuser can change admin';
+		return '';
+	}
+
+	function lockBlock(user: User): string {
+		if (!user.locked && isSelf(user)) return 'You can’t lock the account you’re signed in with';
+		return changeBlock(user);
+	}
+
+	function deleteBlock(user: User): string {
+		if (isAdminAccount(user)) return 'Each node needs its admin account';
+		if (isSelf(user)) return 'You can’t delete the account you’re signed in with';
+		return changeBlock(user);
+	}
+
 	async function toggleLock(user: User) {
 		const result = await editUser(
 			user.id,
-			{ username: user.username, locked: !user.locked },
+			{
+				username: user.username,
+				fullName: user.fullName,
+				email: user.email,
+				locked: !user.locked,
+				confirmGuestActions: user.confirmGuestActions
+			},
 			{ hostname: data.node }
 		);
 		if (isAPIResponse(result)) {
 			handleAPIError(result);
-			toast.error('Failed to update user', { position: 'bottom-center' });
+			toast.error(userError(result, 'Failed to update user'), { position: 'bottom-center' });
 			return;
 		}
 		reload = true;
 	}
 
 	function scope(user: User): string {
-		if (user.shared || user.source === 'oidc') return 'Cluster';
-		return user.nameTaken ? `${data.node} only, name taken` : `${data.node} only`;
+		if (user.shared || user.source === 'oidc') return 'All Nodes';
+		return user.nameTaken
+			? `Only on ${data.node} (name taken, can’t sign in)`
+			: `Only on ${data.node}`;
 	}
 
 	function realmLabel(user: User): string {
@@ -109,10 +155,9 @@
 	let tableData = $derived.by((): { rows: Row[]; columns: Column[] } => {
 		const columns: Column[] = [
 			{ field: 'id', title: 'ID', visible: false },
-			{ field: 'name', title: 'Name' },
 			{
-				field: 'scope',
-				title: 'Scope',
+				field: 'name',
+				title: 'Name',
 				formatter: (cell: CellComponent) => {
 					const { realm, locked, twoFactor } = cell.getRow().getData();
 					const badges = [
@@ -123,15 +168,16 @@
 					return `<span class="inline-flex items-baseline gap-1.5"><span>${escapeHTML(cell.getValue())}</span><span class="inline-flex translate-y-px gap-1.5">${badges}</span></span>`;
 				}
 			},
+			{ field: 'scope', title: 'Available On', visible: clustered },
 			{
 				field: 'email',
-				title: 'E-Mail',
+				title: 'Email',
 				// A realm user's email comes from their provider, so it's escaped like any remote text.
 				formatter: (cell: CellComponent) => escapeHTML(cell.getValue() || '-')
 			},
 			{
 				field: 'lastUsage',
-				title: 'Last Usage',
+				title: 'Last Sign-In',
 				formatter: (cell: CellComponent) => getLastUsage(cell.getValue())
 			},
 			{ field: 'createdAt', title: 'Created At' }
@@ -153,7 +199,6 @@
 	let query = $state('');
 	let activeRows: Row[] | null = $state(null);
 	let activeUser = $derived(users.find((user) => user.id === activeRows?.[0]?.id));
-	let protectedUser = $derived(activeUser?.username === 'admin' || activeUser?.username === 'root');
 
 	let modals = $state({
 		create: { open: false },
@@ -171,17 +216,39 @@
 	<div class="flex h-10 w-full items-center gap-2 border-b p-2">
 		<Search bind:query />
 
-		<Button onclick={() => (modals.create.open = true)} size="sm" class="h-6">
+		<Button
+			onclick={() => (modals.create.open = true)}
+			size="sm"
+			class="h-6 pointer-events-auto!"
+			disabled={!canModify}
+			title={canModify ? '' : 'You don’t have permission to change users'}
+		>
 			<SpanWithIcon icon="icon-[gg--add]" size="h-4 w-4" gap="gap-2" title="New" />
 		</Button>
 
 		{#if activeUser}
-			{#if activeUser.source === 'oidc'}
+			{@const editBlock = changeBlock(activeUser)}
+			{@const removeBlock = deleteBlock(activeUser)}
+			{@const ownKeys = isSelf(activeUser)}
+			<Button
+				onclick={() => (modals.edit.open = true)}
+				size="sm"
+				variant="outline"
+				class="h-6.5 pointer-events-auto!"
+				disabled={Boolean(editBlock)}
+				title={editBlock}
+			>
+				<SpanWithIcon icon="icon-[mdi--pencil]" size="h-4 w-4" gap="gap-2" title="Edit" />
+			</Button>
+			{#if !isAdminAccount(activeUser)}
+				{@const lockReason = lockBlock(activeUser)}
 				<Button
 					onclick={() => activeUser && toggleLock(activeUser)}
 					size="sm"
 					variant="outline"
-					class="h-6.5"
+					class="h-6.5 pointer-events-auto!"
+					disabled={Boolean(lockReason)}
+					title={lockReason}
 				>
 					<SpanWithIcon
 						icon={activeUser.locked ? 'icon-[mdi--lock-open]' : 'icon-[mdi--lock]'}
@@ -190,18 +257,14 @@
 						title={activeUser.locked ? 'Unlock' : 'Lock'}
 					/>
 				</Button>
-			{:else}
-				<Button onclick={() => (modals.edit.open = true)} size="sm" variant="outline" class="h-6.5">
-					<SpanWithIcon icon="icon-[mdi--pencil]" size="h-4 w-4" gap="gap-2" title="Edit" />
-				</Button>
 			{/if}
 			<Button
 				onclick={() => (modals.delete.open = true)}
 				size="sm"
 				variant="outline"
 				class="h-6.5 pointer-events-auto!"
-				disabled={deleting || protectedUser}
-				title={protectedUser ? 'Cannot delete this user' : ''}
+				disabled={deleting || Boolean(removeBlock)}
+				title={removeBlock}
 			>
 				<SpanWithIcon icon="icon-[mdi--delete]" size="h-4 w-4" gap="gap-2" title="Delete" />
 			</Button>
@@ -210,10 +273,13 @@
 					onclick={() => (modals.passkeys.open = true)}
 					size="sm"
 					variant="outline"
-					class="h-6.5"
-					title={activeUser.passkeyEligible
-						? 'Passkeys'
-						: 'View existing passkeys; registration is unavailable for this user'}
+					class="h-6.5 pointer-events-auto!"
+					disabled={!ownKeys && Boolean(editBlock)}
+					title={!ownKeys && editBlock
+						? editBlock
+						: activeUser.passkeyEligible
+							? 'Passkeys'
+							: 'View existing passkeys; adding is unavailable for this user'}
 				>
 					<SpanWithIcon
 						icon="icon-[mdi--fingerprint]"
@@ -237,7 +303,9 @@
 					onclick={() => (modals.twoFactor.open = true)}
 					size="sm"
 					variant="outline"
-					class="h-6.5"
+					class="h-6.5 pointer-events-auto!"
+					disabled={Boolean(editBlock)}
+					title={editBlock}
 				>
 					<SpanWithIcon icon="icon-[mdi--shield-key]" size="h-4 w-4" gap="gap-2" title="2FA" />
 				</Button>
@@ -245,14 +313,16 @@
 		{/if}
 	</div>
 
-	<TreeTable
-		data={tableData}
-		name="tt-permission-users"
-		bind:parentActiveRow={activeRows}
-		multipleSelect={false}
-		bind:query
-		dataTree={false}
-	/>
+	{#key clustered}
+		<TreeTable
+			data={tableData}
+			name="tt-permission-users"
+			bind:parentActiveRow={activeRows}
+			multipleSelect={false}
+			bind:query
+			dataTree={false}
+		/>
+	{/key}
 </div>
 
 {#if modals.create.open}
@@ -304,7 +374,7 @@
 				const response = await deleteUser(activeUser.id, false, { hostname: data.node });
 				if (isAPIResponse(response)) {
 					handleAPIError(response);
-					toast.error('Failed to delete user', { position: 'bottom-center' });
+					toast.error(userError(response, 'Failed to delete user'), { position: 'bottom-center' });
 					return;
 				}
 				reload = true;
@@ -317,7 +387,14 @@
 		},
 		onCancel: () => (modals.delete.open = false)
 	}}
-/>
+>
+	{#if activeUser?.nameTaken}
+		<p class="text-muted-foreground text-sm">
+			Grants for {activeUser.username}@sylve belong to the cluster-wide account with the same name,
+			so they’re kept. That account can then sign in on {data.node}.
+		</p>
+	{/if}
+</AlertDialog>
 
 {#if modals.twoFactor.open && activeUser}
 	<TwoFactor

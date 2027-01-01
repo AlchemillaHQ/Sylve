@@ -144,9 +144,12 @@
 			if (controller.signal.aborted) return;
 			if (isAPIResponse(begin)) {
 				handleAPIError(begin);
-				toast.error('Could not start passkey registration', {
-					position: 'bottom-center'
-				});
+				toast.error(
+					[begin.error].flat().includes('passkey_registration_not_allowed')
+						? 'Only accounts with a Sylve password and at least one grant can add passkeys'
+						: 'Could not start passkey registration',
+					{ position: 'bottom-center' }
+				);
 				return;
 			}
 
@@ -251,7 +254,7 @@
 
 <Dialog.Root bind:open>
 	<Dialog.Content
-		class="w-1/2 md:min-w-1/4 sm:min-w-1/2 gap-4 p-5 overflow-hidden"
+		class="flex max-h-[calc(100dvh-2rem)] flex-col gap-4 overflow-hidden p-5 sm:max-w-2xl"
 		showCloseButton={true}
 		onClose={closeDialog}
 	>
@@ -269,7 +272,7 @@
 		<div class="space-y-2">
 			<div class="flex items-center gap-2 min-w-0">
 				<CustomValueInput
-					placeholder="Hayzam's Laptop"
+					placeholder="Passkey Name"
 					bind:value={label}
 					classes="w-full min-w-0"
 					autocomplete="off"
@@ -286,19 +289,19 @@
 					{#if registering}
 						<span class="icon-[line-md--loading-loop] h-4 w-4"></span>
 					{:else}
-						Register
+						Add
 					{/if}
 				</Button>
 			</div>
 			{#if !registrationEligible}
 				<p class="text-xs text-muted-foreground">
-					Registration is available only for administrators with Sylve credentials. Existing
-					passkeys can still be removed.
+					Only accounts with a Sylve password can have passkeys. Existing passkeys can still be
+					removed.
 				</p>
 			{/if}
 		</div>
 
-		<div class="rounded-md border overflow-x-auto">
+		<div class="min-h-0 overflow-auto rounded-md border">
 			{#if loading}
 				<div class="p-3 text-sm text-muted-foreground">Loading passkeys...</div>
 			{:else if loadFailed}
