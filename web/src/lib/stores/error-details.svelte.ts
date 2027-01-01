@@ -107,9 +107,10 @@ function permissionDenial(detail: unknown): string | null {
 	const data = asRecord(record.data);
 	const privileges = Array.isArray(data?.privileges) ? data.privileges.join(', ') : '';
 	const path = typeof data?.path === 'string' ? data.path : '';
-	return privileges && path
-		? `Needs ${privileges} on ${path}`
-		: "You don't have permission to do this";
+	if (!privileges || !path) return "You don't have permission to do this";
+	return data?.below === true
+		? `Needs ${privileges} on everything under ${path}`
+		: `Needs ${privileges} on ${path}`;
 }
 
 function buildErrorDetail(

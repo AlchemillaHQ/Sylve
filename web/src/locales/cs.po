@@ -1464,6 +1464,7 @@ msgstr "Zaktualizováno"
 
 #: src/lib/components/custom/DataCenter/Notes.svelte
 #: src/lib/components/custom/DataCenter/Notes.svelte
+#: src/lib/components/custom/DataCenter/Permissions/Realms.svelte
 #: src/lib/components/custom/Network/Interfaces/Interfaces.svelte
 #: src/lib/components/custom/Node/Notes.svelte
 #: src/lib/components/custom/System/TunablesPage.svelte
@@ -22040,6 +22041,7 @@ msgstr ""
 #: src/lib/components/custom/Container/Spec.svelte
 #: src/lib/components/custom/DataCenter/Permissions/Realms.svelte
 #: src/lib/components/custom/DataCenter/Permissions/Realms.svelte
+#: src/lib/components/custom/DataCenter/Permissions/Realms.svelte
 #: src/lib/components/custom/NFS/Share.svelte
 #: src/lib/components/custom/NFS/Share.svelte
 #: src/lib/components/custom/NFS/Share.svelte
@@ -27231,6 +27233,8 @@ msgstr ""
 #: src/lib/components/custom/Container/Layout.svelte
 #: src/lib/components/custom/DataCenter/Layout.svelte
 #: src/lib/components/custom/DataCenter/Layout.svelte
+#: src/lib/components/custom/DataCenter/Permissions/Grants.svelte
+#: src/lib/components/custom/DataCenter/Permissions/Realms.svelte
 #: src/lib/components/custom/Header.svelte
 #: src/lib/components/zen/Containers/Container/Container.svelte
 #: src/lib/components/zen/Containers/Container/Container.svelte
@@ -28105,13 +28109,11 @@ msgstr ""
 msgid "Google: only accounts of these Workspace domains (the hd claim) may sign in. Type a domain to add it; leave empty for other providers"
 msgstr ""
 
-#: src/lib/components/custom/DataCenter/Permissions/Realms.svelte
-msgid "Default realm on the login page"
-msgstr ""
+#~ msgid "Default realm on the login page"
+#~ msgstr ""
 
-#: src/lib/components/custom/DataCenter/Permissions/Realms.svelte
-msgid "Create users on first sign-in"
-msgstr ""
+#~ msgid "Create users on first sign-in"
+#~ msgstr ""
 
 #: src/lib/components/custom/DataCenter/Permissions/Realms.svelte
 #: src/lib/components/zen/Datacenter/Permissions/Realms/Editor.svelte
@@ -46918,6 +46920,7 @@ msgstr ""
 #~ msgid "Preselected on the sign-in page. Only one realm can be the default."
 #~ msgstr ""
 
+#: src/lib/components/custom/DataCenter/Permissions/Realms.svelte
 #: src/lib/components/zen/Datacenter/Permissions/Realms/Editor.svelte
 msgid "Create on Sign-In"
 msgstr ""
@@ -59005,8 +59008,6 @@ msgid "Signing in through an identity provider needs HTTPS. Open Sylve at its HT
 msgstr ""
 
 #: src/lib/components/custom/Authentication/LocalUserForm.svelte
-#: src/lib/components/zen/Datacenter/Permissions/Users/Editor.svelte
-#: src/lib/components/zen/Datacenter/Permissions/access.svelte.ts
 msgid "Use up to 32 lowercase letters, digits, - and _, starting with a letter or _"
 msgstr ""
 
@@ -59070,9 +59071,8 @@ msgstr ""
 msgid "Everything: guests, storage, networks, the hosts, users and permissions. On a node it includes host settings that amount to root on that node. A few actions stay with root@pam and admin alone: forming and changing the cluster, resetting a node, the File Explorer, and editing those two accounts."
 msgstr ""
 
-#: src/lib/components/custom/Permissions/RoleGuide.svelte
-msgid "Runs the hosts: view and change node settings, read logs, open the host console, and reboot or shut down. Changing node settings is as good as root on that node, so give it only to people you'd trust with root. It covers guest settings that reach the host, like PCI passthrough and jail fstab. Granted on /, it can also see users and permissions, but not change them."
-msgstr ""
+#~ msgid "Runs the hosts: view and change node settings, read logs, open the host console, and reboot or shut down. Changing node settings is as good as root on that node, so give it only to people you'd trust with root. It covers guest settings that reach the host, like PCI passthrough and jail fstab. Granted on /, it can also see users and permissions, but not change them."
+#~ msgstr ""
 
 #: src/lib/components/custom/Permissions/RoleGuide.svelte
 msgid "Full control of virtual machines, jails and containers: create and delete them, change their hardware and options, create them from templates, migrate, snapshot and roll back, power and console. It can use storage and networks for them. Settings that reach the host itself (hooks, passthrough, raw options and the like) still need host admin rights."
@@ -59082,9 +59082,8 @@ msgstr ""
 msgid "Day-to-day use of guests: see them, start, stop and restart them, open their console, and edit a VM's cloud-init. It can't change their hardware or create and delete them."
 msgstr ""
 
-#: src/lib/components/custom/Permissions/RoleGuide.svelte
-msgid "Read-only: see guests, storage, networks and node status, and read the logs, without changing anything. Granted on /, it can also see users and permissions."
-msgstr ""
+#~ msgid "Read-only: see guests, storage, networks and node status, and read the logs, without changing anything. Granted on /, it can also see users and permissions."
+#~ msgstr ""
 
 #: src/lib/components/custom/Permissions/RoleGuide.svelte
 msgid "Takes away what the same user, or the same groups, get on the path it's granted on, and below it if it applies below. A user's own grant there still beats a group's NoAccess, and any grant further down replaces it. Use it to carve an exception out of a broader grant."
@@ -59201,9 +59200,8 @@ msgstr ""
 msgid "The provider's ID token must carry one of these. Check Provider lists what it supports; leave empty for providers without acr"
 msgstr ""
 
-#: src/lib/components/custom/DataCenter/Permissions/Realms.svelte
-msgid "Realm users in a provider group are members of its permission group. Link changes apply right away; a change to someone's groups at the provider applies at their next sign-in. A leading / in Keycloak's group paths is ignored."
-msgstr ""
+#~ msgid "Realm users in a provider group are members of its permission group. Link changes apply right away; a change to someone's groups at the provider applies at their next sign-in. A leading / in Keycloak's group paths is ignored."
+#~ msgstr ""
 
 #: src/lib/components/custom/DataCenter/Permissions/Realms.svelte
 msgid "No group links"
@@ -59535,6 +59533,7 @@ msgstr ""
 msgid "Use storage: see pools, take space for guest disks and datasets, and add templates and images such as jail bootstraps and container images."
 msgstr ""
 
+#: src/lib/components/custom/Permissions/RoleGuide.svelte
 #: src/lib/components/zen/Datacenter/Permissions/access.svelte.ts
 msgid "Read-only: see guests, storage, networks and node status, and read the logs, without changing anything. Granted everywhere, it can also see users and permissions."
 msgstr ""
@@ -59871,6 +59870,7 @@ msgstr ""
 msgid "The grants couldn’t be loaded"
 msgstr ""
 
+#: src/lib/components/custom/DataCenter/Permissions/Grants.svelte
 #: src/lib/components/zen/Datacenter/Permissions/Grants/Grants.svelte
 msgid "Changing grants also needs View on Users and Permissions, to see the grants"
 msgstr ""
@@ -59962,9 +59962,8 @@ msgstr ""
 msgid "Preselected on the sign-in page. Only one realm can be the default, and it must be enabled."
 msgstr ""
 
-#: src/lib/components/zen/Datacenter/Permissions/Realms/Editor.svelte
-msgid "A link makes realm users in a provider group members of a permission group. Link changes apply right away; a change to someone’s groups at the provider applies at their next sign-in. A leading / in Keycloak’s group paths is ignored."
-msgstr ""
+#~ msgid "A link makes realm users in a provider group members of a permission group. Link changes apply right away; a change to someone’s groups at the provider applies at their next sign-in. A leading / in Keycloak’s group paths is ignored."
+#~ msgstr ""
 
 #: src/lib/components/zen/Datacenter/Permissions/Realms/Editor.svelte
 msgid "No links."
@@ -60047,13 +60046,11 @@ msgstr ""
 msgid "At least 8 bytes"
 msgstr ""
 
-#: src/lib/components/zen/Datacenter/Permissions/Users/Editor.svelte
-msgid "Used to sign in on any node in the cluster. Up to 32 lowercase letters, digits, - and _, starting with a letter or _."
-msgstr ""
+#~ msgid "Used to sign in on any node in the cluster. Up to 32 lowercase letters, digits, - and _, starting with a letter or _."
+#~ msgstr ""
 
-#: src/lib/components/zen/Datacenter/Permissions/Users/Editor.svelte
-msgid "Used to sign in. Up to 32 lowercase letters, digits, - and _, starting with a letter or _."
-msgstr ""
+#~ msgid "Used to sign in. Up to 32 lowercase letters, digits, - and _, starting with a letter or _."
+#~ msgstr ""
 
 #. 0: name
 #: src/lib/components/zen/Datacenter/Permissions/Users/Passkeys.svelte
@@ -60108,4 +60105,80 @@ msgstr ""
 
 #: src/lib/components/zen/Datacenter/Permissions/Users/Users.svelte
 msgid "<0/> is removed, along with their passkeys, grants and group memberships."
+msgstr ""
+
+#. 0: privileges; 1: path
+#: src/lib/stores/error-details.svelte.ts
+msgid "Needs {0} on everything under {1}"
+msgstr ""
+
+#: src/lib/components/custom/Permissions/RoleGuide.svelte
+msgid "Runs the hosts: view and change node settings, read logs, open the host console, and reboot or shut down. Changing node settings is as good as root on that node, so give it only to people you'd trust with root. It covers guest settings that reach the host, like PCI passthrough and jail fstab. Granted everywhere, it can also see users and permissions, but not change them."
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Permissions/Realms.svelte
+msgid "Realm saved, but people signed in through it couldn’t be signed out. Their sessions end when they expire."
+msgstr ""
+
+#: src/lib/components/custom/DataCenter/Permissions/Realms.svelte
+msgid "Realm users in a provider group are members of its permission group. Link changes apply right away; a change to someone's groups at the provider applies at their next sign-in. A leading / in Keycloak's group paths is ignored; otherwise names must match exactly, including case."
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Permissions/Users/Editor.svelte
+#: src/lib/components/zen/Datacenter/Permissions/access.svelte.ts
+msgid "Use up to 32 lowercase letters, digits, - and _, starting with a letter or _; a $ may end it"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Permissions/access.svelte.ts
+msgid "Enable the realm before making it the default"
+msgstr ""
+
+#. 0: what; 1: where
+#: src/lib/components/zen/Datacenter/Permissions/access.svelte.ts
+msgid "You need {0} on {1}"
+msgstr ""
+
+#. 0: what; 1: where
+#: src/lib/components/zen/Datacenter/Permissions/access.svelte.ts
+msgid "You can’t hand out {0} on {1}, because you don’t hold it there"
+msgstr ""
+
+#. 0: what
+#: src/lib/components/zen/Datacenter/Permissions/access.svelte.ts
+msgid "You can’t hand out {0} across the cluster, because you don’t hold it everywhere"
+msgstr ""
+
+#. 0: what; 1: where
+#: src/lib/components/zen/Datacenter/Permissions/access.svelte.ts
+msgid "You can’t hand out {0} on everything in {1}, because you don’t hold it there"
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Permissions/Groups/Groups.svelte
+msgid "Through a realm link"
+msgstr ""
+
+#. 0: payload.label || payload.name
+#: src/lib/components/zen/Datacenter/Permissions/Realms/Editor.svelte
+msgid "Saved {0}, but people signed in through it couldn’t be signed out. Their sessions end when they expire."
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Permissions/Realms/Editor.svelte
+msgid "A link makes realm users in a provider group members of a permission group. Link changes apply right away; a change to someone’s groups at the provider applies at their next sign-in. A leading / in Keycloak’s group paths is ignored; otherwise names must match exactly, including case."
+msgstr ""
+
+#. 0: realm.label || realm.name
+#: src/lib/components/zen/Datacenter/Permissions/Realms/Realms.svelte
+msgid "Disabled {0}, but people signed in through it couldn’t be signed out. Their sessions end when they expire."
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Permissions/Realms/Realms.svelte
+msgid "It also stops being the default on the sign-in page, and stays that way when you enable it again."
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Permissions/Users/Editor.svelte
+msgid "Used to sign in on any node in the cluster. Up to 32 lowercase letters, digits, - and _, starting with a letter or _; a $ may end it."
+msgstr ""
+
+#: src/lib/components/zen/Datacenter/Permissions/Users/Editor.svelte
+msgid "Used to sign in. Up to 32 lowercase letters, digits, - and _, starting with a letter or _; a $ may end it."
 msgstr ""

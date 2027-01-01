@@ -29,6 +29,7 @@ under sponsorship from the FreeBSD Foundation.
 		displayName,
 		grantKey,
 		passesDown,
+		memberCount,
 		place,
 		reach,
 		roleAreas,
@@ -199,7 +200,7 @@ under sponsorship from the FreeBSD Foundation.
 			return (data.groups ?? []).map((group) => ({
 				value: group.name,
 				label: group.name,
-				detail: plural(group.members.length, ['# member', '# members']),
+				detail: plural(memberCount(group, data.users ?? []), ['# member', '# members']),
 				icon: 'icon-[lucide--users]'
 			}));
 		}
@@ -320,7 +321,11 @@ under sponsorship from the FreeBSD Foundation.
 		if (at < 0) return typed.length <= 128 ? `${typed}@pam` : '';
 		const name = typed.slice(0, at);
 		const realm = typed.slice(at + 1);
-		return name && name.length <= 128 && (realm === 'pam' || realm === 'sylve') ? typed : '';
+		const known =
+			realm === 'pam' ||
+			realm === 'sylve' ||
+			(data.realms ?? []).some((entry) => entry.name === realm);
+		return name && name.length <= 128 && known ? typed : '';
 	}
 
 	async function submit() {
