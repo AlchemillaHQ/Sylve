@@ -6232,9 +6232,8 @@ msgstr "Spouštět při startu systému"
 msgid "FSTab Entries"
 msgstr "fstab položky"
 
-#: src/lib/components/custom/Jail/Options/TextEdit.svelte
-msgid "Manage the fstab entries for this jail"
-msgstr "Spravovat fstab položky pro toto jail"
+#~ msgid "Manage the fstab entries for this jail"
+#~ msgstr "Spravovat fstab položky pro toto jail"
 
 #: src/lib/components/custom/Jail/Options/Page.svelte
 #: src/lib/components/custom/Jail/Options/Page.svelte
@@ -60181,4 +60180,27 @@ msgstr ""
 
 #: src/lib/components/zen/Datacenter/Permissions/Users/Editor.svelte
 msgid "Used to sign in. Up to 32 lowercase letters, digits, - and _, starting with a letter or _; a $ may end it."
+msgstr ""
+
+#. 0: jailRoot
+#. 0: jailRoot
+#: src/lib/components/custom/Jail/Create/Storage.svelte
+#: src/lib/components/custom/Jail/Options/TextEdit.svelte
+msgid "Mount points are host paths inside the jail's root, {0}."
+msgstr ""
+
+#: src/lib/components/custom/Jail/Create/Storage.svelte
+#: src/lib/components/custom/Jail/Options/TextEdit.svelte
+msgid "Mount points are host paths inside the jail's root."
+msgstr ""
+
+#. 0: outside.mountPoint; 1: outside.mountPoint; 2: outside.suggested
+#. 0: outside.mountPoint; 1: outside.mountPoint; 2: outside.suggested
+#: src/lib/components/custom/Jail/Create/Storage.svelte
+#: src/lib/components/custom/Jail/Options/TextEdit.svelte
+msgid "Mount points are host paths, so {0} would be mounted on the host. For the jail's {1}, use {2}."
+msgstr ""
+
+#: src/lib/components/custom/Jail/Options/TextEdit.svelte
+msgid "Filesystems the host mounts when this jail starts"
 msgstr ""

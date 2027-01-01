@@ -1063,6 +1063,9 @@ func (s *Service) CreateJailConfig(data jailModels.Jail, mountPoint string) (str
 			cfg += "\tdevfs_ruleset=61181;\n\n"
 		}
 	}
+	if mountsProcfs(data.Type, data.AllowedOptions) {
+		cfg += "\tmount.procfs;\n\n"
+	}
 
 	var preStartCfg, startCfg, postStartCfg, preStopCfg, stopCfg, postStopCfg string
 
@@ -1311,6 +1314,9 @@ func (s *Service) createJail(ctx context.Context, data jailServiceInterfaces.Cre
 	autoCreatedIDs := make([]uint, 0, 5)
 	dataset, mountPoint, err := s.provisionJailRoot(ctx, data, operation, ownership)
 	if err != nil {
+		return err
+	}
+	if err := checkFstabInsideRoot(data.Fstab, mountPoint); err != nil {
 		return err
 	}
 

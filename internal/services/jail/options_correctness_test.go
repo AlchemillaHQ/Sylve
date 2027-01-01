@@ -122,11 +122,20 @@ func loadJailOptionRecord(t *testing.T, db *gorm.DB, ctID uint) jailModels.Jail 
 }
 
 func TestManualFstabEditPersistsContent(t *testing.T) {
-	service, _, configPath, _ := newJailOptionsTestService(t, 806, func(jail *jailModels.Jail) {
+	service, _, configPath, root := newJailOptionsTestService(t, 806, func(jail *jailModels.Jail) {
 		jail.Fstab = "generated"
 	})
 
-	const manual = "tmpfs\t/custom/tmp\ttmpfs\trw\t0\t0\n"
+	var outside *FstabOutsideJailError
+	if err := service.ModifyFstab(806, "proc\t/proc\tprocfs\trw\t0\t0\n"); !errors.As(err, &outside) ||
+		outside.Suggested != root+"/proc" {
+		t.Fatalf("a mount point outside the jail: %v", err)
+	}
+	if refused := loadJailOptionRecord(t, service.DB, 806); refused.Fstab != "generated" {
+		t.Fatalf("refused fstab was saved: %q", refused.Fstab)
+	}
+
+	manual := "tmpfs\t" + root + "/tmp\ttmpfs\trw\t0\t0\n"
 	if err := service.ModifyFstab(806, manual); err != nil {
 		t.Fatalf("ModifyFstab failed: %v", err)
 	}
@@ -560,6 +569,36 @@ func TestReconcileLifecycleConfigsMigratesExistingJails(t *testing.T) {
 	}
 }
 
+func TestAllowingProcfsAlsoMountsIt(t *testing.T) {
+	_, _, configPath, _ := newJailOptionsTestService(t, 908, nil)
+	configContent, err := os.ReadFile(configPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		name     string
+		jailType jailModels.JailType
+		options  []string
+		mounts   bool
+	}{
+		{"a FreeBSD jail", jailModels.JailTypeFreeBSD, []string{"allow.mount", "allow.mount.procfs"}, true},
+		{"a Linux jail keeps its linprocfs", jailModels.JailTypeLinux, []string{"allow.mount", "allow.mount.procfs"}, false},
+		{"without the option", jailModels.JailTypeFreeBSD, []string{"allow.mount"}, false},
+	} {
+		next, err := reconcileJailAllowedOptionsConfig(string(configContent), 908, tt.jailType, "", tt.options)
+		if err != nil {
+			t.Fatalf("%s: %v", tt.name, err)
+		}
+		if strings.Contains(next, "\tmount.procfs;") != tt.mounts {
+			t.Errorf("%s: mount.procfs present = %v, want %v\n%s", tt.name, !tt.mounts, tt.mounts, next)
+		}
+		again, err := reconcileJailAllowedOptionsConfig(next, 908, tt.jailType, "", []string{"allow.mount"})
+		if err != nil || strings.Contains(again, "mount.procfs;") {
+			t.Errorf("%s: dropping the option kept mount.procfs: %v\n%s", tt.name, err, again)
+		}
+	}
+}
+
 func TestJailDevFSRuleRemovalReloadsAndPreservesUnrelatedRules(t *testing.T) {
 	if config.IsDevFSDisabled() {
 		t.Skip("DevFS management is disabled in this environment")
@@ -572,7 +611,7 @@ func TestJailDevFSRuleRemovalReloadsAndPreservesUnrelatedRules(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	withRuleset, err := reconcileJailAllowedOptionsConfig(string(configContent), 907, "custom", []string{"allow.mount.devfs"})
+	withRuleset, err := reconcileJailAllowedOptionsConfig(string(configContent), 907, jailModels.JailTypeFreeBSD, "custom", []string{"allow.mount.devfs"})
 	if err != nil {
 		t.Fatal(err)
 	}

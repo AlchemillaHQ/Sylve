@@ -16,6 +16,7 @@ import (
 
 	"github.com/alchemillahq/sylve/internal"
 	jailServiceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services/jail"
+	"github.com/alchemillahq/sylve/internal/services/jail"
 	"github.com/alchemillahq/sylve/pkg/utils"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -134,7 +135,7 @@ func classifyJailOptionError(err error) (int, string) {
 		"start_order_must_be_greater_than_or_equal_to_0", "exec_timeout_out_of_range",
 		"invalid_jail_allowed_options",
 		"invalid_jail_metadata", "invalid_lifecycle_hooks", "lifecycle_hook_script_required",
-		"reserved_jail_option_marker", "jail_network_option_not_allowed"):
+		"reserved_jail_option_marker", "jail_network_option_not_allowed", "fstab_mountpoint_outside_jail"):
 		return http.StatusBadRequest, firstJailOptionErrorCode(err)
 	case utils.HasErrorCode(codes, "replication_lease_not_owned"):
 		return http.StatusForbidden, "replication_lease_not_owned"
@@ -154,10 +155,15 @@ func classifyJailOptionError(err error) (int, string) {
 
 func writeJailOptionError(c *gin.Context, err error) {
 	status, message := classifyJailOptionError(err)
+	var data any
+	var outside *jail.FstabOutsideJailError
+	if errors.As(err, &outside) {
+		data = gin.H{"mountPoint": outside.MountPoint, "suggested": outside.Suggested, "root": outside.Root}
+	}
 	c.JSON(status, internal.APIResponse[any]{
 		Status:  "error",
 		Message: message,
-		Data:    nil,
+		Data:    data,
 		Error:   err.Error(),
 	})
 }

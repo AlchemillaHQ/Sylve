@@ -705,9 +705,14 @@ func normalizeJailAllowedOptions(options []string) ([]string, error) {
 	return normalized, nil
 }
 
+func mountsProcfs(jailType jailModels.JailType, options []string) bool {
+	return jailType != jailModels.JailTypeLinux && slices.Contains(options, "allow.mount.procfs")
+}
+
 func reconcileJailAllowedOptionsConfig(
 	content string,
 	ctID uint,
+	jailType jailModels.JailType,
 	devFSRules string,
 	options []string,
 ) (string, error) {
@@ -727,7 +732,8 @@ func reconcileJailAllowedOptionsConfig(
 			continue
 		}
 		if !inAdditional {
-			if isManagedAllowedOptionLine(trimmed) || trimmed == "mount.devfs;" || managedDevFSRulesetLine(line, ctID) {
+			if isManagedAllowedOptionLine(trimmed) || trimmed == "mount.devfs;" || trimmed == "mount.procfs;" ||
+				managedDevFSRulesetLine(line, ctID) {
 				continue
 			}
 		}
@@ -749,6 +755,9 @@ func reconcileJailAllowedOptionsConfig(
 		} else {
 			block = append(block, fmt.Sprintf("\tdevfs_ruleset=%d;", ctID))
 		}
+	}
+	if mountsProcfs(jailType, options) {
+		block = append(block, "\tmount.procfs;")
 	}
 	return insertJailConfigBlock(cleaned, strings.Join(block, "\n"), true)
 }
@@ -1080,6 +1089,11 @@ func (s *Service) ModifyWakeOnLan(ctID uint, enabled bool) error {
 
 func (s *Service) ModifyFstab(ctID uint, fstab string) error {
 	return s.mutateJailOption(ctID, func(jail *jailModels.Jail) error {
+		if root, rootErr := s.resolveJailRoot(context.Background(), jail); rootErr == nil {
+			if err := checkFstabInsideRoot(fstab, root); err != nil {
+				return err
+			}
+		}
 		configPath, currentConfig, err := s.loadJailOptionConfig(ctID)
 		if err != nil {
 			return err
@@ -1266,7 +1280,7 @@ func (s *Service) ModifyAllowedOptions(ctID uint, options []string) error {
 		if err != nil {
 			return err
 		}
-		nextConfig, err := reconcileJailAllowedOptionsConfig(currentConfig, ctID, jail.DevFSRuleset, normalized)
+		nextConfig, err := reconcileJailAllowedOptionsConfig(currentConfig, ctID, jail.Type, jail.DevFSRuleset, normalized)
 		if err != nil {
 			return err
 		}

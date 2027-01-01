@@ -11,6 +11,7 @@ package jail
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"testing"
 	"time"
 
@@ -50,6 +51,34 @@ func TestRebaseTemplateFstabOnlyChangesContainedDestinations(t *testing.T) {
 	}
 	if got != expected {
 		t.Fatalf("rebased fstab mismatch\ngot:\n%s\nwant:\n%s", got, expected)
+	}
+}
+
+func TestFstabMountPointsStayInsideTheJail(t *testing.T) {
+	root := "/zroot/sylve/jails/121"
+	for _, tt := range []struct {
+		name, fstab, mountPoint, suggested string
+	}{
+		{"nothing", "", "", ""},
+		{"comments and blank lines", "# proc /proc procfs rw 0 0\n\n", "", ""},
+		{"inside the root", "proc /zroot/sylve/jails/121/proc procfs rw 0 0\n/data /zroot/sylve/jails/121/mnt/data nullfs ro 0 0", "", ""},
+		{"the root itself", "tank/root /zroot/sylve/jails/121 nullfs rw 0 0", "", ""},
+		{"a path inside the jail", "proc /proc procfs rw 0 0", "/proc", root + "/proc"},
+		{"a neighbouring jail", "proc /zroot/sylve/jails/1210/proc procfs rw 0 0", "/zroot/sylve/jails/1210/proc", root + "/zroot/sylve/jails/1210/proc"},
+		{"climbing out", "tmpfs /zroot/sylve/jails/121/../122/tmp tmpfs rw 0 0", "/zroot/sylve/jails/122/tmp", root + "/zroot/sylve/jails/122/tmp"},
+		{"an escaped space", `/data /zroot/sylve/jails/121/my\040data nullfs ro 0 0`, "", ""},
+	} {
+		err := checkFstabInsideRoot(tt.fstab, root)
+		var outside *FstabOutsideJailError
+		if tt.mountPoint == "" {
+			if err != nil {
+				t.Errorf("%s: %v", tt.name, err)
+			}
+			continue
+		}
+		if !errors.As(err, &outside) || outside.MountPoint != tt.mountPoint || outside.Suggested != tt.suggested || outside.Root != root {
+			t.Errorf("%s: %v, want %s should be %s", tt.name, err, tt.mountPoint, tt.suggested)
+		}
 	}
 }
 

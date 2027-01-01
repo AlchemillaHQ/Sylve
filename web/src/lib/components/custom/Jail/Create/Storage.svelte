@@ -11,7 +11,11 @@
 	import { fstabPlaceholder } from '$lib/utils/placeholders';
 	import { toast } from 'svelte-sonner';
 	import * as Select from '$lib/components/ui/select/index.js';
-	import { generateSimpleLinuxFSTab, resolveJailRootPreview } from '$lib/utils/jail/jail';
+	import {
+		fstabOutsideRoot,
+		generateSimpleLinuxFSTab,
+		resolveJailRootPreview
+	} from '$lib/utils/jail/jail';
 	import { watch } from 'runed';
 	import { formatBytesBinary } from '$lib/utils/bytes';
 	import Bootstrap from './Bootstrap.svelte';
@@ -269,16 +273,30 @@
 	</div>
 
 	{#if enableFstabInput}
+		{@const outside = jailRoot ? fstabOutsideRoot(fstab, jailRoot) : null}
 		<div>
 			<CustomValueInput
 				label="FStab Entries"
-				placeholder={fstabPlaceholder}
+				placeholder={jailRoot ? `proc  ${jailRoot}/proc  procfs  rw  0  0` : fstabPlaceholder}
 				type="textarea"
 				textAreaClasses="min-h-40 text-xs/6"
 				bind:value={fstab}
 				classes="flex-1 space-y-1 text-xs/6 mb-2"
 				onChange={markFstabManual}
 			/>
+			<p class="text-muted-foreground mb-2 text-xs">
+				{#if jailRoot}
+					Mount points are host paths inside the jail's root, {jailRoot}.
+				{:else}
+					Mount points are host paths inside the jail's root.
+				{/if}
+			</p>
+			{#if outside}
+				<p class="mb-2 text-xs text-red-500">
+					Mount points are host paths, so {outside.mountPoint} would be mounted on the host. For the jail's
+					{outside.mountPoint}, use {outside.suggested}.
+				</p>
+			{/if}
 
 			<Select.Root type="single" value={fstabMode} onValueChange={setFstabMode}>
 				<Select.Trigger class="h-8 w-full">

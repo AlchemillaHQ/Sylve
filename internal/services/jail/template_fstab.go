@@ -125,6 +125,35 @@ func disableUnresolvedTemplateFstab(fstab string) string {
 		strings.Join(lines, "\n")
 }
 
+type FstabOutsideJailError struct {
+	MountPoint string
+	Suggested  string
+	Root       string
+}
+
+func (e *FstabOutsideJailError) Error() string {
+	return fmt.Sprintf("fstab_mountpoint_outside_jail: %s should be %s", e.MountPoint, e.Suggested)
+}
+
+func checkFstabInsideRoot(fstab, root string) error {
+	root = path.Clean(root)
+	if root == "/" {
+		return nil
+	}
+	for _, line := range strings.Split(fstab, "\n") {
+		start, end, ok := fstabDestinationRange(line)
+		if !ok {
+			continue
+		}
+		destination := path.Clean(decodeFstabField(line[start:end]))
+		if destination == root || strings.HasPrefix(destination, root+"/") {
+			continue
+		}
+		return &FstabOutsideJailError{MountPoint: destination, Suggested: path.Join(root, destination), Root: root}
+	}
+	return nil
+}
+
 // RebaseFstab moves every mount destination under sourceRoot to the same
 // place under targetRoot, for a jail whose root now mounts elsewhere.
 func RebaseFstab(fstab, sourceRoot, targetRoot string) (string, error) {

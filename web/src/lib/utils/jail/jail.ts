@@ -308,6 +308,40 @@ export function generateSimpleLinuxFSTab(jailRoot: string): string {
 	return entries.map((e) => `${e.fs}\t${e.mp}\t${e.type}\t${e.opts}\t0\t0`).join('\n') + '\n';
 }
 
+function cleanFstabPath(value: string): string {
+	const parts: string[] = [];
+	for (const part of value.split('/')) {
+		if (!part || part === '.') continue;
+		if (part === '..') parts.pop();
+		else parts.push(part);
+	}
+	return `/${parts.join('/')}`;
+}
+
+function decodeFstabField(value: string): string {
+	return value.replace(/\\([0-3][0-7]{2})/g, (_, octal: string) =>
+		String.fromCharCode(parseInt(octal, 8))
+	);
+}
+
+export function fstabOutsideRoot(
+	fstab: string,
+	root: string
+): { mountPoint: string; suggested: string } | null {
+	const base = cleanFstabPath(root);
+	if (base === '/') return null;
+	for (const line of fstab.split('\n')) {
+		const fields = line.trim().split(/[ \t]+/);
+		if (!fields[0] || fields[0].startsWith('#') || !fields[1] || fields[1].startsWith('#')) {
+			continue;
+		}
+		const mountPoint = cleanFstabPath(decodeFstabField(fields[1]));
+		if (mountPoint === base || mountPoint.startsWith(`${base}/`)) continue;
+		return { mountPoint, suggested: cleanFstabPath(`${base}/${mountPoint}`) };
+	}
+	return null;
+}
+
 export function defaultJailAllowedOptions(
 	jailType: 'freebsd' | 'linux',
 	devFSDisabled: boolean

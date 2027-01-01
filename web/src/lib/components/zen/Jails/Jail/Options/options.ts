@@ -45,6 +45,17 @@ const PROBLEMS: Record<string, Problem> = {
 };
 
 export function optionProblem(response: APIResponse, fallback: string): Problem {
+	const data = response.data as { mountPoint?: unknown; suggested?: unknown } | null | undefined;
+	if (
+		vmCode(response) === 'fstab_mountpoint_outside_jail' &&
+		typeof data?.mountPoint === 'string' &&
+		typeof data?.suggested === 'string'
+	) {
+		return {
+			field: 'text',
+			message: `Mount points are host paths, so ${data.mountPoint} would be mounted on the host. For the jail’s ${data.mountPoint}, use ${data.suggested}.`
+		};
+	}
 	return PROBLEMS[vmCode(response)] ?? { message: jailError(response, fallback) };
 }
 
