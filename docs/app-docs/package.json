@@ -9,7 +9,7 @@
         "prestart": "node scripts/ensure-astro-compiler.mjs",
         "start": "astro dev",
         "prebuild": "node scripts/ensure-astro-compiler.mjs",
-        "build": "astro build && node scripts/check-search-index.mjs",
+        "build": "astro build && node scripts/check-search-index.mjs && node scripts/add-demo.mjs",
         "prepreview": "node scripts/ensure-astro-compiler.mjs",
         "preview": "astro preview",
         "preastro": "node scripts/ensure-astro-compiler.mjs",

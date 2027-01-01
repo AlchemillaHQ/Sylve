@@ -5,10 +5,11 @@
   // The demo root redirects to the interface's home page (Zen by default).
   // In dev the demo runs on port 6173 (see scripts/dev.mjs) of whichever host
   // serves the docs, so it is resolved in the browser; `localhost` would break
-  // for remote browsers.
+  // for remote browsers. The deployed docs serve the demo themselves, starting
+  // at Zen's home page (see worker.js).
   let demoUrl = $state<string>(
     import.meta.env.PUBLIC_SYLVE_DEMO_URL ||
-      (import.meta.env.DEV ? "" : "https://demo.sylve.io/"),
+      (import.meta.env.DEV ? "" : "/leto/summary"),
   );
 
   const designWidth = 1440;

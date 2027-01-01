@@ -3,8 +3,11 @@
   "compatibility_date": "2025-03-10",
   "workers_dev": false,
   "preview_urls": false,
+  // Serves the live demo's routes; see worker.js.
+  "main": "./worker.js",
   "assets": {
-    "directory": "./dist"
+    "directory": "./dist",
+    "binding": "ASSETS"
   },
   "env": {
     "staging": {
