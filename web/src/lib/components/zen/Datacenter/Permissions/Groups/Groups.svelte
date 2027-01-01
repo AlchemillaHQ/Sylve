@@ -19,6 +19,7 @@ under sponsorship from the FreeBSD Foundation.
 	import MenuAction from '$lib/components/zen/Storage/Disks/MenuAction.svelte';
 	import { loadPermissions, permissions } from '$lib/stores/permissions.svelte';
 	import type { ACLGroup } from '$lib/types/auth';
+	import { plural } from '$lib/utils';
 	import { createColumnHelper, renderSnippet, type Row } from '@tanstack/svelte-table';
 	import { untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
@@ -27,6 +28,7 @@ under sponsorship from the FreeBSD Foundation.
 	import { failure, type Outcome } from '../../Backups/shared';
 	import AccessCell from '../AccessCell.svelte';
 	import {
+		choosesPropagation,
 		displayName,
 		groupAccess,
 		losingAccess,
@@ -35,7 +37,7 @@ under sponsorship from the FreeBSD Foundation.
 		place,
 		userError,
 		type Member
-	} from '../access';
+	} from '../access.svelte';
 	import { useAccessData, type AccessSeeds } from '../data.svelte';
 	import Editor from './Editor.svelte';
 
@@ -65,13 +67,13 @@ under sponsorship from the FreeBSD Foundation.
 	}
 
 	function count(n: number): string {
-		return n === 0 ? 'No members' : n === 1 ? '1 member' : `${n} members`;
+		return n === 0 ? 'No members' : plural(n, ['# member', '# members']);
 	}
 
 	async function remove(group: ACLGroup): Promise<Outcome> {
 		const response = await deleteACLGroup(group.name).catch(() => null);
 		if (response?.status === 'success') {
-			toast.success(`${group.name} deleted`, { position: 'bottom-center' });
+			toast.success(`Deleted ${group.name}`, { position: 'bottom-center' });
 			void data.refresh();
 			void loadPermissions(true);
 			return { error: '' };
@@ -203,15 +205,20 @@ under sponsorship from the FreeBSD Foundation.
 			<Tooltip.Root delayDuration={150}>
 				<Tooltip.Trigger>
 					{#snippet child({ props })}
+						{@const shown = list
+							.slice(0, SHOWN)
+							.map((member) => member.name)
+							.join(', ')}
 						<button
 							{...props}
 							type="button"
 							class="focus-visible:ring-ring max-w-full cursor-help truncate rounded-sm text-left underline decoration-dotted underline-offset-4 focus-visible:ring-2 focus-visible:outline-none"
 						>
-							{list
-								.slice(0, SHOWN)
-								.map((member) => member.name)
-								.join(', ')}{list.length > SHOWN ? ` +${list.length - SHOWN} more` : ''}
+							{#if list.length > SHOWN}
+								{shown} +{list.length - SHOWN} more
+							{:else}
+								{shown}
+							{/if}
 						</button>
 					{/snippet}
 				</Tooltip.Trigger>
@@ -410,33 +417,46 @@ under sponsorship from the FreeBSD Foundation.
 			onClose={() => (dialog = null)}
 		>
 			<span class="block">
-				<span class="text-foreground font-semibold break-all">{group.name}</span> is deleted. Its
-				members keep their accounts{grants.length ? ' but lose what the group gave them' : ''}.
+				{#if grants.length}
+					<span class="text-foreground font-semibold break-all">{group.name}</span> is deleted. Its members
+					keep their accounts but lose what the group gave them.
+				{:else}
+					<span class="text-foreground font-semibold break-all">{group.name}</span> is deleted. Its members
+					keep their accounts.
+				{/if}
 			</span>
 			{#if grants.length}
 				<span class="block">
-					{grants.length === 1 ? 'This grant is' : `These ${grants.length} grants are`} removed:
+					{plural(grants.length, ['This grant is removed:', 'These # grants are removed:'])}
 				</span>
 				<ul class="text-foreground list-disc space-y-0.5 pl-5">
 					{#each grants as entry, index (index)}
 						<li>
-							{entry.role} · {place(entry.path, nodes, data.resources ?? [])}{entry.propagate
-								? ''
-								: ' only'}
+							{entry.role} · {place(entry.path, nodes, data.resources ?? [])}
+							{#if !entry.propagate && choosesPropagation(entry.path)}(this level only){/if}
 						</li>
 					{/each}
 				</ul>
 			{/if}
 			{#if links.length}
+				{@const from = links.map((link) => `${link.realm} (${link.claim})`).join(', ')}
 				<span class="block">
-					{links.map((link) => `${link.realm} (${link.claim})`).join(', ')}
-					{links.length === 1 ? 'stops' : 'stop'} adding users to it.
+					{#if links.length === 1}
+						Its group link from {from} is removed from the realm.
+					{:else}
+						Its group links from {from} are removed from their realms.
+					{/if}
 				</span>
 			{/if}
 			{#if losing.length}
 				<span class="block">
-					<span class="text-foreground font-medium">{losing.map(displayName).join(', ')}</span>
-					{losing.length === 1 ? 'loses' : 'lose'} all access, because this group was their only way in.
+					{#if losing.length === 1}
+						<span class="text-foreground font-medium">{displayName(losing[0])}</span> loses all access,
+						because this group was their only way in.
+					{:else}
+						<span class="text-foreground font-medium">{losing.map(displayName).join(', ')}</span> lose
+						all access, because this group was their only way in.
+					{/if}
 				</span>
 			{/if}
 		</Confirm>

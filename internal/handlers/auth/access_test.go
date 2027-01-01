@@ -164,3 +164,44 @@ func TestCredentialChangesNeedEverythingTheTargetHolds(t *testing.T) {
 		}
 	}
 }
+
+func TestNoOneDeletesOrLocksTheirOwnAccount(t *testing.T) {
+	svc := newTestAuthService(t)
+	if err := svc.DB.AutoMigrate(&models.Migrations{}); err != nil {
+		t.Fatal(err)
+	}
+	erin := models.User{Username: "erin", Source: "local"}
+	frank := models.User{Username: "frank", Source: "local"}
+	records := []any{&erin, &frank, &models.Migrations{Name: "rbac_admin_grants"},
+		&clusterModels.ACLGrant{Path: "/", SubjectType: clusterModels.ACLSubjectUser, Subject: "erin@sylve", Role: authService.RoleAdministrator, Propagate: true},
+	}
+	for _, record := range records {
+		if err := svc.DB.Create(record).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	gin.SetMode(gin.TestMode)
+	router := gin.New()
+	router.Use(func(c *gin.Context) { c.Set("UserID", erin.ID) })
+	router.PUT("/auth/users/:userId", EditUserHandler(svc))
+	router.DELETE("/auth/users/:userId", DeleteUserHandler(svc))
+
+	user := func(u models.User) string { return fmt.Sprintf("/auth/users/%d", u.ID) }
+	for _, tt := range []struct {
+		name, method, path string
+		body               any
+		want               int
+		code               string
+	}{
+		{"locking herself", http.MethodPut, user(erin), map[string]any{"username": "erin", "locked": true}, http.StatusConflict, "cannot_lock_self"},
+		{"deleting herself", http.MethodDelete, user(erin), nil, http.StatusConflict, "cannot_delete_self"},
+		{"editing herself", http.MethodPut, user(erin), map[string]any{"username": "erin", "fullName": "Erin"}, http.StatusOK, ""},
+		{"locking someone else", http.MethodPut, user(frank), map[string]any{"username": "frank", "locked": true}, http.StatusOK, ""},
+		{"deleting someone else", http.MethodDelete, user(frank), nil, http.StatusOK, ""},
+	} {
+		w := performJSON(t, router, tt.method, tt.path, tt.body)
+		if w.Code != tt.want || !strings.Contains(w.Body.String(), tt.code) {
+			t.Errorf("%s: %d %s, want %d %s", tt.name, w.Code, w.Body, tt.want, tt.code)
+		}
+	}
+}

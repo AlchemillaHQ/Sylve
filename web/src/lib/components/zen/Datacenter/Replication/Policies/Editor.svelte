@@ -33,7 +33,7 @@ under sponsorship from the FreeBSD Foundation.
 	import { CUSTOM, cronIssue, cronOf, MANUAL } from '../../Backups/Jobs/jobs.svelte';
 	import { technicalDetail } from '../../Backups/shared';
 	import Picker from '../../Permissions/Picker.svelte';
-	import type { Option } from '../../Permissions/access';
+	import type { Option } from '../../Permissions/access.svelte';
 	import type { ReplicationData } from '../data.svelte';
 	import {
 		descriptionTooLong,

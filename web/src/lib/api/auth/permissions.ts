@@ -36,10 +36,21 @@ export async function listRoles(): Promise<Role[] | APIResponse> {
 	});
 }
 
-export async function setRole(name: string, privileges: string[]): Promise<APIResponse> {
-	return await apiRequest(`/auth/roles/${encodeURIComponent(name)}`, APIResponseSchema, 'PUT', {
-		privileges
-	});
+function createOnly(path: string, create: boolean): string {
+	return create ? `${path}?create=true` : path;
+}
+
+export async function setRole(
+	name: string,
+	privileges: string[],
+	create = false
+): Promise<APIResponse> {
+	return await apiRequest(
+		createOnly(`/auth/roles/${encodeURIComponent(name)}`, create),
+		APIResponseSchema,
+		'PUT',
+		{ privileges }
+	);
 }
 
 export async function deleteRole(name: string): Promise<APIResponse> {
@@ -52,14 +63,16 @@ export async function listACLGroups(): Promise<ACLGroup[] | APIResponse> {
 	});
 }
 
-export async function setACLGroup(name: string, members: string[]): Promise<APIResponse> {
+export async function setACLGroup(
+	name: string,
+	members: string[],
+	create = false
+): Promise<APIResponse> {
 	return await apiRequest(
-		`/auth/acl-groups/${encodeURIComponent(name)}`,
+		createOnly(`/auth/acl-groups/${encodeURIComponent(name)}`, create),
 		APIResponseSchema,
 		'PUT',
-		{
-			members
-		}
+		{ members }
 	);
 }
 
@@ -78,15 +91,31 @@ export async function listRealms(): Promise<AuthRealm[] | APIResponse> {
 }
 
 // clientSecret: undefined keeps the stored secret, '' clears it.
-export async function setRealm(realm: AuthRealm, clientSecret?: string): Promise<APIResponse> {
+export async function setRealm(
+	realm: AuthRealm,
+	clientSecret?: string,
+	create = false
+): Promise<APIResponse> {
 	return await apiRequest(
-		`/auth/realms/${encodeURIComponent(realm.name)}`,
+		createOnly(`/auth/realms/${encodeURIComponent(realm.name)}`, create),
 		APIResponseSchema,
 		'PUT',
 		{
 			...realm,
 			clientSecret
 		}
+	);
+}
+
+export async function setRealmState(
+	name: string,
+	state: { enabled?: boolean; default?: boolean }
+): Promise<APIResponse> {
+	return await apiRequest(
+		`/auth/realms/${encodeURIComponent(name)}`,
+		APIResponseSchema,
+		'PATCH',
+		state
 	);
 }
 

@@ -9,7 +9,7 @@ under sponsorship from the FreeBSD Foundation.
 -->
 
 <script lang="ts">
-	import { deleteRealm, setRealm } from '$lib/api/auth/permissions';
+	import { deleteRealm, setRealmState } from '$lib/api/auth/permissions';
 	import * as Breadcrumb from '$lib/components/ui/breadcrumb/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
@@ -18,6 +18,7 @@ under sponsorship from the FreeBSD Foundation.
 	import type { DataTableFeatures } from '$lib/components/zen/DataTable/features';
 	import MenuAction from '$lib/components/zen/Storage/Disks/MenuAction.svelte';
 	import type { AuthRealm, User } from '$lib/types/auth';
+	import { plural } from '$lib/utils';
 	import { createColumnHelper, renderSnippet, type Row } from '@tanstack/svelte-table';
 	import { untrack } from 'svelte';
 	import { SvelteMap } from 'svelte/reactivity';
@@ -26,7 +27,7 @@ under sponsorship from the FreeBSD Foundation.
 	import Confirm from '../../Backups/Confirm.svelte';
 	import Dot from '../../Backups/Dot.svelte';
 	import { failure, type Outcome } from '../../Backups/shared';
-	import { displayName, userError } from '../access';
+	import { displayName, userError } from '../access.svelte';
 	import { useAccessData, type AccessSeeds } from '../data.svelte';
 	import AddUser from './AddUser.svelte';
 	import Editor from './Editor.svelte';
@@ -41,6 +42,7 @@ under sponsorship from the FreeBSD Foundation.
 
 	let realms = $derived(data.realms);
 	let block = $derived(data.canGrant ? '' : 'You don’t have permission to change realms');
+	let viewOnly = $derived(!data.canGrant);
 	let current = $derived(
 		dialog && dialog.kind !== 'create'
 			? (realms?.find((realm) => realm.name === (dialog as { name: string }).name) ?? null)
@@ -69,13 +71,13 @@ under sponsorship from the FreeBSD Foundation.
 
 	async function update(
 		realm: AuthRealm,
-		change: Partial<AuthRealm>,
+		change: { enabled?: boolean; default?: boolean },
 		doing: string,
 		done: string
 	): Promise<Outcome> {
 		busy.set(realm.name, doing);
 		try {
-			const response = await setRealm({ ...realm, ...change }).catch(() => null);
+			const response = await setRealmState(realm.name, change).catch(() => null);
 			if (response?.status === 'success') {
 				toast.success(done, { position: 'bottom-center' });
 				return { error: '' };
@@ -90,7 +92,9 @@ under sponsorship from the FreeBSD Foundation.
 	function report(realm: AuthRealm, outcome: Promise<Outcome>) {
 		void outcome.then((result) => {
 			if (result.error && !data.destroyed) {
-				toast.error(`${realm.label || realm.name}: ${result.error}`, { position: 'bottom-center' });
+				toast.error(`Realm ${realm.label || realm.name}: ${result.error}`, {
+					position: 'bottom-center'
+				});
 			}
 		});
 	}
@@ -98,7 +102,7 @@ under sponsorship from the FreeBSD Foundation.
 	async function remove(realm: AuthRealm): Promise<Outcome> {
 		const response = await deleteRealm(realm.name).catch(() => null);
 		if (response?.status === 'success') {
-			toast.success(`${realm.label || realm.name} deleted`, { position: 'bottom-center' });
+			toast.success(`Deleted ${realm.label || realm.name}`, { position: 'bottom-center' });
 			void data.refresh();
 			return { error: '' };
 		}
@@ -188,9 +192,9 @@ under sponsorship from the FreeBSD Foundation.
 				}}
 			>
 				<MenuAction
-					label="Edit"
-					icon="icon-[lucide--pencil]"
-					blocked={blocked(realm)}
+					label={viewOnly ? 'View' : 'Edit'}
+					icon={viewOnly ? 'icon-[lucide--eye]' : 'icon-[lucide--pencil]'}
+					blocked={viewOnly ? '' : blocked(realm)}
 					onSelect={() => (dialog = { kind: 'edit', name: realm.name })}
 				/>
 				<MenuAction
@@ -215,7 +219,7 @@ under sponsorship from the FreeBSD Foundation.
 								realm,
 								{ default: true },
 								'Saving…',
-								`${realm.label || realm.name} is now the default on the sign-in page`
+								`Made ${realm.label || realm.name} the default on the sign-in page`
 							)
 						)}
 				/>
@@ -232,7 +236,7 @@ under sponsorship from the FreeBSD Foundation.
 									realm,
 									{ enabled: true },
 									'Enabling…',
-									`${realm.label || realm.name} enabled`
+									`Enabled ${realm.label || realm.name}`
 								)
 							);
 					}}
@@ -253,13 +257,15 @@ under sponsorship from the FreeBSD Foundation.
 {#snippet nameCell(realm: AuthRealm)}
 	<div class="grid grid-cols-[minmax(0,1fr)] justify-items-start">
 		<span class="flex max-w-full min-w-0 items-center gap-2">
-			{#if blocked(realm)}
+			{#if !viewOnly && blocked(realm)}
 				<span class="truncate font-medium">{realm.label || realm.name}</span>
 			{:else}
 				<button
 					type="button"
 					class="focus-visible:ring-ring text-zen-highlight-foreground min-w-0 cursor-pointer truncate rounded-sm text-left font-medium underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none"
-					aria-label="Edit {realm.label || realm.name}"
+					aria-label={viewOnly
+						? `View ${realm.label || realm.name}`
+						: `Edit ${realm.label || realm.name}`}
 					aria-haspopup="dialog"
 					onclick={() => (dialog = { kind: 'edit', name: realm.name })}
 				>
@@ -282,7 +288,8 @@ under sponsorship from the FreeBSD Foundation.
 	<div class="grid grid-cols-[minmax(0,1fr)]">
 		<span class="truncate" title={realm.issuer}>{host(realm)}</span>
 		<span class="text-muted-foreground truncate text-xs">
-			<span class="font-mono">{realm.clientId}</span>{realm.hasSecret ? '' : ' · public client'}
+			<span class="font-mono">{realm.clientId}</span>{#if !realm.hasSecret}
+				· public client{/if}
 		</span>
 	</div>
 {/snippet}
@@ -297,7 +304,7 @@ under sponsorship from the FreeBSD Foundation.
 				class="truncate {list.length ? '' : 'text-muted-foreground'}"
 				title={list.map(displayName).join(', ')}
 			>
-				{list.length === 0 ? 'None' : list.length === 1 ? '1 user' : `${list.length} users`}
+				{list.length === 0 ? 'None' : plural(list.length, ['# user', '# users'])}
 			</span>
 		{/if}
 		<span class="text-muted-foreground truncate text-xs">
@@ -319,7 +326,7 @@ under sponsorship from the FreeBSD Foundation.
 							type="button"
 							class="focus-visible:ring-ring max-w-full cursor-help truncate rounded-sm text-left underline decoration-dotted underline-offset-4 focus-visible:ring-2 focus-visible:outline-none"
 						>
-							{realm.groupMappings.length === 1 ? '1 Link' : `${realm.groupMappings.length} Links`}
+							{plural(realm.groupMappings.length, ['# Link', '# Links'])}
 						</button>
 					{/snippet}
 				</Tooltip.Trigger>
@@ -477,7 +484,13 @@ under sponsorship from the FreeBSD Foundation.
 {:else if dialog && current}
 	{@const realm = current}
 	{#if dialog.kind === 'edit'}
-		<Editor {realm} {data} onClose={() => (dialog = null)} onDone={() => void data.loadRealms()} />
+		<Editor
+			{realm}
+			{data}
+			readOnly={viewOnly}
+			onClose={() => (dialog = null)}
+			onDone={() => void data.loadRealms()}
+		/>
 	{:else if dialog.kind === 'user'}
 		<AddUser
 			{realm}
@@ -493,7 +506,7 @@ under sponsorship from the FreeBSD Foundation.
 			action="Disable Realm"
 			busy="Disabling…"
 			onConfirm={() =>
-				update(realm, { enabled: false }, 'Disabling…', `${realm.label || realm.name} disabled`)}
+				update(realm, { enabled: false }, 'Disabling…', `Disabled ${realm.label || realm.name}`)}
 			onClose={() => (dialog = null)}
 		>
 			<span class="block">
@@ -520,10 +533,16 @@ under sponsorship from the FreeBSD Foundation.
 			onClose={() => (dialog = null)}
 		>
 			<span class="block">
-				<span class="text-foreground font-semibold break-all">{realm.label || realm.name}</span> is
-				removed from Sylve{list.length
-					? `, along with its ${list.length === 1 ? 'user' : `${list.length} users`} and their grants and group memberships:`
-					: '. It has no users.'}
+				{#if list.length === 1}
+					<span class="text-foreground font-semibold break-all">{realm.label || realm.name}</span> is
+					removed from Sylve, along with its user and their grants and group memberships:
+				{:else if list.length}
+					<span class="text-foreground font-semibold break-all">{realm.label || realm.name}</span>
+					is removed from Sylve, along with its {list.length} users and their grants and group memberships:
+				{:else}
+					<span class="text-foreground font-semibold break-all">{realm.label || realm.name}</span> is
+					removed from Sylve. It has no users.
+				{/if}
 			</span>
 			{#if list.length}
 				<ul class="text-foreground list-disc space-y-0.5 pl-5">

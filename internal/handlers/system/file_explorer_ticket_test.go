@@ -17,6 +17,7 @@ import (
 
 	"github.com/alchemillahq/sylve/internal"
 	"github.com/alchemillahq/sylve/internal/db/models"
+	clusterModels "github.com/alchemillahq/sylve/internal/db/models/cluster"
 	"github.com/alchemillahq/sylve/internal/handlers/middleware"
 	systemServiceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services/system"
 	authService "github.com/alchemillahq/sylve/internal/services/auth"
@@ -28,7 +29,7 @@ import (
 
 func ticketTestRouter(t *testing.T) (*gin.Engine, string) {
 	t.Helper()
-	database := testutil.NewSQLiteTestDB(t, &models.User{}, &models.Group{}, &models.Token{}, &models.SystemSecrets{})
+	database := testutil.NewSQLiteTestDB(t, &models.User{}, &models.Group{}, &models.Token{}, &models.SystemSecrets{}, &clusterModels.SylveUser{})
 	if err := database.Create(&models.SystemSecrets{Name: "JWTSecret", Data: "test-jwt-secret"}).Error; err != nil {
 		t.Fatal(err)
 	}

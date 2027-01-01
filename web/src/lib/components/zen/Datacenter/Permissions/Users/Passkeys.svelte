@@ -34,7 +34,7 @@ under sponsorship from the FreeBSD Foundation.
 	import { typing } from '../../../typing.svelte';
 	import BlockedButton from '../../Backups/BlockedButton.svelte';
 	import { technicalDetail } from '../../Backups/shared';
-	import { displayName, userError } from '../access';
+	import { displayName, userError } from '../access.svelte';
 
 	let {
 		user,
@@ -78,7 +78,7 @@ under sponsorship from the FreeBSD Foundation.
 	);
 	let block = $derived.by(() => {
 		if (!owner.passkeyEligible) return 'Only accounts with a Sylve password can have passkeys';
-		if (noAccess) return `${name} has no access, so they can’t sign in with a passkey yet`;
+		if (noAccess) return `Without access, ${name} can’t sign in with a passkey yet`;
 		if (!isDemoMode && !isPasskeySupported()) {
 			return 'Passkeys need Sylve to be opened over HTTPS in a browser that supports them';
 		}
@@ -310,7 +310,11 @@ under sponsorship from the FreeBSD Foundation.
 						</div>
 					{:else if passkeys.length === 0}
 						<p class="text-muted-foreground px-3 py-2.5 text-sm">
-							{self ? 'You have' : `${name} has`} no passkeys yet.
+							{#if self}
+								You have no passkeys yet.
+							{:else}
+								{name} has no passkeys yet.
+							{/if}
 						</p>
 					{:else}
 						<ul class="divide-y">

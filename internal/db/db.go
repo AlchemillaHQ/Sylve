@@ -364,6 +364,10 @@ func setupConfiguredAdminWithHasher(
 
 	if result.Error != nil {
 		if errors.Is(result.Error, gorm.ErrRecordNotFound) {
+			if adminCfg.Password == "" {
+				logger.L.Error().Str("username", username).Str("outcome", "rejected_empty_password").Msg("admin_password_configuration")
+				return fmt.Errorf("admin.password in config.json is needed to create the admin user, see config.example.json")
+			}
 			hashed, err := hasher.Hash(adminCfg.Password)
 			if err != nil {
 				logger.L.Error().Err(err).Str("username", username).Msg("admin_password_hash_failed")
@@ -393,9 +397,6 @@ func setupConfiguredAdminWithHasher(
 	}
 
 	updates := map[string]any{}
-	if user.Email != adminCfg.Email {
-		updates["email"] = adminCfg.Email
-	}
 	if !user.Admin {
 		updates["admin"] = true
 	}

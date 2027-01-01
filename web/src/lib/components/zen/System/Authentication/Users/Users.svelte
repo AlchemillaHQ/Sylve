@@ -36,7 +36,12 @@ under sponsorship from the FreeBSD Foundation.
 	import Confirm from '../../../Datacenter/Backups/Confirm.svelte';
 	import Dot from '../../../Datacenter/Backups/Dot.svelte';
 	import type { Outcome } from '../../../Datacenter/Backups/shared';
-	import { accessOf, displayName, isSelf, signedIn } from '../../../Datacenter/Permissions/access';
+	import {
+		accessOf,
+		displayName,
+		isSelf,
+		signedIn
+	} from '../../../Datacenter/Permissions/access.svelte';
 	import Passkeys from '../../../Datacenter/Permissions/Users/Passkeys.svelte';
 	import Toggle from '../../../VMs/Create/Toggle.svelte';
 	import Details from './Details.svelte';

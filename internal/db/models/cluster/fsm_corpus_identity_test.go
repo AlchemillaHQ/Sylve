@@ -375,3 +375,18 @@ func fsmCorpusMembership(b *fsmCorpusBuilder) {
 	b.add("cluster_member", "remove", ClusterMemberRemoval{NodeID: fsmCorpusNodeD})
 	b.add("cluster_member", "remove", ClusterMemberRemoval{NodeID: fsmCorpusNodeD})
 }
+
+func fsmCorpusRealmSessions(b *fsmCorpusBuilder) {
+	staff := AuthRealm{
+		Name: "staff", Label: "Staff", Issuer: "https://idp.example.org/realms/staff", ClientID: "sylve-staff",
+		Scopes: "openid", UsernameClaim: "preferred_username", AutoCreate: true, Enabled: true, SessionHours: 8,
+	}
+	b.add("auth_realm", "set", AuthRealmSet{AuthRealm: staff})
+	b.add("oidc_user", "login", OIDCUser{Realm: "staff", Username: "grace", Subject: "sub-grace", IssuedAt: b.at().Unix()})
+	b.add("auth_realm", "end_sessions", AuthRealm{Name: "staff"})
+	staff.Enabled = false
+	b.add("auth_realm", "set", AuthRealmSet{AuthRealm: staff})
+	b.add("auth_realm", "end_sessions", AuthRealm{Name: "staff"})
+	b.add("auth_realm", "end_sessions", AuthRealm{Name: "nowhere"})
+	b.reject("auth_realm", "end_sessions", AuthRealm{})
+}

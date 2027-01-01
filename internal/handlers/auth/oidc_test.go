@@ -54,7 +54,29 @@ func newOIDCHandlerTest(t *testing.T) (*authService.Service, *gin.Engine) {
 	router.POST("/api/auth/oidc/:realm/start", StartOIDCLoginHandler(svc))
 	router.POST("/api/auth/oidc/callback", OIDCCallbackHandler(svc))
 	router.GET("/api/auth/realms", ListRealmsHandler(svc))
+	router.PUT("/api/auth/realms/:name", SetRealmHandler(svc))
+	router.PATCH("/api/auth/realms/:name", SetRealmStateHandler(svc))
 	return svc, router
+}
+
+func TestRealmStateChangesKeepTheRestOfTheRealm(t *testing.T) {
+	svc, router := newOIDCHandlerTest(t)
+	if rec := serveJSON(router, http.MethodPatch, "/api/auth/realms/company", `{"default":true}`); rec.Code != http.StatusOK {
+		t.Fatalf("make default: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := serveJSON(router, http.MethodPatch, "/api/auth/realms/company", `{"enabled":false}`); rec.Code != http.StatusOK {
+		t.Fatalf("disable: %d %s", rec.Code, rec.Body.String())
+	}
+	realms, err := svc.ListRealms()
+	if err != nil || len(realms) != 1 || realms[0].Enabled || realms[0].IsDefault || !realms[0].HasSecret || realms[0].CACert == "" {
+		t.Fatalf("realms = %+v, %v; want disabled, not Default, the secret and CA kept", realms, err)
+	}
+	if rec := serveJSON(router, http.MethodPatch, "/api/auth/realms/nowhere", `{"enabled":true}`); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "unknown_realm") {
+		t.Fatalf("unknown realm: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := serveJSON(router, http.MethodPut, "/api/auth/realms/company?create=true", `{"issuer":"https://idp.example","clientId":"x"}`); rec.Code != http.StatusConflict {
+		t.Fatalf("a new realm under a taken name: %d %s", rec.Code, rec.Body.String())
+	}
 }
 
 func serveJSON(router *gin.Engine, method, path, body string, cookies ...*http.Cookie) *httptest.ResponseRecorder {

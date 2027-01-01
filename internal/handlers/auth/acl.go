@@ -24,7 +24,7 @@ import (
 )
 
 var aclValidationErrors = []string{
-	"invalid_acl_path", "invalid_acl_subject", "unknown_role", "invalid_role_name", "builtin_role",
+	"invalid_acl_path", "unknown_node", "invalid_acl_subject", "unknown_role", "invalid_role_name", "builtin_role",
 	"role_privileges_required", "unknown_privilege", "unknown_group", "invalid_group_name", "invalid_group_member",
 }
 
@@ -33,6 +33,8 @@ func writeACLError(c *gin.Context, operation string, err error) {
 	switch {
 	case slices.Contains(aclValidationErrors, code) || strings.HasPrefix(code, "unknown_privilege") || strings.HasPrefix(code, "invalid_group_member"):
 		status = http.StatusBadRequest
+	case code == "role_exists" || code == "group_exists":
+		status = http.StatusConflict
 	case code == "acl_writes_unavailable" || errors.Is(err, cluster.ErrClusterProtocolOutdated):
 		status = http.StatusServiceUnavailable
 		if code != "acl_writes_unavailable" {
@@ -155,10 +157,12 @@ type setRoleRequest struct {
 // @Produce json
 // @Security BearerAuth
 // @Param name path string true "Role name"
+// @Param create query bool false "Refuse with role_exists if the role exists"
 // @Param request body setRoleRequest true "Privileges"
 // @Success 200 {object} internal.APIResponse[any] "Role Set"
 // @Failure 400 {object} internal.APIResponse[any] "Bad Request"
 // @Failure 403 {object} internal.APIResponse[any] "Forbidden"
+// @Failure 409 {object} internal.APIResponse[any] "Conflict"
 // @Failure 503 {object} internal.APIResponse[any] "Service Unavailable"
 // @Router /auth/roles/{name} [put]
 func SetRoleHandler(authService *auth.Service) gin.HandlerFunc {
@@ -168,7 +172,16 @@ func SetRoleHandler(authService *auth.Service) gin.HandlerFunc {
 			writeAuthCodeError(c, http.StatusBadRequest, "invalid_request")
 			return
 		}
-		if err := authService.SetRole(c.Request.Context(), c.Param("name"), req.Privileges); err != nil {
+		if !allowHandout(c, authService, func(editor auth.Principal) (string, string, error) {
+			return authService.HandsOutRole(editor, c.Param("name"), req.Privileges)
+		}) {
+			return
+		}
+		set := authService.SetRole
+		if c.Query("create") == "true" {
+			set = authService.CreateRole
+		}
+		if err := set(c.Request.Context(), c.Param("name"), req.Privileges); err != nil {
 			writeACLError(c, "failed_to_set_role", err)
 			return
 		}
@@ -189,6 +202,11 @@ func SetRoleHandler(authService *auth.Service) gin.HandlerFunc {
 // @Router /auth/roles/{name} [delete]
 func DeleteRoleHandler(authService *auth.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
+		if !allowHandout(c, authService, func(editor auth.Principal) (string, string, error) {
+			return authService.HandsOutRole(editor, c.Param("name"), nil)
+		}) {
+			return
+		}
 		if err := authService.DeleteRole(c.Request.Context(), c.Param("name")); err != nil {
 			writeACLError(c, "failed_to_delete_role", err)
 			return
@@ -228,10 +246,12 @@ type setACLGroupRequest struct {
 // @Produce json
 // @Security BearerAuth
 // @Param name path string true "Group name"
+// @Param create query bool false "Refuse with group_exists if the group exists"
 // @Param request body setACLGroupRequest true "Members"
 // @Success 200 {object} internal.APIResponse[any] "Group Set"
 // @Failure 400 {object} internal.APIResponse[any] "Bad Request"
 // @Failure 403 {object} internal.APIResponse[any] "Forbidden"
+// @Failure 409 {object} internal.APIResponse[any] "Conflict"
 // @Failure 503 {object} internal.APIResponse[any] "Service Unavailable"
 // @Router /auth/acl-groups/{name} [put]
 func SetACLGroupHandler(authService *auth.Service) gin.HandlerFunc {
@@ -241,7 +261,19 @@ func SetACLGroupHandler(authService *auth.Service) gin.HandlerFunc {
 			writeAuthCodeError(c, http.StatusBadRequest, "invalid_request")
 			return
 		}
-		if err := authService.SetACLGroup(c.Request.Context(), c.Param("name"), req.Members); err != nil {
+		if req.Members == nil {
+			req.Members = []string{}
+		}
+		if !allowHandout(c, authService, func(editor auth.Principal) (string, string, error) {
+			return authService.HandsOutGroup(editor, c.Param("name"), req.Members)
+		}) {
+			return
+		}
+		set := authService.SetACLGroup
+		if c.Query("create") == "true" {
+			set = authService.CreateACLGroup
+		}
+		if err := set(c.Request.Context(), c.Param("name"), req.Members); err != nil {
 			writeACLError(c, "failed_to_set_group", err)
 			return
 		}
@@ -261,6 +293,11 @@ func SetACLGroupHandler(authService *auth.Service) gin.HandlerFunc {
 // @Router /auth/acl-groups/{name} [delete]
 func DeleteACLGroupHandler(authService *auth.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
+		if !allowHandout(c, authService, func(editor auth.Principal) (string, string, error) {
+			return authService.HandsOutGroup(editor, c.Param("name"), nil)
+		}) {
+			return
+		}
 		if err := authService.DeleteACLGroup(c.Request.Context(), c.Param("name")); err != nil {
 			writeACLError(c, "failed_to_delete_group", err)
 			return

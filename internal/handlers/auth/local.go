@@ -217,9 +217,17 @@ func ListUsersHandler(authService *auth.Service) gin.HandlerFunc {
 			writeUserServiceError(c, "failed_to_list_users", err)
 			return
 		}
+		mapped, err := authService.MappedGroups()
+		if err != nil {
+			writeUserServiceError(c, "failed_to_list_users", err)
+			return
+		}
 		public := publicUsersFromModels(users)
 		for i := range public {
 			public[i].NameTaken = public[i].Source == "local" && !public[i].Shared && slices.Contains(shared, public[i].Username)
+			if public[i].Source == clusterModels.UserSourceOIDC {
+				public[i].MappedGroups = mapped[public[i].Username]
+			}
 		}
 
 		c.JSON(http.StatusOK, internal.APIResponse[[]PublicUser]{
@@ -413,6 +421,10 @@ func DeleteUserHandler(authService *auth.Service) gin.HandlerFunc {
 			writeUserServiceError(c, "failed_to_delete_user", err)
 			return
 		}
+		if isSelf(c, authService, user) {
+			writeAuthCodeError(c, http.StatusConflict, "cannot_delete_self")
+			return
+		}
 
 		if err := authService.DeleteUser(userID, removeHome); err != nil {
 			writeUserServiceError(c, "failed_to_delete_user", err)
@@ -463,6 +475,12 @@ func EditUserHandler(authService *auth.Service) gin.HandlerFunc {
 		}
 		if req.Password != "" && !allowCredentialChange(c, authService, userID) {
 			return
+		}
+		if req.Locked {
+			if target, err := authService.GetUserByID(userID); err == nil && isSelf(c, authService, target) {
+				writeAuthCodeError(c, http.StatusConflict, "cannot_lock_self")
+				return
+			}
 		}
 
 		err := authService.EditUser(userID, auth.EditUserOpts{

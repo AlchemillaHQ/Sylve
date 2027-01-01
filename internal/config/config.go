@@ -15,7 +15,6 @@ import (
 	"net"
 	"os"
 	"path/filepath"
-	"reflect"
 	"strings"
 	"unicode"
 
@@ -49,10 +48,6 @@ func ParseConfig(path string) *internal.SylveConfig {
 
 	if err := SetupDataPath(); err != nil {
 		log.Fatal(err)
-	}
-
-	if reflect.DeepEqual(ParsedConfig.Admin, internal.BaseConfigAdmin{}) {
-		log.Fatal("Admin configuration is missing or incomplete in the config file, please see config.example.json for reference")
 	}
 
 	return ParsedConfig

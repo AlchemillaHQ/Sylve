@@ -130,3 +130,49 @@ func TestGrantChangesStayWithinWhatTheGranterHolds(t *testing.T) {
 		}
 	}
 }
+
+func TestRoleAndGroupChangesStayWithinWhatTheEditorHolds(t *testing.T) {
+	svc := newTestAuthService(t)
+	if err := svc.DB.AutoMigrate(&models.Migrations{}); err != nil {
+		t.Fatal(err)
+	}
+	dave := models.User{Username: "dave", Source: "local"}
+	records := []any{&dave, &models.Migrations{Name: "rbac_admin_grants"},
+		&clusterModels.ACLRole{Name: "Delegator", Privileges: []string{authService.PermissionsModify, authService.GuestAudit}},
+		&clusterModels.ACLGrant{Path: "/", SubjectType: clusterModels.ACLSubjectUser, Subject: "dave@sylve", Role: "Delegator"},
+		&clusterModels.ACLGroup{Name: "admins", Members: []string{}},
+		&clusterModels.ACLGrant{Path: "/", SubjectType: clusterModels.ACLSubjectGroup, Subject: "admins", Role: authService.RoleAdministrator, Propagate: true},
+	}
+	for _, record := range records {
+		if err := svc.DB.Create(record).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	gin.SetMode(gin.TestMode)
+	router := gin.New()
+	router.Use(func(c *gin.Context) { c.Set("UserID", dave.ID) })
+	router.PUT("/auth/roles/:name", SetRoleHandler(svc))
+	router.PUT("/auth/acl-groups/:name", SetACLGroupHandler(svc))
+	router.DELETE("/auth/acl-groups/:name", DeleteACLGroupHandler(svc))
+
+	for _, tt := range []struct {
+		name, method, path string
+		body               any
+		want               int
+	}{
+		{"a privilege added to his own role", http.MethodPut, "/auth/roles/Delegator",
+			map[string]any{"privileges": []string{authService.PermissionsModify, authService.GuestAudit, authService.SysModify}}, http.StatusForbidden},
+		{"joining an admin group", http.MethodPut, "/auth/acl-groups/admins", map[string]any{"members": []string{"dave@sylve"}}, http.StatusForbidden},
+		{"a new group", http.MethodPut, "/auth/acl-groups/ops?create=true", map[string]any{"members": []string{"dave@sylve"}}, http.StatusOK},
+		{"a new group under a taken name", http.MethodPut, "/auth/acl-groups/ops?create=true", map[string]any{"members": []string{}}, http.StatusConflict},
+		{"a new role under a taken name", http.MethodPut, "/auth/roles/Delegator?create=true",
+			map[string]any{"privileges": []string{authService.PermissionsModify, authService.GuestAudit}}, http.StatusConflict},
+		{"deleting a group", http.MethodDelete, "/auth/acl-groups/admins", nil, http.StatusOK},
+		{"a privilege taken from his own role", http.MethodPut, "/auth/roles/Delegator",
+			map[string]any{"privileges": []string{authService.PermissionsModify}}, http.StatusOK},
+	} {
+		if w := performJSON(t, router, tt.method, tt.path, tt.body); w.Code != tt.want {
+			t.Errorf("%s: %d %s, want %d", tt.name, w.Code, w.Body, tt.want)
+		}
+	}
+}

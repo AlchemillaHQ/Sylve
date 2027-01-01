@@ -308,6 +308,9 @@ func (s *Service) FinishOIDCLogin(ctx context.Context, state, cookie, code strin
 	if groups == nil && realm.GroupsClaim != "" {
 		logger.L.Warn().Str("realm", realm.Name).Str("claim", realm.GroupsClaim).Msg("oidc_groups_claim_missing")
 	}
+	if verified := claims["email_verified"]; realm.UsernameClaim == "email" && verified != true && verified != "true" {
+		return 0, "", oidcRefusal(realm.Name, idToken.Subject, "oidc_email_unverified", nil)
+	}
 	claimed, _ := claims[realm.UsernameClaim].(string)
 	username, err := s.oidcUsername(realm.Name, idToken.Subject, strings.ToLower(claimed))
 	if err != nil {

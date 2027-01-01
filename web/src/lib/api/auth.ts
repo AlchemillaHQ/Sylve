@@ -94,6 +94,11 @@ function showLoginFailure(
 		message = 'Only admin users can log in';
 	} else if (hasErrorCode(data, 'account_locked')) {
 		message = 'This account is locked';
+	} else if (hasErrorCode(data, 'account_name_taken')) {
+		message =
+			'A cluster-wide account has this name, so this node’s account can’t sign in. Ask an administrator to rename it';
+	} else if (hasErrorCode(data, 'no_permissions')) {
+		message = 'This account has no permissions in Sylve yet';
 	} else if (hasErrorCode(data, 'password_auth_disabled')) {
 		message = 'Password login is disabled for this account';
 	} else if (hasErrorCode(data, 'pam_auth_disabled')) {
@@ -320,8 +325,24 @@ function showOIDCFailure(data: APIResponse, path: string, httpStatus: number): v
 		oidc_login_expired: 'The sign-in expired, please try again',
 		oidc_acr_not_met: 'The identity provider did not confirm the required authentication',
 		oidc_domain_not_allowed: 'This account is not from an allowed domain',
+		oidc_email_unverified: 'The identity provider hasn’t verified this account’s email',
 		oidc_provider_unavailable: 'The identity provider is unavailable',
-		oidc_realm_unavailable: 'This realm is not available'
+		oidc_realm_unavailable: 'This realm is not available',
+		invalid_redirect_uri: 'Realm sign-in needs Sylve to be opened over HTTPS',
+		oidc_exchange_failed:
+			'The identity provider refused Sylve’s client credentials. Check the realm’s client ID and secret',
+		oidc_id_token_invalid: 'The identity provider’s answer couldn’t be verified',
+		oidc_claims_invalid: 'The identity provider sent account details Sylve couldn’t read',
+		oidc_userinfo_failed: 'Sylve couldn’t read the account details from the identity provider',
+		oidc_login_conflict: 'Another account already has this name, or a newer sign-in took over',
+		oidc_login_pending: 'The sign-in is still being recorded. Try again in a moment',
+		oidc_login_failed: 'Sylve couldn’t finish the sign-in. Try again',
+		cluster_write_failed:
+			'The cluster couldn’t record the sign-in. Check that enough nodes are online and try again',
+		admin_required: 'Only administrators can sign in until this node finishes upgrading',
+		node_leave_fenced: 'This node is leaving the cluster, so realm sign-in is paused here',
+		node_readdress_fenced: 'This node is changing its address, so realm sign-in is paused here',
+		[SYSTEM_HOSTNAME_NOT_CONFIGURED]: SYSTEM_HOSTNAME_NOT_CONFIGURED_MESSAGE
 	};
 	const code = Object.keys(messages).find((code) => hasErrorCode(data, code));
 	toast.error(code ? messages[code] : 'Sign-in failed', { position: 'bottom-center' });

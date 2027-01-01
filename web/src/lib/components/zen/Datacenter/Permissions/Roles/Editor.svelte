@@ -21,7 +21,8 @@ under sponsorship from the FreeBSD Foundation.
 	import EditDialog from '../../../VMs/VM/EditDialog.svelte';
 	import { typing } from '../../../typing.svelte';
 	import { technicalDetail } from '../../Backups/shared';
-	import { AREAS, PRIVILEGES, userError } from '../access';
+	import { plural } from '$lib/utils';
+	import { AREAS, areaName, privileges, userError } from '../access.svelte';
 	import type { AccessData } from '../data.svelte';
 
 	let {
@@ -46,12 +47,14 @@ under sponsorship from the FreeBSD Foundation.
 	const original = untrack(() => role);
 	const source = untrack(() => from);
 	const editing = original !== undefined;
-	const sections = AREAS.map((area) => ({
-		area,
-		privileges: Object.entries(PRIVILEGES)
-			.filter(([, info]) => info.area === area)
-			.map(([name, info]) => ({ name, ...info }))
-	}));
+	let sections = $derived.by(() => {
+		const known = privileges();
+		return AREAS.map((area) => ({
+			area,
+			name: areaName(area),
+			privileges: known.filter((privilege) => privilege.area === area)
+		}));
+	});
 
 	let name = $state('');
 	let start = $state(source?.name ?? '');
@@ -101,14 +104,14 @@ under sponsorship from the FreeBSD Foundation.
 		saveError = '';
 		saveDetail = '';
 		try {
-			const response = await setRole(roleName, [...selected].sort());
+			const response = await setRole(roleName, [...selected].sort(), !editing);
 			if (closed) return;
 			if (response.status !== 'success') {
 				saveError = userError(response, fallback);
 				saveDetail = technicalDetail(response);
 				return;
 			}
-			toast.success(editing ? `${roleName} saved` : `${roleName} created`, {
+			toast.success(editing ? `Saved ${roleName}` : `Created ${roleName}`, {
 				position: 'bottom-center'
 			});
 			void loadPermissions(true);
@@ -131,7 +134,7 @@ under sponsorship from the FreeBSD Foundation.
 	size="sm:max-w-2xl"
 	action={editing
 		? uses.length
-			? `Save for ${uses.length === 1 ? '1 Grant' : `${uses.length} Grants`}`
+			? plural(uses.length, ['Save for # Grant', 'Save for # Grants'])
 			: 'Save Changes'
 		: 'Create Role'}
 	busy={editing ? 'Saving…' : 'Creating…'}
@@ -236,7 +239,7 @@ under sponsorship from the FreeBSD Foundation.
 			aria-labelledby="{id}-privileges-heading"
 		>
 			{#each sections as section (section.area)}
-				{@const names = section.privileges.map((privilege) => privilege.name)}
+				{@const names = section.privileges.map((privilege) => privilege.id)}
 				{@const held = names.filter((entry) => selected.includes(entry)).length}
 				<div>
 					<label
@@ -250,28 +253,28 @@ under sponsorship from the FreeBSD Foundation.
 							disabled={saving}
 							onCheckedChange={(value) => toggle(names, value === true)}
 						/>
-						<span class="flex-1 text-sm font-medium">{section.area}</span>
+						<span class="flex-1 text-sm font-medium">{section.name}</span>
 						<span class="text-muted-foreground text-xs tabular-nums">{held} of {names.length}</span>
 					</label>
 					<ul class="divide-y">
-						{#each section.privileges as privilege (privilege.name)}
+						{#each section.privileges as privilege (privilege.id)}
 							<li>
 								<label
-									for="{id}-p-{privilege.name}"
+									for="{id}-p-{privilege.id}"
 									class="hover:bg-muted/50 flex min-h-10 cursor-pointer items-center gap-3 py-1.5 pr-3 pl-9"
 								>
 									<Checkbox
-										id="{id}-p-{privilege.name}"
-										checked={selected.includes(privilege.name)}
+										id="{id}-p-{privilege.id}"
+										checked={selected.includes(privilege.id)}
 										disabled={saving}
-										onCheckedChange={(value) => toggle([privilege.name], value === true)}
+										onCheckedChange={(value) => toggle([privilege.id], value === true)}
 									/>
 									<span class="min-w-0 flex-1 truncate text-sm">
 										{privilege.label}
 										<span class="text-muted-foreground">· {privilege.description}</span>
 									</span>
 									<span class="text-muted-foreground hidden shrink-0 font-mono text-xs sm:inline">
-										{privilege.name}
+										{privilege.id}
 									</span>
 								</label>
 							</li>

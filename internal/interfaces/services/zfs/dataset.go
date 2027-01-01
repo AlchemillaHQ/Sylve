@@ -117,7 +117,8 @@ type PaginatedDatasetsRequest struct {
 	Search      string           `form:"search"`
 	NameFilter  string           `form:"nameFilter"`
 
-	Sort []SortParam `form:"-"`
+	Sort    []SortParam       `form:"-"`
+	Visible func(string) bool `form:"-"`
 }
 
 type PaginatedDatasetsResponse struct {

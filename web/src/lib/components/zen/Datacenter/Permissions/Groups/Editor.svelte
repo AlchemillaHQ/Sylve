@@ -20,7 +20,7 @@ under sponsorship from the FreeBSD Foundation.
 	import EditDialog from '../../../VMs/VM/EditDialog.svelte';
 	import { typing } from '../../../typing.svelte';
 	import { technicalDetail } from '../../Backups/shared';
-	import { mappingsOf, memberOf, userError } from '../access';
+	import { mappingsOf, memberOf, userError } from '../access.svelte';
 
 	let {
 		group,
@@ -112,14 +112,14 @@ under sponsorship from the FreeBSD Foundation.
 		saveError = '';
 		saveDetail = '';
 		try {
-			const response = await setACLGroup(groupName, [...selected].sort());
+			const response = await setACLGroup(groupName, [...selected].sort(), !editing);
 			if (closed) return;
 			if (response.status !== 'success') {
 				saveError = userError(response, fallback);
 				saveDetail = technicalDetail(response);
 				return;
 			}
-			toast.success(editing ? `${groupName} saved` : `${groupName} created`, {
+			toast.success(editing ? `Saved ${groupName}` : `Created ${groupName}`, {
 				position: 'bottom-center'
 			});
 			void loadPermissions(true);

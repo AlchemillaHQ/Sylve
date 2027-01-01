@@ -133,11 +133,16 @@ func (s *Service) mappedGroups(subject string) (map[string]bool, error) {
 	}
 	mapped := map[string]bool{}
 	for _, mapping := range realm.GroupMappings {
-		if slices.Contains(user.Groups, mapping.Claim) {
+		if providerGroupIn(user.Groups, mapping.Claim) {
 			mapped[mapping.Group] = true
 		}
 	}
 	return mapped, nil
+}
+
+func providerGroupIn(groups []string, claim string) bool {
+	claim = strings.TrimPrefix(claim, "/")
+	return slices.ContainsFunc(groups, func(group string) bool { return strings.TrimPrefix(group, "/") == claim })
 }
 
 func (s *Service) grantsFor(p Principal) ([]clusterModels.ACLGrant, error) {
@@ -226,7 +231,8 @@ func (s *Service) rolePrivileges(roles []string) (map[string]bool, error) {
 
 // Covers names a privilege q holds that p doesn't, and where; it returns "" when p holds all of
 // q's. Privileges only change at a grant's path, so "/", each grant path of either and the paths
-// just below them ("<path>/*", which no grant names) stand for every path.
+// just below those that have paths below them ("<path>/*", which no grant names) stand for every
+// path.
 func (s *Service) Covers(p, q Principal) (path, privilege string, err error) {
 	if p.Superuser {
 		return "", "", nil
@@ -239,24 +245,18 @@ func (s *Service) Covers(p, q Principal) (path, privilege string, err error) {
 	if err != nil {
 		return "", "", err
 	}
-	paths := map[string]bool{"/": true}
-	for _, grant := range slices.Concat(pGrants, qGrants) {
-		paths[grant.Path] = true
-	}
-	for _, base := range slices.Sorted(maps.Keys(paths)) {
-		for _, at := range []string{base, strings.TrimSuffix(base, "/") + "/*"} {
-			qHeld, err := s.rolePrivileges(rolesOn(qGrants, at))
-			if err != nil {
-				return "", "", err
-			}
-			pHeld, err := s.rolePrivileges(rolesOn(pGrants, at))
-			if err != nil {
-				return "", "", err
-			}
-			for _, privilege := range Privileges {
-				if (q.Superuser || qHeld[privilege]) && !pHeld[privilege] {
-					return at, privilege, nil
-				}
+	for _, at := range samplePaths(pGrants, qGrants) {
+		qHeld, err := s.rolePrivileges(rolesOn(qGrants, at))
+		if err != nil {
+			return "", "", err
+		}
+		pHeld, err := s.rolePrivileges(rolesOn(pGrants, at))
+		if err != nil {
+			return "", "", err
+		}
+		for _, privilege := range Privileges {
+			if (q.Superuser || qHeld[privilege]) && !pHeld[privilege] {
+				return at, privilege, nil
 			}
 		}
 	}
@@ -321,6 +321,11 @@ func (s *Service) RBACActive() bool {
 }
 
 func (s *Service) loginRefusal(user *models.User) (string, error) {
+	if taken, err := s.nameTakenElsewhere(user); err != nil {
+		return "access_check_failed", err
+	} else if taken {
+		return "account_name_taken", fmt.Errorf("account_name_taken")
+	}
 	if !s.RBACActive() {
 		if user.Admin {
 			return "", nil
@@ -348,6 +353,12 @@ func (s *Service) migrateAdminGrants(ctx context.Context) error {
 	for i := range admins {
 		principal := PrincipalOf(&admins[i])
 		if principal.Superuser {
+			continue
+		}
+		if taken, err := s.shareBeforeGranting(ctx, &admins[i]); err != nil {
+			return err
+		} else if taken {
+			logger.L.Warn().Str("username", admins[i].Username).Msg("rbac_admin_not_migrated_name_taken")
 			continue
 		}
 		grant := clusterModels.ACLGrant{

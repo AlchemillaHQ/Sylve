@@ -437,6 +437,12 @@
                         "required": true
                     },
                     {
+                        "type": "boolean",
+                        "description": "Refuse with group_exists if the group exists",
+                        "name": "create",
+                        "in": "query"
+                    },
+                    {
                         "description": "Members",
                         "name": "request",
                         "in": "body",
@@ -461,6 +467,12 @@
                     },
                     "403": {
                         "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
                         "schema": {
                             "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
                         }
@@ -1910,6 +1922,12 @@
                         "required": true
                     },
                     {
+                        "type": "boolean",
+                        "description": "Refuse with realm_exists if the realm exists",
+                        "name": "create",
+                        "in": "query"
+                    },
+                    {
                         "description": "Realm",
                         "name": "request",
                         "in": "body",
@@ -1934,6 +1952,12 @@
                     },
                     "403": {
                         "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
                         "schema": {
                             "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
                         }
@@ -1972,6 +1996,68 @@
                 "responses": {
                     "200": {
                         "description": "Realm Deleted",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Changes only these two settings, so edits made meanwhile elsewhere are kept; disabling also clears Default",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Permissions"
+                ],
+                "summary": "Enable, disable or make a realm the default",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Realm name",
+                        "name": "name",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "State",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handlers_auth.RealmStateRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Realm Set",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
                         "schema": {
                             "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
                         }
@@ -2113,6 +2199,12 @@
                         "required": true
                     },
                     {
+                        "type": "boolean",
+                        "description": "Refuse with role_exists if the role exists",
+                        "name": "create",
+                        "in": "query"
+                    },
+                    {
                         "description": "Privileges",
                         "name": "request",
                         "in": "body",
@@ -2137,6 +2229,12 @@
                     },
                     "403": {
                         "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
                         "schema": {
                             "$ref": "#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any"
                         }
@@ -56822,6 +56920,12 @@
                 "locked": {
                     "type": "boolean"
                 },
+                "mappedGroups": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "nameTaken": {
                     "type": "boolean"
                 },
@@ -56857,6 +56961,17 @@
                 },
                 "username": {
                     "type": "string"
+                }
+            }
+        },
+        "internal_handlers_auth.RealmStateRequest": {
+            "type": "object",
+            "properties": {
+                "default": {
+                    "type": "boolean"
+                },
+                "enabled": {
+                    "type": "boolean"
                 }
             }
         },

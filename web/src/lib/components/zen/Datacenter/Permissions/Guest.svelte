@@ -25,11 +25,12 @@ under sponsorship from the FreeBSD Foundation.
 		isSelf,
 		isSuperuserAccount,
 		place,
+		placeKind,
 		reachOn,
 		roleSummary,
 		userError,
 		type Reach
-	} from '$lib/components/zen/Datacenter/Permissions/access';
+	} from '$lib/components/zen/Datacenter/Permissions/access.svelte';
 	import AreaList from '$lib/components/zen/Datacenter/Permissions/AreaList.svelte';
 	import {
 		useAccessData,
@@ -48,12 +49,10 @@ under sponsorship from the FreeBSD Foundation.
 	let {
 		cached,
 		path,
-		noun,
 		host
 	}: {
 		cached: AccessSeeds;
 		path: string;
-		noun: string;
 		host: {
 			setToolbar(toolbar: Snippet): () => void;
 			onRefresh(listener: () => unknown): () => void;
@@ -76,9 +75,27 @@ under sponsorship from the FreeBSD Foundation.
 			? reachOn(path, data.users, grants, data.groups, data.realms ?? [])
 			: null
 	);
-	let block = $derived(
-		allowed('Permissions.Modify', path) ? '' : `You can’t manage permissions on this ${noun}`
+	let kind = $derived(placeKind(path));
+	let texts = $derived(
+		kind === 'vm'
+			? {
+					block: 'You can’t manage permissions on this VM',
+					here: 'This VM',
+					empty: 'Nobody can reach this VM.'
+				}
+			: kind === 'jail'
+				? {
+						block: 'You can’t manage permissions on this jail',
+						here: 'This jail',
+						empty: 'Nobody can reach this jail.'
+					}
+				: {
+						block: 'You can’t manage permissions on this container',
+						here: 'This container',
+						empty: 'Nobody can reach this container.'
+					}
 	);
+	let block = $derived(allowed('Permissions.Modify', path) ? '' : texts.block);
 	let current = $derived(
 		dialog && dialog.kind !== 'create'
 			? (grants?.find((grant) => grantKey(grant) === (dialog as { key: string }).key) ?? null)
@@ -105,35 +122,44 @@ under sponsorship from the FreeBSD Foundation.
 
 	function source(entry: Reach): string {
 		if (entry.superuser) return 'Built-in admin';
-		const where = entry.level === path ? `This ${noun}` : place(entry.level, nodes, resources);
-		return entry.groups.length && entry.kind === 'user'
-			? `${where} · via ${entry.groups.join(', ')}`
-			: where;
+		const where = entry.level === path ? texts.here : place(entry.level, nodes, resources);
+		if (!entry.groups.length || entry.kind !== 'user') return where;
+		const groups = entry.groups.join(', ');
+		// @wc-include
+		return `${where} · via ${groups}`;
 	}
 
-	function blockedWhere(entry: Reach): string {
-		if (entry.level === path) return 'here';
-		if (entry.level === '/') return 'everywhere';
-		return `on ${place(entry.level, nodes, resources).toLowerCase()}`;
+	function blockedBy(entry: Reach): string {
+		if (entry.level === path) return 'Blocked by a grant here';
+		if (entry.level === '/') return 'Blocked by a grant everywhere';
+		return `Blocked by a grant on ${place(entry.level, nodes, resources)}`;
 	}
 
 	function direct(entry: Reach): ACLGrant[] {
 		return entry.level === path ? entry.grants : [];
 	}
 
-	function grantLabel(grant: ACLGrant, entry: Reach, verb: string): string {
-		const own = direct(entry);
+	function grantLabel(grant: ACLGrant, entry: Reach, edit: boolean): string {
+		const several = direct(entry).length > 1;
 		if (grant.subjectType === 'group' && entry.kind === 'user') {
-			return own.length > 1
-				? `${verb} ${grant.subject}’s ${grant.role}`
-				: `${verb} ${grant.subject}’s Grant`;
+			if (several) {
+				return edit
+					? `Edit ${grant.subject}’s ${grant.role}`
+					: `Remove ${grant.subject}’s ${grant.role}`;
+			}
+			return edit ? `Edit ${grant.subject}’s Grant` : `Remove ${grant.subject}’s Grant`;
 		}
-		return own.length > 1 ? `${verb} ${grant.role}` : verb;
+		if (several) return edit ? `Edit ${grant.role}` : `Remove ${grant.role}`;
+		return edit ? 'Edit' : 'Remove';
 	}
 
 	function affected(grant: ACLGrant): string[] {
 		if (grant.subjectType === 'user') return [grant.subject];
-		return data.groups?.find((group) => group.name === grant.subject)?.members ?? [];
+		const members = data.groups?.find((group) => group.name === grant.subject)?.members ?? [];
+		const mapped = (data.users ?? [])
+			.filter((user) => user.mappedGroups.includes(grant.subject))
+			.map(subjectOf);
+		return [...new Set([...members, ...mapped])];
 	}
 
 	function afterRemoving(grant: ACLGrant) {
@@ -285,7 +311,7 @@ under sponsorship from the FreeBSD Foundation.
 				{:else if own.length}
 					{#each own as grant (grantKey(grant))}
 						<MenuAction
-							label={grantLabel(grant, entry, 'Edit')}
+							label={grantLabel(grant, entry, true)}
 							icon="icon-[lucide--pencil]"
 							blocked={block}
 							onSelect={() => (dialog = { kind: 'edit', key: grantKey(grant) })}
@@ -294,7 +320,7 @@ under sponsorship from the FreeBSD Foundation.
 					<DropdownMenu.Separator />
 					{#each own as grant (grantKey(grant))}
 						<MenuAction
-							label={grantLabel(grant, entry, 'Remove')}
+							label={grantLabel(grant, entry, false)}
 							icon="icon-[lucide--trash-2]"
 							destructive
 							blocked={block}
@@ -356,7 +382,7 @@ under sponsorship from the FreeBSD Foundation.
 		{:else if entry.blocked}
 			<span class="truncate text-amber-600 dark:text-amber-400">No Access</span>
 			<span class="text-muted-foreground max-w-full truncate text-xs">
-				Blocked by a grant {blockedWhere(entry)}
+				{blockedBy(entry)}
 			</span>
 		{:else}
 			{@const privileges = privilegesOf(entry.roles)}
@@ -439,7 +465,7 @@ under sponsorship from the FreeBSD Foundation.
 		loading={rows === null}
 		columnWidths={{ access: '30%', from: '26%', actions: '3.5rem' }}
 		columnClasses={{ actions: 'pr-3' }}
-		emptyMessage="Nobody can reach this {noun}."
+		emptyMessage={texts.empty}
 		compact
 		{mobileRow}
 	/>
@@ -476,12 +502,32 @@ under sponsorship from the FreeBSD Foundation.
 			onConfirm={() => remove(grant)}
 			onClose={() => (dialog = null)}
 		>
+			{@const who = grant.subjectType === 'group' ? grant.subject : nameOf(grant.subject)}
 			<span class="block">
-				<span class="text-foreground font-semibold break-all">
-					{grant.subjectType === 'group' ? grant.subject : nameOf(grant.subject)}
-				</span>
-				{grant.subjectType === 'group' ? '(a group)' : ''} no longer gets
-				<span class="text-foreground font-medium">{grant.role}</span> on this {noun}.
+				{#if grant.subjectType === 'group'}
+					{#if kind === 'vm'}
+						The group <span class="text-foreground font-semibold break-all">{who}</span> no longer
+						gets
+						<span class="text-foreground font-medium">{grant.role}</span> on this VM.
+					{:else if kind === 'jail'}
+						The group <span class="text-foreground font-semibold break-all">{who}</span> no longer
+						gets
+						<span class="text-foreground font-medium">{grant.role}</span> on this jail.
+					{:else}
+						The group <span class="text-foreground font-semibold break-all">{who}</span> no longer
+						gets
+						<span class="text-foreground font-medium">{grant.role}</span> on this container.
+					{/if}
+				{:else if kind === 'vm'}
+					<span class="text-foreground font-semibold break-all">{who}</span> no longer gets
+					<span class="text-foreground font-medium">{grant.role}</span> on this VM.
+				{:else if kind === 'jail'}
+					<span class="text-foreground font-semibold break-all">{who}</span> no longer gets
+					<span class="text-foreground font-medium">{grant.role}</span> on this jail.
+				{:else}
+					<span class="text-foreground font-semibold break-all">{who}</span> no longer gets
+					<span class="text-foreground font-medium">{grant.role}</span> on this container.
+				{/if}
 			</span>
 			{#each outcome.kept as entry (entry.key)}
 				<span class="block">
@@ -492,20 +538,27 @@ under sponsorship from the FreeBSD Foundation.
 				</span>
 			{/each}
 			{#if outcome.lost.length}
+				{@const lost = outcome.lost.map(nameOf).join(', ')}
 				<span class="block">
-					<span class="text-foreground font-medium">{outcome.lost.map(nameOf).join(', ')}</span>
-					can’t reach this {noun} anymore.
+					{#if kind === 'vm'}
+						<span class="text-foreground font-medium">{lost}</span> can’t reach this VM anymore.
+					{:else if kind === 'jail'}
+						<span class="text-foreground font-medium">{lost}</span> can’t reach this jail anymore.
+					{:else}
+						<span class="text-foreground font-medium">{lost}</span> can’t reach this container anymore.
+					{/if}
 				</span>
 			{/if}
 			{#if outcome.signIn.length}
 				<span class="block">
-					<span class="text-foreground font-medium"
-						>{outcome.signIn.map(displayName).join(', ')}</span
-					>
-					{outcome.signIn.length === 1 ? 'has' : 'have'} no other grant, so {outcome.signIn
-						.length === 1
-						? 'they'
-						: 'they all'} can’t sign in anymore.
+					{#if outcome.signIn.length === 1}
+						<span class="text-foreground font-medium">{displayName(outcome.signIn[0])}</span> has no other
+						grant, so they can’t sign in anymore.
+					{:else}
+						<span class="text-foreground font-medium"
+							>{outcome.signIn.map(displayName).join(', ')}</span
+						> have no other grant, so none of them can sign in anymore.
+					{/if}
 				</span>
 			{/if}
 			{#if appliesToSelf(grant)}

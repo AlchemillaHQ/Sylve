@@ -9,6 +9,7 @@
 package authHandlers
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"strings"
@@ -57,8 +58,8 @@ func writeOIDCLoginError(c *gin.Context, err error) {
 	switch code {
 	case "invalid_redirect_uri", "oidc_login_expired":
 		status = http.StatusBadRequest
-	case "oidc_realm_unavailable", "oidc_acr_not_met", "oidc_domain_not_allowed", "user_not_registered_in_sylve",
-		"account_locked", "no_permissions", "admin_required":
+	case "oidc_realm_unavailable", "oidc_acr_not_met", "oidc_domain_not_allowed", "oidc_email_unverified",
+		"user_not_registered_in_sylve", "account_locked", "no_permissions", "admin_required":
 		status = http.StatusForbidden
 	case "oidc_login_conflict":
 		status = http.StatusConflict
@@ -77,6 +78,8 @@ func writeRealmError(c *gin.Context, operation string, err error) {
 	switch {
 	case auth.IsRealmValidationError(err):
 		status = http.StatusBadRequest
+	case code == "realm_exists":
+		status = http.StatusConflict
 	case strings.HasPrefix(code, "oidc_provider_unavailable"):
 		status, code = http.StatusBadGateway, "oidc_provider_unavailable"
 	case code == "acl_writes_unavailable" || errors.Is(err, cluster.ErrClusterProtocolOutdated):
@@ -180,10 +183,12 @@ func ListRealmsHandler(authService *auth.Service) gin.HandlerFunc {
 // @Produce json
 // @Security BearerAuth
 // @Param name path string true "Realm name"
+// @Param create query bool false "Refuse with realm_exists if the realm exists"
 // @Param request body clusterModels.AuthRealmSet true "Realm"
 // @Success 200 {object} internal.APIResponse[any] "Realm Set"
 // @Failure 400 {object} internal.APIResponse[any] "Bad Request"
 // @Failure 403 {object} internal.APIResponse[any] "Forbidden"
+// @Failure 409 {object} internal.APIResponse[any] "Conflict"
 // @Failure 503 {object} internal.APIResponse[any] "Service Unavailable"
 // @Router /auth/realms/{name} [put]
 func SetRealmHandler(authService *auth.Service) gin.HandlerFunc {
@@ -194,12 +199,59 @@ func SetRealmHandler(authService *auth.Service) gin.HandlerFunc {
 			return
 		}
 		req.Name = c.Param("name")
-		if err := authService.SetRealm(c.Request.Context(), req); err != nil {
+		set := authService.SetRealm
+		if c.Query("create") == "true" {
+			set = authService.CreateRealm
+		}
+		saveRealm(c, authService, req, set)
+	}
+}
+
+type RealmStateRequest struct {
+	Enabled *bool `json:"enabled"`
+	Default *bool `json:"default"`
+}
+
+// @Summary Enable, disable or make a realm the default
+// @Description Changes only these two settings, so edits made meanwhile elsewhere are kept; disabling also clears Default
+// @Tags Permissions
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Param name path string true "Realm name"
+// @Param request body RealmStateRequest true "State"
+// @Success 200 {object} internal.APIResponse[any] "Realm Set"
+// @Failure 400 {object} internal.APIResponse[any] "Bad Request"
+// @Failure 403 {object} internal.APIResponse[any] "Forbidden"
+// @Failure 503 {object} internal.APIResponse[any] "Service Unavailable"
+// @Router /auth/realms/{name} [patch]
+func SetRealmStateHandler(authService *auth.Service) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		var req RealmStateRequest
+		if err := c.ShouldBindJSON(&req); err != nil {
+			writeAuthCodeError(c, http.StatusBadRequest, "invalid_request")
+			return
+		}
+		realm, err := authService.RealmWithState(c.Param("name"), req.Enabled, req.Default)
+		if err != nil {
 			writeRealmError(c, "failed_to_set_realm", err)
 			return
 		}
-		c.JSON(http.StatusOK, internal.APIResponse[any]{Status: "success", Message: "realm_set"})
+		saveRealm(c, authService, clusterModels.AuthRealmSet{AuthRealm: realm}, authService.SetRealm)
 	}
+}
+
+func saveRealm(c *gin.Context, authService *auth.Service, req clusterModels.AuthRealmSet, set func(context.Context, clusterModels.AuthRealmSet) error) {
+	if !allowHandout(c, authService, func(editor auth.Principal) (string, string, error) {
+		return authService.HandsOutRealm(editor, req.AuthRealm)
+	}) {
+		return
+	}
+	if err := set(c.Request.Context(), req); err != nil {
+		writeRealmError(c, "failed_to_set_realm", err)
+		return
+	}
+	c.JSON(http.StatusOK, internal.APIResponse[any]{Status: "success", Message: "realm_set"})
 }
 
 // @Summary Delete a realm

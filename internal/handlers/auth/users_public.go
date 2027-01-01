@@ -42,6 +42,7 @@ type PublicUser struct {
 	ExternallyManaged   bool                 `json:"externallyManaged"`
 	Shared              bool                 `json:"shared"`
 	NameTaken           bool                 `json:"nameTaken"`
+	MappedGroups        []string             `json:"mappedGroups,omitempty"`
 	PasskeyEligible     bool                 `json:"passkeyEligible"`
 	TwoFactorEnabled    bool                 `json:"twoFactorEnabled"`
 	CreatedAt           time.Time            `json:"createdAt"`

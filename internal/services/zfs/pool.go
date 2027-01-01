@@ -44,6 +44,21 @@ func (s *Service) GetPoolStatus(ctx context.Context, guid string) (*gzfs.ZPoolSt
 	return status, nil
 }
 
+func (s *Service) PoolName(ctx context.Context, guid string) (string, error) {
+	pool, err := s.GZFS.Zpool.GetByGUID(ctx, guid)
+	if err == nil && pool != nil {
+		return pool.Name, nil
+	}
+	var run zfsModels.PoolScrubRun
+	if lookup := s.DB.WithContext(ctx).Where("pool_guid = ?", guid).Order("id DESC").Limit(1).Find(&run); lookup.Error != nil {
+		return "", lookup.Error
+	}
+	if run.PoolName != "" {
+		return run.PoolName, nil
+	}
+	return "", poolLookupError(err, "pool_not_found")
+}
+
 func (s *Service) ScrubPool(ctx context.Context, guid string) error {
 	return s.withPoolScrubLease(ctx, func(ctx context.Context) error {
 		_, err := s.startPoolScrubRun(ctx, guid, nil, time.Now().UTC())

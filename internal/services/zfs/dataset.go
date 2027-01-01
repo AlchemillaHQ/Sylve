@@ -671,6 +671,9 @@ func (s *Service) GetPaginatedDatasets(
 	if err != nil {
 		return nil, err
 	}
+	if req.Visible != nil {
+		datasets = slices.DeleteFunc(slices.Clone(datasets), func(dataset *gzfs.Dataset) bool { return !req.Visible(dataset.Pool) })
+	}
 
 	filtered := filterPaginatedDatasets(datasets, search, nameFilters)
 

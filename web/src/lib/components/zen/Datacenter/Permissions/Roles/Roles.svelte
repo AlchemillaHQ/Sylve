@@ -19,6 +19,7 @@ under sponsorship from the FreeBSD Foundation.
 	import MenuAction from '$lib/components/zen/Storage/Disks/MenuAction.svelte';
 	import { loadPermissions, permissions } from '$lib/stores/permissions.svelte';
 	import type { ACLGrant, Role } from '$lib/types/auth';
+	import { plural } from '$lib/utils';
 	import { createColumnHelper, renderSnippet, type Row } from '@tanstack/svelte-table';
 	import { untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
@@ -30,11 +31,11 @@ under sponsorship from the FreeBSD Foundation.
 		cutOff,
 		displayName,
 		place,
-		ROLE_GUIDE,
+		roleGuide,
 		roleSummary,
 		subjectLabel,
 		userError
-	} from '../access';
+	} from '../access.svelte';
 	import { useAccessData, type AccessSeeds } from '../data.svelte';
 	import Editor from './Editor.svelte';
 
@@ -74,7 +75,7 @@ under sponsorship from the FreeBSD Foundation.
 	async function remove(role: Role): Promise<Outcome> {
 		const response = await deleteRole(role.name).catch(() => null);
 		if (response?.status === 'success') {
-			toast.success(`${role.name} deleted`, { position: 'bottom-center' });
+			toast.success(`Deleted ${role.name}`, { position: 'bottom-center' });
 			void data.loadRoles();
 			void data.loadGrants();
 			void loadPermissions(true);
@@ -86,7 +87,7 @@ under sponsorship from the FreeBSD Foundation.
 	function searchText(role: Role): string {
 		return [
 			role.name,
-			ROLE_GUIDE[role.name] ?? '',
+			roleGuide()[role.name] ?? '',
 			...role.privileges,
 			roleSummary(role.privileges)
 		]
@@ -177,7 +178,7 @@ under sponsorship from the FreeBSD Foundation.
 {/snippet}
 
 {#snippet nameCell(role: Role)}
-	{@const guide = ROLE_GUIDE[role.name]}
+	{@const guide = roleGuide()[role.name]}
 	<div class="grid grid-cols-[minmax(0,1fr)] justify-items-start">
 		<span class="flex max-w-full min-w-0 items-center gap-2">
 			{#if changeBlock(role)}
@@ -226,16 +227,16 @@ under sponsorship from the FreeBSD Foundation.
 		<span class="text-muted-foreground max-w-full truncate text-xs">
 			{role.privileges.length === 0
 				? 'No privileges'
-				: role.privileges.length === 1
-					? '1 privilege'
-					: `${role.privileges.length} privileges`}
+				: plural(role.privileges.length, ['# privilege', '# privileges'])}
 		</span>
 	</div>
 {/snippet}
 
 {#snippet usesCell(role: Role)}
 	{@const list = uses(role)}
-	{#if data.grants === null}
+	{#if data.grants === null && data.failed.grants}
+		<span class="text-muted-foreground">Unknown</span>
+	{:else if data.grants === null}
 		<span class="bg-muted block h-4 w-16 animate-pulse rounded-md" aria-hidden="true"></span>
 	{:else if list.length === 0}
 		<span class="text-muted-foreground">Unused</span>
@@ -249,7 +250,7 @@ under sponsorship from the FreeBSD Foundation.
 							type="button"
 							class="focus-visible:ring-ring max-w-full cursor-help truncate rounded-sm text-left underline decoration-dotted underline-offset-4 focus-visible:ring-2 focus-visible:outline-none"
 						>
-							{list.length === 1 ? '1 Grant' : `${list.length} Grants`}
+							{plural(list.length, ['# Grant', '# Grants'])}
 						</button>
 					{/snippet}
 				</Tooltip.Trigger>
@@ -417,9 +418,19 @@ under sponsorship from the FreeBSD Foundation.
 			onClose={() => (dialog = null)}
 		>
 			<span class="block">
-				<span class="text-foreground font-semibold break-all">{role.name}</span> is deleted{list.length
-					? `, along with ${list.length === 1 ? 'the grant' : `the ${list.length} grants`} that use it:`
-					: '. No grants use it.'}
+				{#if data.grants === null}
+					<span class="text-foreground font-semibold break-all">{role.name}</span> is deleted, along with
+					every grant that uses it. The grants couldn’t be loaded, so they aren’t listed here.
+				{:else if list.length === 1}
+					<span class="text-foreground font-semibold break-all">{role.name}</span> is deleted, along with
+					the grant that uses it:
+				{:else if list.length}
+					<span class="text-foreground font-semibold break-all">{role.name}</span> is deleted, along
+					with the {list.length} grants that use it:
+				{:else}
+					<span class="text-foreground font-semibold break-all">{role.name}</span> is deleted. No grants
+					use it.
+				{/if}
 			</span>
 			{#if list.length}
 				<ul class="text-foreground list-disc space-y-0.5 pl-5">
@@ -430,10 +441,13 @@ under sponsorship from the FreeBSD Foundation.
 			{/if}
 			{#if losing.length}
 				<span class="block">
-					<span class="text-foreground font-medium">{losing.map(displayName).join(', ')}</span>
-					{losing.length === 1 ? 'has' : 'have'} no other grant, so {losing.length === 1
-						? 'they'
-						: 'they all'} can’t sign in anymore.
+					{#if losing.length === 1}
+						<span class="text-foreground font-medium">{displayName(losing[0])}</span> has no other grant,
+						so they can’t sign in anymore.
+					{:else}
+						<span class="text-foreground font-medium">{losing.map(displayName).join(', ')}</span> have
+						no other grant, so none of them can sign in anymore.
+					{/if}
 				</span>
 			{/if}
 		</Confirm>

@@ -93,8 +93,8 @@ func TestSetupConfiguredAdminAppliesAndVerifiesForceReset(t *testing.T) {
 	if !hasher.Verify(newPassword, persisted.Password) {
 		t.Fatal("persisted admin password does not match reset password")
 	}
-	if persisted.Email != "admin@sylve.local" || !persisted.Admin {
-		t.Fatalf("expected admin metadata update, got email=%q admin=%t", persisted.Email, persisted.Admin)
+	if persisted.Email != "old@example.test" || !persisted.Admin {
+		t.Fatalf("expected the stored email to be kept, got email=%q admin=%t", persisted.Email, persisted.Admin)
 	}
 
 	output := logs.String()
@@ -221,5 +221,18 @@ func TestSetupConfiguredAdminHashFailureDoesNotApplyUpdates(t *testing.T) {
 	}
 	if persisted.Email != user.Email || persisted.Password != user.Password || persisted.Admin != user.Admin {
 		t.Fatalf("hash failure changed admin: before=%+v after=%+v", user, persisted)
+	}
+}
+
+func TestSetupConfiguredAdminNeedsAPasswordOnlyToCreateAdmin(t *testing.T) {
+	captureAdminSetupLogs(t)
+	database := newAdminSetupTestDB(t)
+	hasher := fakePasswordHasher{}
+	if err := setupConfiguredAdminWithHasher(database, internal.BaseConfigAdmin{}, hasher); err == nil {
+		t.Fatal("created admin without a configured password")
+	}
+	createConfiguredAdminTestUser(t, database, "stored-secret")
+	if err := setupConfiguredAdminWithHasher(database, internal.BaseConfigAdmin{}, hasher); err != nil {
+		t.Fatalf("an empty admin block refused an existing admin: %v", err)
 	}
 }

@@ -23,6 +23,7 @@ under sponsorship from the FreeBSD Foundation.
 		error = '',
 		detail = '',
 		locked = false,
+		readonly = false,
 		destructive = false,
 		size = 'sm:max-w-lg',
 		action = 'Save Changes',
@@ -39,6 +40,7 @@ under sponsorship from the FreeBSD Foundation.
 		error?: string;
 		detail?: string;
 		locked?: boolean;
+		readonly?: boolean;
 		destructive?: boolean;
 		size?: string;
 		action?: string;
@@ -112,22 +114,24 @@ under sponsorship from the FreeBSD Foundation.
 					{/if}
 				</div>
 			{/if}
-			<div class="flex shrink-0 items-center justify-end gap-3 border-t p-4">
-				<Button
-					type="submit"
-					variant={destructive ? 'destructive' : 'default'}
-					class="h-9 gap-2"
-					disabled={saving || !changed}
-				>
-					{#if saving}
-						<span class="icon-[lucide--loader-circle] size-4 animate-spin" aria-hidden="true"
-						></span>
-						{busy}
-					{:else}
-						{action}
-					{/if}
-				</Button>
-			</div>
+			{#if !readonly}
+				<div class="flex shrink-0 items-center justify-end gap-3 border-t p-4">
+					<Button
+						type="submit"
+						variant={destructive ? 'destructive' : 'default'}
+						class="h-9 gap-2"
+						disabled={saving || !changed}
+					>
+						{#if saving}
+							<span class="icon-[lucide--loader-circle] size-4 animate-spin" aria-hidden="true"
+							></span>
+							{busy}
+						{:else}
+							{action}
+						{/if}
+					</Button>
+				</div>
+			{/if}
 		</form>
 	</Dialog.Content>
 </Dialog.Root>

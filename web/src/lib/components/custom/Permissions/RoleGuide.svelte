@@ -14,22 +14,22 @@
 		{
 			name: 'Administrator',
 			icon: 'icon-[mdi--shield-crown-outline]',
-			text: 'Everything: guests, storage, networks, the hosts, users and permissions. On a node it includes host settings that amount to root on that node. A few actions stay with root@pam and admin@sylve alone: forming and changing the cluster, resetting a node, the File Explorer, and editing those two accounts.'
+			text: 'Everything: guests, storage, networks, the hosts, users and permissions. On a node it includes host settings that amount to root on that node. A few actions stay with root@pam and admin alone: forming and changing the cluster, resetting a node, the File Explorer, and editing those two accounts.'
 		},
 		{
 			name: 'SysAdmin',
 			icon: 'icon-[mdi--server]',
-			text: "Runs the hosts: view and change node settings, read logs, open the host console, and reboot or shut down. Changing node settings is as good as root on that node, so give it only to people you'd trust with root. It doesn't cover guests, users or permissions."
+			text: "Runs the hosts: view and change node settings, read logs, open the host console, and reboot or shut down. Changing node settings is as good as root on that node, so give it only to people you'd trust with root. It covers guest settings that reach the host, like PCI passthrough and jail fstab. Granted on /, it can also see users and permissions, but not change them."
 		},
 		{
 			name: 'GuestAdmin',
 			icon: 'icon-[mdi--cube-outline]',
-			text: 'Full control of virtual machines, jails and containers: create and delete them, change their hardware and options, clone, migrate, snapshot and roll back, power and console. It can use storage and networks for them. Settings that reach the host itself (hooks, passthrough, raw options and the like) still need host admin rights.'
+			text: 'Full control of virtual machines, jails and containers: create and delete them, change their hardware and options, create them from templates, migrate, snapshot and roll back, power and console. It can use storage and networks for them. Settings that reach the host itself (hooks, passthrough, raw options and the like) still need host admin rights.'
 		},
 		{
 			name: 'GuestUser',
 			icon: 'icon-[mdi--play-circle-outline]',
-			text: "Day-to-day use of guests: see them, start, stop and restart them, open their console, and edit cloud-init. It can't change their hardware or create and delete them."
+			text: "Day-to-day use of guests: see them, start, stop and restart them, open their console, and edit a VM's cloud-init. It can't change their hardware or create and delete them."
 		},
 		{
 			name: 'DatastoreUser',
@@ -39,12 +39,12 @@
 		{
 			name: 'Auditor',
 			icon: 'icon-[mdi--eye-outline]',
-			text: 'Read-only: see guests, storage, networks and node status, and read the logs, without changing anything.'
+			text: 'Read-only: see guests, storage, networks and node status, and read the logs, without changing anything. Granted on /, it can also see users and permissions.'
 		},
 		{
 			name: 'NoAccess',
 			icon: 'icon-[mdi--block-helper]',
-			text: 'Takes everything away on the path it is granted on, and below it if propagated, whatever else applies there. Use it to carve an exception out of a broader grant.'
+			text: "Takes away what the same user, or the same groups, get on the path it's granted on, and below it if it applies below. A user's own grant there still beats a group's NoAccess, and any grant further down replaces it. Use it to carve an exception out of a broader grant."
 		}
 	];
 
@@ -70,13 +70,13 @@
 			<div class="bg-muted/50 space-y-1.5 rounded-md p-3 text-sm">
 				<p>
 					A grant gives a user or a permission group a role on a path: the whole datacenter (/), a
-					node, a guest, a storage pool or a switch. With Propagate it also applies to everything
-					below that path.
+					node, a guest, a storage pool or a switch. On /, /vm and /jail, Applies Below decides
+					whether it also applies to everything below that path; elsewhere it always does.
 				</p>
 				<p class="text-muted-foreground text-xs">
 					A grant on a deeper path replaces what comes from above, a user's own grants replace their
-					groups' on the same path, and NoAccess removes everything. root@pam and admin@sylve skip
-					all of this.
+					groups' on the same path, and NoAccess removes what the same user or groups get there.
+					root@pam and admin skip all of this.
 				</p>
 			</div>
 

@@ -41,15 +41,14 @@ func need(path string, privs ...string) routeRule {
 }
 
 const (
-	pathRoot       = "/"
-	pathNode       = "/nodes/{node}"
-	pathAccess     = "/access"
-	pathVMs        = "/vm"
-	pathVM         = "/vm/:rid"
-	pathJails      = "/jail"
-	pathJail       = "/jail/:ctid"
-	pathContainers = "/container"
-	pathContainer  = "/container/:ocid"
+	pathRoot      = "/"
+	pathNode      = "/nodes/{node}"
+	pathAccess    = "/access"
+	pathVMs       = "/vm"
+	pathVM        = "/vm/:rid"
+	pathJails     = "/jail"
+	pathJail      = "/jail/:ctid"
+	pathContainer = "/container/:ocid"
 )
 
 var (
@@ -139,7 +138,7 @@ var routeRules = map[string]routeRule{
 	"GET /api/zfs/pools":                                  inHandler,
 	"GET /api/zfs/datasets":                               inHandler,
 	"GET /api/zfs/snapshots":                              inHandler,
-	"GET /api/zfs/datasets/paginated":                     need("/storage", authSvc.DatastoreAudit),
+	"GET /api/zfs/datasets/paginated":                     inHandler,
 	"GET /api/tasks/lifecycle/active":                     inHandler,
 	"GET /api/tasks/lifecycle/active/:guestType/:guestId": inHandler,
 	"GET /api/tasks/lifecycle/recent":                     inHandler,
@@ -223,6 +222,7 @@ var routeRules = map[string]routeRule{
 	"DELETE /api/auth/acl-groups/:name":            need(pathRoot, authSvc.PermissionsModify),
 	"GET /api/auth/realms":                         need(pathAccess, authSvc.SysAudit),
 	"PUT /api/auth/realms/:name":                   need(pathRoot, authSvc.PermissionsModify), // group mappings are membership
+	"PATCH /api/auth/realms/:name":                 need(pathRoot, authSvc.PermissionsModify),
 	"DELETE /api/auth/realms/:name":                need(pathRoot, authSvc.PermissionsModify),
 	"POST /api/auth/realms/discover":               need(pathRoot, authSvc.PermissionsModify),
 	"POST /api/auth/realms/:name/users":            need(pathAccess, authSvc.UserModify),
@@ -234,8 +234,8 @@ var routeRules = map[string]routeRule{
 	"GET /api/cluster/join-status":                 need(pathRoot, authSvc.SysAudit),
 	"GET /api/cluster/leave-status":                need(pathRoot, authSvc.SysAudit),
 	"POST /api/utilities/downloads/signed-url":     need(pathRoot, authSvc.SysAudit),
-	"GET /api/zfs/pools/:guid/status":              need("/storage/:guid", authSvc.DatastoreAudit),
-	"GET /api/zfs/pools/:guid/scrub/runs":          need("/storage/:guid", authSvc.DatastoreAudit),
+	"GET /api/zfs/pools/:guid/status":              inHandler,
+	"GET /api/zfs/pools/:guid/scrub/runs":          inHandler,
 	"GET /api/jail/zfs-sources":                    need(pathNode, authSvc.SysAudit),
 	"POST /api/jail/bootstraps":                    inHandler,
 	"DELETE /api/jail/bootstraps/:name":            inHandler,

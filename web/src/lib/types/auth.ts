@@ -41,6 +41,7 @@ export const UserSchema = z.object({
 	externallyManaged: z.boolean().default(false),
 	shared: z.boolean().default(false),
 	nameTaken: z.boolean().default(false),
+	mappedGroups: z.array(z.string()).default([]),
 	passkeyEligible: z.boolean(),
 	twoFactorEnabled: z.boolean().default(false),
 	createdAt: z.string(),
