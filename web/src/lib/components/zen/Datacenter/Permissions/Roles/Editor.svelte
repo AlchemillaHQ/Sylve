@@ -101,7 +101,7 @@ under sponsorship from the FreeBSD Foundation.
 		saveError = '';
 		saveDetail = '';
 		try {
-			const response = await setRole(roleName, [...selected].sort());
+			const response = await setRole(roleName, [...selected].sort(), !editing);
 			if (closed) return;
 			if (response.status !== 'success') {
 				saveError = userError(response, fallback);

@@ -93,7 +93,9 @@ under sponsorship from the FreeBSD Foundation.
 		if (!name) return 'Required';
 		if (editing && !renamed) return '';
 		if (isReservedUsername(name)) return 'Reserved';
-		if (!isValidUsername(name)) return 'Use up to 32 lowercase letters, digits, - and _';
+		if (!isValidUsername(name)) {
+			return 'Use up to 32 lowercase letters, digits, - and _, starting with a letter or _';
+		}
 		const taken = users.find((entry) => entry.id !== original?.id && entry.username === name);
 		if (taken) return taken.source === 'pam' ? 'A PAM user has this name' : 'Already taken';
 		return '';
@@ -102,8 +104,9 @@ under sponsorship from the FreeBSD Foundation.
 	function passwordIssue(): string {
 		if (external) return '';
 		if (!password) return editing ? '' : 'Required';
-		if (password.length < 8) return 'At least 8 characters';
-		if (new TextEncoder().encode(password).length > 72) return 'At most 72 bytes';
+		const bytes = new TextEncoder().encode(password).length;
+		if (bytes < 8) return 'At least 8 bytes';
+		if (bytes > 72) return 'At most 72 bytes';
 		return '';
 	}
 
@@ -268,8 +271,8 @@ under sponsorship from the FreeBSD Foundation.
 						? 'Each node has its own admin account. It can’t be renamed.'
 						: 'The built-in account. It can’t be renamed.'
 					: clustered && (!original || original.shared)
-						? 'Used to sign in on any node in the cluster. Up to 32 lowercase letters, digits, - and _.'
-						: 'Used to sign in. Up to 32 lowercase letters, digits, - and _.'}
+						? 'Used to sign in on any node in the cluster. Up to 32 lowercase letters, digits, - and _, starting with a letter or _.'
+						: 'Used to sign in. Up to 32 lowercase letters, digits, - and _, starting with a letter or _.'}
 				error={shown('username')}
 			>
 				{#if admin}
@@ -337,7 +340,7 @@ under sponsorship from the FreeBSD Foundation.
 					? self
 						? 'Leave empty to keep your password. Changing it signs you out everywhere.'
 						: 'Leave empty to keep their password. Changing it signs them out everywhere.'
-					: '8 to 72 characters.'
+					: '8 to 72 bytes. Most characters take one byte.'
 			)}
 			{@render passwordField('confirm', 'Confirm Password', 'Type the new password again.')}
 		</div>

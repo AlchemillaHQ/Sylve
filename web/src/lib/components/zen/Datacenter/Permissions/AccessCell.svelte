@@ -11,7 +11,9 @@ under sponsorship from the FreeBSD Foundation.
 <script lang="ts">
 	import * as Tooltip from '$lib/components/ui/tooltip/index.js';
 	import type { NodeResource } from '$lib/types/cluster/cluster';
-	import { place, type Access } from './access';
+	import { choosesPropagation, place, type Access, type AccessEntry } from './access';
+
+	const hereOnly = (entry: AccessEntry) => !entry.propagate && choosesPropagation(entry.path);
 
 	let {
 		access,
@@ -43,7 +45,7 @@ under sponsorship from the FreeBSD Foundation.
 	<div class="grid grid-cols-[minmax(0,1fr)]">
 		<span class="truncate">{entry.role}</span>
 		<span class="text-muted-foreground truncate text-xs">
-			{place(entry.path, nodes, resources)}{entry.propagate ? '' : ' only'}{entry.group
+			{place(entry.path, nodes, resources)}{hereOnly(entry) ? ' only' : ''}{entry.group
 				? ` · via ${entry.group}`
 				: ''}
 		</span>
@@ -67,10 +69,10 @@ under sponsorship from the FreeBSD Foundation.
 					{#each access.entries as entry, index (index)}
 						<li class="grid">
 							<span class="font-medium">{entry.role} · {place(entry.path, nodes, resources)}</span>
-							{#if !entry.propagate || entry.group}
+							{#if hereOnly(entry) || entry.group}
 								<span class="opacity-70">
 									{[
-										entry.propagate ? '' : 'This level only',
+										hereOnly(entry) ? 'This level only' : '',
 										entry.group ? `Via ${entry.group}` : ''
 									]
 										.filter(Boolean)

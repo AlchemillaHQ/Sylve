@@ -133,7 +133,11 @@ under sponsorship from the FreeBSD Foundation.
 
 	function affected(grant: ACLGrant): string[] {
 		if (grant.subjectType === 'user') return [grant.subject];
-		return data.groups?.find((group) => group.name === grant.subject)?.members ?? [];
+		const members = data.groups?.find((group) => group.name === grant.subject)?.members ?? [];
+		const mapped = (data.users ?? [])
+			.filter((user) => user.mappedGroups.includes(grant.subject))
+			.map(subjectOf);
+		return [...new Set([...members, ...mapped])];
 	}
 
 	function afterRemoving(grant: ACLGrant) {

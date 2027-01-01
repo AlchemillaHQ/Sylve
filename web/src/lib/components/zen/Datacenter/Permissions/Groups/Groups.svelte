@@ -27,6 +27,7 @@ under sponsorship from the FreeBSD Foundation.
 	import { failure, type Outcome } from '../../Backups/shared';
 	import AccessCell from '../AccessCell.svelte';
 	import {
+		choosesPropagation,
 		displayName,
 		groupAccess,
 		losingAccess,
@@ -410,33 +411,50 @@ under sponsorship from the FreeBSD Foundation.
 			onClose={() => (dialog = null)}
 		>
 			<span class="block">
-				<span class="text-foreground font-semibold break-all">{group.name}</span> is deleted. Its
-				members keep their accounts{grants.length ? ' but lose what the group gave them' : ''}.
+				{#if grants.length}
+					<span class="text-foreground font-semibold break-all">{group.name}</span> is deleted. Its members
+					keep their accounts but lose what the group gave them.
+				{:else}
+					<span class="text-foreground font-semibold break-all">{group.name}</span> is deleted. Its members
+					keep their accounts.
+				{/if}
 			</span>
 			{#if grants.length}
 				<span class="block">
-					{grants.length === 1 ? 'This grant is' : `These ${grants.length} grants are`} removed:
+					{#if grants.length === 1}
+						This grant is removed:
+					{:else}
+						These {grants.length} grants are removed:
+					{/if}
 				</span>
 				<ul class="text-foreground list-disc space-y-0.5 pl-5">
 					{#each grants as entry, index (index)}
 						<li>
-							{entry.role} · {place(entry.path, nodes, data.resources ?? [])}{entry.propagate
-								? ''
-								: ' only'}
+							{entry.role} · {place(entry.path, nodes, data.resources ?? [])}
+							{#if !entry.propagate && choosesPropagation(entry.path)}(this level only){/if}
 						</li>
 					{/each}
 				</ul>
 			{/if}
 			{#if links.length}
+				{@const from = links.map((link) => `${link.realm} (${link.claim})`).join(', ')}
 				<span class="block">
-					{links.map((link) => `${link.realm} (${link.claim})`).join(', ')}
-					{links.length === 1 ? 'stops' : 'stop'} adding users to it.
+					{#if links.length === 1}
+						Its group link from {from} is removed from the realm.
+					{:else}
+						Its group links from {from} are removed from their realms.
+					{/if}
 				</span>
 			{/if}
 			{#if losing.length}
 				<span class="block">
-					<span class="text-foreground font-medium">{losing.map(displayName).join(', ')}</span>
-					{losing.length === 1 ? 'loses' : 'lose'} all access, because this group was their only way in.
+					{#if losing.length === 1}
+						<span class="text-foreground font-medium">{displayName(losing[0])}</span> loses all access,
+						because this group was their only way in.
+					{:else}
+						<span class="text-foreground font-medium">{losing.map(displayName).join(', ')}</span> lose
+						all access, because this group was their only way in.
+					{/if}
 				</span>
 			{/if}
 		</Confirm>

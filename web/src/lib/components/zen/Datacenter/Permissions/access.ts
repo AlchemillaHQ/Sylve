@@ -75,11 +75,15 @@ export const PRIVILEGES: Record<string, { area: string; label: string; descripti
 		label: 'Network',
 		description: 'Change network interfaces'
 	},
-	'Guest.Config.Cloudinit': { area: 'Guests', label: 'Cloud-Init', description: 'Edit cloud-init' },
+	'Guest.Config.Cloudinit': {
+		area: 'Guests',
+		label: 'Cloud-Init',
+		description: 'Edit a VM’s cloud-init'
+	},
 	'Guest.Config.HWType': {
 		area: 'Guests',
 		label: 'Hardware Type',
-		description: 'Change hardware type settings'
+		description: 'Change a VM’s display, boot ROM, MSR and TPM settings, and see its VNC password'
 	},
 	'Guest.Config.Options': { area: 'Guests', label: 'Options', description: 'Change other options' },
 	'Guest.Allocate': {
@@ -87,7 +91,11 @@ export const PRIVILEGES: Record<string, { area: string; label: string; descripti
 		label: 'Create and Delete',
 		description: 'Create and delete guests'
 	},
-	'Guest.Clone': { area: 'Guests', label: 'Clone', description: 'Clone guests' },
+	'Guest.Clone': {
+		area: 'Guests',
+		label: 'Clone',
+		description: 'Create VMs and jails from templates, when granted on All VMs or All Jails'
+	},
 	'Guest.Migrate': { area: 'Guests', label: 'Migrate', description: 'Move guests between nodes' },
 	'Guest.Snapshot': {
 		area: 'Guests',
@@ -112,7 +120,11 @@ export const PRIVILEGES: Record<string, { area: string; label: string; descripti
 	},
 	'Network.Audit': { area: 'Network', label: 'View', description: 'See networks and switches' },
 	'Network.Use': { area: 'Network', label: 'Use', description: 'Connect guests to networks' },
-	'Sys.Audit': { area: 'System', label: 'View', description: 'See node status and settings' },
+	'Sys.Audit': {
+		area: 'System',
+		label: 'View',
+		description: 'See node status and settings, and, on Users and Permissions, users and grants'
+	},
 	'Sys.Syslog': { area: 'System', label: 'Logs', description: 'Read the logs' },
 	'Sys.Console': { area: 'System', label: 'Shell', description: 'Open the host console' },
 	'Sys.Modify': {
@@ -133,17 +145,17 @@ export const ROLE_GUIDE: Record<string, string> = {
 	Administrator:
 		'Everything: guests, storage, networks, the hosts, users and permissions. A few actions stay with root@pam and admin alone: forming and changing the cluster, resetting a node, the File Explorer, and editing those two accounts.',
 	SysAdmin:
-		'Runs the hosts: view and change node settings, read logs, open the host console, and reboot or shut down. Changing node settings is as good as root on that node. It doesn’t cover guests, users or permissions.',
+		'Runs the hosts: view and change node settings, read logs, open the host console, and reboot or shut down. Changing node settings is as good as root on that node, and covers guest settings that reach the host, like PCI passthrough and jail fstab. Granted everywhere, it can also see users and permissions, but not change them.',
 	GuestAdmin:
-		'Full control of VMs, jails and containers: create and delete them, change their hardware and options, clone, migrate, snapshot and roll back, power and console. Settings that reach the host itself still need host admin rights.',
+		'Full control of VMs, jails and containers: create and delete them, change their hardware and options, create them from templates, migrate, snapshot and roll back, power and console. Settings that reach the host itself still need host admin rights.',
 	GuestUser:
-		'Day-to-day use of guests: see them, start, stop and restart them, open their console, and edit cloud-init. It can’t change their hardware or create and delete them.',
+		'Day-to-day use of guests: see them, start, stop and restart them, open their console, and edit a VM’s cloud-init. It can’t change their hardware or create and delete them.',
 	DatastoreUser:
 		'Use storage: see pools, take space for guest disks and datasets, and add templates and images such as jail bootstraps and container images.',
 	Auditor:
-		'Read-only: see guests, storage, networks and node status, and read the logs, without changing anything.',
+		'Read-only: see guests, storage, networks and node status, and read the logs, without changing anything. Granted everywhere, it can also see users and permissions.',
 	NoAccess:
-		'Takes everything away where it’s granted, and below if it applies below, whatever else applies there. Use it to carve an exception out of a broader grant.'
+		'Takes away what the same user, or the same groups, get where it’s granted, and below if it applies below. A user’s own grant there still beats a group’s NoAccess, and any grant further down replaces it. Use it to carve an exception out of a broader grant.'
 };
 
 export const AREAS = ['Guests', 'Storage', 'Network', 'System', 'Access'];
@@ -192,29 +204,30 @@ export function passesDown(path: string): boolean {
 	return parts.length === 1 && parts[0] !== 'access';
 }
 
+export function choosesPropagation(path: string): boolean {
+	return path === '/' || path === '/vm' || path === '/jail';
+}
+
+const NOT_BELOW =
+	'Covers nothing, because it was saved to apply here only. Save it again to make it apply below.';
+
 const REACH: Record<string, [string, string]> = {
 	'/': [
-		'everything in the cluster: nodes, guests, storage, switches and users.',
-		'cluster-wide things only, like backups, replication and notes. Not nodes, guests or storage.'
+		'Covers everything in the cluster: nodes, guests, storage, switches and users.',
+		'Covers cluster-wide things only, like backups, replication and notes. Not nodes, guests or storage.'
 	],
-	'/nodes': [
-		'every node, including ones that join later.',
-		'node-wide things only, not each node.'
-	],
+	'/nodes': ['Covers every node, including ones that join later.', NOT_BELOW],
 	'/vm': [
-		'every VM, including new ones, and VM templates.',
-		'VM-wide things like templates, not each VM.'
+		'Covers every VM, including new ones, and VM templates.',
+		'Covers VM templates only, not each VM.'
 	],
 	'/jail': [
-		'every jail, including new ones, and jail templates.',
-		'jail-wide things like templates, not each jail.'
+		'Covers every jail, including new ones, and jail templates.',
+		'Covers jail templates only, not each jail.'
 	],
-	'/container': [
-		'every container, including new ones.',
-		'container-wide things, not each container.'
-	],
-	'/storage': ['every pool on every node.', 'storage-wide things, not each pool.'],
-	'/switch': ['every switch on every node.', 'switch-wide things, not each switch.']
+	'/container': ['Covers every container, including new ones.', NOT_BELOW],
+	'/storage': ['Covers every pool on every node.', NOT_BELOW],
+	'/switch': ['Covers every switch on every node.', NOT_BELOW]
 };
 
 export function reach(path: string, propagate: boolean): string {
@@ -284,12 +297,18 @@ export function isSuperuserAccount(user: Pick<User, 'username' | 'source'>): boo
 	return isAdmin(user) || (user.source === 'pam' && user.username === 'root');
 }
 
+export function groupsOf(subject: string, user: User | null, groups: ACLGroup[]): string[] {
+	return groups
+		.filter(
+			(group) => group.members.includes(subject) || (user?.mappedGroups ?? []).includes(group.name)
+		)
+		.map((group) => group.name);
+}
+
 export function accessOf(user: User, grants: ACLGrant[], groups: ACLGroup[]): Access {
 	if (isSuperuserAccount(user)) return { superuser: true, entries: [], none: false };
 	const subject = subjectOf(user);
-	const memberOf = new Set(
-		groups.filter((group) => group.members.includes(subject)).map((group) => group.name)
-	);
+	const memberOf = new Set(groupsOf(subject, user, groups));
 	return collect(grants, (grant) =>
 		grant.subjectType === 'user' ? grant.subject === subject : memberOf.has(grant.subject)
 	);
@@ -380,9 +399,7 @@ export function reachOn(
 			});
 			continue;
 		}
-		const joined = groups
-			.filter((group) => group.members.includes(subject))
-			.map((group) => group.name);
+		const joined = groupsOf(subject, member.user, groups);
 		let decided: { level: string; grants: ACLGrant[]; groups: string[] } | null = null;
 		for (const level of levels(path)) {
 			const own = grants.filter(
@@ -414,7 +431,11 @@ export function reachOn(
 		(grant) =>
 			grant.subjectType === 'group' &&
 			grant.path === path &&
-			!groups.some((group) => group.name === grant.subject && group.members.length > 0)
+			!groups.some(
+				(group) =>
+					group.name === grant.subject &&
+					(group.members.length > 0 || users.some((user) => user.mappedGroups.includes(group.name)))
+			)
 	);
 	for (const name of new Set(empty.map((grant) => grant.subject))) {
 		const own = empty.filter((grant) => grant.subject === name);
@@ -530,31 +551,49 @@ const MESSAGES: Record<string, string> = {
 	username_already_exists: 'That username is already taken',
 	user_source_conflict: 'A PAM user already has that username',
 	reserved_username: 'That username is reserved',
-	invalid_username_format: 'Use lowercase letters, digits, - and _, starting with a letter',
-	invalid_username_length: 'Usernames can be up to 32 characters',
+	invalid_username_format:
+		'Use up to 32 lowercase letters, digits, - and _, starting with a letter or _',
+	invalid_username_length: 'Usernames need 1 to 32 characters',
 	invalid_email_format: 'That email address isn’t valid',
-	invalid_password_length: 'Passwords need 8 to 72 characters',
-	cannot_change_admin_username: 'admin can’t be renamed',
-	cannot_delete_admin_user: 'admin can’t be deleted',
-	cannot_lock_admin_user: 'admin can’t be locked',
+	invalid_password_length: 'Passwords need 8 to 72 bytes. Most characters take one byte',
+	cannot_change_admin_username: 'The admin account can’t be renamed',
+	cannot_delete_admin_user: 'The admin account can’t be deleted',
+	cannot_lock_admin_user: 'The admin account can’t be locked',
+	cannot_delete_self: 'You can’t delete the account you’re signed in with',
+	cannot_lock_self: 'You can’t lock the account you’re signed in with',
+	invalid_full_name: 'Full names can be up to 256 characters',
+	invalid_notes: 'Notes can be up to 4,096 characters',
 	external_user_read_only: 'A realm user’s name and password come from their provider',
 	invalid_realm_name: 'Realm names use lowercase letters, digits and -, starting with a letter',
 	invalid_issuer: 'The issuer must be an https:// address',
 	invalid_client_id: 'Enter the client ID',
 	scopes_need_openid: 'Scopes must include openid',
-	invalid_username_claim: 'Choose a username claim',
+	invalid_username_claim: 'Choose a username claim of up to 128 characters',
+	invalid_groups_claim: 'The groups claim can be up to 128 characters',
 	invalid_session_hours: 'Sessions can last 1 to 168 hours',
-	invalid_ca_cert: 'The CA certificate couldn’t be read',
-	invalid_group_mapping: 'Every group link needs a provider group and a permission group',
+	invalid_ca_cert: 'The CA certificate couldn’t be read, or is larger than 64 KiB',
+	group_mappings_need_claim: 'Group links need a groups claim to read the provider groups from',
+	invalid_group_mapping:
+		'Every group link needs a provider group and a permission group, and each link can appear once',
+	invalid_label: 'Labels can be up to 64 characters',
+	invalid_scopes: 'The scopes can be up to 1,024 characters',
+	invalid_prompt: 'Choose one of the listed prompts',
+	invalid_acr_values: 'The ACR values can be up to 1,024 characters',
+	realm_exists: 'A realm with that name already exists',
 	auth_realm_issuer_fixed: 'The issuer and client ID can’t change. Create a new realm instead',
 	invalid_hosted_domain: 'One of the hosted domains isn’t a valid domain',
 	unknown_realm: 'This realm no longer exists',
 	oidc_provider_unavailable: 'Sylve couldn’t reach the provider or read its configuration',
 	invalid_username: 'Usernames use lowercase letters, digits and . _ @ + -',
 	invalid_acl_path: 'That place doesn’t exist',
+	unknown_node: 'That node isn’t in the cluster',
 	invalid_acl_subject: 'That user doesn’t exist',
 	unknown_role: 'That role doesn’t exist',
+	role_exists: 'A role with that name already exists',
+	builtin_role: 'Built-in roles can’t be changed',
+	invalid_role_name: 'Role names start with a letter and use letters, digits, . _ and -',
 	unknown_group: 'That group doesn’t exist',
+	group_exists: 'A group with that name already exists',
 	invalid_group_name: 'Group names start with a letter and use letters, digits, . _ and -',
 	invalid_group_member: 'One of the members isn’t a known user',
 	acl_writes_unavailable:

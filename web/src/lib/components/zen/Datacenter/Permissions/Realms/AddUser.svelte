@@ -140,7 +140,7 @@ under sponsorship from the FreeBSD Foundation.
 		<FieldBlock
 			id="{id}-fullName"
 			label="Full Name"
-			help="Optional. Shown instead of the username."
+			help="Optional. Shown instead of the username. Each sign-in replaces it with the provider’s name, or clears it if the provider sends none."
 		>
 			<Input
 				id="{id}-fullName"
@@ -155,7 +155,7 @@ under sponsorship from the FreeBSD Foundation.
 	<FieldBlock
 		id="{id}-email"
 		label="Email"
-		help="Optional. The provider’s value replaces it at sign-in."
+		help="Optional. Each sign-in replaces it with the provider’s email, or clears it if the provider sends none."
 		error={shown('email')}
 	>
 		<Input

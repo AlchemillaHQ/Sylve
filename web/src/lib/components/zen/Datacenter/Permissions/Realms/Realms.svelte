@@ -9,7 +9,7 @@ under sponsorship from the FreeBSD Foundation.
 -->
 
 <script lang="ts">
-	import { deleteRealm, setRealm } from '$lib/api/auth/permissions';
+	import { deleteRealm, setRealmState } from '$lib/api/auth/permissions';
 	import * as Breadcrumb from '$lib/components/ui/breadcrumb/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
@@ -41,6 +41,7 @@ under sponsorship from the FreeBSD Foundation.
 
 	let realms = $derived(data.realms);
 	let block = $derived(data.canGrant ? '' : 'You don’t have permission to change realms');
+	let viewOnly = $derived(!data.canGrant);
 	let current = $derived(
 		dialog && dialog.kind !== 'create'
 			? (realms?.find((realm) => realm.name === (dialog as { name: string }).name) ?? null)
@@ -69,13 +70,13 @@ under sponsorship from the FreeBSD Foundation.
 
 	async function update(
 		realm: AuthRealm,
-		change: Partial<AuthRealm>,
+		change: { enabled?: boolean; default?: boolean },
 		doing: string,
 		done: string
 	): Promise<Outcome> {
 		busy.set(realm.name, doing);
 		try {
-			const response = await setRealm({ ...realm, ...change }).catch(() => null);
+			const response = await setRealmState(realm.name, change).catch(() => null);
 			if (response?.status === 'success') {
 				toast.success(done, { position: 'bottom-center' });
 				return { error: '' };
@@ -188,9 +189,9 @@ under sponsorship from the FreeBSD Foundation.
 				}}
 			>
 				<MenuAction
-					label="Edit"
-					icon="icon-[lucide--pencil]"
-					blocked={blocked(realm)}
+					label={viewOnly ? 'View' : 'Edit'}
+					icon={viewOnly ? 'icon-[lucide--eye]' : 'icon-[lucide--pencil]'}
+					blocked={viewOnly ? '' : blocked(realm)}
 					onSelect={() => (dialog = { kind: 'edit', name: realm.name })}
 				/>
 				<MenuAction
@@ -253,13 +254,15 @@ under sponsorship from the FreeBSD Foundation.
 {#snippet nameCell(realm: AuthRealm)}
 	<div class="grid grid-cols-[minmax(0,1fr)] justify-items-start">
 		<span class="flex max-w-full min-w-0 items-center gap-2">
-			{#if blocked(realm)}
+			{#if !viewOnly && blocked(realm)}
 				<span class="truncate font-medium">{realm.label || realm.name}</span>
 			{:else}
 				<button
 					type="button"
 					class="focus-visible:ring-ring text-zen-highlight-foreground min-w-0 cursor-pointer truncate rounded-sm text-left font-medium underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none"
-					aria-label="Edit {realm.label || realm.name}"
+					aria-label={viewOnly
+						? `View ${realm.label || realm.name}`
+						: `Edit ${realm.label || realm.name}`}
 					aria-haspopup="dialog"
 					onclick={() => (dialog = { kind: 'edit', name: realm.name })}
 				>
@@ -477,7 +480,13 @@ under sponsorship from the FreeBSD Foundation.
 {:else if dialog && current}
 	{@const realm = current}
 	{#if dialog.kind === 'edit'}
-		<Editor {realm} {data} onClose={() => (dialog = null)} onDone={() => void data.loadRealms()} />
+		<Editor
+			{realm}
+			{data}
+			readOnly={viewOnly}
+			onClose={() => (dialog = null)}
+			onDone={() => void data.loadRealms()}
+		/>
 	{:else if dialog.kind === 'user'}
 		<AddUser
 			{realm}

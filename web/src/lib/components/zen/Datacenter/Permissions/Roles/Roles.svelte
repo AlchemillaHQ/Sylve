@@ -235,7 +235,9 @@ under sponsorship from the FreeBSD Foundation.
 
 {#snippet usesCell(role: Role)}
 	{@const list = uses(role)}
-	{#if data.grants === null}
+	{#if data.grants === null && data.failed.grants}
+		<span class="text-muted-foreground">Unknown</span>
+	{:else if data.grants === null}
 		<span class="bg-muted block h-4 w-16 animate-pulse rounded-md" aria-hidden="true"></span>
 	{:else if list.length === 0}
 		<span class="text-muted-foreground">Unused</span>
@@ -417,9 +419,19 @@ under sponsorship from the FreeBSD Foundation.
 			onClose={() => (dialog = null)}
 		>
 			<span class="block">
-				<span class="text-foreground font-semibold break-all">{role.name}</span> is deleted{list.length
-					? `, along with ${list.length === 1 ? 'the grant' : `the ${list.length} grants`} that use it:`
-					: '. No grants use it.'}
+				{#if data.grants === null}
+					<span class="text-foreground font-semibold break-all">{role.name}</span> is deleted, along with
+					every grant that uses it. The grants couldn’t be loaded, so they aren’t listed here.
+				{:else if list.length === 1}
+					<span class="text-foreground font-semibold break-all">{role.name}</span> is deleted, along with
+					the grant that uses it:
+				{:else if list.length}
+					<span class="text-foreground font-semibold break-all">{role.name}</span> is deleted, along
+					with the {list.length} grants that use it:
+				{:else}
+					<span class="text-foreground font-semibold break-all">{role.name}</span> is deleted. No grants
+					use it.
+				{/if}
 			</span>
 			{#if list.length}
 				<ul class="text-foreground list-disc space-y-0.5 pl-5">

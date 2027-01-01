@@ -35,11 +35,13 @@ under sponsorship from the FreeBSD Foundation.
 	let {
 		realm,
 		data,
+		readOnly = false,
 		onClose,
 		onDone
 	}: {
 		realm?: AuthRealm;
 		data: AccessData;
+		readOnly?: boolean;
 		onClose: () => void;
 		onDone: () => void;
 	} = $props();
@@ -63,9 +65,9 @@ under sponsorship from the FreeBSD Foundation.
 		issuer: '',
 		clientId: '',
 		hasSecret: false,
-		scopes: 'openid profile email groups',
+		scopes: 'openid profile email',
 		usernameClaim: 'preferred_username',
-		groupsClaim: 'groups',
+		groupsClaim: '',
 		groupMappings: [],
 		autoCreate: false,
 		queryUserInfo: true,
@@ -82,6 +84,8 @@ under sponsorship from the FreeBSD Foundation.
 		typeof window === 'undefined'
 			? OIDC_CALLBACK_PATH
 			: `${window.location.origin}${OIDC_CALLBACK_PATH}`;
+	const insecure = typeof window !== 'undefined' && window.location.protocol !== 'https:';
+	const EDITABLE_CLAIMS = ['preferred_username', 'name', 'nickname'];
 	let nextKey = base.groupMappings.length;
 
 	let name = $state(base.name);
@@ -129,10 +133,12 @@ under sponsorship from the FreeBSD Foundation.
 
 	onDestroy(() => (closed = true));
 
+	let locked = $derived(saving || readOnly);
 	let groups = $derived((data.groups ?? []).map((group) => group.name));
 	let hours = $derived(Number(sessionHours));
 	let issues = $derived({
 		name: nameIssue(),
+		label: [...label.trim()].length > 64 ? 'Up to 64 characters' : '',
 		issuer: editing
 			? ''
 			: !issuer.trim()
@@ -155,16 +161,44 @@ under sponsorship from the FreeBSD Foundation.
 			group: !link.group ? 'Required' : groups.includes(link.group) ? '' : 'Unknown group'
 		}))
 	);
+	let noClaim = $derived(links.length > 0 && !groupsClaim.trim());
 	let linksProblem = $derived(
-		linkIssues.some((entry) => entry.group === 'Unknown group')
-			? 'A linked group no longer exists'
-			: attempted && linkIssues.some((entry) => entry.claim || entry.group)
-				? 'Fill in both sides of every link'
-				: ''
+		noClaim
+			? 'Choose a groups claim above, or links never apply'
+			: linkIssues.some((entry) => entry.group === 'Unknown group')
+				? 'A linked group no longer exists'
+				: attempted && linkIssues.some((entry) => entry.claim || entry.group)
+					? 'Fill in both sides of every link'
+					: ''
 	);
 	let invalid = $derived(
-		Object.values(issues).some(Boolean) || linkIssues.some((entry) => entry.claim || entry.group)
+		Object.values(issues).some(Boolean) ||
+			noClaim ||
+			linkIssues.some((entry) => entry.claim || entry.group)
 	);
+	let claimNote = $derived(
+		usernameClaim === 'email'
+			? 'Sign-in is refused unless the provider marks the email as verified.'
+			: EDITABLE_CLAIMS.includes(usernameClaim)
+				? 'Check that people can’t change this claim themselves at the provider. The first sign-in whose claim matches a user added here takes over that user and their grants.'
+				: ''
+	);
+	let providerNote = $derived.by(() => {
+		if (!discovery) return '';
+		const claims = discovery.claimsSupported ?? [];
+		const supported = discovery.scopesSupported ?? [];
+		const unknown = supported.length ? scopes.filter((scope) => !supported.includes(scope)) : [];
+		return [
+			claims.length && usernameClaim && !claims.includes(usernameClaim)
+				? `The provider doesn’t list ${usernameClaim} among its claims, so sign-ins may get a generated name instead.`
+				: '',
+			unknown.length
+				? `The provider doesn’t list these scopes and may refuse the sign-in: ${unknown.join(', ')}.`
+				: ''
+		]
+			.filter(Boolean)
+			.join(' ');
+	});
 	let open = $derived(advanced || (attempted && Boolean(issues.domains)));
 	let payload = $derived<AuthRealm>({
 		...base,
@@ -270,10 +304,10 @@ under sponsorship from the FreeBSD Foundation.
 
 	function rediscover() {
 		const address = editing ? base.issuer : issuer.trim();
-		if (`${address}\n${caCert.trim()}` !== discoveredFor) void discover();
+		if (!readOnly && `${address}\n${caCert.trim()}` !== discoveredFor) void discover();
 	}
 
-	if (editing) void discover();
+	if (editing && !untrack(() => readOnly)) void discover();
 
 	async function toggleAdvanced() {
 		advanced = !open;
@@ -294,22 +328,25 @@ under sponsorship from the FreeBSD Foundation.
 
 	async function submit() {
 		attempted = true;
-		if (saving || invalid || !changed) return;
+		if (readOnly || saving || invalid || !changed) return;
 		const fallback = editing ? 'The realm couldn’t be saved.' : 'The realm couldn’t be created.';
 		saving = true;
 		saveError = '';
 		saveDetail = '';
 		try {
-			const response = await setRealm(payload, publicClient ? '' : secret || undefined);
+			const response = await setRealm(payload, publicClient ? '' : secret || undefined, !editing);
 			if (closed) return;
 			if (response.status !== 'success') {
 				saveError = userError(response, fallback);
 				saveDetail = technicalDetail(response);
 				return;
 			}
-			toast.success(`${payload.label || payload.name} ${editing ? 'saved' : 'created'}`, {
-				position: 'bottom-center'
-			});
+			toast.success(
+				editing
+					? `Saved ${payload.label || payload.name}`
+					: `Created ${payload.label || payload.name}`,
+				{ position: 'bottom-center' }
+			);
 			onDone();
 			onClose();
 		} catch {
@@ -343,12 +380,19 @@ under sponsorship from the FreeBSD Foundation.
 {/snippet}
 
 <EditDialog
-	title={editing ? `Edit ${base.label || base.name}` : 'New Realm'}
+	title={readOnly
+		? base.label || base.name
+		: editing
+			? `Edit ${base.label || base.name}`
+			: 'New Realm'}
 	icon="icon-[mdi--login-variant]"
-	description={editing
-		? 'Change how this realm signs people in.'
-		: 'Add an OpenID Connect provider.'}
+	description={readOnly
+		? 'How this realm signs people in.'
+		: editing
+			? 'Change how this realm signs people in.'
+			: 'Add an OpenID Connect provider.'}
 	size="sm:max-w-2xl"
+	readonly={readOnly}
 	action={editing ? 'Save Changes' : 'Create Realm'}
 	busy={editing ? 'Saving…' : 'Creating…'}
 	{saving}
@@ -376,7 +420,7 @@ under sponsorship from the FreeBSD Foundation.
 						autocomplete="off"
 						autocapitalize="none"
 						spellcheck={false}
-						disabled={saving}
+						disabled={locked}
 						oninput={(event) => (name = event.currentTarget.value)}
 						onblur={() => (touched.name = true)}
 						aria-invalid={shown('name', true) ? true : undefined}
@@ -388,14 +432,17 @@ under sponsorship from the FreeBSD Foundation.
 				id="{id}-label"
 				label="Label"
 				help="Shown on the sign-in page and across Sylve. Uses the name when empty."
+				error={shown('label')}
 			>
 				<Input
 					id="{id}-label"
 					value={label}
 					placeholder="Optional"
 					autocomplete="off"
-					disabled={saving}
+					disabled={locked}
 					oninput={(event) => (label = event.currentTarget.value)}
+					aria-invalid={shown('label') ? true : undefined}
+					aria-describedby={shown('label') ? `${id}-label-error` : undefined}
 				/>
 			</FieldBlock>
 		</div>
@@ -416,7 +463,7 @@ under sponsorship from the FreeBSD Foundation.
 					autocomplete="off"
 					autocapitalize="none"
 					spellcheck={false}
-					disabled={saving}
+					disabled={locked}
 					class="font-mono text-sm"
 					oninput={(event) => (issuer = event.currentTarget.value)}
 					onblur={() => {
@@ -448,7 +495,7 @@ under sponsorship from the FreeBSD Foundation.
 							<Dot tone="danger" />{discoverError}
 						</span>
 					{/if}
-					{#if !discovering}
+					{#if !discovering && !readOnly}
 						<button
 							type="button"
 							class="text-zen-highlight-foreground focus-visible:ring-ring shrink-0 rounded-sm underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none"
@@ -478,7 +525,7 @@ under sponsorship from the FreeBSD Foundation.
 						autocomplete="off"
 						autocapitalize="none"
 						spellcheck={false}
-						disabled={saving}
+						disabled={locked}
 						class="font-mono text-sm"
 						oninput={(event) => (clientId = event.currentTarget.value)}
 						onblur={() => (touched.clientId = true)}
@@ -507,7 +554,7 @@ under sponsorship from the FreeBSD Foundation.
 								: 'Client Secret'}
 						autocomplete="new-password"
 						spellcheck={false}
-						disabled={saving || publicClient}
+						disabled={locked || publicClient}
 						class="min-w-0 flex-1 font-mono text-sm"
 						oninput={(event) => (secret = event.currentTarget.value)}
 						aria-invalid={!publicClient && shown('secret') ? true : undefined}
@@ -518,7 +565,7 @@ under sponsorship from the FreeBSD Foundation.
 						variant="outline"
 						size="icon"
 						class="size-9 shrink-0"
-						disabled={saving || publicClient}
+						disabled={locked || publicClient}
 						onclick={() => (revealed = !revealed)}
 						aria-label={revealed ? 'Hide secret' : 'Show secret'}
 						aria-pressed={revealed}
@@ -538,7 +585,7 @@ under sponsorship from the FreeBSD Foundation.
 				? 'Turn on if the provider has no secret for Sylve. Saving removes the stored secret.'
 				: 'Turn on if the provider gave Sylve no client secret.'}
 			checked={publicClient}
-			disabled={saving}
+			disabled={locked}
 			onChange={(value) => (publicClient = value)}
 		/>
 		<FieldBlock
@@ -563,6 +610,12 @@ under sponsorship from the FreeBSD Foundation.
 					<span class="icon-[lucide--copy] size-4" aria-hidden="true"></span>
 				</Button>
 			</div>
+			{#if insecure}
+				<p class="text-xs text-amber-600 dark:text-amber-400">
+					Sylve is open over HTTP here, and realm sign-in only works over HTTPS. Open Sylve at its
+					HTTPS address and register the redirect URI shown there.
+				</p>
+			{/if}
 		</FieldBlock>
 	</section>
 
@@ -578,7 +631,7 @@ under sponsorship from the FreeBSD Foundation.
 				values={scopes}
 				suggestions={scopeSuggestions}
 				placeholder="Add Scopes"
-				disabled={saving}
+				disabled={locked}
 				invalid={Boolean(shown('scopes'))}
 				describedBy={shown('scopes') ? `${id}-scopes-error` : undefined}
 				onChange={(values) => (scopes = values)}
@@ -599,7 +652,7 @@ under sponsorship from the FreeBSD Foundation.
 					search="Search or type a claim…"
 					empty="Type a claim name to use it."
 					custom={(typed) => (/^\S+$/.test(typed) ? typed : '')}
-					disabled={saving}
+					disabled={locked}
 					invalid={Boolean(shown('usernameClaim'))}
 					onChange={(value) => (usernameClaim = value)}
 				/>
@@ -617,7 +670,7 @@ under sponsorship from the FreeBSD Foundation.
 					search="Search or type a claim…"
 					empty="Type a claim name to use it."
 					custom={(typed) => (/^\S+$/.test(typed) ? typed : '')}
-					disabled={saving}
+					disabled={locked}
 					onChange={(value) => (groupsClaim = value)}
 				/>
 			</FieldBlock>
@@ -634,7 +687,7 @@ under sponsorship from the FreeBSD Foundation.
 					max={168}
 					value={sessionHours}
 					placeholder="Hours"
-					disabled={saving}
+					disabled={locked}
 					oninput={(event) => (sessionHours = event.currentTarget.value)}
 					onblur={() => (touched.sessionHours = true)}
 					aria-invalid={shown('sessionHours', true) ? true : undefined}
@@ -642,21 +695,30 @@ under sponsorship from the FreeBSD Foundation.
 				/>
 			</FieldBlock>
 		</div>
+		{#if claimNote || providerNote}
+			<div class="space-y-1 text-xs text-amber-600 dark:text-amber-400" role="status">
+				{#if claimNote}<p>{claimNote}</p>{/if}
+				{#if providerNote}<p>{providerNote}</p>{/if}
+			</div>
+		{/if}
 		<div class="grid gap-2 sm:grid-cols-3">
 			<Toggle
 				id="{id}-enabled"
 				label="Enabled"
-				help="Only enabled realms are offered on the sign-in page and keep their users signed in."
+				help="Only enabled realms are offered on the sign-in page. Disabling a realm signs its users out."
 				checked={enabled}
-				disabled={saving}
-				onChange={(value) => (enabled = value)}
+				disabled={locked}
+				onChange={(value) => {
+					enabled = value;
+					if (!value) isDefault = false;
+				}}
 			/>
 			<Toggle
 				id="{id}-default"
 				label="Default"
-				help="Preselected on the sign-in page. Only one realm can be the default."
+				help="Preselected on the sign-in page. Only one realm can be the default, and it must be enabled."
 				checked={isDefault}
-				disabled={saving}
+				disabled={locked || !enabled}
 				onChange={(value) => (isDefault = value)}
 			/>
 			<Toggle
@@ -664,7 +726,7 @@ under sponsorship from the FreeBSD Foundation.
 				label="Create on Sign-In"
 				help="Create a user the first time someone signs in. When off, only users added by hand can sign in. New users have no access until they get a grant."
 				checked={autoCreate}
-				disabled={saving}
+				disabled={locked}
 				onChange={(value) => (autoCreate = value)}
 			/>
 		</div>
@@ -678,22 +740,28 @@ under sponsorship from the FreeBSD Foundation.
 					<span class="text-destructive text-xs font-normal">({linksProblem})</span>
 				{/if}
 			</h3>
-			<BlockedButton
-				label="Add Link"
-				icon="icon-[lucide--plus]"
-				variant="outline"
-				reason={saving
-					? 'Wait until the realm is saved'
-					: groups.length === 0
-						? 'Create a group on the Groups page first'
-						: ''}
-				onclick={() => (links = [...links, { key: nextKey++, claim: '', group: '' }])}
-			/>
+			{#if !readOnly}
+				<BlockedButton
+					label="Add Link"
+					icon="icon-[lucide--plus]"
+					variant="outline"
+					reason={saving
+						? 'Wait until the realm is saved'
+						: groups.length === 0
+							? 'Create a group on the Groups page first'
+							: ''}
+					onclick={() => (links = [...links, { key: nextKey++, claim: '', group: '' }])}
+				/>
+			{/if}
 		</div>
+		<p class="text-muted-foreground text-xs">
+			A link makes realm users in a provider group members of a permission group. Link changes apply
+			right away; a change to someone’s groups at the provider applies at their next sign-in. A
+			leading / in Keycloak’s group paths is ignored.
+		</p>
 		{#if links.length === 0}
 			<p class="text-muted-foreground rounded-md border border-dashed px-3 py-3 text-sm">
-				No links. A link puts realm users in a provider group into a permission group when they sign
-				in.
+				No links.
 			</p>
 		{:else}
 			<ul class="space-y-2">
@@ -705,7 +773,7 @@ under sponsorship from the FreeBSD Foundation.
 							placeholder="Provider Group"
 							autocomplete="off"
 							spellcheck={false}
-							disabled={saving}
+							disabled={locked}
 							class="font-mono text-sm"
 							aria-label="Provider group {index + 1}"
 							aria-invalid={attempted && problem.claim ? true : undefined}
@@ -717,7 +785,7 @@ under sponsorship from the FreeBSD Foundation.
 							type="single"
 							value={link.group}
 							onValueChange={(value) => (link.group = value)}
-							disabled={saving}
+							disabled={locked}
 						>
 							<Select.Trigger
 								class="bg-background aria-invalid:border-destructive h-9 w-full dark:hover:bg-input/30"
@@ -741,7 +809,7 @@ under sponsorship from the FreeBSD Foundation.
 							variant="outline"
 							size="icon"
 							class="hover:text-destructive size-9"
-							disabled={saving}
+							disabled={locked}
 							aria-label="Remove link {index + 1}"
 							onclick={() => (links = links.filter((entry) => entry.key !== link.key))}
 						>
@@ -781,7 +849,7 @@ under sponsorship from the FreeBSD Foundation.
 							type="single"
 							value={prompt}
 							onValueChange={(value) => (prompt = value)}
-							disabled={saving}
+							disabled={locked}
 						>
 							<Select.Trigger
 								id="{id}-prompt"
@@ -815,7 +883,7 @@ under sponsorship from the FreeBSD Foundation.
 							values={acr}
 							suggestions={discovery?.acrValuesSupported ?? []}
 							placeholder="Not Required"
-							disabled={saving}
+							disabled={locked}
 							onChange={(values) => (acr = values)}
 						/>
 					</FieldBlock>
@@ -830,7 +898,7 @@ under sponsorship from the FreeBSD Foundation.
 						id="{id}-domains"
 						values={domains}
 						placeholder="Any Domain"
-						disabled={saving}
+						disabled={locked}
 						invalid={Boolean(shown('domains'))}
 						describedBy={shown('domains') ? `${id}-domains-error` : undefined}
 						onChange={(values) => (domains = values)}
@@ -847,7 +915,7 @@ under sponsorship from the FreeBSD Foundation.
 						placeholder="Optional"
 						rows={4}
 						spellcheck={false}
-						disabled={saving}
+						disabled={locked}
 						class="max-h-44 font-mono text-xs"
 						oninput={(event) => (caCert = event.currentTarget.value)}
 						onblur={rediscover}
@@ -858,7 +926,7 @@ under sponsorship from the FreeBSD Foundation.
 					label="Query UserInfo"
 					help="Also read the provider’s UserInfo endpoint at sign-in, for claims missing from the ID token."
 					checked={queryUserInfo}
-					disabled={saving}
+					disabled={locked}
 					onChange={(value) => (queryUserInfo = value)}
 				/>
 			</div>

@@ -73,6 +73,7 @@ under sponsorship from the FreeBSD Foundation.
 	);
 
 	function access(user: User): Access {
+		if (user.nameTaken) return { superuser: false, entries: [], none: true };
 		return accessOf(user, data.grants ?? [], data.groups ?? []);
 	}
 
@@ -120,7 +121,7 @@ under sponsorship from the FreeBSD Foundation.
 	function lockBlock(user: User): string {
 		return blocked(
 			user,
-			isAdmin(user) ? 'admin can’t be locked' : '',
+			isAdmin(user) ? 'The admin account can’t be locked' : '',
 			isSelf(user, claims) ? 'You can’t lock the account you’re signed in with' : ''
 		);
 	}
@@ -132,7 +133,7 @@ under sponsorship from the FreeBSD Foundation.
 		if (user.nameTaken) {
 			return {
 				label,
-				reason: `Another account named ${user.username} is shared across the cluster, so this one stays on ${node}.`
+				reason: `Another account named ${user.username} is shared across the cluster, so this one stays on ${node} and can’t sign in. Rename it to use it.`
 			};
 		}
 		return { label, reason: 'This account isn’t shared with the cluster yet.' };
@@ -626,10 +627,17 @@ under sponsorship from the FreeBSD Foundation.
 			onClose={() => (dialog = null)}
 		>
 			<span class="block">
-				<span class="text-foreground font-semibold break-all">{user.username}</span> is signed out
-				right away and can’t sign in until you unlock them{user.source === 'oidc'
-					? `, even if ${realmName(user, data.realms ?? [])} still lets them in`
-					: ', with a password or a passkey'}. Their grants are kept.
+				{#if user.source === 'oidc'}
+					<span class="text-foreground font-semibold break-all">{user.username}</span> is signed out
+					right away and can’t sign in until you unlock them, even if {realmName(
+						user,
+						data.realms ?? []
+					)} still lets them in. Their grants are kept.
+				{:else}
+					<span class="text-foreground font-semibold break-all">{user.username}</span> is signed out right
+					away and can’t sign in with a password or a passkey until you unlock them. Their grants are
+					kept.
+				{/if}
 			</span>
 		</Confirm>
 	{:else if dialog.kind === 'delete'}
@@ -646,15 +654,21 @@ under sponsorship from the FreeBSD Foundation.
 			onClose={() => (dialog = null)}
 		>
 			<span class="block">
-				<span class="text-foreground font-semibold break-all">{user.username}</span> is removed{clustered &&
-				scope(user).label === 'All Nodes'
-					? ' from every node'
-					: ''}, along with their passkeys{user.nameTaken ? '' : ', grants and group memberships'}.
+				{#if user.nameTaken}
+					<span class="text-foreground font-semibold break-all">{user.username}</span> is removed, along
+					with their passkeys.
+				{:else if clustered && (user.source === 'oidc' || user.shared)}
+					<span class="text-foreground font-semibold break-all">{user.username}</span> is removed from
+					every node, along with their passkeys, grants and group memberships.
+				{:else}
+					<span class="text-foreground font-semibold break-all">{user.username}</span> is removed, along
+					with their passkeys, grants and group memberships.
+				{/if}
 			</span>
 			{#if user.nameTaken}
 				<span class="block">
 					Grants for {user.username}@sylve belong to the cluster-wide account with the same name, so
-					they’re kept.
+					they’re kept. That account can then sign in on {node}.
 				</span>
 			{/if}
 			{#if user.source === 'oidc' && autoCreate}

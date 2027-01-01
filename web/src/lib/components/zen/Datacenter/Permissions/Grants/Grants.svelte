@@ -28,9 +28,11 @@ under sponsorship from the FreeBSD Foundation.
 	import Confirm from '../../Backups/Confirm.svelte';
 	import { failure, type Outcome } from '../../Backups/shared';
 	import {
+		choosesPropagation,
 		cutOff,
 		displayName,
 		grantKey,
+		groupsOf,
 		isSelf,
 		isSuperuserAccount,
 		passesDown,
@@ -124,9 +126,7 @@ under sponsorship from the FreeBSD Foundation.
 		if (!self || isSuperuserAccount(self)) return false;
 		const subject = subjectOf(self);
 		if (grant.subjectType === 'user') return grant.subject === subject;
-		return Boolean(
-			data.groups?.find((group) => group.name === grant.subject)?.members.includes(subject)
-		);
+		return groupsOf(subject, self, data.groups ?? []).includes(grant.subject);
 	}
 
 	async function remove(grant: ACLGrant): Promise<Outcome> {
@@ -295,9 +295,11 @@ under sponsorship from the FreeBSD Foundation.
 			{place(grant.path, nodes, resources)}
 		</span>
 		<span class="text-muted-foreground truncate text-xs">
-			<span class="font-mono">{grant.path}</span>{!grant.propagate && passesDown(grant.path)
-				? ' · this level only'
-				: ''}
+			<span class="font-mono">{grant.path}</span>{grant.propagate || !passesDown(grant.path)
+				? ''
+				: choosesPropagation(grant.path)
+					? ' · this level only'
+					: ' · covers nothing'}
 		</span>
 	</div>
 {/snippet}
@@ -408,7 +410,14 @@ under sponsorship from the FreeBSD Foundation.
 			<BlockedButton
 				label="New Grant"
 				icon="icon-[lucide--plus]"
-				reason={block || (grants === null ? 'Loading the grants…' : '')}
+				reason={block ||
+					(grants !== null
+						? ''
+						: !data.failed.grants
+							? 'Loading the grants…'
+							: allowed('Sys.Audit', '/access')
+								? 'The grants couldn’t be loaded'
+								: 'Changing grants also needs View on Users and Permissions, to see the grants')}
 				onclick={() => (dialog = { kind: 'create' })}
 			/>
 			<Button

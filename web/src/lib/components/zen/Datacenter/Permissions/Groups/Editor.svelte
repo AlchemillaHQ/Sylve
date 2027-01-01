@@ -112,7 +112,7 @@ under sponsorship from the FreeBSD Foundation.
 		saveError = '';
 		saveDetail = '';
 		try {
-			const response = await setACLGroup(groupName, [...selected].sort());
+			const response = await setACLGroup(groupName, [...selected].sort(), !editing);
 			if (closed) return;
 			if (response.status !== 'success') {
 				saveError = userError(response, fallback);

@@ -91,6 +91,7 @@
 	let remember = $state(false);
 	let pamEnabled = $state(true);
 	let realms = $state<LoginRealm[]>([]);
+	let realmsNeedHTTPS = $state(false);
 	let redirecting = $state(false);
 	// The default realm decides which fields show, so the form waits for it rather than reflowing.
 	let configLoaded = $state(false);
@@ -166,7 +167,8 @@
 		void (async () => {
 			const loginConfig = await getLoginConfig();
 			pamEnabled = loginConfig.pamEnabled;
-			realms = loginConfig.realms;
+			realmsNeedHTTPS = window.location.protocol !== 'https:' && loginConfig.realms.length > 0;
+			realms = realmsNeedHTTPS ? [] : loginConfig.realms;
 			const preferred = realms.find((realm) => realm.default);
 			if (preferred && authType === 'sylve') {
 				authType = `oidc:${preferred.name}`;
@@ -365,6 +367,12 @@
 						</Select.Content>
 					</Select.Root>
 				</div>
+				{#if realmsNeedHTTPS}
+					<p class="text-muted-foreground text-xs">
+						Signing in through an identity provider needs HTTPS. Open Sylve at its HTTPS address to
+						use it.
+					</p>
+				{/if}
 
 				<!-- @wc-ignore -->
 				<div class="flex items-center gap-2" title="Language selection is disabled for now">

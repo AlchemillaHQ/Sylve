@@ -10,19 +10,21 @@ under sponsorship from the FreeBSD Foundation.
 
 <script lang="ts">
 	import { deleteGrant, setGrant } from '$lib/api/auth/permissions';
-	import { Input } from '$lib/components/ui/input/index.js';
+	import { getSwitches } from '$lib/api/network/switch';
+	import { getPoolsResult } from '$lib/api/zfs/pool';
 	import * as Select from '$lib/components/ui/select/index.js';
 	import { allowed, isSuperuser, loadPermissions } from '$lib/stores/permissions.svelte';
 	import { subjectOf, type ACLGrant } from '$lib/types/auth';
+	import { isAPIResponse } from '$lib/utils/http';
 	import { onDestroy, untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import FieldBlock from '../../../VMs/Create/Field.svelte';
 	import Toggle from '../../../VMs/Create/Toggle.svelte';
 	import EditDialog from '../../../VMs/VM/EditDialog.svelte';
-	import { typing } from '../../../typing.svelte';
 	import { technicalDetail } from '../../Backups/shared';
 	import Picker from '../Picker.svelte';
 	import {
+		choosesPropagation,
 		displayName,
 		grantKey,
 		passesDown,
@@ -58,9 +60,8 @@ under sponsorship from the FreeBSD Foundation.
 		label: string;
 		path?: string;
 		prefix?: string;
-		pick?: 'node' | 'vm' | 'jail' | 'container' | 'text';
+		pick?: 'node' | 'vm' | 'jail' | 'container' | 'pool' | 'switch';
 		noun?: string;
-		placeholder?: string;
 	};
 
 	const KINDS: Kind[] = [
@@ -80,23 +81,9 @@ under sponsorship from the FreeBSD Foundation.
 			noun: 'container'
 		},
 		{ value: 'storage', label: 'All Storage', path: '/storage' },
-		{
-			value: 'pool',
-			label: 'A Pool',
-			prefix: '/storage/',
-			pick: 'text',
-			noun: 'pool',
-			placeholder: 'Pool Name'
-		},
+		{ value: 'pool', label: 'A Pool', prefix: '/storage/', pick: 'pool', noun: 'pool' },
 		{ value: 'switches', label: 'All Switches', path: '/switch' },
-		{
-			value: 'switch',
-			label: 'A Switch',
-			prefix: '/switch/',
-			pick: 'text',
-			noun: 'switch',
-			placeholder: 'Switch Name'
-		},
+		{ value: 'switch', label: 'A Switch', prefix: '/switch/', pick: 'switch', noun: 'switch' },
 		{ value: 'access', label: 'Users and Permissions', path: '/access' }
 	];
 
@@ -121,8 +108,8 @@ under sponsorship from the FreeBSD Foundation.
 	let target = $state(start.target);
 	let role = $state(original?.role ?? '');
 	let propagate = $state(original?.propagate ?? true);
-	let touched = $state(false);
 	let attempted = $state(false);
+	let named = $state<{ pool: Option[]; switch: Option[] } | null>(null);
 	let saving = $state(false);
 	let saveError = $state('');
 	let saveDetail = $state('');
@@ -133,14 +120,55 @@ under sponsorship from the FreeBSD Foundation.
 	let resources = $derived(data.resources ?? []);
 	let current = $derived(KINDS.find((entry) => entry.value === kind) ?? KINDS[0]);
 	let path = $derived(current.path ?? `${current.prefix}${target.trim()}`);
-	let below = $derived(passesDown(path));
+	let choosable = $derived(choosesPropagation(path));
 	let next = $derived<ACLGrant>({
 		path,
 		subjectType,
 		subject,
 		role,
-		propagate: below ? propagate : true
+		propagate: choosable ? propagate : true
 	});
+
+	$effect(() => {
+		if ((current.pick === 'pool' || current.pick === 'switch') && named === null) {
+			untrack(() => void loadNamed());
+		}
+	});
+
+	async function loadNamed() {
+		const pools: Record<string, string[]> = {};
+		const switches: Record<string, string[]> = {};
+		await Promise.all(
+			Object.keys(nodes).map(async (hostname) => {
+				const [poolList, switchList] = await Promise.all([
+					getPoolsResult(false, { hostname }).catch(() => null),
+					getSwitches(hostname).catch(() => null)
+				]);
+				if (Array.isArray(poolList)) {
+					for (const pool of poolList) (pools[pool.name] ??= []).push(hostname);
+				}
+				if (switchList && !isAPIResponse(switchList)) {
+					for (const entry of [...switchList.standard, ...switchList.manual]) {
+						(switches[entry.name] ??= []).push(hostname);
+					}
+				}
+			})
+		);
+		if (closed) return;
+		const options = (found: Record<string, string[]>, icon: string): Option[] =>
+			Object.entries(found)
+				.map(([name, hosts]) => ({
+					value: name,
+					label: name,
+					detail: hosts.sort().join(', '),
+					icon
+				}))
+				.sort((a, b) => a.label.localeCompare(b.label));
+		named = {
+			pool: options(pools, 'icon-[mdi--database]'),
+			switch: options(switches, 'icon-[mdi--switch]')
+		};
+	}
 	let roleInfo = $derived(data.roles?.find((entry) => entry.name === role));
 
 	let subjects = $derived.by((): Option[] => {
@@ -206,6 +234,9 @@ under sponsorship from the FreeBSD Foundation.
 						}))
 					)
 					.sort((a, b) => Number(a.value) - Number(b.value));
+			case 'pool':
+			case 'switch':
+				return named?.[current.pick] ?? [];
 			default:
 				return [];
 		}
@@ -228,16 +259,18 @@ under sponsorship from the FreeBSD Foundation.
 	});
 	let invalid = $derived(Object.values(issues).some(Boolean));
 	let changed = $derived(
-		!editing || grantKey(next) !== grantKey(original) || next.propagate !== original.propagate
+		!editing ||
+			grantKey(next) !== grantKey(original) ||
+			(passesDown(path) && next.propagate !== original.propagate)
 	);
 
 	function targetIssue(): string {
-		if (!current.pick)
-			return allowed('Permissions.Modify', path) ? '' : 'You can’t manage permissions here';
-		const value = target.trim();
-		if (!value) return 'Required';
-		if (current.pick === 'text' && /[\s/]/.test(value)) return 'No spaces or slashes';
+		if (current.pick && !target.trim()) return 'Required';
 		return allowed('Permissions.Modify', path) ? '' : 'You can’t manage permissions here';
+	}
+
+	function customPlace(typed: string): string {
+		return typed && !/[\s/]/.test(typed) ? typed : '';
 	}
 
 	function roleIssue(): string {
@@ -255,9 +288,6 @@ under sponsorship from the FreeBSD Foundation.
 
 	function shown(field: keyof typeof issues): string {
 		const issue = issues[field];
-		if (field === 'target' && current.pick === 'text') {
-			if (typing(`${id}-target`) || (!attempted && !touched)) return '';
-		}
 		return attempted || issue !== 'Required' ? issue : '';
 	}
 
@@ -366,6 +396,7 @@ under sponsorship from the FreeBSD Foundation.
 						? 'No users match. Type name@pam for a PAM user on another node.'
 						: 'No groups match. Create one on the Groups page.'}
 					custom={customUser}
+					exact
 					disabled={saving}
 					invalid={Boolean(shown('subject'))}
 					describedBy={shown('subject') ? `${id}-subject-error` : undefined}
@@ -379,7 +410,7 @@ under sponsorship from the FreeBSD Foundation.
 		<FieldBlock
 			id="{id}-kind"
 			label="Where"
-			help="The place the role applies to. Nodes, VMs and jails are picked by name; pools and switches by the name they have on their node."
+			help="The place the role applies to. Pools and switches are listed from every node by name; you can also type the name of one that doesn’t exist yet."
 			note={current.pick && !target.trim() ? `${current.prefix}…` : path}
 			error={shown('target')}
 		>
@@ -390,7 +421,6 @@ under sponsorship from the FreeBSD Foundation.
 					onValueChange={(value) => {
 						kind = value;
 						target = '';
-						touched = false;
 					}}
 					disabled={saving}
 				>
@@ -403,19 +433,28 @@ under sponsorship from the FreeBSD Foundation.
 						{/each}
 					</Select.Content>
 				</Select.Root>
-				{#if current.pick === 'text'}
-					<Input
+				{#if current.pick === 'pool' || current.pick === 'switch'}
+					<Picker
 						id="{id}-target"
 						value={target}
-						placeholder={current.placeholder}
-						autocomplete="off"
-						spellcheck={false}
+						options={targets}
+						placeholder={current.pick === 'pool'
+							? 'Choose or Type a Pool'
+							: 'Choose or Type a Switch'}
+						search={current.pick === 'pool'
+							? 'Search or type a pool name…'
+							: 'Search or type a switch name…'}
+						empty={named === null
+							? 'Loading…'
+							: current.pick === 'pool'
+								? 'No pools match. Type a name to use it.'
+								: 'No switches match. Type a name to use it.'}
+						custom={customPlace}
+						exact
 						disabled={saving}
-						aria-label="{current.noun} name"
-						oninput={(event) => (target = event.currentTarget.value)}
-						onblur={() => (touched = true)}
-						aria-invalid={shown('target') ? true : undefined}
-						aria-describedby={shown('target') ? `${id}-kind-error` : undefined}
+						invalid={Boolean(shown('target'))}
+						describedBy={shown('target') ? `${id}-kind-error` : undefined}
+						onChange={(value) => (target = value)}
 					/>
 				{:else if current.pick}
 					<Picker
@@ -471,14 +510,14 @@ under sponsorship from the FreeBSD Foundation.
 				{/if}
 				{#if reach(path, next.propagate)}
 					<p class="text-muted-foreground mt-2 border-t pt-2 text-xs">
-						Covers {reach(path, next.propagate)}
+						{reach(path, next.propagate)}
 					</p>
 				{/if}
 			</div>
 		{/if}
 	</FieldBlock>
 
-	{#if below}
+	{#if choosable}
 		<Toggle
 			id="{id}-propagate"
 			label="Applies Below"
