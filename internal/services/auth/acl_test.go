@@ -197,3 +197,75 @@ func TestDeletingOrRenamingASubjectMovesItsGrants(t *testing.T) {
 		t.Fatalf("grants held by %v; want only the renamed user's", subjects)
 	}
 }
+
+func TestGrantsNameRealNodesAndPropagateWhereNothingElseApplies(t *testing.T) {
+	service := newLocalTestService(t)
+	if err := service.DB.AutoMigrate(&clusterModels.ClusterNode{}); err != nil {
+		t.Fatal(err)
+	}
+	const hera = "a7fe2ce0-aacd-7bc4-4a75-df5b2b77da0d"
+	if err := service.DB.Create(&clusterModels.ClusterNode{NodeUUID: hera, Hostname: "hera"}).Error; err != nil {
+		t.Fatal(err)
+	}
+	useFSMProposer(t, service)
+	ctx := t.Context()
+	for _, tt := range []struct {
+		path      string
+		err       string
+		propagate bool
+	}{
+		{"/nodes", "", true},
+		{"/container", "", true},
+		{"/storage", "", true},
+		{"/switch", "", true},
+		{"/access", "", true},
+		{"/vm/100", "", true},
+		{"/storage/tank", "", true},
+		{"/nodes/" + hera, "", true},
+		{"/", "", false},
+		{"/vm", "", false},
+		{"/jail", "", false},
+		{"/nodes/hera", "unknown_node", false},
+	} {
+		grant := clusterModels.ACLGrant{Path: tt.path, SubjectType: clusterModels.ACLSubjectUser, Subject: "alice@sylve", Role: "Auditor"}
+		err := service.SetGrant(ctx, grant)
+		if (err == nil && tt.err != "") || (err != nil && err.Error() != tt.err) {
+			t.Errorf("SetGrant(%s) = %v, want %q", tt.path, err, tt.err)
+			continue
+		}
+		if err != nil {
+			continue
+		}
+		var stored clusterModels.ACLGrant
+		if err := service.DB.Where("path = ?", tt.path).First(&stored).Error; err != nil || stored.Propagate != tt.propagate {
+			t.Errorf("%s stored with propagate=%v, want %v (%v)", tt.path, stored.Propagate, tt.propagate, err)
+		}
+	}
+}
+
+func TestCreatingRefusesNamesThatExist(t *testing.T) {
+	service := newLocalTestService(t)
+	useFSMProposer(t, service)
+	ctx := t.Context()
+	if err := service.CreateRole(ctx, "Restarter", []string{GuestPowerMgmt}); err != nil {
+		t.Fatal(err)
+	}
+	for name, err := range map[string]error{
+		"existing role": service.CreateRole(ctx, "Restarter", []string{GuestAudit}),
+		"built-in role": service.CreateRole(ctx, RoleAdministrator, []string{GuestAudit}),
+	} {
+		if err == nil || err.Error() != "role_exists" {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if err := service.CreateACLGroup(ctx, "ops", []string{"alice@sylve"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := service.CreateACLGroup(ctx, "ops", []string{}); err == nil || err.Error() != "group_exists" {
+		t.Errorf("existing group: %v", err)
+	}
+	var group clusterModels.ACLGroup
+	if err := service.DB.Where("name = ?", "ops").First(&group).Error; err != nil || !slices.Equal(group.Members, []string{"alice@sylve"}) {
+		t.Fatalf("a refused create replaced the members: %+v, %v", group, err)
+	}
+}

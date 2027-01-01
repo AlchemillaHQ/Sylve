@@ -81,11 +81,25 @@ func (a *aclState) privileges(roles []string) map[string]bool {
 func (a *aclState) mapped(realm string, claims []string) []string {
 	var names []string
 	for _, mapping := range a.realms[realm].GroupMappings {
-		if _, exists := a.groups[mapping.Group]; exists && slices.Contains(claims, mapping.Claim) {
+		if _, exists := a.groups[mapping.Group]; exists && providerGroupIn(claims, mapping.Claim) {
 			names = append(names, mapping.Group)
 		}
 	}
 	return names
+}
+
+func (s *Service) MappedGroups() (map[string][]string, error) {
+	state, err := s.loadACLState()
+	if err != nil {
+		return nil, err
+	}
+	mapped := map[string][]string{}
+	for _, user := range state.users {
+		if groups := state.mapped(user.Realm, user.Groups); len(groups) > 0 {
+			mapped[user.Principal()] = slices.Compact(slices.Sorted(slices.Values(groups)))
+		}
+	}
+	return mapped, nil
 }
 
 func (a *aclState) memberships(subject string) []string {

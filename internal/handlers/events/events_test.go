@@ -22,9 +22,12 @@ import (
 
 func TestCreateSSETokenCreatesLocalScopedCapability(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	db := testutil.NewSQLiteTestDB(t, &models.SystemSecrets{})
+	db := testutil.NewSQLiteTestDB(t, &models.SystemSecrets{}, &models.User{})
 	if err := db.Create(&models.SystemSecrets{Name: "JWTSecret", Data: "test-secret"}).Error; err != nil {
 		t.Fatalf("create JWT secret: %v", err)
+	}
+	if err := db.Create(&models.User{ID: 7, Username: "admin", Admin: true, Source: "local"}).Error; err != nil {
+		t.Fatalf("create user: %v", err)
 	}
 	service := &authService.Service{DB: db}
 	recorder := httptest.NewRecorder()

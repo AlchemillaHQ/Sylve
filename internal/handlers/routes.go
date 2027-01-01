@@ -1047,6 +1047,7 @@ func RegisterRoutes(r *gin.Engine,
 	authManagement.DELETE("/acl-groups/:name", authHandlers.DeleteACLGroupHandler(authService))
 	authManagement.GET("/realms", authHandlers.ListRealmsHandler(authService))
 	authManagement.PUT("/realms/:name", authHandlers.SetRealmHandler(authService))
+	authManagement.PATCH("/realms/:name", authHandlers.SetRealmStateHandler(authService))
 	authManagement.DELETE("/realms/:name", authHandlers.DeleteRealmHandler(authService))
 	authManagement.POST("/realms/discover", authHandlers.DiscoverRealmHandler(authService))
 	authManagement.POST("/realms/:name/users", authHandlers.CreateRealmUserHandler(authService))

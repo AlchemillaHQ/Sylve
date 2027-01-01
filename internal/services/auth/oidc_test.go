@@ -500,8 +500,15 @@ func TestOIDCSessionsFollowLockAndRealm(t *testing.T) {
 	}
 	h.realm.Enabled = true
 	h.setRealm(t, nil)
+	if _, err := h.svc.ValidateToken(token); err == nil {
+		t.Fatal("re-enabling the realm brought back a session from before it was disabled")
+	}
+	_, token, err = h.login(t, map[string]any{"sub": "sub-alice", "preferred_username": "alice"}, map[string]any{"groups": []string{"infra"}})
+	if err != nil {
+		t.Fatal(err)
+	}
 	if _, err := h.svc.ValidateToken(token); err != nil {
-		t.Fatalf("re-enabled realm: %v", err)
+		t.Fatalf("a new session on the re-enabled realm: %v", err)
 	}
 
 	if err := h.svc.EditUser(userID, EditUserOpts{Username: "alice@company", Password: "new-password"}); err == nil || err.Error() != "external_user_read_only" {
@@ -673,5 +680,89 @@ func TestOIDCEmailUsernamesNeedAVerifiedEmail(t *testing.T) {
 	}
 	if _, _, err := h.login(t, map[string]any{"sub": "sub-alice", "email": "alice@example.com", "email_verified": "true"}, nil); err != nil {
 		t.Fatalf("verified login: %v", err)
+	}
+}
+
+func TestRealmSettingsAreChecked(t *testing.T) {
+	h := newOIDCHarness(t, nil)
+	h.group(t, "ops", "Auditor")
+	ctx := context.Background()
+	link := clusterModels.OIDCGroupMapping{Claim: "infra", Group: "ops"}
+	for name, tt := range map[string]struct {
+		change func(*clusterModels.AuthRealm)
+		err    string
+	}{
+		"links without a groups claim": {func(r *clusterModels.AuthRealm) {
+			r.GroupsClaim, r.GroupMappings = "", []clusterModels.OIDCGroupMapping{link}
+		}, "group_mappings_need_claim"},
+		"a repeated link": {func(r *clusterModels.AuthRealm) {
+			r.GroupMappings = []clusterModels.OIDCGroupMapping{link, link}
+		}, "invalid_group_mapping"},
+		"an unknown prompt":        {func(r *clusterModels.AuthRealm) { r.Prompt = "always" }, "invalid_prompt"},
+		"none next to another":     {func(r *clusterModels.AuthRealm) { r.Prompt = "none login" }, "invalid_prompt"},
+		"a long label":             {func(r *clusterModels.AuthRealm) { r.Label = strings.Repeat("L", 65) }, "invalid_label"},
+		"a long username claim":    {func(r *clusterModels.AuthRealm) { r.UsernameClaim = strings.Repeat("c", 129) }, "invalid_username_claim"},
+		"a long groups claim":      {func(r *clusterModels.AuthRealm) { r.GroupsClaim = strings.Repeat("c", 129) }, "invalid_groups_claim"},
+		"long ACR values":          {func(r *clusterModels.AuthRealm) { r.ACRValues = strings.Repeat("a", 1025) }, "invalid_acr_values"},
+		"a CA certificate too big": {func(r *clusterModels.AuthRealm) { r.CACert = strings.Repeat("x", 65537) }, "invalid_ca_cert"},
+	} {
+		realm := h.realm
+		tt.change(&realm)
+		if err := h.svc.SetRealm(ctx, clusterModels.AuthRealmSet{AuthRealm: realm}); err == nil || err.Error() != tt.err {
+			t.Errorf("%s: %v, want %s", name, err, tt.err)
+		}
+	}
+
+	h.realm.Prompt = " login  consent "
+	h.realm.IsDefault = true
+	h.setRealm(t, nil)
+	realm, err := h.svc.RealmWithState(h.realm.Name, nil, nil)
+	if err != nil || realm.Prompt != "login consent" || !realm.IsDefault {
+		t.Fatalf("saved realm = %+v, %v", realm, err)
+	}
+	disabled := false
+	realm, err = h.svc.RealmWithState(h.realm.Name, &disabled, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := h.svc.SetRealm(ctx, clusterModels.AuthRealmSet{AuthRealm: realm}); err != nil {
+		t.Fatal(err)
+	}
+	if realm, err = h.svc.RealmWithState(h.realm.Name, nil, nil); err != nil || realm.Enabled || realm.IsDefault || realm.CACert != h.realm.CACert {
+		t.Fatalf("disabled realm = %+v, %v; want Default cleared and the rest kept", realm, err)
+	}
+	if _, err := h.svc.RealmWithState("nowhere", nil, nil); err == nil || err.Error() != "unknown_realm" {
+		t.Fatalf("unknown realm: %v", err)
+	}
+	if err := h.svc.CreateRealm(ctx, clusterModels.AuthRealmSet{AuthRealm: h.realm}); err == nil || err.Error() != "realm_exists" {
+		t.Fatalf("creating an existing realm: %v", err)
+	}
+
+	for name, tt := range map[string]struct {
+		user clusterModels.OIDCUser
+		err  string
+	}{
+		"a bad email":      {clusterModels.OIDCUser{Username: "bob", Email: "not-an-email"}, "invalid_email_format"},
+		"a long full name": {clusterModels.OIDCUser{Username: "bob", FullName: strings.Repeat("B", 257)}, "invalid_full_name"},
+		"long notes":       {clusterModels.OIDCUser{Username: "bob", Notes: strings.Repeat("n", 4097)}, "invalid_notes"},
+	} {
+		tt.user.Realm = h.realm.Name
+		if err := h.svc.CreateRealmUser(ctx, tt.user); err == nil || err.Error() != tt.err {
+			t.Errorf("%s: %v, want %s", name, err, tt.err)
+		}
+	}
+}
+
+func TestRealmLinksIgnoreALeadingSlash(t *testing.T) {
+	h := newOIDCHarness(t, func(realm *clusterModels.AuthRealm) { realm.AutoCreate = true })
+	h.group(t, "ops", "Auditor")
+	h.realm.GroupMappings = []clusterModels.OIDCGroupMapping{{Claim: "infra", Group: "ops"}}
+	h.setRealm(t, nil)
+	if _, _, err := h.login(t, map[string]any{"sub": "sub-alice", "preferred_username": "alice"}, map[string]any{"groups": []string{"/infra"}}); err != nil {
+		t.Fatalf("a Keycloak-style group path didn't match: %v", err)
+	}
+	mapped, err := h.svc.MappedGroups()
+	if err != nil || !slices.Equal(mapped["alice@company"], []string{"ops"}) {
+		t.Fatalf("mapped groups = %v, %v", mapped, err)
 	}
 }

@@ -94,7 +94,7 @@ var errUnknownCommand = errors.New("raft_command_unknown")
 // Adding a command bumps ClusterProtocol and registers it with OnSince at the
 // new value (a changed command gets a new action), so a leader proposes it
 // only once every member runs a build that knows it.
-const ClusterProtocol = 10
+const ClusterProtocol = 11
 
 const ReplicationV2Protocol = 6
 

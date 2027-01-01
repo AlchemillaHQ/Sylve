@@ -1121,3 +1121,31 @@ func TestDeleteUserRejects(t *testing.T) {
 		})
 	}
 }
+
+func TestEditingAdminsPasswordClearsConfiguredAdminPassword(t *testing.T) {
+	previousConfig, previousPath := config.ParsedConfig, config.ConfigPath
+	t.Cleanup(func() {
+		config.ParsedConfig, config.ConfigPath = previousConfig, previousPath
+	})
+	config.ParsedConfig = &internal.SylveConfig{Admin: internal.BaseConfigAdmin{Password: "configured-password"}}
+	config.ConfigPath = filepath.Join(t.TempDir(), "config.json")
+
+	svc := newLocalTestService(t)
+	admin := seedUser(t, svc, models.User{Username: "admin", Password: "test-hash:configured-password", Admin: true, Source: "local"})
+	if err := svc.EditUser(admin.ID, EditUserOpts{Username: "admin", FullName: "Admin"}); err != nil {
+		t.Fatal(err)
+	}
+	if config.ParsedConfig.Admin.Password != "configured-password" {
+		t.Fatal("an edit without a new password cleared the configured admin password")
+	}
+	if err := svc.EditUser(admin.ID, EditUserOpts{Username: "admin", Password: "new-admin-password"}); err != nil {
+		t.Fatal(err)
+	}
+	written, err := config.ReadConfig(config.ConfigPath)
+	if err != nil {
+		t.Fatalf("read config: %v", err)
+	}
+	if config.ParsedConfig.Admin.Password != "" || written.Admin.Password != "" {
+		t.Fatalf("configured admin password left behind: %q / %q", config.ParsedConfig.Admin.Password, written.Admin.Password)
+	}
+}

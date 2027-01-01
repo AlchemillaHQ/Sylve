@@ -80,7 +80,7 @@ func allowGrantChange(c *gin.Context, authService *auth.Service, grant clusterMo
 }
 
 func allowHandout(c *gin.Context, authService *auth.Service, handsOut func(auth.Principal) (string, string, error)) bool {
-	if c.GetString("ClusterCaller") == auth.ClusterCallerNode {
+	if c.GetString("ClusterCaller") == auth.ClusterCallerNode || !authService.RBACActive() {
 		return true
 	}
 	editor, err := middleware.RequestPrincipal(c, authService)

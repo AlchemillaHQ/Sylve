@@ -164,6 +164,9 @@ func TestCoversNeedsEverythingTheOtherHolds(t *testing.T) {
 		{"below a grant p doesn't propagate", []clusterModels.ACLGrant{
 			grant("p@sylve", "/vm", RoleAdministrator, false), grant("q@sylve", "/vm", "GuestUser", true),
 		}, "/vm/*", GuestAudit},
+		{"only propagation differs on one guest", []clusterModels.ACLGrant{
+			grant("p@sylve", "/vm/127", RoleAdministrator, false), grant("q@sylve", "/vm/127", "GuestUser", true),
+		}, "", ""},
 		{"through a group", []clusterModels.ACLGrant{
 			grant("p@sylve", "/vm", RoleAdministrator, true),
 			{Path: "/vm", SubjectType: clusterModels.ACLSubjectGroup, Subject: "ops", Role: "GuestAdmin", Propagate: true},

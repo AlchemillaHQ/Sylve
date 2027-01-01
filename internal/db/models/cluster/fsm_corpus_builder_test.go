@@ -25,6 +25,7 @@ var fsmCorpusEpoch = time.Date(2026, time.January, 1, 0, 0, 0, 0, time.UTC)
 
 var fsmCorpusBuilders = map[int]func(*fsmCorpusBuilder){
 	10: buildFSMCorpusProtocol10,
+	11: fsmCorpusRealmSessions,
 }
 
 func buildFSMCorpusProtocol10(b *fsmCorpusBuilder) {

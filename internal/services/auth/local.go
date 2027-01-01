@@ -448,6 +448,11 @@ func (s *Service) EditUser(userID uint, opts EditUserOpts) error {
 			delete(s.loginAttempts, opts.Username)
 		}
 		s.loginMu.Unlock()
+		if user.Username == "admin" {
+			if err := config.ClearAdminPassword(); err != nil {
+				logger.L.Warn().Err(err).Msg("admin_config_password_clear_failed")
+			}
+		}
 	}
 	return nil
 }
@@ -472,7 +477,7 @@ func (s *Service) ChangeOwnPassword(userID uint, current, password, remoteIP str
 		return err
 	}
 
-	if err := s.EditUser(userID, EditUserOpts{
+	return s.EditUser(userID, EditUserOpts{
 		FullName:            user.FullName,
 		Username:            user.Username,
 		Password:            password,
@@ -480,18 +485,7 @@ func (s *Service) ChangeOwnPassword(userID uint, current, password, remoteIP str
 		Admin:               &user.Admin,
 		ConfirmGuestActions: &user.ConfirmGuestActions,
 		Locked:              user.Locked,
-	}); err != nil {
-		return err
-	}
-
-	// The configured admin password has done its job once replaced; left in config.json it would
-	// sit there in plain text and be reported as ignored on every start.
-	if user.Username == "admin" {
-		if err := config.ClearAdminPassword(); err != nil {
-			logger.L.Warn().Err(err).Msg("admin_config_password_clear_failed")
-		}
-	}
-	return nil
+	})
 }
 
 // A realm user's name, profile and credentials belong to their provider; Sylve keeps the lock and

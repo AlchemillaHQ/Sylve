@@ -744,6 +744,14 @@ func (s *Service) ValidateScopedJWT(tokenString, expectedScope string) (serviceI
 		return serviceInterfaces.ScopedValidationResult{}, fmt.Errorf("jwt_expired")
 	}
 
+	var user models.User
+	if err := s.DB.Where("id = ?", claims.CustomClaims.UserID).First(&user).Error; err != nil {
+		return serviceInterfaces.ScopedValidationResult{}, fmt.Errorf("jwt_invalid")
+	}
+	if err := s.sessionRefusal(&user, claims.CustomClaims.AuthType); err != nil {
+		return serviceInterfaces.ScopedValidationResult{}, err
+	}
+
 	return serviceInterfaces.ScopedValidationResult{
 		CustomClaims: claims.CustomClaims,
 		ExpiresAt:    claims.ExpiresAt.Time,

@@ -13195,6 +13195,10 @@ definitions:
         type: string
       locked:
         type: boolean
+      mappedGroups:
+        items:
+          type: string
+        type: array
       nameTaken:
         type: boolean
       notes:
@@ -13219,6 +13223,13 @@ definitions:
         type: string
       username:
         type: string
+    type: object
+  internal_handlers_auth.RealmStateRequest:
+    properties:
+      default:
+        type: boolean
+      enabled:
+        type: boolean
     type: object
   internal_handlers_auth.RecoveryCodesResponse:
     properties:
@@ -15456,6 +15467,10 @@ paths:
         name: name
         required: true
         type: string
+      - description: Refuse with group_exists if the group exists
+        in: query
+        name: create
+        type: boolean
       - description: Members
         in: body
         name: request
@@ -15475,6 +15490,10 @@ paths:
             $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
         "403":
           description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "409":
+          description: Conflict
           schema:
             $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
         "503":
@@ -16386,6 +16405,47 @@ paths:
       summary: Delete a realm
       tags:
       - Permissions
+    patch:
+      consumes:
+      - application/json
+      description: Changes only these two settings, so edits made meanwhile elsewhere
+        are kept; disabling also clears Default
+      parameters:
+      - description: Realm name
+        in: path
+        name: name
+        required: true
+        type: string
+      - description: State
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handlers_auth.RealmStateRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Realm Set
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Enable, disable or make a realm the default
+      tags:
+      - Permissions
     put:
       consumes:
       - application/json
@@ -16397,6 +16457,10 @@ paths:
         name: name
         required: true
         type: string
+      - description: Refuse with realm_exists if the realm exists
+        in: query
+        name: create
+        type: boolean
       - description: Realm
         in: body
         name: request
@@ -16416,6 +16480,10 @@ paths:
             $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
         "403":
           description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "409":
+          description: Conflict
           schema:
             $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
         "503":
@@ -16564,6 +16632,10 @@ paths:
         name: name
         required: true
         type: string
+      - description: Refuse with role_exists if the role exists
+        in: query
+        name: create
+        type: boolean
       - description: Privileges
         in: body
         name: request
@@ -16583,6 +16655,10 @@ paths:
             $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
         "403":
           description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
+        "409":
+          description: Conflict
           schema:
             $ref: '#/definitions/github_com_alchemillahq_sylve_internal.APIResponse-any'
         "503":

@@ -217,9 +217,17 @@ func ListUsersHandler(authService *auth.Service) gin.HandlerFunc {
 			writeUserServiceError(c, "failed_to_list_users", err)
 			return
 		}
+		mapped, err := authService.MappedGroups()
+		if err != nil {
+			writeUserServiceError(c, "failed_to_list_users", err)
+			return
+		}
 		public := publicUsersFromModels(users)
 		for i := range public {
 			public[i].NameTaken = public[i].Source == "local" && !public[i].Shared && slices.Contains(shared, public[i].Username)
+			if public[i].Source == clusterModels.UserSourceOIDC {
+				public[i].MappedGroups = mapped[public[i].Username]
+			}
 		}
 
 		c.JSON(http.StatusOK, internal.APIResponse[[]PublicUser]{

@@ -43,6 +43,7 @@ func TestClusterMutationAdmissionClassification(t *testing.T) {
 		{http.MethodGet, "/api/vm", false},
 		{http.MethodGet, "/api/vm/1/console", true},
 		{http.MethodPost, "/api/auth/login", false},
+		{http.MethodPost, "/api/auth/login/2fa", false},
 		{http.MethodPost, "/api/cluster/accept-join", true},
 		{http.MethodPost, "/api/intra-cluster/node/readdress-identity", false},
 		{http.MethodPost, "/api/intra-cluster/node/readdress-member", false},

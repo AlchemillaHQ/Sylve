@@ -75,6 +75,8 @@ func (u OIDCUser) Principal() string { return u.Username + "@" + u.Realm }
 
 const UserSourceOIDC = "oidc"
 
+const realmSessionsProtocol = 11
+
 func RegisterOIDCHandlers(f *FSMDispatcher) {
 	OnSince(f, aclProtocol, "auth_realm", "set", func(db *gorm.DB, set *AuthRealmSet) error {
 		realm := set.AuthRealm
@@ -117,6 +119,25 @@ func RegisterOIDCHandlers(f *FSMDispatcher) {
 			}
 		}
 		return db.Where("name = ?", realm.Name).Delete(&AuthRealm{}).Error
+	})
+	OnSince(f, realmSessionsProtocol, "auth_realm", "end_sessions", func(db *gorm.DB, realm *AuthRealm) error {
+		if realm.Name == "" {
+			return fmt.Errorf("invalid_auth_realm")
+		}
+		var current AuthRealm
+		if err := db.Where("name = ?", realm.Name).Limit(1).Find(&current).Error; err != nil || current.ID == 0 || current.Enabled {
+			return err
+		}
+		var users []OIDCUser
+		if err := db.Where("realm = ?", realm.Name).Find(&users).Error; err != nil {
+			return err
+		}
+		names := make([]string, len(users))
+		for i, user := range users {
+			names[i] = user.Principal()
+		}
+		rows := db.Model(&models.User{}).Select("id").Where("source = ? AND username IN ?", UserSourceOIDC, names)
+		return db.Where("user_id IN (?)", rows).Delete(&models.Token{}).Error
 	})
 	OnSince(f, aclProtocol, "oidc_user", "create", func(db *gorm.DB, user *OIDCUser) error {
 		if user.Username == "" {

@@ -112,9 +112,37 @@ func (s *Service) ListGrants() ([]clusterModels.ACLGrant, error) {
 	return grants, nil
 }
 
+func onlyPropagates(path string) bool {
+	switch path {
+	case "/nodes", "/container", "/storage", "/switch", "/access":
+		return true
+	}
+	return strings.Count(path, "/") == 2
+}
+
+func (s *Service) knownNode(path string) (bool, error) {
+	id, found := strings.CutPrefix(path, "/nodes/")
+	if !found {
+		return true, nil
+	}
+	nodes, err := s.NodeIDs()
+	if err != nil {
+		return false, err
+	}
+	return slices.Contains(slices.Collect(maps.Values(nodes)), id), nil
+}
+
 func (s *Service) SetGrant(ctx context.Context, grant clusterModels.ACLGrant) error {
 	if !validGrantPath(grant.Path) {
 		return fmt.Errorf("invalid_acl_path")
+	}
+	if known, err := s.knownNode(grant.Path); err != nil {
+		return err
+	} else if !known {
+		return fmt.Errorf("unknown_node")
+	}
+	if onlyPropagates(grant.Path) {
+		grant.Propagate = true
 	}
 	if valid, err := s.validGrantSubject(grant.SubjectType, grant.Subject); err != nil {
 		return fmt.Errorf("failed_to_check_subject: %w", err)
@@ -189,6 +217,15 @@ func (s *Service) SetRole(ctx context.Context, name string, privileges []string)
 	return s.propose(ctx, "acl_role", "set", clusterModels.ACLRole{Name: name, Privileges: privileges})
 }
 
+func (s *Service) CreateRole(ctx context.Context, name string, privileges []string) error {
+	if exists, err := s.roleExists(name); err != nil {
+		return err
+	} else if exists {
+		return fmt.Errorf("role_exists")
+	}
+	return s.SetRole(ctx, name, privileges)
+}
+
 func (s *Service) DeleteRole(ctx context.Context, name string) error {
 	if _, ok := BuiltinRoles[name]; ok {
 		return fmt.Errorf("builtin_role")
@@ -219,6 +256,17 @@ func (s *Service) SetACLGroup(ctx context.Context, name string, members []string
 	}
 	members = slices.Compact(slices.Sorted(slices.Values(members)))
 	return s.propose(ctx, "acl_group", "set", clusterModels.ACLGroup{Name: name, Members: append([]string{}, members...)})
+}
+
+func (s *Service) CreateACLGroup(ctx context.Context, name string, members []string) error {
+	var count int64
+	if err := s.DB.Model(&clusterModels.ACLGroup{}).Where("name = ?", name).Count(&count).Error; err != nil {
+		return fmt.Errorf("failed_to_load_groups: %w", err)
+	}
+	if count > 0 {
+		return fmt.Errorf("group_exists")
+	}
+	return s.SetACLGroup(ctx, name, members)
 }
 
 func (s *Service) DeleteACLGroup(ctx context.Context, name string) error {

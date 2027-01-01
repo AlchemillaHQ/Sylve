@@ -126,3 +126,24 @@ func TestNodeOnlyAccountsWithASharedNameGetNothing(t *testing.T) {
 		t.Fatalf("dan: %q, %v", reason, err)
 	}
 }
+
+func TestEventStreamTokensFollowTheSession(t *testing.T) {
+	service := newLocalTestService(t)
+	if err := service.DB.Create(&models.SystemSecrets{Name: "JWTSecret", Data: "test-secret"}).Error; err != nil {
+		t.Fatal(err)
+	}
+	bob := createLoginTestUser(t, service, "bob", "pw", true)
+	token, err := service.CreateScopedJWT(bob.ID, "bob", "sylve", "sse", 600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.ValidateScopedJWT(token, "sse"); err != nil {
+		t.Fatalf("a current session's token: %v", err)
+	}
+	if err := service.DB.Model(&bob).Update("locked", true).Error; err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.ValidateScopedJWT(token, "sse"); err == nil || err.Error() != "account_locked" {
+		t.Fatalf("a locked user's token: %v", err)
+	}
+}

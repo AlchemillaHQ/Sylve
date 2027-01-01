@@ -25,6 +25,7 @@ type mutationAdmission interface {
 var mutationAdmissionBypass = map[string]map[string]struct{}{
 	http.MethodPost: {
 		"/api/auth/login":                            {},
+		"/api/auth/login/2fa":                        {},
 		"/api/auth/passkeys/login/begin":             {},
 		"/api/auth/passkeys/login/finish":            {},
 		"/api/auth/logout":                           {},
