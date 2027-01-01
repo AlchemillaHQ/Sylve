@@ -12,6 +12,8 @@ import actions from './permissions-users-actions.webp';
 import actionsZen from './permissions-users-actions-zen.webp';
 import remove from './permissions-users-delete.webp';
 import removeZen from './permissions-users-delete-zen.webp';
+import passkeyVideo from './permissions-users-passkey.mp4';
+import passkeyVideoZen from './permissions-users-passkey-zen.mp4';
 
 The **Users** page lists the accounts that sign in to Sylve's web interface: Sylve users (`name@sylve`) and users of [realms](/guides/data-center/permissions/realms/) (`name@realm`).
 
@@ -77,6 +79,24 @@ Then add the user to a [group](/guides/data-center/permissions/groups/), or give
 - <Commander inline>**Passkeys**</Commander><Zen inline>**Passkeys…**</Zen> lists the user's passkeys on this node, and lets you add or remove one. Only accounts with a Sylve password that can sign in can have passkeys.
 - <Commander inline>**2FA**</Commander><Zen inline>**2FA…**</Zen> sets up two-factor authentication for a Sylve user, makes new recovery codes, resets it, or unlocks a user who was blocked after too many failed codes.
 - <Commander inline>**Lock** stops a user from signing in, and signs them out; **Unlock** lets them in again.</Commander><Zen inline>**Lock…** stops a user from signing in, and signs them out; **Unlock** lets them in again.</Zen> `admin` and your own account can't be locked.
+
+### Passkeys
+
+A passkey lets a user sign in without a password, with a fingerprint reader, a security key, or a phone. Give the passkey a name, such as the device it's on, and select **Add**; the browser then asks to create it. Each user can have up to 10 passkeys.
+
+To sign in with one, select **Passkey** on the sign-in page and confirm on the device; no username is needed. Passkeys need Sylve to be opened over HTTPS at a host name, not an IP address, and a passkey works only at the host name it was added at.
+
+<Commander>
+<video class="docs-walkthrough-video" autoplay muted loop playsinline controls aria-label="Adding a passkey named Laptop for docs-priya from Passkeys on the Users page, logging out, and signing in as docs-priya with Passkey">
+  <source src={passkeyVideo} type="video/mp4" />
+</video>
+</Commander>
+
+<Zen>
+<video class="docs-walkthrough-video" autoplay muted loop playsinline controls aria-label="Adding a passkey named Laptop for Priya Shah from Passkeys… on the Zen Users page, logging out, and signing in as docs-priya with Passkey">
+  <source src={passkeyVideoZen} type="video/mp4" />
+</video>
+</Zen>
 
 ## Delete a user
 

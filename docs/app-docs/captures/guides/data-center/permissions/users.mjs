@@ -112,5 +112,88 @@ export default {
                 await sleep(1000);
             },
         },
+        {
+            // Video: register a passkey for PASSKEY_USER (docs-priya, shown as
+            // PASSKEY_NAME), log out, and sign in with it as that user. The
+            // user needs a grant. WebAuthn needs a host name, so run it against
+            // a name mapped to the node, and remove the passkey afterwards:
+            //
+            //   SYLVE_URL=https://sylve.example \
+            //     CAPTURE_CHROME_ARGS='--host-resolver-rules=MAP sylve.example 10.10.30.101' \
+            //     npm run capture -- guides/data-center/permissions/users --only permissions-users-passkey
+            name: 'permissions-users-passkey',
+            type: 'video',
+            path,
+            waitFor: ready,
+            delay: 1500,
+            async prepare({ page }) {
+                // A virtual authenticator stands in for a fingerprint reader.
+                const cdp = await page.createCDPSession();
+                await cdp.send('WebAuthn.enable');
+                await cdp.send('WebAuthn.addVirtualAuthenticator', {
+                    options: {
+                        protocol: 'ctap2',
+                        transport: 'internal',
+                        hasResidentKey: true,
+                        hasUserVerification: true,
+                        isUserVerified: true,
+                        automaticPresenceSimulation: true,
+                    },
+                });
+            },
+            async run({ page, mode, pointer, sleep }) {
+                const who = process.env.PASSKEY_USER || 'docs-priya';
+                const display = process.env.PASSKEY_NAME || 'Priya Shah';
+                const dialog = '[role="dialog"]';
+                if (mode === 'zen') {
+                    await pointer.click('input[placeholder^="Search"]');
+                    await page.keyboard.type(who, { delay: 80 });
+                    await sleep(800);
+                    await pointer.click(`table button[aria-label="Actions for ${display}"]`);
+                    await page.waitForSelector(menuItem('Passkeys'), { visible: true });
+                    await sleep(400);
+                    await pointer.click(menuItem('Passkeys'));
+                } else {
+                    await pointer.click('button[aria-label="Toggle Search"]');
+                    await page.waitForSelector('#search-input', { visible: true });
+                    await page.keyboard.type(who, { delay: 80 });
+                    await sleep(800);
+                    await pointer.click(commanderRow(who));
+                    await page.waitForSelector(toolbar('Passkeys'), { visible: true });
+                    await sleep(400);
+                    await pointer.click(toolbar('Passkeys'));
+                }
+                const name = `${dialog} input[placeholder="Passkey Name"]`;
+                await page.waitForSelector(name, { visible: true });
+                await sleep(800);
+                await pointer.click(name);
+                await page.keyboard.type('Laptop', { delay: 90 });
+                await sleep(400);
+                await pointer.click(`::-p-xpath(//*[@role="dialog"]//button[normalize-space()="Add"])`);
+                await page.waitForSelector(`::-p-xpath(//*[@role="dialog"]//*[normalize-space()="Laptop"])`, { visible: true, timeout: 30_000 });
+                await sleep(2500);
+                await page.keyboard.press('Escape');
+                await sleep(800);
+
+                // Log out from the account menu, then sign in with the passkey.
+                // Commander's account menu shows the signed-in user's name.
+                const account = (name) =>
+                    mode === 'zen'
+                        ? `::-p-xpath(//button[.//span[normalize-space()="Account"]])`
+                        : `::-p-xpath((//button[.//span[normalize-space()="${name}"]])[1])`;
+                await pointer.click(account(process.env.SYLVE_USER || 'admin'));
+                await page.waitForSelector(menuItem('Log Out'), { visible: true });
+                await sleep(500);
+                await pointer.click(menuItem('Log Out'));
+                await page.waitForSelector('#username', { visible: true, timeout: 30_000 });
+                await sleep(1500);
+                await pointer.click(button('Passkey'));
+                await page.waitForFunction(() => !document.querySelector('#username'), { timeout: 30_000 });
+                // End on the signed-in app, not its loading screen.
+                await page.waitForSelector(account(who), { visible: true, timeout: 60_000 });
+                await page.waitForNetworkIdle({ idleTime: 800, timeout: 30_000 }).catch(() => {});
+                await sleep(3500);
+            },
+        },
     ],
 };

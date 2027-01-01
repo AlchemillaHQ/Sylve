@@ -58,6 +58,9 @@ export async function startSession({ url, username, password, node, headful = fa
             '--hide-scrollbars',
             '--force-color-profile=srgb',
             `--window-size=${VIEWPORT.width},${VIEWPORT.height}`,
+            // Extra flags, such as --host-resolver-rules for a passkey demo
+            // that needs a host name instead of an IP address.
+            ...(process.env.CAPTURE_CHROME_ARGS?.split(/\s+(?=--)/).filter(Boolean) ?? []),
         ],
     });
 
