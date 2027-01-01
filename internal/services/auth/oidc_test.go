@@ -647,3 +647,31 @@ func TestParseProxiedOIDCUser(t *testing.T) {
 		}
 	}
 }
+
+func TestOIDCEmailUsernamesNeedAVerifiedEmail(t *testing.T) {
+	h := newOIDCHarness(t, func(realm *clusterModels.AuthRealm) { realm.UsernameClaim = "email" })
+	ctx := context.Background()
+	if err := h.svc.CreateRealmUser(ctx, clusterModels.OIDCUser{Realm: h.realm.Name, Username: "alice@example.com"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.svc.SetGrant(ctx, clusterModels.ACLGrant{Path: "/", SubjectType: clusterModels.ACLSubjectUser,
+		Subject: "alice@example.com@company", Role: "Auditor", Propagate: true}); err != nil {
+		t.Fatal(err)
+	}
+	for name, claims := range map[string]map[string]any{
+		"no email_verified":    {"sub": "sub-mallory", "email": "alice@example.com"},
+		"email_verified false": {"sub": "sub-mallory", "email": "alice@example.com", "email_verified": false},
+	} {
+		_, _, err := h.login(t, claims, nil)
+		if err == nil || err.Error() != "oidc_email_unverified" {
+			t.Fatalf("%s: %v", name, err)
+		}
+	}
+	var unbound clusterModels.OIDCUser
+	if err := h.svc.DB.Where("realm = ? AND username = ?", h.realm.Name, "alice@example.com").First(&unbound).Error; err != nil || unbound.Subject != "" {
+		t.Fatalf("after refused logins: %+v, %v", unbound, err)
+	}
+	if _, _, err := h.login(t, map[string]any{"sub": "sub-alice", "email": "alice@example.com", "email_verified": "true"}, nil); err != nil {
+		t.Fatalf("verified login: %v", err)
+	}
+}

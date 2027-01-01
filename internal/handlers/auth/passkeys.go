@@ -177,7 +177,7 @@ func writePasskeyLoginError(c *gin.Context, err error) {
 	switch err.Error() {
 	case "invalid_credentials", "user_not_found", "credential_not_found", "blank_user_handle", "invalid_user_handle":
 		writeAuthCodeError(c, http.StatusUnauthorized, "invalid_credentials")
-	case "only_admin_allowed", "no_permissions", "account_locked":
+	case "only_admin_allowed", "no_permissions", "account_locked", "account_name_taken":
 		writeAuthCodeError(c, http.StatusForbidden, err.Error())
 	case "challenge_not_found", "challenge_used", "challenge_expired", "credential_required":
 		writeAuthCodeError(c, http.StatusBadRequest, "invalid_passkey_request")

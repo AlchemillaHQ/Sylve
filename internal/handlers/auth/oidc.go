@@ -57,8 +57,8 @@ func writeOIDCLoginError(c *gin.Context, err error) {
 	switch code {
 	case "invalid_redirect_uri", "oidc_login_expired":
 		status = http.StatusBadRequest
-	case "oidc_realm_unavailable", "oidc_acr_not_met", "oidc_domain_not_allowed", "user_not_registered_in_sylve",
-		"account_locked", "no_permissions", "admin_required":
+	case "oidc_realm_unavailable", "oidc_acr_not_met", "oidc_domain_not_allowed", "oidc_email_unverified",
+		"user_not_registered_in_sylve", "account_locked", "no_permissions", "admin_required":
 		status = http.StatusForbidden
 	case "oidc_login_conflict":
 		status = http.StatusConflict
@@ -194,6 +194,11 @@ func SetRealmHandler(authService *auth.Service) gin.HandlerFunc {
 			return
 		}
 		req.Name = c.Param("name")
+		if !allowHandout(c, authService, func(editor auth.Principal) (string, string, error) {
+			return authService.HandsOutRealm(editor, req.AuthRealm)
+		}) {
+			return
+		}
 		if err := authService.SetRealm(c.Request.Context(), req); err != nil {
 			writeRealmError(c, "failed_to_set_realm", err)
 			return

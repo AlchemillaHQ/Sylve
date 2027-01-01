@@ -413,6 +413,10 @@ func DeleteUserHandler(authService *auth.Service) gin.HandlerFunc {
 			writeUserServiceError(c, "failed_to_delete_user", err)
 			return
 		}
+		if isSelf(c, authService, user) {
+			writeAuthCodeError(c, http.StatusConflict, "cannot_delete_self")
+			return
+		}
 
 		if err := authService.DeleteUser(userID, removeHome); err != nil {
 			writeUserServiceError(c, "failed_to_delete_user", err)
@@ -463,6 +467,12 @@ func EditUserHandler(authService *auth.Service) gin.HandlerFunc {
 		}
 		if req.Password != "" && !allowCredentialChange(c, authService, userID) {
 			return
+		}
+		if req.Locked {
+			if target, err := authService.GetUserByID(userID); err == nil && isSelf(c, authService, target) {
+				writeAuthCodeError(c, http.StatusConflict, "cannot_lock_self")
+				return
+			}
 		}
 
 		err := authService.EditUser(userID, auth.EditUserOpts{

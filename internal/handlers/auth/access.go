@@ -11,6 +11,7 @@ package authHandlers
 import (
 	"net/http"
 
+	"github.com/alchemillahq/sylve/internal/db/models"
 	clusterModels "github.com/alchemillahq/sylve/internal/db/models/cluster"
 	"github.com/alchemillahq/sylve/internal/handlers/middleware"
 	"github.com/alchemillahq/sylve/internal/services/auth"
@@ -63,13 +64,46 @@ func allowGrantChange(c *gin.Context, authService *auth.Service, grant clusterMo
 	if !middleware.Allowed(c, authService, grant.Path, auth.PermissionsModify) {
 		return false
 	}
-	if !setting {
+	if setting {
+		privileges, err := authService.RolePrivileges(grant.Role)
+		if err != nil {
+			writeAuthCodeError(c, http.StatusInternalServerError, "failed_to_load_roles")
+			return false
+		}
+		if !middleware.Allowed(c, authService, grant.Path, privileges...) {
+			return false
+		}
+	}
+	return allowHandout(c, authService, func(editor auth.Principal) (string, string, error) {
+		return authService.HandsOutGrant(editor, grant, setting)
+	})
+}
+
+func allowHandout(c *gin.Context, authService *auth.Service, handsOut func(auth.Principal) (string, string, error)) bool {
+	if c.GetString("ClusterCaller") == auth.ClusterCallerNode {
 		return true
 	}
-	privileges, err := authService.RolePrivileges(grant.Role)
+	editor, err := middleware.RequestPrincipal(c, authService)
 	if err != nil {
-		writeAuthCodeError(c, http.StatusInternalServerError, "failed_to_load_roles")
+		writeAuthCodeError(c, http.StatusUnauthorized, "invalid_credentials")
 		return false
 	}
-	return middleware.Allowed(c, authService, grant.Path, privileges...)
+	path, privilege, err := handsOut(editor)
+	if err != nil {
+		writeAuthCodeError(c, http.StatusInternalServerError, "permission_check_failed")
+		return false
+	}
+	return path == "" || middleware.Allowed(c, authService, path, privilege)
+}
+
+func isSelf(c *gin.Context, authService *auth.Service, user *models.User) bool {
+	if id := c.GetUint("UserID"); id != 0 {
+		return id == user.ID
+	}
+	if c.GetString("ClusterCaller") != auth.ClusterCallerUser {
+		return false
+	}
+	principal, err := middleware.RequestPrincipal(c, authService)
+	return err == nil && principal.Subject() == auth.PrincipalOf(user).Subject() &&
+		(user.Source == clusterModels.UserSourceOIDC || user.Source == "local" && user.Shared)
 }

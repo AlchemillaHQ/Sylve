@@ -15,6 +15,7 @@ import (
 	"github.com/alchemillahq/sylve/internal"
 	"github.com/alchemillahq/sylve/internal/config"
 	"github.com/alchemillahq/sylve/internal/db/models"
+	clusterModels "github.com/alchemillahq/sylve/internal/db/models/cluster"
 	"github.com/alchemillahq/sylve/internal/testutil"
 )
 
@@ -28,6 +29,7 @@ func newAuthTestService(t *testing.T) *Service {
 		&models.Token{},
 		&models.SystemSecrets{},
 		&models.WebAuthnChallenge{},
+		&clusterModels.SylveUser{},
 	)
 
 	return newAuthService(db, fakePasswordHasher{})

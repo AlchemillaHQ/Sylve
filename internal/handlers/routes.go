@@ -271,9 +271,9 @@ func RegisterRoutes(r *gin.Engine,
 			pools.GET("/disks-usage", zfsHandlers.GetDisksUsage(zfsService))
 			pools.POST("", zfsHandlers.CreatePool(infoService, zfsService))
 			pools.PATCH("/:guid", zfsHandlers.EditPool(infoService, zfsService))
-			pools.GET("/:guid/status", zfsHandlers.GetPoolStatus(zfsService))
+			pools.GET("/:guid/status", zfsHandlers.RequirePoolAudit(zfsService, authService), zfsHandlers.GetPoolStatus(zfsService))
 			pools.POST("/:guid/scrub", zfsHandlers.ScrubPool(infoService, zfsService))
-			pools.GET("/:guid/scrub/runs", zfsHandlers.ListPoolScrubRuns(zfsService))
+			pools.GET("/:guid/scrub/runs", zfsHandlers.RequirePoolAudit(zfsService, authService), zfsHandlers.ListPoolScrubRuns(zfsService))
 			scrubSchedules := pools.Group("/scrub/schedules")
 			scrubSchedules.GET("", zfsHandlers.ListPoolScrubSchedules(zfsService))
 			scrubSchedules.POST("", zfsHandlers.CreatePoolScrubSchedule(zfsService))
@@ -293,7 +293,7 @@ func RegisterRoutes(r *gin.Engine,
 		datasets := zfs.Group("/datasets")
 		{
 			datasets.GET("", zfsHandlers.GetDatasets(zfsService, authService))
-			datasets.GET("/paginated", zfsHandlers.GetPaginatedDatasets(zfsService))
+			datasets.GET("/paginated", zfsHandlers.GetPaginatedDatasets(zfsService, authService))
 
 			datasets.POST("/snapshot", zfsHandlers.CreateSnapshot(zfsService))
 			datasets.POST("/snapshot/:guid/rollback",

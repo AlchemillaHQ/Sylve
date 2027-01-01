@@ -863,7 +863,7 @@ func FlashVolume(zfsService *zfs.Service) gin.HandlerFunc {
 // @Failure 400 {object} internal.APIResponse[any] "Bad Request"
 // @Failure 500 {object} internal.APIResponse[any] "Internal Server Error"
 // @Router /zfs/datasets/paginated [get]
-func GetPaginatedDatasets(zfsService *zfs.Service) gin.HandlerFunc {
+func GetPaginatedDatasets(zfsService *zfs.Service, authService *auth.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		var request zfsServiceInterfaces.PaginatedDatasetsRequest
 		if err := c.ShouldBindQuery(&request); err != nil {
@@ -920,6 +920,12 @@ func GetPaginatedDatasets(zfsService *zfs.Service) gin.HandlerFunc {
 			})
 			return
 		}
+
+		can, ok := middleware.Checker(c, authService)
+		if !ok {
+			return
+		}
+		request.Visible = func(pool string) bool { return can(auth.StoragePath(pool), auth.DatastoreAudit) }
 
 		ctx := c.Request.Context()
 		response, err := zfsService.GetPaginatedDatasets(ctx, &request)

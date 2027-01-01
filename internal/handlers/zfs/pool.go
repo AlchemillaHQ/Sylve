@@ -30,6 +30,20 @@ type PoolEditRequest struct {
 	Spares     *[]string         `json:"spares,omitempty"`
 }
 
+func RequirePoolAudit(zfsService *zfs.Service, authService *auth.Service) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		name, err := zfsService.PoolName(c.Request.Context(), c.Param("guid"))
+		if err != nil {
+			writeZFSServiceError(c, err, "pool_not_found")
+			c.Abort()
+			return
+		}
+		if middleware.Allowed(c, authService, auth.StoragePath(name), auth.DatastoreAudit) {
+			c.Next()
+		}
+	}
+}
+
 // @Summary Get Pool Status
 // @Description Get the status of a ZFS pool
 // @Tags ZFS

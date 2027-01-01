@@ -10,6 +10,7 @@ package auth
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	"github.com/alchemillahq/sylve/internal/db/models"
@@ -41,7 +42,10 @@ func TestLoginFollowsGrantsOnceAdminsAreMigrated(t *testing.T) {
 
 	var proposed []clusterModels.ACLGrant
 	service.SetProposer(func(_ context.Context, commandType, action string, payload any) error {
-		grant := payload.(clusterModels.ACLGrant)
+		grant, ok := payload.(clusterModels.ACLGrant)
+		if !ok {
+			return nil
+		}
 		proposed = append(proposed, grant)
 		return service.DB.Create(&grant).Error
 	})
@@ -83,5 +87,42 @@ func TestLoginFollowsGrantsOnceAdminsAreMigrated(t *testing.T) {
 	}
 	if service.VerifyTokenInDb(token) {
 		t.Fatal("session outlived the user's last grant")
+	}
+}
+
+func TestNodeOnlyAccountsWithASharedNameGetNothing(t *testing.T) {
+	service := newLocalTestService(t)
+	if err := service.DB.AutoMigrate(&models.Migrations{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := service.DB.Create(&clusterModels.SylveUser{Username: "carol", Password: "test-hash:elsewhere"}).Error; err != nil {
+		t.Fatal(err)
+	}
+	carol := createLoginTestUser(t, service, "carol", "pw", true)
+	createLoginTestUser(t, service, "dan", "pw", true)
+
+	if err := service.migrateAdminGrants(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if got := grantSubjects(t, service); !slices.Equal(got, []string{"dan@sylve"}) {
+		t.Fatalf("grants = %v; want dan@sylve only, not the cluster's carol", got)
+	}
+	dan, err := service.GetUserByUsername("dan")
+	if err != nil || !dan.Shared {
+		t.Fatalf("dan wasn't shared before his grant: %+v, %v", dan, err)
+	}
+
+	if err := service.DB.Create(&clusterModels.ACLGrant{Path: "/", SubjectType: clusterModels.ACLSubjectUser,
+		Subject: "carol@sylve", Role: "Auditor", Propagate: true}).Error; err != nil {
+		t.Fatal(err)
+	}
+	if reason, err := service.loginRefusal(&carol); reason != "account_name_taken" || err == nil {
+		t.Fatalf("this node's carol: %q, %v", reason, err)
+	}
+	if _, _, err := service.CreateJWT("carol", "pw", "sylve", false, ""); err == nil || err.Error() != "account_name_taken" {
+		t.Fatalf("this node's carol signed in: %v", err)
+	}
+	if reason, err := service.loginRefusal(dan); err != nil {
+		t.Fatalf("dan: %q, %v", reason, err)
 	}
 }

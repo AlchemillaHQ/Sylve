@@ -159,6 +159,27 @@ func (s *Service) nameShared(username string) (bool, error) {
 	return count > 0, nil
 }
 
+func (s *Service) nameTakenElsewhere(user *models.User) (bool, error) {
+	if user.Source != "local" || user.Shared || isSuperuser(user.Username, RealmSylve) {
+		return false, nil
+	}
+	return s.nameShared(user.Username)
+}
+
+func (s *Service) shareBeforeGranting(ctx context.Context, user *models.User) (bool, error) {
+	if user.Source != "local" || user.Shared {
+		return false, nil
+	}
+	if err := s.shareLocalUser(ctx, user.ID); err != nil {
+		return false, fmt.Errorf("failed_to_share_%s: %w", user.Username, err)
+	}
+	var current models.User
+	if err := s.DB.First(&current, user.ID).Error; err != nil {
+		return false, fmt.Errorf("failed_to_reload_%s: %w", user.Username, err)
+	}
+	return s.nameTakenElsewhere(&current)
+}
+
 // Local accounts from before the upgrade or a join are offered to the cluster; a name it already
 // has stays this node's own. In a cluster the commands wait until every member knows them.
 func (s *Service) ShareLocalUsers(ctx context.Context) {

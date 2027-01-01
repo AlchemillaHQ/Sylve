@@ -108,7 +108,7 @@ func writeLoginServiceError(c *gin.Context, err error) {
 		writeAuthCodeError(c, http.StatusBadRequest, "invalid_auth_type")
 	case "pam_auth_disabled":
 		writeAuthCodeError(c, http.StatusForbidden, "pam_auth_disabled")
-	case "only_admin_allowed", "no_permissions", "account_locked", "password_auth_disabled", "user_not_registered_in_sylve", "realm_disabled":
+	case "only_admin_allowed", "no_permissions", "account_locked", "password_auth_disabled", "user_not_registered_in_sylve", "realm_disabled", "account_name_taken":
 		writeAuthCodeError(c, http.StatusForbidden, err.Error())
 	case "pam_auth_error", "second_factor_unavailable":
 		writeAuthCodeError(c, http.StatusServiceUnavailable, "authentication_service_unavailable")

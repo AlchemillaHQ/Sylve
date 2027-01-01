@@ -321,6 +321,11 @@ func (s *Service) RBACActive() bool {
 }
 
 func (s *Service) loginRefusal(user *models.User) (string, error) {
+	if taken, err := s.nameTakenElsewhere(user); err != nil {
+		return "access_check_failed", err
+	} else if taken {
+		return "account_name_taken", fmt.Errorf("account_name_taken")
+	}
 	if !s.RBACActive() {
 		if user.Admin {
 			return "", nil
@@ -348,6 +353,12 @@ func (s *Service) migrateAdminGrants(ctx context.Context) error {
 	for i := range admins {
 		principal := PrincipalOf(&admins[i])
 		if principal.Superuser {
+			continue
+		}
+		if taken, err := s.shareBeforeGranting(ctx, &admins[i]); err != nil {
+			return err
+		} else if taken {
+			logger.L.Warn().Str("username", admins[i].Username).Msg("rbac_admin_not_migrated_name_taken")
 			continue
 		}
 		grant := clusterModels.ACLGrant{

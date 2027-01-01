@@ -14,11 +14,12 @@ import (
 	"testing"
 
 	"github.com/alchemillahq/sylve/internal/db/models"
+	clusterModels "github.com/alchemillahq/sylve/internal/db/models/cluster"
 	"github.com/alchemillahq/sylve/internal/testutil"
 )
 
 func TestProxiedUserIsAnUnlockedAdmin(t *testing.T) {
-	db := testutil.NewSQLiteTestDB(t, &models.User{})
+	db := testutil.NewSQLiteTestDB(t, &models.User{}, &clusterModels.SylveUser{})
 	users := map[string]*models.User{
 		"admin":    {Username: "admin", Admin: true},
 		"plain":    {Username: "plain"},

@@ -168,6 +168,11 @@ func SetRoleHandler(authService *auth.Service) gin.HandlerFunc {
 			writeAuthCodeError(c, http.StatusBadRequest, "invalid_request")
 			return
 		}
+		if !allowHandout(c, authService, func(editor auth.Principal) (string, string, error) {
+			return authService.HandsOutRole(editor, c.Param("name"), req.Privileges)
+		}) {
+			return
+		}
 		if err := authService.SetRole(c.Request.Context(), c.Param("name"), req.Privileges); err != nil {
 			writeACLError(c, "failed_to_set_role", err)
 			return
@@ -189,6 +194,11 @@ func SetRoleHandler(authService *auth.Service) gin.HandlerFunc {
 // @Router /auth/roles/{name} [delete]
 func DeleteRoleHandler(authService *auth.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
+		if !allowHandout(c, authService, func(editor auth.Principal) (string, string, error) {
+			return authService.HandsOutRole(editor, c.Param("name"), nil)
+		}) {
+			return
+		}
 		if err := authService.DeleteRole(c.Request.Context(), c.Param("name")); err != nil {
 			writeACLError(c, "failed_to_delete_role", err)
 			return
@@ -241,6 +251,14 @@ func SetACLGroupHandler(authService *auth.Service) gin.HandlerFunc {
 			writeAuthCodeError(c, http.StatusBadRequest, "invalid_request")
 			return
 		}
+		if req.Members == nil {
+			req.Members = []string{}
+		}
+		if !allowHandout(c, authService, func(editor auth.Principal) (string, string, error) {
+			return authService.HandsOutGroup(editor, c.Param("name"), req.Members)
+		}) {
+			return
+		}
 		if err := authService.SetACLGroup(c.Request.Context(), c.Param("name"), req.Members); err != nil {
 			writeACLError(c, "failed_to_set_group", err)
 			return
@@ -261,6 +279,11 @@ func SetACLGroupHandler(authService *auth.Service) gin.HandlerFunc {
 // @Router /auth/acl-groups/{name} [delete]
 func DeleteACLGroupHandler(authService *auth.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
+		if !allowHandout(c, authService, func(editor auth.Principal) (string, string, error) {
+			return authService.HandsOutGroup(editor, c.Param("name"), nil)
+		}) {
+			return
+		}
 		if err := authService.DeleteACLGroup(c.Request.Context(), c.Param("name")); err != nil {
 			writeACLError(c, "failed_to_delete_group", err)
 			return
