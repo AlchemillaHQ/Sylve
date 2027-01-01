@@ -9,7 +9,8 @@
 //
 // Nothing is saved: dialogs are captured before submitting. The fstab shot
 // fills the editor without saving it.
-// Only Zen mode is captured here. The Commander shots predate this script.
+// Only Zen mode is captured here, except jail-options-fstab, which is
+// captured in both modes. The other Commander shots predate this script.
 
 const ctId = process.env.JAIL_ID || '110';
 const path = `/{node}/jail/${ctId}/options`;
@@ -66,12 +67,21 @@ export default {
         },
         {
             name: 'jail-options-fstab',
-            modes: ['zen'],
             path,
-            waitFor: startupPanel,
+            waitFor: {
+                zen: startupPanel,
+                commander: '::-p-xpath(//div[contains(@class,"tabulator-cell")][normalize-space()="FSTab Entries"])',
+            },
             async run(context) {
-                const { page, sleep } = context;
-                await openEditor(context, 'Mounts');
+                const { page, sleep, mode } = context;
+                if (mode === 'zen') {
+                    await openEditor(context, 'Mounts');
+                } else {
+                    await page.click('::-p-xpath(//div[contains(@class,"tabulator-cell")][normalize-space()="FSTab Entries"])');
+                    await page.click('::-p-xpath(//button[.//span[normalize-space()="Edit FSTab Entries"]])');
+                    await page.waitForSelector(dialog, { visible: true });
+                    await sleep(600);
+                }
                 const field = `${dialog} textarea`;
                 await page.waitForSelector(field, { visible: true });
                 await page.click(field);

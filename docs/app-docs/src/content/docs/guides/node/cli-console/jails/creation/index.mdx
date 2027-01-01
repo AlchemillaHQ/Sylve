@@ -284,7 +284,7 @@ The JSON document supports the complete `CreateJailRequest` implemented by Sylve
 | `base` | String | UUID of a completed base-rootfs download. Mutually exclusive with `bootstrapName`. |
 | `bootstrapName` | String | Installed bootstrap name. Mutually exclusive with `base`. |
 | `zfsSource` | Object | Existing ZFS source containing `dataset`, `guid`, and optional `mode` (`copy` or `rename`). Mutually exclusive with `base` and `bootstrapName`. |
-| `fstab` | String | Jail filesystem mount configuration. |
+| `fstab` | String | Extra fstab lines the host mounts when the Jail starts. Mount points are host paths inside the Jail's root, such as `/zroot/sylve/jails/<ctId>/proc`; a mount point outside it is refused with `fstab_mountpoint_outside_jail: <mount point> should be <path>`, and nothing is created. |
 | `resolvConf` | String | Contents used for the Jail's resolver configuration. |
 
 Exactly one of `base` and `bootstrapName` must be non-empty.

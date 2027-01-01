@@ -9,7 +9,9 @@
 //   JAIL_NAME=Postgres-Staging JAIL_ID=112 JAIL_HOSTNAME=postgres-staging \
 //     npm run capture -- guides/node/jails/creation --mode zen
 //
-// Only Zen mode is captured here. The Commander shots predate this script.
+// Only Zen mode is captured here, except jail-create-fstab, which is
+// captured in both modes. The other Commander shots predate this script.
+// Commander needs JAIL_BASE to name a base or bootstrap in its Base list.
 
 const name = process.env.JAIL_NAME || 'Postgres';
 const ctId = process.env.JAIL_ID || '110';
@@ -74,6 +76,34 @@ async function start(context) {
     await page.type(textarea('description'), description);
     await page.evaluate(() => document.activeElement?.blur());
     await sleep(300);
+}
+
+/** Commander: fills Create Jail's Basic and Storage tabs with an fstab line. */
+async function commanderFstab(context) {
+    const { page, sleep } = context;
+    const field = (text) => `::-p-xpath(//*[@role="dialog"]//label[normalize-space()="${text}"]/following::input[1])`;
+    const combo = (text) =>
+        `::-p-xpath(//*[@role="dialog"]//label[normalize-space()="${text}"]/following::button[@role="combobox"][1])`;
+    const item = (text) => `::-p-xpath(//*[@data-slot="command-item"][starts-with(normalize-space(),"${text}")])`;
+    await page.click('::-p-xpath(//button[.//span[normalize-space()="Create Jail"]])');
+    await page.waitForSelector(field('Jail Name'), { visible: true });
+    await page.type(field('Jail Name'), name);
+    await page.type(field('Hostname'), hostname);
+    await replace(page, field('Jail ID'), ctId);
+    await page.click('::-p-xpath(//*[@role="dialog"]//button[@role="tab"][normalize-space()="Storage"])');
+    for (const [label, value] of [['Pool', pool], ['Base', base]]) {
+        await page.waitForSelector(`${combo(label)}:not([disabled])`, { visible: true });
+        await page.click(combo(label));
+        await page.waitForSelector(item(value), { visible: true });
+        await page.click(item(value));
+        await sleep(400);
+    }
+    await page.click('::-p-xpath(//*[@role="dialog"]//label[normalize-space()="FStab Additions"])');
+    const entries = '::-p-xpath(//*[@role="dialog"]//label[normalize-space()="FStab Entries"]/following::textarea[1])';
+    await page.waitForSelector(entries, { visible: true });
+    await page.type(entries, `/zroot/media /zroot/sylve/jails/${ctId}/mnt/media nullfs ro 0 0`);
+    await page.evaluate(() => document.activeElement?.blur());
+    await sleep(600);
 }
 
 /** Opens the Base System step with the pool selected. */
@@ -170,13 +200,20 @@ export default {
             },
         },
         {
+            // Both modes; the pool is chosen first, so the jail's root is shown.
             name: 'jail-create-fstab',
-            modes: ['zen'],
-            path: '/{node}/jail',
-            waitFor: button('New Jail'),
+            path: ({ mode }) => (mode === 'zen' ? '/{node}/jail' : '/{node}/summary'),
+            waitFor: {
+                zen: button('New Jail'),
+                commander: '::-p-xpath(//button[.//span[normalize-space()="Create Jail"]])',
+            },
             async run(context) {
-                const { page, sleep } = context;
-                await start(context);
+                const { page, sleep, mode } = context;
+                if (mode !== 'zen') {
+                    await commanderFstab(context);
+                    return;
+                }
+                await startBase(context);
                 await page.click(step('Advanced'));
                 await page.waitForSelector(textarea('fstab'), { visible: true });
                 await page.type(

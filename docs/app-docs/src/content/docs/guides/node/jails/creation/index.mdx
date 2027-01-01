@@ -155,7 +155,7 @@ The wizard does not transform one operating system into another. Select a FreeBS
 ### Add filesystem mounts
 
 <Commander>
-On the **Storage** tab, enable **FStab Additions** to write extra entries to the jail's managed fstab. These mounts are applied when the jail starts.
+On the **Storage** tab, enable **FStab Additions** to write extra entries to the jail's managed fstab. The host applies these mounts when the jail starts, so each mount point is a host path inside the jail's root, which the editor shows once a pool and Jail ID are set.
 
 The editor supports:
 
@@ -166,19 +166,21 @@ The Simple Linux preset is available only when Sylve can resolve the selected po
 </Commander>
 
 <Zen>
-On the **Advanced** step, enter extra fstab lines in **Extra Mounts**. These mounts are applied when the jail starts.
+On the **Advanced** step, enter extra fstab lines in **Extra Mounts**. The host applies these mounts when the jail starts, so each mount point is a host path inside the jail's root, which the field's help shows once a pool and ID are set.
 
 For a Linux jail, select **Add Linux Mounts** to generate common `devfs`, `tmpfs`, `fdescfs`, `linprocfs`, and `linsysfs` entries below the resolved jail root. The button is available once a pool and ID are set. Review generated entries before creation, especially after changing the pool or Jail ID.
 </Zen>
 
+For example, with the jail's root at `/zroot/sylve/jails/110`, the jail's `/mnt/media` is `/zroot/sylve/jails/110/mnt/media`. A line whose mount point is outside the root is flagged as you type, with the path to use instead. Creating a jail with such a line is refused, and nothing is left behind.
+
 :::caution[Fstab entries affect jail startup]
-Use absolute, valid mountpoints and confirm that every referenced host path exists. Invalid or unavailable mounts can prevent the jail from starting.
+Use valid mount points under the jail's root, and confirm that every referenced host path exists. Invalid or unavailable mounts can prevent the jail from starting.
 :::
 
 <ModeImage
   commander={fstab}
   zen={fstabZen}
-  alt="Create Jail wizard on the Storage tab with FStab Additions enabled, a nullfs entry, and Manual selected"
+  alt="Create Jail on the Storage tab with the FreeBSD 15.1 Minimal base, FStab Additions enabled, a nullfs entry under /zroot/sylve/jails/110, the jail's root shown below it, and Manual selected"
   zenAlt="New Jail dialog on the Advanced step with Extra Mounts filled with the nullfs entry"
 />
 

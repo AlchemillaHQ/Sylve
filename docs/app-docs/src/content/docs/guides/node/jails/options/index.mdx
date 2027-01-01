@@ -98,7 +98,7 @@ This toggle is in the **Startup and Shutdown** dialog. The node's Wake-on-LAN se
 ## FSTab entries
 
 <Commander>
-Use **FSTab Entries** to manage mounts that FreeBSD applies through the jail's generated fstab file. Enter standard fstab lines in the manual editor.
+Use **FSTab Entries** to manage the filesystems the host mounts when the jail starts. Enter one fstab line per mount in the manual editor; the editor shows the jail's root.
 
 For a Linux jail, choose **Simple Linux** to generate the standard mounts required by the Linux compatibility environment. Sylve resolves and validates the host-side mountpoint of the jail's root ZFS dataset before generating the entries. Editing the generated text changes the selector back to **Manual**.
 
@@ -106,20 +106,28 @@ If the root dataset cannot be identified or its mountpoint cannot be resolved, *
 </Commander>
 
 <Zen>
-Open the **Mounts** panel and select **Edit**. Enter standard fstab lines in the **fstab** field. Changes apply the next time the jail starts.
+Open the **Mounts** panel and select **Edit**. Enter one fstab line per mount in the **fstab** field; its help shows the jail's root. Changes apply the next time the jail starts.
 
 For a Linux jail, select **Add Linux Mounts** to generate the standard mounts required by the Linux compatibility environment. The button uses the resolved host-side mountpoint of the jail's root ZFS dataset and is unavailable when that path cannot be read. Fix the jail's base storage or ZFS mountpoint before using it; manual entries remain available.
 </Zen>
 
+The host mounts these filesystems, so each mount point is a host path inside the jail's root, not a path as the jail sees it. For a jail whose root is `/zroot/sylve/jails/110`, mount procfs on the jail's `/proc` with:
+
+```text
+proc  /zroot/sylve/jails/110/proc  procfs  rw  0  0
+```
+
+Sylve refuses a mount point outside the jail's root, such as `/proc`, which would be mounted on the host, and shows the path to use instead.
+
 :::caution
-An invalid source, target, filesystem type, or option can prevent the jail from starting. Make sure every target directory exists inside the jail and test host paths before saving.
+An invalid source, target, filesystem type, or option can prevent the jail from starting. Make sure every mount point exists under the jail's root, and test host paths before saving.
 :::
 
 <ModeImage
   commander={fstab}
   zen={fstabZen}
-  alt="FSTab Entries editor showing two mount definitions and the Manual preset selector"
-  zenAlt="Mounts — Postgres dialog in Zen mode with the fstab field containing a devfs mount and a nullfs mount"
+  alt="FSTab Entries editor for jail A (138) with a devfs and a nullfs mount under /zroot/sylve/jails/138, the jail's root shown below them, and Manual selected"
+  zenAlt="Mounts — A dialog in Zen mode with a devfs and a nullfs mount under /zroot/sylve/jails/138"
 />
 
 ## Resolver configuration
@@ -215,14 +223,15 @@ Grant the smallest set the workload needs. Some commonly used permissions are:
 | --- | --- |
 | `allow.raw_sockets` | Allows raw sockets, commonly needed by tools such as `ping`. |
 | `allow.mount` | Allows the jail to mount supported filesystems. Filesystem-specific permissions may also be required. |
-| `allow.mount.devfs` | Allows DevFS mounts when DevFS management is enabled on the node. |
+| `allow.mount.devfs` | Lets the jail mount devfs, and makes Sylve mount devfs on the jail's `/dev` when it starts. Only available when DevFS management is enabled on the node. |
+| `allow.mount.procfs` | Lets the jail mount procfs. On FreeBSD jails, Sylve also mounts procfs on the jail's `/proc` when it starts. Linux jails are skipped; they mount `linprocfs` through their fstab. |
 | `allow.mount.nullfs` | Allows nullfs mounts. |
 | `allow.mount.zfs` | Allows ZFS mounts. Additional ZFS delegation is still required. |
 | `allow.routing` | Allows changes to the network routing table. |
 | `allow.set_hostname` | Allows the jail to change its own hostname. |
 | `allow.vmm` | Allows access required for nested virtual-machine workloads. |
 
-The selected values are normalized and written to the jail configuration. If DevFS management is disabled, `allow.mount.devfs` is unavailable and saving removes an existing selection of that option.
+The selected values are normalized and written to the jail configuration. If DevFS management is disabled, `allow.mount.devfs` is unavailable and saving removes an existing selection of that option. An existing jail that already allows `allow.mount.procfs` starts mounting `/proc` only once its allowed options are saved again.
 
 <ModeImage
   commander={allowedOptions}
