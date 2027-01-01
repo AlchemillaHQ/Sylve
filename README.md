@@ -6,7 +6,7 @@
 [![Release](https://img.shields.io/github/v/release/AlchemillaHQ/Sylve?label=release)](https://github.com/AlchemillaHQ/Sylve/releases)
 [![License](https://img.shields.io/badge/license-BSD--2--Clause-green)](LICENSE)
 
-https://github.com/user-attachments/assets/61ed410e-58f6-405f-80da-c4a6bcb469b8
+https://github.com/user-attachments/assets/da6f53da-82fe-49e9-a757-cb65d8e37a74
 
 Sylve is an open-source web interface for running FreeBSD servers. It manages **Bhyve virtual machines**, **jails**, **Podman containers**, **ZFS storage**, networking and firewalling, and brings several hosts together in a **cluster** with backups, replication and failover. Each part of the system stays FreeBSD-native: Sylve drives the tools FreeBSD already has, so you don't have to configure each one by hand.
 
