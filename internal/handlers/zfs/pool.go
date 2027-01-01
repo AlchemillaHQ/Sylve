@@ -34,6 +34,9 @@ func RequirePoolAudit(zfsService *zfs.Service, authService *auth.Service) gin.Ha
 	return func(c *gin.Context) {
 		name, err := zfsService.PoolName(c.Request.Context(), c.Param("guid"))
 		if err != nil {
+			if !middleware.Allowed(c, authService, "/storage", auth.DatastoreAudit) {
+				return
+			}
 			writeZFSServiceError(c, err, "pool_not_found")
 			c.Abort()
 			return

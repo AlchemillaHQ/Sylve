@@ -44,6 +44,9 @@ func TestChangesOnlyHandOutWhatTheEditorHolds(t *testing.T) {
 		&clusterModels.OIDCUser{Realm: "corp", Username: "alice", Subject: "sub-alice", Groups: []string{"staff"}},
 		&clusterModels.OIDCUser{Realm: "corp", Username: "bob", Groups: []string{}},
 		grant("/", user, "bob@corp", RoleAdministrator, true),
+		&clusterModels.ACLRole{Name: "NodeDelegator", Privileges: []string{PermissionsModify, GuestAudit}},
+		grant("/nodes", user, "gina@sylve", "NodeDelegator", true),
+		grant("/nodes/node-b", user, "gina@sylve", RoleNoAccess, true),
 	} {
 		if err := db.Create(record).Error; err != nil {
 			t.Fatal(err)
@@ -78,6 +81,10 @@ func TestChangesOnlyHandOutWhatTheEditorHolds(t *testing.T) {
 		{"removing a grant that held someone back", func() (string, string, error) {
 			return service.HandsOutGrant(dave, *grant("/vm/127", user, "erin@sylve", RoleNoAccess, true), false)
 		}, "/vm/127", GuestPowerMgmt},
+		{"a grant on all nodes sent as not applying below", func() (string, string, error) {
+			gina := Principal{Username: "gina", Realm: RealmSylve}
+			return service.HandsOutGrant(gina, *grant("/nodes", user, "frank@sylve", "Viewer", false), true)
+		}, "/nodes/node-b", GuestAudit},
 		{"taking access away", func() (string, string, error) {
 			return service.HandsOutGrant(dave, *grant("/vm", user, "frank@sylve", RoleNoAccess, true), true)
 		}, "", ""},

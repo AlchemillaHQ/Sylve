@@ -79,6 +79,27 @@ func TestRealmStateChangesKeepTheRestOfTheRealm(t *testing.T) {
 	}
 }
 
+func TestRealmStateChangesWorkOnRealmsThatNoLongerValidate(t *testing.T) {
+	svc, router := newOIDCHandlerTest(t)
+	label := strings.Repeat("x", 300)
+	if err := svc.DB.Model(&clusterModels.AuthRealm{}).Where("name = ?", "company").Update("label", label).Error; err != nil {
+		t.Fatal(err)
+	}
+	for _, body := range []string{`{"enabled":false}`, `{"enabled":true}`, `{"default":true}`} {
+		if rec := serveJSON(router, http.MethodPatch, "/api/auth/realms/company", body); rec.Code != http.StatusOK {
+			t.Fatalf("%s: %d %s", body, rec.Code, rec.Body.String())
+		}
+	}
+	rec := serveJSON(router, http.MethodPatch, "/api/auth/realms/company", `{"enabled":false,"default":true}`)
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "default_needs_enabled") {
+		t.Fatalf("default while disabled: %d %s", rec.Code, rec.Body.String())
+	}
+	realms, err := svc.ListRealms()
+	if err != nil || len(realms) != 1 || !realms[0].Enabled || !realms[0].IsDefault || realms[0].Label != label || !realms[0].HasSecret {
+		t.Fatalf("realms = %+v, %v; want enabled, Default, label and secret untouched", realms, err)
+	}
+}
+
 func serveJSON(router *gin.Engine, method, path, body string, cookies ...*http.Cookie) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")

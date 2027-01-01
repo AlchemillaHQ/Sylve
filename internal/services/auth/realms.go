@@ -45,6 +45,7 @@ var realmValidationErrors = []string{
 	"unknown_realm", "invalid_username", "username_already_exists", "invalid_hosted_domain",
 	"invalid_label", "invalid_scopes", "invalid_groups_claim", "invalid_prompt", "invalid_acr_values",
 	"group_mappings_need_claim", "invalid_full_name", "invalid_email_format", "invalid_notes",
+	"default_needs_enabled",
 }
 
 const (
@@ -184,15 +185,37 @@ func (s *Service) SetRealm(ctx context.Context, set clusterModels.AuthRealmSet) 
 		return err
 	}
 	if current.Enabled && !realm.Enabled {
-		s.endRealmSessions(ctx, realm.Name)
+		return s.endRealmSessions(ctx, realm.Name)
 	}
 	return nil
 }
 
-func (s *Service) endRealmSessions(ctx context.Context, name string) {
+func (s *Service) SetRealmState(ctx context.Context, set clusterModels.AuthRealmSet) error {
+	var current clusterModels.AuthRealm
+	if err := s.DB.Where("name = ?", set.Name).First(&current).Error; errors.Is(err, gorm.ErrRecordNotFound) {
+		return fmt.Errorf("unknown_realm")
+	} else if err != nil {
+		return fmt.Errorf("failed_to_load_realm: %w", err)
+	}
+	next := current
+	next.Enabled, next.IsDefault = set.Enabled, set.IsDefault && set.Enabled
+	if err := s.propose(ctx, "auth_realm", "set", clusterModels.AuthRealmSet{AuthRealm: next}); err != nil {
+		return err
+	}
+	if current.Enabled && !next.Enabled {
+		return s.endRealmSessions(ctx, next.Name)
+	}
+	return nil
+}
+
+var ErrRealmSessionsNotEnded = errors.New("realm_sessions_not_ended")
+
+func (s *Service) endRealmSessions(ctx context.Context, name string) error {
 	if err := s.propose(ctx, "auth_realm", "end_sessions", clusterModels.AuthRealm{Name: name}); err != nil {
 		logger.L.Warn().Err(err).Str("realm", name).Msg("realm_sessions_not_ended")
+		return ErrRealmSessionsNotEnded
 	}
+	return nil
 }
 
 func (s *Service) CreateRealm(ctx context.Context, set clusterModels.AuthRealmSet) error {
@@ -218,6 +241,12 @@ func (s *Service) RealmWithState(name string, enabled, isDefault *bool) (cluster
 	}
 	if isDefault != nil {
 		realm.IsDefault = *isDefault
+	}
+	if isDefault != nil && *isDefault && !realm.Enabled {
+		return realm, fmt.Errorf("default_needs_enabled")
+	}
+	if !realm.Enabled {
+		realm.IsDefault = false
 	}
 	return realm, nil
 }

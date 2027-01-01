@@ -10,7 +10,9 @@ package authHandlers
 
 import (
 	"net/http"
+	"strings"
 
+	"github.com/alchemillahq/sylve/internal"
 	"github.com/alchemillahq/sylve/internal/db/models"
 	clusterModels "github.com/alchemillahq/sylve/internal/db/models/cluster"
 	"github.com/alchemillahq/sylve/internal/handlers/middleware"
@@ -93,7 +95,26 @@ func allowHandout(c *gin.Context, authService *auth.Service, handsOut func(auth.
 		writeAuthCodeError(c, http.StatusInternalServerError, "permission_check_failed")
 		return false
 	}
-	return path == "" || middleware.Allowed(c, authService, path, privilege)
+	if path == "" {
+		return true
+	}
+	if held, err := authService.Can(editor, path, privilege); err != nil {
+		writeAuthCodeError(c, http.StatusInternalServerError, "permission_check_failed")
+		return false
+	} else if held {
+		return true
+	}
+	base, below := strings.CutSuffix(path, "/*")
+	if base == "" {
+		base = "/"
+	}
+	c.AbortWithStatusJSON(http.StatusForbidden, internal.APIResponse[any]{
+		Status:  "error",
+		Message: "permission_denied",
+		Error:   "permission_denied",
+		Data:    gin.H{"path": base, "below": below, "privileges": []string{privilege}, "handout": true},
+	})
+	return false
 }
 
 func isSelf(c *gin.Context, authService *auth.Service, user *models.User) bool {

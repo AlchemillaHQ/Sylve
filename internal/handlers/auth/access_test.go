@@ -165,6 +165,47 @@ func TestCredentialChangesNeedEverythingTheTargetHolds(t *testing.T) {
 	}
 }
 
+func TestHandoutRefusalsNameARealPath(t *testing.T) {
+	svc := newTestAuthService(t)
+	if err := svc.DB.AutoMigrate(&models.Migrations{}); err != nil {
+		t.Fatal(err)
+	}
+	erin := models.User{Username: "erin", Source: "local"}
+	user := clusterModels.ACLSubjectUser
+	records := []any{&erin, &models.Migrations{Name: "rbac_admin_grants"},
+		&clusterModels.ACLRole{Name: "Delegator", Privileges: []string{authService.PermissionsModify, authService.GuestAudit}},
+		&clusterModels.ACLRole{Name: "Viewer", Privileges: []string{authService.GuestAudit}},
+		&clusterModels.ACLGrant{Path: "/nodes", SubjectType: user, Subject: "erin@sylve", Role: "Delegator", Propagate: true},
+		&clusterModels.ACLGrant{Path: "/nodes/node-b", SubjectType: user, Subject: "erin@sylve", Role: authService.RoleNoAccess, Propagate: true},
+		&clusterModels.ACLGrant{Path: "/vm", SubjectType: user, Subject: "erin@sylve", Role: "Delegator", Propagate: false},
+	}
+	for _, record := range records {
+		if err := svc.DB.Create(record).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	gin.SetMode(gin.TestMode)
+	router := gin.New()
+	router.Use(func(c *gin.Context) { c.Set("UserID", erin.ID) })
+	router.POST("/auth/grants", SetGrantHandler(svc))
+
+	for _, tt := range []struct {
+		name string
+		body map[string]any
+		want string
+	}{
+		{"all nodes, sent as not applying below", map[string]any{"path": "/nodes", "subjectType": user, "subject": "frank@sylve",
+			"role": "Viewer", "propagate": false}, `"below":false,"handout":true,"path":"/nodes/node-b","privileges":["Guest.Audit"]`},
+		{"all VMs, where she holds the list only", map[string]any{"path": "/vm", "subjectType": user, "subject": "frank@sylve",
+			"role": "Viewer", "propagate": true}, `"below":true,"handout":true,"path":"/vm","privileges":["Guest.Audit"]`},
+	} {
+		w := performJSON(t, router, http.MethodPost, "/auth/grants", tt.body)
+		if w.Code != http.StatusForbidden || !strings.Contains(w.Body.String(), tt.want) {
+			t.Errorf("%s: %d %s, want 403 with %s", tt.name, w.Code, w.Body, tt.want)
+		}
+	}
+}
+
 func TestNoOneDeletesOrLocksTheirOwnAccount(t *testing.T) {
 	svc := newTestAuthService(t)
 	if err := svc.DB.AutoMigrate(&models.Migrations{}); err != nil {
