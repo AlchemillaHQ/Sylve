@@ -34,7 +34,7 @@
 		fstab: {
 			icon: 'icon-[material-symbols--table-outline]',
 			title: 'FSTab Entries',
-			description: 'Manage the fstab entries for this jail'
+			description: 'Filesystems the host mounts when this jail starts'
 		},
 		resolvConf: {
 			icon: 'icon-[mdi--dns]',
@@ -135,6 +135,19 @@
 					break;
 			}
 
+			const outside = result.data as { mountPoint?: unknown; suggested?: unknown } | null;
+			if (
+				result.status === 'error' &&
+				result.message === 'fstab_mountpoint_outside_jail' &&
+				typeof outside?.mountPoint === 'string' &&
+				typeof outside?.suggested === 'string'
+			) {
+				toast.error(
+					`Mount points are host paths, so ${outside.mountPoint} would be mounted on the host. For the jail's ${outside.mountPoint}, use ${outside.suggested}.`,
+					{ position: 'bottom-center', duration: 10000 }
+				);
+				return;
+			}
 			if (result.status === 'error') {
 				handleAPIError(result);
 				toast.error('Failed to save changes', { position: 'bottom-center' });
@@ -192,13 +205,20 @@
 		{:else if type === 'fstab'}
 			<div class="space-y-2">
 				<CustomValueInput
-					placeholder={fstabPlaceholder}
+					placeholder={jailRoot ? `proc  ${jailRoot}/proc  procfs  rw  0  0` : fstabPlaceholder}
 					bind:value={textValue}
 					classes="flex-1 space-y-1.5"
 					textAreaClasses="h-60 w-full"
 					type="textarea"
 					onChange={markFstabManual}
 				/>
+				<p class="text-muted-foreground text-xs">
+					{#if jailRoot}
+						Mount points are host paths inside the jail's root, {jailRoot}.
+					{:else}
+						Mount points are host paths inside the jail's root.
+					{/if}
+				</p>
 
 				<Select.Root type="single" value={fstabMode} onValueChange={setFstabMode}>
 					<Select.Trigger class="h-8 w-full">

@@ -11,6 +11,7 @@ package jail
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -727,6 +728,55 @@ func TestCreateJail_FailsWhenBaseIsNotDirectoryBeforeProvisioningSideEffects(t *
 	assertModelCount(t, db, &jailModels.Network{}, 0, "")
 }
 
+func TestCreateJail_RefusesMountPointsOutsideTheJail(t *testing.T) {
+	t.Setenv("SYLVE_DATA_PATH", tempDir(t))
+
+	db := testutil.NewSQLiteTestDB(
+		t,
+		&clusterModels.Cluster{},
+		&jailModels.Jail{},
+		&jailModels.Storage{},
+		&jailModels.Network{},
+		&jailModels.JailHooks{},
+		&jailModels.JailStats{},
+		&jailModels.JailSnapshot{},
+		&vmModels.VM{},
+		&utilitiesModels.Downloads{},
+	)
+	if err := containerModels.Migrate(db); err != nil {
+		t.Fatal(err)
+	}
+
+	const pool = "testpool-fstab-outside"
+	baseDir := filepath.Join(tempDir(t), "base")
+	if err := os.MkdirAll(baseDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(baseDir, "README"), []byte("seed"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	seedBaseDownload(t, db, "base-fstab-outside", baseDir)
+
+	runner := newJailCreateTestZFSRunner(t, nil)
+	svc := newJailCreateTestService(db, runner, pool)
+	svc.SetGuestIdentityCoordinator(newStandaloneGuestIdentityCoordinator(t, db, "standalone-node"))
+
+	req := jailCreateRequest(771, pool, "base-fstab-outside")
+	req.Fstab = "proc\t/proc\tprocfs\trw\t0\t0\n"
+
+	var outside *FstabOutsideJailError
+	if err := svc.CreateJail(context.Background(), req); !errors.As(err, &outside) || outside.MountPoint != "/proc" {
+		t.Fatalf("create with a mount point outside the jail: %v", err)
+	}
+	if _, kept := runner.datasets[fmt.Sprintf("%s/sylve/jails/%d", pool, 771)]; kept {
+		t.Fatal("the refused jail's dataset was left behind")
+	}
+	var count int64
+	if err := db.Model(&jailModels.Jail{}).Where("ct_id = ?", 771).Count(&count).Error; err != nil || count != 0 {
+		t.Fatalf("refused jail saved: %d %v", count, err)
+	}
+}
+
 func TestCreateJail_LinuxPersistsResolvConf(t *testing.T) {
 	t.Setenv("SYLVE_DATA_PATH", tempDir(t))
 
@@ -772,7 +822,8 @@ func TestCreateJail_LinuxPersistsResolvConf(t *testing.T) {
 	req.Type = jailModels.JailTypeLinux
 	req.ResolvConf = resolvConf
 	req.Hostname = hostname
-	const fstab = "devfs\t/custom/dev\tdevfs\trw\t0\t0\n"
+	jailRoot := filepath.Join(runner.mountRoot, pool, "sylve", "jails", strconv.FormatUint(uint64(ctid), 10))
+	fstab := "devfs\t" + jailRoot + "/dev\tdevfs\trw\t0\t0\n"
 	req.Fstab = fstab
 
 	if err := svc.CreateJail(context.Background(), req); err != nil {

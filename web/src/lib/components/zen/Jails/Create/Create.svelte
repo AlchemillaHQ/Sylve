@@ -140,7 +140,8 @@ under sponsorship from the FreeBSD Foundation.
 		datasets: sources ?? [],
 		switches: switchChoices(switches, (name) => allowed('Network.Use', `/switch/${name}`)),
 		canInherit: hostAdmin,
-		logicalCores
+		logicalCores,
+		root: resolveJailRootPreview(filesystems, draft.pool, Number(draft.ctId)) ?? ''
 	});
 	let issues = $derived(problems(draft, context));
 	let valid = $derived(Object.values(issues).every((issue) => !issue));
@@ -1147,7 +1148,9 @@ under sponsorship from the FreeBSD Foundation.
 	<FieldBlock
 		id="{id}-fstab"
 		label="Extra Mounts"
-		help="fstab lines mounted when the jail starts. Linux jails usually need their own /dev, /proc and /sys mounts."
+		help={jailRoot
+			? `fstab lines the host mounts when the jail starts, so mount points are host paths inside the jail’s root, ${jailRoot}. Linux jails usually need their own /dev, /proc and /sys mounts.`
+			: 'fstab lines the host mounts when the jail starts, so mount points are host paths inside the jail’s root. Linux jails usually need their own /dev, /proc and /sys mounts.'}
 		error={problem('fstab')}
 	>
 		{#snippet extra()}
@@ -1169,7 +1172,7 @@ under sponsorship from the FreeBSD Foundation.
 		<Textarea
 			id="{id}-fstab"
 			value={draft.fstab}
-			placeholder="Optional"
+			placeholder={jailRoot ? `proc  ${jailRoot}/proc  procfs  rw  0  0` : 'Optional'}
 			rows={4}
 			class="font-mono text-xs"
 			disabled={saving}

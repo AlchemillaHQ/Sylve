@@ -22,7 +22,7 @@ import type { SwitchList } from '$lib/types/network/switch';
 import type { Download } from '$lib/types/utilities/downloader';
 import type { Dataset } from '$lib/types/zfs/dataset';
 import { parseSizeInputToBytes } from '$lib/utils/bytes';
-import { validateMetadata } from '$lib/utils/jail/jail';
+import { fstabOutsideRoot, validateMetadata } from '$lib/utils/jail/jail';
 import { parseVLANPolicyDraft } from '$lib/utils/network/vlan';
 import { isValidIPv4, isValidIPv6, isValidMACAddress } from '$lib/utils/string';
 
@@ -194,6 +194,7 @@ export type Context = {
 	switches: SwitchChoice[];
 	canInherit: boolean;
 	logicalCores: number;
+	root: string;
 };
 
 export const ALLOWED_OPTIONS: { value: string; label: string }[] = [
@@ -455,6 +456,10 @@ export function problems(draft: Draft, context: Context): Partial<Record<Field, 
 		else if (bytes < 64 * 1024 * 1024) issues.memory = 'Use at least 64 MiB';
 	}
 	if (whole(draft.bootOrder, 0, 9999) === null) issues.bootOrder = 'Use 0–9999';
+	const outside = context.root ? fstabOutsideRoot(draft.fstab, context.root) : null;
+	if (outside) {
+		issues.fstab = `Mount points are host paths, so ${outside.mountPoint} would be mounted on the host. For the jail’s ${outside.mountPoint}, use ${outside.suggested}.`;
+	}
 
 	if (draft.meta.length > 2048) issues.meta = 'Use at most 2048 characters';
 	else if (!validateMetadata(draft.meta)) issues.meta = 'Use one KEY=VALUE per line';

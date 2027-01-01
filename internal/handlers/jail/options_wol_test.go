@@ -4,10 +4,14 @@ package jailHandlers
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 
 	jailServiceInterfaces "github.com/alchemillahq/sylve/internal/interfaces/services/jail"
+	"github.com/alchemillahq/sylve/internal/services/jail"
 	"github.com/alchemillahq/sylve/internal/testutil"
 	"github.com/gin-gonic/gin"
 )
@@ -214,10 +218,26 @@ func TestJailOptionErrorClassification(t *testing.T) {
 		{err: errors.New("jail_option_config_conflict: malformed block"), status: http.StatusConflict, message: "jail_option_config_conflict"},
 		{err: errors.New("devfs_management_disabled"), status: http.StatusServiceUnavailable, message: "devfs_management_disabled"},
 		{err: errors.New("database unavailable"), status: http.StatusInternalServerError, message: "internal_server_error"},
+		{err: &jail.FstabOutsideJailError{MountPoint: "/proc", Suggested: "/zroot/sylve/jails/121/proc", Root: "/zroot/sylve/jails/121"},
+			status: http.StatusBadRequest, message: "fstab_mountpoint_outside_jail"},
 	} {
 		status, message := classifyJailOptionError(test.err)
 		if status != test.status || message != test.message {
 			t.Fatalf("classify(%v)=(%d,%q), want=(%d,%q)", test.err, status, message, test.status, test.message)
 		}
+	}
+}
+
+func TestFstabRefusalNamesTheFix(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	rec := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(rec)
+	writeJailOptionError(c, fmt.Errorf("wrapped: %w", &jail.FstabOutsideJailError{
+		MountPoint: "/proc", Suggested: "/zroot/sylve/jails/121/proc", Root: "/zroot/sylve/jails/121",
+	}))
+	body := rec.Body.String()
+	if rec.Code != http.StatusBadRequest || !strings.Contains(body, `"suggested":"/zroot/sylve/jails/121/proc"`) ||
+		!strings.Contains(body, `"mountPoint":"/proc"`) {
+		t.Fatalf("%d %s", rec.Code, body)
 	}
 }

@@ -289,8 +289,10 @@ under sponsorship from the FreeBSD Foundation.
 			icon="icon-[lucide--folder-tree]"
 			description="Filesystems mounted when the jail starts."
 			label="fstab"
-			help="fstab lines mounted when the jail starts. Linux jails usually need their own /dev, /proc and /sys mounts. Changes apply the next time it starts."
-			placeholder="fstab"
+			help={root
+				? `fstab lines the host mounts when the jail starts, so mount points are host paths inside the jail’s root, ${root}. Linux jails usually need their own /dev, /proc and /sys mounts. Changes apply the next time it starts.`
+				: 'fstab lines the host mounts when the jail starts, so mount points are host paths inside the jail’s root. Linux jails usually need their own /dev, /proc and /sys mounts. Changes apply the next time it starts.'}
+			placeholder={root ? `proc  ${root}/proc  procfs  rw  0  0` : 'fstab'}
 			value={jail.fstab}
 			done="Mounts saved for {jail.name}"
 			save={(value) => modifyFstab(ctId, value, { hostname })}
