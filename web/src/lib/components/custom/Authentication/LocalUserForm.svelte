@@ -8,7 +8,7 @@
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
 	import * as Tooltip from '$lib/components/ui/tooltip/index.js';
-	import { userError } from '$lib/components/zen/Datacenter/Permissions/access';
+	import { userError } from '$lib/components/zen/Datacenter/Permissions/access.svelte';
 	import type { User } from '$lib/types/auth';
 	import { handleAPIError, isAPIResponse } from '$lib/utils/http';
 	import { isReservedUsername, isValidEmail, isValidUsername } from '$lib/utils/string';

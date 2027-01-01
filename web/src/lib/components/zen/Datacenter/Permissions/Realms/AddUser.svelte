@@ -20,7 +20,7 @@ under sponsorship from the FreeBSD Foundation.
 	import EditDialog from '../../../VMs/VM/EditDialog.svelte';
 	import { typing } from '../../../typing.svelte';
 	import { technicalDetail } from '../../Backups/shared';
-	import { userError } from '../access';
+	import { userError } from '../access.svelte';
 
 	let {
 		realm,
@@ -89,7 +89,7 @@ under sponsorship from the FreeBSD Foundation.
 				saveDetail = technicalDetail(response);
 				return;
 			}
-			toast.success(`${name}@${target.name} added. Their first sign-in binds the account`, {
+			toast.success(`Added ${name}@${target.name}. Their first sign-in binds the account`, {
 				position: 'bottom-center'
 			});
 			onDone();

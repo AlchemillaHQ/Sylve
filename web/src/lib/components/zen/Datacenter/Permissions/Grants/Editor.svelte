@@ -15,6 +15,7 @@ under sponsorship from the FreeBSD Foundation.
 	import * as Select from '$lib/components/ui/select/index.js';
 	import { allowed, isSuperuser, loadPermissions } from '$lib/stores/permissions.svelte';
 	import { subjectOf, type ACLGrant } from '$lib/types/auth';
+	import { plural } from '$lib/utils';
 	import { isAPIResponse } from '$lib/utils/http';
 	import { onDestroy, untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
@@ -34,7 +35,7 @@ under sponsorship from the FreeBSD Foundation.
 		roleSummary,
 		userError,
 		type Option
-	} from '../access';
+	} from '../access.svelte';
 	import type { AccessData } from '../data.svelte';
 
 	let {
@@ -61,29 +62,51 @@ under sponsorship from the FreeBSD Foundation.
 		path?: string;
 		prefix?: string;
 		pick?: 'node' | 'vm' | 'jail' | 'container' | 'pool' | 'switch';
-		noun?: string;
+		texts?: { choose: string; search: string; none: string };
 	};
 
 	const KINDS: Kind[] = [
 		{ value: 'root', label: 'Everywhere', path: '/' },
 		{ value: 'nodes', label: 'All Nodes', path: '/nodes' },
-		{ value: 'node', label: 'A Node', prefix: '/nodes/', pick: 'node', noun: 'node' },
+		{
+			value: 'node',
+			label: 'A Node',
+			prefix: '/nodes/',
+			pick: 'node',
+			texts: { choose: 'Choose a Node', search: 'Search nodes…', none: 'No nodes match.' }
+		},
 		{ value: 'vms', label: 'All VMs', path: '/vm' },
-		{ value: 'vm', label: 'A VM', prefix: '/vm/', pick: 'vm', noun: 'VM' },
+		{
+			value: 'vm',
+			label: 'A VM',
+			prefix: '/vm/',
+			pick: 'vm',
+			texts: { choose: 'Choose a VM', search: 'Search VMs…', none: 'No VMs match.' }
+		},
 		{ value: 'jails', label: 'All Jails', path: '/jail' },
-		{ value: 'jail', label: 'A Jail', prefix: '/jail/', pick: 'jail', noun: 'jail' },
+		{
+			value: 'jail',
+			label: 'A Jail',
+			prefix: '/jail/',
+			pick: 'jail',
+			texts: { choose: 'Choose a Jail', search: 'Search jails…', none: 'No jails match.' }
+		},
 		{ value: 'containers', label: 'All Containers', path: '/container' },
 		{
 			value: 'container',
 			label: 'A Container',
 			prefix: '/container/',
 			pick: 'container',
-			noun: 'container'
+			texts: {
+				choose: 'Choose a Container',
+				search: 'Search containers…',
+				none: 'No containers match.'
+			}
 		},
 		{ value: 'storage', label: 'All Storage', path: '/storage' },
-		{ value: 'pool', label: 'A Pool', prefix: '/storage/', pick: 'pool', noun: 'pool' },
+		{ value: 'pool', label: 'A Pool', prefix: '/storage/', pick: 'pool' },
 		{ value: 'switches', label: 'All Switches', path: '/switch' },
-		{ value: 'switch', label: 'A Switch', prefix: '/switch/', pick: 'switch', noun: 'switch' },
+		{ value: 'switch', label: 'A Switch', prefix: '/switch/', pick: 'switch' },
 		{ value: 'access', label: 'Users and Permissions', path: '/access' }
 	];
 
@@ -176,7 +199,7 @@ under sponsorship from the FreeBSD Foundation.
 			return (data.groups ?? []).map((group) => ({
 				value: group.name,
 				label: group.name,
-				detail: group.members.length === 1 ? '1 member' : `${group.members.length} members`,
+				detail: plural(group.members.length, ['# member', '# members']),
 				icon: 'icon-[lucide--users]'
 			}));
 		}
@@ -340,7 +363,9 @@ under sponsorship from the FreeBSD Foundation.
 	title={editing ? 'Edit Grant' : 'New Grant'}
 	icon="icon-[mdi--account-key]"
 	description={fixed
-		? `${editing ? 'Change the role' : 'Give a user or group a role'} on ${place(fixed, nodes, resources)}.`
+		? editing
+			? `Change the role on ${place(fixed, nodes, resources)}.`
+			: `Give a user or group a role on ${place(fixed, nodes, resources)}.`
 		: editing
 			? 'Change who gets which role where.'
 			: 'Give a user or group a role.'}
@@ -461,9 +486,9 @@ under sponsorship from the FreeBSD Foundation.
 						id="{id}-target"
 						value={target}
 						options={targets}
-						placeholder="Choose a {current.noun}"
-						search="Search {current.noun === 'VM' ? 'VMs' : `${current.noun}s`}…"
-						empty={data.resources === null ? 'Loading…' : `No ${current.noun}s match.`}
+						placeholder={current.texts?.choose ?? ''}
+						search={current.texts?.search ?? ''}
+						empty={data.resources === null ? 'Loading…' : (current.texts?.none ?? '')}
 						disabled={saving}
 						invalid={Boolean(shown('target'))}
 						describedBy={shown('target') ? `${id}-kind-error` : undefined}
@@ -503,7 +528,7 @@ under sponsorship from the FreeBSD Foundation.
 				{:else}
 					<dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1">
 						{#each roleAreas(roleInfo.privileges) as entry (entry.area)}
-							<dt class="text-muted-foreground">{entry.area}</dt>
+							<dt class="text-muted-foreground">{entry.name}</dt>
 							<dd>{entry.all ? 'Everything' : entry.labels.join(', ')}</dd>
 						{/each}
 					</dl>

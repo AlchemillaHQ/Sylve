@@ -9,7 +9,7 @@ under sponsorship from the FreeBSD Foundation.
 -->
 
 <script lang="ts">
-	import { roleAreas } from './access';
+	import { roleAreas } from './access.svelte';
 
 	let { privileges }: { privileges: string[] } = $props();
 </script>
@@ -22,7 +22,7 @@ under sponsorship from the FreeBSD Foundation.
 	<dl class="grid gap-1.5 px-3 py-2.5 text-left">
 		{#each roleAreas(privileges) as entry (entry.area)}
 			<div class="grid">
-				<dt class="font-medium">{entry.area}</dt>
+				<dt class="font-medium">{entry.name}</dt>
 				<dd class="opacity-70">{entry.all ? 'Everything' : entry.labels.join(', ')}</dd>
 			</div>
 		{/each}

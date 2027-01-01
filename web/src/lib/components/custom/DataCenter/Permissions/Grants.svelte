@@ -15,7 +15,7 @@
 	import CustomCheckbox from '$lib/components/ui/custom-input/checkbox.svelte';
 	import CustomComboBox from '$lib/components/ui/custom-input/combobox.svelte';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
-	import { userError } from '$lib/components/zen/Datacenter/Permissions/access';
+	import { userError } from '$lib/components/zen/Datacenter/Permissions/access.svelte';
 	import { storage } from '$lib';
 	import {
 		allowed,

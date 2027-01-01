@@ -11,7 +11,8 @@ under sponsorship from the FreeBSD Foundation.
 <script lang="ts">
 	import * as Tooltip from '$lib/components/ui/tooltip/index.js';
 	import type { NodeResource } from '$lib/types/cluster/cluster';
-	import { choosesPropagation, place, type Access, type AccessEntry } from './access';
+	import { plural } from '$lib/utils';
+	import { choosesPropagation, place, type Access, type AccessEntry } from './access.svelte';
 
 	const hereOnly = (entry: AccessEntry) => !entry.propagate && choosesPropagation(entry.path);
 
@@ -42,12 +43,19 @@ under sponsorship from the FreeBSD Foundation.
 	</div>
 {:else if access.entries.length === 1}
 	{@const entry = access.entries[0]}
+	{@const where = place(entry.path, nodes, resources)}
 	<div class="grid grid-cols-[minmax(0,1fr)]">
 		<span class="truncate">{entry.role}</span>
 		<span class="text-muted-foreground truncate text-xs">
-			{place(entry.path, nodes, resources)}{hereOnly(entry) ? ' only' : ''}{entry.group
-				? ` · via ${entry.group}`
-				: ''}
+			{#if hereOnly(entry) && entry.group}
+				{where} only · via {entry.group}
+			{:else if hereOnly(entry)}
+				{where} only
+			{:else if entry.group}
+				{where} · via {entry.group}
+			{:else}
+				{where}
+			{/if}
 		</span>
 	</div>
 {:else}
@@ -60,7 +68,7 @@ under sponsorship from the FreeBSD Foundation.
 						type="button"
 						class="focus-visible:ring-ring max-w-full cursor-help truncate rounded-sm text-left underline decoration-dotted underline-offset-4 focus-visible:ring-2 focus-visible:outline-none"
 					>
-						{access.entries.length} Grants
+						{plural(access.entries.length, ['# Grant', '# Grants'])}
 					</button>
 				{/snippet}
 			</Tooltip.Trigger>

@@ -22,7 +22,7 @@ under sponsorship from the FreeBSD Foundation.
 	import { isReservedUsername, isValidEmail, isValidUsername } from '$lib/utils/string';
 	import { onDestroy, tick, untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
-	import { displayName } from '../../../Datacenter/Permissions/access';
+	import { displayName } from '../../../Datacenter/Permissions/access.svelte';
 	import { typing } from '../../../typing.svelte';
 	import FieldBlock from '../../../VMs/Create/Field.svelte';
 	import Toggle from '../../../VMs/Create/Toggle.svelte';

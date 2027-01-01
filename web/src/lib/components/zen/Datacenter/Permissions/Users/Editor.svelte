@@ -25,7 +25,7 @@ under sponsorship from the FreeBSD Foundation.
 	import Fact from '../../../VMs/VM/Fact.svelte';
 	import { typing } from '../../../typing.svelte';
 	import { errorText, technicalDetail } from '../../Backups/shared';
-	import { displayName, isAdmin, userError } from '../access';
+	import { displayName, isAdmin, userError } from '../access.svelte';
 
 	let {
 		user,
@@ -165,7 +165,7 @@ under sponsorship from the FreeBSD Foundation.
 				return;
 			}
 			toast.success(
-				editing ? `${fullName.trim() || name} saved` : `${fullName.trim() || name} created`,
+				editing ? `Saved ${fullName.trim() || name}` : `Created ${fullName.trim() || name}`,
 				{ position: 'bottom-center' }
 			);
 			onDone();

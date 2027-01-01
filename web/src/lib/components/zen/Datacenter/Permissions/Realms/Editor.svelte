@@ -29,7 +29,7 @@ under sponsorship from the FreeBSD Foundation.
 	import { technicalDetail } from '../../Backups/shared';
 	import Picker from '../Picker.svelte';
 	import Tags from '../Tags.svelte';
-	import { userError, type Option } from '../access';
+	import { userError, type Option } from '../access.svelte';
 	import type { AccessData } from '../data.svelte';
 
 	let {

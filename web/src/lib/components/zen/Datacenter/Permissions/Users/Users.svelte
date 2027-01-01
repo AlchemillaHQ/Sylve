@@ -44,7 +44,7 @@ under sponsorship from the FreeBSD Foundation.
 		signedIn,
 		userError,
 		type Access
-	} from '../access';
+	} from '../access.svelte';
 	import AccessCell from '../AccessCell.svelte';
 	import { useAccessData, type AccessSeeds } from '../data.svelte';
 	import Editor from './Editor.svelte';
@@ -128,7 +128,7 @@ under sponsorship from the FreeBSD Foundation.
 
 	function scope(user: User): { label: string; reason: string } {
 		if (user.source === 'oidc' || user.shared) return { label: 'All Nodes', reason: '' };
-		const label = `${node} Only`;
+		const label = `Only on ${node}`;
 		if (isAdmin(user)) return { label, reason: 'Each node has its own admin account.' };
 		if (user.nameTaken) {
 			return {
@@ -159,7 +159,7 @@ under sponsorship from the FreeBSD Foundation.
 			]);
 			if (!data.destroyed) await data.loadUsers();
 			if (response && !isAPIResponse(response)) {
-				toast.success(`${displayName(user)} ${locked ? 'locked' : 'unlocked'}`, {
+				toast.success(locked ? `Locked ${displayName(user)}` : `Unlocked ${displayName(user)}`, {
 					position: 'bottom-center'
 				});
 				return { error: '' };
@@ -177,7 +177,7 @@ under sponsorship from the FreeBSD Foundation.
 		}
 		void setLocked(user, false).then((outcome) => {
 			if (outcome.error && !data.destroyed) {
-				toast.error(`${displayName(user)}: ${outcome.error}`, { position: 'bottom-center' });
+				toast.error(`User ${displayName(user)}: ${outcome.error}`, { position: 'bottom-center' });
 			}
 		});
 	}
@@ -189,7 +189,7 @@ under sponsorship from the FreeBSD Foundation.
 			isAPIResponse(response) &&
 			errorText(response).includes('user_not_found');
 		if ((response && !isAPIResponse(response)) || gone) {
-			toast.success(`${displayName(user)} deleted`, { position: 'bottom-center' });
+			toast.success(`Deleted ${displayName(user)}`, { position: 'bottom-center' });
 			void data.refresh();
 			return { error: '' };
 		}

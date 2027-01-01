@@ -19,7 +19,7 @@
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
 	import * as Tabs from '$lib/components/ui/tabs/index.js';
-	import { userError } from '$lib/components/zen/Datacenter/Permissions/access';
+	import { userError } from '$lib/components/zen/Datacenter/Permissions/access.svelte';
 	import { storage } from '$lib';
 	import { allowed } from '$lib/stores/permissions.svelte';
 	import type { ACLGroup, AuthRealm, RealmDiscovery } from '$lib/types/auth';

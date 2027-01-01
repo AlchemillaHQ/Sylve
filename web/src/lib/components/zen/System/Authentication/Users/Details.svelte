@@ -15,7 +15,7 @@ under sponsorship from the FreeBSD Foundation.
 	import type { User } from '$lib/types/auth';
 	import BlockedButton from '../../../Datacenter/Backups/BlockedButton.svelte';
 	import Dot from '../../../Datacenter/Backups/Dot.svelte';
-	import { displayName, signedIn } from '../../../Datacenter/Permissions/access';
+	import { displayName, signedIn } from '../../../Datacenter/Permissions/access.svelte';
 	import Fact from '../../../VMs/VM/Fact.svelte';
 	import {
 		keySummary,

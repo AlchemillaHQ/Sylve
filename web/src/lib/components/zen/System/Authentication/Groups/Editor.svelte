@@ -17,7 +17,7 @@ under sponsorship from the FreeBSD Foundation.
 	import { onDestroy, untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { toast } from 'svelte-sonner';
-	import { displayName } from '../../../Datacenter/Permissions/access';
+	import { displayName } from '../../../Datacenter/Permissions/access.svelte';
 	import { typing } from '../../../typing.svelte';
 	import FieldBlock from '../../../VMs/Create/Field.svelte';
 	import EditDialog from '../../../VMs/VM/EditDialog.svelte';

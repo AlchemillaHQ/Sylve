@@ -18,4 +18,4 @@ under sponsorship from the FreeBSD Foundation.
 	const page = getJailPage();
 </script>
 
-<Guest {cached} path="/jail/{page.ctId}" noun="jail" host={page} />
+<Guest {cached} path="/jail/{page.ctId}" host={page} />

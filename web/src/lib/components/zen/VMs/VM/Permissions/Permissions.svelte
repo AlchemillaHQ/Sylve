@@ -18,4 +18,4 @@ under sponsorship from the FreeBSD Foundation.
 	const page = getVMPage();
 </script>
 
-<Guest {cached} path="/vm/{page.rid}" noun="VM" host={page} />
+<Guest {cached} path="/vm/{page.rid}" host={page} />

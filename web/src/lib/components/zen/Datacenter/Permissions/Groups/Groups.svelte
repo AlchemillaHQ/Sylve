@@ -19,6 +19,7 @@ under sponsorship from the FreeBSD Foundation.
 	import MenuAction from '$lib/components/zen/Storage/Disks/MenuAction.svelte';
 	import { loadPermissions, permissions } from '$lib/stores/permissions.svelte';
 	import type { ACLGroup } from '$lib/types/auth';
+	import { plural } from '$lib/utils';
 	import { createColumnHelper, renderSnippet, type Row } from '@tanstack/svelte-table';
 	import { untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
@@ -36,7 +37,7 @@ under sponsorship from the FreeBSD Foundation.
 		place,
 		userError,
 		type Member
-	} from '../access';
+	} from '../access.svelte';
 	import { useAccessData, type AccessSeeds } from '../data.svelte';
 	import Editor from './Editor.svelte';
 
@@ -66,13 +67,13 @@ under sponsorship from the FreeBSD Foundation.
 	}
 
 	function count(n: number): string {
-		return n === 0 ? 'No members' : n === 1 ? '1 member' : `${n} members`;
+		return n === 0 ? 'No members' : plural(n, ['# member', '# members']);
 	}
 
 	async function remove(group: ACLGroup): Promise<Outcome> {
 		const response = await deleteACLGroup(group.name).catch(() => null);
 		if (response?.status === 'success') {
-			toast.success(`${group.name} deleted`, { position: 'bottom-center' });
+			toast.success(`Deleted ${group.name}`, { position: 'bottom-center' });
 			void data.refresh();
 			void loadPermissions(true);
 			return { error: '' };
@@ -204,15 +205,20 @@ under sponsorship from the FreeBSD Foundation.
 			<Tooltip.Root delayDuration={150}>
 				<Tooltip.Trigger>
 					{#snippet child({ props })}
+						{@const shown = list
+							.slice(0, SHOWN)
+							.map((member) => member.name)
+							.join(', ')}
 						<button
 							{...props}
 							type="button"
 							class="focus-visible:ring-ring max-w-full cursor-help truncate rounded-sm text-left underline decoration-dotted underline-offset-4 focus-visible:ring-2 focus-visible:outline-none"
 						>
-							{list
-								.slice(0, SHOWN)
-								.map((member) => member.name)
-								.join(', ')}{list.length > SHOWN ? ` +${list.length - SHOWN} more` : ''}
+							{#if list.length > SHOWN}
+								{shown} +{list.length - SHOWN} more
+							{:else}
+								{shown}
+							{/if}
 						</button>
 					{/snippet}
 				</Tooltip.Trigger>
@@ -421,11 +427,7 @@ under sponsorship from the FreeBSD Foundation.
 			</span>
 			{#if grants.length}
 				<span class="block">
-					{#if grants.length === 1}
-						This grant is removed:
-					{:else}
-						These {grants.length} grants are removed:
-					{/if}
+					{plural(grants.length, ['This grant is removed:', 'These # grants are removed:'])}
 				</span>
 				<ul class="text-foreground list-disc space-y-0.5 pl-5">
 					{#each grants as entry, index (index)}

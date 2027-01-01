@@ -42,7 +42,7 @@ under sponsorship from the FreeBSD Foundation.
 		subjectLabel,
 		userError,
 		type PlaceKind
-	} from '../access';
+	} from '../access.svelte';
 	import AreaList from '../AreaList.svelte';
 	import { useAccessData, type AccessSeeds } from '../data.svelte';
 	import Editor from './Editor.svelte';
@@ -460,7 +460,7 @@ under sponsorship from the FreeBSD Foundation.
 			data={rows ?? []}
 			{columns}
 			getRowId={grantKey}
-			getRowLabel={(grant) => `${grant.role} for ${grant.subject} on ${grant.path}`}
+			getRowLabel={(grant) => `Role ${grant.role} for ${grant.subject} on ${grant.path}`}
 			globalFilterFn={(row, _columnId, value) =>
 				searchText(row.original).includes(String(value).trim().toLocaleLowerCase())}
 			initialSorting={[{ id: 'who', desc: false }]}
@@ -512,17 +512,26 @@ under sponsorship from the FreeBSD Foundation.
 			onClose={() => (dialog = null)}
 		>
 			<span class="block">
-				<span class="text-foreground font-semibold break-all">{owner.name}</span>
-				{grant.subjectType === 'group' ? '(a group)' : ''} no longer gets
-				<span class="text-foreground font-medium">{grant.role}</span> on
-				<span class="text-foreground font-medium">{place(grant.path, nodes, resources)}</span>.
+				{#if grant.subjectType === 'group'}
+					The group <span class="text-foreground font-semibold break-all">{owner.name}</span> no
+					longer gets
+					<span class="text-foreground font-medium">{grant.role}</span> on
+					<span class="text-foreground font-medium">{place(grant.path, nodes, resources)}</span>.
+				{:else}
+					<span class="text-foreground font-semibold break-all">{owner.name}</span> no longer gets
+					<span class="text-foreground font-medium">{grant.role}</span> on
+					<span class="text-foreground font-medium">{place(grant.path, nodes, resources)}</span>.
+				{/if}
 			</span>
 			{#if losing.length}
 				<span class="block">
-					<span class="text-foreground font-medium">{losing.map(displayName).join(', ')}</span>
-					{losing.length === 1 ? 'has' : 'have'} no other grant, so {losing.length === 1
-						? 'they'
-						: 'they all'} can’t sign in anymore.
+					{#if losing.length === 1}
+						<span class="text-foreground font-medium">{displayName(losing[0])}</span> has no other grant,
+						so they can’t sign in anymore.
+					{:else}
+						<span class="text-foreground font-medium">{losing.map(displayName).join(', ')}</span> have
+						no other grant, so none of them can sign in anymore.
+					{/if}
 				</span>
 			{/if}
 			{#if appliesToSelf(grant)}

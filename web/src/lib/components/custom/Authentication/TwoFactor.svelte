@@ -81,9 +81,12 @@ under sponsorship from the FreeBSD Foundation.
 	);
 	let scope = $derived.by(() => {
 		if (other) {
-			return status?.sharedAcrossCluster
-				? `This applies when ${name} signs in to any node in the cluster.`
-				: `This applies when ${name} signs in to ${other.node || 'this node'}.`;
+			if (status?.sharedAcrossCluster) {
+				return `This applies when ${name} signs in to any node in the cluster.`;
+			}
+			return other.node
+				? `This applies when ${name} signs in to ${other.node}.`
+				: `This applies when ${name} signs in to this node.`;
 		}
 		return status?.sharedAcrossCluster
 			? 'This applies when you sign in to any node in the cluster.'
@@ -239,7 +242,7 @@ under sponsorship from the FreeBSD Foundation.
 			'Their sign-in couldn’t be unlocked.'
 		);
 		if (!result) return;
-		toast.success(`${name} can sign in again`, { position: 'bottom-center' });
+		toast.success(`Sign-in unlocked for ${name}`, { position: 'bottom-center' });
 		await refresh({ signInBlockedUntil: undefined });
 	}
 
@@ -259,12 +262,16 @@ under sponsorship from the FreeBSD Foundation.
 		].join('\n');
 	}
 
-	async function copy(text: string, what: string) {
+	async function copy(text: string, what: 'key' | 'codes') {
 		try {
 			await navigator.clipboard.writeText(text);
-			toast.success(`${what} copied`, { position: 'bottom-center' });
+			toast.success(what === 'key' ? 'Key copied' : 'Codes copied', {
+				position: 'bottom-center'
+			});
 		} catch {
-			toast.error(`${what} couldn’t be copied`, { position: 'bottom-center' });
+			toast.error(what === 'key' ? 'The key couldn’t be copied' : 'The codes couldn’t be copied', {
+				position: 'bottom-center'
+			});
 		}
 	}
 
@@ -374,9 +381,14 @@ under sponsorship from the FreeBSD Foundation.
 						</div>
 					{:else if !status.eligible}
 						<p class="text-muted-foreground text-sm">
-							{other ? `${name} can’t` : 'Your account can’t'} use two-factor authentication. Accounts
-							from an identity provider use the provider’s sign-in checks, and accounts without password
-							sign-in don’t need it.
+							{#if other}
+								{name} can’t use two-factor authentication. Accounts from an identity provider use the
+								provider’s sign-in checks, and accounts without password sign-in don’t need it.
+							{:else}
+								Your account can’t use two-factor authentication. Accounts from an identity provider
+								use the provider’s sign-in checks, and accounts without password sign-in don’t need
+								it.
+							{/if}
 						</p>
 					{:else if other}
 						<p class="text-sm">
@@ -442,7 +454,7 @@ under sponsorship from the FreeBSD Foundation.
 								variant="secondary"
 								class="border-input h-auto min-h-9 shrink-0 rounded-l-none border border-l-0 px-3"
 								title="Copy key"
-								onclick={() => void copy(enrollment?.secret ?? '', 'Key')}
+								onclick={() => void copy(enrollment?.secret ?? '', 'key')}
 							>
 								<span class="icon-[lucide--copy] size-4" aria-hidden="true"></span>
 								<span class="sr-only">Copy key</span>
@@ -464,7 +476,7 @@ under sponsorship from the FreeBSD Foundation.
 					{/each}
 				</ul>
 				<div class="flex flex-wrap gap-2">
-					<Button variant="outline" size="sm" onclick={() => void copy(codesText(), 'Codes')}>
+					<Button variant="outline" size="sm" onclick={() => void copy(codesText(), 'codes')}>
 						<span class="icon-[lucide--copy] size-4" aria-hidden="true"></span>
 						Copy
 					</Button>
@@ -485,9 +497,13 @@ under sponsorship from the FreeBSD Foundation.
 			{:else if step === 'regenerate'}
 				<form novalidate class="space-y-4" onsubmit={(event) => submit(event, regenerate)}>
 					<p class="text-sm">
-						{other
-							? `${name}’s current recovery codes will stop working. You’ll see the new ones and pass them on.`
-							: 'Enter a code from your authenticator app. Your current recovery codes will stop working.'}
+						{#if other}
+							{name}’s current recovery codes will stop working. You’ll see the new ones and pass
+							them on.
+						{:else}
+							Enter a code from your authenticator app. Your current recovery codes will stop
+							working.
+						{/if}
 					</p>
 					{#if !other}
 						{@render codeField('totp')}

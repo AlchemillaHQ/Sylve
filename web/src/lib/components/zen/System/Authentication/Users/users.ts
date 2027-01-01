@@ -12,7 +12,7 @@ import type { UserPayload } from '$lib/api/auth/local';
 import type { ACLGrant, ACLGroup, Group, User } from '$lib/types/auth';
 import type { APIResponse } from '$lib/types/common';
 import { errorText, technicalDetail } from '../../../Datacenter/Backups/shared';
-import { userError } from '../../../Datacenter/Permissions/access';
+import { userError } from '../../../Datacenter/Permissions/access.svelte';
 
 export type Memory = {
 	users: User[];

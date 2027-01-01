@@ -12,7 +12,7 @@ import type { Group, User } from '$lib/types/auth';
 import type { APIResponse } from '$lib/types/common';
 import type { SambaShare } from '$lib/types/samba/shares';
 import { errorText, technicalDetail } from '../../../Datacenter/Backups/shared';
-import { userError } from '../../../Datacenter/Permissions/access';
+import { userError } from '../../../Datacenter/Permissions/access.svelte';
 import { primaryName } from '../Users/users';
 
 export type Memory = { groups: Group[]; users: User[]; shares: SambaShare[] | null };

@@ -18,4 +18,4 @@ under sponsorship from the FreeBSD Foundation.
 	const page = getContainerPage();
 </script>
 
-<Guest {cached} path="/container/{page.ocId}" noun="container" host={page} />
+<Guest {cached} path="/container/{page.ocId}" host={page} />

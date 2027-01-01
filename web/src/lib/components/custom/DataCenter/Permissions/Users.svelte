@@ -11,7 +11,7 @@
 	import TreeTable from '$lib/components/custom/TreeTable.svelte';
 	import Search from '$lib/components/custom/TreeTable/Search.svelte';
 	import Button from '$lib/components/ui/button/button.svelte';
-	import { userError } from '$lib/components/zen/Datacenter/Permissions/access';
+	import { userError } from '$lib/components/zen/Datacenter/Permissions/access.svelte';
 	import { allowed, isSuperuser, permissions } from '$lib/stores/permissions.svelte';
 	import type { User } from '$lib/types/auth';
 	import type { APIResponse } from '$lib/types/common';
@@ -163,7 +163,7 @@
 					const badges = [
 						realm ? renderBadge(realm, 'text-sky-400 border-sky-400/50') : '',
 						twoFactor ? renderBadge('2FA', 'text-green-400 border-green-400/50') : '',
-						locked ? renderBadge('LOCKED', 'text-red-400 border-red-400/50') : ''
+						locked ? renderBadge('Locked', 'uppercase text-red-400 border-red-400/50') : ''
 					].join('');
 					return `<span class="inline-flex items-baseline gap-1.5"><span>${escapeHTML(cell.getValue())}</span><span class="inline-flex translate-y-px gap-1.5">${badges}</span></span>`;
 				}
