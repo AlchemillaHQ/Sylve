@@ -16408,8 +16408,10 @@ paths:
     patch:
       consumes:
       - application/json
-      description: Changes only these two settings, so edits made meanwhile elsewhere
-        are kept; disabling also clears Default
+      description: Changes only these two settings and doesn't re-check the others,
+        so edits made meanwhile elsewhere are kept; disabling also clears Default
+        and signs out the realm's users, answering realm_sessions_not_ended when that
+        part fails
       parameters:
       - description: Realm name
         in: path
@@ -16450,7 +16452,8 @@ paths:
       consumes:
       - application/json
       description: Issuer and client ID are fixed once a realm exists; a missing clientSecret
-        keeps the stored one
+        keeps the stored one; disabling signs out the realm's users, answering realm_sessions_not_ended
+        when that part fails
       parameters:
       - description: Realm name
         in: path

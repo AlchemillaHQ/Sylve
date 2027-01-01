@@ -94,7 +94,7 @@ under sponsorship from the FreeBSD Foundation.
 		if (editing && !renamed) return '';
 		if (isReservedUsername(name)) return 'Reserved';
 		if (!isValidUsername(name)) {
-			return 'Use up to 32 lowercase letters, digits, - and _, starting with a letter or _';
+			return 'Use up to 32 lowercase letters, digits, - and _, starting with a letter or _; a $ may end it';
 		}
 		const taken = users.find((entry) => entry.id !== original?.id && entry.username === name);
 		if (taken) return taken.source === 'pam' ? 'A PAM user has this name' : 'Already taken';
@@ -271,8 +271,8 @@ under sponsorship from the FreeBSD Foundation.
 						? 'Each node has its own admin account. It can’t be renamed.'
 						: 'The built-in account. It can’t be renamed.'
 					: clustered && (!original || original.shared)
-						? 'Used to sign in on any node in the cluster. Up to 32 lowercase letters, digits, - and _, starting with a letter or _.'
-						: 'Used to sign in. Up to 32 lowercase letters, digits, - and _, starting with a letter or _.'}
+						? 'Used to sign in on any node in the cluster. Up to 32 lowercase letters, digits, - and _, starting with a letter or _; a $ may end it.'
+						: 'Used to sign in. Up to 32 lowercase letters, digits, - and _, starting with a letter or _; a $ may end it.'}
 				error={shown('username')}
 			>
 				{#if admin}

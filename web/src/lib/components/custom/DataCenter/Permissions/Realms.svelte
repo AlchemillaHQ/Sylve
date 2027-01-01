@@ -106,10 +106,11 @@
 		};
 	}
 
-	function editorFor(realm: AuthRealm, editing: boolean) {
+	function editorFor(realm: AuthRealm, editing: boolean, readOnly = false) {
 		return {
 			open: true,
 			editing,
+			readOnly,
 			tab: 'provider',
 			realm: { ...realm },
 			secret: '',
@@ -136,6 +137,8 @@
 	let newUser = $state(emptyUser());
 	let deleteOpen = $state(false);
 	let saving = $state(false);
+	let locked = $derived(saving || editor.readOnly);
+	let viewOnly = $derived(Boolean(block) && allowed('Sys.Audit', '/access'));
 	let discoveryPanel = $state<HTMLElement>();
 
 	let scopeOptions = $derived(
@@ -251,6 +254,7 @@
 	}
 
 	async function onSave() {
+		if (editor.readOnly) return;
 		const realm: AuthRealm = {
 			...editor.realm,
 			name: editor.realm.name.trim(),
@@ -315,7 +319,14 @@
 				toast.error(userError(result, 'Failed to save realm'), { position: 'bottom-center' });
 				return;
 			}
-			toast.success('Realm saved', { position: 'bottom-center' });
+			if (result.message === 'realm_sessions_not_ended') {
+				toast.warning(
+					'Realm saved, but people signed in through it couldn’t be signed out. Their sessions end when they expire.',
+					{ position: 'bottom-center' }
+				);
+			} else {
+				toast.success('Realm saved', { position: 'bottom-center' });
+			}
 			editor.open = false;
 			await refresh();
 		} finally {
@@ -371,18 +382,18 @@
 		</Button>
 		{#if activeRealm}
 			<Button
-				onclick={() => activeRealm && (editor = editorFor(activeRealm, true))}
+				onclick={() => activeRealm && (editor = editorFor(activeRealm, true, viewOnly))}
 				size="sm"
 				variant="outline"
 				class="h-6.5 pointer-events-auto!"
-				disabled={saving || Boolean(block)}
-				title={block}
+				disabled={saving || (Boolean(block) && !viewOnly)}
+				title={viewOnly ? '' : block}
 			>
 				<SpanWithIcon
-					icon="icon-[material-symbols--edit]"
+					icon={viewOnly ? 'icon-[mdi--eye]' : 'icon-[material-symbols--edit]'}
 					size="h-4 w-4"
 					gap="gap-2"
-					title="Edit"
+					title={viewOnly ? 'View' : 'Edit'}
 				/>
 			</Button>
 			<Button
@@ -433,7 +444,11 @@
 						icon="icon-[mdi--login-variant]"
 						size="h-5 w-5"
 						gap="gap-2"
-						title={editor.editing ? `Edit ${editor.realm.name}` : 'New OpenID Connect Realm'}
+						title={editor.readOnly
+							? editor.realm.label || editor.realm.name
+							: editor.editing
+								? `Edit ${editor.realm.name}`
+								: 'New OpenID Connect Realm'}
 					/>
 				</Dialog.Title>
 			</Dialog.Header>
@@ -463,7 +478,7 @@
 								hint="Users sign in as name@realm; fixed once created"
 								bind:value={editor.realm.name}
 								classes="space-y-1.5"
-								disabled={saving || editor.editing}
+								disabled={locked || editor.editing}
 							/>
 							<CustomValueInput
 								label="Label"
@@ -471,7 +486,7 @@
 								hint="Shown on the login page"
 								bind:value={editor.realm.label}
 								classes="space-y-1.5"
-								disabled={saving}
+								disabled={locked}
 							/>
 						</div>
 
@@ -481,7 +496,7 @@
 							hint={editor.editing ? 'Fixed: a new provider is a new realm' : ''}
 							bind:value={editor.realm.issuer}
 							classes="space-y-1.5"
-							disabled={saving || editor.editing}
+							disabled={locked || editor.editing}
 						/>
 
 						<div class="space-y-5">
@@ -491,7 +506,7 @@
 									placeholder="sylve"
 									bind:value={editor.realm.clientId}
 									classes="space-y-1.5"
-									disabled={saving || editor.editing}
+									disabled={locked || editor.editing}
 								/>
 								<CustomValueInput
 									label="Client Secret"
@@ -503,13 +518,13 @@
 									type="password"
 									bind:value={editor.secret}
 									classes="space-y-1.5"
-									disabled={saving || editor.publicClient}
+									disabled={locked || editor.publicClient}
 								/>
 							</div>
 							<CustomCheckbox
 								label="Public Client (No Secret)"
 								bind:checked={editor.publicClient}
-								disabled={saving}
+								disabled={locked}
 							/>
 						</div>
 
@@ -520,7 +535,7 @@
 							textAreaClasses="min-h-20 max-h-44 overflow-y-auto font-mono text-xs"
 							bind:value={editor.realm.caCert}
 							classes="space-y-1.5"
-							disabled={saving}
+							disabled={locked}
 						/>
 
 						<div class="space-y-1.5">
@@ -568,7 +583,7 @@
 									size="sm"
 									variant="outline"
 									class="h-8 shrink-0"
-									disabled={saving || !editor.realm.issuer.trim()}
+									disabled={locked || !editor.realm.issuer.trim()}
 								>
 									<SpanWithIcon
 										icon="icon-[mdi--magnify]"
@@ -620,7 +635,7 @@
 								allowCustom={true}
 								width="w-full"
 								classes="space-y-1.5 md:col-span-2"
-								disabled={saving}
+								disabled={locked}
 							/>
 							<CustomComboBox
 								label="Username Claim"
@@ -633,7 +648,7 @@
 								disallowEmpty={true}
 								width="w-full"
 								classes="space-y-1.5"
-								disabled={saving}
+								disabled={locked}
 							/>
 							<CustomComboBox
 								label="Groups Claim"
@@ -645,7 +660,7 @@
 								allowCustom={true}
 								width="w-full"
 								classes="space-y-1.5"
-								disabled={saving}
+								disabled={locked}
 							/>
 							<CustomComboBox
 								label="Prompt"
@@ -655,7 +670,7 @@
 								data={promptOptions}
 								width="w-full"
 								classes="space-y-1.5"
-								disabled={saving}
+								disabled={locked}
 							/>
 							<CustomValueInput
 								label="Session Hours"
@@ -664,7 +679,7 @@
 								hint="Changes at the provider are seen at the next sign-in"
 								bind:value={editor.realm.sessionHours}
 								classes="space-y-1.5"
-								disabled={saving}
+								disabled={locked}
 							/>
 							<CustomComboBox
 								label="ACR Values"
@@ -677,7 +692,7 @@
 								allowCustom={true}
 								width="w-full"
 								classes="space-y-1.5"
-								disabled={saving}
+								disabled={locked}
 							/>
 							<CustomComboBox
 								label="Hosted Domains"
@@ -690,7 +705,7 @@
 								allowCustom={true}
 								width="w-full"
 								classes="space-y-1.5"
-								disabled={saving}
+								disabled={locked}
 							/>
 						</div>
 
@@ -705,22 +720,22 @@
 							<CustomCheckbox
 								label="Enabled"
 								bind:checked={editor.realm.enabled}
-								disabled={saving}
+								disabled={locked}
 							/>
 							<CustomCheckbox
-								label="Default realm on the login page"
+								label="Default"
 								bind:checked={editor.realm.default}
-								disabled={saving || !editor.realm.enabled}
+								disabled={locked || !editor.realm.enabled}
 							/>
 							<CustomCheckbox
-								label="Create users on first sign-in"
+								label="Create on Sign-In"
 								bind:checked={editor.realm.autoCreate}
-								disabled={saving}
+								disabled={locked}
 							/>
 							<CustomCheckbox
 								label="Query UserInfo"
 								bind:checked={editor.realm.queryUserInfo}
-								disabled={saving}
+								disabled={locked}
 							/>
 						</div>
 					</div>
@@ -732,13 +747,14 @@
 							<p class="text-muted-foreground text-sm">
 								Realm users in a provider group are members of its permission group. Link changes
 								apply right away; a change to someone's groups at the provider applies at their next
-								sign-in. A leading / in Keycloak's group paths is ignored.
+								sign-in. A leading / in Keycloak's group paths is ignored; otherwise names must
+								match exactly, including case.
 							</p>
 							<Button
 								size="sm"
 								variant="outline"
 								class="h-6 shrink-0"
-								disabled={saving}
+								disabled={locked}
 								onclick={() =>
 									editor.mappings.push({ claim: '', group: { open: false, value: '' } })}
 							>
@@ -752,7 +768,7 @@
 									placeholder="infra-operators"
 									bind:value={mapping.claim}
 									classes="flex-1 space-y-1.5"
-									disabled={saving}
+									disabled={locked}
 								/>
 								<CustomComboBox
 									label="Permission Group"
@@ -762,13 +778,13 @@
 									data={groupOptions}
 									width="w-full"
 									classes="flex-1 space-y-1.5"
-									disabled={saving}
+									disabled={locked}
 								/>
 								<Button
 									size="sm"
 									variant="outline"
 									class="h-9"
-									disabled={saving}
+									disabled={locked}
 									onclick={() => editor.mappings.splice(index, 1)}
 								>
 									<span class="icon-[mdi--delete] h-4 w-4"></span>
@@ -786,16 +802,18 @@
 				</Tabs.Content>
 			</Tabs.Root>
 
-			<Dialog.Footer class="shrink-0 border-t pt-4">
-				<Button onclick={() => onSave()} type="submit" size="sm" disabled={saving}>
-					{#if saving}
-						<span class="icon-[mdi--loading] mr-2 h-4 w-4 animate-spin"></span>
-						Saving...
-					{:else}
-						Save
-					{/if}
-				</Button>
-			</Dialog.Footer>
+			{#if !editor.readOnly}
+				<Dialog.Footer class="shrink-0 border-t pt-4">
+					<Button onclick={() => onSave()} type="submit" size="sm" disabled={saving}>
+						{#if saving}
+							<span class="icon-[mdi--loading] mr-2 h-4 w-4 animate-spin"></span>
+							Saving...
+						{:else}
+							Save
+						{/if}
+					</Button>
+				</Dialog.Footer>
+			{/if}
 		</Dialog.Content>
 	</Dialog.Root>
 {/if}

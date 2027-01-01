@@ -18,6 +18,7 @@ import {
 } from '$lib/types/auth';
 import type { NodeResource } from '$lib/types/cluster/cluster';
 import type { APIResponse } from '$lib/types/common';
+import { permissions } from '$lib/stores/permissions.svelte';
 import { plural } from '$lib/utils';
 import { errorText } from '../Backups/shared';
 
@@ -381,6 +382,30 @@ export function groupsOf(subject: string, user: User | null, groups: ACLGroup[])
 		.map((group) => group.name);
 }
 
+function linkedUsers(group: ACLGroup, users: User[]): User[] {
+	return users.filter(
+		(user) => user.mappedGroups.includes(group.name) && !group.members.includes(subjectOf(user))
+	);
+}
+
+export function memberCount(group: ACLGroup, users: User[]): number {
+	return group.members.length + linkedUsers(group, users).length;
+}
+
+export function membersOf(
+	group: ACLGroup,
+	users: User[],
+	realms: AuthRealm[]
+): (Member & { linked: boolean })[] {
+	return [
+		...group.members.map((subject) => ({ ...memberOf(subject, users, realms), linked: false })),
+		...linkedUsers(group, users).map((user) => ({
+			...memberOf(subjectOf(user), users, realms),
+			linked: true
+		}))
+	];
+}
+
 export function accessOf(user: User, grants: ACLGrant[], groups: ACLGroup[]): Access {
 	if (isSuperuserAccount(user)) return { superuser: true, entries: [], none: false };
 	const subject = subjectOf(user);
@@ -572,7 +597,7 @@ export function subjectLabel(
 ): { name: string; detail: string; icon: string; missing: boolean } {
 	if (grant.subjectType === 'group') {
 		const group = groups?.find((entry) => entry.name === grant.subject);
-		const count = group?.members.length ?? 0;
+		const count = group ? memberCount(group, users) : 0;
 		return {
 			name: grant.subject,
 			detail: group
@@ -625,7 +650,7 @@ function messages(): Record<string, string> {
 		user_source_conflict: 'A PAM user already has that username',
 		reserved_username: 'That username is reserved',
 		invalid_username_format:
-			'Use up to 32 lowercase letters, digits, - and _, starting with a letter or _',
+			'Use up to 32 lowercase letters, digits, - and _, starting with a letter or _; a $ may end it',
 		invalid_username_length: 'Usernames need 1 to 32 characters',
 		invalid_email_format: 'That email address isn’t valid',
 		invalid_password_length: 'Passwords need 8 to 72 bytes. Most characters take one byte',
@@ -656,6 +681,7 @@ function messages(): Record<string, string> {
 		auth_realm_issuer_fixed: 'The issuer and client ID can’t change. Create a new realm instead',
 		invalid_hosted_domain: 'One of the hosted domains isn’t a valid domain',
 		unknown_realm: 'This realm no longer exists',
+		default_needs_enabled: 'Enable the realm before making it the default',
 		oidc_provider_unavailable: 'Sylve couldn’t reach the provider or read its configuration',
 		invalid_username: 'Usernames use lowercase letters, digits and . _ @ + -',
 		invalid_acl_path: 'That place doesn’t exist',
@@ -687,11 +713,27 @@ function messages(): Record<string, string> {
 	};
 }
 
+function denial(data: unknown): string {
+	if (!data || typeof data !== 'object') return '';
+	const { path, privileges, below, handout } = data as Record<string, unknown>;
+	if (typeof path !== 'string' || !Array.isArray(privileges) || privileges.length === 0) return '';
+	const what = privileges.join(', ');
+	const where = place(path, permissions.data?.nodes ?? {});
+	if (!handout) return `You need ${what} on ${where}`;
+	if (!below) return `You can’t hand out ${what} on ${where}, because you don’t hold it there`;
+	if (path === '/') {
+		return `You can’t hand out ${what} across the cluster, because you don’t hold it everywhere`;
+	}
+	return `You can’t hand out ${what} on everything in ${where}, because you don’t hold it there`;
+}
+
 export function userError(
-	response: Pick<APIResponse, 'message' | 'error'>,
+	response: Pick<APIResponse, 'message' | 'error'> & { data?: unknown },
 	fallback: string
 ): string {
 	const text = errorText(response);
+	const denied = text.includes('permission_denied') ? denial(response.data) : '';
+	if (denied) return denied;
 	const table = messages();
 	const code = Object.keys(table).find((key) => text.includes(key));
 	return code ? table[code] : fallback;

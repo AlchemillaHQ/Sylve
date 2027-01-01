@@ -253,6 +253,9 @@ func sameGrant(x, y clusterModels.ACLGrant) bool {
 }
 
 func (s *Service) HandsOutGrant(editor Principal, grant clusterModels.ACLGrant, setting bool) (string, string, error) {
+	if onlyPropagates(grant.Path) {
+		grant.Propagate = true
+	}
 	return s.handsOut(editor, func(_, after *aclState) []string {
 		index := slices.IndexFunc(after.grants, func(g clusterModels.ACLGrant) bool { return sameGrant(g, grant) })
 		switch {

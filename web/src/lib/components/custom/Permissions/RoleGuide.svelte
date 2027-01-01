@@ -19,7 +19,7 @@
 		{
 			name: 'SysAdmin',
 			icon: 'icon-[mdi--server]',
-			text: "Runs the hosts: view and change node settings, read logs, open the host console, and reboot or shut down. Changing node settings is as good as root on that node, so give it only to people you'd trust with root. It covers guest settings that reach the host, like PCI passthrough and jail fstab. Granted on /, it can also see users and permissions, but not change them."
+			text: "Runs the hosts: view and change node settings, read logs, open the host console, and reboot or shut down. Changing node settings is as good as root on that node, so give it only to people you'd trust with root. It covers guest settings that reach the host, like PCI passthrough and jail fstab. Granted everywhere, it can also see users and permissions, but not change them."
 		},
 		{
 			name: 'GuestAdmin',
@@ -39,7 +39,7 @@
 		{
 			name: 'Auditor',
 			icon: 'icon-[mdi--eye-outline]',
-			text: 'Read-only: see guests, storage, networks and node status, and read the logs, without changing anything. Granted on /, it can also see users and permissions.'
+			text: 'Read-only: see guests, storage, networks and node status, and read the logs, without changing anything. Granted everywhere, it can also see users and permissions.'
 		},
 		{
 			name: 'NoAccess',

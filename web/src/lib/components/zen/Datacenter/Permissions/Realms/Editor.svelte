@@ -341,12 +341,19 @@ under sponsorship from the FreeBSD Foundation.
 				saveDetail = technicalDetail(response);
 				return;
 			}
-			toast.success(
-				editing
-					? `Saved ${payload.label || payload.name}`
-					: `Created ${payload.label || payload.name}`,
-				{ position: 'bottom-center' }
-			);
+			if (response.message === 'realm_sessions_not_ended') {
+				toast.warning(
+					`Saved ${payload.label || payload.name}, but people signed in through it couldn’t be signed out. Their sessions end when they expire.`,
+					{ position: 'bottom-center' }
+				);
+			} else {
+				toast.success(
+					editing
+						? `Saved ${payload.label || payload.name}`
+						: `Created ${payload.label || payload.name}`,
+					{ position: 'bottom-center' }
+				);
+			}
 			onDone();
 			onClose();
 		} catch {
@@ -757,7 +764,8 @@ under sponsorship from the FreeBSD Foundation.
 		<p class="text-muted-foreground text-xs">
 			A link makes realm users in a provider group members of a permission group. Link changes apply
 			right away; a change to someone’s groups at the provider applies at their next sign-in. A
-			leading / in Keycloak’s group paths is ignored.
+			leading / in Keycloak’s group paths is ignored; otherwise names must match exactly, including
+			case.
 		</p>
 		{#if links.length === 0}
 			<p class="text-muted-foreground rounded-md border border-dashed px-3 py-3 text-sm">

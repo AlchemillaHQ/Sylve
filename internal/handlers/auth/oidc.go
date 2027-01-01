@@ -177,7 +177,7 @@ func ListRealmsHandler(authService *auth.Service) gin.HandlerFunc {
 }
 
 // @Summary Create or update a realm
-// @Description Issuer and client ID are fixed once a realm exists; a missing clientSecret keeps the stored one
+// @Description Issuer and client ID are fixed once a realm exists; a missing clientSecret keeps the stored one; disabling signs out the realm's users, answering realm_sessions_not_ended when that part fails
 // @Tags Permissions
 // @Accept json
 // @Produce json
@@ -213,7 +213,7 @@ type RealmStateRequest struct {
 }
 
 // @Summary Enable, disable or make a realm the default
-// @Description Changes only these two settings, so edits made meanwhile elsewhere are kept; disabling also clears Default
+// @Description Changes only these two settings and doesn't re-check the others, so edits made meanwhile elsewhere are kept; disabling also clears Default and signs out the realm's users, answering realm_sessions_not_ended when that part fails
 // @Tags Permissions
 // @Accept json
 // @Produce json
@@ -237,7 +237,7 @@ func SetRealmStateHandler(authService *auth.Service) gin.HandlerFunc {
 			writeRealmError(c, "failed_to_set_realm", err)
 			return
 		}
-		saveRealm(c, authService, clusterModels.AuthRealmSet{AuthRealm: realm}, authService.SetRealm)
+		saveRealm(c, authService, clusterModels.AuthRealmSet{AuthRealm: realm}, authService.SetRealmState)
 	}
 }
 
@@ -247,7 +247,12 @@ func saveRealm(c *gin.Context, authService *auth.Service, req clusterModels.Auth
 	}) {
 		return
 	}
-	if err := set(c.Request.Context(), req); err != nil {
+	err := set(c.Request.Context(), req)
+	if errors.Is(err, auth.ErrRealmSessionsNotEnded) {
+		c.JSON(http.StatusOK, internal.APIResponse[any]{Status: "success", Message: "realm_sessions_not_ended"})
+		return
+	}
+	if err != nil {
 		writeRealmError(c, "failed_to_set_realm", err)
 		return
 	}

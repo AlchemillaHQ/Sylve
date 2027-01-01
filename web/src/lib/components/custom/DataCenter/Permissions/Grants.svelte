@@ -54,7 +54,13 @@
 					entry.below.includes('Permissions.Modify')
 			)
 	);
-	let newBlock = $derived(canGrantAnywhere ? '' : 'You don’t have permission to change grants');
+	let newBlock = $derived(
+		!canGrantAnywhere
+			? 'You don’t have permission to change grants'
+			: permissions.data && !allowed('Sys.Audit', '/access')
+				? 'Changing grants also needs View on Users and Permissions, to see the grants'
+				: ''
+	);
 
 	function grantBlock(grant: ACLGrant): string {
 		if (isSuperuser() || allowed('Permissions.Modify', grant.path)) return '';
@@ -144,8 +150,8 @@
 
 	function nodePath(path: string): string | null {
 		const id = path.startsWith('/nodes/') ? path.slice('/nodes/'.length) : '';
-		if (!id) return path;
-		const nodes = permissions.data?.nodes ?? {};
+		if (!id || !permissions.data) return path;
+		const nodes = permissions.data.nodes;
 		if (Object.values(nodes).includes(id)) return path;
 		return nodes[id] ? `/nodes/${nodes[id]}` : null;
 	}

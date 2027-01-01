@@ -33,7 +33,8 @@ under sponsorship from the FreeBSD Foundation.
 		groupAccess,
 		losingAccess,
 		mappingsOf,
-		memberOf,
+		memberCount,
+		membersOf,
 		place,
 		userError,
 		type Member
@@ -60,10 +61,10 @@ under sponsorship from the FreeBSD Foundation.
 			: null
 	);
 
-	function members(group: ACLGroup): Member[] {
-		return group.members
-			.map((subject) => memberOf(subject, data.users ?? [], data.realms ?? []))
-			.sort((a, b) => a.name.localeCompare(b.name));
+	function members(group: ACLGroup): (Member & { linked: boolean })[] {
+		return membersOf(group, data.users ?? [], data.realms ?? []).sort((a, b) =>
+			a.name.localeCompare(b.name)
+		);
 	}
 
 	function count(n: number): string {
@@ -100,7 +101,7 @@ under sponsorship from the FreeBSD Foundation.
 			sortFn: 'text',
 			cell: ({ row }) => renderSnippet(nameCell, row.original)
 		}),
-		helper.accessor((group) => group.members.length, {
+		helper.accessor((group) => memberCount(group, data.users ?? []), {
 			id: 'members',
 			header: 'Members',
 			enableGlobalFilter: false,
@@ -191,7 +192,7 @@ under sponsorship from the FreeBSD Foundation.
 			</button>
 		{/if}
 		<span class="text-muted-foreground max-w-full truncate text-xs">
-			{count(group.members.length)}
+			{count(memberCount(group, data.users ?? []))}
 		</span>
 	</div>
 {/snippet}
@@ -228,6 +229,9 @@ under sponsorship from the FreeBSD Foundation.
 							<li class="grid">
 								<span class="font-medium">{member.name}</span>
 								<span class="font-mono opacity-70">{member.subject}</span>
+								{#if member.linked}
+									<span class="opacity-70">Through a realm link</span>
+								{/if}
 							</li>
 						{/each}
 					</ul>

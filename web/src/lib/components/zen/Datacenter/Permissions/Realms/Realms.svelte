@@ -78,6 +78,13 @@ under sponsorship from the FreeBSD Foundation.
 		busy.set(realm.name, doing);
 		try {
 			const response = await setRealmState(realm.name, change).catch(() => null);
+			if (response?.status === 'success' && response.message === 'realm_sessions_not_ended') {
+				toast.warning(
+					`Disabled ${realm.label || realm.name}, but people signed in through it couldn’t be signed out. Their sessions end when they expire.`,
+					{ position: 'bottom-center' }
+				);
+				return { error: '' };
+			}
 			if (response?.status === 'success') {
 				toast.success(done, { position: 'bottom-center' });
 				return { error: '' };
@@ -513,6 +520,12 @@ under sponsorship from the FreeBSD Foundation.
 				Nobody can sign in with {realm.label || realm.name} until you enable it again, and anyone signed
 				in through it is signed out. Its users, grants and settings are kept.
 			</span>
+			{#if realm.default}
+				<span class="block">
+					It also stops being the default on the sign-in page, and stays that way when you enable it
+					again.
+				</span>
+			{/if}
 			{#if list.length}
 				<span class="block">
 					Affected: <span class="text-foreground font-medium"
