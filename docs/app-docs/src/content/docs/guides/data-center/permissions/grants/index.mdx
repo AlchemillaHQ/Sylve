@@ -1,73 +1,94 @@
 ---
 title: Grants
-description: Give users and groups a role on the whole data center, a node, a guest, a pool or a switch.
+description: Give users and groups a role on the whole Data Center, a node, a guest, a pool, or a switch.
 ---
 
-A grant gives a user or a permission group a [role](/guides/data-center/permissions/roles/) on a path. The **Grants** page lists every grant in the data center and is where grants on any path are made. A single guest's grants can also be managed from its **Permissions** tab, such as [Jails → Permissions](/guides/node/jails/permissions/) or [Virtual Machines → Permissions](/guides/node/virtual-machines/permissions/).
+import { ModeImage, Commander, Zen } from '@/components/ui-mode';
+import overview from './permissions-grants-overview.webp';
+import overviewZen from './permissions-grants-overview-zen.webp';
+import create from './permissions-grants-new.webp';
+import createZen from './permissions-grants-new-zen.webp';
+import paths from './permissions-grants-paths.webp';
+import pathsZen from './permissions-grants-paths-zen.webp';
+import remove from './permissions-grants-delete.webp';
+import removeZen from './permissions-grants-delete-zen.webp';
 
-Grants are stored in the cluster configuration, so they apply on every node. Saving one needs a healthy cluster with quorum.
+A grant gives a user or a [group](/guides/data-center/permissions/groups/) a [role](/guides/data-center/permissions/roles/) on a path, such as one VM, one node, or everything. Grants are what let someone sign in: a user needs at least one grant whose role isn't **NoAccess**.
 
-![Grants table with eight grants on /, /container, /jail, /jail/100, a node and /storage/zroot](./permissions-grants-overview.webp)
+Viewing grants needs the **Sys.Audit** privilege on `/access`. Adding, changing, or removing a grant needs **Permissions.Modify** on its path, and you can only grant a role whose privileges you hold yourself wherever the grant applies. Removing a grant counts too when it would give someone more, such as removing a **NoAccess**. Like all permission changes, grants are saved through the cluster, so they need quorum.
 
-| Column | Shows |
-| --- | --- |
-| **Path** | Where the role applies. Node paths are followed by the node's hostname. |
-| **Type** | **User** or **Group**. |
-| **User or Group** | The subject, such as `alex@sylve` or `operators`. |
-| **Role** | The role granted. |
-| **Propagate** | **Yes** when the grant also covers everything below its path. |
+<ModeImage
+  commander={overview}
+  zen={overviewZen}
+  alt="Grants table searched for docs, with Auditor on / for the group docs-auditors and DocsRole on /vm/127 for the group docs-group"
+  zenAlt="Zen Grants page searched for docs, with docs-auditors holding Auditor everywhere and docs-group holding DocsRole on the VM Alpine"
+/>
+
+<Commander inline>Each row shows the path under **Where**, whether it's a **User** or **Group** under **Type**, who gets it under **User or Group**, the **Role**, and whether it **Applies Below**.</Commander><Zen inline>Each row shows **Who** gets it, the **Role**, and **Where** it applies. Filter the list by user or group, role, and place.</Zen>
 
 ## Paths
 
-| Path | Covers |
+| Path | <Commander inline>Covers</Commander><Zen inline>In Zen, and covers</Zen> |
 | --- | --- |
-| `/` | The whole data center. |
-| `/nodes`, `/nodes/<node ID>` | All nodes, or one node and its host settings. The path list offers each node by hostname. |
-| `/vm`, `/vm/<ID>` | All virtual machines, or one. |
-| `/jail`, `/jail/<CTID>` | All jails, or one. |
-| `/container`, `/container/<ID>` | All containers, or one. |
-| `/storage`, `/storage/<pool>` | All storage pools, or one. |
-| `/switch`, `/switch/<name>` | All network switches, or one. |
-| `/access` | Users, groups, grants, roles and realms. Nothing sits below it. |
+| `/` | <Zen inline>**Everywhere**: </Zen>the whole Data Center, including cluster-wide settings such as backups, replication, and notes. |
+| `/nodes` and `/nodes/<node id>` | <Zen inline>**All Nodes** and **A Node**: </Zen>the hosts and their settings. |
+| `/vm` and `/vm/<id>` | <Zen inline>**All VMs** and **A VM**: </Zen>virtual machines, by RID. |
+| `/jail` and `/jail/<id>` | <Zen inline>**All Jails** and **A Jail**: </Zen>jails, by CTID. |
+| `/container` and `/container/<id>` | <Zen inline>**All Containers** and **A Container**: </Zen>containers. |
+| `/storage` and `/storage/<pool>` | <Zen inline>**All Storage** and **A Pool**: </Zen>ZFS pools. A pool name matches the pool of that name on every node. |
+| `/switch` and `/switch/<name>` | <Zen inline>**All Switches** and **A Switch**: </Zen>network switches. A name matches on every node. |
+| `/access` | <Zen inline>**Users and Permissions**: </Zen>users and permissions. |
 
-Guest IDs run from 1 to 9999.
+<ModeImage
+  commander={paths}
+  zen={pathsZen}
+  alt="New Grant dialog with the Where list open, offering /, /nodes, each node by hostname with its ID, /vm, and more"
+  zenAlt="Zen New Grant dialog with the Where list open, from Everywhere, All Nodes, and A Node to A Switch and Users and Permissions"
+/>
 
-![New Grant dialog with the Path list open, showing /, /nodes, each node by hostname, and /vm](./permissions-grants-paths.webp)
+### Applies Below
+
+On `/`, `/vm`, and `/jail`, **Applies Below** decides whether the grant also covers everything under that path. Without it, a grant on `/` covers only cluster-wide settings, and one on `/vm` or `/jail` covers only things like templates. A grant on any other path always applies below.
+
+### How grants combine
+
+Sylve works out a user's roles on a path by walking down from `/`, one level at a time:
+
+- A grant on a deeper path replaces what applies from above.
+- On the same path, a user's own grants replace their groups' grants. Grants from several groups add up.
+- **NoAccess** removes all access, but only on the levels where it's the winning grant, as above.
+
+Each node's own `admin`, and `root@pam`, don't need grants.
 
 ## Add a grant
 
-Select **New**, then choose:
+<Commander inline>Select **New**, fill in the form, then select **Add**.</Commander><Zen inline>Select **New Grant**, fill in the form, then select **Add Grant**.</Zen>
 
 | Field | Description |
 | --- | --- |
-| **Path** | Pick a path or type one, such as `/jail/100`. |
-| **Type** | **User** or **Group**. Changing it clears the selected subject. |
-| **User** / **Group** | For a user, pick one of this node's users or type `name@realm` with the `pam`, `sylve` or an OpenID realm. A realm user must already exist. For a group, pick a [permission group](/guides/data-center/permissions/groups/). |
-| **Role** | A built-in or custom role. |
-| **Propagate to everything below this path** | On by default. Turn it off to apply the role to the path alone, for example to `/jail` but not to each jail. |
+| <Commander inline>**Type** and **User** or **Group**</Commander><Zen inline>**Who**</Zen> | A user or a group. <Commander inline>Pick a user of this node, or type `name@realm`, such as `ops@pam`, `alex@sylve`, or `jamie@company`.</Commander><Zen inline>Choose **User** or **Group**, then pick one, or type a user as `name@realm`.</Zen> A realm user must already exist. |
+| **Where** | The path. <Commander inline>Pick one, or type it; a node can also be typed by its hostname.</Commander><Zen inline>Choose the kind of place, then the node, guest, pool, or switch. Pools and switches can also be typed by name.</Zen> |
+| **Role** | The role to grant. |
+| **Applies Below** | Only on `/`, `/vm`, and `/jail`; on by default. See [Applies Below](#applies-below). |
 
-![New Grant dialog giving the auditors group the Auditor role on /jail with propagation on](./permissions-grants-new.webp)
+<ModeImage
+  commander={create}
+  zen={createZen}
+  alt="New grant dialog giving the group docs-auditors the role GuestUser on /vm/127"
+  zenAlt="Zen New Grant dialog giving the group docs-auditors the role GuestUser on the VM Alpine"
+/>
 
-Select **Add**. The grant applies immediately.
+Each user or group can have one grant of a role on a path. To change one, edit it.
 
-## Edit a grant
+Each VM, jail, and container also has a **Permissions** page, which lists the grants that reach it and can add or remove grants on it.
 
-Select a grant, then select **Edit**. Changing the path, subject or role adds the new grant first and then removes the old one, so editing your own grant never leaves you without access.
+## Edit or remove a grant
 
-## How grants combine
+<Commander inline>Select a grant, then **Edit** to change it, or **Remove** and confirm.</Commander><Zen inline>Select a grant's name, or **Edit** in its menu, to change it. To remove it, select **Remove** in its menu, then **Remove Grant**. The dialog warns you if users lose their only way to sign in, or if the grant applies to you.</Zen>
 
-- Sylve works down from `/` to the path being accessed. A grant with **Propagate** applies to its path and everything below it; one without applies only to its own path.
-- A grant on a deeper path replaces what comes from above. For example, a grant on `/jail/100` replaces one inherited from `/jail`.
-- On the same path, a user's own grants replace their groups' grants. Grants from several groups add up.
-- **NoAccess** removes all access on its path, and below it when propagated, whatever else applies there.
-- `root@pam` and `admin@sylve` skip grants entirely.
-
-## Delete a grant
-
-Select a grant, then select **Delete** and confirm. The subject loses that role on the path straight away.
-
-:::caution[Don't lock yourself out]
-Deleting or narrowing your own grants, or a **NoAccess** grant that reaches you, takes effect at once and can leave you unable to undo it. Keep `root@pam` or `admin@sylve` available, since they skip grants entirely.
-:::
-
-![Delete confirmation for the NoAccess grant for priya@sylve on /container](./permissions-grants-delete.webp)
+<ModeImage
+  commander={remove}
+  zen={removeZen}
+  alt="Confirmation to remove Auditor for docs-auditors on /"
+  zenAlt="Zen dialog to remove the Auditor grant for docs-auditors everywhere, noting that Priya Shah can't sign in any more"
+/>

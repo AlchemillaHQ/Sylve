@@ -1,81 +1,124 @@
 ---
 title: Roles
-description: Review the built-in roles and create custom roles from individual privileges.
+description: Review the built-in roles, and create custom roles from individual privileges.
 ---
 
-A role is a named set of privileges. [Grants](/guides/data-center/permissions/grants/) give a role to a user or group on a path. Sylve ships with built-in roles, and you can create custom ones from any set of privileges.
+import { Image } from 'astro:assets';
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
+import overview from './permissions-roles-overview.webp';
+import overviewZen from './permissions-roles-overview-zen.webp';
+import create from './permissions-roles-new.webp';
+import createZen from './permissions-roles-new-zen.webp';
+import guide from './permissions-roles-guide.webp';
+import editZen from './permissions-roles-edit-zen.webp';
 
-![Roles table listing the built-in roles and the custom JailOperator role with their privileges](./permissions-roles-overview.webp)
+A role is a named set of privileges. A role does nothing until it's granted to a user or group on a path, under [Grants](/guides/data-center/permissions/grants/). Sylve comes with built-in roles, and you can make your own.
 
-The table shows each role's **Name**, its **Type** (**Built-in** or **Custom**) and its **Privileges**.
+Viewing roles needs the **Sys.Audit** privilege on `/access`. Creating, changing, and deleting custom roles needs the **Permissions.Modify** privilege on `/`, and you can only add privileges you hold yourself wherever the role is granted.
+
+<ModeImage
+  commander={overview}
+  zen={overviewZen}
+  alt="Roles table with the built-in roles Administrator, Auditor, DatastoreUser, GuestAdmin, GuestUser, NoAccess, and SysAdmin, and the custom role DocsRole, with their privileges"
+  zenAlt="Zen Roles page searched for Docs, showing the custom role DocsRole, what it allows, and the grant that uses it"
+/>
+
+<Commander inline>Each row shows the role's **Name**, whether it's **Built-in** or **Custom** under **Type**, and its **Privileges**. **Role Guide** describes the built-in roles.</Commander><Zen inline>Each row shows the role with a **Built-in** or **Custom** badge and a description, what it allows under **Allows**, and the grants that use it under **Used By**.</Zen>
 
 ## Built-in roles
 
-| Role | Allows |
-| --- | --- |
-| **Administrator** | Every privilege. On a node this includes host settings that amount to root on that node. |
-| **SysAdmin** | Running the hosts: viewing and changing node settings, reading logs, the host console, and reboot or shutdown. It doesn't cover guests, users or permissions. |
-| **GuestAdmin** | Full control of virtual machines, jails and containers, plus using storage and networks for them. Settings that reach the host itself, such as hooks, passthrough and raw options, still need host admin rights. |
-| **GuestUser** | Day-to-day use of guests: viewing them, power actions, the console and cloud-init. |
-| **DatastoreUser** | Viewing pools, taking space for guest disks and datasets, and adding templates and images such as jail bootstraps. |
-| **Auditor** | Read-only access to guests, storage, networks and node status, and the logs. |
-| **NoAccess** | Nothing. It removes access on its path, and below it when propagated. Use it to carve an exception out of a broader grant. |
+Built-in roles can't be changed or deleted. <Zen inline>To start from one, select **Copy to New Role** in its menu.</Zen>
 
-:::caution[Changing node settings amounts to root]
-`Sys.Modify`, which **Administrator** and **SysAdmin** include, can change node settings in ways that are as good as root on that node. Give these roles on `/`, `/nodes` or a node only to people you would trust with root.
-:::
+| Role | Privileges | Use it for |
+| --- | --- | --- |
+| **Administrator** | All. | Full control of what it's granted on. |
+| **Auditor** | `Guest.Audit`, `Datastore.Audit`, `Network.Audit`, `Sys.Audit`, `Sys.Syslog` | Read-only monitoring. Granted everywhere, it can also see users and permissions, but not change them. |
+| **GuestAdmin** | Every `Guest.*` privilege, `Datastore.Audit`, `Datastore.AllocateSpace`, `Network.Audit`, `Network.Use` | Managing guests, including creating them, their disks, and their networks. |
+| **GuestUser** | `Guest.Audit`, `Guest.PowerMgmt`, `Guest.Console`, `Guest.Config.Cloudinit` | Using guests: seeing them, powering them, and opening their console. |
+| **DatastoreUser** | Every `Datastore.*` privilege | Using storage pools and templates. |
+| **SysAdmin** | Every `Sys.*` privilege | Host administration. Granted everywhere, it can also see users and permissions, but not change them. |
+| **NoAccess** | None. | Blocking access; see below. |
 
-Built-in roles cannot be edited or deleted. A few actions are reserved for `root@pam` and `admin@sylve` whatever their roles: forming and changing the cluster, resetting a node, the File Explorer, and editing those two accounts.
+**NoAccess** blocks access on its path. It wins over a group's grant on the same path, but a user's own grant on that path wins over a group's **NoAccess**, and a grant on a deeper path wins over a **NoAccess** that applies from above.
 
-Select **Role Guide** to see the same descriptions with each role's privileges.
+Two superusers don't need roles: each node's own `admin`, and `root@pam`. A few actions stay with them alone: initial setup, forming and changing the cluster, resetting a node, Sylve updates, the File Explorer, and editing those two accounts.
 
-![Built-in Roles guide listing Administrator, SysAdmin and GuestAdmin with their privileges](./permissions-roles-guide.webp)
+<Commander>
+
+<Image
+  src={guide}
+  alt="Built-in Roles dialog describing each built-in role and what it's for"
+/>
+
+</Commander>
 
 ## Privileges
 
+<Zen inline>The editor groups privileges by area, and names them in plain words. The table gives both names, since Sylve's messages use the IDs.</Zen><Commander inline>Privileges are named by area.</Commander>
+
+### Guests
+
+On `/vm`, `/jail`, or `/container`, or one guest under them.
+
 | Privilege | Allows |
 | --- | --- |
-| `Guest.Audit` | Seeing guests and their settings. |
-| `Guest.PowerMgmt` | Starting, stopping and restarting guests. |
-| `Guest.Console` | Opening a guest's console. |
-| `Guest.Config.CPU` | Changing CPU settings. |
-| `Guest.Config.Memory` | Changing memory. |
-| `Guest.Config.Disk` | Adding, resizing and removing disks. |
-| `Guest.Config.Network` | Changing network interfaces. |
-| `Guest.Config.Cloudinit` | Editing cloud-init. |
-| `Guest.Config.HWType` | Changing hardware type settings. |
-| `Guest.Config.Options` | Changing other options. |
-| `Guest.Allocate` | Creating and deleting guests. |
-| `Guest.Clone` | Cloning guests. |
-| `Guest.Migrate` | Moving guests between nodes. |
-| `Guest.Snapshot` | Taking and deleting snapshots. |
-| `Guest.Snapshot.Rollback` | Rolling back to a snapshot. |
-| `Datastore.Audit` | Seeing pools and datasets. |
-| `Datastore.AllocateSpace` | Taking space for guest disks and datasets. |
-| `Datastore.AllocateTemplate` | Adding templates and images, such as jail bootstraps. |
-| `Network.Audit` | Seeing networks and switches. |
-| `Network.Use` | Connecting guests to networks. |
-| `Sys.Audit` | Seeing node status and settings. |
-| `Sys.Syslog` | Reading the logs. |
-| `Sys.Console` | Opening the host console. |
-| `Sys.Modify` | Changing node settings. This is as good as root on that node. |
-| `Sys.PowerMgmt` | Rebooting and shutting down nodes. |
-| `User.Modify` | Creating, changing and deleting users. |
-| `Permissions.Modify` | Changing grants, roles, groups and realms. |
+| `Guest.Audit`<Zen inline> (View)</Zen> | Seeing guests, their settings, logs, stats, and snapshots. |
+| `Guest.PowerMgmt`<Zen inline> (Power)</Zen> | Starting, stopping, and restarting guests. |
+| `Guest.Console`<Zen inline> (Console)</Zen> | Opening a guest's console. |
+| `Guest.Config.CPU`<Zen inline> (CPU)</Zen> | Changing CPU settings and jail resource limits. |
+| `Guest.Config.Memory`<Zen inline> (Memory)</Zen> | Changing memory. |
+| `Guest.Config.Disk`<Zen inline> (Disks)</Zen> | Changing VM disks and container mounts. |
+| `Guest.Config.Network`<Zen inline> (Network)</Zen> | Changing a guest's networks, and container ports. |
+| `Guest.Config.Cloudinit`<Zen inline> (Cloud-Init)</Zen> | Changing a VM's cloud-init settings. |
+| `Guest.Config.HWType`<Zen inline> (Hardware Type)</Zen> | Changing a VM's VNC, boot ROM, MSR handling, TPM, and similar hardware, and seeing its VNC password, which `Guest.Console` also shows. |
+| `Guest.Config.Options`<Zen inline> (Options)</Zen> | Changing names, descriptions, boot order, and other options. |
+| `Guest.Allocate`<Zen inline> (Create and Delete)</Zen> | Creating and deleting guests, and making templates. |
+| `Guest.Clone`<Zen inline> (Clone)</Zen> | Creating VMs and jails from templates. Needs to be held on `/vm` or `/jail`. |
+| `Guest.Migrate`<Zen inline> (Migrate)</Zen> | Moving guests between nodes. |
+| `Guest.Snapshot`<Zen inline> (Snapshots)</Zen> | Taking and deleting snapshots. |
+| `Guest.Snapshot.Rollback`<Zen inline> (Rollback)</Zen> | Rolling back to a snapshot. |
 
-## Create a custom role
+### Storage, network, and system
 
-Select **New**, then enter:
+| Privilege | On | Allows |
+| --- | --- | --- |
+| `Datastore.Audit`<Zen inline> (View)</Zen> | `/storage` or a pool | Seeing pools, datasets, and snapshots. |
+| `Datastore.AllocateSpace`<Zen inline> (Use Space)</Zen> | `/storage` or a pool | Putting guests and their disks on a pool. |
+| `Datastore.AllocateTemplate`<Zen inline> (Templates)</Zen> | `/storage` or a pool | Jail bootstraps and container images. |
+| `Network.Audit`<Zen inline> (View)</Zen> | `/switch` or a switch | Seeing switches. |
+| `Network.Use`<Zen inline> (Use)</Zen> | `/switch` or a switch | Connecting guests to a switch. |
+| `Sys.Audit`<Zen inline> (View)</Zen> | A node, or `/` | Seeing host and Data Center settings. On `/access`, seeing users and permissions. |
+| `Sys.Modify`<Zen inline> (Change)</Zen> | A node, or `/` | Changing host and Data Center settings, and host-level guest options such as passthrough. |
+| `Sys.Syslog`<Zen inline> (Logs)</Zen> | A node | Reading everyone's audit records, not only your own, and the live firewall log. |
+| `Sys.Console`<Zen inline> (Shell)</Zen> | A node | Opening the host terminal. |
+| `Sys.PowerMgmt`<Zen inline> (Power)</Zen> | A node | Rebooting and shutting down nodes, and maintenance mode. |
+| `User.Modify`<Zen inline> (Users)</Zen> | `/access` | Creating, changing, and deleting users. |
+| `Permissions.Modify`<Zen inline> (Permissions)</Zen> | A grant's path, or `/` | Changing grants on that path. On `/`, also roles, groups, and realms. |
 
-| Field | Description |
-| --- | --- |
-| **Name** | Starts with a letter, followed by up to 63 letters, digits, `.`, `_` or `-`. It cannot match a built-in role or be changed later. |
-| **Privileges** | One or more privileges. |
+## Create a role
 
-![New Role dialog for BackupOperator with Guest.Audit, Guest.Snapshot, Datastore.Audit and Datastore.AllocateSpace selected](./permissions-roles-new.webp)
+<Commander inline>Select **New**, enter a **Name**, pick the **Privileges**, then select **Save**.</Commander><Zen inline>Select **New Role**, enter a **Name**, optionally pick a role under **Start From** to copy its privileges, tick the **Privileges**, then select **Create Role**.</Zen>
 
-Select **Save**. To change a custom role's privileges, select it and then **Edit**. The change applies to every grant of the role.
+The name starts with a letter, followed by up to 63 letters, digits, `.`, `_`, or `-`. It can't be the name of a built-in role or of an existing role, and can't be changed later. A role needs at least one privilege.
 
-## Delete a custom role
+<ModeImage
+  commander={create}
+  zen={createZen}
+  alt="New Role dialog for Operator with Guest.Audit, Guest.PowerMgmt, and Guest.Console selected"
+  zenAlt="Zen New Role dialog for Operator, starting from GuestUser, with its four guest privileges ticked"
+/>
 
-Select a custom role, then select **Delete** and confirm. Every grant of the role is removed too.
+## Change or delete a role
+
+<Commander inline>Select a custom role, then **Edit** to change its privileges, or **Delete** to remove it.</Commander><Zen inline>Select a custom role's name, or **Edit** in its menu, to change its privileges. The editor shows which grants use it, and saving changes them all. Select **Delete** in its menu to remove it.</Zen>
+
+<Zen>
+
+<Image
+  src={editZen}
+  alt="Zen editor for DocsRole showing the grant that uses it and its privileges ticked by area"
+/>
+
+</Zen>
+
+Deleting a role removes every grant of it. <Zen inline>The dialog lists those grants, and any users who can't sign in any more without them.</Zen>

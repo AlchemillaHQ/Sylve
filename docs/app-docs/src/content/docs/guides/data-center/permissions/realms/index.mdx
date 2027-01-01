@@ -3,90 +3,125 @@ title: Realms
 description: Let people sign in to Sylve with an OpenID Connect identity provider.
 ---
 
-A realm connects Sylve to an OpenID Connect provider, such as Keycloak, Authentik, Zitadel or Google. People in a realm sign in through the provider and are known to Sylve as `name@realm`. Realms are stored in the cluster configuration, so they work on every node.
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
+import overview from './permissions-realms-overview.webp';
+import overviewZen from './permissions-realms-overview-zen.webp';
+import provider from './permissions-realms-provider.webp';
+import providerZen from './permissions-realms-provider-zen.webp';
+import signIn from './permissions-realms-sign-in.webp';
+import signInZen from './permissions-realms-sign-in-zen.webp';
+import links from './permissions-realms-group-links.webp';
+import linksZen from './permissions-realms-group-links-zen.webp';
 
-Enabled realms appear on the login page next to the built-in **PAM** and **Sylve** realms.
+A realm lets people sign in to Sylve through an OpenID Connect identity provider, such as Keycloak, Authentik, Zitadel, Microsoft Entra ID, or Google. It sits next to the built-in **Sylve** realm, and **PAM** when it's turned on. A realm user is named `name@realm`, and, like any user, needs a [grant](/guides/data-center/permissions/grants/) to sign in.
 
-![Realms table showing the enabled company realm labelled Company SSO, its issuer, client ID and two group mappings](./permissions-realms-overview.webp)
+Realms belong to the Data Center, so every node has the same ones. Viewing them needs the **Sys.Audit** privilege on `/access`; without **Permissions.Modify** on `/`, you can open a realm to view it but not change it. Adding realm users needs **User.Modify** on `/access`.
 
-| Column | Shows |
-| --- | --- |
-| **State** | **Enabled** or **Disabled**, and whether it is the **Default** realm on the login page. |
-| **Name** | The realm name used in `name@realm`. |
-| **Label** | The name shown on the login page. |
-| **Issuer** | The provider's issuer URL. |
-| **Client ID** | The client registered at the provider. |
-| **Auto-create** | Whether users are created on their first sign-in. |
-| **Group mappings** | Provider groups and the permission groups they map to. |
+<ModeImage
+  commander={overview}
+  zen={overviewZen}
+  alt="Realms page with no realms yet and the New button"
+  zenAlt="Zen Realms page with no realms yet and the New Realm button"
+/>
 
-## Add a realm
+<Commander inline>Each realm shows whether it's enabled and the default under **State**, its name, label, issuer, client ID, whether it creates users on sign-in under **Auto-create**, and its group links.</Commander><Zen inline>Each realm shows its label and name, its provider and client ID, its users and whether they're created on sign-in, its group links, and whether it's enabled.</Zen>
 
-First register a client for Sylve at the provider. Then select **New**. The dialog has three tabs.
+## Set up the provider
+
+At your identity provider, create an OpenID Connect client for Sylve, and register its redirect URI:
+
+```text
+https://<address you open Sylve at>/oidc/callback
+```
+
+Register one for each address people sign in at, such as each node's address or a proxy in front of them. Realm sign-in needs HTTPS: on an `http://` address, the sign-in page hides realms and asks you to open Sylve at its HTTPS address.
+
+## Create a realm
+
+<Commander inline>Select **New**. Fill in the **Provider**, **Sign-in**, and **Group Links** tabs, then select **Save**.</Commander><Zen inline>Select **New Realm**. Fill in the **Provider**, **Sign-In**, and **Group Links** sections, and **Advanced** if needed, then select **Create Realm**.</Zen>
 
 ### Provider
 
 | Field | Description |
 | --- | --- |
-| **Name** | Users sign in as `name@realm`. It cannot be changed later. |
-| **Label** | Shown on the login page. Defaults to the name. |
-| **Issuer URL** | The provider's `https://` issuer. It cannot be changed later; a different provider needs a new realm. |
-| **Client ID** | The client ID from the provider. It cannot be changed later. |
-| **Client Secret** | The client secret from the provider. When editing, leave it empty to keep the saved secret. |
-| **Public Client (No Secret)** | For a client registered without a secret. |
-| **CA Certificate** | A PEM certificate, only for a provider behind a private CA. |
-| **Redirect URI** | Register this at the provider. It uses the address your browser reached Sylve at, so behind a reverse proxy it is the proxy's public address. Add the same path for every other address people sign in at. |
+| **Name** | The realm part of usernames, such as `company` in `jamie@company`. Up to 32 lowercase letters, digits, and `-`, starting with a letter; not `pam` or `sylve`. |
+| **Label** | What the sign-in page shows, up to 64 characters. Defaults to the name. |
+| **Issuer** | The provider's issuer URL, starting with `https://`. |
+| **Client ID** | The client's ID at the provider. |
+| **Client Secret** | The client's secret. Required unless the client is public. When editing, leave it empty to keep the current one; turning on the public-client option removes it. |
+| <Commander inline>**Public Client (No Secret)**</Commander><Zen inline>**Public Client**</Zen> | For a client without a secret. |
+| **CA Certificate** | <Zen inline>Under **Advanced**. </Zen>Only for a provider behind a private certificate authority, as PEM. |
+| **Redirect URI** | The address to register at the provider, with a copy button. |
 
-**Discover** reads the issuer's configuration and lists its endpoints and the scopes, claims and ACR values it supports. It cannot check the client secret; only a real sign-in can.
+Name, Issuer, and Client ID can't be changed once the realm is created.
 
-![Edit company dialog on the Provider tab, showing the name, label, issuer URL, client ID, CA certificate and redirect URI](./permissions-realms-provider.webp)
+<Commander inline>**Check Provider** reads the provider's configuration, and lists its endpoints and the scopes, claims, and ACR values it supports.</Commander><Zen inline>Sylve reads the provider's configuration once you've entered the issuer, shows **Found** with the endpoints it found, and suggests its scopes, claims, and ACR values. Select **Check Again** to read it again.</Zen> It can't check the client secret; a wrong secret shows up at the first sign-in.
+
+<ModeImage
+  commander={provider}
+  zen={providerZen}
+  alt="Provider tab of the new realm dialog for Google, scrolled to Public Client, CA Certificate, the redirect URI, and the endpoints, scopes, and claims Check Provider found"
+  zenAlt="Zen New Realm dialog for Google, with its issuer found, a client ID and secret, the redirect URI, and warnings about the preferred_username claim"
+/>
 
 ### Sign-in
 
 | Field | Description |
 | --- | --- |
-| **Scopes** | The scopes to request. `openid` is required. |
-| **Username Claim** | The claim that names new users and matches pre-created ones, such as `preferred_username` or `email`. Existing users keep their name. |
-| **Groups Claim** | The claim holding the user's groups at the provider, such as `groups` or `roles`. It can be a list of names or an object whose keys are the names, as with Zitadel roles. Leave it empty to ignore the provider's groups. |
-| **Prompt** | Ask for credentials or consent every time, let the user pick an account, or never show the provider's pages. Empty uses the provider's default. |
-| **Session Hours** | How long a sign-in lasts, from 1 to 168 hours. Changes at the provider are seen at the next sign-in. |
-| **ACR Values** | Require the provider's ID token to carry one of these values. Leave it empty for providers without `acr`. |
-| **Hosted Domains** | For Google, only accounts of these Workspace domains may sign in. Leave it empty for other providers. |
-| **Enabled** | Show the realm on the login page and allow sign-in. |
-| **Default realm on the login page** | Preselect this realm. |
-| **Create users on first sign-in** | Create a user for anyone the provider signs in. When it is off, only users added with **Add User** can sign in. Either way, a user needs a grant, directly or through a mapped group, before they can get in. |
-| **Query UserInfo** | Also read claims from the provider's UserInfo endpoint. |
+| **Scopes** | What Sylve asks the provider for. Must include `openid`; `openid profile email` by default. |
+| **Username Claim** | The claim that becomes the username; `preferred_username` by default. See [Choose the username claim](#choose-the-username-claim). |
+| **Groups Claim** | The claim that lists the user's groups at the provider, for [group links](#group-links). Not used by default. Most providers also need the `groups` scope for it. |
+| **Session Hours** | How long a sign-in lasts, from 1 to 168 hours; 8 by default. |
+| **Enabled** | Shows the realm on the sign-in page. On by default. |
+| **Default** | Selects the realm on the sign-in page. Only an enabled realm can be the default. |
+| **Create on Sign-In** | Creates an account for anyone the provider signs in. Off by default, so only users you add can sign in. |
+| **Prompt** | <Zen inline>Under **Advanced**. </Zen>Whether the provider asks for credentials, consent, or an account every time. Empty uses the provider's default. |
+| **ACR Values** | <Zen inline>Under **Advanced**. </Zen>Authentication levels the provider's token must carry one of, such as one that means multi-factor. |
+| **Hosted Domains** | <Zen inline>Under **Advanced**. </Zen>For Google: only accounts from these domains can sign in. |
+| **Query UserInfo** | <Zen inline>Under **Advanced**. </Zen>Also reads the provider's UserInfo endpoint, for claims the token leaves out. On by default. |
 
-![Sign-in tab with scopes, preferred_username as the username claim, groups as the groups claim and 8 session hours](./permissions-realms-sign-in.webp)
+<ModeImage
+  commander={signIn}
+  zen={signInZen}
+  alt="Sign-in tab with the scopes, the email username claim, session hours, and the Enabled, Default, Create on Sign-In, and Query UserInfo options"
+  zenAlt="Zen New Realm dialog scrolled to Sign-In, with the scopes, the email username claim, session hours, Enabled, Default, and Create on Sign-In"
+/>
 
-### Group mappings
+#### Choose the username claim
 
-A mapping links a group at the provider to a [permission group](/guides/data-center/permissions/groups/). At each sign-in, a realm user joins the permission groups mapped from the groups the provider reports, and gets those groups' grants.
+Use a claim that users can't change at the provider. A user you add by hand is linked to the first person who signs in with a matching value, so anyone who can set that value could take over the user and their grants before the real person signs in. After their first sign-in, users stay linked to their provider account, whatever the claim says later.
 
-Select **Add**, then enter the **Provider Group** name and pick the **Permission Group**. The permission group must already exist.
+With `email`, sign-in is refused unless the provider marks the email as verified. The value is lowercased. If a user's token doesn't carry the claim, its value isn't a valid username, or the name already belongs to someone else, Sylve gives them a generated name starting with `u-`. Google tokens don't carry `preferred_username`, so use `email` for Google.
 
-:::caution[Mappings give access at sign-in]
-With **Create users on first sign-in** on, anyone the provider places in a mapped group can sign in and gets that permission group's grants, without being added in Sylve first. Map only provider groups whose membership you control.
-:::
+Changing the username claim, or widening **Hosted Domains**, while hand-added users haven't signed in yet, counts as handing out their privileges, so you need to hold them yourself.
 
-![Group Mappings tab mapping infra-operators to operators and security to auditors](./permissions-realms-group-mappings.webp)
+### Group links
 
-Select **Save** to save the realm.
+A group link adds realm users to a Sylve [permission group](/guides/data-center/permissions/groups/) when the provider reports them in a group. <Commander inline>On **Group Links**, select **Add**, enter the **Provider Group**, and pick the **Permission Group**.</Commander><Zen inline>Under **Group Links**, select **Add Link**, enter the provider's group, and pick the permission group.</Zen> Links need a **Groups Claim**, and a permission group to link to. A link hands that group's privileges to the provider's group, so you need to hold them yourself.
 
-## Add a realm user
+Sylve records a user's groups each time they sign in. Changes to links apply straight away; changes at the provider apply at the user's next sign-in. Group names must match exactly, including case, but a leading `/`, as in Keycloak's group paths, is ignored.
 
-To give someone access before their first sign-in, or when **Create users on first sign-in** is off, select the realm and then **Add User**.
+<ModeImage
+  commander={links}
+  zen={linksZen}
+  alt="Group Links tab of the new realm dialog, with no links yet and the Add button"
+  zenAlt="Zen New Realm dialog scrolled to Group Links, with no links yet, the Add Link button, and the collapsed Advanced section"
+/>
 
-| Field | Description |
-| --- | --- |
-| **Full Name** | Optional. |
-| **Username** | The value of the realm's username claim. Their first sign-in with that value binds the account. |
-| **Email** | Optional. |
-| **Notes** | Optional. |
+## Realm users
 
-![Add a Company SSO user dialog for Morgan Lee with username morgan](./permissions-realms-add-user.webp)
+With **Create on Sign-In** on, anyone the provider signs in gets an account at their first sign-in. It has no access until you give it a grant, directly or through a group.
 
-The user then appears under [Users](/guides/data-center/permissions/users/) and can be given grants. A realm user must exist before it can be granted a role.
+With it off, add each user first: <Commander inline>select the realm, then **Add User**</Commander><Zen inline>select **Add User…** in the realm's menu</Zen>. Enter the **Username** the provider will send, and optionally a **Full Name**, **Email**, and **Notes**. Their first sign-in with that username links the account to them. Full Name and Email are replaced with what the provider sends at each sign-in, or cleared if it sends none.
 
-## Delete a realm
+Realm users appear on the [Users](/guides/data-center/permissions/users/) page. Their name, email, and password come from the provider; you can lock them there, or delete them.
 
-Select a realm, then select **Delete** and confirm. Its users and their grants are removed too.
+## Sign in
+
+On the sign-in page, choose the realm under **Realm**; the default realm is already selected. Then select **Sign in with** followed by the realm's label. The provider's page opens, and then Sylve signs you in. Realm sign-ins are recorded in the cluster, so they need the cluster to have quorum.
+
+## Disable or delete a realm
+
+<Commander inline>To disable a realm, untick **Enabled** in **Edit**.</Commander><Zen inline>Select **Disable…** in the realm's menu, or **Enable** to turn it on again. **Make Default** makes it the default on the sign-in page.</Zen> A disabled realm can't be used to sign in, signs out the people signed in through it, and stops being the default. Its users and their grants are kept.
+
+<Commander inline>To delete a realm, select it, then **Delete**, and confirm.</Commander><Zen inline>To delete a realm, select **Delete** in its menu, then **Delete Realm**.</Zen> Its users are deleted too, with their grants, group memberships, and sessions. Nothing changes at the provider.

@@ -1,41 +1,66 @@
 ---
 title: Groups
-description: Collect users into permission groups so one grant covers all of them.
+description: Collect users into permission groups, so one grant covers all of them.
 ---
 
-A permission group is a named set of users. Grant a role to the group once, and every member gets it. Groups are stored in the cluster configuration, so they are the same on every node.
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
+import overview from './permissions-groups-overview.webp';
+import overviewZen from './permissions-groups-overview-zen.webp';
+import edit from './permissions-groups-edit.webp';
+import editZen from './permissions-groups-edit-zen.webp';
+import remove from './permissions-groups-delete.webp';
+import removeZen from './permissions-groups-delete-zen.webp';
+
+A permission group is a named set of users. Grant a role to the group once, and every member gets it. Groups belong to the Data Center, so every node has the same ones.
 
 :::note
-These groups only decide access to Sylve. They are separate from the Unix groups under [Authentication → Groups](/guides/node/authentication/groups/), which control files, Samba shares and other host access.
+These groups only decide access to Sylve. They're separate from the Unix groups under [Authentication → Groups](/guides/node/authentication/groups/), which control files, Samba shares, and other access to the host.
 :::
 
-![Groups table with auditors containing priya@sylve and operators containing alex@sylve and randy@sylve](./permissions-groups-overview.webp)
+Viewing groups needs the **Sys.Audit** privilege on `/access`. Creating, changing, and deleting them needs **Permissions.Modify** on `/`, and you can't use a group to hand out privileges you don't hold yourself.
 
-The table shows each group's **Name** and its **Members**, or **None** for an empty group.
+<ModeImage
+  commander={overview}
+  zen={overviewZen}
+  alt="Groups table searched for docs, with docs-auditors containing docs-priya and docs-group containing docs-alex and docs-user"
+  zenAlt="Zen Groups page searched for docs, with docs-auditors and docs-group, their members, and the access each group gives"
+/>
+
+<Commander inline>Each row shows the group's **Name** and its **Members**.</Commander><Zen inline>Each row shows the group and how many members it has, who they are under **Members**, and the roles it gives under **Access**. When a realm links provider groups to it, **Realm Links** shows which.</Zen>
 
 ## Create a group
 
-Select **New**, then enter:
+<Commander inline>Select **New**, fill in the form, then select **Save**.</Commander><Zen inline>Select **New Group**, fill in the form, then select **Create Group**.</Zen>
 
 | Field | Description |
 | --- | --- |
-| **Name** | Starts with a letter, followed by up to 63 letters, digits, `.`, `_` or `-`. It cannot be changed later. |
-| **Members** | Users as `name@realm`, such as `alex@sylve`, `root@pam` or `jamie@company`. A group can be empty. |
+| **Name** | Starts with a letter, followed by up to 63 letters, digits, `.`, `_`, or `-`. It can't be changed later, and can't already be in use. |
+| **Members** | Users as `name@realm`, such as `alex@sylve`, `ops@pam`, or `jamie@company`. A group can be empty. |
 
-The member list offers the users of the node you are viewing. A PAM user is the same person on every node where that name exists, so `ops@pam` covers the `ops` account on each node. A realm user must already exist before it can be added.
+The member list offers the users of the node you're on. A PAM user is the same person on every node where that name exists, so `ops@pam` covers the `ops` account on each of them. <Zen inline>To add a PAM user who only exists on another node, type their name and choose **Add name@pam**.</Zen> A realm user must already exist before it can be added.
 
-Select **Save**. Members get the group's grants straight away.
+Members get the group's grants straight away.
 
 ## Edit members
 
-Select a group, then select **Edit**, and add or remove members. Only the members can be changed.
+<Commander inline>Select a group, then **Edit**, and add or remove members. Select **Save**.</Commander><Zen inline>Select **Edit Members** in the group's menu, or select its name. Tick or untick members, then select **Save Changes**.</Zen> Only the members can be changed.
 
-![Edit operators dialog with the member list open, alex@sylve and randy@sylve selected](./permissions-groups-edit.webp)
+<ModeImage
+  commander={edit}
+  zen={editZen}
+  alt="Edit docs-group dialog with docs-alex and docs-user as members"
+  zenAlt="Zen editor for docs-group with the member list filtered to docs, Alex Rivera and Docs User ticked, and Priya Shah not"
+/>
 
-Realm users can also join a group automatically: a realm's [group mappings](/guides/data-center/permissions/realms/#group-mappings) add them at sign-in, based on the groups their provider reports. Those memberships are not shown in this table.
+Realm users can also join a group automatically, through a realm's [group links](/guides/data-center/permissions/realms/#group-links). <Commander inline>Those members aren't listed here.</Commander><Zen inline>The **Members** column lists them as added through a realm link, and counts them. The editor shows the links under **Added by Realms**.</Zen>
 
 ## Delete a group
 
-Select a group, then select **Delete** and confirm. Every grant to the group is removed too, so a group created later with the same name starts with no access.
+<Commander inline>Select a group, then **Delete**, and confirm.</Commander><Zen inline>Select **Delete** in the group's menu, then confirm.</Zen> Every grant to the group is removed too, and so are realm group links to it, so a group created later with the same name starts with no access. <Zen inline>The dialog lists the grants and realm links that are removed, and any users who lose all access.</Zen>
 
-![Confirmation asking to delete the group auditors and every grant to it](./permissions-groups-delete.webp)
+<ModeImage
+  commander={remove}
+  zen={removeZen}
+  alt="Confirmation to delete the group docs-auditors, with every grant and realm group link to it"
+  zenAlt="Zen dialog to delete docs-auditors, listing the Auditor grant that is removed and the user who loses access"
+/>

@@ -1,66 +1,95 @@
 ---
 title: Users
-description: Create and manage the Sylve and OpenID accounts that sign in to the web interface.
+description: Create and manage the Sylve and realm accounts that sign in to the web interface.
 ---
 
-The **Users** page lists the accounts that sign in to Sylve's web interface: Sylve users (`name@sylve`) and users of OpenID Connect realms (`name@realm`). Opening the page requires the **User.Modify** privilege on `/access`.
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
+import overview from './permissions-users-overview.webp';
+import overviewZen from './permissions-users-overview-zen.webp';
+import create from './permissions-users-create.webp';
+import createZen from './permissions-users-create-zen.webp';
+import actions from './permissions-users-actions.webp';
+import actionsZen from './permissions-users-actions-zen.webp';
+import remove from './permissions-users-delete.webp';
+import removeZen from './permissions-users-delete-zen.webp';
 
-A new user has no access until it is given a role under [Grants](/guides/data-center/permissions/grants/). Anyone with a grant other than **NoAccess** can sign in and sees only what their roles allow.
+The **Users** page lists the accounts that sign in to Sylve's web interface: Sylve users (`name@sylve`) and users of [realms](/guides/data-center/permissions/realms/) (`name@realm`).
 
-PAM users are not listed here. They are Unix accounts managed under [Authentication → PAM Users](/guides/node/authentication/users/pam/) on each node, and they can still be granted roles as `name@pam`.
+A new user has no access. Give them a role under [Grants](/guides/data-center/permissions/grants/), directly or through a [group](/guides/data-center/permissions/groups/). Anyone with a grant other than **NoAccess** can sign in and sees only what their roles allow. Two superusers don't need grants: each node's own `admin`, and `root@pam`.
 
-![Users table listing admin, alex, randy, priya and the Company SSO realm user jamie@company with their scope, e-mail and creation time](./permissions-users-overview.webp)
+PAM users aren't listed here. They're Unix accounts, managed under [Authentication → PAM Users](/guides/node/authentication/users/pam/) on each node, and you can still grant them roles as `name@pam`.
 
-| Column | Shows |
-| --- | --- |
-| **Name** | The username. Realm users are shown as `name@realm`. |
-| **Scope** | **Cluster** for a user that exists on every node, or **`<node>` only** for an account that exists only on the node you are viewing. Realm users carry a badge with their realm's label, and locked users a **LOCKED** badge. |
-| **E-Mail** | The user's e-mail address, or `-`. |
-| **Last Usage** | The last sign-in, or **Never**. |
-| **Created At** | When the account was created on this node. |
+Opening the page, and changing users, needs the **User.Modify** privilege on `/access`. Only a superuser can change `admin`.
+
+<ModeImage
+  commander={overview}
+  zen={overviewZen}
+  alt="Users table searched for docs, listing docs-alex, docs-priya and docs-user with their email, last sign-in and creation time"
+  zenAlt="Zen Users page searched for docs, listing Alex Rivera, Priya Shah and Docs User with how they sign in, their access, last sign-in and status"
+/>
+
+<Commander inline>Each row shows the user's **Name**, with badges for a realm, **2FA**, or **Locked**, their **Email**, **Last Sign-In**, and **Created At**.</Commander><Zen inline>Each row shows the user, with their username and email, how they sign in under **Sign-In**, the roles they hold under **Access**, their **Last Sign-In**, and whether they're **Active** or **Locked**.</Zen> In a cluster, **Available On** shows **All Nodes** for a shared account, or the one node an account exists on.
 
 ## Users in a cluster
 
-In a cluster, a Sylve user created on any node is shared: every node gets the same account with the same password, so its **Scope** is **Cluster**. Changing or deleting it applies on every node. Realm users are always cluster-wide.
+In a cluster, a Sylve user is shared: every node gets the same account with the same password, and changing or deleting it applies on every node. Accounts that existed on a node before it joined are shared too, once the cluster accepts them. Realm users are always cluster-wide.
 
-Accounts that existed on a node before it joined, such as the built-in `admin`, stay on that node and show **`<node>` only**. If a shared user later takes the same name, the node's own account keeps its name locally and shows **`<node>` only, name taken**.
+Some accounts stay on one node:
+
+- Each node's `admin`.
+- An account whose name the cluster already has. It can't sign in, and <Commander inline>shows as **name taken**</Commander><Zen inline>shows **No Access**, with the reason under **Available On**</Zen>. Rename it, or delete it so the shared account can sign in on that node.
+
+Passkeys belong to one node. Two-factor authentication and locks follow a shared account to every node.
 
 ## Create a user
 
-Select **New** and fill in the form.
+<Commander inline>Select **New**, fill in the form, then select **Create**.</Commander><Zen inline>Select **New User**, fill in the form, then select **Create User**.</Zen>
 
 | Field | Description |
 | --- | --- |
-| **Full Name** | Optional display name. |
-| **Username** | Letters, digits and the usual username characters. Reserved names and names already in use are rejected. |
-| **E-Mail** | Optional. |
-| **Password** / **Confirm Password** | At least 8 characters and at most 72 bytes. |
-| **Fat Finger Protection** | Ask for confirmation before stopping, shutting down or restarting VMs and jails. |
+| **Full Name** | Optional. <Zen inline>Shown instead of the username.</Zen><Commander inline>Shown in Zen instead of the username.</Commander> |
+| **Username** | Up to 32 lowercase letters, digits, `-`, and `_`, starting with a letter or `_`; it may end with `$`. `root`, `admin`, and `superuser` are reserved, and the name can't already be in use. |
+| **Email** | Optional. |
+| **Password** and **Confirm Password** | 8 to 72 bytes. Most characters take one byte. |
+| **Fat Finger Protection** | Asks before stopping, shutting down, or restarting a VM or jail. |
 
-![Create User dialog for Sam Rivera with username sam, an e-mail address and a password](./permissions-users-create.webp)
+<ModeImage
+  commander={create}
+  zen={createZen}
+  alt="Create User dialog for Sam Rivera with the username sam, the email sam@example.com, and a password"
+  zenAlt="Zen New User dialog for Sam Rivera with the username sam, the email sam@example.com, a password, and Fat Finger Protection"
+/>
 
-Select **Create**. Then add the user to a [group](/guides/data-center/permissions/groups/) or give them a grant.
+Then add the user to a [group](/guides/data-center/permissions/groups/), or give them a [grant](/guides/data-center/permissions/grants/).
 
-## Edit a user
+## Manage a user
 
-Select a Sylve user, then select **Edit** to change their name, e-mail, password or Fat Finger Protection. Changing your own username or password ends your sessions, so you sign in again.
+<Commander inline>Select a user to use the toolbar.</Commander><Zen inline>Open a user's **…** menu. Selecting their name opens **Edit**.</Zen> An action you can't use is <Commander inline>greyed out or hidden</Commander><Zen inline>greyed out, and says why</Zen>.
 
-**Passkeys** lists the selected user's passkeys. Existing passkeys can be deleted. Registering a new one is available only for administrators with Sylve credentials.
+<ModeImage
+  commander={actions}
+  zen={actionsZen}
+  alt="Users toolbar with docs-alex selected, showing Edit, Lock, Delete, Passkeys, and 2FA"
+  zenAlt="Zen action menu for Alex Rivera with Edit, Passkeys, 2FA, Lock, and Delete"
+/>
 
-## Lock a realm user
-
-A realm user's name, profile and credentials come from their provider, so they cannot be edited here. Select the user, then select **Lock** to stop them from signing in, or **Unlock** to allow it again.
-
-![Realm user jamie@company selected, with the Lock and Delete actions shown](./permissions-users-realm-user.webp)
+- **Edit** changes a Sylve user's name, email, password, and Fat Finger Protection. A realm user's name, email, and password come from their provider, so only Fat Finger Protection can be changed. Renaming a user or changing their password signs them out everywhere; if it's your own account, you sign in again. `admin` can't be renamed. To set another user's password, or add a passkey or two-factor authentication to their account, you need to hold everything they hold.
+- <Commander inline>**Passkeys**</Commander><Zen inline>**Passkeys…**</Zen> lists the user's passkeys on this node, and lets you add or remove one. Only accounts with a Sylve password that can sign in can have passkeys.
+- <Commander inline>**2FA**</Commander><Zen inline>**2FA…**</Zen> sets up two-factor authentication for a Sylve user, makes new recovery codes, resets it, or unlocks a user who was blocked after too many failed codes.
+- <Commander inline>**Lock** stops a user from signing in, and signs them out; **Unlock** lets them in again.</Commander><Zen inline>**Lock…** stops a user from signing in, and signs them out; **Unlock** lets them in again.</Zen> `admin` and your own account can't be locked.
 
 ## Delete a user
 
-Select a user, then select **Delete** and confirm. Their grants are removed with them, so a user created later under the same name starts with no access.
+<Commander inline>Select the user, then **Delete**, and confirm.</Commander><Zen inline>Select **Delete** in the user's menu, then **Delete User**.</Zen> `admin` and your own account can't be deleted.
 
-:::caution
-Deleting a shared user deletes it on every node in the cluster, not only the one you are viewing.
-:::
+<ModeImage
+  commander={remove}
+  zen={removeZen}
+  alt="Confirmation asking to permanently delete the user docs-priya"
+  zenAlt="Zen Delete Priya Shah dialog explaining that docs-priya is removed from every node, along with their passkeys, grants, and group memberships"
+/>
 
-`admin` and `root` cannot be deleted.
+Deleting a user removes their grants, group memberships, passkeys, two-factor authentication, and sessions, so a user created later with the same name starts with no access. A shared user is deleted from every node. Their files and Unix account on the host aren't touched.
 
-![Delete confirmation for the user priya](./permissions-users-delete.webp)
+- A realm user that creates accounts on sign-in comes back at their next sign-in, with no access.
+- Deleting a node's own account whose name the cluster already has keeps the grants, because they belong to the shared account of that name, which can then sign in on that node.
