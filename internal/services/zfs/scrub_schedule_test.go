@@ -326,16 +326,31 @@ func TestPoolScrubManualStartsOnIndependentPools(t *testing.T) {
 }
 
 func TestPoolScrubCatchupAndCoalescing(t *testing.T) {
-	for _, age := range []time.Duration{23 * time.Hour, 25 * time.Hour} {
-		t.Run(age.String(), func(t *testing.T) {
+	midMonth := time.Date(2026, time.June, 15, 12, 0, 0, 0, time.Local)
+	newYear := time.Date(2027, time.January, 1, 12, 51, 22, 0, time.Local)
+	for _, tt := range []struct {
+		name string
+		now  time.Time
+		age  time.Duration
+		want time.Time
+	}{
+		{"due within a day", midMonth, 23 * time.Hour, midMonth.Add(-23 * time.Hour)},
+		{"due over a day ago", midMonth, 25 * time.Hour, time.Time{}},
+		{"due over a day ago with a newer occurrence", newYear, 25 * time.Hour, time.Date(2027, time.January, 1, 3, 0, 0, 0, time.Local)},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
 			s, b := newPoolScrubTestService(t)
-			createDuePoolScrub(t, s, "101", b.now.Add(-age))
+			b.now = tt.now
+			createDuePoolScrub(t, s, "101", b.now.Add(-tt.age))
 			if err := s.runPoolScrubTick(t.Context(), b.now); err != nil {
 				t.Fatal(err)
 			}
 			runs, _ := s.ListPoolScrubRuns(t.Context(), "101")
-			if age < poolScrubCatchupWindow && len(b.starts) != 1 || age > poolScrubCatchupWindow && (len(b.starts) != 0 || runs[0].Status != "missed") {
-				t.Fatalf("catchup: starts=%v runs=%+v", b.starts, runs)
+			missed := tt.want.IsZero() && len(b.starts) == 0 && len(runs) == 1 && runs[0].Status == "missed"
+			started := !tt.want.IsZero() && len(b.starts) == 1 && len(runs) == 1 &&
+				runs[0].ScheduledFor != nil && runs[0].ScheduledFor.Equal(tt.want)
+			if !missed && !started {
+				t.Fatalf("catchup: starts=%v runs=%+v, want a run for %s", b.starts, runs, tt.want)
 			}
 		})
 	}
