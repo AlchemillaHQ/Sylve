@@ -2,79 +2,96 @@
 
 [![Discord](https://img.shields.io/discord/1075365732143071232?label=Discord&logo=discord&color=5865F2)](https://chat.sylve.io)
 [![CI](https://github.com/AlchemillaHQ/Sylve/actions/workflows/ci.yaml/badge.svg)](https://github.com/AlchemillaHQ/Sylve/actions/workflows/ci.yaml)
-[![Documentation](https://img.shields.io/badge/docs-sylve.io-blue)](https://sylve.io/docs)
+[![Documentation](https://img.shields.io/badge/Documentation-sylve.io-blue)](https://sylve.io/docs)
+[![Release](https://img.shields.io/github/v/release/AlchemillaHQ/Sylve?label=release)](https://github.com/AlchemillaHQ/Sylve/releases)
+[![License](https://img.shields.io/badge/license-BSD--2--Clause-green)](LICENSE)
 
 https://github.com/user-attachments/assets/61ed410e-58f6-405f-80da-c4a6bcb469b8
 
-Sylve is an open-source infrastructure management platform built for FreeBSD. It brings **Bhyve virtual machines**, **FreeBSD Jails**, **ZFS storage**, networking, firewalling, backups, and clustered operations into one modern web interface. It provides a streamlined, FreeBSD-native alternative to managing each subsystem by hand.
+Sylve is an open-source web interface for running FreeBSD servers. It manages **Bhyve virtual machines**, **jails**, **Podman containers**, **ZFS storage**, networking and firewalling, and brings several hosts together in a **cluster** with backups, replication and failover. Each part of the system stays FreeBSD-native: Sylve drives the tools FreeBSD already has, so you don't have to configure each one by hand.
 
-The backend is written in **Go**, while the frontend is built with **SvelteKit**.
+The backend is written in **Go** and the frontend in **SvelteKit**.
 
-**Documentation:** [sylve.io/docs](https://sylve.io/docs) | **Latest release notes:** [Sylve v0.3.0](https://github.com/AlchemillaHQ/Sylve/blob/master/docs/changelogs/v0.3.0.md)
+**[Documentation](https://sylve.io/docs)** · **[Getting Started](https://sylve.io/getting-started/)** · **[Release notes for v0.3.2](docs/changelogs/v0.3.2.md)** · **[Discord](https://chat.sylve.io)**
+
+## Two interfaces
+
+Sylve has two interfaces over the same features, and you can switch between them at any time from the user menu.
+
+| Commander | Zen |
+| --- | --- |
+| ![Commander: a resource tree of the data center, nodes and guests on the left, and the node Summary with usage meters and charts](docs/app-docs/src/content/docs/getting-started-assets/interface-modes.webp) | ![Zen: a sidebar of sections and the node Summary as a dashboard of CPU, memory, network, storage and workload panels](docs/app-docs/src/content/docs/getting-started-assets/interface-modes-zen.webp) |
+| A resource tree, context menus and a task log, familiar if you have used Proxmox VE. | A sidebar of sections and dashboard pages, familiar if you have used TrueNAS. |
 
 ## Features
 
 | Area | Highlights |
 | --- | --- |
-| **Virtualization** | Bhyve VMs, FreeBSD Jails, templates, snapshots, consoles, passthrough, and staged migration |
-| **Storage** | ZFS management, backups, early-access replication, S.M.A.R.T., Samba, and iSCSI |
-| **Networking** | Switches, VLANs, DHCP, routing, PF firewall and NAT, WireGuard, and mDNS |
-| **Security and services** | Authentication, certificates, Let's Encrypt, Dynamic DNS, notifications, and auditing |
-| **Operations** | Clustering, dashboards, telemetry, workload activity, and local CLI and console tooling |
+| **Virtual machines** | Bhyve through libvirt, UEFI boot with experimental legacy BIOS support (CSMWrap), virtual TPMs, PCI passthrough, cloud-init templates, VNC and serial consoles, snapshots, and migration between nodes |
+| **Jails** | FreeBSD and Linux jails, templates, package management, resource limits, snapshots, and migration |
+| **Containers** | Podman containers and stacks, an app catalog, private registries, and image update checks |
+| **Storage** | ZFS pools and datasets, disks and S.M.A.R.T., a file explorer, Samba, NFS, and iSCSI |
+| **Networking** | Switches with VLAN filtering, DHCP and DNS, routes, the PF firewall and NAT, WireGuard, and mDNS |
+| **Clustering** | Clusters over mutual TLS, scheduled ZFS backups to SSH targets, and replication with automatic failover and fencing |
+| **Access** | Role-based permissions, OpenID Connect and PAM sign-in, passkeys, two-factor authentication, Active Directory and Kerberos, and an audit log |
+| **Operations** | Dashboards and metrics, notifications, certificates with Let's Encrypt, Dynamic DNS, a web terminal, and the `sylve` CLI |
 
-## Requirements
+## Installation
 
-- **FreeBSD 15.0 or newer** with a configured system hostname.
-- A **ZFS pool** when managing virtual machines or Jails. ZFS remains recommended for other deployments.
-- **libvirt 12.5.0 or newer** when managing virtual machines. Jail-only and non-virtualization installations do not require libvirt.
+### New host: the ISO installer (recommended)
 
-## Quick start
+[Download the FreeBSD + Sylve 15-STABLE installer](https://github.com/AlchemillaHQ/Sylve/releases/download/tip/FreeBSD%2BSylve-15-STABLE-Installer-amd64.iso) and boot it. It installs FreeBSD, Sylve and the recommended packages, sets up ZFS or UFS storage with optional GELI encryption, and creates the first network switch. It runs on amd64 with BIOS or UEFI, and supports [unattended installs](installer/docs/autoinstall.md).
+
+When the host reboots, open `https://<host>:8181` and sign in with the administrator account you set in the installer.
+
+### Existing FreeBSD host
 
 Install the package, enable the service, and start it:
 
-```bash
+```sh
 pkg install sylve
 service sylve enable
 service sylve start
 ```
 
+Or build the port instead: `cd /usr/ports/sysutils/sylve && make install clean`.
 
-> `pkg install sylve` installs Sylve itself. Optional feature packages such as `libvirt`, `samba4XX`, `dnsmasq`, `podman`, and `cni-dnsname` are not pulled in; install the ones you need for your workloads.
+The package installs Sylve itself, without optional dependencies. Install the packages for the features you use, or all of them:
 
-Alternatively, install it from the FreeBSD Ports Collection:
-
-```bash
-cd /usr/ports/sysutils/sylve && make install clean
+```sh
+pkg install libvirt bhyve-firmware swtpm qemu-tools samba423 dnsmasq podman cni-dnsname
 ```
 
-Open `https://<host>:8181` in your browser. A fresh package installation uses `admin` as both the username and password; change these credentials before exposing the node to an untrusted network.
+| Packages | Needed for |
+| --- | --- |
+| `libvirt`, `bhyve-firmware`, `swtpm`, `qemu-tools` | Virtual machines |
+| `samba4XX` | SMB shares |
+| `dnsmasq` | Managed DHCP and DNS |
+| `podman`, `cni-dnsname` | Containers |
 
-For installation details, dependencies, configuration, and first-workload guides, see [Getting Started](https://sylve.io/getting-started/).
+Open `https://<host>:8181` and sign in as `admin` with password `admin`. Change the password before exposing the host to an untrusted network.
 
-For a guided installation of FreeBSD and Sylve onto a target system, see the
-[live-media installer](installer/README.md).
+For configuration, first workloads and the other installation methods, see [Getting Started](https://sylve.io/getting-started/).
 
 ## Building from source
 
-On FreeBSD, with Git, Go, Node.js, and npm installed:
+On FreeBSD, with Git, Go, Node.js and npm installed (`pkg install git-lite go node npm`):
 
 ```sh
 git clone https://github.com/AlchemillaHQ/Sylve.git
 cd Sylve
-make build
+make
 ```
 
-On amd64, build and test targets and `air` download the CSMWrap helper from `tip` when
-missing, without jq, submodules, or ISO packaging tools. Staged helpers are reused
-offline; `make csmwrap-download` refreshes them. For direct `go build` or `go test`
-invocations, run `make csmwrap-assets` first. The helper may differ from your checkout.
+The `sylve` binary is written to `bin/`. On amd64, the first build downloads the CSMWrap boot helper; see the [CSMWrap instructions](third-party/csmwrap/README.md) to build it from source instead. To build the ISO, see the [installer README](installer/README.md).
 
-`make csmwrap` builds the pinned helper from source instead. See the
-[CSMWrap instructions](third-party/csmwrap/README.md) for prerequisites and CI behavior.
+## Contributing
+
+Contributions are welcome. Read the [contributor guide](https://sylve.io/guides/contributing/code-contributions/) and the [LLM policy](docs/LLM_POLICY.md) before opening a pull request, and join us on [Discord](https://chat.sylve.io) for questions.
 
 ## Sponsors
 
-We're proud to be sponsored by:
+Sylve is sponsored by:
 
 <p align="center">
   <a href="https://freebsdfoundation.org"><picture><source media="(prefers-color-scheme: dark)" srcset="./docs/sponsors/FreeBSD-White.png"><img src="./docs/sponsors/FreeBSD-Red.png" alt="FreeBSD Foundation" width="200"/></picture></a>
@@ -84,20 +101,8 @@ We're proud to be sponsored by:
   <a href="https://iptechnics.com"><picture><source media="(prefers-color-scheme: dark)" srcset="./docs/sponsors/IP-Technics-White.png"><img src="./docs/sponsors/IP-Technics-Dark.png" alt="IPTechnics" width="150"/></picture></a>
 </p>
 
-- [https://freebsdfoundation.org](https://freebsdfoundation.org)
-- [https://alchemilla.io](https://alchemilla.io)
-- [https://iptechnics.com](https://iptechnics.com)
-
-You can also support the project by sponsoring us on GitHub:
-
-[https://github.com/sponsors/AlchemillaHQ](https://github.com/sponsors/AlchemillaHQ)
-
-## Contributing
-
-Contributions are welcome. Please read the [contributor guide](https://sylve.io/guides/contributing/code-contributions/) before submitting a pull request.
+You can also support the project through [GitHub Sponsors](https://github.com/sponsors/AlchemillaHQ).
 
 ## License
 
-This project is licensed under the **BSD 2-Clause License**.
-
-See the [LICENSE](LICENSE) file for details.
+Sylve is licensed under the [BSD 2-Clause License](LICENSE).
