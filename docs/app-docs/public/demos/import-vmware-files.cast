@@ -1,0 +1,11 @@
+{"version":2,"width":112,"height":30,"timestamp":1798822556,"idle_time_limit":2.0,"env":{"SHELL":"/bin/sh"}}
+[0.005948, "o", "\u001b[1;34m~/vmware/Alpine\u001b[0m $ "]
+[0.650749, "o", "l"]
+[0.675443, "o", "s"]
+[0.694444, "o", " "]
+[0.716702, "o", "-"]
+[0.738173, "o", "l"]
+[0.758518, "o", "h"]
+[0.780539, "o", "\r\n"]
+[1.125695, "o", "total 94 MB\r\n-rw-r--r--  1 root wheel  132M Jan  1 22:25 Alpine-s001.vmdk\r\n-rw-r--r--  1 root wheel   27M Jan  1 22:25 Alpine-s002.vmdk\r\n-rw-r--r--  1 root wheel  512B Jan  1 22:25 Alpine.vmdk\r\n-rw-r--r--  1 root wheel  496B Jan  1 22:25 Alpine.vmx\r\n"]
+[2.330421, "o", "\u001b[1;34m~/vmware/Alpine\u001b[0m $ "]

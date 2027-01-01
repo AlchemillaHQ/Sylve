@@ -3,20 +3,32 @@ title: Import a VMware VM
 description: Convert a VMware VMDK and import the virtual machine into Sylve.
 ---
 
-import createImportsDataset from "./import-vmware-create-imports-dataset.webp";
-import createAdvanced from "./import-vmware-create-advanced.webp";
-import createHardware from "./import-vmware-create-hardware.webp";
-import createNetwork from "./import-vmware-create-network.webp";
-import createStorage from "./import-vmware-create-storage.webp";
-import fileExplorerReady from "./import-vmware-file-explorer-ready.webp";
-import fileExplorerUpload from "./import-vmware-file-explorer-upload.webp";
-import firstBoot from "./import-vmware-first-boot.webp";
-import importRawDisk from "./import-vmware-import-raw-disk.webp";
-import storageReady from "./import-vmware-storage-ready.webp";
+import AsciinemaPlayer from '../../../../../components/AsciinemaPlayer.astro';
+import { Commander, ModeImage, Zen } from '@/components/ui-mode';
+import createImportsDataset from './import-vmware-create-imports-dataset.webp';
+import createImportsDatasetZen from './import-vmware-create-imports-dataset-zen.webp';
+import createAdvanced from './import-vmware-create-advanced.webp';
+import createAdvancedZen from './import-vmware-create-advanced-zen.webp';
+import createHardware from './import-vmware-create-hardware.webp';
+import createHardwareZen from './import-vmware-create-hardware-zen.webp';
+import createNetwork from './import-vmware-create-network.webp';
+import createNetworkZen from './import-vmware-create-network-zen.webp';
+import createStorage from './import-vmware-create-storage.webp';
+import createStorageZen from './import-vmware-create-storage-zen.webp';
+import fileExplorerReady from './import-vmware-file-explorer-ready.webp';
+import fileExplorerReadyZen from './import-vmware-file-explorer-ready-zen.webp';
+import fileExplorerUpload from './import-vmware-file-explorer-upload.webp';
+import fileExplorerUploadZen from './import-vmware-file-explorer-upload-zen.webp';
+import firstBoot from './import-vmware-first-boot.webp';
+import firstBootZen from './import-vmware-first-boot-zen.webp';
+import importRawDisk from './import-vmware-import-raw-disk.webp';
+import importRawDiskZen from './import-vmware-import-raw-disk-zen.webp';
+import storageReady from './import-vmware-storage-ready.webp';
+import storageReadyZen from './import-vmware-storage-ready-zen.webp';
 
-This guide imports an existing VMware virtual machine into Sylve. It uses an Alpine Linux VM with a split VMDK as the example, but the same workflow applies to many Linux and BSD guests.
+This guide imports an existing VMware virtual machine into Sylve. It uses an Alpine Linux VM with a split VMDK as the example, but the same workflow applies to many Linux and BSD guests. The recordings and screenshots use a 4 GiB example disk; yours may be larger.
 
-The process moves the virtual disk and recreates the virtual hardware. VMware configuration, snapshots, suspended memory, and NVRAM are not imported automatically.
+The process moves the virtual disk and recreates the virtual hardware. VMware configuration, snapshots, suspended memory, and NVRAM are not imported.
 
 :::caution[Keep the original VM]
 Work from a copy and keep the original VMware VM unchanged until the imported VM boots, has working networking, and passes application checks. A migration mistake can leave the only useful copy difficult to recover.
@@ -24,40 +36,28 @@ Work from a copy and keep the original VMware VM unchanged until the imported VM
 
 ## Prepare Sylve and host networking
 
-Follow [Simple Virtual Machine](/guides/one-shot-guides/simple-virtual-machine/) through [Create a Standard Switch](/guides/one-shot-guides/simple-virtual-machine/#create-a-standard-switch). This installs and initializes Sylve, enables Virtualization, and creates the network switch used by the imported VM.
+Follow [Simple Virtual Machine](/guides/one-shot-guides/simple-virtual-machine/) through [Create a Standard Switch](/guides/one-shot-guides/simple-virtual-machine/#create-a-standard-switch). This installs and initializes Sylve, enables virtualization, and creates the network switch used by the imported VM.
 
 Stop before **Download the Debian installer**. This migration uses the existing VMware disk instead of an installer ISO.
 
 ## Understand the VMware files
 
-A VMware directory can contain configuration, firmware state, logs, snapshots, and one or more virtual-disk files. The example directory contains:
+A VMware directory can contain configuration, firmware state, logs, snapshots, and one or more virtual-disk files. The example directory holds a split disk and its configuration:
 
-```bash
-hayzam-pc :: ~/vmware/Alpine » ls -lh
-total 252M
--rw-rw-r-- 1 hayzam hayzam 7.7K Aug 24 13:10 Alpine-0.scoreboard
--rw------- 1 hayzam hayzam 265K Aug 24 13:12 Alpine.nvram
--rw------- 1 hayzam hayzam 7.0M Aug 24 13:12 Alpine-s001.vmdk
--rw------- 1 hayzam hayzam 124M Aug 24 13:12 Alpine-s002.vmdk
--rw------- 1 hayzam hayzam 128K Aug 24 13:12 Alpine-s003.vmdk
--rw-rw-r-- 1 hayzam hayzam 7.9K Aug 24 13:12 Alpine.scoreboard
--rw------- 1 hayzam hayzam  536 Aug 24 13:11 Alpine.vmdk
--rw-r--r-- 1 hayzam hayzam    0 Aug 24 13:10 Alpine.vmsd
--rwxr-xr-x 1 hayzam hayzam 2.6K Aug 24 13:12 Alpine.vmx
--rw-r--r-- 1 hayzam hayzam  261 Aug 24 13:10 Alpine.vmxf
--rw-r--r-- 1 hayzam hayzam 180K Aug 24 13:10 vmware-0.log
--rw-r--r-- 1 hayzam hayzam 218K Aug 24 13:12 vmware.log
-hayzam-pc :: ~/vmware/Alpine » 
-```
+<AsciinemaPlayer
+  src="/demos/import-vmware-files.cast"
+  title="Listing a VMware VM directory with Alpine.vmx, the Alpine.vmdk descriptor, and its two extents."
+  rows={10}
+/>
 
 | File | Purpose |
 | --- | --- |
 | `Alpine.vmx` | Describes the VMware virtual hardware, including firmware, CPU, memory, disks, and network adapters. Use it as a reference when recreating the VM in Sylve. |
-| `Alpine.nvram` | Contains VMware firmware state and stored UEFI variables. Sylve does not import this file and creates new UEFI variable storage instead. |
-| `Alpine.vmdk` | Small disk descriptor that records the disk geometry and references the split extent files. Use this descriptor as the `qemu-img` conversion source. |
+| `Alpine.nvram` | If present, holds VMware firmware state and stored UEFI variables. Sylve doesn't import it, and creates new UEFI variable storage instead. |
+| `Alpine.vmdk` | A small disk descriptor that records the disk geometry and references the split extent files. Use it as the `qemu-img` conversion source. |
 | `Alpine-s001.vmdk` and later | Hold the actual virtual-disk data. Keep every referenced extent beside `Alpine.vmdk` while converting it. |
 
-Do not upload or convert only an extent such as `Alpine-s001.vmdk`. Run conversion against the descriptor, `Alpine.vmdk`, while every referenced extent remains beside it.
+Don't upload or convert only an extent such as `Alpine-s001.vmdk`. Run the conversion against the descriptor, `Alpine.vmdk`, while every referenced extent remains beside it.
 
 ## Prepare the VMware VM
 
@@ -65,290 +65,226 @@ Before conversion:
 
 1. Shut the guest operating system down cleanly.
 2. Confirm that VMware shows the VM as powered off, not suspended.
-3. Delete or consolidate VMware snapshots so the descriptor represents the state you intend to migrate.
+3. Delete or consolidate VMware snapshots, so the descriptor represents the state you intend to migrate.
 4. Copy the complete VM directory to a safe working location.
-5. Do not start the original VM again after the final conversion if both systems could use the same identity, addresses, or application data.
+5. Don't start the original VM again after the final conversion if both systems could use the same identity, addresses, or application data.
 
 A scoreboard or lock file left by a running VMware process is a sign that the source may still be in use. Close VMware and confirm that the VM is fully stopped before continuing.
 
 ## Record the original configuration
 
-Inspect the settings that must be recreated in Sylve:
+Read the settings that must be recreated in Sylve from the `.vmx` file:
 
-```bash
-hayzam-pc :: ~/vmware/Alpine » grep -E '^(firmware|memsize|numvcpus|ethernet0\.virtualDev|ethernet0\.addressType|ethernet0\.address|scsi0\.virtualDev|(scsi|sata|ide|nvme)[0-9]+:[0-9]+\.fileName)' Alpine.vmx
-numvcpus = "4"
-memsize = "4096"
-nvme0:0.fileName = "Alpine.vmdk"
-sata0:1.fileName = "/home/hayzam/Downloads/alpine-virt-3.24.1-x86_64.iso"
-ethernet0.addressType = "generated"
-ethernet0.virtualDev = "e1000"
-firmware = "efi"
-hayzam-pc :: ~/vmware/Alpine » 
-```
-
-Interpret the example before recreating its hardware:
+<AsciinemaPlayer
+  src="/demos/import-vmware-vmx.cast"
+  title="Reading firmware, vCPUs, memory, disks, and the network adapter from Alpine.vmx with grep."
+  rows={12}
+/>
 
 | Result | Meaning for the Sylve VM |
 | --- | --- |
+| `firmware = "efi"` | A UEFI guest. Keep Sylve's UEFI firmware. If the line is missing, the guest boots with legacy BIOS; see below. |
 | `numvcpus = "4"` | Recreate four vCPUs. A simple layout is one socket, four cores, and one thread per core. |
 | `memsize = "4096"` | Allocate 4 GiB of memory. |
 | `nvme0:0.fileName = "Alpine.vmdk"` | `Alpine.vmdk` is the active boot-disk descriptor to convert. |
-| `sata0:1.fileName = "...alpine-virt-3.24.1-x86_64.iso"` | VMware still has an installer ISO attached. It is not part of the boot-disk conversion and does not need to be imported. |
-| `ethernet0.addressType = "generated"` | VMware generated the MAC address, so Sylve can generate a new managed MAC unless the guest configuration depends on the old value. |
-| `ethernet0.virtualDev = "e1000"` | Use E1000 for the first Sylve boot to minimize network-driver changes. |
-| No `firmware = "efi"` result | Treat the source as a legacy BIOS guest until its boot mode is verified. It will need conversion to UEFI before import. |
+| `sata0:1.fileName = "...alpine-virt-3.24.1-x86_64.iso"` | VMware still has an installer ISO attached. It isn't part of the boot disk, and doesn't need to be imported. |
+| `ethernet0.addressType = "generated"` | VMware generated the MAC address, so Sylve can generate a new one unless the guest depends on the old value. |
+| `ethernet0.virtualDev = "e1000"` | Use E1000 for the first Sylve boot, to minimize network-driver changes. |
 
 :::caution[Legacy BIOS guests]
-Sylve on amd64 provides UEFI firmware but not VMware legacy BIOS or UEFI CSM. A VMware guest installed for legacy BIOS may not boot directly after import. Convert the guest to UEFI while it is still recoverable in VMware, or plan to repair its partitioning and bootloader from suitable rescue media.
+Sylve's default firmware is UEFI. For a guest installed for legacy BIOS, choose <Commander inline>**UEFI + CSMWrap (Experimental)**</Commander><Zen inline>**UEFI + CSM**</Zen> as the firmware when you create the VM. It needs at least two vCPUs and a free PCI slot 9, and turns on **Ignore Unimplemented MSRs**; see [VM creation](/guides/node/virtual-machines/creation/). If the guest still doesn't boot, convert it to UEFI while it's still recoverable in VMware.
 :::
 
 ## Convert the split VMDK
 
-Install `qemu-img` on the computer holding the VMware directory. On Debian or Ubuntu it is provided by `qemu-utils`. Other operating systems may package it under a different name.
+Install `qemu-img` on the computer holding the VMware directory. On Debian or Ubuntu it's in `qemu-utils`; on FreeBSD, in `qemu-tools`.
 
-From the directory containing the descriptor and every extent, run `qemu-img info Alpine.vmdk` to inspect the active disk. Substitute the descriptor recorded from `Alpine.vmx` if it differs:
+From the directory holding the descriptor and every extent, run `qemu-img info` on the descriptor recorded from the `.vmx` file:
 
-```bash
-hayzam-pc :: ~/vmware/Alpine » qemu-img info Alpine.vmdk
-image: Alpine.vmdk
-file format: vmdk
-virtual size: 8 GiB (8589934592 bytes)
-disk size: 251 MiB
-cluster_size: 65536
-Format specific information:
-    cid: 2583358334
-    parent cid: 4294967295
-    create type: twoGbMaxExtentSparse
-    extents:
-        [0]:
-            virtual size: 4261412864
-            filename: Alpine-s001.vmdk
-            cluster size: 65536
-            format: SPARSE
-        [1]:
-            virtual size: 4261412864
-            filename: Alpine-s002.vmdk
-            cluster size: 65536
-            format: SPARSE
-        [2]:
-            virtual size: 67108864
-            filename: Alpine-s003.vmdk
-            cluster size: 65536
-            format: SPARSE
-Child node '/extents.2':
-    filename: Alpine-s003.vmdk
-    protocol type: file
-    file length: 128 KiB (131072 bytes)
-    disk size: 50.1 MiB
-Child node '/extents.1':
-    filename: Alpine-s002.vmdk
-    protocol type: file
-    file length: 124 MiB (129957888 bytes)
-    disk size: 150 MiB
-Child node '/extents.0':
-    filename: Alpine-s001.vmdk
-    protocol type: file
-    file length: 7 MiB (7340032 bytes)
-    disk size: 50.5 MiB
-Child node '/file':
-    filename: Alpine.vmdk
-    protocol type: file
-    file length: 1 KiB (1024 bytes)
-    disk size: 4 KiB
-hayzam-pc :: ~/vmware/Alpine »
-```
+<AsciinemaPlayer
+  src="/demos/import-vmware-vmdk-info.cast"
+  title="qemu-img info on Alpine.vmdk, a twoGbMaxExtentSparse disk with a 4 GiB virtual size and two extents."
+  rows={30}
+/>
 
-This confirms that `Alpine.vmdk` is a split sparse disk backed by all three extent files. Its current VMware data occupies about 251 MiB, but its virtual size is 8 GiB. The converted RAW file therefore has an 8 GiB logical size, and the browser upload processes the full 8 GiB.
+This confirms that `Alpine.vmdk` is a split sparse disk backed by both extent files. Its data takes about 94 MiB, but its **virtual size** is 4 GiB. The converted RAW file has that logical size, and the browser upload sends all of it, so note the virtual size: it sets the upload size and the space the managed copy needs.
 
-Note the **virtual size**. It determines the logical size that the browser must upload and the space required for the managed RAW disk copy.
+Convert the descriptor and its extents into one RAW disk, then check the result:
 
-Convert the descriptor and its referenced extents into one RAW disk:
+<AsciinemaPlayer
+  src="/demos/import-vmware-convert.cast"
+  title="qemu-img convert from Alpine.vmdk to Alpine.raw with progress, then qemu-img info on the 4 GiB RAW file."
+  rows={14}
+/>
 
-```bash
-hayzam-pc :: ~/vmware/Alpine » qemu-img convert -p -f vmdk -O raw Alpine.vmdk Alpine.raw
-    (100.00/100%)
-hayzam-pc :: ~/vmware/Alpine »
-```
-
-The `-p` option shows progress. `-f vmdk` identifies the source format, and `-O raw` creates the format required by the **Regular RAW file** option in **Advanced host import**.
-
-Verify the result by running `qemu-img info Alpine.raw`:
-
-```bash
-hayzam-pc :: ~/vmware/Alpine » qemu-img info Alpine.raw
-image: Alpine.raw
-file format: raw
-virtual size: 8 GiB (8589934592 bytes)
-disk size: 127 MiB
-Child node '/file':
-    filename: Alpine.raw
-    protocol type: file
-    file length: 8 GiB (8589934592 bytes)
-    disk size: 127 MiB
-hayzam-pc :: ~/vmware/Alpine » 
-```
-
-The RAW file's apparent size matches the complete virtual disk even when the file is sparse. Keep `Alpine.raw` until the imported VM has been verified.
+`-p` shows progress, `-f vmdk` names the source format, and `-O raw` creates the format Sylve imports. The RAW file's apparent size matches the whole virtual disk, even though the file is sparse. Keep `Alpine.raw` until the imported VM has been verified.
 
 ## Create a temporary import dataset
 
-Open **Storage → ZFS → Datasets → File Systems** and select **New**. Create a temporary filesystem named `imports` beneath `zroot`. Keep the default storage properties and leave **Quota** empty. If you set a quota, it must be larger than the RAW disk's 8 GiB logical size and leave enough room for the upload.
+<Commander inline>Open **Storage → ZFS → Datasets → File Systems** and select **New**. In **Create Filesystem**, enter `imports` as the **Name**, choose `zroot` as the **Parent**, and enter `/zroot/imports` as the **Custom Mount Point**. Keep the other defaults, leave **Quota** empty, and select **Create**.</Commander><Zen inline>Open **Storage → File Systems** and select **New File System**. Choose `zroot` as the **Parent**, enter `imports` as the **Name**, and enter `/zroot/imports` as the **Mount Point**. Keep the other defaults, leave **Quota** at **No limit**, and select **Create File System**.</Zen>
 
-This guide assumes its mountpoint is:
+If you set a quota, make it larger than the RAW disk's virtual size. Leaving the mount point empty also gives `/zroot/imports` when the pool is mounted at `/zroot`; this guide uses that path.
 
-```text
-/zroot/imports
-```
-
-Set **Custom Mount Point** to `/zroot/imports`. Use the actual mountpoint shown by Sylve when your pool is mounted somewhere else. The path must be absolute because **Advanced host import** reads an existing regular file from the node.
-
-<img
-  src={createImportsDataset.src}
-  alt="Create Filesystem dialog with imports beneath zroot, default storage properties, and /zroot/imports as the custom mountpoint"
+<ModeImage
+  commander={createImportsDataset}
+  zen={createImportsDatasetZen}
+  alt="Create Filesystem dialog with imports beneath zroot, default properties, and /zroot/imports as the custom mount point"
+  zenAlt="Zen New File System dialog with zroot as the parent, imports as the name, no quota, and /zroot/imports as the mount point"
 />
 
 ## Upload the RAW disk with File Explorer
 
-Open **Storage → Explorer**. File Explorer starts in the root directory, `/`, by default. For this example, first open `zroot`, then open `imports` to reach `/zroot/imports`. If you used a different custom mountpoint, navigate to that location instead.
+Open **Storage → Explorer**; it needs a superuser. It reopens the last folder you used, or `/` the first time. <Commander inline>Open `zroot`, then `imports`. Select **Add New**, then **Upload File**, and choose `Alpine.raw`.</Commander><Zen inline>Open `zroot`, then `imports`, or select the pencil and type `/zroot/imports`. Select **Upload** and choose `Alpine.raw`.</Zen>
 
-Select **Add New** then **Upload File** and upload `Alpine.raw`.
+The upload starts straight away. Wait until it shows **Upload complete**<Zen inline>, then select **Done**</Zen>. Don't select the **×** on a finished upload: that undoes it, and deletes the uploaded file.
 
-Wait for the browser upload to complete before closing the upload dialog. Then confirm that `/zroot/imports/Alpine.raw` appears in File Explorer.
-
-<img
-  src={fileExplorerUpload.src}
-  alt="File Explorer upload dialog at /zroot/imports showing the 8.59 GB Alpine.raw upload as complete"
+<ModeImage
+  commander={fileExplorerUpload}
+  zen={fileExplorerUploadZen}
+  alt="Upload Files dialog for /zroot/imports showing the 4.29 GB Alpine.raw upload as complete"
+  zenAlt="Zen Upload Files dialog for /zroot/imports showing the 4.29 GB Alpine.raw upload as complete, with 1 uploaded and Done"
 />
 
-<img
-  src={fileExplorerReady.src}
-  alt="File Explorer at /zroot/imports showing the uploaded Alpine.raw file"
+Confirm that `Alpine.raw` appears in `/zroot/imports`.
+
+<ModeImage
+  commander={fileExplorerReady}
+  zen={fileExplorerReadyZen}
+  alt="File Explorer at zroot › imports showing the uploaded Alpine.raw file"
+  zenAlt="Zen File Explorer at /zroot/imports listing Alpine.raw, 4 GiB, owned by root:wheel"
 />
 
 :::caution[If a large upload repeatedly fails]
-Sylve limits the size of each browser upload with `uploads.maxFileBytes` in `/usr/local/etc/sylve/config.json`. The default is 64 GiB. See [Configuration file](/getting-started/#configuration-file) for the configuration location and format. After changing the value, restart Sylve before trying the upload again.
+Sylve limits the size of each browser upload with `uploads.maxFileBytes` in `/usr/local/etc/sylve/config.json`. The default is 64 GiB. See [Configuration file](/getting-started/#configuration-file) for the format. After changing the value, restart Sylve before trying again.
 
-When Sylve is accessed through a reverse proxy, the proxy may enforce a smaller request-body limit or timeout. An upload that repeatedly stops or appears to restart can therefore fail at the proxy before Sylve receives the complete file. Increase the proxy's maximum request size and upload timeout as needed, or connect directly to Sylve for the transfer. The exact setting depends on the reverse-proxy software.
+When Sylve is behind a reverse proxy, the proxy may enforce a smaller request-body limit or timeout. Increase the proxy's maximum request size and upload timeout, or connect to Sylve directly for the transfer.
 :::
 
 :::caution[Sparse RAW files upload at their full logical size]
-`qemu-img` can create a sparse RAW file whose allocated space on the source computer is much smaller than its apparent size. A browser upload reads the complete logical file, including sparse ranges, so transfer time and node storage use are based on the virtual disk size rather than the smaller allocated size.
+A sparse RAW file can take far less space on disk than its apparent size, but a browser upload sends the complete logical file. Transfer time depends on the virtual disk size.
 
-This UI workflow is practical for the small Alpine example. For a large VMware disk, use a transfer method that preserves sparse files, such as `rsync --sparse`, or copy a compressed image to the node and decompress it there. The final import source must still be an uncompressed RAW regular file at a known absolute path.
+The browser upload is practical for a small disk. For a large VMware disk, use a transfer that preserves sparse files, such as `rsync --sparse`, or copy a compressed image to the node and decompress it there. The import source must still be an uncompressed RAW file at a known absolute path.
 :::
 
-The uploaded RAW file and its managed copy coexist temporarily because Sylve copies the source into managed VM storage. Allow free space for both complete files before starting.
+The uploaded file and its managed copy exist side by side for a while, because Sylve copies the file into managed VM storage. Allow free space for both.
 
 ## Create the VM definition
 
-Click on **Create VM** that's present on the top-right.
+<Commander inline>Select **Create VM** at the top right.</Commander><Zen inline>Open **Virtual Machines → Instances** and select **New VM**.</Zen>
 
-### Basic
+### Basics and storage
 
-Choose an unused VM ID and use a clear name such as `Alpine`. Add a description noting that the VM was imported from VMware.
+Choose an unused VM ID and a clear name, such as `Alpine-VMware`, and add a description noting that the VM was imported from VMware.
 
-### Storage
+<Commander inline>On **Storage**, select **No Storage**, and set **Installation Media** to **None**; it starts empty, and the VM can't be created until it's set.</Commander><Zen inline>On **Basics**, keep **Install Media** at **None**. On **Storage**, select **No Disk**.</Zen> The RAW disk is imported once the VM exists.
 
-Set **Storage Type** to **No Storage** and leave **Installation Media** set to **None**. The uploaded RAW disk will be imported after the VM definition exists.
-
-<img
-  src={createStorage.src}
+<ModeImage
+  commander={createStorage}
+  zen={createStorageZen}
   alt="Create Virtual Machine Storage tab with No Storage selected and Installation Media set to None"
+  zenAlt="Zen New VM dialog on the Storage step with No Disk selected"
 />
 
 ### Network
 
-Attach the VM to the switch that provides the required guest network. Select the Standard Switch created earlier when following this guide exactly. The example screenshot instead uses an existing Manual Switch named `WAN`.
+Connect the VM to the switch for the guest's network: the Standard Switch created earlier, `WAN` if you followed Simple Virtual Machine. The screenshots use a Standard Switch named `LAN`.
 
-Use **E1000** for the first boot when broad compatibility is more important than performance. Use **VirtIO** when the guest already has VirtIO network support. Alpine Linux normally supports VirtIO, but changing both hypervisor and device model at once can complicate troubleshooting.
+Keep <Commander inline>**Emulation Type**</Commander><Zen inline>**Emulation**</Zen> at **E1000** for the first boot when compatibility matters more than performance. Use **VirtIO** once the guest is known to support it; changing the hypervisor and the device model at the same time makes problems harder to trace.
 
-Leave **MAC Address** empty so Sylve generates a managed address. Reuse the VMware MAC only when the guest or surrounding network deliberately depends on it, and never run the original and imported VM on the same network with the same MAC.
+Leave <Commander inline>**MAC Address** empty</Commander><Zen inline>**MAC Address** at **Generate Automatically**</Zen> so Sylve generates one. Reuse the VMware MAC only when the guest or network depends on it, and never run the original and imported VM on the same network with the same MAC.
 
-<img
-  src={createNetwork.src}
-  alt="Create Virtual Machine Network tab with the WAN Manual Switch selected, E1000 emulation, and no manually selected MAC address"
+<ModeImage
+  commander={createNetwork}
+  zen={createNetworkZen}
+  alt="Create Virtual Machine Network tab with the LAN Standard Switch selected, E1000 emulation, and no MAC address chosen"
+  zenAlt="Zen New VM dialog on the Network step with the LAN switch, Intel E1000 emulation, and a generated MAC address"
 />
 
 ### Hardware
 
-Recreate the source VM's vCPU count and memory using the values recorded from `Alpine.vmx`. A simple topology of one socket, the required number of cores, and one thread per core is suitable unless the guest licensing or workload requires another layout.
+Recreate the vCPU count and memory recorded from the `.vmx` file: one socket, four cores, and one thread, with 4 GiB of memory, unless guest licensing or the workload needs another layout.
 
-Do not copy VMware PCI assignments. Configure Sylve PCI passthrough separately only after the imported VM works without it.
+Don't copy VMware PCI assignments. Set up PCI passthrough separately, once the imported VM works without it.
 
-<img
-  src={createHardware.src}
-  alt="Create Virtual Machine Hardware tab with one socket, four cores, one thread, 4 GiB of memory, and no PCI passthrough devices selected"
+<ModeImage
+  commander={createHardware}
+  zen={createHardwareZen}
+  alt="Create Virtual Machine Hardware tab with one socket, four cores, one thread, and 4 GiB of memory"
+  zenAlt="Zen New VM dialog on the Hardware step with one socket, four cores, one thread for 4 vCPUs, and 4G of memory"
 />
 
-### Advanced
+### Console and firmware
 
-Enable **VNC** for the first boot so firmware and bootloader errors remain visible.
+<Commander inline>On **Advanced**, keep **Enable VNC** on and **Boot ROM** at **UEFI (Default)**, and tick **Serial Console**. Leave **QEMU GA** and **Start On Boot** off.</Commander><Zen inline>On **Console & Boot**, keep **VNC Console** on and **Boot Firmware** at **UEFI**, and turn on **Serial Console**. Leave **Start When the Node Boots** off, and **QEMU Guest Agent**, on **Cloud-Init & Extras**, off.</Zen>
 
-Choose **UEFI** when the VMware configuration contains `firmware = "efi"`. VMware's `Alpine.nvram` is not imported, so Sylve creates fresh UEFI variable storage. The guest should provide a fallback EFI loader such as `EFI/BOOT/BOOTX64.EFI`, or its boot entry may need repair.
+VNC shows firmware and bootloader messages. The serial console is off by default; turn it on, because Linux and BSD guests often keep printing to it after VNC stops updating. VMware's NVRAM isn't imported, so Sylve creates fresh UEFI variable storage, and the guest should have a fallback EFI loader such as `EFI/BOOT/BOOTX64.EFI`. Turn on the guest agent only once it's installed in the guest.
 
-Keep **QEMU GA** disabled until the QEMU Guest Agent is installed and enabled inside the guest. Configure Start On Boot only after the migration has been tested.
-
-Keep **Serial Console** enabled, especially for Linux and/or BSD guests that may not have a graphical console. It provides an alternative to VNC for troubleshooting boot failures.
-
-<img
-  src={createAdvanced.src}
-  alt="Create Virtual Machine Advanced tab with UEFI, VNC, and Serial Console enabled while Start On Boot and QEMU GA remain disabled"
+<ModeImage
+  commander={createAdvanced}
+  zen={createAdvancedZen}
+  alt="Create Virtual Machine Advanced tab with UEFI (Default), Enable VNC and Serial Console ticked, and Start On Boot and QEMU GA off"
+  zenAlt="Zen New VM dialog on the Console & Boot step with VNC Console and Serial Console on and UEFI boot firmware"
 />
 
-Select **Create** and wait for the empty VM definition to appear.
+Select <Commander inline>**Create Virtual Machine**</Commander><Zen inline>**Create VM**</Zen>, and wait for the VM to appear.
 
 ## Import the RAW boot disk
 
-Keep the VM shut off. Open its **Storage** page, select **Add storage**, and choose **Advanced host import**.
+Keep the VM shut off; storage can only be added to a stopped VM. Importing a host file also needs the **Sys.Modify** privilege on the node.
 
-Configure the attachment:
+<Commander inline>Open the VM's **Storage** page, select **Add storage**, then **Advanced host import**.</Commander><Zen inline>Open the VM's **Storage** tab, select **Add Storage**, then **Import Existing**.</Zen> Fill in:
 
-- **Name:** `From VMware`
-- **Host source:** **Regular RAW file**
-- **Absolute host path:** `/zroot/imports/Alpine.raw`, or the actual absolute upload path
-- **Destination pool:** `zroot`, or the pool that will hold the VM's managed storage
-- **Emulation:** **AHCI Hard Disk** for the first compatibility-oriented boot
-- **Boot order:** `0`, which is available because this VM has no other disks or media
+| Field | Value |
+| --- | --- |
+| **Name** | `From VMware` |
+| <Commander inline>**Host source**</Commander><Zen inline>**Source**</Zen> | <Commander inline>**Regular RAW file**</Commander><Zen inline>**RAW File on the Host**</Zen>. It starts on the ZFS volume option. |
+| <Commander inline>**Destination pool**</Commander><Zen inline>**Pool**</Zen> | `zroot`, or the pool that should hold the VM's disk. |
+| <Commander inline>**Absolute host path**</Commander><Zen inline>**File Path**</Zen> | `/zroot/imports/Alpine.raw` |
+| **Emulation** | <Commander inline>**AHCI Hard Disk**</Commander><Zen inline>**AHCI Disk**</Zen>, for the first boot. It starts on NVMe. |
+| **Boot order** | `0`, the first free number on a VM without other disks. |
 
-Review **Operation preview** and confirm that it describes copying the host RAW file into managed storage. Select **Import storage**. Sylve verifies that the source is a regular file, copies it into the VM's managed raw-disk location, and leaves the uploaded source file unchanged. Keep the dialog open and wait for completion before starting the VM.
+<Commander inline>Check **Operation preview**: it should copy the host file into managed storage and leave it unchanged. Select **Import storage**.</Commander><Zen inline>Select **Import**.</Zen> Sylve checks that the path is a regular file, copies it into the VM's managed storage, and leaves the uploaded file unchanged. Wait for the import to finish before starting the VM.
 
-<img
-  src={importRawDisk.src}
-  alt="Advanced host import dialog for Alpine-VMware, importing /zroot/imports/Alpine.raw as From VMware into zroot with AHCI Hard Disk emulation and boot order 0, with a preview confirming the source remains unchanged"
+<ModeImage
+  commander={importRawDisk}
+  zen={importRawDiskZen}
+  alt="Advanced host import dialog importing /zroot/imports/Alpine.raw as From VMware into zroot with AHCI Hard Disk emulation and boot order 0, with the operation preview"
+  zenAlt="Zen Import Existing Storage dialog with RAW File on the Host, the zroot pool, /zroot/imports/Alpine.raw, the name From VMware, AHCI Disk emulation, and boot order 0"
 />
 
-Confirm that the imported disk appears with **Status** set to **Connected**, **Backing** set to **RAW**, and **Access** set to **RW**. For this example, check the name `From VMware`, size **8 GiB**, emulation **AHCI Hard Disk**, and boot order **0**. The **Path** should point to the VM's managed disk, not `/zroot/imports/Alpine.raw`.
+Confirm that the disk appears as `From VMware`, 4 GiB, with AHCI emulation and boot order 0. <Commander inline>**Status** should be **Connected**, **Backing** **RAW**, and **Access** **RW**, and **Path** should point to the VM's managed disk, not `/zroot/imports/Alpine.raw`.</Commander><Zen inline>It shows as a **RAW File**, and **Source** names the VM's managed dataset, not `/zroot/imports`.</Zen> For other ways to attach storage, see [VM Storage](/guides/node/virtual-machines/storage/).
 
-**Connected** means the disk is included in the VM's configuration. It does not mean the VM is running. For other attachment options, see [VM Storage](/guides/node/virtual-machines/storage/).
-
-<img
-  src={storageReady.src}
-  alt="Storage page for the shut-off Alpine-VMware VM showing From VMware as a connected writable 8 GiB RAW disk with AHCI Hard Disk emulation, boot order 0, and a managed path under zroot/sylve/virtual-machines"
+<ModeImage
+  commander={storageReady}
+  zen={storageReadyZen}
+  alt="Storage page for the shut-off Alpine-VMware VM showing From VMware as a connected, writable 4 GiB RAW disk with AHCI emulation, boot order 0, and a managed path"
+  zenAlt="Zen Storage tab for Alpine-VMware listing From VMware as a 4 GiB RAW File with AHCI emulation, boot order 0, and a managed source dataset"
 />
 
 ## Perform the first boot
 
-Open **Console**, then start the VM. Watch the firmware and guest boot process rather than assuming a successful Start action means the operating system booted.
+<Commander inline>Open **Console**, then select **Start** in the VM's toolbar.</Commander><Zen inline>Select **Start** on the VM's page, then open **Console**.</Zen> Watch the firmware and the guest boot, rather than assuming a successful start means the operating system booted.
 
-<img
-  src={firstBoot.src}
-  alt="Sylve VNC console showing Alpine Linux loading its kernel and initial ramdisk from the imported disk"
+<ModeImage
+  commander={firstBoot}
+  zen={firstBootZen}
+  alt="Console page of the running Alpine-VMware VM, with VNC stopped at Booting Alpine Linux v3.24, Loading Linux virt, and Loading initial ramdisk, and the Switch to Serial Console button"
+  zenAlt="Zen Console tab of the running Alpine-VMware VM on VNC, stopped at Booting Alpine Linux v3.24, Loading Linux virt, and Loading initial ramdisk, with the Serial tab beside VNC"
 />
 
 ### Use the serial console for Alpine
 
-Alpine may continue booting even when VNC remains at **Loading initial ramdisk**. VMware provides its own virtual graphics adapter, but Bhyve does not emulate that device. After Linux takes control from the UEFI framebuffer, the imported guest may therefore stop updating VNC.
+Alpine may keep booting even when VNC stops at **Loading initial ramdisk**. VMware provides its own virtual graphics adapter, which bhyve doesn't emulate, so once Linux takes over from the UEFI framebuffer, the imported guest may stop updating VNC.
 
-The normal first boot reaches an Alpine GRUB menu containing the Linux entry and **UEFI Firmware Settings**. Its timeout is short, so press an arrow key repeatedly as the VM starts to pause the menu. Highlight the Alpine Linux entry and press `e`. Find the line beginning with `linux`, remove `quiet`, and add the following parameters:
+A normal first boot reaches Alpine's GRUB menu. Its timeout is short, so press an arrow key as the VM starts to pause it. Highlight the Alpine Linux entry and press `e`. On the line beginning with `linux`, remove `quiet` and add:
 
 ```text
 console=tty0 console=ttyS0,115200n8
 ```
 
-Press `Ctrl+X` or `F10` to boot, then select **Switch to Serial Console** in Sylve. The serial output should show the root filesystem mounting, OpenRC starting, and the address received by the guest.
+Press `Ctrl+X` or `F10` to boot, then switch to the serial console: <Commander inline>select **Switch to Serial Console**</Commander><Zen inline>select the **Serial** tab</Zen>. The serial output should show the root filesystem mounting, OpenRC starting, and the address the guest received.
 
-Kernel output does not provide an interactive login by itself. If SSH is available, connect to the address shown by DHCP. If you need to recover a forgotten root password, edit the GRUB entry again and also append `init=/bin/sh`. At the serial root shell, run:
+Kernel output alone doesn't give an interactive login. If SSH is available, connect to the address shown by DHCP. To recover a forgotten root password, edit the GRUB entry again and also append `init=/bin/sh`. At the serial root shell, run:
 
 ```sh
 mount -o remount,rw /
@@ -359,17 +295,17 @@ sync
 exec /sbin/init
 ```
 
-The `init=/bin/sh` argument is temporary and applies only to that boot.
+The `init=/bin/sh` argument applies only to that boot.
 
 ### Recover the GRUB configuration only if needed
 
-Most UEFI installations reach the normal GRUB menu described above. Use this recovery only if the VM instead stops at a bare `grub>` prompt. List the detected devices:
+Most UEFI installations reach the normal GRUB menu. Use this only if the VM stops at a bare `grub>` prompt instead. List the detected devices:
 
 ```text
 ls
 ```
 
-For this GPT example, the root filesystem is partition 3. Locate and load its GRUB configuration:
+For this GPT example, the root filesystem is partition 3. Find and load its GRUB configuration:
 
 ```text
 search --no-floppy --file --set=root /boot/grub/grub.cfg
@@ -377,7 +313,7 @@ echo $root
 configfile ($root)/boot/grub/grub.cfg
 ```
 
-The `echo` command should report a device such as `hd0,gpt3`. If the search fails, inspect that partition directly, then load GRUB's normal mode:
+`echo` should report a device such as `hd0,gpt3`. If the search fails, open that partition directly, then load GRUB's normal mode:
 
 ```text
 ls (hd0,gpt3)/
@@ -387,89 +323,61 @@ insmod normal
 normal
 ```
 
-These commands affect only the current boot. After the guest starts, reinstalling the portable UEFI loader with `grub-install --removable` can repair this specific fallback-loader problem.
+These commands affect only the current boot. Once the guest starts, reinstalling the portable UEFI loader with `grub-install --removable` can fix this fallback-loader problem.
 
 ### Make Alpine's boot repairs permanent
 
-After logging in through serial or SSH, add `console=tty0 console=ttyS0,115200n8` to `GRUB_CMDLINE_LINUX_DEFAULT` in `/etc/default/grub` and remove `quiet`. Keep the existing root filesystem and storage-module parameters.
+After logging in through serial or SSH, add `console=tty0 console=ttyS0,115200n8` to `GRUB_CMDLINE_LINUX_DEFAULT` in `/etc/default/grub`, and remove `quiet`. Keep the existing root filesystem and storage-module parameters.
 
-Ensure that `/etc/inittab` contains the serial getty shown above, then regenerate the GRUB configuration:
+Make sure `/etc/inittab` has the serial getty shown above, then regenerate the GRUB configuration:
 
 ```sh
 grub-mkconfig -o /boot/grub/grub.cfg
 reboot
 ```
 
-VNC may still stop updating after GRUB. Use VNC for UEFI and GRUB interaction, Serial Console for Alpine boot and recovery, and SSH for routine administration.
+VNC may still stop updating after GRUB. Use VNC for UEFI and GRUB, the serial console for Alpine's boot and recovery, and SSH for routine administration.
 
-Inside Alpine, verify the operating system, disks, and network:
+Inside Alpine, check the release, disks, and network with `cat /etc/alpine-release`, `ip address`, and `ip route`. If the guest boots but has no network, check its interface names and network configuration: VMware and bhyve may expose different device names and MAC addresses.
 
-```sh
-alpine:~# cat /etc/alpine-release
-3.24.1
-alpine:~# lsblk
--sh: lsblk: not found
-alpine:~# ip address
-1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue state UNKNOWN qlen 1000
-    link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00
-    inet 127.0.0.1/8 scope host lo
-       valid_lft forever preferred_lft forever
-    inet6 ::1/128 scope host 
-       valid_lft forever preferred_lft forever
-2: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc pfifo_fast state UP qlen 1000
-    link/ether 36:da:da:13:b4:76 brd ff:ff:ff:ff:ff:ff
-    inet 10.10.30.244/24 brd 10.10.30.255 scope global eth0
-       valid_lft forever preferred_lft forever
-    inet6 fd00:10:30:0:34da:daff:fe13:b476/64 scope global dynamic flags 100 
-       valid_lft 5311sec preferred_lft 2611sec
-    inet6 fe80::34da:daff:fe13:b476/64 scope link 
-       valid_lft forever preferred_lft forever
-alpine:~# ip route
-default via 10.10.30.1 dev eth0  metric 202 
-10.10.30.0/24 dev eth0 scope link  src 10.10.30.244 
-alpine:~# 
-```
-
-If the guest boots but has no network, inspect its interface names and persistent network configuration. VMware and Bhyve may expose different device names or MAC addresses.
-
-After networking works, install and enable the QEMU Guest Agent if desired:
+Once networking works, install and enable the QEMU Guest Agent if you want it:
 
 ```sh
 apk add qemu-guest-agent
 rc-update add qemu-guest-agent default
 ```
 
-Shut the guest down, enable **QEMU GA** in Sylve, and start the VM again. OpenRC will start the agent after the QEMU guest-agent channel becomes available.
+Shut the guest down and turn on the guest agent in Sylve: <Commander inline>on **Options**, select **QEMU Guest Agent**, then **Edit QEMU Guest Agent**, and tick **Enable QEMU Guest Agent**</Commander><Zen inline>on **Options**, turn on **QEMU Guest Agent** in the **Guest** panel</Zen>. Start the VM again; OpenRC starts the agent once its channel is available.
 
 ## Troubleshoot boot failures
 
-### UEFI cannot find a bootloader
+### UEFI can't find a bootloader
 
-The VMware NVRAM file is not transferred. Boot from suitable rescue media and reinstall the guest's EFI bootloader or place its loader at the standard fallback path. Confirm that the EFI System Partition is present before changing it.
+VMware's NVRAM isn't transferred. Boot from rescue media and reinstall the guest's EFI bootloader, or place its loader at the standard fallback path. Confirm that the EFI System Partition is there before changing it.
 
 ### The guest was installed for legacy BIOS
 
-Sylve does not provide VMware legacy BIOS compatibility. Return to the recoverable source VM and migrate it to UEFI, or use distribution-specific rescue procedures to create an EFI System Partition and install a UEFI bootloader.
+Recreate the VM with <Commander inline>**UEFI + CSMWrap (Experimental)**</Commander><Zen inline>**UEFI + CSM**</Zen> firmware. If it still doesn't boot, go back to the recoverable VMware VM and convert it to UEFI, or use the distribution's rescue procedure to create an EFI System Partition and install a UEFI bootloader.
 
-### The root filesystem is not found
+### The root filesystem isn't found
 
-Change the imported disk emulation from AHCI to VirtIO Block or NVMe only when the guest contains the required driver. If the VMware guest depended on a specific SCSI controller, rebuild its initramfs with the Bhyve-visible storage driver before the final conversion.
+Change the disk's emulation from AHCI to VirtIO Block or NVMe only when the guest has the driver. If the VMware guest depended on a specific SCSI controller, rebuild its initramfs with a storage driver bhyve provides before the final conversion.
 
 ### The RAW disk import fails
 
-Confirm that the source path is absolute, the file exists on the Sylve node, and it is a regular uncompressed RAW file. Also confirm that the destination pool has enough free space for a complete managed copy of the disk. A successful browser upload alone does not reserve space for the later import.
+Check that the path is absolute, the file exists on the Sylve node, and it's an uncompressed RAW file. Also check that the destination pool has room for a complete copy of the disk: the upload alone doesn't reserve space for the import.
 
 ## Finish the migration
 
-After the VM boots reliably:
+Once the VM boots reliably:
 
 1. Verify applications and stored data.
-2. Confirm time, DNS, routes, and expected network reachability.
-3. Remove or disable VMware-specific guest tools when they are no longer useful.
-4. Enable VirtIO devices only after confirming the guest drivers.
-5. Configure Start On Boot and startup order if required.
-6. Create a Sylve [VM snapshot](/guides/node/virtual-machines/snapshots/) or [backup](/guides/node/virtual-machines/backups/).
-7. Delete `/zroot/imports/Alpine.raw` through File Explorer after confirming that the VM uses its managed copy.
-8. Remove the temporary `imports` dataset if it is empty and no longer needed.
+2. Check time, DNS, routes, and network reachability.
+3. Remove or disable VMware guest tools once they're no longer useful.
+4. Switch to VirtIO devices only after confirming the guest's drivers.
+5. Set up start on boot and startup order if needed.
+6. Take a [VM snapshot](/guides/node/virtual-machines/snapshots/) or [backup](/guides/node/virtual-machines/backups/).
+7. Delete `/zroot/imports/Alpine.raw` in File Explorer, after confirming the VM uses its managed copy.
+8. Delete the temporary `imports` dataset once it's empty.
 
 Keep the original VMware VM powered off until the imported VM has passed your recovery and application checks.
