@@ -224,7 +224,7 @@ func (f *FSMDispatcher) Apply(l *raft.Log) any {
 	case errors.Is(err, errEntryAlreadyApplied):
 		return nil
 	case errors.Is(err, errUnknownCommand):
-		panic(fmt.Sprintf("raft entry %d: %v: upgrade this node", l.Index, err))
+		panic(fmt.Sprintf("raft entry %d: %s/%s: %v: upgrade this node", l.Index, cmd.Type, cmd.Action, err))
 	case err != nil:
 		logger.L.Error().Err(err).Uint64("index", l.Index).Msg("raft_apply_failed")
 		return err
@@ -481,6 +481,7 @@ func RegisterDefaultHandlers(f *FSMDispatcher) {
 	RegisterReplicationHAHandlers(f)
 	RegisterReplicationRecoveryHandlers(f)
 	RegisterReplicationReadinessHandlers(f)
+	RegisterReplicationLegacyHandlers(f)
 	RegisterOIDCHandlers(f)
 	OnSince(f, aclProtocol, "cluster_identity", "initialize", initializeClusterIdentityTx)
 

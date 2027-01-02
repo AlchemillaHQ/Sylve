@@ -42,6 +42,7 @@ type fsmCorpusResult struct {
 
 type fsmCorpusSegment struct {
 	Protocol int
+	Legacy   bool
 	Entries  []fsmCorpusEntry
 	Results  []fsmCorpusResult
 	Columns  map[string][]string
@@ -54,16 +55,32 @@ type fsmCorpusOutcome struct {
 }
 
 func fsmCorpusFiles(protocol int) [3]string {
-	base := filepath.Join(fsmCorpusDir, fmt.Sprintf("protocol-%02d", protocol))
+	return fsmCorpusSegmentFiles(fmt.Sprintf("protocol-%02d", protocol))
+}
+
+func fsmLegacyCorpusFiles(protocol int) [3]string {
+	return fsmCorpusSegmentFiles(fmt.Sprintf("legacy-protocol-%02d", protocol))
+}
+
+func fsmCorpusSegmentFiles(name string) [3]string {
+	base := filepath.Join(fsmCorpusDir, name)
 	return [3]string{base + ".commands.jsonl", base + ".results.jsonl", base + ".columns.json"}
 }
 
 func fsmCorpusProtocols() []int {
-	protocols := make([]int, 0, len(fsmCorpusManifest)+len(fsmCorpusBuilders))
-	for protocol := range fsmCorpusManifest {
+	return fsmCorpusSegmentProtocols(fsmCorpusManifest, fsmCorpusBuilders)
+}
+
+func fsmLegacyCorpusProtocols() []int {
+	return fsmCorpusSegmentProtocols(fsmLegacyCorpusManifest, fsmLegacyCorpusBuilders)
+}
+
+func fsmCorpusSegmentProtocols(manifest map[int][3]string, builders map[int]func(*fsmCorpusBuilder)) []int {
+	protocols := make([]int, 0, len(manifest)+len(builders))
+	for protocol := range manifest {
 		protocols = append(protocols, protocol)
 	}
-	for protocol := range fsmCorpusBuilders {
+	for protocol := range builders {
 		if !slices.Contains(protocols, protocol) {
 			protocols = append(protocols, protocol)
 		}
@@ -108,8 +125,11 @@ func writeJSONLines[T any](path string, values []T) error {
 }
 
 func loadFSMCorpusSegment(protocol int) (fsmCorpusSegment, error) {
-	files := fsmCorpusFiles(protocol)
-	segment := fsmCorpusSegment{Protocol: protocol}
+	return loadFSMCorpusSegmentFiles(fsmCorpusSegment{Protocol: protocol}, fsmCorpusFiles(protocol))
+}
+
+func loadFSMCorpusSegmentFiles(segment fsmCorpusSegment, files [3]string) (fsmCorpusSegment, error) {
+	protocol := segment.Protocol
 	var err error
 	if segment.Entries, err = readJSONLines[fsmCorpusEntry](files[0]); err != nil {
 		return segment, err
@@ -137,6 +157,19 @@ func loadFSMCorpus(t *testing.T) []fsmCorpusSegment {
 		segment, err := loadFSMCorpusSegment(protocol)
 		if err != nil {
 			t.Fatalf("load FSM corpus segment %d: %v (record it with -update-fsm-corpus)", protocol, err)
+		}
+		segments = append(segments, segment)
+	}
+	return segments
+}
+
+func loadFSMLegacyCorpus(t *testing.T) []fsmCorpusSegment {
+	t.Helper()
+	segments := make([]fsmCorpusSegment, 0)
+	for _, protocol := range fsmLegacyCorpusProtocols() {
+		segment, err := loadFSMCorpusSegmentFiles(fsmCorpusSegment{Protocol: protocol, Legacy: true}, fsmLegacyCorpusFiles(protocol))
+		if err != nil {
+			t.Fatalf("load legacy FSM corpus segment %d: %v (record it on a build from protocol %d)", protocol, err, protocol)
 		}
 		segments = append(segments, segment)
 	}
@@ -261,26 +294,60 @@ func projectedFSMCorpusDigest(snapshot *ClusterSnapshot, columns map[string][]st
 func fsmCorpusEntryLabel(segment fsmCorpusSegment, at int) string {
 	var command Command
 	_ = json.Unmarshal(segment.Entries[at].Command, &command)
-	return fmt.Sprintf("protocol %d entry %d (%s/%s)", segment.Protocol, at+1, command.Type, command.Action)
+	kind := "protocol"
+	if segment.Legacy {
+		kind = "legacy protocol"
+	}
+	return fmt.Sprintf("%s %d entry %d (%s/%s)", kind, segment.Protocol, at+1, command.Type, command.Action)
 }
 
 func TestFSMCorpusSegmentsAreFrozen(t *testing.T) {
 	for _, protocol := range fsmCorpusProtocols() {
-		hashes, frozen := fsmCorpusManifest[protocol]
-		if !frozen {
+		if _, frozen := fsmCorpusManifest[protocol]; !frozen {
 			t.Errorf("FSM corpus segment %d isn't frozen: record it with -update-fsm-corpus and add the printed hashes to fsmCorpusManifest", protocol)
 			continue
 		}
-		for i, path := range fsmCorpusFiles(protocol) {
-			got, err := fsmCorpusFileHash(path)
-			if err != nil {
-				t.Errorf("FSM corpus segment %d: %v", protocol, err)
-				continue
-			}
-			if got != hashes[i] {
-				t.Errorf("%s changed (sha256 %s, manifest %s): a shipped FSM corpus segment must never change; add a new segment instead", path, got, hashes[i])
-			}
+		checkFSMCorpusSegmentHashes(t, fsmCorpusManifest[protocol], fsmCorpusFiles(protocol))
+	}
+	for _, protocol := range fsmLegacyCorpusProtocols() {
+		if _, frozen := fsmLegacyCorpusManifest[protocol]; !frozen {
+			t.Errorf("legacy FSM corpus segment %d isn't frozen: record it on a build from protocol %d and add its hashes to fsmLegacyCorpusManifest", protocol, protocol)
+			continue
 		}
+		checkFSMCorpusSegmentHashes(t, fsmLegacyCorpusManifest[protocol], fsmLegacyCorpusFiles(protocol))
+	}
+}
+
+func checkFSMCorpusSegmentHashes(t *testing.T, hashes [3]string, files [3]string) {
+	t.Helper()
+	for i, path := range files {
+		got, err := fsmCorpusFileHash(path)
+		if err != nil {
+			t.Errorf("%s: %v", path, err)
+			continue
+		}
+		if got != hashes[i] {
+			t.Errorf("%s changed (sha256 %s, manifest %s): a shipped FSM corpus segment must never change; add a new segment instead", path, got, hashes[i])
+		}
+	}
+}
+
+func checkFSMCorpusOutcome(t *testing.T, segment fsmCorpusSegment, at int, outcome fsmCorpusOutcome) {
+	t.Helper()
+	entry, want := segment.Entries[at], segment.Results[at]
+	label := fsmCorpusEntryLabel(segment, at)
+	if outcome.Rejected != want.Rejected {
+		t.Fatalf("%s: rejected=%v, recorded %v (%s); a shipped handler changed what it accepts", label, outcome.Rejected, want.Rejected, outcome.Error)
+	}
+	if outcome.Rejected != entry.ExpectRejected {
+		t.Fatalf("%s: rejected=%v but the corpus expects %v (%s)", label, outcome.Rejected, entry.ExpectRejected, outcome.Error)
+	}
+	digest, err := projectedFSMCorpusDigest(outcome.Snapshot, segment.Columns)
+	if err != nil {
+		t.Fatalf("%s: %v", label, err)
+	}
+	if digest != want.Digest {
+		t.Fatalf("%s: replicated state differs from the recorded result; a shipped handler changed what it writes", label)
 	}
 }
 
@@ -289,28 +356,23 @@ func TestFSMCorpusReproducesRecordedResults(t *testing.T) {
 	replay := newFSMCorpusReplay(t)
 	for _, segment := range segments {
 		for at, entry := range segment.Entries {
-			outcome := replay.apply(entry)
-			want := segment.Results[at]
-			label := fsmCorpusEntryLabel(segment, at)
-			if outcome.Rejected != want.Rejected {
-				t.Fatalf("%s: rejected=%v, recorded %v (%s); a shipped handler changed what it accepts", label, outcome.Rejected, want.Rejected, outcome.Error)
-			}
-			if outcome.Rejected != entry.ExpectRejected {
-				t.Fatalf("%s: rejected=%v but the corpus expects %v (%s)", label, outcome.Rejected, entry.ExpectRejected, outcome.Error)
-			}
-			digest, err := projectedFSMCorpusDigest(outcome.Snapshot, segment.Columns)
-			if err != nil {
-				t.Fatalf("%s: %v", label, err)
-			}
-			if digest != want.Digest {
-				t.Fatalf("%s: replicated state differs from the recorded result; a shipped handler changed what it writes", label)
-			}
+			checkFSMCorpusOutcome(t, segment, at, replay.apply(entry))
+		}
+	}
+}
+
+func TestFSMLegacyCorpusReproducesRecordedResults(t *testing.T) {
+	for _, segment := range loadFSMLegacyCorpus(t) {
+		first, second := newFSMCorpusReplay(t), newFSMCorpusReplay(t)
+		for at, entry := range segment.Entries {
+			checkFSMCorpusOutcome(t, segment, at, first.apply(entry))
+			checkFSMCorpusOutcome(t, segment, at, second.apply(entry))
 		}
 	}
 }
 
 func TestFSMCorpusCoversEveryHandler(t *testing.T) {
-	segments := loadFSMCorpus(t)
+	segments := append(loadFSMCorpus(t), loadFSMLegacyCorpus(t)...)
 	fsm := NewFSMDispatcher(newClusterModelTestDB(t))
 	RegisterDefaultHandlers(fsm)
 	used := make(map[string]bool)
