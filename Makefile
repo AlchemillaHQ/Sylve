@@ -124,6 +124,7 @@ quality:
 	fi
 	npm ci --prefix web
 	npm run lint --prefix web
+	./scripts/check-locales.sh
 	npm run check --prefix web
 
 quality-fix:
