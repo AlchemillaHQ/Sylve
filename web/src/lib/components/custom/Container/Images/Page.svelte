@@ -16,6 +16,7 @@
 	import { reload } from '$lib/stores/api.svelte';
 	import type { Row } from '$lib/types/components/tree-table';
 	import type { ContainerImage } from '$lib/types/container/container';
+	import { plural } from '$lib/utils';
 	import { formatBytesBinary } from '$lib/utils/bytes';
 	import { describeContainerError, toastContainerError } from '$lib/utils/container/errors';
 	import { escapeHTML } from '$lib/utils/string';
@@ -43,12 +44,12 @@
 	let modals = $state({ pull: false, delete: false, prune: false });
 
 	const imageName = (image: ContainerImage) => image.names[0] ?? image.id.slice(0, 12);
-	const plural = (value: number, one: string, many: string) =>
-		`${value} ${value === 1 ? one : many}`;
 	const usedBy = (image: ContainerImage) =>
 		[
-			image.containers.length ? plural(image.containers.length, 'container', 'containers') : '',
-			image.snapshots.length ? plural(image.snapshots.length, 'snapshot', 'snapshots') : ''
+			image.containers.length
+				? plural(image.containers.length, ['# container', '# containers'])
+				: '',
+			image.snapshots.length ? plural(image.snapshots.length, ['# snapshot', '# snapshots']) : ''
 		]
 			.filter(Boolean)
 			.join(', ') || 'Unused';

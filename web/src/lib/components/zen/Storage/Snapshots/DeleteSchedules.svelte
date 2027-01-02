@@ -17,6 +17,7 @@ under sponsorship from the FreeBSD Foundation.
 	import { Label } from '$lib/components/ui/label/index.js';
 	import { ScrollArea } from '$lib/components/ui/scroll-area/index.js';
 	import type { SnapshotSummary } from '$lib/types/zfs/dataset';
+	import { plural } from '$lib/utils';
 	import { formatBytesBinary } from '$lib/utils/bytes';
 	import { APIRequestError, handleAPIError, isRequestCancellation } from '$lib/utils/http';
 	import { snapshotDeleteErrorMessage, snapshotScheduleLabel } from '$lib/utils/zfs/snapshot';
@@ -66,8 +67,9 @@ under sponsorship from the FreeBSD Foundation.
 
 	onDestroy(() => lifetime.abort());
 
-	function plural(count: number, one: string, many: string): string {
-		return `${count.toLocaleString()} ${count === 1 ? one : many}`;
+	// wuchale rewrites every call named `plural`, so this helper needs another name.
+	function snapshotCount(count: number): string {
+		return `${count.toLocaleString()} ${plural(count, ['snapshot', 'snapshots'])}`;
 	}
 
 	function scheduleName(row: ScheduleRow): string {
@@ -111,7 +113,7 @@ under sponsorship from the FreeBSD Foundation.
 			const schedules = single ? 'Snapshot schedule' : `${chosen.length} snapshot schedules`;
 			toast.success(
 				removing > 0
-					? `${schedules} and ${plural(removing, 'snapshot', 'snapshots')} deleted`
+					? `${schedules} and ${snapshotCount(removing)} deleted`
 					: `${schedules} deleted`,
 				{ position: 'bottom-center' }
 			);
@@ -121,7 +123,7 @@ under sponsorship from the FreeBSD Foundation.
 			if (lifetime.signal.aborted || isRequestCancellation(error)) return;
 			const message = error instanceof Error ? error.message : 'The request failed.';
 			deleteError = schedulesDeleted
-				? `${single ? 'The schedule was' : 'The schedules were'} deleted and ${plural(snapshotsDeleted, 'snapshot', 'snapshots')} of ${removing.toLocaleString()} removed. ${snapshotDeleteErrorMessage(message)}`
+				? `${single ? 'The schedule was' : 'The schedules were'} deleted and ${snapshotCount(snapshotsDeleted)} of ${removing.toLocaleString()} removed. ${snapshotDeleteErrorMessage(message)}`
 				: scheduleDeleteErrorMessage(message);
 			onDone();
 		} finally {
@@ -242,7 +244,7 @@ under sponsorship from the FreeBSD Foundation.
 								disabled={deleting || schedulesDeleted}
 							/>
 							<Label for="{id}-snapshots" class="block leading-snug font-normal">
-								Also delete the {plural(cleanup.deletable.length, 'snapshot', 'snapshots')}
+								Also delete the {snapshotCount(cleanup.deletable.length)}
 								{single ? 'it' : 'they'} took
 							</Label>
 						</div>
@@ -257,14 +259,14 @@ under sponsorship from the FreeBSD Foundation.
 					{/if}
 					{#if cleanup.shared.length > 0}
 						<p class="text-muted-foreground text-xs leading-5">
-							{plural(cleanup.shared.length, 'snapshot', 'snapshots')}
+							{snapshotCount(cleanup.shared.length)}
 							{cleanup.shared.length === 1 ? 'matches' : 'match'} another schedule too, so
 							{cleanup.shared.length === 1 ? 'it stays' : 'they stay'}.
 						</p>
 					{/if}
 					{#if cleanup.blocked.length > 0}
 						<p class="text-muted-foreground text-xs leading-5">
-							{plural(cleanup.blocked.length, 'snapshot', 'snapshots')}
+							{snapshotCount(cleanup.blocked.length)}
 							{cleanup.blocked.length === 1 ? 'has' : 'have'} clones or holds, or
 							{cleanup.blocked.length === 1 ? 'is' : 'are'} used by Sylve, so
 							{cleanup.blocked.length === 1 ? 'it stays' : 'they stay'}.

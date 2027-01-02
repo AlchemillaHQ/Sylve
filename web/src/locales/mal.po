@@ -4776,9 +4776,6 @@ msgstr "പരിശോധിക്കുന്നു"
 msgid "Validate"
 msgstr "പരിശോധിക്കുക"
 
-#~ msgid "All policies"
-#~ msgstr "എല്ലാ നയങ്ങളും"
-
 #: src/lib/components/custom/DataCenter/Replication/Events.svelte
 msgid "Failed to load progress"
 msgstr "പുരോഗതി ലോഡ് ചെയ്യുന്നതിൽ പരാജയപ്പെട്ടു"
@@ -5262,9 +5259,6 @@ msgstr "കുറഞ്ഞത് ഒരു ടാർഗെറ്റ് സെർ
 msgid "Give this policy a name."
 msgstr "ഈ പോളിസിക്ക് ഒരു പേര് നൽകുക."
 
-#~ msgid "Description is too long. Keep it within 1024 characters."
-#~ msgstr "വിവരണം വളരെ ദൈർഘ്യമുള്ളതാണ്. 1024 അക്ഷരങ്ങൾക്കുള്ളിൽ ഒതുക്കുക."
-
 #: src/lib/components/custom/DataCenter/Replication/Policies.svelte
 msgid "Choose the VM or jail to protect."
 msgstr "സംരക്ഷിക്കേണ്ട VM അല്ലെങ്കിൽ ജയിൽ തിരഞ്ഞെടുക്കുക."
@@ -5272,9 +5266,6 @@ msgstr "സംരക്ഷിക്കേണ്ട VM അല്ലെങ്ക�
 #: src/lib/components/custom/DataCenter/Replication/Policies.svelte
 msgid "Pick the preferred primary node for this policy."
 msgstr "ഈ പോളിസിക്കായി മുൻഗണനാ പ്രൈമറി നോഡ് തിരഞ്ഞെടുക്കുക."
-
-#~ msgid "At least one target must be a remote node from the effective runner."
-#~ msgstr "കുറഞ്ഞത് ഒരു ടാർഗെറ്റെങ്കിലും റണ്ണറിൽ നിന്നുള്ള റിമോട്ട് നോഡ് ആയിരിക്കണം."
 
 #: src/lib/components/custom/DataCenter/Replication/Policies.svelte
 msgid "Confirm the risk before enabling automatic force recovery."
@@ -5288,15 +5279,9 @@ msgstr "പോളിസി അപ്ഡേറ്റ് ചെയ്തു"
 msgid "Policy created"
 msgstr "പോളിസി സൃഷ്ടിച്ചു"
 
-#~ msgid "Policy deleted"
-#~ msgstr "പോളിസി ഇല്ലാതാക്കി"
-
 #: src/lib/components/custom/DataCenter/Replication/Policies.svelte
 msgid "Replication run queued"
 msgstr "റെപ്ലിക്കേഷൻ റൺ ക്യൂവിൽ ചേർത്തു"
-
-#~ msgid "Force recovery requested."
-#~ msgstr "നിർബന്ധിത വീണ്ടെടുക്കൽ അഭ്യർത്ഥിച്ചു."
 
 #: src/lib/components/custom/DataCenter/Replication/Policies.svelte
 msgid "Safe move requested."
@@ -5613,9 +5598,6 @@ msgstr "റെപ്ലിക്കേഷൻ ആക്റ്റിവിറ്�
 #: src/lib/components/zen/System/Notifications/Rules.svelte
 msgid "Event"
 msgstr "ഇവന്റ്"
-
-#~ msgid "Catching up"
-#~ msgstr "കാച്ചിംഗ് അപ്പ്"
 
 #: src/lib/components/custom/DataCenter/Replication/Activity.svelte
 msgid "Replication Activity"
@@ -6231,9 +6213,6 @@ msgstr "ബൂട്ട് ചെയ്യുമ്പോൾ സ്റ്റാ�
 #: src/lib/components/custom/Jail/Options/TextEdit.svelte
 msgid "FSTab Entries"
 msgstr "FSTab എൻട്രികൾ"
-
-#~ msgid "Manage the fstab entries for this jail"
-#~ msgstr "ഈ ജയിലിനായുള്ള fstab എൻട്രികൾ നിയന്ത്രിക്കുക"
 
 #: src/lib/components/custom/Jail/Options/Page.svelte
 #: src/lib/components/custom/Jail/Options/Page.svelte
@@ -9772,9 +9751,6 @@ msgstr ""
 msgid "Passkeys - {0}"
 msgstr ""
 
-#~ msgid "Register"
-#~ msgstr ""
-
 #: src/lib/components/custom/Authentication/Passkeys.svelte
 msgid "Loading passkeys..."
 msgstr ""
@@ -9793,9 +9769,6 @@ msgstr ""
 #: src/lib/components/custom/Authentication/Passkeys.svelte
 msgid "Credential ID"
 msgstr ""
-
-#~ msgid "Hayzam's Laptop"
-#~ msgstr ""
 
 #: src/lib/components/skeleton/BottomPanel.svelte
 msgid "Login - Passkey - Begin"
@@ -14196,9 +14169,6 @@ msgstr ""
 msgid "Catching Up"
 msgstr ""
 
-#~ msgid "Auto-detect node"
-#~ msgstr ""
-
 #: src/lib/components/custom/DataCenter/Replication/Policies.svelte
 msgid "Not targeted"
 msgstr ""
@@ -15959,9 +15929,6 @@ msgstr ""
 msgid "VM backups must include all child disk datasets"
 msgstr ""
 
-#~ msgid "Auto-refreshes every 5 seconds · Last updated: {0}"
-#~ msgstr ""
-
 #: src/lib/components/custom/DataCenter/Replication/Policies.svelte
 msgid "Automatic safe handoff"
 msgstr ""
@@ -17484,15 +17451,6 @@ msgstr ""
 #: src/lib/components/custom/DataCenter/Replication/Policies.svelte
 msgid "This will permanently delete replication policy <span class=\"font-semibold\">{0}</span>, its standby replicas, and HA snapshots owned by this policy. The active VM or jail data will be preserved."
 msgstr ""
-
-#~ msgid "Retry cleanup"
-#~ msgstr ""
-
-#~ msgid "Delete policy"
-#~ msgstr ""
-
-#~ msgid "Cleaning replicas on all nodes..."
-#~ msgstr ""
 
 #: src/lib/components/custom/DataCenter/Backups/Targets/Page.svelte
 msgid "Delete this backup target? This removes only its saved connection metadata. Backup datasets and snapshots on the remote host are not deleted."
@@ -19555,9 +19513,6 @@ msgstr ""
 #: src/lib/components/custom/Authentication/Passkeys.svelte
 msgid "Passkey labels must be 128 characters or fewer"
 msgstr ""
-
-#~ msgid "Registration is available only for administrators with Sylve credentials. Existing passkeys can still be removed."
-#~ msgstr ""
 
 #: src/lib/components/custom/Authentication/Passkeys.svelte
 msgid "Unable to load passkeys."
@@ -27099,9 +27054,6 @@ msgstr ""
 msgid "Roles"
 msgstr ""
 
-#~ msgid "Path, user or group and role are required"
-#~ msgstr ""
-
 #: src/lib/components/custom/Permissions/GuestGrants.svelte
 msgid "Failed to add grant"
 msgstr ""
@@ -27129,9 +27081,6 @@ msgstr ""
 msgid "Role"
 msgstr ""
 
-#~ msgid "Propagate"
-#~ msgstr ""
-
 #: src/lib/components/custom/DataCenter/Permissions/Grants.svelte
 #: src/lib/components/custom/DataCenter/Permissions/Grants.svelte
 #: src/lib/components/custom/DataCenter/Permissions/Grants.svelte
@@ -27153,18 +27102,9 @@ msgstr ""
 msgid "New Grant"
 msgstr ""
 
-#~ msgid "Propagate to everything below this path"
-#~ msgstr ""
-
 #: src/lib/components/custom/Permissions/GuestGrants.svelte
 msgid "<0/> Adding..."
 msgstr ""
-
-#~ msgid "Failed to delete grant"
-#~ msgstr ""
-
-#~ msgid "Grant deleted"
-#~ msgstr ""
 
 #: src/lib/components/custom/DataCenter/Permissions/Roles.svelte
 #: src/lib/components/custom/Permissions/RoleGuide.svelte
@@ -27499,9 +27439,6 @@ msgstr ""
 msgid "Failed to remove the old grant"
 msgstr ""
 
-#~ msgid "Grant updated"
-#~ msgstr ""
-
 #: src/lib/components/custom/DataCenter/Permissions/Grants.svelte
 #: src/lib/components/zen/Datacenter/Permissions/Grants/Editor.svelte
 msgid "Edit Grant"
@@ -27545,9 +27482,6 @@ msgstr ""
 #: src/lib/components/custom/DataCenter/Permissions/Groups.svelte
 msgid "Users of this node; a PAM user is the same person on every node with that name"
 msgstr ""
-
-#~ msgid "Delete the group {0}? Every grant to it is removed too."
-#~ msgstr ""
 
 #: src/lib/components/custom/DataCenter/Permissions/Roles.svelte
 msgid "Select privileges"
@@ -27721,29 +27655,17 @@ msgstr ""
 msgid "Sign in with {0}"
 msgstr ""
 
-#~ msgid "Everything: guests, storage, networks, the hosts, users and permissions. On a node it includes host settings that amount to root on that node. A few actions stay with root@pam and admin@sylve alone: forming and changing the cluster, resetting a node, the File Explorer, and editing those two accounts."
-#~ msgstr ""
-
 #: src/lib/components/custom/Permissions/RoleGuide.svelte
 msgid "SysAdmin"
 msgstr ""
-
-#~ msgid "Runs the hosts: view and change node settings, read logs, open the host console, and reboot or shut down. Changing node settings is as good as root on that node, so give it only to people you'd trust with root. It doesn't cover guests, users or permissions."
-#~ msgstr ""
 
 #: src/lib/components/custom/Permissions/RoleGuide.svelte
 msgid "GuestAdmin"
 msgstr ""
 
-#~ msgid "Full control of virtual machines, jails and containers: create and delete them, change their hardware and options, clone, migrate, snapshot and roll back, power and console. It can use storage and networks for them. Settings that reach the host itself (hooks, passthrough, raw options and the like) still need host admin rights."
-#~ msgstr ""
-
 #: src/lib/components/custom/Permissions/RoleGuide.svelte
 msgid "GuestUser"
 msgstr ""
-
-#~ msgid "Day-to-day use of guests: see them, start, stop and restart them, open their console, and edit cloud-init. It can't change their hardware or create and delete them."
-#~ msgstr ""
 
 #: src/lib/components/custom/Permissions/RoleGuide.svelte
 msgid "DatastoreUser"
@@ -27757,25 +27679,13 @@ msgstr ""
 msgid "Auditor"
 msgstr ""
 
-#~ msgid "Read-only: see guests, storage, networks and node status, and read the logs, without changing anything."
-#~ msgstr ""
-
 #: src/lib/components/custom/Permissions/RoleGuide.svelte
 msgid "NoAccess"
 msgstr ""
 
-#~ msgid "Takes everything away on the path it is granted on, and below it if propagated, whatever else applies there. Use it to carve an exception out of a broader grant."
-#~ msgstr ""
-
 #: src/lib/components/custom/Permissions/RoleGuide.svelte
 msgid "Built-in Roles"
 msgstr ""
-
-#~ msgid "A grant gives a user or a permission group a role on a path: the whole datacenter (/), a node, a guest, a storage pool or a switch. With Propagate it also applies to everything below that path."
-#~ msgstr ""
-
-#~ msgid "A grant on a deeper path replaces what comes from above, a user's own grants replace their groups' on the same path, and NoAccess removes everything. root@pam and admin@sylve skip all of this."
-#~ msgstr ""
 
 #: src/lib/components/custom/Permissions/RoleGuide.svelte
 msgid "ALL PRIVILEGES"
@@ -27876,12 +27786,6 @@ msgstr ""
 msgid "Auto-create"
 msgstr ""
 
-#~ msgid "Group mappings"
-#~ msgstr ""
-
-#~ msgid "Discovery failed"
-#~ msgstr ""
-
 #: src/lib/components/custom/DataCenter/Permissions/Realms.svelte
 msgid "Name, issuer and client ID are required"
 msgstr ""
@@ -27922,9 +27826,6 @@ msgstr ""
 #: src/lib/components/custom/DataCenter/Permissions/Realms.svelte
 msgid "<0/> Sign-in"
 msgstr ""
-
-#~ msgid "<0/> Group Mappings"
-#~ msgstr ""
 
 #: src/lib/components/custom/DataCenter/Permissions/Realms.svelte
 msgid "Users sign in as name@realm; fixed once created"
@@ -28089,9 +27990,6 @@ msgstr ""
 msgid "Not required"
 msgstr ""
 
-#~ msgid "The provider's ID token must carry one of these. Discover lists what it supports; leave empty for providers without acr"
-#~ msgstr ""
-
 #: src/lib/components/custom/DataCenter/Permissions/Realms.svelte
 #: src/lib/components/zen/Datacenter/Permissions/Realms/Editor.svelte
 msgid "Hosted Domains"
@@ -28105,27 +28003,15 @@ msgstr ""
 msgid "Google: only accounts of these Workspace domains (the hd claim) may sign in. Type a domain to add it; leave empty for other providers"
 msgstr ""
 
-#~ msgid "Default realm on the login page"
-#~ msgstr ""
-
-#~ msgid "Create users on first sign-in"
-#~ msgstr ""
-
 #: src/lib/components/custom/DataCenter/Permissions/Realms.svelte
 #: src/lib/components/zen/Datacenter/Permissions/Realms/Editor.svelte
 msgid "Query UserInfo"
 msgstr ""
 
-#~ msgid "Members of a provider group join its permission group at their next sign-in."
-#~ msgstr ""
-
 #: src/lib/components/custom/DataCenter/Permissions/Realms.svelte
 #: src/lib/components/zen/Datacenter/Permissions/Realms/Editor.svelte
 msgid "Provider Group"
 msgstr ""
-
-#~ msgid "No group mappings"
-#~ msgstr ""
 
 #. 0: activeRealm.label
 #: src/lib/components/custom/DataCenter/Permissions/Realms.svelte
@@ -34601,15 +34487,6 @@ msgstr ""
 msgid "Snapshot schedule"
 msgstr ""
 
-#: src/lib/components/custom/Container/Images/Page.svelte
-#: src/lib/components/zen/Storage/Snapshots/DeleteSchedules.svelte
-#: src/lib/components/zen/Storage/Snapshots/DeleteSchedules.svelte
-#: src/lib/components/zen/Storage/Snapshots/DeleteSchedules.svelte
-#: src/lib/components/zen/Storage/Snapshots/DeleteSchedules.svelte
-#: src/lib/components/zen/Storage/Snapshots/DeleteSchedules.svelte
-msgid "snapshot"
-msgstr ""
-
 #: src/lib/components/zen/Storage/Snapshots/DeleteSchedules.svelte
 msgid "The request failed."
 msgstr ""
@@ -34676,7 +34553,7 @@ msgstr ""
 msgid "Schedules to delete"
 msgstr ""
 
-#. 0: plural(cleanup.deletable.length, 'snapshot', 'snapshots'); 1: single ? 'it' \\: 'they'
+#. 0: snapshotCount(cleanup.deletable.length); 1: single ? 'it' \\: 'they'
 #: src/lib/components/zen/Storage/Snapshots/DeleteSchedules.svelte
 msgid "Also delete the {0} {1} took"
 msgstr ""
@@ -34685,12 +34562,12 @@ msgstr ""
 msgid "Frees little or no space, because their data is still shared with the file system or other snapshots."
 msgstr ""
 
-#. 0: plural(cleanup.shared.length, 'snapshot', 'snapshots'); 1: cleanup.shared.length === 1 ? 'matches' \\: 'match'; 2: cleanup.shared.length === 1 ? 'it stays' \\: 'they stay'
+#. 0: snapshotCount(cleanup.shared.length); 1: cleanup.shared.length === 1 ? 'matches' \\: 'match'; 2: cleanup.shared.length === 1 ? 'it stays' \\: 'they stay'
 #: src/lib/components/zen/Storage/Snapshots/DeleteSchedules.svelte
 msgid "{0} {1} another schedule too, so {2}."
 msgstr ""
 
-#. 0: plural(cleanup.blocked.length, 'snapshot', 'snapshots'); 1: cleanup.blocked.length === 1 ? 'has' \\: 'have'; 2: cleanup.blocked.length === 1 ? 'is' \\: 'are'; 3: cleanup.blocked.length === 1 ? 'it stays' \\: 'they stay'
+#. 0: snapshotCount(cleanup.blocked.length); 1: cleanup.blocked.length === 1 ? 'has' \\: 'have'; 2: cleanup.blocked.length === 1 ? 'is' \\: 'are'; 3: cleanup.blocked.length === 1 ? 'it stays' \\: 'they stay'
 #: src/lib/components/zen/Storage/Snapshots/DeleteSchedules.svelte
 msgid "{0} {1} clones or holds, or {2} used by Sylve, so {3}."
 msgstr ""
@@ -38756,9 +38633,6 @@ msgstr ""
 msgid "Can do everything"
 msgstr ""
 
-#~ msgid "{0} Grants"
-#~ msgstr ""
-
 #: src/lib/components/zen/Datacenter/Permissions/AccessCell.svelte
 msgid "This level only"
 msgstr ""
@@ -38779,15 +38653,9 @@ msgstr ""
 msgid "Everything"
 msgstr ""
 
-#~ msgid "You can’t manage permissions on this {0}"
-#~ msgstr ""
-
 #: src/lib/components/zen/Datacenter/Permissions/Guest.svelte
 msgid "Built-in admin"
 msgstr ""
-
-#~ msgid "This {0}"
-#~ msgstr ""
 
 #: src/lib/components/zen/Datacenter/Permissions/Guest.svelte
 msgid "Access removed"
@@ -38857,15 +38725,9 @@ msgstr ""
 msgid "Always, everywhere"
 msgstr ""
 
-#~ msgid "Blocked by a grant {0}"
-#~ msgstr ""
-
 #: src/lib/components/zen/Datacenter/Permissions/Guest.svelte
 msgid "Who has access couldn’t be loaded."
 msgstr ""
-
-#~ msgid "Nobody can reach this {0}."
-#~ msgstr ""
 
 #: src/lib/components/zen/Datacenter/Permissions/Guest.svelte
 msgid "Remove This Access?"
@@ -38875,19 +38737,10 @@ msgstr ""
 msgid "Remove Access"
 msgstr ""
 
-#~ msgid "<0/> {0} no longer gets <1/> on this {1}."
-#~ msgstr ""
-
 #. 0: source( entry )
 #: src/lib/components/zen/Datacenter/Permissions/Guest.svelte
 msgid "<0/> keeps <1/> from {0}."
 msgstr ""
-
-#~ msgid "<0/> can’t reach this {0} anymore."
-#~ msgstr ""
-
-#~ msgid "<0/> {0} no other grant, so {1} can’t sign in anymore."
-#~ msgstr ""
 
 #: src/lib/components/zen/Datacenter/Permissions/Guest.svelte
 msgid "This applies to you, so you may lose some of your own access."
@@ -44812,22 +44665,6 @@ msgid "Made from {0} · VM {1}"
 msgstr ""
 
 #: src/lib/components/zen/VMs/Templates/Details.svelte
-msgid "vCPU"
-msgstr ""
-
-#: src/lib/components/zen/VMs/Templates/Details.svelte
-msgid "socket"
-msgstr ""
-
-#: src/lib/components/zen/VMs/Templates/Details.svelte
-msgid "core"
-msgstr ""
-
-#: src/lib/components/zen/VMs/Templates/Details.svelte
-msgid "thread"
-msgstr ""
-
-#: src/lib/components/zen/VMs/Templates/Details.svelte
 #: src/lib/components/zen/VMs/VM/Summary.svelte
 msgid "Guest Agent"
 msgstr ""
@@ -45613,9 +45450,6 @@ msgstr ""
 msgid "No jails on this node."
 msgstr ""
 
-#~ msgid "Every Day, Week and Month run at midnight; weeks start on Sunday. Use Custom (Cron) for anything else, like 0 3 * * 1-5 for 3 AM on weekdays."
-#~ msgstr ""
-
 #: src/lib/components/zen/Jails/Jail/Packages/Schedule.svelte
 msgid "Five fields: minute, hour, day of month, month and day of week."
 msgstr ""
@@ -46397,24 +46231,6 @@ msgstr ""
 msgid "Delete Group"
 msgstr ""
 
-#~ msgid "<0/> is deleted. Its members keep their accounts{0}."
-#~ msgstr ""
-
-#~ msgid "This grant is"
-#~ msgstr ""
-
-#~ msgid "These {0} grants are"
-#~ msgstr ""
-
-#~ msgid "{0} removed:"
-#~ msgstr ""
-
-#~ msgid "{0} {1} adding users to it."
-#~ msgstr ""
-
-#~ msgid "<0/> {0} all access, because this group was their only way in."
-#~ msgstr ""
-
 #: src/lib/components/zen/Datacenter/Permissions/Grants/Editor.svelte
 #: src/lib/components/zen/Datacenter/Permissions/Grants/Grants.svelte
 #: src/lib/components/zen/Datacenter/Permissions/access.svelte.ts
@@ -46457,9 +46273,6 @@ msgstr ""
 msgid "A Pool"
 msgstr ""
 
-#~ msgid "Pool Name"
-#~ msgstr ""
-
 #: src/lib/components/zen/Datacenter/Permissions/Grants/Editor.svelte
 #: src/lib/components/zen/Datacenter/Permissions/access.svelte.ts
 msgid "All Switches"
@@ -46468,9 +46281,6 @@ msgstr ""
 #: src/lib/components/zen/Datacenter/Permissions/Grants/Editor.svelte
 msgid "A Switch"
 msgstr ""
-
-#~ msgid "Switch Name"
-#~ msgstr ""
 
 #: src/lib/components/zen/Datacenter/Permissions/Grants/Editor.svelte
 #: src/lib/components/zen/Datacenter/Permissions/Grants/Grants.svelte
@@ -46481,9 +46291,6 @@ msgstr ""
 #: src/lib/components/zen/Datacenter/Permissions/Grants/Editor.svelte
 msgid "You can’t manage permissions here"
 msgstr ""
-
-#~ msgid "No spaces or slashes"
-#~ msgstr ""
 
 #: src/lib/components/zen/Datacenter/Permissions/Grants/Editor.svelte
 msgid "Already granted"
@@ -46509,12 +46316,6 @@ msgstr ""
 #: src/lib/components/zen/Datacenter/Permissions/Grants/Editor.svelte
 msgid "Grant saved"
 msgstr ""
-
-#~ msgid "Change the role"
-#~ msgstr ""
-
-#~ msgid "Give a user or group a role"
-#~ msgstr ""
 
 #: src/lib/components/zen/Datacenter/Permissions/Grants/Editor.svelte
 msgid "Change who gets which role where."
@@ -46571,15 +46372,6 @@ msgstr ""
 msgid "Where"
 msgstr ""
 
-#~ msgid "The place the role applies to. Nodes, VMs and jails are picked by name; pools and switches by the name they have on their node."
-#~ msgstr ""
-
-#~ msgid "Search {0}…"
-#~ msgstr ""
-
-#~ msgid "No {0}s match."
-#~ msgstr ""
-
 #: src/lib/components/zen/Datacenter/Permissions/Grants/Editor.svelte
 msgid "What the role allows here. It replaces any broader grant this user or group gets from above. Roles are set up on the Roles page."
 msgstr ""
@@ -46604,9 +46396,6 @@ msgstr ""
 #: src/lib/components/zen/Datacenter/Permissions/Grants/Editor.svelte
 msgid "Removes access to {0}, even when a grant above gives it."
 msgstr ""
-
-#~ msgid "Covers {0}"
-#~ msgstr ""
 
 #: src/lib/components/custom/DataCenter/Permissions/Grants.svelte
 #: src/lib/components/zen/Datacenter/Permissions/Grants/Editor.svelte
@@ -46697,9 +46486,6 @@ msgstr ""
 #: src/lib/components/zen/Datacenter/Permissions/Grants/Grants.svelte
 msgid "Remove Grant"
 msgstr ""
-
-#~ msgid "<0/> {0} no longer gets <1/> on <2/>."
-#~ msgstr ""
 
 #: src/lib/components/zen/Datacenter/Permissions/Grants/Grants.svelte
 msgid "This grant applies to you, so you may lose some of your own access."
@@ -46910,12 +46696,6 @@ msgstr ""
 msgid "Hours"
 msgstr ""
 
-#~ msgid "Only enabled realms are offered on the sign-in page and keep their users signed in."
-#~ msgstr ""
-
-#~ msgid "Preselected on the sign-in page. Only one realm can be the default."
-#~ msgstr ""
-
 #: src/lib/components/custom/DataCenter/Permissions/Realms.svelte
 #: src/lib/components/zen/Datacenter/Permissions/Realms/Editor.svelte
 msgid "Create on Sign-In"
@@ -46947,9 +46727,6 @@ msgstr ""
 #: src/lib/components/zen/Datacenter/Permissions/Realms/Editor.svelte
 msgid "Create a group on the Groups page first"
 msgstr ""
-
-#~ msgid "No links. A link puts realm users in a provider group into a permission group when they sign in."
-#~ msgstr ""
 
 #. 0: index + 1
 #: src/lib/components/zen/Datacenter/Permissions/Realms/Editor.svelte
@@ -47023,12 +46800,6 @@ msgstr ""
 #: src/lib/components/zen/Datacenter/Permissions/Realms/AddUser.svelte
 msgid "The value of the provider’s {0} claim for this person. Their first sign-in with it binds the account, so you can give them grants now."
 msgstr ""
-
-#~ msgid "Optional. Shown instead of the username."
-#~ msgstr ""
-
-#~ msgid "Optional. The provider’s value replaces it at sign-in."
-#~ msgstr ""
 
 #: src/lib/components/zen/Datacenter/Permissions/Realms/AddUser.svelte
 msgid "Optional notes for other admins."
@@ -47107,9 +46878,6 @@ msgstr ""
 msgid "Nobody can sign in with {0} until you enable it again, and anyone signed in through it is signed out. Its users, grants and settings are kept."
 msgstr ""
 
-#~ msgid "<0/> is removed from Sylve{0}"
-#~ msgstr ""
-
 #: src/lib/components/zen/Datacenter/Permissions/Realms/Realms.svelte
 msgid "Nothing changes at the provider."
 msgstr ""
@@ -47135,9 +46903,6 @@ msgstr ""
 #: src/lib/components/zen/Datacenter/Permissions/Roles/Editor.svelte
 msgid "Create a role from any set of privileges."
 msgstr ""
-
-#~ msgid "Save for {0}"
-#~ msgstr ""
 
 #: src/lib/components/zen/Datacenter/Permissions/Roles/Editor.svelte
 msgid "Create Role"
@@ -47223,9 +46988,6 @@ msgstr ""
 msgid "Delete Role"
 msgstr ""
 
-#~ msgid "<0/> is deleted{0}"
-#~ msgstr ""
-
 #: src/lib/components/zen/System/Authentication/Users/Editor.svelte
 msgid "Use up to 32 lowercase letters, digits, - and _"
 msgstr ""
@@ -47308,12 +47070,6 @@ msgstr ""
 #: src/lib/components/zen/Datacenter/Permissions/Users/Editor.svelte
 msgid "The built-in account. It can’t be renamed."
 msgstr ""
-
-#~ msgid "Used to sign in on any node in the cluster. Up to 32 lowercase letters, digits, - and _."
-#~ msgstr ""
-
-#~ msgid "Used to sign in. Up to 32 lowercase letters, digits, - and _."
-#~ msgstr ""
 
 #: src/lib/components/zen/Datacenter/Permissions/Users/Editor.svelte
 #: src/lib/components/zen/Datacenter/Permissions/Users/Editor.svelte
@@ -47455,12 +47211,6 @@ msgstr ""
 msgid "Loading the passkeys"
 msgstr ""
 
-#~ msgid "You have"
-#~ msgstr ""
-
-#~ msgid "{0} no passkeys yet."
-#~ msgstr ""
-
 #: src/lib/components/zen/Datacenter/Permissions/Users/Passkeys.svelte
 #: src/lib/components/zen/Network/DHCP/Leases/Leases.svelte
 #: src/lib/components/zen/VMs/VM/Storage/Edit.svelte
@@ -47512,9 +47262,6 @@ msgstr ""
 #: src/lib/components/zen/Datacenter/Permissions/Users/Users.svelte
 msgid "Each node has its own admin account."
 msgstr ""
-
-#~ msgid "Another account named {0} is shared across the cluster, so this one stays on {1}."
-#~ msgstr ""
 
 #: src/lib/components/zen/Datacenter/Permissions/Users/Users.svelte
 msgid "This account isn’t shared with the cluster yet."
@@ -47625,19 +47372,10 @@ msgstr ""
 msgid "Lock User"
 msgstr ""
 
-#~ msgid "<0/> is signed out right away and can’t sign in until you unlock them{0}. Their grants are kept."
-#~ msgstr ""
-
 #: src/lib/components/zen/Datacenter/Permissions/Users/Users.svelte
 #: src/lib/components/zen/System/Authentication/Users/Users.svelte
 msgid "Delete User"
 msgstr ""
-
-#~ msgid "<0/> is removed{0}, along with their passkeys{1}."
-#~ msgstr ""
-
-#~ msgid "Grants for {0}@sylve belong to the cluster-wide account with the same name, so they’re kept."
-#~ msgstr ""
 
 #. 0: realmName(user, data.realms ?? [])
 #: src/lib/components/zen/Datacenter/Permissions/Users/Users.svelte
@@ -47699,9 +47437,6 @@ msgstr ""
 #: src/lib/components/zen/Datacenter/Replication/Policies/Move.svelte
 msgid "The move couldn’t be started."
 msgstr ""
-
-#~ msgid "Force recovery of {0} started"
-#~ msgstr ""
 
 #. 0: guest
 #: src/lib/components/zen/Datacenter/Replication/Policies/Move.svelte
@@ -47789,9 +47524,6 @@ msgstr ""
 msgid "Uses filesystem storage, which can’t be replicated"
 msgstr ""
 
-#~ msgid "Up to 1024 characters"
-#~ msgstr ""
-
 #: src/lib/components/zen/Datacenter/Replication/Policies/Editor.svelte
 msgid "From 1 to 100"
 msgstr ""
@@ -47827,9 +47559,6 @@ msgstr ""
 #: src/lib/components/zen/Datacenter/Replication/Policies/Editor.svelte
 msgid "Policy Name"
 msgstr ""
-
-#~ msgid "Optional notes, up to 1024 characters."
-#~ msgstr ""
 
 #: src/lib/components/zen/Datacenter/Replication/Policies/Editor.svelte
 msgid "A policy always protects the same guest. To protect another, create a new policy."
@@ -47914,9 +47643,6 @@ msgstr ""
 msgid "Remove target {0}"
 msgstr ""
 
-#~ msgid "How often the latest changes are copied to the targets. Every Day, Week and Month run at midnight. Use Custom (Cron) for anything else."
-#~ msgstr ""
-
 #: src/lib/components/zen/Datacenter/Replication/Policies/Editor.svelte
 #: src/lib/components/zen/Datacenter/Replication/Policies/Editor.svelte
 msgid "Replicate From"
@@ -47937,9 +47663,6 @@ msgstr ""
 #: src/lib/components/zen/Datacenter/Replication/Policies/Editor.svelte
 msgid "When It Comes Back"
 msgstr ""
-
-#~ msgid "What happens after the guest moved away and the preferred primary is healthy again."
-#~ msgstr ""
 
 #: src/lib/components/zen/Datacenter/Replication/Policies/Editor.svelte
 #: src/lib/components/zen/Datacenter/Replication/Policies/Editor.svelte
@@ -48123,9 +47846,6 @@ msgstr ""
 #: src/lib/components/zen/Datacenter/Replication/Policies/Policies.svelte
 msgid "Cleaning Up Replicas…"
 msgstr ""
-
-#~ msgid "The policy is already disabled for deletion. Sylve tries again to remove its replicas and the snapshots it made on other nodes."
-#~ msgstr ""
 
 #. 0: replicas(policy, nodes) .filter((entry) => entry.state !== 'active') .map((entry) => entry.node) .join(', ') || 'other nodes'
 #: src/lib/components/zen/Datacenter/Replication/Policies/Policies.svelte
@@ -53685,10 +53405,6 @@ msgstr ""
 msgid "Migrating"
 msgstr ""
 
-#: src/lib/components/custom/Container/Images/Page.svelte
-msgid "container"
-msgstr ""
-
 #. 0: snapshotNames(selected)
 #: src/lib/components/custom/Container/Images/Page.svelte
 msgid "Snapshots still use it: {0}. Rolling back to them pulls the image again, which fails if its registry no longer has it."
@@ -54461,12 +54177,6 @@ msgstr ""
 msgid "New Recovery Codes"
 msgstr ""
 
-#~ msgid "Your account can’t"
-#~ msgstr ""
-
-#~ msgid "{0} use two-factor authentication. Accounts from an identity provider use the provider’s sign-in checks, and accounts without password sign-in don’t need it."
-#~ msgstr ""
-
 #. 0: name
 #: src/lib/components/custom/Authentication/TwoFactor.svelte
 msgid "{0} doesn’t use two-factor authentication. You can set it up for them: you’ll see their key and recovery codes, so pass them on securely."
@@ -54498,9 +54208,6 @@ msgstr ""
 msgid "Copy key"
 msgstr ""
 
-#~ msgid "Key"
-#~ msgstr ""
-
 #. 0: name
 #: src/lib/components/custom/Authentication/TwoFactor.svelte
 msgid "Give these recovery codes to {0}. Each one signs them in once if they lose their authenticator. They won’t be shown again."
@@ -54509,9 +54216,6 @@ msgstr ""
 #: src/lib/components/custom/Authentication/TwoFactor.svelte
 msgid "Save these recovery codes somewhere safe. Each one signs you in once if you lose your authenticator. They won’t be shown again."
 msgstr ""
-
-#~ msgid "Codes"
-#~ msgstr ""
 
 #: src/lib/components/custom/Authentication/TwoFactor.svelte
 msgid "I’ve passed these codes on"
@@ -59067,9 +58771,6 @@ msgstr ""
 msgid "Everything: guests, storage, networks, the hosts, users and permissions. On a node it includes host settings that amount to root on that node. A few actions stay with root@pam and admin alone: forming and changing the cluster, resetting a node, the File Explorer, and editing those two accounts."
 msgstr ""
 
-#~ msgid "Runs the hosts: view and change node settings, read logs, open the host console, and reboot or shut down. Changing node settings is as good as root on that node, so give it only to people you'd trust with root. It covers guest settings that reach the host, like PCI passthrough and jail fstab. Granted on /, it can also see users and permissions, but not change them."
-#~ msgstr ""
-
 #: src/lib/components/custom/Permissions/RoleGuide.svelte
 msgid "Full control of virtual machines, jails and containers: create and delete them, change their hardware and options, create them from templates, migrate, snapshot and roll back, power and console. It can use storage and networks for them. Settings that reach the host itself (hooks, passthrough, raw options and the like) still need host admin rights."
 msgstr ""
@@ -59077,9 +58778,6 @@ msgstr ""
 #: src/lib/components/custom/Permissions/RoleGuide.svelte
 msgid "Day-to-day use of guests: see them, start, stop and restart them, open their console, and edit a VM's cloud-init. It can't change their hardware or create and delete them."
 msgstr ""
-
-#~ msgid "Read-only: see guests, storage, networks and node status, and read the logs, without changing anything. Granted on /, it can also see users and permissions."
-#~ msgstr ""
 
 #: src/lib/components/custom/Permissions/RoleGuide.svelte
 msgid "Takes away what the same user, or the same groups, get on the path it's granted on, and below it if it applies below. A user's own grant there still beats a group's NoAccess, and any grant further down replaces it. Use it to carve an exception out of a broader grant."
@@ -59195,9 +58893,6 @@ msgstr ""
 #: src/lib/components/custom/DataCenter/Permissions/Realms.svelte
 msgid "The provider's ID token must carry one of these. Check Provider lists what it supports; leave empty for providers without acr"
 msgstr ""
-
-#~ msgid "Realm users in a provider group are members of its permission group. Link changes apply right away; a change to someone's groups at the provider applies at their next sign-in. A leading / in Keycloak's group paths is ignored."
-#~ msgstr ""
 
 #: src/lib/components/custom/DataCenter/Permissions/Realms.svelte
 msgid "No group links"
@@ -59958,9 +59653,6 @@ msgstr ""
 msgid "Preselected on the sign-in page. Only one realm can be the default, and it must be enabled."
 msgstr ""
 
-#~ msgid "A link makes realm users in a provider group members of a permission group. Link changes apply right away; a change to someone’s groups at the provider applies at their next sign-in. A leading / in Keycloak’s group paths is ignored."
-#~ msgstr ""
-
 #: src/lib/components/zen/Datacenter/Permissions/Realms/Editor.svelte
 msgid "No links."
 msgstr ""
@@ -60041,12 +59733,6 @@ msgstr ""
 #: src/lib/components/zen/Datacenter/Permissions/Users/Editor.svelte
 msgid "At least 8 bytes"
 msgstr ""
-
-#~ msgid "Used to sign in on any node in the cluster. Up to 32 lowercase letters, digits, - and _, starting with a letter or _."
-#~ msgstr ""
-
-#~ msgid "Used to sign in. Up to 32 lowercase letters, digits, - and _, starting with a letter or _."
-#~ msgstr ""
 
 #. 0: name
 #: src/lib/components/zen/Datacenter/Permissions/Users/Passkeys.svelte
@@ -60201,3 +59887,45 @@ msgstr ""
 #: src/lib/components/custom/Jail/Options/TextEdit.svelte
 msgid "Filesystems the host mounts when this jail starts"
 msgstr ""
+
+#: src/lib/components/custom/Container/Images/Page.svelte
+msgid "# container"
+msgid_plural "# containers"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/lib/components/custom/Container/Images/Page.svelte
+msgid "# snapshot"
+msgid_plural "# snapshots"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/lib/components/zen/Storage/Snapshots/DeleteSchedules.svelte
+msgid "snapshot"
+msgid_plural "snapshots"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/lib/components/zen/VMs/Templates/Details.svelte
+msgid "# vCPU"
+msgid_plural "# vCPUs"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/lib/components/zen/VMs/Templates/Details.svelte
+msgid "# socket"
+msgid_plural "# sockets"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/lib/components/zen/VMs/Templates/Details.svelte
+msgid "# core"
+msgid_plural "# cores"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/lib/components/zen/VMs/Templates/Details.svelte
+msgid "# thread"
+msgid_plural "# threads"
+msgstr[0] ""
+msgstr[1] ""

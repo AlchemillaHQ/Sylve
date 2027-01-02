@@ -13,6 +13,7 @@ under sponsorship from the FreeBSD Foundation.
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import { ScrollArea } from '$lib/components/ui/scroll-area/index.js';
 	import type { VMTemplate } from '$lib/types/vm/vm';
+	import { plural } from '$lib/utils';
 	import { formatBytesBinary } from '$lib/utils/bytes';
 	import { toast } from 'svelte-sonner';
 	import BlockedButton from '../../Datacenter/Backups/BlockedButton.svelte';
@@ -46,10 +47,6 @@ under sponsorship from the FreeBSD Foundation.
 		return Number.isNaN(date.getTime())
 			? value
 			: date.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
-	}
-
-	function plural(value: number, one: string, many: string): string {
-		return `${value} ${value === 1 ? one : many}`;
 	}
 
 	async function copy(text: string, what: string) {
@@ -105,13 +102,12 @@ under sponsorship from the FreeBSD Foundation.
 			<div class="space-y-4 p-4 text-sm">
 				<dl class="grid gap-3 rounded-md border px-3 py-2.5 sm:grid-cols-2">
 					<Fact label="CPU">
-						{plural(count, 'vCPU', 'vCPUs')}
+						{plural(count, ['# vCPU', '# vCPUs'])}
 						<span class="text-muted-foreground">
-							· {plural(template.cpuSockets, 'socket', 'sockets')} × {plural(
+							· {plural(template.cpuSockets, ['# socket', '# sockets'])} × {plural(
 								template.cpuCores,
-								'core',
-								'cores'
-							)} × {plural(template.cpuThreads, 'thread', 'threads')}
+								['# core', '# cores']
+							)} × {plural(template.cpuThreads, ['# thread', '# threads'])}
 						</span>
 					</Fact>
 					<Fact label="Memory" value={formatBytesBinary(template.ram, { fallback: '0 B' })} />
