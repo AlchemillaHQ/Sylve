@@ -122,6 +122,7 @@ quality:
 		printf 'Unformatted Go files:\n%s\n' "$$unformatted"; \
 		exit 1; \
 	fi
+	./scripts/check-fsm-corpus.sh
 	npm ci --prefix web
 	npm run lint --prefix web
 	./scripts/check-locales.sh

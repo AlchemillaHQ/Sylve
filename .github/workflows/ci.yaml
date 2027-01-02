@@ -119,6 +119,8 @@ jobs:
           cache-dependency-path: web/package-lock.json
 
       - name: Run quality checks
+        env:
+          FSM_CORPUS_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: make quality
 
       # Tip publishes this build for the website; release builds its own.
